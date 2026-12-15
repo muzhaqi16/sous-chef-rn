@@ -18,13 +18,9 @@ describe('Pantry CRUD', () => {
   let itemsToCleanup: string[] = [];
 
   beforeAll(async () => {
-    // Newest-first, seeded at launch rather than driven through the sort modal.
-    // `recent` + `asc` IS newest-first — its comparator is inverted relative to
-    // the other options, which `usePantrySorting.test.ts` asserts. The app's own
-    // default `recent` + `desc` is OLDEST first, which would strand a fresh row
-    // at the far end of a 48-item list.
+    // Newest first, so a fresh row leads a long list.
     await bootstrapAuthenticatedSession({
-      pantrySort: { option: 'recent', direction: 'asc' },
+      pantryOrder: { field: 'ADDED_AT', direction: 'DESC' },
     });
   });
 

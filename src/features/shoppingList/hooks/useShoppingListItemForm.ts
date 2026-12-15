@@ -23,6 +23,7 @@ import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { parseStoredQuantityText } from '#domain/quantityText';
 import { refByIdOrName } from '#utils/refInput';
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
+import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import {
   shoppingItemSchema,
   SHOPPING_ITEM_DEFAULTS,
@@ -128,15 +129,23 @@ export function useShoppingListItemForm(
     return Number.isFinite(value) ? value : undefined;
   };
 
-  const buildUnitInput = (): Pick<LineRequest, 'unit' | 'unitLabel'> => {
+  // A typed unit is sent by id once the device or the API names it, since the
+  // API refuses a word no unit has.
+  const { resolveUnitId } = useResolveUnit();
+  const unitFieldsOf = async (selectedUnitId: string | null, text: string) =>
+    lineUnitFields(await resolveUnitId(selectedUnitId, text), text);
+
+  const buildUnitInput = async (): Promise<
+    Pick<LineRequest, 'unit' | 'unitLabel'>
+  > => {
     const { unit, selectedUnitId } = getValues();
-    return lineUnitFields(selectedUnitId, unit) ?? {};
+    return (await unitFieldsOf(selectedUnitId, unit)) ?? {};
   };
 
   // Only dirty fields, for edit mode. `dirtyFields` OMITS clean fields, so every
   // read below is a truthiness check, never `=== false`. An estimate is in
   // `currencyCode`, the list's.
-  const buildDirtyInput = (currencyCode: string): LineEdit => {
+  const buildDirtyInput = async (currencyCode: string): Promise<LineEdit> => {
     const v = getValues();
     const netWeight = parseNetWeightInput();
 
@@ -148,7 +157,7 @@ export function useShoppingListItemForm(
       }),
       // An emptied unit clears the line's unit, and its label with it.
       ...(dirtyFields.unit || dirtyFields.selectedUnitId
-        ? lineUnitFields(v.selectedUnitId, v.unit) ?? { unit: null }
+        ? (await unitFieldsOf(v.selectedUnitId, v.unit)) ?? { unit: null }
         : {}),
       ...(dirtyFields.notes && { notes: v.notes }),
       ...(dirtyFields.category && { categoryName: v.category }),

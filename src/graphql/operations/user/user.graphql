@@ -56,6 +56,36 @@ mutation UpdateNotificationPreferences(
   }
 }
 
+# A consent answer, for every device of the account. A yes over an answer
+# that is no longer the latest is refused CONFLICT and records nothing.
+mutation RecordConsent($input: RecordConsentInput!) {
+  recordConsent(input: $input) {
+    __typename
+    ... on RecordConsentPayload {
+      converged
+      consentRecord {
+        id
+        purpose
+        isGranted
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
 mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
   updateDietaryProfile(input: $input) {
     __typename

@@ -35,7 +35,8 @@ import {
   DietaryAlertState,
   ExternalSource,
 } from '#graphql/generated/schemaTypes';
-import { hasTipFact } from '#store/tipAccessors';
+import { RECIPE_OPENED } from '#entities/account/domain/tutorialProgress';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
@@ -250,10 +251,23 @@ describe('a recipe', () => {
     expect(screen.getByText(t('recipes.recipeNotFoundDb'))).toBeTruthy();
   });
 
-  it('notes it was opened, for the tips', async () => {
-    await openRecipe();
+  it('notes on the account that a recipe was opened', async () => {
+    const server = new EdgeServer().answers(UpdateUserPreferencesDocument, {
+      updateSettings: {
+        __typename: 'UpdateSettingsPayload',
+        userSettings: { __typename: 'UserSettings', id: 'settings-1' },
+      },
+    });
+    await openRecipe({}, server);
+    await server.answered(UpdateUserPreferencesDocument);
 
-    expect(hasTipFact('recipeOpened', ME)).toBe(true);
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
+      {
+        input: {
+          tutorialProgress: { addTutorialProgressKeys: [RECIPE_OPENED] },
+        },
+      },
+    ]);
   });
 });
 

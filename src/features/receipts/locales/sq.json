@@ -174,8 +174,8 @@
     },
     "photoConsent": {
       "title": "Të dërgohen fotot e faturave që telefoni yt nuk i lexon dot?",
-      "body": "Fotot lexohen më saktë se teksti. Numrat e kartës që gjen telefoni yt mbulohen më parë, dhe fotot fshihen sapo të lexohen. Mund ta ndryshosh këtë te Cilësimet e aplikacionit.",
-      "bodyUnmasked": "Fotot lexohen më saktë se teksti. Dërgohet e gjithë fatura, dhe fshihet sapo të lexohet. Mund ta ndryshosh këtë te Cilësimet e aplikacionit.",
+      "body": "Fotot lexohen më saktë se teksti. Numrat e kartës që gjen telefoni yt mbulohen më parë, dhe fotot fshihen sapo të lexohen. Përgjigjja jote vlen në çdo pajisje ku je identifikuar me llogarinë tënde, dhe mund ta ndryshosh te Cilësimet e aplikacionit.",
+      "bodyUnmasked": "Fotot lexohen më saktë se teksti. Dërgohet e gjithë fatura, dhe fshihet sapo të lexohet. Përgjigjja jote vlen në çdo pajisje ku je identifikuar me llogarinë tënde, dhe mund ta ndryshosh te Cilësimet e aplikacionit.",
       "send": "Dërgo fotot",
       "textOnly": "Vetëm tekst"
     },

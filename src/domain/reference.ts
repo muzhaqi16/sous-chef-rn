@@ -1,18 +1,10 @@
 import type { UnitType } from './measure';
 
-/** A label's form for one, and for every other number. */
-export interface LabelForms {
-  readonly one: string;
-  readonly other: string;
-}
-
 /** A unit as the reference data states it, in the reader's language. */
 export interface Unit {
   readonly id: string;
   readonly name: string;
   readonly symbol: string;
-  readonly localizedSymbolForms: LabelForms;
-  readonly localizedNameForms: LabelForms;
   readonly type: UnitType;
   readonly isCommon: boolean;
   readonly sortOrder: number;

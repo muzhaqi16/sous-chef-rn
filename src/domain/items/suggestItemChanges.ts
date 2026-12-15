@@ -47,7 +47,7 @@ export interface EditableItemSnapshot {
   imageUrl?: string;
 }
 
-/** A unit or brand as the item takes it: a picked one's id, or a typed name. */
+/** A brand as the item takes it: a picked one's id, or a typed name. */
 export type PickedOrTyped = { readonly id: string } | { readonly name: string };
 
 /** What a person proposes to change on an item: each field only where it changed. */
@@ -64,7 +64,7 @@ export interface SuggestedItemChanges {
   /** The figure travels with its unit: changing either states both. */
   readonly netWeight?: {
     readonly value: number;
-    readonly unit: PickedOrTyped;
+    readonly unit: { readonly id: string };
     readonly kind: NetWeightKind;
   };
   readonly baseDimension?: BaseDimension;
@@ -156,26 +156,18 @@ export function buildSuggestibleItemChanges(
   // packaging), so only the first entry is diffable. Extra rows are ignored —
   // AddItemForm caps the list at one entry in edit modes.
   const netWeight = formData.netWeights?.[0];
-  // A free-typed unit leaves `unitId` undefined, so the name goes instead (the
-  // server finds-or-creates it); an explicit id wins. Diffing only the id would
-  // drop a free-typed unit change silently.
-  const unitName = norm(netWeight?.unitName);
-  const unit: PickedOrTyped | undefined = netWeight?.unitId
-    ? { id: netWeight.unitId }
-    : unitName
-    ? { name: unitName }
-    : undefined;
-  const unitChanged = netWeight?.unitId
-    ? netWeight.unitId !== original.displayUnitId
-    : !!unitName && unitName !== norm(original.displayUnitName);
   // The form's size is a package size, so a size sent says so: a product whose
   // figure was a serving would otherwise keep reading the new one as a serving.
   if (
-    netWeight?.value != null &&
-    unit &&
-    (netWeight.value !== original.netWeight || unitChanged)
+    netWeight &&
+    (netWeight.value !== original.netWeight ||
+      netWeight.unitId !== original.displayUnitId)
   ) {
-    changes.netWeight = { value: netWeight.value, unit, kind: 'PACKAGE' };
+    changes.netWeight = {
+      value: netWeight.value,
+      unit: { id: netWeight.unitId },
+      kind: 'PACKAGE',
+    };
   }
   if (
     formData.baseDimension &&

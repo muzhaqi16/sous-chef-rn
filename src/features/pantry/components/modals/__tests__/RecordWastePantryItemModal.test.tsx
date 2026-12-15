@@ -152,7 +152,7 @@ const inPounds = (value: number) => ({
 const wasted = (over: Record<string, unknown> = {}) => ({
   input: {
     pantryItemId: 'flour',
-    quantity: inPounds(5),
+    usageAmount: inPounds(5),
     purpose: 'WASTE',
     wasteReason: 'EXPIRED',
     isComposted: false,
@@ -195,7 +195,7 @@ it('records the reason, what was kept from the bin, and the notes', async () => 
 
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
     wasted({
-      quantity: inPounds(2),
+      usageAmount: inPounds(2),
       wasteReason: 'SPOILED',
       isComposted: true,
       notes: 'went mouldy',
@@ -308,7 +308,7 @@ describe('from one batch', () => {
     await server.receives(CreatePantryItemUsageDocument);
 
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
-      wasted({ quantity: inPounds(1), targetBatchId: 'b1' }),
+      wasted({ usageAmount: inPounds(1), targetBatchId: 'b1' }),
     ]);
   });
 });

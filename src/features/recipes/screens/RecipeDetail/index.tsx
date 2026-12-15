@@ -1,4 +1,4 @@
-import { noteTipFact } from '#hooks/settings/useFeatureHint';
+import { useNoteActivationStep } from '#hooks/settings/useFeatureHint';
 import React, { useEffect } from 'react';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { View } from 'react-native';
@@ -87,9 +87,10 @@ const RecipeDetailScreen: React.FC = () => {
   };
 
   // Opening a recipe is half of a new account's activation.
+  const noteActivationStep = useNoteActivationStep();
   useEffect(() => {
-    if (recipeId) noteTipFact('recipeOpened');
-  }, [recipeId]);
+    if (recipeId) noteActivationStep('recipeOpened');
+  }, [recipeId, noteActivationStep]);
 
   const sheets = useActiveSheet<RecipeSheet>();
   const addToMealPlan = useAddToMealPlanSheet({ recipeId: recipeId ?? '' });

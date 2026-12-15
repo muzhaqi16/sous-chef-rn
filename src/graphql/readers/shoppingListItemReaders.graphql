@@ -66,7 +66,7 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   }
   positionKey
   priceEstimate {
-    estimated {
+    unitPrice {
       money {
         amount
         currencyCode
@@ -86,10 +86,6 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   purchaseInfo {
     isPurchased
     movedToPantryAt
-    purchasedAmount {
-      unitId
-      value
-    }
     purchasedAt
     purchasedBy {
       id
@@ -100,7 +96,11 @@ fragment ShoppingListItemReaders on ShoppingListItem {
         displayName
       }
     }
-    purchasedPrice {
+    purchasedQuantity {
+      unitId
+      value
+    }
+    unitPrice {
       money {
         amount
         currencyCode
@@ -113,18 +113,10 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   }
   quantity {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }

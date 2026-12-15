@@ -60,18 +60,10 @@ mutation RecordPantryStockCheck(
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
           }
           packageSize {
@@ -83,18 +75,10 @@ mutation RecordPantryStockCheck(
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
           }
           expiresOn

@@ -133,7 +133,7 @@ function buildDeviceInput(
     },
     networkLocation: {
       timezone: deviceInfo.timezone,
-      language: deviceInfo.language,
+      locale: deviceInfo.language,
     },
   };
 }

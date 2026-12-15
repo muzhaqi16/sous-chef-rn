@@ -14,11 +14,11 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   # rather than beside it: the server clears it on the same transition the
   # cache merge clears the rest on — the line re-entering an unpurchased state.
   movedToPantryAt
-  purchasedAmount {
+  purchasedQuantity {
     value
     unitId
   }
-  purchasedPrice {
+  unitPrice {
     money {
       amount
       currencyCode
@@ -62,18 +62,10 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   packageSize {
@@ -111,7 +103,7 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   }
   # Store mode totals it before suggestedPrice.
   priceEstimate {
-    estimated {
+    unitPrice {
       money {
         amount
         currencyCode
@@ -147,7 +139,7 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
     totalItems
     completedItems
     remainingItems
-    completionRate
+    completionPercent
   }
   # What the edit form reads off a listed line.
   priority

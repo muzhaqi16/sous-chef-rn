@@ -174,8 +174,8 @@ export const listLine = (
     movedToPantryAt,
     purchasedAt: null,
     purchasedBy: null,
-    purchasedPrice: null,
-    purchasedAmount: null,
+    purchasedQuantity: null,
+    unitPrice: null,
   },
 });
 

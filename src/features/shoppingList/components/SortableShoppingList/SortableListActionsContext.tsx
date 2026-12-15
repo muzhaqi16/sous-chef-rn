@@ -18,8 +18,8 @@ export interface SortableListActions {
   onQuantityPress?: (id: string) => void;
   onSwipeableWillOpen?: (ref: SwipeableRef) => void;
   onSwipeableClose?: () => void;
-  /** Runs a row's `removesRow` action, so the list can reflow around it. */
-  onRemoveRow?: (commit: () => void) => void;
+  /** Runs a row's `removesRow` action at the tap, and slides the row out. */
+  onRemoveRow?: (id: string, commit: () => void) => void;
 }
 
 export interface SortableListPermissions {

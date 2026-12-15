@@ -38,6 +38,12 @@ fragment ItemReaders on Item {
     url
   }
   imageUrl
+  itemUnits {
+    id
+    isDefault
+    unitId
+    version
+  }
   matchedVariation {
     id
     source
@@ -51,18 +57,10 @@ fragment ItemReaders on Item {
   netWeightKind
   packageSize {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
@@ -76,18 +74,10 @@ fragment ItemReaders on Item {
     count
     each {
       imperial {
-        isDisplayedAsFraction
-        localizedSymbol
-        symbol
-        type
         unitId
         value
       }
       metric {
-        isDisplayedAsFraction
-        localizedSymbol
-        symbol
-        type
         unitId
         value
       }
@@ -105,7 +95,6 @@ fragment ItemReaders on Item {
   primaryUpc
   quickAddUnit {
     id
-    localizedSymbol
   }
   shelfLifeDays
   shelfLifeOpenedDays
@@ -119,12 +108,6 @@ fragment ItemReaders on Item {
   }
   tags
   type
-  units {
-    id
-    isDefault
-    unitId
-    version
-  }
   variationBrand {
     id
     name

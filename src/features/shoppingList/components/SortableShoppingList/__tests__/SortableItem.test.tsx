@@ -24,7 +24,12 @@ import { Telemetry } from '#services/telemetry';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
-import { markFeatureHintShown } from '#store/tipAccessors';
+import { hintKey } from '#entities/account/domain/tutorialProgress';
+import type { Seed } from '#/test-utils/builders/seed';
+
+const { withTiming } = jest.requireMock<{
+  withTiming: jest.Mock<unknown, [unknown, unknown, unknown]>;
+}>('react-native-reanimated');
 import {
   startTutorialSession,
   tutorialSession,
@@ -45,6 +50,7 @@ import {
   FirstShopTourProvider,
   useFirstShopTourContext,
 } from '#features/shoppingList/context/FirstShopTourContext';
+import { useRemoveListLines } from '#features/shoppingList/offline/listWrites';
 import { SwipeableListItem } from '../SortableItem';
 import {
   SortableListActionsProvider,
@@ -104,7 +110,11 @@ function RowUnderTest({
   showPrices = true,
   showImages = true,
   onQuantityPress = actions.onQuantityPress,
-}: Omit<Row, 'line'> & { onQuantityPress?: (id: string) => void }) {
+  onDelete = actions.onDelete,
+}: Omit<Row, 'line'> & {
+  onQuantityPress?: (id: string) => void;
+  onDelete?: (id: string) => void;
+}) {
   const listActions: SortableListActions = {
     onItemPress: actions.onItemPress,
     onTogglePurchase: actions.onTogglePurchase,
@@ -119,7 +129,7 @@ function RowUnderTest({
       <ItemSwipeActionsProvider
         value={id => ({
           left: [editAction(() => actions.onEdit(id))],
-          right: [deleteAction(() => actions.onDelete(id))],
+          right: [deleteAction(() => onDelete(id))],
         })}
       >
         <ShoppingListRowOptionsContext.Provider
@@ -141,14 +151,24 @@ function RowUnderTest({
   );
 }
 
+/** The row with the list's own delete, as the screen wires it. */
+function DeletingRow() {
+  const { removeLine } = useRemoveListLines();
+  const onDelete = (id: string) => {
+    removeLine('list-1', id).catch(() => undefined);
+  };
+  return <RowUnderTest onDelete={onDelete} />;
+}
+
 /** The list holding `line` on the device, with `ui` rendered over it. */
 const renderOver = (
   line: ShoppingListLineSeed | null,
   ui: React.ReactElement,
   layout?: LaidOut,
+  seed: readonly Seed[] = [],
 ) =>
   renderOnDevice(ui, {
-    seed: [aShoppingList({ id: 'list-1', lines: line ? [line] : [] })],
+    seed: [...seed, aShoppingList({ id: 'list-1', lines: line ? [line] : [] })],
     layout,
   });
 
@@ -229,6 +249,21 @@ describe('a line to buy', () => {
     expect(actions.onTogglePurchase).toHaveBeenCalledWith(ID);
   });
 
+  it('is ticked at the tap, whatever becomes of a slide still running', () => {
+    const finishes = withTiming.getMockImplementation();
+    // A slide still running, as when its cell is recycled or the screen leaves.
+    withTiming.mockImplementation(toValue => toValue);
+    try {
+      renderRow();
+
+      fireEvent.press(screen.getByLabelText('Milk'));
+
+      expect(actions.onTogglePurchase).toHaveBeenCalledWith(ID);
+    } finally {
+      withTiming.mockImplementation(finishes);
+    }
+  });
+
   it('opens on a press, and records an amount on a long-press', () => {
     renderRow();
 
@@ -285,6 +320,14 @@ describe('a line to buy', () => {
     swipe('delete');
     expect(actions.onEdit).not.toHaveBeenCalled();
     expect(actions.onDelete).not.toHaveBeenCalled();
+  });
+
+  it('keeps drawing a line deleted under it, as its list slides it out', () => {
+    renderOver(milk(), <DeletingRow />);
+
+    swipe('delete');
+
+    expect(screen.getByLabelText('Milk')).toBeOnTheScreen();
   });
 
   it('draws an empty slot for a line the device does not hold', () => {
@@ -512,15 +555,22 @@ function TourRow({
 /** A row's rect on the screen, where a tip finds its target. */
 const ROW_RECT: LaidOut = { x: 16, y: 120, width: 300, height: 56 };
 
-function renderTourRow(line: ShoppingListLineSeed, tour: Tour & Row) {
-  return renderOver(line, <TourRow {...tour} />, ROW_RECT);
+/**
+ * The row under the List's tips, for an account that finished the guide
+ * before and has been shown `done`.
+ */
+function renderTourRow(
+  line: ShoppingListLineSeed,
+  { done = [], ...tour }: Tour & Row & { done?: readonly string[] },
+) {
+  const shown = ['shopping_interactive_tutorial', ...done].map(hintKey);
+  return renderOver(line, <TourRow {...tour} />, ROW_RECT, [
+    anAccount({ id: USER_ID, settings: { tutorialProgressKeys: shown } }),
+  ]);
 }
 
-/** The first-shop guide started from Getting started, `done` steps behind it. */
-const guideAt = (...done: string[]) => {
-  done.forEach(step => markFeatureHintShown(step, USER_ID));
-  tutorialSession.startGuide(GUIDE_TOURS.shop);
-};
+/** The first-shop guide, started from Getting started. */
+const startGuide = () => tutorialSession.startGuide(GUIDE_TOURS.shop);
 
 // A tip's target that is gone must say so, or the tip spotlights nothing: the
 // tour then gives up on it, which is what each test waits for.
@@ -534,30 +584,31 @@ describe('the first row under the List’s tips', () => {
         isOnboarded: true,
       },
       isTutorialsEnabled: true,
-      featureHintsShown: {},
-      lastUnpromptedTipAt: {},
     });
-    markFeatureHintShown('shopping_interactive_tutorial', USER_ID);
     tutorialSession.endGuide(GUIDE_TOURS.shop);
     startTutorialSession();
   });
 
   it('is never the check step’s target once bought', async () => {
-    guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick);
+    startGuide();
     const gaveUp = tourReports('tour_target_timeout', FIRST_SHOP_STEP.check);
 
     renderTourRow(milk({ bought: true }), {
       unpurchasedCount: 1,
       isPurchased: true,
+      done: [FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick],
     });
 
     await expect(gaveUp).resolves.toBeUndefined();
   });
 
   it('lets the check step go once it is ticked', async () => {
-    guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick);
+    startGuide();
     const viewed = tourReports('tour_step_viewed', FIRST_SHOP_STEP.check);
-    const view = renderTourRow(milk(), { unpurchasedCount: 1 });
+    const view = renderTourRow(milk(), {
+      unpurchasedCount: 1,
+      done: [FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick],
+    });
     await viewed;
     const gaveUp = tourReports('tour_target_timeout', FIRST_SHOP_STEP.check);
 
@@ -567,13 +618,14 @@ describe('the first row under the List’s tips', () => {
   });
 
   it('lets the put-away step go once it is back on the list', async () => {
-    guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick, FIRST_SHOP_STEP.check);
+    startGuide();
     const viewed = tourReports('tour_step_viewed', FIRST_SHOP_STEP.putAway);
     const view = renderTourRow(milk({ bought: true }), {
       unpurchasedCount: 0,
       hasPurchasedToMove: true,
       tab: 'purchased',
       isPurchased: true,
+      done: [FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick, FIRST_SHOP_STEP.check],
     });
     await viewed;
     const gaveUp = tourReports('tour_target_timeout', FIRST_SHOP_STEP.putAway);

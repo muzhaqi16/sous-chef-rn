@@ -226,7 +226,7 @@ export const recipeIngredientRead = (
     unit: { __typename: 'Unit', id: 'unit-pc' },
   },
   originalText: name,
-  estimatedPrice: null,
+  estimatedTotal: null,
   item: null,
   convertedQuantity: null,
   imageUrl: null,

@@ -13,7 +13,6 @@ import {
   type ShoppingListLineSeed,
 } from '#/test-utils/builders/shoppingList';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { ShoppingListItemDetail } from '../ItemDetail';
@@ -67,11 +66,15 @@ describe('ShoppingListItemDetail', () => {
    */
   function openDetail(
     line: ShoppingListLineSeed,
-    { server = new EdgeServer(), pricesOn = true } = {},
+    { server = new EdgeServer(), pricesOn = true, imagesOn = true } = {},
   ) {
     renderOnDevice(<ShoppingListItemDetail route={route} />, {
       seed: [
-        anAccount({ id: ME, pricesOn }),
+        anAccount({
+          id: ME,
+          pricesOn,
+          settings: { isShoppingListItemImagesEnabled: imagesOn },
+        }),
         // The units shelf prices name, as the device's reference data holds them.
         theReference({
           units: [
@@ -208,7 +211,7 @@ describe('ShoppingListItemDetail', () => {
     const onTheShelf = bread({ itemId: 'cat-1', catalogItem: {} });
     /** `amount` US dollars for one of the unit `unitId` names, as the API states a price. */
     const usdPer = (amount: number, unitId: string) => ({
-      money: usd(amount),
+      money: { amount: String(amount), currencyCode: 'USD' },
       per: { value: 1, unitId, unit: { id: unitId } },
     });
     const priceAt = (id: string, name: string, amount: number) => ({
@@ -465,14 +468,12 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('omits the hero when the user has disabled images', () => {
-    useStore
-      .getState()
-      .setUserPreference(ME, { showShoppingListImages: false });
     openDetail(
       bread({
         itemId: 'i1',
         catalogItem: { photo: 'https://cdn.example.com/bread.jpg' },
       }),
+      { imagesOn: false },
     );
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();

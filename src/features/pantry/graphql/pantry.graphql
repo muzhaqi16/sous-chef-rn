@@ -95,12 +95,12 @@ query GetPantryUsageAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
       usageByPurpose {
         purpose
         count
-        percentage
+        percent
       }
       usageBySource {
         source
         count
-        percentage
+        percent
       }
       topUsedItems {
         itemId
@@ -137,7 +137,7 @@ query GetPantryWasteAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
       wasteByReason {
         wasteReason
         count
-        percentage
+        percent
       }
       topWastedItems {
         itemId
@@ -193,7 +193,7 @@ query GetPantryLedgerAnalytics(
         consumptionCount
         wasteCount
         additionsByUnit {
-          total {
+          totalQuantity {
             value
             unitId
             unit {
@@ -203,7 +203,7 @@ query GetPantryLedgerAnalytics(
           count
         }
         consumptionByUnit {
-          total {
+          totalQuantity {
             value
             unitId
             unit {
@@ -564,7 +564,6 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
           }
           displayAmount {
             value
-            localizedSymbol
             fraction
             unit {
               id
@@ -635,7 +634,7 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
       pantryItemUsage {
         id
         ...PantryItemUsageReaders
-        unitCost {
+        unitPrice {
           money {
             amount
             currencyCode
@@ -645,7 +644,7 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
             unitId
           }
         }
-        totalCost {
+        totalPrice {
           amount
           currencyCode
         }
@@ -945,7 +944,7 @@ query GetPantryItemUsageHistory(
           adjustmentReason
           adjustmentKind
           # A purchase's price: null on every other row, and when unknown.
-          totalCost {
+          totalPrice {
             amount
             currencyCode
           }
@@ -956,18 +955,10 @@ query GetPantryItemUsageHistory(
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
           }
         }

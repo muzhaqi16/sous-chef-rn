@@ -81,18 +81,10 @@ mutation CreateItem($input: CreateItemInput!) {
           metric {
             value
             unitId
-            symbol
-            localizedSymbol
-            isDisplayedAsFraction
-            type
           }
           imperial {
             value
             unitId
-            symbol
-            localizedSymbol
-            isDisplayedAsFraction
-            type
           }
         }
         type
@@ -119,7 +111,7 @@ mutation CreateItem($input: CreateItemInput!) {
             type
           }
         }
-        units {
+        itemUnits {
           version
           id
           unitId

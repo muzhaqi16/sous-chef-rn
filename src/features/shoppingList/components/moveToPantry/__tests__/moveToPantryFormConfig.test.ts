@@ -15,7 +15,9 @@ describe('the move-to-pantry schema', () => {
     ...moveToPantryDefaults(StorageState.Ambient),
     pantryId: 'pantry-1',
     quantityInput: '2',
+    // As the form holds a typed unit once it names it.
     unitValue: 'kg',
+    unitId: 'unit-kg',
   };
 
   it('accepts a pantry, a positive quantity and a unit', async () => {
@@ -27,6 +29,8 @@ describe('the move-to-pantry schema', () => {
     ['quantityInput', { quantityInput: '0' }],
     ['quantityInput', { quantityInput: 'abc' }],
     ['unitValue', { unitValue: '  ', unitId: null }],
+    // A typed unit nobody could name: the API refuses it.
+    ['unitValue', { unitValue: 'flagon', unitId: null }],
     ['actualPriceInput', { actualPriceInput: '-3' }],
     ['actualPriceInput', { actualPriceInput: '4,99x' }],
   ])('reports a bad %s on that field', async (path, override) => {

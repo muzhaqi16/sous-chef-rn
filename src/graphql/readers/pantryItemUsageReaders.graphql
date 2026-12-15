@@ -17,25 +17,17 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   }
   statedAmount {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     unitId
     value
   }
-  totalCost {
+  totalPrice {
     amount
     currencyCode
   }

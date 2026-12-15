@@ -25,7 +25,11 @@ import {
   CategorySuggestionsDocument,
   SearchBrandsDocument,
 } from '#operations/item/item.generated';
-import { SearchUnitsDocument } from '#operations/item/unit.generated';
+import {
+  GetUnitBySymbolDocument,
+  SearchUnitsDocument,
+} from '#operations/item/unit.generated';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
@@ -213,8 +217,8 @@ describe('the details step', () => {
       packageSize: { value: 500, unit: { id: 'unit-g' } },
       // Per one of the line's unit, the litre it is added in.
       pricing: {
-        estimatedPrice: {
-          money: { amount: 3.5, currencyCode: 'USD' },
+        unitPrice: {
+          money: { amount: '3.5', currencyCode: 'USD' },
           per: { value: 1, unit: { id: 'unit-l' } },
         },
       },
@@ -224,6 +228,43 @@ describe('the details step', () => {
       categoryName: 'Dairy',
     });
     expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a unit typed as the unit it names, by id', async () => {
+    const server = renderStep({
+      server: addTaken(),
+      prefilledItemName: 'Rice',
+    });
+
+    fireEvent.changeText(screen.getByTestId(QUANTITY), '500');
+    fireEvent.changeText(screen.getByTestId(UNIT), 'grams');
+    await add();
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(sentLine(server)).toMatchObject({
+      quantity: { value: '500', unit: { id: 'unit-g' } },
+      unitLabel: 'grams',
+    });
+  });
+
+  // The API refuses a unit by a word no unit has: the line keeps the word.
+  it('counts a unit word no unit has in pieces, under the word', async () => {
+    const server = renderStep({
+      server: addTaken().answers(GetUnitBySymbolDocument, {
+        unitBySymbol: null,
+      }),
+      prefilledItemName: 'Cilantro',
+    });
+
+    fireEvent.changeText(screen.getByTestId(QUANTITY), '2');
+    fireEvent.changeText(screen.getByTestId(UNIT), 'bunches');
+    await add();
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(sentLine(server)).toMatchObject({
+      quantity: { value: '2', unit: PIECE_REF },
+      unitLabel: 'bunches',
+    });
   });
 
   it('sends a brand typed rather than picked by its name', async () => {

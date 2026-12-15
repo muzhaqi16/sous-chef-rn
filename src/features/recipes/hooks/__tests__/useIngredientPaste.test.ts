@@ -37,7 +37,7 @@ const PARSED: AnswerOf<typeof ParsedIngredientLinesDocument> = {
 };
 
 describe('useIngredientPaste', () => {
-  it('turns the lines into rows in the order sent, with the device locale', async () => {
+  it('turns the lines into rows in the order sent, with the device language', async () => {
     const server = new EdgeServer().answers(
       ParsedIngredientLinesDocument,
       PARSED,
@@ -49,7 +49,7 @@ describe('useIngredientPaste', () => {
       {
         input: {
           lineTexts: ['2 cups flour', 'salt, to taste'],
-          locale: 'en-AU',
+          language: 'en-AU',
         },
       },
     ]);

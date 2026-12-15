@@ -274,7 +274,7 @@ async function handleLogin(
 
   logger.info('Auth success: Login successful');
   sessionHost().afterSignIn();
-  recordSignIn(user.id, user.isOnboarded);
+  recordSignIn(user.id);
 
   // Navigation flow control
   if (!user.isEmailVerified) {

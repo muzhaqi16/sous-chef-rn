@@ -12,6 +12,7 @@ import type {
   RecipeSummaryReading,
 } from './domain/recipe';
 import {
+  readAuthored,
   readItemLines,
   readSaves,
   rowFirst,
@@ -21,6 +22,7 @@ import {
 import { UseRecipeSummaries_RecipeFragmentDoc } from './recipeData.generated';
 import {
   RECIPE_INGREDIENT_TABLE,
+  RECIPE_TABLE,
   type RecipeIngredientRow,
   type RecipeRow,
 } from './recipeRows.generated';
@@ -34,6 +36,16 @@ export const useSavedRecipeIds = (): ReadonlySet<string> =>
     'saved-ids',
     open => new Set(readSaves(open).map(save => save.recipeId)),
     new Set<string>(),
+  );
+
+/** Whether the device holds a recipe the person wrote. */
+export const useHasOwnRecipe = (userId: string | undefined): boolean =>
+  useTableRead(
+    userId ? heldReplica() : null,
+    RECIPE_TABLE.name,
+    `authored:${userId ?? ''}`,
+    open => readAuthored(open, userId ?? '').length > 0,
+    false,
   );
 
 const summaryOf = ({

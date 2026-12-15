@@ -13,7 +13,6 @@ import {
   stackRow,
 } from '#/test-utils/fixtures/pantryFixtures';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { heldReplicaWrites } from '#replica/heldReplica';
@@ -29,14 +28,14 @@ holdListsInReplica();
 /** A stack of `quantity`, counted in `unitId`, as the feed lands it. */
 function stack(id: string, quantity: number, unitId: string, type: UnitType) {
   const row = stackRow('p1', { id, quantity });
-  const unit = asAbbreviation({
+  const unit = {
     __typename: 'Unit',
     id: unitId,
     symbol: unitId,
     type,
     commonFractions: [],
     isDisplayedAsFraction: false,
-  });
+  };
   return {
     ...row,
     unit,

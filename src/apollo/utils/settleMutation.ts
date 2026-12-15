@@ -49,7 +49,7 @@ export type SettleStatus = 'applied' | 'queued' | 'failed';
 export interface SettledFailure {
   code: string | null;
   field: string | null;
-  /** A nested field's whole path, as its key (`quantityMeasuredUnit`); else null. */
+  /** A nested field's whole path, as its key (`stockAmountMeasuredUnit`); else null. */
   fieldPath: string | null;
   title: string;
   body: string;
@@ -102,7 +102,7 @@ interface Failure {
   code: string | null;
   disposition: ErrorDisposition | undefined;
   field: string | null;
-  /** The whole path as one copy key: `quantity.packages.size` is `quantityPackagesSize`. */
+  /** The whole path as one copy key: `stockAmount.packages.size` is `stockAmountPackagesSize`. */
   fieldPath: string | null;
   resource: string | null;
   /** `UnitEligibilityError`: the units the operation would take, best first. */

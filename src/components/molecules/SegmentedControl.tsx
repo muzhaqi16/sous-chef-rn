@@ -1,9 +1,14 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import {
+  View,
+  type LayoutChangeEvent,
+  type TextLayoutEvent,
+} from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { kitTestIDs } from '#components/testIDs';
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
+import { useTextScale } from '#hooks/ui/useTextEnlarged';
 import Animated, {
   useSharedValue,
   useDerivedValue,
@@ -17,6 +22,14 @@ import { Label } from '#components/atoms/Label';
 import { motion } from '#theme/motion';
 
 const identity = <T extends string>(v: T): string => v;
+
+/**
+ * Whether a label's lines break inside a word: a wrapped line's text keeps the
+ * space or hyphen it broke at (react-native 0.88.2: Android's `getLineEnd`,
+ * iOS's line fragment range; Android emulator, iOS unchecked; no probe).
+ */
+const splitsAWord = (lines: TextLayoutEvent['nativeEvent']['lines']): boolean =>
+  lines.slice(0, -1).some(line => !/[\s\u00AD-]$/.test(line.text));
 
 /**
  * What a screen reader calls the group: the label drawn above it, or, under a
@@ -44,6 +57,8 @@ interface SegmentedTabProps<T extends string> {
   onPress: () => void;
   indicatorX: DerivedValue<number>;
   tabWidth: number;
+  stacked: boolean;
+  onLabelLayout: (event: TextLayoutEvent) => void;
   testID?: string;
 }
 
@@ -57,11 +72,20 @@ const SegmentedTab = <T extends string>({
   onPress,
   indicatorX,
   tabWidth,
+  stacked,
+  onLabelLayout,
   testID,
 }: SegmentedTabProps<T>) => {
   const animatedTheme = useAnimatedTheme();
 
   const textAnimatedStyle = useAnimatedStyle(() => {
+    if (stacked) {
+      return {
+        color: selected
+          ? animatedTheme.get().colors.onPrimary
+          : animatedTheme.get().colors.textPrimary,
+      };
+    }
     const tabCenter = index * tabWidth + tabWidth / 2;
     const indicatorCenter = indicatorX.get() + tabWidth / 2;
     const distance = Math.abs(tabCenter - indicatorCenter);
@@ -83,7 +107,11 @@ const SegmentedTab = <T extends string>({
     ...animatedTheme.get().type.label,
   }));
 
-  const variantStyles = styles.useVariants({ compact: isCompact });
+  const variantStyles = styles.useVariants({
+    compact: isCompact,
+    stacked,
+    selected,
+  });
 
   return (
     // A value picked inside a form: one radio of a group, not a tab.
@@ -97,6 +125,7 @@ const SegmentedTab = <T extends string>({
       <Animated.Text
         style={[variantStyles.segmentText, labelTypeStyle, textAnimatedStyle]}
         numberOfLines={2}
+        onTextLayout={onLabelLayout}
       >
         {formatLabel(option)}
       </Animated.Text>
@@ -117,6 +146,14 @@ export const SegmentedControl = <T extends string>({
   size = 'default',
 }: SegmentedControlProps<T>) => {
   const isCompact = size === 'compact';
+  const textScale = useTextScale();
+  // A label wider than its segment at this text size breaks inside a word, so
+  // the segments stack, each the control's full width, until the size changes.
+  const [stackedAtScale, setStackedAtScale] = useState<number | null>(null);
+  const stacked = stackedAtScale === textScale;
+  const handleLabelLayout = (event: TextLayoutEvent) => {
+    if (splitsAWord(event.nativeEvent.lines)) setStackedAtScale(textScale);
+  };
 
   const [contentWidth, setContentWidth] = useState(0);
   const tabWidth = contentWidth > 0 ? contentWidth / options.length : 0;
@@ -160,7 +197,7 @@ export const SegmentedControl = <T extends string>({
     setContentWidth(event.nativeEvent.layout.width - 2);
   };
 
-  const variantStyles2 = styles.useVariants({ compact: isCompact });
+  const variantStyles2 = styles.useVariants({ compact: isCompact, stacked });
 
   return (
     <View style={variantStyles2.labelled} testID={testID}>
@@ -173,9 +210,11 @@ export const SegmentedControl = <T extends string>({
         accessibilityRole="radiogroup"
         accessibilityLabel={label ?? accessibilityLabel}
       >
-        <Animated.View
-          style={[variantStyles2.indicator, indicatorAnimatedStyle]}
-        />
+        {stacked ? null : (
+          <Animated.View
+            style={[variantStyles2.indicator, indicatorAnimatedStyle]}
+          />
+        )}
         {options.map((option, index) => (
           <SegmentedTab
             key={option}
@@ -190,6 +229,8 @@ export const SegmentedControl = <T extends string>({
             }}
             indicatorX={indicatorX}
             tabWidth={tabWidth}
+            stacked={stacked}
+            onLabelLayout={handleLabelLayout}
             testID={
               testID === undefined
                 ? undefined
@@ -215,6 +256,11 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     overflow: 'hidden',
     backgroundColor: theme.colors.surface,
+    variants: {
+      stacked: {
+        true: { flexDirection: 'column' },
+      },
+    },
   },
   indicator: {
     position: 'absolute',
@@ -237,7 +283,21 @@ const styles = StyleSheet.create(theme => ({
       compact: {
         true: { paddingVertical: theme.spacing.sm },
       },
+      stacked: {
+        true: { flex: 0 },
+      },
+      selected: {
+        true: {},
+      },
     },
+    // Stacked, the selected segment draws its own fill in place of the pill.
+    compoundVariants: [
+      {
+        stacked: true,
+        selected: true,
+        styles: { backgroundColor: theme.colors.primary },
+      },
+    ],
   },
   segmentText: {
     textAlign: 'center',

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import {
   useLocalWrite,
   type WriteSettle,
@@ -23,6 +23,7 @@ import {
   useCategoryIndex,
 } from '#entities/category/categoryData';
 import {
+  measureIn,
   type UnitIndex,
   unitIndexIn,
   unitOfAmount,
@@ -30,10 +31,12 @@ import {
   useUnitIndex,
 } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { dedupeById } from '#utils/dedupeById';
 import type { HeldItem } from '#domain/items/itemSuggestion';
 import { CATEGORY_TABLE } from '#entities/category/categoryRows.generated';
 import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
+import { moneyOf } from '#entities/currency/moneyData';
 import type {
   PantryItem,
   PantryItemBatch,
@@ -55,12 +58,12 @@ import {
 } from './pantryRows.generated';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
 import { inTrackingUnit } from './stock';
-import { toMeasure } from './stockRows';
 import { todayKey } from '#utils/dateUtils';
 
 const measureOrNull = (
   quantity: PantryItemRow['amountLeft'] | null,
-): Measure | null => quantity && toMeasure(quantity);
+  units: UnitIndex,
+): Measure | null => quantity && measureIn(units, quantity);
 
 /**
  * A stack as the app reads it. Its amount is the server's reading, so it shows
@@ -77,12 +80,12 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   displayUnit: heldEntry(units, row.displayUnit),
   netWeightUnit: heldEntry(units, row.packageSize?.unit),
   portionUnitId: row.portionUnitId,
-  amountLeft: toMeasure(row.amountLeft),
+  amountLeft: measureIn(units, row.amountLeft),
   displayAmount: {
     quantity: row.displayAmount.value,
     unitId: row.displayAmount.unit.id,
   },
-  remaining: measureOrNull(row.remaining),
+  remaining: measureOrNull(row.remaining, units),
   remainingNetWeight: row.remaining?.value ?? null,
   lastUsedAt: row.lastUsedAt,
   image: {
@@ -130,12 +133,12 @@ const toPantryItemBatch = (
   isExpiryManual: row.isExpiryManual,
   netWeight: row.packageSize?.value ?? null,
   netWeightUnit: unitOfAmount(units, row.packageSize),
-  packageSize: measureOrNull(row.packageSize),
-  remaining: measureOrNull(row.remaining),
+  packageSize: measureOrNull(row.packageSize, units),
+  remaining: measureOrNull(row.remaining, units),
   remainingNetWeight: row.remaining?.value ?? null,
   storeName: row.store?.name ?? null,
-  costPerUnit: row.unitCost?.money ?? null,
-  totalCost: row.totalCost,
+  costPerUnit: row.unitPrice && moneyOf(row.unitPrice.money),
+  totalCost: row.totalPrice && moneyOf(row.totalPrice),
   purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
   depletedAt: row.depletedAt,
@@ -154,9 +157,9 @@ const breakdownOf = (
         contentUnit,
         perUnitNetWeight: breakdown.perUnit?.value ?? null,
         perUnitNetWeightUnit: heldEntry(units, breakdown.perUnit?.unit),
-        totalNetWeight: breakdown.total?.value ?? null,
-        perUnit: measureOrNull(breakdown.perUnit),
-        total: measureOrNull(breakdown.total),
+        totalNetWeight: breakdown.totalQuantity?.value ?? null,
+        perUnit: measureOrNull(breakdown.perUnit, units),
+        total: measureOrNull(breakdown.totalQuantity, units),
       }
     : null;
 };
@@ -168,17 +171,17 @@ const toPantryItemDetail = (
 ): PantryItemDetail => ({
   ...toPantryItem(row, units),
   acquisitionMethod: row.acquisitionMethod,
-  costPerUnit: row.unitCost?.money ?? null,
-  totalCost: row.totalCost,
+  costPerUnit: row.unitCost && moneyOf(row.unitCost.money),
+  totalCost: row.totalCost && moneyOf(row.totalCost),
   purchase: row.purchase && {
     purchasedAt: row.purchase.purchasedAt,
-    totalPrice: row.purchase.totalPrice,
+    totalPrice: row.purchase.totalPrice && moneyOf(row.purchase.totalPrice),
   },
   storeName: row.store?.name ?? null,
   earliestBatchExpiresOn: row.earliestBatchExpiresOn,
   stillGoodStepDays: row.stillGoodStepDays,
   stillGoodKind: row.stillGoodKind,
-  packageSize: measureOrNull(row.packageSize),
+  packageSize: measureOrNull(row.packageSize, units),
   packageBreakdown: breakdownOf(row.packageBreakdown, units),
   entryImage: row.image && {
     url: row.image.url,
@@ -212,6 +215,17 @@ export function usePantryItemDetail(
 /** A pantry item the device holds, live; null until it holds the row. */
 export function usePantryItem(id: string | null): PantryItem | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
+  const units = useUnitIndex();
+  return row ? toPantryItem(row, units) : null;
+}
+
+/** `usePantryItem`, and once the device drops it the last it held: its list row draws it while it slides out. */
+export function usePreservedPantryItem(id: string): PantryItem | null {
+  const row = usePreservedValue(
+    useRow(PANTRY_ITEM_TABLE, id) ?? undefined,
+    null,
+    id,
+  );
   const units = useUnitIndex();
   return row ? toPantryItem(row, units) : null;
 }
@@ -498,6 +512,19 @@ export function useOpenPantryItemBatch() {
 /** Whether the device holds the stack, read once with no watcher. */
 export const holdsPantryItem = (id: string): boolean =>
   heldRow(PANTRY_ITEM_TABLE, id) !== null;
+
+/** Whether any pantry the device holds has dated food, read once. */
+export const holdsDatedFood = (): boolean => {
+  const store = heldReplica();
+  if (!store) return false;
+  const [dated] = rowDb(store)
+    .select({ id: pantryItemRows.id })
+    .from(pantryItemRows)
+    .where(isNotNull(pantryItemRows.expiresOn))
+    .limit(1)
+    .all();
+  return dated !== undefined;
+};
 
 /**
  * An amount stated in `unitId` in its stack's own unit; null when no factor

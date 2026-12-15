@@ -16,6 +16,7 @@ import type { ReceiptTotalsGap } from '../utils/parsedReceipt';
 import { fromServerReceipt, printedStoreOf } from '../utils/fromServerReceipt';
 import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { moneyOf } from '#entities/currency/moneyData';
 import { heldReplica } from '#replica/heldReplica';
 
 type ServerParse = NonNullable<ReceiptParseQuery['receiptParse']>;
@@ -30,11 +31,11 @@ const apiLineOf = (line: ServerLine, units: UnitIndex) => ({
   product: line.productName,
   name: line.name,
   code: line.articleCode,
-  quantity: line.quantity?.value ?? null,
-  unit: line.quantity?.unitText ?? null,
-  measureUnit: heldEntry(units, line.quantity?.unit),
-  amount: line.totalPrice,
-  unitPrice: line.unitPrice?.money ?? null,
+  quantity: line.writtenQuantity?.value ?? null,
+  unit: line.writtenQuantity?.unitText ?? null,
+  measureUnit: heldEntry(units, line.writtenQuantity?.unit),
+  amount: line.totalPrice && moneyOf(line.totalPrice),
+  unitPrice: line.unitPrice && moneyOf(line.unitPrice.money),
   appliesTo: line.appliesTo,
   packages: line.packages && {
     count: line.packages.count,
@@ -63,7 +64,10 @@ function totalsGapOf(
     warning => warning.code === ReceiptParseWarningCode.TotalsMismatch,
   );
   if (mismatch?.counted == null || mismatch.printed == null) return undefined;
-  return { counted: mismatch.counted.amount, printed: mismatch.printed.amount };
+  return {
+    counted: moneyOf(mismatch.counted).amount,
+    printed: moneyOf(mismatch.printed).amount,
+  };
 }
 
 /** What a finished parse leaves on the draft; nothing while it runs. */

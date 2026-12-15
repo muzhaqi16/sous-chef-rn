@@ -9,7 +9,7 @@ const ranking = (...ids: string[]): RecipeSuggestionsQuery => ({
   __typename: 'Query',
   recipeSuggestions: ids.map(id => ({
     __typename: 'RecipeSuggestion',
-    coverage: 50,
+    coveragePercent: 50,
     missingIngredientCount: 0,
     usedIngredients: [],
     expiringStacks: [],

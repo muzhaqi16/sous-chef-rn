@@ -10,8 +10,8 @@ import { TextLink } from '#components/atoms/TextLink';
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { RowReflowContext, useRowReflow } from '#hooks/animations/useRowReflow';
 import {
+  RowPresenceContext,
   useRowPresence,
-  type PresentRow,
 } from '#hooks/animations/useRowPresence';
 import { PlainAnimatedCellRenderer } from '#hooks/performance/mountedCellRenderer';
 import { SuggestionListItem } from '#features/catalog/components/SuggestionListItem';
@@ -23,10 +23,7 @@ export type SuggestionEntry<T extends BaseSuggestionItem> =
   | { kind: 'row'; key: string; item: T; dismissible: boolean };
 
 const keyOfEntry = (entry: SuggestionEntry<BaseSuggestionItem>) => entry.key;
-const keyExtractor = (row: PresentRow<SuggestionEntry<BaseSuggestionItem>>) =>
-  row.key;
-const getItemType = (row: PresentRow<SuggestionEntry<BaseSuggestionItem>>) =>
-  row.row.kind;
+const getItemType = (entry: SuggestionEntry<BaseSuggestionItem>) => entry.kind;
 
 interface SuggestionListProps<T extends BaseSuggestionItem> {
   entries: readonly SuggestionEntry<T>[];
@@ -53,29 +50,25 @@ export function SuggestionList<T extends BaseSuggestionItem>({
 }: SuggestionListProps<T>) {
   const { t } = useTranslation();
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
-  const listRef = useRef<FlashListRef<PresentRow<SuggestionEntry<T>>>>(null);
+  const listRef = useRef<FlashListRef<SuggestionEntry<T>>>(null);
   const reflow = useRowReflow(listRef);
   const presence = useRowPresence(entries, keyOfEntry, reflow);
 
   const renderEntry = ({
-    item: { key, row: entry, leaving, hidden },
+    item: entry,
     index,
   }: {
-    item: PresentRow<SuggestionEntry<T>>;
+    item: SuggestionEntry<T>;
     index: number;
   }) => {
+    const key = keyOfEntry(entry);
     // The ✕ and the + both take the row away; it slides as it goes.
     const takeAway = (act: (item: T) => void, item: T) => () => {
       presence.slideOut(key);
       act(item);
     };
     return (
-      <PresenceRow
-        rowKey={key}
-        leaving={leaving}
-        hidden={hidden}
-        onLeft={presence.onLeft}
-      >
+      <PresenceRow rowKey={key}>
         {entry.kind === 'header' ? (
           <View style={styles.header(index > 0)}>
             <SectionHeader variant="overline">{entry.title}</SectionHeader>
@@ -107,24 +100,26 @@ export function SuggestionList<T extends BaseSuggestionItem>({
 
   return (
     <RowReflowContext.Provider value={reflow.reflowing}>
-      <FlashList
-        ref={listRef}
-        data={presence.rows}
-        keyExtractor={keyExtractor}
-        getItemType={getItemType}
-        renderItem={renderEntry}
-        CellRendererComponent={PlainAnimatedCellRenderer}
-        renderScrollComponent={BottomSheetScrollable}
-        onScrollBeginDrag={presence.onScrollBeginDrag}
-        contentContainerStyle={contentContainerStyle}
-        drawDistance={FLASHLIST_DEFAULTS.bottomSheet.drawDistance}
-        maxItemsInRecyclePool={
-          FLASHLIST_DEFAULTS.bottomSheet.maxItemsInRecyclePool
-        }
-        ListEmptyComponent={ListEmptyComponent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      />
+      <RowPresenceContext.Provider value={presence.presence}>
+        <FlashList
+          ref={listRef}
+          data={presence.rows}
+          keyExtractor={keyOfEntry}
+          getItemType={getItemType}
+          renderItem={renderEntry}
+          CellRendererComponent={PlainAnimatedCellRenderer}
+          renderScrollComponent={BottomSheetScrollable}
+          onScrollBeginDrag={presence.onScrollBeginDrag}
+          contentContainerStyle={contentContainerStyle}
+          drawDistance={FLASHLIST_DEFAULTS.bottomSheet.drawDistance}
+          maxItemsInRecyclePool={
+            FLASHLIST_DEFAULTS.bottomSheet.maxItemsInRecyclePool
+          }
+          ListEmptyComponent={ListEmptyComponent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        />
+      </RowPresenceContext.Provider>
     </RowReflowContext.Provider>
   );
 }

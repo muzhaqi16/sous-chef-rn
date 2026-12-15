@@ -13,6 +13,7 @@ import type { LineRequest } from '#entities/shoppingList/domain/lineAdd';
 import { AddedContext } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
+import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 import { addedLineInput } from './lineInputs';
 
 /** A line as a write asks for it, under the id the device minted for it. */
@@ -96,10 +97,7 @@ export function newListWrite<TItem extends SentLine>(
         ...(list.homeId != null && { homeId: list.homeId }),
         ...(list.tags != null && { tags: [...list.tags] }),
         ...(list.budget != null && {
-          budgetAmount: {
-            amount: list.budget.amount,
-            currencyCode: list.budget.currencyCode,
-          },
+          budgetAmount: currencyAmountInputOf(list.budget),
         }),
         ...(list.mealPlanId != null && { mealPlanId: list.mealPlanId }),
         ...(lines.items.length > 0 && {

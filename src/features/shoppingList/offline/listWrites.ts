@@ -52,8 +52,11 @@ import {
 } from './localWrites';
 import { editedLineFields } from './editedLineFields';
 import {
-  lineUnitOf,
+  currencyAmountInputOf,
   unitPriceInputOf,
+} from '#entities/currency/moneyInput';
+import {
+  lineUnitOf,
   lineUpdateInput,
   type LineUpdateInput,
 } from './lineInputs';
@@ -156,7 +159,7 @@ export function usePurchaseListLine() {
           isPurchased: true,
           purchasedQuantity: { value: purchasedQuantity, unit },
           ...(purchasedPrice !== null && {
-            purchasedPrice: unitPriceInputOf(
+            unitPrice: unitPriceInputOf(
               {
                 amount: purchasedPrice,
                 currencyCode: resolveCurrency(
@@ -401,10 +404,10 @@ export function useEditList() {
           const budgetAmount =
             amount === null
               ? null
-              : {
+              : currencyAmountInputOf({
                   amount,
                   currencyCode: resolveCurrency(list.currencyCode, preferred),
-                };
+                });
           return {
             input: {
               planning: list.currencyCode

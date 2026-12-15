@@ -33,7 +33,7 @@ const BASIS_UNIT = {
 
 /** `amount` US dollars for one of `unit`, as the API states a price. */
 const dollars = (amount: number, unit: { id: string } = JAR) => ({
-  money: { amount, currencyCode: 'USD' },
+  money: { amount: String(amount), currencyCode: 'USD' },
   per: { value: 1, unitId: unit.id, unit: { id: unit.id } },
 });
 

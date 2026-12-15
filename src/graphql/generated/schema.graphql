@@ -378,8 +378,8 @@ type AdditionCostAnalytics {
 }
 
 """
-Input for adjusting pantry item quantity to match physical count.
-Creates an ADJUSTMENT usage record for audit trail.
+Input for adjusting pantry item quantity to match physical count. Recorded
+for the audit trail: a loss as an ADJUSTMENT, a find as a RESTOCK correction.
 """
 input AdjustPantryItemQuantityInput {
   """
@@ -397,7 +397,10 @@ input AdjustPantryItemQuantityInput {
   The count found, in the unit it states: the stack's tracking unit, or one
   converted exactly within its kind (2.5 lb onto a gram stack; dozens onto
   pieces). Another kind is refused on quantity.unit. The recount's ledger row
-  keeps it as stated.
+  keeps it as stated. A count lost is drawn from the held batches in
+  proportion, at their cost, as an ADJUSTMENT; a count found joins as a new
+  batch valued at the stack's unitCost, its known value over every unit held
+  (uncosted when no batch is costed), recorded as a RESTOCK correction.
   """
   quantity: QuantityInput!
   """Why the adjustment was made (required for audit trail)"""
@@ -405,10 +408,11 @@ input AdjustPantryItemQuantityInput {
   """
   The remaining contents a full recount found (dual-tracked items only), in a unit of
   the stack's net-weight kind, never the tracking unit; another is refused on
-  remaining.unit. On a stack holding batches it is spread over the batches that record a
-  weight, in proportion to what each holds: a lower weight lowers the stack's value at
-  cost, a higher weight does not raise it, and no consumption is recorded. Refused with a
-  ValidationError on this field when no held batch records a weight.
+  remaining.unit. It is spread over the held batches that record a weight, in proportion
+  to what each holds, each keeping its count. Weight lost is recorded as an ADJUSTMENT
+  drawn at cost; weight found joins those batches at their cost basis, recorded as a
+  RESTOCK correction. A loss and an equal find cancel, and neither is consumption. Refused with
+  a ValidationError on this field when no held batch records a weight.
   """
   remaining: QuantityInput
   """
@@ -625,7 +629,8 @@ input BatchAddShoppingListItemInput {
   priority: Priority
   """
   How much to buy, in its unit: the value as a number or text such as
-  '1 1/4'. Omitted, 1 in the item's preferred tracking unit, else in pieces.
+  '1 1/4'. Omitted, 1 in the unit the item is counted in (its preferred
+  tracking unit, else a unit it is sold in), else 1 piece.
   An entry landing on a line the list already holds adds to it, as
   addItemsToShoppingList describes.
   """
@@ -637,8 +642,9 @@ input BatchAddShoppingListItemInput {
   """Where the line is bought: its store, aisle and department"""
   storePrefs: StorePreferencesInput
   """
-  The label shown for the unit, e.g. "milliliters". When omitted: the name the
-  quantity's unit reference used, else the unit's symbol.
+  The label shown for the unit, e.g. "cans" on a line counted in piece. A
+  label that spells the unit itself, in any vocabulary language ("lattine"
+  on a can), is stored as the unit's symbol. When omitted: the unit's symbol.
   """
   unitLabel: String
 }
@@ -658,7 +664,7 @@ type BatchElementFailure implements Error {
   """Set only when the message was masked."""
   errorId: String
   """
-  The input fields the failure names, as a ValidationError names them; empty when it names none.
+  The input fields the failure names, from input as a ValidationError names them (`items[2].quantity.unit`); empty when it names none.
   """
   issues: [FieldIssue!]!
   """
@@ -856,7 +862,9 @@ single-brand field.
 input BrandRefInput @oneOf {
   """The brand's id"""
   id: ID
-  """Matched exactly; a brand is created when none has this name"""
+  """
+  Matched ignoring case, accents, spacing and punctuation (Oat-ly is Oatly, & is and); a brand is created when none has this name
+  """
   name: String
 }
 
@@ -1001,6 +1009,8 @@ input BulkUpdateItemFieldsInput {
   description: String
   """Allergens, ingredients and health benefits"""
   healthInfo: HealthInfoInput
+  """Item units to add, update and remove"""
+  itemUnitOps: ItemUnitOpsInput
   """
   Client-settable item metadata. Deliberately narrower than the stored
   `Item.metadata`: the moderation and audit keys on that column
@@ -1024,10 +1034,8 @@ input BulkUpdateItemFieldsInput {
   tagOps: TagOpsInput
   """The items' kind; null is refused"""
   type: ItemType
-  """Units, tracking unit and density"""
+  """Default unit, tracking unit and density"""
   unitConfig: ItemUnitConfigInput
-  """Units to add, update and remove"""
-  unitOps: UnitOpsInput
   """An admin's to change, as on updateItem"""
   visibility: Visibility
 }
@@ -1082,16 +1090,18 @@ union BulkUpdateItemsResult = AlreadyApplied | BulkUpdateItemsPayload | Conflict
 
 """Progress toward the daily calorie goal"""
 type CalorieGoalProgress {
+  """
+  The profile's daily calorie goal, kcal, as DietaryProfile.calorieTarget states it
+  """
+  calorieTarget: Int!
   """The plan's daily average per person, kcal"""
   currentCalories: Float!
   """
-  currentCalories as a percentage of targetCalories; 100 is on the goal exactly
+  currentCalories as a percentage of calorieTarget; 100 is on the goal exactly
   """
-  percentage: Float!
-  """Where currentCalories stands against targetCalories"""
+  percent: Float!
+  """Where currentCalories stands against calorieTarget"""
   status: GoalStatus!
-  """The profile's daily calorie goal, kcal"""
-  targetCalories: Float!
 }
 
 """A shopping list to stop repeating."""
@@ -1196,7 +1206,7 @@ type CatalogRecipeMatches {
 type Category {
   """Active child categories the caller can see, by sort order, then name"""
   children(
-    """At most this many: default 50, at most 50 (a larger value gives 50)"""
+    """At most this many: default 50, at most 50"""
     first: Int = 50
   ): [Category!]!
   """Display color in hex; null when none"""
@@ -1359,9 +1369,7 @@ A category lookup by name. Only PUBLIC, active categories match, ordered by
 sortOrder, then name.
 """
 input CategorySuggestionsInput {
-  """
-  At most this many suggestions: default 10, at most 50 (a larger value gives 50)
-  """
+  """At most this many suggestions: default 10, at most 50"""
   first: Int = 10
   """Only the children of this category; null selects top-level categories"""
   parentId: ID
@@ -1459,7 +1467,7 @@ input ChangePantryItemUnitInput {
   sent is a recount.
   """
   resolution: PantryUnitChangeResolution
-  """The new tracking unit; one no symbol or name finds is refused"""
+  """The new tracking unit; one no symbol finds is refused"""
   trackingUnit: UnitRefInput!
   """The stack's version, as a preview reported it"""
   version: Int!
@@ -1660,8 +1668,8 @@ input CompleteShoppingListInput {
   completedAt: DateTime
   """The list to complete; the caller needs the right to edit it"""
   id: ID!
-  """In the list's currency"""
-  totalCost: CurrencyAmountInput
+  """The amount spent on the trip, in the list's currency"""
+  totalPrice: CurrencyAmountInput
   """The version read; a newer one refuses the write (VERSION_CONFLICT)"""
   version: Int!
 }
@@ -1959,7 +1967,7 @@ type CookingLog {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): PantryItemUsageConnection!
   """
   Null once the recipe is no longer visible to the viewer, e.g. unpublished by its author.
@@ -2323,6 +2331,8 @@ input CreateItemInput {
   id another user's item or create holds is refused with a ConflictError.
   """
   id: ID
+  """The units the item is packaged, sold or portioned in; at most 100"""
+  itemUnits: [ItemUnitInput!]
   """
   Client-settable item metadata. Deliberately narrower than the stored
   `Item.metadata`: the moderation and audit keys on that column
@@ -2338,8 +2348,8 @@ input CreateItemInput {
   name: String!
   """
   Net quantities the label states (3.4 oz, 96 g), each kept on its unit as a
-  package size; a unit name no unit has creates one. The first is the item's
-  net weight unless packageInfo states one.
+  package size; a unit no symbol finds is refused. The first is the
+  item's net weight unless packageInfo states one.
   """
   netWeights: [QuantityInput!]
   """
@@ -2354,7 +2364,7 @@ input CreateItemInput {
   storeSkus: [StoreSkuInput!]
   """The item's kind; FOOD when omitted. Null is refused"""
   type: ItemType
-  """Units, tracking unit and density"""
+  """Default unit, tracking unit and density"""
   unitConfig: ItemUnitConfigInput
 }
 
@@ -2791,13 +2801,6 @@ input CreatePantryItemInput {
   """
   purchase: PurchaseInfoInput
   """
-  What was bought, as move and restock take it: a measured amount, or a count
-  of packages the server sizes (one package of a scanned product is its
-  package). Packages no size can be found for, landing in a unit of weight or
-  volume, are counted in a counted stack of the item instead.
-  """
-  quantity: StockAmountInput!
-  """
   When the pantry already holds this item, in any unit, add the stock anyway instead of
   refusing with DuplicatePantryItemError. It joins the held stack in the resolved unit, else
   the oldest, where the amount converts into that stack on recorded facts, and that stack is
@@ -2807,6 +2810,13 @@ input CreatePantryItemInput {
   nor checked against a stack it joins.
   """
   shouldForceAdd: Boolean
+  """
+  What was bought, as move and restock take it: a measured amount, or a count
+  of packages the server sizes (one package of a scanned product is its
+  package). Packages no size can be found for, landing in a unit of weight or
+  volume, are counted in a counted stack of the item instead.
+  """
+  stockAmount: StockAmountInput!
   """
   How and where the stack is kept. Omitted parts default: condition GOOD,
   the item's usual storage state (NONE when it has none), and no location.
@@ -2824,9 +2834,10 @@ input CreatePantryItemInput {
   """
   today: LocalDate
   """
-  The label shown for the unit, e.g. "cans" on a stack counted in piece. When
-  omitted: the name the unit reference used, else the item's name for the unit,
-  else the unit's symbol.
+  The label shown for the unit, e.g. "cans" on a stack counted in piece. A
+  label that spells the unit itself, in any vocabulary language ("lattine"
+  on a can), is stored as the unit's symbol. When omitted: the item's name
+  for the unit, else the unit's symbol.
   """
   unitLabel: String
 }
@@ -2888,12 +2899,10 @@ input CreatePantryItemUsageInput {
   Why the stock leaves. RESTOCK and ADJUSTMENT are refused (restockPantryItem and adjustPantryItemQuantity record those); WASTE also sets the stack's own wasteReason.
   """
   purpose: UsagePurpose!
-  """How much was used: an amount in a unit, or everything the stack holds."""
-  quantity: UsageAmountInput!
   """The recipe this use cooked, linked on the ledger row"""
   recipeId: ID
   """
-  Take the stock from this batch alone instead of the stack's usual draw order; with quantity.isWholeStack, everything that batch holds. Refused when the stack does not hold that batch.
+  Take the stock from this batch alone instead of the stack's usual draw order; with usageAmount.isWholeStack, everything that batch holds. Refused when the stack does not hold that batch.
   """
   targetBatchId: ID
   """
@@ -2901,6 +2910,8 @@ input CreatePantryItemUsageInput {
   opened shelf life when that is sooner; without it the expiry is left as it is.
   """
   today: LocalDate
+  """How much was used: an amount in a unit, or everything the stack holds."""
+  usageAmount: UsageAmountInput!
   """Why the stock was wasted. Read only when purpose is WASTE."""
   wasteReason: WasteReason
 }
@@ -2961,14 +2972,14 @@ input CreateReceiptCheckInInput {
   """
   id: ID!
   """
+  The language the receipt is written in, e.g. en-US; lines are remembered per language, en when omitted; a malformed tag is refused
+  """
+  language: String
+  """
   The confirmed lines, 1 to 50. A longer receipt goes in more requests naming
   the same check-in id.
   """
   lines: [ReceiptCheckInLineInput!]!
-  """
-  The receipt's locale, e.g. en-US; lines are remembered per language, the user's own when omitted
-  """
-  locale: String
   """
   The merchant the device read, for a receipt read on the device. With no
   receiptParseId, when the store is the household's own label, the branch it
@@ -3069,8 +3080,10 @@ input CreateReceiptParseInput {
   an id another row holds is ALREADY_EXISTS.
   """
   id: ID!
-  """The receipt's locale, e.g. en-GB, which decides how its dates read"""
-  locale: String
+  """
+  The language the receipt is written in, e.g. en-GB, which decides how its dates read; a malformed tag is refused
+  """
+  language: String
   """
   The receipt's recognized text, one string per photographed page: 1 to 10
   pages, with a deployment limit on their characters in all. A receipt over
@@ -3120,8 +3133,10 @@ input CreateRecipeCaptureInput {
   queued once; an id another row holds is ALREADY_EXISTS.
   """
   id: ID!
-  """The source's locale (en-AU): its decimal mark and measurement region"""
-  locale: String
+  """
+  The language the source is written in (en-AU): its decimal mark and measurement region; a malformed tag is refused
+  """
+  language: String
   """
   1 to 3 photos of a cookbook or printed page: keys from createImageUploadUrl
   with purpose RECIPE_PHOTO. Read once and deleted, whatever the outcome.
@@ -3631,8 +3646,10 @@ An amount of money and the currency it is in. A total is rounded to its
 currency's minor unit; a rate per unit of stock keeps its precision.
 """
 type CurrencyAmount {
-  """The amount, in currencyCode's major unit (euros, not cents)"""
-  amount: Float!
+  """
+  The amount, in currencyCode's major unit (euros, not cents), as a decimal string
+  """
+  amount: Decimal!
   """The ISO 4217 code of the currency the amount is in"""
   currencyCode: CurrencyCode!
 }
@@ -3642,8 +3659,11 @@ An amount of money a client states, with the currency it is in. The
 currency must be one the API lists as active.
 """
 input CurrencyAmountInput {
-  """Never negative, and at most 999,999,999."""
-  amount: Float!
+  """
+  A decimal string in currencyCode's major unit: never negative, at most
+  999,999,999, and with at most 4 decimal places, or 10 for a price per unit.
+  """
+  amount: Decimal!
   """
   The ISO 4217 code of the currency the amount is in; one the API lists as active
   """
@@ -3749,6 +3769,11 @@ input DateRangeInput {
 A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.This scalar is serialized to a string in ISO 8601 format and parsed from a string in ISO 8601 format.
 """
 scalar DateTime @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""
+A decimal number written as a string, such as "12.34": exact, where a JSON number may not be. At most 10 decimal places, at most 15 significant digits, and no exponent.
+"""
+scalar Decimal
 
 """A package figure as the product's label prints it."""
 type DeclaredQuantity {
@@ -5113,15 +5138,12 @@ type DisplayAmount {
   is set: ⅓ doz is not 0.33 doz.
   """
   fraction: String
-  """
-  The unit's short form in the request's language, agreeing with value as
-  it is shown: 3 lattine; a part of one singular as a fraction (½ dozzina,
-  ¼ doz in English, where doz is an abbreviation), plural as a decimal (0.5
-  lattine). So a held amount needs no unit selection.
-  """
-  localizedSymbol: String!
   """The unit value is in"""
   unit: Unit!
+  """
+  The id of unit, so an amount needs no unit selection; the client renders the unit in its own language.
+  """
+  unitId: ID!
   """The amount in unit: 0.25 for a quarter dozen."""
   value: Float!
 }
@@ -5782,7 +5804,9 @@ type FieldIssue {
   """Why the field was refused."""
   message: String!
   """
-  Dotted path to the field, as the input names it (e.g. `items.2.quantity`).
+  Path to the field inside input, in graphql-js form: a list element by its
+  index in brackets (`items[2].quantity`). A batch element's failure names
+  its field the same way, from input, never from the element.
   """
   path: String!
 }
@@ -5868,11 +5892,13 @@ type GramGoalProgress {
   """
   currentGrams as a percentage of targetGrams; 100 is on the goal exactly
   """
-  percentage: Float!
+  percent: Float!
   """Where currentGrams stands against targetGrams"""
   status: GoalStatus!
-  """The profile's daily goal for the nutrient"""
-  targetGrams: Float!
+  """
+  The profile's daily goal for the nutrient, as its …TargetGrams states it
+  """
+  targetGrams: Int!
 }
 
 """What kind of health benefit a claim is."""
@@ -5966,7 +5992,7 @@ type Home {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): HomeInviteConnection!
   """
   Whether the join link is open, so its code joins the home. enableHomeJoinLink
@@ -5997,7 +6023,7 @@ type Home {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): MembershipConnection!
   """The home's name"""
   name: String!
@@ -6009,7 +6035,7 @@ type Home {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): PantryConnection!
   """
   The household's purchases, every member's: each one recorded for this home
@@ -6025,7 +6051,7 @@ type Home {
     """
     filters: PurchaseFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): PurchaseConnection!
   """The home's shopping lists, newest first."""
   shoppingListsConnection(
@@ -6034,7 +6060,7 @@ type Home {
     """Narrows the list: every field given must match"""
     filters: ShoppingListFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ShoppingListConnection!
   """Free-text labels on the home, at most 10; empty when none"""
   tags: [String!]!
@@ -6249,7 +6275,7 @@ type HouseholdUsualPrice {
   """
   unitPrice(
     """
-    The unit the price is per; one no symbol or name finds is refused.
+    The unit the price is per; one no symbol finds is refused.
     Omitted, the unit Item.trackingUnit answers for this barcode with no
     pantry, the unit a scan's add counts in
     """
@@ -6479,24 +6505,25 @@ input InlineItemInput {
   """
   id: ID
   """
+  The units an item created inline is packaged, sold or portioned in, at most 100; ignored when an existing item matches, though a unit no id or symbol finds is refused on its field
+  """
+  itemUnits: [ItemUnitInput!]
+  """
   The name an item created inline takes, cleaned as createItem's and at most
   128 characters. Blank or absent, the server names the item.
   """
   name: String
   """
-  The net weights an item created inline records; ignored when an existing item matches
+  The net weights an item created inline records; ignored when an existing item matches, though a unit no id or symbol finds is refused on its field
   """
   netWeights: [QuantityInput!]
   """
   One package's net content, greater than zero: the package size of an item
-  created inline, and recorded with upc when it is linked. A unit no symbol or
-  name finds is refused.
+  created inline, and recorded with upc when it is linked. A unit no id or
+  symbol finds is refused on packageSize.unit, whether the item is created or
+  matched.
   """
   packageSize: QuantityInput
-  """
-  The units an item created inline is bought and tracked in, at most 100; ignored when an existing item matches
-  """
-  units: [ItemUnitInput!]
   """
   The barcode on the package, matched first. An item created inline takes it
   as its barcode; an item matched by name has it linked, with packageSize and
@@ -6811,7 +6838,7 @@ type Item {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ItemConnection!
   """
   A product's root concept, which recipes match it through. Null for a
@@ -6861,13 +6888,24 @@ type Item {
     homeId: ID!
   ): [Item!]!
   """
+  The item's display name in each language it has one in, by language tag:
+  one per language, beside its own name (name). A client shows the one in
+  the language its user's locale names, else name.
+  """
+  displayNamesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int = 20
+  ): ItemDisplayNameConnection!
+  """
   This item's records in external catalogs such as USDA or Open Food Facts, with each source's own data, oldest first. isPrimary marks the authoritative one.
   """
   externalSourcesConnection(
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """Records from any of these catalogs only; every record when omitted"""
     sources: [ExternalSource!]
   ): ExternalSourceMappingConnection!
@@ -6910,6 +6948,10 @@ type Item {
   """
   isUserCreated: Boolean!
   """
+  Units this item is packaged, sold or portioned in (for example bottle or slice), at most 100; empty when none are declared.
+  """
+  itemUnits: [ItemUnit!]!
+  """
   CONCEPT for what users and recipes name ("Olive oil"); PRODUCT for one brand
   and pack size, found by its barcode. Recipes match a product through its concept.
   """
@@ -6927,7 +6969,10 @@ type Item {
   the barcode has no record.
   """
   matchedVariation: ProductVariation
-  """The item's display name."""
+  """
+  The item's own name, as the catalog stores it. displayNamesConnection
+  holds its names in other languages; the client picks among them.
+  """
   name: String!
   """
   Whether the item is waiting for admin review. Set when a user submits a new
@@ -7018,7 +7063,7 @@ type Item {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ItemConnection!
   """
   The unit a one-tap add of one package counts this item in, for the caller's
@@ -7062,7 +7107,7 @@ type Item {
   """
   similarStorePrices(
     """How many stores: 20 when omitted, at most 50"""
-    first: Int
+    first: Int = 20
   ): [SimilarStorePrice!]!
   """
   Lifecycle state of the catalog entry. Barcode lookups and curated lists return
@@ -7087,7 +7132,7 @@ type Item {
   """
   storePrices(
     """How many stores: 20 when omitted, at most 100"""
-    first: Int
+    first: Int = 20
   ): [ItemStorePrice!]!
   """
   The unit households use this product in (a stack's consume unit, or a use
@@ -7122,10 +7167,6 @@ type Item {
   ): Unit!
   """The item's general kind, such as FOOD, DRINK or HOUSEHOLD."""
   type: ItemType!
-  """
-  Units this item is packaged, sold or portioned in (for example bottle or slice), at most 100; empty when none are declared.
-  """
-  units: [ItemUnit!]!
   """When the item was last changed."""
   updatedAt: DateTime!
   """
@@ -7190,7 +7231,9 @@ input ItemClassificationInput {
   conceptId: ID
   """How the item is normally stored; null is refused"""
   storageState: StorageState
-  """The item's tags, replacing its current ones; null is refused"""
+  """
+  The item's tags, replacing its current ones; null is the same as omitted, and an empty list clears them
+  """
   tags: [String!]
 }
 
@@ -7223,6 +7266,49 @@ type ItemConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+}
+
+"""
+An item's name in one language, tagged with that language. The client picks
+which language to show; the API never picks one for a request.
+"""
+type ItemDisplayName {
+  """
+  The language the name is written in: a canonical BCP 47 tag such as es or pt-BR.
+  """
+  language: String!
+  """The name as written in that language."""
+  text: String!
+}
+
+"""
+A page of ItemDisplayName results. Read "edges" for the rows and "pageInfo" to decide
+whether to request another page.
+"""
+type ItemDisplayNameConnection implements Connection {
+  """The rows in this page, in the connection's sort order."""
+  edges: [ItemDisplayNameEdge!]!
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  isTotalCountCapped: Boolean!
+  """Cursors and flags describing where this page sits in the full result."""
+  pageInfo: PageInfo!
+  """
+  Total rows matching the query across all pages. Computed only when selected; null when not available.
+  """
+  totalCount: Int
+}
+
+"""
+One ItemDisplayName in a paginated result, paired with the cursor that identifies its
+position. Pass the cursor as "after" to resume from just past this edge.
+"""
+type ItemDisplayNameEdge implements Edge {
+  """Opaque position marker for this edge. Do not parse or construct it."""
+  cursor: String!
+  """The ItemDisplayName this edge wraps."""
+  node: ItemDisplayName!
 }
 
 """
@@ -7670,7 +7756,16 @@ type ItemSuggestion {
   """The item's primary category when it is public; null otherwise"""
   category: ItemCategorySuggestion
   """The unit a one-tap add counts the item in, as Item.quickAddUnit"""
-  defaultUnit: ItemUnitSuggestion
+  defaultUnit: Unit
+  """
+  The suggested item's display name in each language it has one in, as Item.displayNamesConnection.
+  """
+  displayNamesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int = 20
+  ): ItemDisplayNameConnection!
   """The item's unique identifier"""
   id: ID!
   """
@@ -7679,7 +7774,9 @@ type ItemSuggestion {
   imageUrl: URL
   """CONCEPT for what recipes name; PRODUCT for one brand and pack size"""
   level: ItemLevel!
-  """The item's name, in the request's language where it has one"""
+  """
+  The item's own name, as Item.name; displayNamesConnection holds its names in other languages
+  """
   name: String!
   """
   One package's size, as Item.packageSize reads it: the item's PACKAGE net
@@ -7725,9 +7822,7 @@ type ItemSuggestionSubmission implements ReviewSubmission {
 
 """What itemSuggestions looks up."""
 input ItemSuggestionsInput {
-  """
-  At most this many suggestions: default 10, at most 50 (a larger value gives 50)
-  """
+  """At most this many suggestions: default 10, at most 50"""
   first: Int = 10
   """
   From 3 characters, a word prefix or anywhere in the name; below that, the start of the name. A misspelling matches nothing. At most 100 characters
@@ -7767,7 +7862,7 @@ type ItemUnit {
   when not stated.
   """
   contents: Quantity
-  """The row's unique identifier; unitOps.removeUnitIds takes it"""
+  """The row's unique identifier; itemUnitOps.removeItemUnitIds takes it"""
   id: ID!
   """Whether the unit is a common one for the item"""
   isCommon: Boolean!
@@ -7781,6 +7876,10 @@ type ItemUnit {
   True when this item is never used in a fraction of this unit (eggs in pieces).
   """
   isWholeUnitsOnly: Boolean!
+  """
+  A name for the package, such as 6-pack or family size; null when none was given
+  """
+  packageDescription: String
   """What the unit suits for this item; empty when not stated"""
   recommendedFor: [UnitRecommendation!]!
   """The unit"""
@@ -7796,10 +7895,12 @@ type ItemUnit {
   version: Int!
 }
 
-"""The units an item is counted and tracked in, and its density."""
+"""
+The unit an item is counted in by default, the unit a pantry tracks it in, and its density.
+"""
 input ItemUnitConfigInput {
   """
-  The unit the item is counted in by default; joins its units when not among them
+  The unit the item is counted in by default; joins its itemUnits when not among them
   """
   defaultUnit: UnitRefInput
   """
@@ -7809,14 +7910,10 @@ input ItemUnitConfigInput {
   densityGramsPerMl: Float
   """
   The unit a pantry counts the item in when an add names none; joins its
-  units when not among them. A name no unit has creates one; null clears it
+  itemUnits when not among them. A unit no symbol finds is refused;
+  null clears it
   """
   preferredTrackingUnit: UnitRefInput
-  """
-  Units to add, or to update where the item already lists the unit; at most
-  100. Never removes one: unitOps.removeUnitIds does.
-  """
-  units: [ItemUnitInput!]
 }
 
 """
@@ -7883,7 +7980,7 @@ input ItemUnitInput {
   packageDescription: String
   """What the unit suits for this item"""
   recommendedFor: [UnitRecommendation!]
-  """The unit this row describes; a name no unit has creates one"""
+  """The unit this row describes; a unit no symbol finds is refused"""
   unit: UnitRefInput!
   """
   Where the item is used in this unit. COOKING or SERVING offers the unit
@@ -7892,26 +7989,17 @@ input ItemUnitInput {
   usageContext: [UnitUsageContext!]
 }
 
-"""A unit, as a suggestion carries it."""
-type ItemUnitSuggestion {
-  """The unit's unique identifier"""
-  id: ID!
-  """Whether the item lists it as its default unit"""
-  isDefault: Boolean!
-  """Whether the item lists it as its preferred unit"""
-  isPreferred: Boolean!
+"""Item units to add, update and remove."""
+input ItemUnitOpsInput {
   """
-  The short form to show, in the request's language, as Unit.localizedSymbol
+  Units to list the item in, or to update where the item already lists the
+  unit; at most 100
   """
-  localizedSymbol: String!
-  """Both forms of localizedSymbol, as Unit.localizedSymbolForms"""
-  localizedSymbolForms: PluralForms!
-  """The canonical English name; localizedSymbol is the one to show"""
-  name: String!
-  """The canonical symbol; localizedSymbol is the one to show"""
-  symbol: String!
-  """What the unit measures"""
-  type: UnitType!
+  addItemUnits: [ItemUnitInput!]
+  """
+  Item units to remove, by ItemUnit.id; an id of another item's is ignored
+  """
+  removeItemUnitIds: [ID!]
 }
 
 """A condition that makes an Item invalid. Reported per field."""
@@ -8624,7 +8712,7 @@ type MealPlan {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ShoppingListConnection!
   """That home; null for a personal plan"""
   home: Home
@@ -8637,7 +8725,7 @@ type MealPlan {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): MealPlanItemConnection!
   """The plan's name; never blank"""
   name: String!
@@ -8853,10 +8941,6 @@ type MealPlanNutritionSummary {
   """
   avgDailyProteinGrams: Float!
   """
-  mealsWithNutrition as a percentage of totalMeals, 0 to 100; 0 for a plan with no meals
-  """
-  coveragePercentage: Float!
-  """
   The totals per meal type: one entry for each type with a meal that carries nutrition
   """
   mealTypeBreakdown: [MealTypeNutrition!]!
@@ -8864,6 +8948,10 @@ type MealPlanNutritionSummary {
   How many planned meals carry any nutrition value, entered on the meal or from its recipe
   """
   mealsWithNutrition: Int!
+  """
+  mealsWithNutrition as a percentage of totalMeals, 0 to 100; 0 for a plan with no meals
+  """
+  mealsWithNutritionPercent: Float!
   """
   Calories (kcal) of one serving of every planned meal, summed; 0 when no meal carries calories
   """
@@ -8962,7 +9050,7 @@ type MealTemplate {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): MealTemplateItemConnection!
   """When a meal plan was last created from it; null if never"""
   lastUsedAt: DateTime
@@ -9208,7 +9296,7 @@ input MeasurementProfileInput {
   """
   isWholePortionsOnly: Boolean
   """
-  The unit one portion is counted in (a clove); one no symbol or name finds is refused; null clears it
+  The unit one portion is counted in (a clove); one no symbol finds is refused; null clears it
   """
   portionUnit: UnitRefInput
   """
@@ -9234,8 +9322,10 @@ type MeasurementRegion {
 What decided the region a source's unit spellings were read in, strongest first.
 """
 enum MeasurementRegionBasis {
-  """The locale the caller sent, or their device's"""
-  CALLER_LOCALE
+  """
+  The language the caller stated for the source, else their device's locale
+  """
+  CALLER_LANGUAGE
   """Nothing said: US customary, as an assumption"""
   DEFAULT
   """The page's declared language (en-AU)"""
@@ -9683,10 +9773,8 @@ input MoveShoppingItemToPantryInput {
   ALREADY_EXISTS. When omitted, the server generates one.
   """
   pantryItemId: ID
-  """Where totalCost came from: PURCHASE (default) or RECEIPT_SCAN."""
+  """Where totalPrice came from: PURCHASE (default) or RECEIPT_SCAN."""
   priceSource: PriceSource
-  """What was bought: an amount in a unit, or a count of packages."""
-  quantity: StockAmountInput!
   """
   The receipt this line was bought on: its store (over the line's preferred
   store), day and number are recorded on the purchase and its price. Send it
@@ -9698,6 +9786,8 @@ input MoveShoppingItemToPantryInput {
   the line stays on the list, stamped as moved.
   """
   shouldRemoveFromList: Boolean
+  """What was bought: an amount in a unit, or a count of packages."""
+  stockAmount: StockAmountInput!
   """Storage location ID (optional)"""
   storageLocationId: ID
   """Storage state (FROZEN, REFRIGERATED, AMBIENT, NONE)"""
@@ -9709,12 +9799,12 @@ input MoveShoppingItemToPantryInput {
   today: LocalDate
   """
   The total paid for the line, as the receipt states it. Recorded exactly;
-  the unit price is derived from it. Omitted, the line's purchasedPrice is
+  the unit price is derived from it. Omitted, the line's unitPrice is
   the price paid, recorded as PURCHASE whatever priceSource says; with
   neither, the purchase records no price. An estimate is never a price paid,
   though it still values the stock.
   """
-  totalCost: CurrencyAmountInput
+  totalPrice: CurrencyAmountInput
 }
 
 """What the moveShoppingItemToPantry mutation returns when it succeeds"""
@@ -9857,11 +9947,14 @@ type Mutation {
     input: AddUsualStoreInput!
   ): AddUsualStoreResult!
   """
-  Adjust pantry item quantity to match a physical count. Creates an ADJUSTMENT
-  usage record with a mandatory reason for the audit trail; the delta
-  (positive or negative) is computed automatically. For a plain quantity set
-  with no audit record, use updatePantryItemQuantity — the two are intentional
-  variants: audited adjust vs. quick set.
+  Adjust pantry item quantity to match a physical count, with a mandatory
+  reason for the audit trail; the difference from what is held is computed
+  automatically. A loss is an ADJUSTMENT drawn from the held batches at their
+  cost. A find is a RESTOCK correction: a count found is valued at the
+  stack's unitCost, its known value over every unit held; weight found joins
+  its batches at their cost basis. Neither is consumption or a purchase. For
+  a plain quantity set with no audit record, use updatePantryItemQuantity —
+  the two are intentional variants: audited adjust vs. quick set.
   """
   adjustPantryItemQuantity(
     """The stack, the count found and why"""
@@ -10841,10 +10934,10 @@ type Mutation {
   ): UpdatePantryItemResult!
   """
   Set a pantry item's quantity directly (supports fractions). A plain setter
-  with no audit record. When reconciling to a physical count and you want an
-  auditable ADJUSTMENT usage record (mandatory reason, auto-computed delta),
-  use adjustPantryItemQuantity instead — the two are intentional variants:
-  quick set vs. audited adjust.
+  with no audit record. When reconciling to a physical count and you want it
+  recorded on the stack's history (mandatory reason, auto-computed
+  difference), use adjustPantryItemQuantity instead — the two are intentional
+  variants: quick set vs. audited adjust.
   """
   updatePantryItemQuantity(
     """The stack and the amount to set"""
@@ -11043,12 +11136,13 @@ enum NetWeightKind {
 """The device's time zone and locale."""
 input NetworkLocationInput {
   """
-  The device's BCP 47 locale (en-US, en-US-u-ms-metric). Its measurement
-  keyword or region decides the unit system of a user whose
-  preferredUnitSystem is SYSTEM. Send null rather than guess: an omitted
-  value keeps the one recorded.
+  The device's BCP 47 locale (en-US, en-US-u-ms-metric), stored in its
+  canonical form; a malformed tag is refused. Its measurement keyword or
+  region decides the unit system of a user whose preferredUnitSystem is
+  SYSTEM. Send null rather than guess: an omitted value keeps the one
+  recorded.
   """
-  language: String
+  locale: String
   """
   The device's IANA time zone, recorded on the device. Omitted keeps the one recorded; null clears it.
   """
@@ -11412,7 +11506,7 @@ type NotificationRecommendedRecipe {
   """
   The share of its ingredients the pantries held when sent, 0-100, rounded. Never recomputed.
   """
-  matchPercentage: Int!
+  coveragePercent: Int!
   """Its name when the recommendation was sent."""
   name: String!
   """The recipe."""
@@ -11571,7 +11665,7 @@ input NutritionFactInput {
   silently. A unit that cannot be converted (notably `IU`, whose factor is
   per-substance) drops the fact rather than storing an unconverted number.
   """
-  quantity: WrittenQuantityInput!
+  writtenQuantity: WrittenQuantityInput!
 }
 
 """
@@ -11589,10 +11683,14 @@ type NutritionFacts {
   calciumMg: Float
   """Energy, kcal"""
   calories: Float
+  """Carbohydrates, the label's total carbohydrate"""
+  carbsGrams: Float
   """Cholesterol"""
   cholesterolMg: Float
   """Dietary fiber"""
   dietaryFiberGrams: Float
+  """Fat, the label's total fat"""
+  fatGrams: Float
   """The nutrition record's unique identifier"""
   id: ID!
   """Iron"""
@@ -11609,12 +11707,8 @@ type NutritionFacts {
   servingSize: WrittenQuantity
   """Sodium"""
   sodiumMg: Float
-  """Total carbohydrates"""
-  totalCarbsGrams: Float
-  """Total fat"""
-  totalFatGrams: Float
-  """Total sugars"""
-  totalSugarsGrams: Float
+  """Sugars, the label's total sugars"""
+  sugarsGrams: Float
   """Trans fat"""
   transFatGrams: Float
   """Vitamin D"""
@@ -11742,7 +11836,7 @@ input NutritionInfoInput {
   """Calories (kcal) per serving; zero or more. Null clears it."""
   caloriesPerServing: Float
   """
-  A detailed nutrition breakdown, as JSON. Null, false, 0 or an empty string leaves it as it is.
+  A detailed nutrition breakdown, as JSON. Null clears it; false, 0 or an empty string leaves it as it is.
   """
   nutritionData: JSON
 }
@@ -11842,7 +11936,7 @@ type PackageBreakdown {
   """
   contents' value times perUnit, in perUnit's unit and read in both unit systems; null with perUnit.
   """
-  total: Quantity
+  totalQuantity: Quantity
 }
 
 """
@@ -11856,11 +11950,11 @@ input PackageInfoInput {
   """
   baseDimension: BaseDimension
   """
-  The amount a quick consume suggests (1 tbsp), greater than 0; a unit no symbol or name finds is created. Null clears it
+  The amount a quick consume suggests (1 tbsp), greater than 0; a unit no symbol finds is refused. Null clears it
   """
   defaultConsumeAmount: QuantityInput
   """
-  The net quantity in its unit (a 12 oz bag is 12 oz), greater than 0; a unit no symbol or name finds is created. Null clears it
+  The net quantity in its unit (a 12 oz bag is 12 oz), greater than 0; a unit no symbol finds is refused. Null clears it
   """
   netWeight: QuantityInput
   """
@@ -11891,7 +11985,7 @@ count in its own unit, with the size recorded on the batch. Stock counted by
 weight or volume takes count × size, converted into its unit through recorded
 facts only: directly within a dimension, across one only through a recorded
 density or the item's own conversion. A size that cannot be converted is
-refused on `quantity.packages.size`. With no size, a create or a move counts the
+refused on `stockAmount.packages.size`. With no size, a create or a move counts the
 packages in a counted stack of the item instead; a restock's stack is fixed,
 so it is refused there.
 """
@@ -11900,7 +11994,7 @@ input PackagesInput {
   count: Int!
   """
   One package's net content, greater than zero, in a unit of measure such as
-  oz or g (a 22 oz jar is 22 oz); a unit no symbol or name finds is refused.
+  oz or g (a 22 oz jar is 22 oz); a unit no symbol finds is refused.
   Omitted: the list line's stated size, else the
   item's own PACKAGE size when the item is one pack (a product holding one
   barcode), else, on a move, the list line's own amount as one package, and
@@ -11912,7 +12006,7 @@ input PackagesInput {
   size: QuantityInput
   """
   The counted unit the packages are counted in (a COUNT unit; any other, or
-  one no symbol or name finds, is refused on `quantity.packages.unit`). On a
+  one no symbol finds, is refused on `stockAmount.packages.unit`). On a
   create or a move it is the unit they land in, a multiple such as a dozen
   restated in its base count; on a restock it must restate into the stack's
   own unit. Omitted: the door's default, the list line's unit or the stack's.
@@ -11959,7 +12053,7 @@ type Pantry {
     """Only the stacks matching every filter given; every stack when omitted"""
     filters: PantryItemFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; most recently added first when omitted. Fields apply in the order createdAt, addedAt, itemName, currentQuantity, expiresOn, not request order
     """
@@ -11986,13 +12080,9 @@ type Pantry {
   The stacks most worth a "still have it?" check for the caller's date:
   active stacks that hold stock and are LOW or MEDIUM, LOW first, then the
   longest unconfirmed, then by id. Answer them with recordPantryStockCheck.
-  Bounded field: first defaults to 20 and is clamped server-side to a
-  maximum of 50.
   """
   stockToConfirm(
-    """
-    At most this many stacks: default 20, at most 50 (a larger value gives 50)
-    """
+    """At most this many stacks: default 20, at most 50"""
     first: Int = 20
     """The caller's calendar date, which the stacks are judged on"""
     today: LocalDate!
@@ -12003,9 +12093,7 @@ type Pantry {
   recentlyDeleted, frequentlyAdded, popular. Each section holds up to first.
   """
   suggestions(
-    """
-    At most this many per section: default 10, at most 50 (a larger value gives 50)
-    """
+    """At most this many per section: default 10, at most 50"""
     first: Int = 10
     """The viewer's calendar date, which expiringSoon counts from."""
     today: LocalDate!
@@ -12120,7 +12208,7 @@ type PantryItem {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """Only batches in this status"""
     status: BatchStatus
   ): PantryItemBatchConnection!
@@ -12138,8 +12226,7 @@ type PantryItem {
   The unit this household uses the stack in (a jar of honey, by the
   tablespoon), as a member set it or as they last stated it on a use. Waste
   leaves it alone. consumptionUnits leads with it while the stack can be
-  consumed in it. A consumption naming no unit still uses the tracking unit.
-  Null until set.
+  consumed in it. Null until set.
   """
   consumeUnit: Unit
   """
@@ -12198,9 +12285,8 @@ type PantryItem {
   image: EntryImage
   """
   Whether this item is low on stock: heldQuantity at or below zero, or at or below
-  minQuantity when a minimum is set. The same definition
-  PantryStats.lowStockCount counts and the isLowStock filter on
-  PantryItemFilters selects.
+  minQuantity when a minimum is set. The same definition the isLowStock
+  filter on PantryItemFilters selects.
   
   Not isLowStockAlertEnabled, which records only whether the user wants to be notified.
   """
@@ -12362,18 +12448,27 @@ type PantryItem {
   """
   trackingUnit: Unit!
   """
-  Value of the REMAINING stock per one of the tracking unit, derived from the
-  item's active batches alongside quantity itself.
+  Value of the REMAINING stock per one of the tracking unit: totalCost over
+  quantity, the known value over every unit held, derived from the item's
+  active batches alongside quantity itself.
   
-  A DISPLAY RATE over totalCost, which is the authoritative figure. It is
-  rounded to cents, so multiplying it back by quantity does not reproduce
-  totalCost; render totalCost for value rather than recomputing it.
+  A rate of totalCost, which is the authoritative figure: kept at a rate's
+  precision and never rounded to the cent ($4.20 over 1,000 g is $0.0042 a
+  gram). Render totalCost for value rather than recomputing it.
   
   Null, not zero, when no remaining batch carries a known cost: an unpriced
   pantry has no average, and reporting one as $0.00 is worse than reporting
   nothing. For what a particular acquisition cost, read its batch.
   """
   unitCost: UnitPrice
+  """
+  The label shown for quantity.unit, as stored and the same in every
+  language: the label the client gave, else the item's name for the unit,
+  else the unit's symbol. A label that spelled the unit itself (its name or
+  symbol, in any vocabulary language) was stored as the unit's symbol, which
+  the client renders in its own language.
+  """
+  unitLabel: String!
   """When the stack last changed"""
   updatedAt: DateTime!
   """
@@ -12383,7 +12478,7 @@ type PantryItem {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """Sort order; most recent movement first when omitted"""
     orderBy: [PantryItemUsageOrder!]
   ): PantryItemUsageConnection!
@@ -12473,18 +12568,11 @@ type PantryItemBatch {
   """
   store: Store
   """
-  What the whole batch cost at intake. Like unitCost, this describes the
-  ACQUISITION and does not shrink as the batch is consumed — for the value of
-  what is left, see unitCostBasis, or PantryItem.totalCost for the stack.
+  What was paid for the whole batch at intake. Like unitPrice, this describes
+  the ACQUISITION and does not shrink as the batch is consumed — for the value
+  of what is left, see unitCostBasis, or PantryItem.totalCost for the stack.
   """
-  totalCost: CurrencyAmount
-  """
-  What was paid per one of the unit ENTERED at intake (the shopper's receipt
-  figure), in that unit. A record of the purchase, unchanged as the batch is
-  drawn down or its stack changes unit. Null when no cost was recorded, or on
-  a batch whose entered unit was never known.
-  """
-  unitCost: UnitPrice
+  totalPrice: CurrencyAmount
   """
   Cost per one unit of this batch's value basis: its remaining contents, in
   the stack's net-weight unit, when the batch tracks weight; otherwise its
@@ -12495,6 +12583,13 @@ type PantryItemBatch {
   value incomplete rather than dragging it toward zero.
   """
   unitCostBasis: UnitPrice
+  """
+  What was paid per one of the unit ENTERED at intake (the shopper's receipt
+  figure), in that unit. A record of the purchase, unchanged as the batch is
+  drawn down or its stack changes unit. Null when no cost was recorded, or on
+  a batch whose entered unit was never known.
+  """
+  unitPrice: UnitPrice
   """When the batch last changed"""
   updatedAt: DateTime!
   """
@@ -12585,18 +12680,16 @@ input PantryItemFilters {
   (default 7), and only items you still have — an item whose quantity is
   zero is not expiring.
   
-  Has NO lower bound, so ALREADY-EXPIRED items are included. This is a
-  deliberate superset of PantryStats.expiringCount, which starts at today.
+  Has NO lower bound, so ALREADY-EXPIRED items are included.
   Clients that want both an Expiring and an Expired section split this one
   page by date: expired is an expiry date before today. A stack dated by a LONG_LIFE_ESTIMATE is
-  never selected, as the stats never count one.
+  never selected.
   """
   isExpiringSoon: Boolean
   """
   Only items that are low on stock: quantity at or below zero, or at or below
   minQuantity when a minimum is set. Exactly the definition
-  PantryStats.lowStockCount counts and PantryItem.isLowStock reports, so a
-  filtered page and the count cannot disagree.
+  PantryItem.isLowStock reports, so a filtered page and the flag cannot disagree.
   
   NOT PantryItem.isLowStockAlertEnabled, which records whether the user wants
   to be notified: a well-stocked item with alerts on is not low, and a depleted
@@ -12757,7 +12850,7 @@ input PantryItemUnitChangePreviewInput {
   sent is a recount.
   """
   resolution: PantryUnitChangeResolution
-  """The new tracking unit; one no symbol or name finds is refused"""
+  """The new tracking unit; one no symbol finds is refused"""
   trackingUnit: UnitRefInput!
 }
 
@@ -12765,7 +12858,7 @@ input PantryItemUnitChangePreviewInput {
 One movement of stock on a pantry stack, as its ledger records it: stock
 arriving (RESTOCK) or leaving through a use, waste, transfer, gift or downward
 correction (ADJUSTMENT). A row outlives its stack, still naming its tracking
-unit through trackingUnitText.
+unit through unitLabel.
 """
 type PantryItemUsage {
   """
@@ -12823,15 +12916,15 @@ type PantryItemUsage {
   """
   On a purchase, the total paid. Null when it is unknown (0 is a known price) and on every other row.
   """
-  totalCost: CurrencyAmount
+  totalPrice: CurrencyAmount
   """
-  The name of the stack's tracking unit as it was when the row was recorded; quantityUsed is in its own unit, which can differ
+  The stack's unitLabel as it was when the row was recorded, naming its tracking unit; quantityUsed is in its own unit, which can differ
   """
-  trackingUnitText: String!
+  unitLabel: String!
   """
   On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one of quantityUsed's unit; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
   """
-  unitCost: UnitPrice
+  unitPrice: UnitPrice
   """
   What recorded the row: RECIPE_AUTO for a deduction made automatically when a recipe was cooked, WASTE for any waste, MANUAL for everything else. RECIPE_MANUAL and TRANSFER are never written.
   """
@@ -13181,24 +13274,24 @@ type ParsedIngredientLine {
   section: String
 }
 
-"""Ingredient lines to read, and the locale they were written in."""
+"""Ingredient lines to read, and the language they are written in."""
 input ParsedIngredientLinesInput {
+  """
+  The language the lines are written in (de-DE): its decimal mark, and its measurement region; a malformed tag is refused
+  """
+  language: String
   """
   One ingredient per line, at most the recipe ingredient limit, each at most 500 characters
   """
   lineTexts: [String!]!
-  """
-  The source's locale (de-DE): its decimal mark, and its measurement region
-  """
-  locale: String
 }
 
 """The packages a receipt line bought, and what one holds"""
 type ParsedPackages {
   """How many packages: 1 unless a count row prints more"""
   count: Int!
-  """What one package holds"""
-  size: PrintedQuantity!
+  """What one package holds, as printed"""
+  size: WrittenQuantity!
 }
 
 """
@@ -13259,14 +13352,6 @@ type ParsedReceiptLine {
   packages: ParsedPackages
   """The product name as printed, on an ITEM"""
   productName: String
-  """
-  How much the line bought: a weight or count printed with it, else the
-  pack size its product ends with ("Goat Cheese 4 oz" is 4 oz), with its unit
-  as printed (lb, kg, ea) and the vocabulary unit that names (pc is piece, lb
-  is pound). Null when no figure is printed. packages states a sized line as
-  packages and their contents
-  """
-  quantity: PrintedQuantity
   """The line as the receipt prints it"""
   text: String!
   """The line's printed total; a discount is negative"""
@@ -13277,6 +13362,14 @@ type ParsedReceiptLine {
   the printed one (text keeps it)
   """
   unitPrice: UnitPrice
+  """
+  How much the line bought: a weight or count printed with it, else the
+  pack size its product ends with ("Goat Cheese 4 oz" is 4 oz), with its unit
+  as printed (lb, kg, ea) and the vocabulary unit that names (pc is piece, lb
+  is pound). Null when no figure is printed. packages states a sized line as
+  packages and their contents
+  """
+  writtenQuantity: WrittenQuantity
 }
 
 """The merchant a receipt prints, as read."""
@@ -13315,23 +13408,6 @@ enum PeriodGranularity {
   MONTHLY
   """One bucket per ISO week, Monday to Sunday"""
   WEEKLY
-}
-
-"""
-A text's two forms by plural category. Pick one per number with the
-language's plural rules (Intl.PluralRules): one where they read the number
-as one, and for a part of one shown as a fraction (½ cup); other for every
-other number: the same part shown as a decimal (0.5 cups), and zero. A
-language whose rules have further categories (few, many) takes other for
-them, as every shipped language does.
-"""
-type PluralForms {
-  """
-  The form for one, and for a part of one shown as a fraction: 1 can, ½ cup
-  """
-  one: String!
-  """The form for every other number: 0 cans, 0.5 cups, 2 cans"""
-  other: String!
 }
 
 """Sub-input for power/battery status"""
@@ -13386,7 +13462,7 @@ type PriceEstimate {
   The estimated price per one of the line's unit, in the list's currency; a
   price stated for another amount is kept per one of the line's unit
   """
-  estimated: UnitPrice
+  unitPrice: UnitPrice
 }
 
 """
@@ -13471,26 +13547,7 @@ input PricingEstimatesInput {
   merges into a line in another unit notes one nothing converts on the line,
   which keeps its own estimate; otherwise it is refused on per.unit.
   """
-  estimatedPrice: UnitPriceInput
-}
-
-"""
-A figure as a receipt or a package prints it: the number, its unit as
-printed, and the vocabulary unit that names when one does.
-"""
-type PrintedQuantity {
-  """
-  The vocabulary unit unitText names (pc is piece, lb is pound), to send as
-  PackagesInput.size.unit and show in the request's language through its
-  localizedSymbol or localizedName; null when it names none
-  """
-  unit: Unit
-  """
-  The unit as printed: fl oz, lb, g, ea; null when the figure prints none
-  """
-  unitText: String
-  """The figure as printed, in unitText"""
-  value: Float!
+  unitPrice: UnitPriceInput
 }
 
 """
@@ -13665,15 +13722,15 @@ type Purchase {
   """Null with unitPrice."""
   totalPrice: CurrencyAmount
   """
+  The label shown for quantity.unit, as stored when the purchase was recorded and the same in every language: the list line's label, else the unit's symbol, which the client renders in its own language
+  """
+  unitLabel: String!
+  """
   The price per one of quantity's unit. Null when the price was never
   observed — a line moved to the pantry or marked purchased without one.
   The purchase still counts; its amount is unknown rather than zero.
   """
   unitPrice: UnitPrice
-  """
-  The unit as written when the purchase was recorded. While it spells quantity's unit itself (its name or symbol, in any language) it reads in the request's language, agreeing with quantity, as quantity.unit.localizedSymbol(quantity:); a label of the client's own is returned as written
-  """
-  unitText: String!
   """
   Incremented on every write; send it back with an update to refuse a stale edit
   """
@@ -13757,16 +13814,16 @@ input PurchaseInfoInput {
   """
   storeId: ID
   """
-  The total paid, recorded exactly; the unit price derives from it, over unitCost. In the same currency as unitCost.
+  The total paid, recorded exactly; the unit price derives from it, over unitPrice. In the same currency as unitPrice.
   """
-  totalCost: CurrencyAmountInput
+  totalPrice: CurrencyAmountInput
   """
   The price paid for an amount of the stock, in any unit that converts into the
   one bought along the item's facts ($3 per lb for stock entered in grams).
-  Recorded per unit or quantity.measured unit, or per package for
-  quantity.packages. A totalCost sent with it wins.
+  Recorded per unit or stockAmount.measured unit, or per package for
+  stockAmount.packages. A totalPrice sent with it wins.
   """
-  unitCost: UnitPriceInput
+  unitPrice: UnitPriceInput
 }
 
 """
@@ -13821,17 +13878,17 @@ input PurchaseTrackingInput {
   """
   purchasedItem: PurchasedItemInput
   """
-  The price paid, in the list's currency, for an amount the line's item
-  converts to its unit; kept per one of the line's unit. Refused on per.unit
-  when nothing converts it, and beside isPurchased false.
-  """
-  purchasedPrice: UnitPriceInput
-  """
   How much was bought, in any unit the line's item converts to the line's
   unit; kept in the line's unit. Refused on unit when nothing converts it,
   and beside isPurchased false.
   """
   purchasedQuantity: QuantityInput
+  """
+  The price paid, in the list's currency, for an amount the line's item
+  converts to its unit; kept per one of the line's unit. Refused on per.unit
+  when nothing converts it, and beside isPurchased false.
+  """
+  unitPrice: UnitPriceInput
 }
 
 """
@@ -13918,7 +13975,7 @@ enum QuantityDisplayPreference {
 
 """An amount in a unit, as a client states it."""
 input QuantityInput {
-  """The unit, by id, symbol or name"""
+  """The unit, by id or symbol"""
   unit: UnitRefInput!
   """The figure: a number, or text such as '1 1/4'"""
   value: FlexibleQuantity!
@@ -13926,18 +13983,8 @@ input QuantityInput {
 
 """One unit system's reading of an amount."""
 type QuantityReading {
-  """Whether unit shows its amounts as fractions (cups do)."""
-  isDisplayedAsFraction: Boolean!
-  """
-  The unit's short form in the request's language, agreeing with value
-  (g and lb as they are, 3 cans as 3 latas in Spanish), so a reading needs
-  no unit selection.
-  """
-  localizedSymbol: String!
-  """The symbol of unit (lb, g, can), so a reading needs no unit selection."""
-  symbol: String!
-  """The dimension of unit: weight, volume or count."""
-  type: UnitType!
+  """The unit value is in"""
+  unit: Unit!
   """The id of unit, so a reading needs no unit selection."""
   unitId: ID!
   """The amount in this system's unit, rounded at its display step"""
@@ -13960,7 +14007,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: BrandFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; by name when omitted. Fields apply in declaration order, not request order
     """
@@ -13981,7 +14028,7 @@ type Query {
   """
   catalogRecipesByIngredients(
     """How many recipes: 25 when omitted, at most 25"""
-    first: Int
+    first: Int = 25
     """
     1 to 20 ingredient names, each at most 100 characters; case and order do not matter
     """
@@ -14001,7 +14048,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: CategoryFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """Sort order; by display position, then name, when omitted"""
     orderBy: [CategoryOrder!]
   ): CategoryConnection!
@@ -14024,32 +14071,30 @@ type Query {
     itemId: ID!
     """
     The unit the stack's net weight is recorded in. Its measure is offered
-    whether or not netWeight is passed. One no symbol or name finds is refused.
+    whether or not netWeight is passed. One no symbol finds is refused.
     """
     netWeightUnit: UnitRefInput
     """
     The stack's own portion unit (PantryItem.portionUnitId), when it defines
     one. Passed with or without its count it is read as the stack's portion,
-    so "clove" is offered first for a bulb stack. One no symbol or name finds
+    so "clove" is offered first for a bulb stack. One no symbol finds
     is refused.
     """
     portionUnit: UnitRefInput
-    """
-    The unit the stack would be tracked in; one no symbol or name finds is refused
-    """
+    """The unit the stack would be tracked in; one no symbol finds is refused"""
     trackingUnit: UnitRefInput!
   ): [RankedUnit!]!
   """
   Whether a conversion is possible between two units, and how confident it is
   """
   conversionAvailability(
-    """The unit to convert from; one no symbol or name finds is refused"""
+    """The unit to convert from; one no symbol finds is refused"""
     fromUnit: UnitRefInput!
     """The catalog item's id"""
     itemId: ID
     """The pantry item's id"""
     pantryItemId: ID
-    """The unit to convert to; one no symbol or name finds is refused"""
+    """The unit to convert to; one no symbol finds is refused"""
     toUnit: UnitRefInput!
   ): ConversionAvailability!
   """List all currencies, optionally filtered by active status."""
@@ -14077,7 +14122,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: DeviceFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): DeviceConnection!
   """Fetch a single home by its ID."""
   home(
@@ -14149,7 +14194,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: ItemFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; most popular first when omitted, and newest first for isRecent. Fields apply in declaration order, not request order
     """
@@ -14174,7 +14219,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: MealPlanFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """Only this home's; every one the caller may read when omitted"""
     homeId: ID
     """
@@ -14194,7 +14239,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: MealTemplateFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; newest first when omitted. Fields apply in declaration order, not request order
     """
@@ -14253,7 +14298,7 @@ type Query {
   nothing.
   """
   parsedIngredientLines(
-    """The lines to read, and their locale"""
+    """The lines to read, and the language they are written in"""
     input: ParsedIngredientLinesInput!
   ): [ParsedIngredientLine!]!
   """
@@ -14265,10 +14310,10 @@ type Query {
     """The pantry item's id"""
     pantryItemId: ID
     """
-    The amount to restate, in the unit it is stated in; a unit no symbol or name finds is refused
+    The amount to restate, in the unit it is stated in; a unit no symbol finds is refused
     """
     quantity: QuantityInput!
-    """The unit to express it in; one no symbol or name finds is refused"""
+    """The unit to express it in; one no symbol finds is refused"""
     toUnit: UnitRefInput!
   ): Quantity
   """
@@ -14280,7 +14325,7 @@ type Query {
     """Diets every recipe must suit"""
     diets: [Diet!]
     """How many recipes: 25 when omitted, at most 25"""
-    first: Int
+    first: Int = 25
     """Intolerances no recipe may contain"""
     intolerances: [Intolerance!]
   ): CatalogRecipeDraw!
@@ -14322,7 +14367,7 @@ type Query {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """The recipe's id"""
     recipeId: ID!
   ): CookingLogConnection!
@@ -14382,7 +14427,7 @@ type Query {
   """
   recipeSuggestions(
     """How many suggestions: 20 when omitted, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Only this home's pantries, those the caller may view; refused unless the caller is an active member. Every pantry the caller may view when omitted
     """
@@ -14406,19 +14451,17 @@ type Query {
     itemId: ID!
     """
     The unit the stack's net weight is recorded in. Its measure is offered
-    whether or not netWeight is passed. One no symbol or name finds is refused.
+    whether or not netWeight is passed. One no symbol finds is refused.
     """
     netWeightUnit: UnitRefInput
     """
     The stack's own portion unit (PantryItem.portionUnitId), when it defines
     one. Passed with or without its count it is read as the stack's portion,
-    so "clove" is offered first for a bulb stack. One no symbol or name finds
+    so "clove" is offered first for a bulb stack. One no symbol finds
     is refused.
     """
     portionUnit: UnitRefInput
-    """
-    The unit the stack would be tracked in; one no symbol or name finds is refused
-    """
+    """The unit the stack would be tracked in; one no symbol finds is refused"""
     trackingUnit: UnitRefInput!
   ): [RankedUnit!]!
   """
@@ -14444,7 +14487,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: ItemFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; ranked by relevance when omitted. Fields apply in declaration order, not request order
     """
@@ -14467,7 +14510,7 @@ type Query {
     """Narrows the matches by item type"""
     filters: SemanticItemFilters
     """How many items: 20 when omitted, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Leave out matches farther than this cosine distance score, from 0 (identical) to 1 (anything); 0.35 when omitted
     """
@@ -14492,11 +14535,15 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: RecipeFilters
     """Page size: default 25, at most 25"""
-    first: Int
+    first: Int = 25
     """The search text, at most 200 characters"""
     query: String!
   ): RecipeSearchNodeConnection!
-  """Search units by name or symbol. At most 10 by default."""
+  """
+  Search units by name or symbol, widened by every spelling the unit
+  vocabulary lists in any language ("cups", "Tbsp.", "cucharadas"). At most
+  10 by default.
+  """
   searchUnits(
     """At most this many: default 10, at most 100"""
     first: Int = 10
@@ -14574,7 +14621,7 @@ type Query {
     """Narrows the list: every field given must match"""
     filters: StoreFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): StoreConnection!
   """What changed in up to 25 scopes, each from its own cursor."""
   syncChanges(
@@ -14589,7 +14636,7 @@ type Query {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 500, at most 500"""
-    first: Int
+    first: Int = 500
     """
     The kinds to list. A client that sends none stays on shopping lists, whichever kinds the server adds
     """
@@ -14603,8 +14650,10 @@ type Query {
     input: SyncSnapshotsInput!
   ): SyncSnapshotsPage!
   """
-  The unit a symbol names, or a spelling the unit vocabulary knows ("liters"
-  is the litre); null when none does. A read: it never creates a unit.
+  The unit whose symbol this is, as a UnitRefInput's symbol matches it: the
+  exact case first, then any case (ml finds mL). A name, an alias or another
+  language's word ("liters", "cucharada") names no unit and answers null. A
+  read: it never creates a unit.
   """
   unitBySymbol(
     """The unit's symbol"""
@@ -14736,8 +14785,6 @@ input ReceiptCheckInLineInput {
   the line as its first send settled it.
   """
   purchaseId: ID!
-  """What was bought: an amount in a unit, or a count of packages"""
-  quantity: StockAmountInput!
   """
   The line's product text as printed; the household's choice for the line is remembered under it
   """
@@ -14757,6 +14804,8 @@ input ReceiptCheckInLineInput {
   False records the purchase, ticks its list line, and leaves the pantry as it is; true when omitted
   """
   shouldAddToPantry: Boolean
+  """What was bought: an amount in a unit, or a count of packages"""
+  stockAmount: StockAmountInput!
   """
   The total paid for the line, after any discount. Absent or null when the
   price is unknown: the purchase and its stock are recorded with no cost, no
@@ -14765,7 +14814,7 @@ input ReceiptCheckInLineInput {
   recorded at nothing paid, with the discount as its saving, and observes no
   price.
   """
-  totalPaid: CurrencyAmountInput
+  totalPrice: CurrencyAmountInput
   """
   The user changed or chose the item rather than accepting the proposal; false
   when omitted. An item accepted as proposed, by any step, is remembered as
@@ -15045,12 +15094,12 @@ input ReceiptResolutionInput {
   The household whose past corrections apply; the pantry's home when a pantry is given
   """
   homeId: ID
+  """
+  The language the receipt is written in, e.g. en-US; corrections are remembered per language, en when omitted; a malformed tag is refused
+  """
+  language: String
   """The receipt's lines, at most 100"""
   lines: [ReceiptLineInput!]!
-  """
-  The receipt's locale, e.g. en-US; corrections are remembered per language, the user's own when omitted
-  """
-  locale: String
   """
   The merchant the parse read; places a store with no chain, or proposes one
   """
@@ -15170,7 +15219,7 @@ type Recipe {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): RecipeIngredientConnection!
   """
   The method's steps in order; empty for an imported recipe whose source gave none.
@@ -15208,7 +15257,7 @@ type Recipe {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Only this home's pantries, those you may view; refused unless you are an active member. Every pantry you may view when omitted
     """
@@ -15271,7 +15320,7 @@ type Recipe {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; newest first when omitted. Fields apply in declaration order, not request order
     """
@@ -15760,9 +15809,9 @@ type RecipeIngredient {
     homeId: ID!
   ): [DietaryAlert!]!
   """
-  The catalog provider's estimated price for this ingredient; null when it states none
+  The catalog provider's estimate of what the ingredient's amount costs to buy; null when it states none
   """
-  estimatedPrice: CurrencyAmount
+  estimatedTotal: CurrencyAmount
   """The line's unique identifier"""
   id: ID!
   """
@@ -16065,18 +16114,18 @@ null when the recipe's source did not supply it.
 type RecipeNutrition {
   """Energy, kcal"""
   calories: Float
+  """Carbohydrates, the label's total carbohydrate"""
+  carbsGrams: Float
   """Dietary fiber"""
   dietaryFiberGrams: Float
+  """Fat, the label's total fat"""
+  fatGrams: Float
   """Protein"""
   proteinGrams: Float
   """Sodium"""
   sodiumMg: Float
-  """Carbohydrates"""
-  totalCarbsGrams: Float
-  """Fat"""
-  totalFatGrams: Float
-  """Sugars"""
-  totalSugarsGrams: Float
+  """Sugars, the label's total sugars"""
+  sugarsGrams: Float
 }
 
 """Recipes matching the recipient's pantries (RECIPE_RECOMMENDATIONS)."""
@@ -16329,7 +16378,7 @@ type RecipeSuggestion {
   The share of the recipe's non-optional ingredients the pantries in scope
   hold, from 0 to 100, pantry basics left out.
   """
-  coverage: Int!
+  coveragePercent: Int!
   """
   The stacks in the pantries in scope expiring within 3 days of today that
   the recipe would use; empty when today was not sent.
@@ -16498,15 +16547,15 @@ type RefreshTokenPayload implements MutationPayload {
 """Sub-input for regional/locale settings"""
 input RegionalSettingsInput {
   """
-  The language the person uses the app in, as a BCP 47 tag such as 'en' or 'en-US', stored in its canonical form; a malformed tag is refused, and null clears it
+  The person's locale, as a BCP 47 tag such as 'en', 'en-US' or 'en-US-u-ms-metric', stored in its canonical form; a malformed tag is refused, and null clears it
   """
-  language: String
+  locale: String
   """
   The user's preferred currency; USD by default, null is refused. A cost recorded with no purchase or list currency is recorded in it
   """
   preferredCurrency: CurrencyCode
   """
-  The measurement system unit pickers offer and amounts are shown in. SYSTEM, the default, follows the requesting device's locale, then language. Null is refused
+  The measurement system unit pickers offer and amounts are shown in. SYSTEM, the default, follows the requesting device's locale, then the person's (locale). Null is refused
   """
   preferredUnitSystem: UnitSystem
   """
@@ -16539,7 +16588,7 @@ input RegisterDeviceInput {
   """The device's form factor; UNKNOWN when omitted. Null is refused"""
   deviceType: DeviceType = UNKNOWN
   """
-  The device's network locale. Only timezone and language are kept, and a region is refused
+  The device's network locale. Only timezone and locale are kept, and a region is refused
   """
   networkLocation: NetworkLocationInput
   """
@@ -17033,13 +17082,13 @@ input RestockPantryItemInput {
   """
   portionsPerPackage: Float
   """
-  What was restocked: an amount in the unit it states, or a count of packages.
-  """
-  quantity: StockAmountInput!
-  """
   When the stock arrived, dating the ledger row and the purchase; the time it is received when omitted. At most a day ahead, and not before 2000.
   """
   restockedAt: DateTime
+  """
+  What was restocked: an amount in the unit it states, or a count of packages.
+  """
+  stockAmount: StockAmountInput!
   """
   The store the stock was bought at, recorded on the batch, the ledger row and the purchase; none when omitted
   """
@@ -17050,16 +17099,16 @@ input RestockPantryItemInput {
   """
   today: LocalDate
   """
-  The total paid, recorded exactly; it wins over unitCost. In the same currency as unitCost.
+  The total paid, recorded exactly; it wins over unitPrice. In the same currency as unitPrice.
   """
-  totalCost: CurrencyAmountInput
+  totalPrice: CurrencyAmountInput
   """
   The price paid for an amount of the stock, in any unit that converts into the
   one restocked along the stack's measurement profile ($3 per lb for stock
-  entered in grams). Recorded per quantity.measured unit, or per package for
-  quantity.packages. A totalCost sent with it wins.
+  entered in grams). Recorded per stockAmount.measured unit, or per package for
+  stockAmount.packages. A totalPrice sent with it wins.
   """
-  unitCost: UnitPriceInput
+  unitPrice: UnitPriceInput
 }
 
 """What the restockPantryItem mutation returns when it succeeds"""
@@ -17404,7 +17453,7 @@ type ShareLink {
   """The souschef:// link: launches the installed app"""
   scheme: String!
   """The https link: opens the installed app, else the web page"""
-  universal: String!
+  universal: URL!
 }
 
 """
@@ -17543,7 +17592,7 @@ type ShoppingList {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ShoppingListCollaboratorConnection!
   """
   When the shopping was done, as given to completeShoppingList; null when not given
@@ -17554,7 +17603,7 @@ type ShoppingList {
   """
   Percentage of the list's items marked purchased, from 0 to 100; 0 for an empty list
   """
-  completionRate: Float!
+  completionPercent: Float!
   """What the lines not yet bought will cost"""
   costToGo: ShoppingListCostToGo!
   """When the list was created"""
@@ -17631,7 +17680,7 @@ type ShoppingList {
     """Narrow the items returned"""
     filters: ShoppingListItemFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; newest first when omitted. Fields apply in declaration order, not request order
     """
@@ -17728,13 +17777,13 @@ type ShoppingList {
   The name the list carries as a template, set with markShoppingListAsTemplate; null for a list never marked as one
   """
   templateName: String
+  """How many items are on the list, purchased or not"""
+  totalItems: Int!
   """
   The amount actually spent, as recorded by completeShoppingList; null when
   none was recorded.
   """
-  totalCost: CurrencyAmount
-  """How many items are on the list, purchased or not"""
-  totalItems: Int!
+  totalPrice: CurrencyAmount
   """
   How many of the list's lines carry no estimated price: the lines estimatedTotal leaves out
   """
@@ -18023,7 +18072,7 @@ type ShoppingListItem {
   """
   item: Item
   """
-  The line's name: the one the client gave it, else the catalog item's name when added. While it equals the catalog item's English name it reads in the request's language; null when the add recorded none
+  The line's name as stored: the one the client gave it, else the catalog item's name when added; null when the add recorded none. The item's displayNamesConnection holds its names in other languages
   """
   itemName: String
   """
@@ -18071,7 +18120,7 @@ type ShoppingListItem {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """
     Sort order; most recent purchase first when omitted. Fields apply in declaration order, not request order
     """
@@ -18112,7 +18161,7 @@ type ShoppingListItem {
   """
   suggestedPrice: PriceSuggestion
   """
-  The label shown for quantity.unit: the label the client gave, else the unit's symbol; null when the line has no unit or none was recorded. While it spells the unit itself (its name or symbol, in any language) it reads in the request's language, agreeing with quantity, as quantity.unit.localizedSymbol(quantity:); a label of the client's own is returned as written
+  The label shown for quantity.unit, as stored and the same in every language: the label the client gave, else the unit's symbol; null when the line has no unit or none was recorded. A label that spelled the unit itself (its name or symbol, in any vocabulary language) was stored as the unit's symbol, which the client renders in its own language
   """
   unitLabel: String
   """When the line last changed"""
@@ -18195,16 +18244,16 @@ type ShoppingListItemPurchaseInfo {
   starts a new purchase cycle and returns the line to that working set.
   """
   movedToPantryAt: DateTime
-  """
-  How much was bought, in the line's unit; may differ from the line's quantity
-  """
-  purchasedAmount: Quantity
   """When the item was purchased"""
   purchasedAt: DateTime
   """Who purchased the item"""
   purchasedBy: User
+  """
+  How much was bought, in the line's unit; may differ from the line's quantity
+  """
+  purchasedQuantity: Quantity
   """The price paid per one of the line's unit, in the list's currency"""
-  purchasedPrice: UnitPrice
+  unitPrice: UnitPrice
 }
 
 """Source information for how a shopping list item was added"""
@@ -18332,7 +18381,7 @@ type ShoppingListSuggestion {
   running-low root), else one the item is bought or tracked in (its preferred
   tracking unit, else its oldest retail unit), never a base measure such as
   a gram. Null when the item has none; an add naming no unit then lands in
-  the item's preferred tracking unit, else in the shared count unit (piece).
+  the unit the item is counted in, else in the shared count unit (piece).
   """
   defaultUnitId: ID
   """
@@ -18511,7 +18560,7 @@ input StockAmountInput @oneOf {
   """
   An amount in the unit it states (500 g, 2 pieces): greater than zero, or
   zero on a create, which opens a stack the household is out of. A unit no
-  symbol or name finds is refused on `quantity.measured.unit`. A count of
+  symbol finds is refused on `stockAmount.measured.unit`. A count of
   packages is `packages`.
   """
   measured: QuantityInput
@@ -18977,7 +19026,7 @@ enum StorePlaceCategory {
 """Where and what to search for in storePlaces."""
 input StorePlacesInput {
   """How many: 20 when omitted, at most 50"""
-  first: Int
+  first: Int = 20
   """Where the search is centred"""
   near: StoreNearInput!
   """How far to reach, in kilometres: 15 when omitted, at most 100"""
@@ -19198,6 +19247,8 @@ input SuggestibleItemChangesInput {
   description: String
   """Proposed allergens, health benefits and ingredient statement"""
   healthInfo: HealthInfoInput
+  """Item units to add or remove"""
+  itemUnitOps: ItemUnitOpsInput
   """
   Proposed photos, uploads of the item. They are stored PENDING with the
   suggestion, and approved or rejected with it.
@@ -19219,8 +19270,6 @@ input SuggestibleItemChangesInput {
   type: ItemType
   """Proposed default unit, density and units"""
   unitConfig: ItemUnitConfigInput
-  """Units to add or remove"""
-  unitOps: UnitOpsInput
 }
 
 """Source of a shopping list suggestion"""
@@ -19261,8 +19310,10 @@ type SyncApplied {
 
 """The scopes one syncChanges call pulls, each from its own cursor"""
 input SyncChangesInput {
-  """Entities per scope, at most 100. The list's own row is not counted"""
-  first: Int
+  """
+  Entities per scope: 100 when omitted, at most 100. The list's own row is not counted
+  """
+  first: Int = 100
   """The scopes to pull, at most 25; pages come back in this order"""
   scopes: [SyncScopeCursorInput!]!
 }
@@ -19859,7 +19910,11 @@ input UiPreferencesInput {
   isTutorialsEnabled: Boolean
 }
 
-"""Unit of measurement type"""
+"""
+A unit of measurement. The API serves a unit by its id, name and symbol, the
+same for every request; a client renders it in its own language from its own
+language files, keyed by the id or the symbol.
+"""
 type Unit {
   """
   The amount from which a quantity reads better in autoConvertToUnit (1000 for grams to kilograms); null when none
@@ -19905,29 +19960,12 @@ type Unit {
   isDisplayedAsFraction: Boolean!
   """Whether the unit belongs to the metric system"""
   isMetric: Boolean!
-  """Both forms of localizedName, picked per number as PluralForms says"""
-  localizedNameForms: PluralForms!
-  """
-  The unit's short form in the request's language. A standard symbol (g, kg,
-  mL, L, oz, lb, fl oz…) is the same in every language; another unit takes
-  the language's abbreviation (pz), else its name there (bolsa), else symbol.
-  English keeps symbol. Where the short form is the unit's name (bolsa, can),
-  it is singular or plural as localizedName reads quantity (2 bolsas, 3 cans);
-  an abbreviation or a standard symbol never changes.
-  """
-  localizedSymbol: String!
-  """
-  Both forms of localizedSymbol, for a client that picks one per number it
-  shows (a list's rows, an amount being edited) as PluralForms says; one
-  field, so no alias per form.
-  """
-  localizedSymbolForms: PluralForms!
   """
   The smallest step an amount in this unit is rounded to (1 for grams, 0.125 for cups)
   """
   minPrecision: Float!
   """
-  The canonical English name, in every language; localizedName is the one to show
+  The canonical English name (gram, cup, can), the same in every language; a client translates it
   """
   name: String!
   """A free-text note about the unit; null when none"""
@@ -19935,7 +19973,7 @@ type Unit {
   """Display position among units, lowest first; 0 when none is set"""
   sortOrder: Int!
   """
-  The canonical symbol, in every language; localizedSymbol is the one to show
+  The canonical symbol (g, cup, can), the same in every language; what a UnitRefInput's symbol matches
   """
   symbol: String!
   """What the unit measures: weight, volume, count, length, area or time"""
@@ -19983,16 +20021,6 @@ type UnitEligibilityError implements Error {
   validUnits: [String!]!
 }
 
-"""Units to add, update and remove."""
-input UnitOpsInput {
-  """Units to add or update, as unitConfig.units; at most 100"""
-  addUnits: [ItemUnitInput!]
-  """
-  Units to remove, by ItemUnit.id; an id of another item's unit is ignored
-  """
-  removeUnitIds: [ID!]
-}
-
 """
 A price for an amount: the money asked or paid for per. A price by the
 pound is 3.00 USD per 1 lb; a normalized price is per 1 kg, 1 L or 1
@@ -20036,16 +20064,21 @@ enum UnitRecommendation {
 }
 
 """
-A unit, by exactly one of its id, its symbol or its name. A symbol matches
-exact case first ("mL" vs "ML"), then any case; a name matches any case. A
-symbol or name no unit has creates a count unit under it.
+A unit the database holds, by exactly one of its id or its canonical symbol
+(Unit.symbol). A symbol matches exact case first, then any case (ml finds
+mL). A name, an alias or another language's word ("tablespoon", "litres",
+"cucharada") names no unit: a client resolves what its user typed to a unit
+first (searchUnits, the unit lists). An id or a symbol no unit has is
+refused with a ValidationError on this field ("No unit has this id or
+symbol"), the same at every operation: no write adds a unit. A shopping
+line's own word for its unit goes in unitLabel.
 """
 input UnitRefInput @oneOf {
   """The unit's id"""
   id: ID
-  """The unit's name, such as gram or cup, matched in any case"""
-  name: String
-  """The unit's symbol, such as g or mL: exact case first, then any case"""
+  """
+  The unit's canonical symbol, such as g, mL or tbsp: exact case first, then any case
+  """
   symbol: String
 }
 
@@ -20100,7 +20133,7 @@ enum UnitSystem {
   METRIC
   """
   The region of the requesting device's registered locale
-  (NetworkLocationInput.language): the US, Liberia and Myanmar read IMPERIAL,
+  (NetworkLocationInput.locale): the US, Liberia and Myanmar read IMPERIAL,
   every other region METRIC. With no region known, the unit pickers offer both
   systems and conversions read metric.
   """
@@ -20329,7 +20362,7 @@ input UpdateDeviceInput {
   """
   isActive: Boolean
   """
-  The device's network locale. Only timezone and language are kept, a region
+  The device's network locale. Only timezone and locale are kept, a region
   is refused, and reporting either marks the device seen.
   """
   networkLocation: NetworkLocationInput
@@ -20685,6 +20718,8 @@ input UpdateItemInput {
   healthInfo: HealthInfoInput
   """The item to update"""
   id: ID!
+  """Item units to add, update and remove"""
+  itemUnitOps: ItemUnitOpsInput
   """
   Photos to add, uploads of this item, APPROVED with the update and committed
   with it. The gallery mutations remove and reorder photos.
@@ -20723,10 +20758,8 @@ input UpdateItemInput {
   tagOps: TagOpsInput
   """The item's kind; null is refused"""
   type: ItemType
-  """Units, tracking unit and density"""
+  """Default unit, tracking unit and density"""
   unitConfig: ItemUnitConfigInput
-  """Units to add, update and remove"""
-  unitOps: UnitOpsInput
   """The version read; a newer one refuses the update (VERSION_CONFLICT)."""
   version: Int!
   """
@@ -21137,9 +21170,7 @@ input UpdatePantryItemInput {
   and a minQuantity set, falling to or below the minimum notifies the home.
   """
   isLowStockAlertEnabled: Boolean
-  """
-  The name shown for the stack; null is refused. The localized name sent back as it was shown leaves it unchanged.
-  """
+  """The name shown for the stack; null is refused."""
   itemName: String
   """
   The stack's portion definition and density; null clears all three. Never moves the quantity.
@@ -21157,7 +21188,9 @@ input UpdatePantryItemInput {
   refused, as is null for condition or storageState; location null clears it.
   """
   storage: StorageDetailsInput
-  """Replaces the stack's labels; null is refused"""
+  """
+  Replaces the stack's labels; null leaves them as they are, and an empty list clears them
+  """
   tags: [String!]
   """
   The empty container's weight, greater than 0, so a recount can weigh it full
@@ -21506,7 +21539,7 @@ input UpdateSettingsInput {
   privacy: PrivacySettingsInput
   """How quantities are formatted"""
   quantityDisplay: QuantityDisplayInput
-  """Language, time zone, currency and unit system"""
+  """Locale, time zone, currency and unit system"""
   regional: RegionalSettingsInput
   """Store mode, Budget & prices and item images"""
   shopping: ShoppingSettingsInput
@@ -21590,9 +21623,7 @@ input UpdateShoppingListItemInput {
   categoryName: String
   """The line to update"""
   id: ID!
-  """
-  The line's own name; null clears it. A localized name sent back as it was shown leaves the name as it is.
-  """
+  """The line's own name; null clears it."""
   itemName: String
   """New free-text notes; null clears them"""
   notes: String
@@ -21936,7 +21967,7 @@ input UpsertItemUnitConversionInput {
   """
   conversionRatio: Float!
   """
-  The unit converted from; with toUnit and itemId it names the conversion an upsert replaces. One no symbol or name finds is refused
+  The unit converted from; with toUnit and itemId it names the conversion an upsert replaces. One no symbol finds is refused
   """
   fromUnit: UnitRefInput!
   """
@@ -21946,7 +21977,7 @@ input UpsertItemUnitConversionInput {
   """A free-text note about the conversion"""
   notes: String
   """
-  The unit converted to; it must measure something else than fromUnit (a volume to a weight, say). One no symbol or name finds is refused
+  The unit converted to; it must measure something else than fromUnit (a volume to a weight, say). One no symbol finds is refused
   """
   toUnit: UnitRefInput!
 }
@@ -22035,7 +22066,7 @@ type UsageByPurpose {
   """How many rows record it"""
   count: Int!
   """Its share of all the rows, from 0 to 100"""
-  percentage: Float!
+  percent: Float!
   """The purpose these rows record"""
   purpose: UsagePurpose!
 }
@@ -22048,7 +22079,7 @@ type UsageBySource {
   """How many rows it recorded"""
   count: Int!
   """Its share of all the rows, from 0 to 100"""
-  percentage: Float!
+  percent: Float!
   """What recorded these rows"""
   source: UsageSource!
 }
@@ -22058,7 +22089,7 @@ type UsageByUnit {
   """How many rows the sum covers"""
   count: Int!
   """The rows' amounts summed, in their tracking unit"""
-  total: Quantity!
+  totalQuantity: Quantity!
 }
 
 """
@@ -22128,7 +22159,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ShoppingListConnection!
   """
   The user's cooking statistics. Null for anyone but the user themselves,
@@ -22212,7 +22243,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): MembershipConnection!
   """
   Which notifications the user receives and how they are delivered. Null
@@ -22235,7 +22266,7 @@ type User {
     """Narrow the notifications returned"""
     filters: NotificationFilters
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
     """Sort order; most recently sent first when omitted"""
     orderBy: [NotificationOrder!]
   ): NotificationConnection!
@@ -22247,7 +22278,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): HomeInviteConnection!
   """
   Pending, unexpired shopping-list invites addressed to the user by account
@@ -22258,7 +22289,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ShoppingListInviteConnection!
   """
   The user's profile; every live account has one, created with the account,
@@ -22294,7 +22325,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): RecipeConnection!
   """
   Everything the user sent for review, newest first, as one timeline: their
@@ -22308,7 +22339,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ReviewSubmissionConnection!
   """Null unless the caller is this user or an admin. See email."""
   role: UserRole
@@ -22326,7 +22357,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): SavedRecipeConnection!
   """
   The user's app settings; null unless the caller is this user or an admin
@@ -22340,7 +22371,7 @@ type User {
     """Resume after this cursor: a previous page's endCursor"""
     after: String
     """Page size: default 20, at most 100"""
-    first: Int
+    first: Int = 20
   ): ShoppingListOwnershipConnection!
 }
 
@@ -22440,9 +22471,9 @@ type UserSettings {
   createdAt: DateTime!
   """
   What SYSTEM means for the requesting device, whatever preferredUnitSystem is
-  now: its registered locale's system, else the language's, else METRIC; never
-  SYSTEM. A client caches it to read SYSTEM, and a Quantity's matching reading,
-  offline.
+  now: its registered locale's system, else the person's (locale), else
+  METRIC; never SYSTEM. A client caches it to read SYSTEM, and a Quantity's
+  matching reading, offline.
   """
   deviceUnitSystem: UnitSystem!
   """The settings row's unique identifier"""
@@ -22468,17 +22499,17 @@ type UserSettings {
   """Whether the app shows its tutorials"""
   isTutorialsEnabled: Boolean!
   """
-  The language the person uses the app in, as a BCP 47 tag such as 'en' or
-  'en-US', which a client sets when it changes; null until one does. What
-  the server writes to the person follows it. It is the fallback locale for
-  preferredUnitSystem SYSTEM, and receipt matching reads it when a receipt
-  states no language, reading English while it is null.
-  """
-  language: String
-  """
   When a client last showed a tutorial the person did not ask for; null until one has. It only moves forward, unless cleared
   """
   lastUnpromptedTutorialAt: DateTime
+  """
+  The person's locale, as a BCP 47 tag such as 'en', 'en-US' or
+  'en-US-u-ms-metric', which a client sets when it changes; null until one
+  does. The server reads it for one thing: the measurement system
+  preferredUnitSystem SYSTEM resolves to. It chooses no text by it; clients
+  translate.
+  """
+  locale: String
   """
   How the person's pantries list their items; ADDED_AT descending until changed
   """
@@ -22488,7 +22519,7 @@ type UserSettings {
   """
   preferredCurrency: CurrencyCode!
   """
-  The measurement system unit pickers offer and amounts are shown in. SYSTEM follows the requesting device's locale, then language.
+  The measurement system unit pickers offer and amounts are shown in. SYSTEM follows the requesting device's locale, then the person's (locale).
   """
   preferredUnitSystem: UnitSystem!
   """
@@ -22768,7 +22799,7 @@ type WasteByReason {
   """How many waste rows give it"""
   count: Int!
   """Its share of the waste rows, from 0 to 100"""
-  percentage: Float!
+  percent: Float!
   """The reason; OTHER for waste recorded without one"""
   wasteReason: WasteReason!
 }
@@ -22857,13 +22888,22 @@ input WorkflowFilterInput {
 }
 
 """
-An amount with its unit kept as text, exactly as a source, a label or a
-person wrote it. Unlike a Quantity, its unit need not be one this API knows,
-so it is never converted.
+An amount with its unit kept as text, exactly as a source, a label, a
+receipt or a person wrote it. Unlike a Quantity, its unit need not be one
+this API knows, so it is never converted; unit is the vocabulary unit the
+text names, when one does.
 """
 type WrittenQuantity {
   """
-  The unit as written (mL, cubic feet); null when the figure was given without one
+  The vocabulary unit unitText names in any vocabulary language (pc is piece,
+  lb is pound, cucharadas is tablespoon), to send as a UnitRefInput by its id;
+  null when it names none
+  """
+  unit: Unit
+  """The id of unit; null when unitText names no vocabulary unit"""
+  unitId: ID
+  """
+  The unit as written (mL, cubic feet, ea); null when the figure was given without one
   """
   unitText: String
   """The figure, in unitText"""

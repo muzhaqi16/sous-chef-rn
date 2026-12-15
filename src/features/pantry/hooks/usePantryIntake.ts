@@ -62,7 +62,7 @@ export function usePantryIntake(pantryId: string | undefined) {
     });
     let outcome: AddPantryItemOutcome = { status: 'added' };
     if (settled.status === 'failed') {
-      // A nested field by its whole path (`quantityMeasuredUnit`): its last
+      // A nested field by its whole path (`stockAmountMeasuredUnit`): its last
       // segment alone (`unit`) does not say which part of the amount it is.
       const field =
         settled.failure?.fieldPath ?? settled.failure?.field ?? undefined;

@@ -1,3 +1,4 @@
+import { moneyOf } from '#entities/currency/moneyData';
 import { asc, desc, eq } from 'drizzle-orm';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
@@ -33,12 +34,7 @@ const toMealPlan = (row: MealPlanRow): MealPlan => ({
   servings: row.planServings,
   ownerId: row.user.id,
   creatorId: row.createdBy?.id ?? null,
-  budget: row.budgetAmount
-    ? {
-        amount: row.budgetAmount.amount,
-        currencyCode: row.budgetAmount.currencyCode,
-      }
-    : null,
+  budget: row.budgetAmount && moneyOf(row.budgetAmount),
   dietaryProfileId: row.dietaryProfile?.id ?? null,
 });
 

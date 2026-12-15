@@ -13,7 +13,8 @@ export type OnlineWriteNeed =
   | 'upload'
   | 'sharedCatalog'
   | 'serverWork'
-  | 'report';
+  | 'report'
+  | 'consent';
 
 /** A write only the server can decide, as the kernel's list holds it. */
 export interface OnlineWrite {

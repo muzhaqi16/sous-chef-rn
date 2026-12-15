@@ -54,7 +54,7 @@ interface PantryItemQuantitySectionProps {
     | 'createdAt'
     | 'catalogItem'
   >;
-  quantityText: string;
+  quantityText: string | null;
 }
 
 /** The item's name and amount, where it is kept, and how long it has left. */

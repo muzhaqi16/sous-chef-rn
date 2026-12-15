@@ -157,7 +157,7 @@ describe('completeLocalStack', () => {
     });
 
     // Unrounded, as the server stores it, in the currency it was typed in.
-    expect(priced.totalCost?.amount).toBeCloseTo(2.95, 10);
+    expect(priced.totalCost?.amount).toBe('2.95');
     expect(priced.totalCost?.currencyCode).toBe('EUR');
     expect(stackOf({ itemName: 'Green onions', quantity: 5 })).toMatchObject({
       unitCost: null,

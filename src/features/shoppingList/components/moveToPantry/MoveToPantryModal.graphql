@@ -23,7 +23,7 @@ query MoveToPantryPurchaseInfo($id: ID!) {
         node {
           version
           id
-          unitText
+          unitLabel
           quantity {
             unit {
               id

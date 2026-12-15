@@ -186,7 +186,7 @@ describe('a pantry add', () => {
     await pressAdd();
 
     const sent = await sentAdd(server);
-    expect(sent.quantity).toEqual(ONE_PACKAGE);
+    expect(sent.stockAmount).toEqual(ONE_PACKAGE);
     expect(sent.item).toEqual({ variationId: 'esm-1' });
     for (const key of ['packageSize', 'unit', 'consumeUnit']) {
       expect(sent).not.toHaveProperty(key);
@@ -232,7 +232,7 @@ describe('a pantry add', () => {
     act(() => theReference({ units: [PIECE] }).land());
     await pressAdd();
 
-    expect((await sentAdd(server)).quantity).toEqual(ONE_PACKAGE);
+    expect((await sentAdd(server)).stockAmount).toEqual(ONE_PACKAGE);
   });
 
   it('sends a package size the person changed', async () => {
@@ -258,7 +258,7 @@ describe('a pantry add', () => {
     typeInto(barcodeTestIDs.scanAmountSize, '2');
     await pressAdd();
 
-    expect((await sentAdd(server)).quantity).toEqual({
+    expect((await sentAdd(server)).stockAmount).toEqual({
       packages: {
         count: 1,
         unit: { id: 'unit-pc' },
@@ -291,17 +291,16 @@ describe('a pantry add', () => {
             container: {
               id: 'unit-can',
               symbol: 'can',
-              localizedSymbolForms: { one: 'can', other: 'can' },
             },
           },
         },
       },
     });
 
-    expect(screen.getByText('6 can of 250 ml')).toBeTruthy();
+    expect(screen.getByText('6 cans of 250 ml')).toBeTruthy();
     await pressAdd();
 
-    expect((await sentAdd(server)).quantity).toEqual({
+    expect((await sentAdd(server)).stockAmount).toEqual({
       packages: {
         count: 6,
         unit: { id: 'unit-can' },
@@ -376,7 +375,7 @@ describe('a pantry add with a unit typed, not picked', () => {
     await pressAdd();
 
     expect(await sentAdd(server)).toMatchObject({
-      quantity: ONE_PACKAGE,
+      stockAmount: ONE_PACKAGE,
       measurementProfile: {
         portionUnit: { id: 'unit-can' },
         portionsPerTrackingUnit: 12,
@@ -438,10 +437,19 @@ describe('a pantry add that cannot go', () => {
 
   // Each path as the API names the part of the amount it refused.
   it.each([
-    ['quantity.packages.size', () => t('errors.field.quantityPackagesSize')],
+    [
+      'stockAmount.packages.size',
+      () => t('errors.field.stockAmountPackagesSize'),
+    ],
     ['packageSize.unit', () => t('errors.field.unit')],
-    ['quantity.measured.unit', () => t('errors.field.quantityMeasuredUnit')],
-    ['quantity.measured.value', () => t('errors.field.quantityMeasuredValue')],
+    [
+      'stockAmount.measured.unit',
+      () => t('errors.field.stockAmountMeasuredUnit'),
+    ],
+    [
+      'stockAmount.measured.value',
+      () => t('errors.field.stockAmountMeasuredValue'),
+    ],
     ['trackingUnit', () => t('errors.field.trackingUnit')],
   ])(
     'shows a refusal on %s on its amount field, opened, and no alert',
@@ -466,7 +474,7 @@ describe('a pantry add that cannot go', () => {
   it('alerts a refusal no amount field can show, naming the input', async () => {
     const { server } = openResults({
       props: { item: OFF_MILK },
-      server: refusingOn('quantity'),
+      server: refusingOn('stockAmount'),
     });
 
     await pressAdd();
@@ -475,7 +483,7 @@ describe('a pantry add that cannot go', () => {
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(alertService.alert).toHaveBeenCalledWith(
       t('labels.error'),
-      t('errors.field.quantity'),
+      t('errors.field.stockAmount'),
     );
   });
 });
@@ -490,7 +498,7 @@ describe('a product from Open Food Facts', () => {
     await pressAdd();
 
     const sent = await sentAdd(server);
-    expect(sent.quantity).toEqual(ONE_PACKAGE);
+    expect(sent.stockAmount).toEqual(ONE_PACKAGE);
     expect(sent.item).toEqual({ variationId: 'off-1' });
   });
 
@@ -503,7 +511,7 @@ describe('a product from Open Food Facts', () => {
 
     await pressAdd();
 
-    expect((await sentAdd(server)).quantity).toEqual(ONE_PACKAGE);
+    expect((await sentAdd(server)).stockAmount).toEqual(ONE_PACKAGE);
   });
 });
 
@@ -551,7 +559,12 @@ describe('a list add', () => {
 
   it.each([
     ['the piece the device holds', MILK, [PIECE], { id: PIECE.id }],
-    ["the API's piece by name, with none held", MILK, [CAN], { name: 'piece' }],
+    [
+      "the API's piece by its symbol, with none held",
+      MILK,
+      [CAN],
+      { symbol: 'pc' },
+    ],
     [
       "the item's preferred unit",
       { ...MILK, preferredUnit: CAN },

@@ -55,7 +55,7 @@ query PantryItemUnitChangePreview($input: PantryItemUnitChangePreviewInput!) {
     # confirmation shows this, so no dozen is computed on the device.
     displayAmountAfter {
       value
-      localizedSymbol
+      unitId
       fraction
     }
     refusal {

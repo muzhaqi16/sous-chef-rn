@@ -111,18 +111,10 @@ fragment pantryReplica_pantryItem on PantryItem {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   brand {
@@ -151,7 +143,6 @@ fragment pantryReplica_pantryItem on PantryItem {
   createdAt
   displayAmount {
     value
-    localizedSymbol
     fraction
     unit {
       id
@@ -206,38 +197,22 @@ fragment pantryReplica_pantryItem on PantryItem {
       metric {
         value
         unitId
-        symbol
-        localizedSymbol
-        isDisplayedAsFraction
-        type
       }
       imperial {
         value
         unitId
-        symbol
-        localizedSymbol
-        isDisplayedAsFraction
-        type
       }
     }
-    total {
+    totalQuantity {
       value
       unitId
       metric {
         value
         unitId
-        symbol
-        localizedSymbol
-        isDisplayedAsFraction
-        type
       }
       imperial {
         value
         unitId
-        symbol
-        localizedSymbol
-        isDisplayedAsFraction
-        type
       }
     }
   }
@@ -251,18 +226,10 @@ fragment pantryReplica_pantryItem on PantryItem {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   pantryId
@@ -302,18 +269,10 @@ fragment pantryReplica_pantryItem on PantryItem {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   remainingPortions {
@@ -370,7 +329,7 @@ fragment pantryReplica_batch on PantryItemBatch {
   isExpiryManual
   # A stated date or a shelf-life estimate; null with no date.
   expiryKind
-  unitCost {
+  unitPrice {
     money {
       amount
       currencyCode
@@ -380,7 +339,7 @@ fragment pantryReplica_batch on PantryItemBatch {
       unitId
     }
   }
-  totalCost {
+  totalPrice {
     amount
     currencyCode
   }
@@ -400,18 +359,10 @@ fragment pantryReplica_batch on PantryItemBatch {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   remaining {
@@ -420,18 +371,10 @@ fragment pantryReplica_batch on PantryItemBatch {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   portionsPerTrackingUnit

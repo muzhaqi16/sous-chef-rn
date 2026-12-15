@@ -6,7 +6,7 @@ import {
   type GestureResponderEvent,
   type TextInputProps,
 } from 'react-native';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { QuantityTextInput } from '#components/atoms/QuantityTextInput';
 import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
 import { StyleSheet } from 'react-native-unistyles';
 import { parseFractionalInput } from '#utils/fractionUtils';
@@ -40,7 +40,7 @@ interface EditableCounterProps {
   onSubmitEditing?: () => void;
 }
 
-/** Pill counter with +/- buttons and an editable field; accepts fractions ("1/2"). */
+/** Pill counter with +/- buttons and a quantity field; accepts fractions ("1/2"). */
 export const EditableCounter: React.FC<EditableCounterProps> = ({
   label,
   value,
@@ -91,7 +91,6 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
     onFocus: () => setIsFocused(true),
     onBlur: () => setIsFocused(false),
     placeholder,
-    keyboardType: 'numbers-and-punctuation',
     editable: !disabled,
     selectTextOnFocus: true,
     textAlign: 'center',
@@ -126,7 +125,10 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
             style={variantStyles.stepper}
           />
 
-          <ThemedTextInput ref={node => assignRef(ref, node)} {...inputProps} />
+          <QuantityTextInput
+            ref={node => assignRef(ref, node)}
+            {...inputProps}
+          />
 
           <IconButton
             name="add"

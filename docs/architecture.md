@@ -151,12 +151,14 @@ way an eager bundler does, and `platformInstallOrder.test.ts` loads what
 | --------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `environment`         | Build-time configuration (`Env`)                           | `env.generated.ts`, via `native/generatedEnv`                                |
 | `keyValueStore`       | Synchronous storage, its readiness and recovery state      | MMKV (`native/storage/keyValueStore`)                                        |
+| `backedUpStore`       | Synchronous storage in an unencrypted file backup carries  | MMKV (`native/storage/backedUpStore`)                                        |
 | `secureStore`         | Session tokens, the durable device id, pending revocations | Keychain (`native/storage/secureStore`)                                      |
 | `platformInfo`        | OS, installed version, emulator                            | `Platform`, react-native-device-info                                         |
 | `appLifecycle`        | Foreground state and its changes                           | `AppState`                                                                   |
 | `connectivity`        | Whether the network is up and reachable, and its changes   | NetInfo's `addEventListener`                                                 |
 | `approximateLocation` | The device's approximate place, asked for on request       | `ApproximateLocationModule` (Core Location reduced accuracy, Android coarse) |
-| `appearance`          | Applies a theme and appearance settings                    | The Unistyles runtime                                                        |
+| `appLanguage`         | The phone's per-app language for the app                   | `AppLanguageModule` (AppCompat); iOS opens the app's Settings page           |
+| `appearance`          | Applies theme and appearance; reports the phone's contrast | The Unistyles runtime; `AccessibilityInfo`                                   |
 | `imagePrefetch`       | Warms the image cache                                      | `CachedImage`'s `preloadImages`                                              |
 | `haptics`             | The feedback an action gives when it runs                  | `HapticService` (react-native-haptic-feedback)                               |
 | `screenReader`        | Speaks a message to a running screen reader                | `AccessibilityInfo.announceForAccessibility`                                 |
@@ -564,7 +566,7 @@ const homeId = useSelectedHomeId();
 const isOnline = useIsOnline();
 ```
 
-Grouped hooks (`usePantryState`, `usePreferences`, `useAuthTokens`, …) use
+Grouped hooks (`usePantryState`, `useHomeState`, `useNavigationUtils`, …) use
 `useShallow` internally, so destructuring several related values costs one
 subscription.
 
@@ -804,7 +806,7 @@ those repos.
 - `deviceReceiptReading` turns reading on the phone off, and every receipt then goes to the server.
 - A new version of the package is pinned only after `scripts/receipt-rules/hermes-check.mjs` passes. Run against the dev app with the receipt scan screen open, it reads the package's corpus under the app's Hermes and in Node. It fails when a reading differs between the two, or an accepted reading departs from its receipt. Installing needs `NODE_AUTH_TOKEN` (`docs/development.md`).
 - A scan is at most four pages (`MAX_PHOTOS`), the most the API reads as photos: Android's scanner stops there. iOS's takes no limit, so a longer scan is read from its text, and one the phone cannot read is not sent in part.
-- With the user's one-time consent (`receiptPhotoConsentStore`, session-scoped) and a connection, a scan of up to four pages sends photos (`createReceiptParse { photos }`).
+- With the account's yes and a connection, a scan of up to four pages sends photos (`createReceiptParse { photos }`). The answer is the account row's `receiptPhotoReadingConsent`, recorded online through `recordConsent` for every device, so the server refuses a photo the account has not agreed to: the upload `FORBIDDEN`, after which the scan reads the account again and uses the text.
 - `TextRecognition.preparePhotos({ keepPages })` prepares the photos first, and `recognizeAndDelete` then reads the text from the same pages. The native side runs calls in order, so the pages are never deleted under the preparation. The photos go up together, within one time limit, only once the text is read and the phone could not read the receipt: their masks come from the text.
 - `receiptPhotoMasks` covers what the phone read as personal: the payment block as a full-width band along its rows from its first payment row after an item to the receipt's end, its date rows left open, and above it each row redaction drops or masks, an email, and a phone below the header, line by line. `TextRecognition.maskPhotos` paints them into the prepared JPEG (a build without it sends the photos as they are). A parse sends `hasMaskedPhotos: true` only when every photo was masked, and with no payment block read nothing is masked: the API lets only a marked photo reach a hosted model.
 - The redacted text stays beside the photos as the fallback: offline, a failed upload, or a photo parse that reads nothing. The draft records which one a parse read (`serverParse.via`).
@@ -1007,8 +1009,9 @@ shape.
 `src/theme/` holds foundations (colors, typography, spacing, radii, shadows,
 sizes, breakpoints, zIndex, motion durations, the palette derivation and the
 appearance options), theme composition, and the appearance system —
-light/dark/system, brand color, density, font scale, and high contrast, all
-derived at runtime (`foundations/derivePalette.ts`, `applyAppearance.ts`).
+light/dark/system, brand color, density, font scale, and high contrast (on
+while the app's switch is on or the phone asks for more contrast), all derived
+at runtime (`foundations/derivePalette.ts`, `applyAppearance.ts`).
 `foundations/` is core and has no React Native in it; the rest of `src/theme/`
 is the Unistyles runtime.
 

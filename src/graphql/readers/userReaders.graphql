@@ -68,6 +68,10 @@ fragment UserReaders on User {
     phone
     profileVisibility
   }
+  receiptPhotoReadingConsent {
+    id
+    isGranted
+  }
   role
   settings {
     id
@@ -75,11 +79,18 @@ fragment UserReaders on User {
     isBudgetAndPricesEnabled
     isPartnerSharingEnabled
     isPersonalizedAdsEnabled
+    isShoppingListItemImagesEnabled
     isStoreModeEnabled
     isTutorialsEnabled
-    language
+    lastUnpromptedTutorialAt
+    locale
+    pantryItemOrder {
+      direction
+      field
+    }
     preferredCurrency
     preferredUnitSystem
     timezone
+    tutorialProgressKeys
   }
 }

@@ -168,7 +168,7 @@ describe('duplicating a meal plan', () => {
           planType: 'WEEKLY',
           description: 'A week of food',
           servings: 4,
-          budgetAmount: { amount: 90, currencyCode: 'USD' },
+          budgetAmount: { amount: '90', currencyCode: 'USD' },
           homeId: 'home-1',
         },
       },

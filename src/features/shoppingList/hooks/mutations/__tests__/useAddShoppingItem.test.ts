@@ -95,7 +95,7 @@ describe('useAddShoppingItem', () => {
 
     expect(sentLines(server)).toEqual([
       expect.objectContaining({
-        quantity: { value: '2.2', unit: { name: 'piece' } },
+        quantity: { value: '2.2', unit: { symbol: 'pc' } },
       }),
     ]);
   });

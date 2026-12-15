@@ -76,17 +76,17 @@ export function editedLineFields(
     ...(input.positionKey != null && { positionKey: input.positionKey }),
     ...(input.unitLabel !== undefined && { unitLabel: input.unitLabel }),
     ...localQuantityFields(input, line),
-    ...(input.pricing?.estimatedPrice !== undefined && {
+    ...(input.pricing?.unitPrice !== undefined && {
       priceEstimate: {
         __typename: 'PriceEstimate',
-        estimated: input.pricing.estimatedPrice && {
+        unitPrice: input.pricing.unitPrice && {
           __typename: 'UnitPrice',
           money: {
             __typename: 'CurrencyAmount',
-            ...input.pricing.estimatedPrice.money,
+            ...input.pricing.unitPrice.money,
           },
           // A unit sent by name is unstated until the server answers.
-          per: figureIn(1, input.pricing.estimatedPrice.per.unit.id ?? ''),
+          per: figureIn(1, input.pricing.unitPrice.per.unit.id ?? ''),
         },
       },
     }),

@@ -8,7 +8,12 @@ import {
   PANTRY_ITEM_DEFAULTS,
   type PantryItemFields,
 } from './pantryRows.generated';
-import { figureIn, unitRef, unitsReadIn } from '#entities/unit/unitData';
+import { figureIn, unitRef } from '#entities/unit/unitData';
+import {
+  AMOUNT_SCALE,
+  decimalOf,
+  RATE_SCALE,
+} from '#entities/currency/moneyInput';
 import { typedExpiryKind } from './restatedStack';
 import { readingOf } from './stockRows';
 import type { LocalPantryItem } from './writeLocalPantryItem';
@@ -51,10 +56,6 @@ export function completeLocalStack(
   // The stated unit only: the API resolves an unstated one from data the device lacks.
   const unit = row.unitId ? unitRef(row.unitId) : fields.trackingUnit;
   const size = row.packageSize;
-  const units = unitsReadIn(
-    read,
-    size ? [unit.id, size.netWeightUnitId] : [unit.id],
-  );
   const remaining = size
     ? row.remainingNetWeight === undefined
       ? quantity * size.netWeight
@@ -62,17 +63,7 @@ export function completeLocalStack(
     : null;
   // Figures the write states are in the stack's own unit, as the server holds them.
   const inUnit = (value: number) => figureIn(value, unit.id);
-  const unitCost: PantryItemFields['unitCost'] = row.costPerUnit
-    ? {
-        __typename: 'UnitPrice',
-        money: {
-          __typename: 'CurrencyAmount',
-          amount: row.costPerUnit.amount,
-          currencyCode: row.costPerUnit.currencyCode,
-        },
-        per: inUnit(1),
-      }
-    : null;
+  const cost = row.costPerUnit;
   return {
     ...fields,
     id,
@@ -96,25 +87,15 @@ export function completeLocalStack(
       fullPackages: Math.floor(quantity),
     },
     trackingUnit: unit,
-    amountLeft: readingOf(units.get(unit.id), quantity, unit.id),
+    amountLeft: readingOf(quantity, unit.id),
     displayAmount: { ...fields.displayAmount, value: quantity, unit },
     ...(size && {
       packageSize: {
-        ...readingOf(
-          units.get(size.netWeightUnitId),
-          size.netWeight,
-          size.netWeightUnitId,
-        ),
+        ...readingOf(size.netWeight, size.netWeightUnitId),
         unit: unitRef(size.netWeightUnitId),
       },
       remaining:
-        remaining === null
-          ? null
-          : readingOf(
-              units.get(size.netWeightUnitId),
-              remaining,
-              size.netWeightUnitId,
-            ),
+        remaining === null ? null : readingOf(remaining, size.netWeightUnitId),
     }),
     ...(row.portions && {
       portionUnitId: row.portions.unitId,
@@ -151,12 +132,24 @@ export function completeLocalStack(
     acquisitionMethod: row.acquisitionMethod ?? fields.acquisitionMethod,
     tags: row.tags ?? [],
     storageNotes: row.storageNotes ?? null,
-    unitCost,
-    totalCost: unitCost && {
-      __typename: 'CurrencyAmount',
-      amount: unitCost.money.amount * quantity,
-      currencyCode: unitCost.money.currencyCode,
-    },
+    unitCost: cost
+      ? {
+          __typename: 'UnitPrice',
+          money: {
+            __typename: 'CurrencyAmount',
+            amount: decimalOf(cost.amount, RATE_SCALE),
+            currencyCode: cost.currencyCode,
+          },
+          per: inUnit(1),
+        }
+      : null,
+    totalCost: cost
+      ? {
+          __typename: 'CurrencyAmount',
+          amount: decimalOf(cost.amount * quantity, AMOUNT_SCALE),
+          currencyCode: cost.currencyCode,
+        }
+      : null,
     brand: row.brand
       ? {
           ...cachedRecord(cache, LocalStackRow_BrandFragmentDoc, {

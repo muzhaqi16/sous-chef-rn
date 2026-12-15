@@ -21,7 +21,6 @@ import { reachOf } from '#replica/localReplica';
 import { decodeRow } from '#replica/rowTables';
 import { landListSeed } from '../scopeRowSeed';
 import { holdScopes } from '../listRowSeed';
-import { asAbbreviation, readingAsAbbreviation } from './unitLabels';
 
 export interface PantryItemFixture {
   id: string;
@@ -67,14 +66,11 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
   const held = item.heldQuantity ?? item.quantity ?? 1;
   const trackingUnitId =
     typeof item.unit?.id === 'string' ? item.unit.id : piece.id;
-  const reading = readingAsAbbreviation({
+  const reading = {
     __typename: 'QuantityReading',
     value: held,
     unitId: piece.id,
-    symbol: piece.symbol,
-    isDisplayedAsFraction: false,
-    type: UnitType.Count,
-  });
+  };
   return {
     __typename: 'PantryItem',
     id: item.id,
@@ -92,13 +88,8 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
     displayAmount: {
       __typename: 'DisplayAmount',
       value: held,
-      localizedSymbol: piece.symbol,
       fraction: null,
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: piece.id,
-        symbol: piece.symbol,
-      }),
+      unit: { __typename: 'Unit', id: piece.id, symbol: piece.symbol },
     },
     amountLeft: {
       __typename: 'Quantity',
@@ -107,7 +98,7 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
       metric: reading,
       imperial: reading,
     },
-    trackingUnit: item.unit ?? asAbbreviation(piece),
+    trackingUnit: item.unit ?? piece,
     displayUnit: item.displayUnit ?? null,
     consumeUnit: null,
     packageSize: null,

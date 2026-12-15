@@ -152,8 +152,8 @@ describe('useStoreModeCart', () => {
         purchaseTracking: {
           isPurchased: true,
           purchasedQuantity: { value: 2, unit: { id: PIECE_ID } },
-          purchasedPrice: {
-            money: { amount: 3.5, currencyCode: 'USD' },
+          unitPrice: {
+            money: { amount: '3.5', currencyCode: 'USD' },
             per: { value: 1, unit: { id: PIECE_ID } },
           },
           purchasedItem: { itemId: 'jif-creamy' },

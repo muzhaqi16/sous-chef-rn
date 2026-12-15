@@ -22,7 +22,6 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import type { QueuedMutation } from '#apollo/offlineQueue/types';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 /**
  * Offline, the edit form queues its quantity write and its field write with the
@@ -189,13 +188,13 @@ function startServer() {
       __typename: 'PantryItem',
       id: 'item-1',
       pantryId: 'pantry-1',
-      trackingUnit: asAbbreviation({
+      trackingUnit: {
         __typename: 'Unit',
         id: 'unit-1',
         symbol: 'L',
         name: 'Liter',
         type: UnitType.Volume,
-      }),
+      },
     },
   });
   mockClient = new ApolloClient({

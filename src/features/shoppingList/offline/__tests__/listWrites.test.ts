@@ -25,6 +25,7 @@ import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { DEFAULT_CURRENCY } from '#domain/currency';
 import { unitIdOf } from '#/test-utils/builders/reference';
+import { money } from '#/test-utils/fixtures/money';
 import {
   useEditList,
   useEditListLine,
@@ -240,8 +241,8 @@ describe('a recorded purchase', () => {
         purchaseTracking: {
           isPurchased: true,
           purchasedQuantity: { value: 2, unit: GALLON },
-          purchasedPrice: {
-            money: { amount: 4.5, currencyCode: 'EUR' },
+          unitPrice: {
+            money: { amount: '4.5', currencyCode: 'EUR' },
             per: { value: 1, unit: GALLON },
           },
           purchasedItem: { variationId: 'var-1' },
@@ -262,9 +263,9 @@ describe('a recorded purchase', () => {
           purchaseInfo: {
             isPurchased: true,
             movedToPantryAt: null,
-            purchasedAmount: { value: 2, unitId: GALLON.id },
-            purchasedPrice: {
-              money: { amount: 4.5, currencyCode: 'EUR' },
+            purchasedQuantity: { value: 2, unitId: GALLON.id },
+            unitPrice: {
+              money: money(4.5, 'EUR'),
               per: { value: 1, unitId: GALLON.id },
             },
           },
@@ -493,7 +494,7 @@ describe("a list's settings", () => {
         id: 'list-1',
         version: 1,
         planning: {
-          budgetAmount: { amount: 75, currencyCode: DEFAULT_CURRENCY },
+          budgetAmount: { amount: '75', currencyCode: DEFAULT_CURRENCY },
         },
       },
     ]);

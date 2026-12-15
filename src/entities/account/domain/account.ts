@@ -33,6 +33,20 @@ export interface AccountProfile {
  */
 export type ProfileChanges = Partial<Omit<AccountProfile, 'avatar'>>;
 
+/** What the person's pantries sort their items by, under the API's names. */
+export type PantryItemOrderField =
+  | 'ADDED_AT'
+  | 'CREATED_AT'
+  | 'CURRENT_QUANTITY'
+  | 'EXPIRES_ON'
+  | 'ITEM_NAME';
+
+/** How the person's pantries list their items, on every device they use. */
+export interface PantryItemOrder {
+  readonly field: PantryItemOrderField;
+  readonly direction: 'ASC' | 'DESC';
+}
+
 /** How the app reads for the person, on every device they use. */
 export interface AccountSettings {
   readonly id: string;
@@ -47,6 +61,8 @@ export interface AccountSettings {
   readonly preferredCurrency: string;
   /** The IANA zone the account is timed in; "UTC" until a device writes its own. */
   readonly timezone: string;
+  readonly isShoppingListItemImagesEnabled: boolean;
+  readonly pantryItemOrder: PantryItemOrder;
 }
 
 /** What a person eats and plans for: daily goals and cooking limits. */

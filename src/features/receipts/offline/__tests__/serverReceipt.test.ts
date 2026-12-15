@@ -8,6 +8,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { ReceiptParseReadersFragment } from '#graphql/readers/receiptParseReaders.generated';
 import { todayKey } from '#utils/dateUtils';
+import type { Money } from '#domain/money';
 import { classifyCreateResult, outcomeOf } from '../serverReceipt';
 import { fromServerReceipt } from '../../utils/fromServerReceipt';
 import { receiptReviewLines, seedChoice } from '../../utils/receiptReviewLines';
@@ -34,7 +35,7 @@ const line = (
   productName: null,
   name: null,
   articleCode: null,
-  quantity: null,
+  writtenQuantity: null,
   unitPrice: null,
   totalPrice: null,
   appliesTo: null,
@@ -47,12 +48,14 @@ const printed = (
   value: number,
   unitText: string,
   unitId?: string,
-): NonNullable<ServerLine['quantity']> => ({
-  __typename: 'PrintedQuantity',
+): NonNullable<ServerLine['writtenQuantity']> => ({
+  __typename: 'WrittenQuantity',
   value,
   unitText,
   unit: unitId === undefined ? null : { __typename: 'Unit', id: unitId },
 });
+
+const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
 /** A line as the review reads it, a field the API left out null. */
 const readLine = (
@@ -88,12 +91,12 @@ describe('fromServerReceipt', () => {
         kind: ReceiptLineKind.Item,
         product: 'KRO WHL MILK',
         code: '0001111041700',
-        amount: money(3.29),
+        amount: usd(3.29),
       }),
       readLine({
         text: 'SC KROGER SAVINGS 0.50-',
         kind: ReceiptLineKind.Discount,
-        amount: money(-0.5),
+        amount: usd(-0.5),
         appliesTo: 1,
       }),
       readLine({
@@ -102,28 +105,28 @@ describe('fromServerReceipt', () => {
         product: 'BANANAS',
         quantity: 2.14,
         unit: 'lb',
-        unitPrice: money(0.59),
-        amount: money(1.26),
+        unitPrice: usd(0.59),
+        amount: usd(1.26),
       }),
       readLine({
         text: 'BOTTLE DEPOSIT 0.10',
         kind: ReceiptLineKind.Deposit,
-        amount: money(0.1),
+        amount: usd(0.1),
       }),
       readLine({
         text: 'SUBTOTAL 4.15',
         kind: ReceiptLineKind.Subtotal,
-        amount: money(4.15),
+        amount: usd(4.15),
       }),
       readLine({
         text: 'TAX 0.00',
         kind: ReceiptLineKind.Tax,
-        amount: money(0),
+        amount: usd(0),
       }),
       readLine({
         text: 'VISA 4.15',
         kind: ReceiptLineKind.Payment,
-        amount: money(4.15),
+        amount: usd(4.15),
       }),
     ],
   };
@@ -160,10 +163,6 @@ describe('fromServerReceipt', () => {
   it('carries the known unit a printed one names to the review line', () => {
     const piece: ReadLine['measureUnit'] = {
       symbol: 'pc',
-      localizedSymbolForms: {
-        one: 'pz',
-        other: 'pz',
-      },
     };
     const [named, unnamed] = receiptReviewLines(
       fromServerReceipt({
@@ -192,10 +191,6 @@ describe('fromServerReceipt', () => {
     const fluidOunce: NonNullable<ReadLine['packages']>['size']['measureUnit'] =
       {
         symbol: 'fl oz',
-        localizedSymbolForms: {
-          one: 'fl oz',
-          other: 'fl oz',
-        },
       };
     const [milk, bananas] = receiptReviewLines(
       fromServerReceipt({
@@ -206,7 +201,7 @@ describe('fromServerReceipt', () => {
             kind: ReceiptLineKind.Item,
             quantity: 64,
             unit: 'fl oz',
-            amount: money(4.29),
+            amount: usd(4.29),
             packages: {
               count: 1,
               size: {
@@ -221,7 +216,7 @@ describe('fromServerReceipt', () => {
             kind: ReceiptLineKind.Item,
             quantity: 2.13,
             unit: 'lb',
-            amount: money(1.26),
+            amount: usd(1.26),
           }),
         ],
       }),
@@ -254,8 +249,8 @@ describe('fromServerReceipt', () => {
           code: '000000040110',
           quantity: 2.21,
           unit: 'lb',
-          unitPrice: money(0.46),
-          amount: money(1.02),
+          unitPrice: usd(0.46),
+          amount: usd(1.02),
         }),
         // The text prints a code and a price the server did not give.
         readLine({
@@ -297,7 +292,7 @@ describe('fromServerReceipt', () => {
           product: 'BANANAS',
           quantity: 2.21,
           unit: 'lb',
-          amount: money(1.02),
+          amount: usd(1.02),
         }),
         // As the server folds it: its figures moved onto the item.
         readLine({
@@ -323,16 +318,8 @@ describe('fromServerReceipt', () => {
         {
           __typename: 'ReceiptParseWarning',
           code: ReceiptParseWarningCode.TotalsMismatch,
-          counted: {
-            __typename: 'CurrencyAmount',
-            amount: 4.05,
-            currencyCode: 'USD',
-          },
-          printed: {
-            __typename: 'CurrencyAmount',
-            amount: 4.55,
-            currencyCode: 'USD',
-          },
+          counted: money(4.05),
+          printed: money(4.55),
         },
       ],
       receipt: {
@@ -357,7 +344,7 @@ describe('fromServerReceipt', () => {
             text: 'BANANAS 1.26',
             kind: ReceiptLineKind.Item,
             productName: 'BANANAS',
-            quantity: printed(2.14, 'lb'),
+            writtenQuantity: printed(2.14, 'lb'),
             totalPrice: money(1.26),
           }),
           line({
@@ -405,7 +392,7 @@ describe("a server line's plain name", () => {
             kind: ReceiptLineKind.Item,
             product: 'A-POTATO RUSSET ORG 3 LB',
             name: 'organic russet potatoes',
-            amount: money(3.99),
+            amount: usd(3.99),
           }),
         ],
       }),
@@ -426,7 +413,7 @@ describe("a server line's plain name", () => {
             text: 'KRO WHL MILK 3.29',
             kind: ReceiptLineKind.Item,
             product: 'KRO WHL MILK',
-            amount: money(3.29),
+            amount: usd(3.29),
           }),
         ],
       }),
@@ -515,7 +502,7 @@ describe('outcomeOf', () => {
     const tomatoes = line({
       text: 'TOMATOES 2 PC',
       kind: ReceiptLineKind.Item,
-      quantity: printed(2, 'pc', 'unit-pc'),
+      writtenQuantity: printed(2, 'pc', 'unit-pc'),
       totalPrice: money(2.5),
     });
 

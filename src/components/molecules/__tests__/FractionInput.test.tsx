@@ -3,6 +3,7 @@ import React from 'react';
 import { Text } from '#components/atoms/Text';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { FractionInput } from '../FractionInput';
+import { requirePlatform } from '#platform/install';
 
 describe('FractionInput', () => {
   const defaultProps = {
@@ -67,8 +68,7 @@ describe('FractionInput', () => {
     },
   );
 
-  // Android has no keypad with "/" and a space, so the field opens the full
-  // keyboard there: a letter must not reach the value.
+  // A hardware key or a paste reaches the field whatever its keypad offers.
   it.each(['a', '1a', '1.2.3', '1//2', '-1', '1 1/2/', '1/2 3'])(
     'drops %p, which no quantity starts with',
     text => {
@@ -77,6 +77,42 @@ describe('FractionInput', () => {
       expect(defaultProps.onChangeText).not.toHaveBeenCalled();
     },
   );
+
+  it('opens the keypad with a slash and offers fractions on iOS', () => {
+    render(<FractionInput {...defaultProps} />);
+    expect(screen.getByTestId('fraction-input').props.keyboardType).toBe(
+      'numbers-and-punctuation',
+    );
+    expect(screen.getByPlaceholderText('e.g., 1, 1 1/4, or 1.5')).toBeTruthy();
+  });
+
+  describe('on Android, which has no keypad with a slash', () => {
+    beforeEach(() => {
+      jest.replaceProperty(requirePlatform('platformInfo'), 'os', 'android');
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('opens the decimal pad and offers decimals', () => {
+      render(<FractionInput {...defaultProps} />);
+      expect(screen.getByTestId('fraction-input').props.keyboardType).toBe(
+        'decimal-pad',
+      );
+      expect(screen.getByPlaceholderText('e.g., 1 or 1.5')).toBeTruthy();
+    });
+
+    it('names only decimals in its format error', () => {
+      render(<FractionInput {...defaultProps} value="1.2.3" />);
+      expect(screen.getByText('Formats: 0.75 or 2')).toBeTruthy();
+    });
+
+    it('still accepts a fraction a paste brings', () => {
+      render(<FractionInput {...defaultProps} value="1" />);
+      fireEvent.changeText(screen.getByTestId('fraction-input'), '1 1/4');
+      expect(defaultProps.onChangeText).toHaveBeenCalledWith('1 1/4');
+    });
+  });
 
   it('draws its accessory beside the input', () => {
     render(

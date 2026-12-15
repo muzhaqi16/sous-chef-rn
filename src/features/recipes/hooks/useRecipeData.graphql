@@ -30,7 +30,7 @@ fragment useRecipeData_recipe on Recipe {
 # lines as well as with an online one's.
 fragment useRecipeData_recipeIngredient on RecipeIngredient {
   id
-  estimatedPrice {
+  estimatedTotal {
     amount
     currencyCode
   }

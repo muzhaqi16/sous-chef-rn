@@ -1,5 +1,5 @@
 import type { Measure } from '#domain/measure';
-import { unitRef } from '#entities/unit/unitData';
+import { measureIn, type UnitIndex, unitRef } from '#entities/unit/unitData';
 import {
   SHOPPING_LIST_ITEM_DEFAULTS,
   type ShoppingListItemFields,
@@ -31,15 +31,11 @@ const hasReadings = (quantity: LineQuantity) =>
   quantity.metric.unitId !== '' && quantity.imperial.unitId !== '';
 
 /** A line's amount with the server's readings in both systems; null until it has them. */
-export const measureOf = (quantity: LineQuantity): Measure | null =>
-  hasReadings(quantity)
-    ? {
-        value: quantity.value,
-        unitId: quantity.unitId,
-        metric: quantity.metric,
-        imperial: quantity.imperial,
-      }
-    : null;
+export const measureOf = (
+  quantity: LineQuantity,
+  units: UnitIndex,
+): Measure | null =>
+  hasReadings(quantity) ? measureIn(units, quantity) : null;
 
 /** The unit a line's amount is in, by id; null for none, or one named only by name here. */
 export const lineUnitIdOf = (quantity: LineQuantity | null): string | null =>

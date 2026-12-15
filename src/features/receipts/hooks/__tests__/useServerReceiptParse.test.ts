@@ -58,12 +58,12 @@ const MILK_RECEIPT = {
       text: 'GV WHOLE MILK 007874235186 F 3.48 N',
       kind: ReceiptLineKind.Item,
       productName: 'GV WHOLE MILK',
-      totalPrice: { amount: 3.48, currencyCode: 'USD' },
+      totalPrice: { amount: '3.48', currencyCode: 'USD' },
     },
     {
       text: 'TOTAL 3.48',
       kind: ReceiptLineKind.Total,
-      totalPrice: { amount: 3.48, currencyCode: 'USD' },
+      totalPrice: { amount: '3.48', currencyCode: 'USD' },
     },
   ],
 };
@@ -73,8 +73,8 @@ interface Reading {
   status: ReceiptParseStatus;
   warnings: {
     code: ReceiptParseWarningCode;
-    counted: { amount: number; currencyCode: string };
-    printed: { amount: number; currencyCode: string };
+    counted: { amount: string; currencyCode: string };
+    printed: { amount: string; currencyCode: string };
   }[];
   receipt: typeof MILK_RECEIPT | null;
 }
@@ -177,8 +177,8 @@ describe('useServerReceiptParse', () => {
       warnings: [
         {
           code: ReceiptParseWarningCode.TotalsMismatch,
-          counted: { amount: 22.97, currencyCode: 'USD' },
-          printed: { amount: 27.94, currencyCode: 'USD' },
+          counted: { amount: '22.97', currencyCode: 'USD' },
+          printed: { amount: '27.94', currencyCode: 'USD' },
         },
       ],
       receipt: MILK_RECEIPT,
@@ -368,7 +368,7 @@ describe('useServerReceiptParse', () => {
       input: {
         id: expect.any(String),
         photos: ['receipt-photos/u1/p1.jpg'],
-        locale: expect.any(String),
+        language: expect.any(String),
       },
     });
   });
@@ -389,7 +389,7 @@ describe('useServerReceiptParse', () => {
         id: expect.any(String),
         photos: ['receipt-photos/u1/p1.jpg'],
         hasMaskedPhotos: true,
-        locale: expect.any(String),
+        language: expect.any(String),
       },
     });
   });
@@ -499,7 +499,7 @@ describe('useServerReceiptParse', () => {
         input: {
           id: expect.any(String),
           photos: PHOTOS,
-          locale: expect.any(String),
+          language: expect.any(String),
         },
       });
       expect(useReceiptDraftStore.getState().draft?.serverParse).toEqual({

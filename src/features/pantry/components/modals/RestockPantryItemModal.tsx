@@ -302,7 +302,6 @@ const RestockFields: React.FC<{
           label={t('restockItem.quantityToAdd')}
           value={amount.value}
           onChangeText={amount.onChange}
-          placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
           required
           error={
             amountState.error?.message ??

@@ -5,8 +5,10 @@ fragment ShownNutritionReaders on ShownNutrition {
     addedSugarsGrams
     calciumMg
     calories
+    carbsGrams
     cholesterolMg
     dietaryFiberGrams
+    fatGrams
     ironMg
     potassiumMg
     proteinGrams
@@ -16,9 +18,7 @@ fragment ShownNutritionReaders on ShownNutrition {
       value
     }
     sodiumMg
-    totalCarbsGrams
-    totalFatGrams
-    totalSugarsGrams
+    sugarsGrams
     transFatGrams
     vitaminDMcg
   }

@@ -19,7 +19,10 @@ from `src/store/deviceStorage.ts`, the platform's key-value store. On mobile
 that is the encrypted MMKV instance (`src/native/storage/mmkv.ts`, adapted in
 `keyValueStore.ts` beside it), so "MMKV" below means device storage there. When
 storage falls back to the unencrypted recovery instance, neither the cache nor
-the queue is written: the queue then lives in memory for the session.
+the queue is written: the queue then lives in memory for the session. How the
+device shows the app (`src/store/displayStore.ts`) is the one exception: it is
+written to its own unencrypted file, `backedUpStore`, which the OS backup
+carries to a new phone, so nothing secret or an account's goes there.
 
 ## 1. Read path — local-first
 
@@ -48,7 +51,7 @@ the queue is written: the queue then lives in memory for the session.
   not opted out with `refetchOn: false` and have not answered since the trigger. A hidden home tab
   catches up when it is shown (`docs/apollo-client-patterns.md` § Resync).
 - A transient API failure does not wipe a cached read: `usePreservedConnection` /
-  `usePreservedQueryData` keep the last good value for the subject it was loaded for (each takes the
+  `usePreservedValue` keep the last good value for the subject it was loaded for (each takes the
   subject's key, so switching subject never shows the previous one's rows).
 - A first-page background refetch that lands **before** the queue replays an offline create cannot
   lose that item: the row is in its pending write (§2), over the page, so the page lands as it

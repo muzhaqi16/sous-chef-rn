@@ -75,7 +75,7 @@ describe('useMealPlanFigures', () => {
     const server = new EdgeServer().answers(MealPlanFiguresDocument, {
       mealPlan: {
         id: 'plan-1',
-        actualCost: { amount: 42.5, currencyCode: 'EUR' },
+        actualCost: { amount: '42.5', currencyCode: 'EUR' },
         nutritionSummary: {
           totalCalories: summary.totalCalories,
           avgDailyCalories: summary.avgDailyCalories,
@@ -84,20 +84,20 @@ describe('useMealPlanFigures', () => {
           avgDailyFatGrams: summary.avgDailyFat,
           totalMeals: summary.totalMeals,
           mealsWithNutrition: summary.mealsWithNutrition,
-          coveragePercentage: summary.coveragePercentage,
+          mealsWithNutritionPercent: summary.coveragePercentage,
         },
         nutritionGoalProgress: {
           overallScore: 80,
           caloriesProgress: {
-            targetCalories: calories.target,
+            calorieTarget: calories.target,
             currentCalories: calories.current,
-            percentage: calories.percentage,
+            percent: calories.percentage,
             status: calories.status,
           },
           proteinProgress: {
             targetGrams: protein.target,
             currentGrams: protein.current,
-            percentage: protein.percentage,
+            percent: protein.percentage,
             status: protein.status,
           },
           carbsProgress: null,

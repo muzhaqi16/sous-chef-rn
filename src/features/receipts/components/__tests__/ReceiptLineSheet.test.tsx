@@ -134,7 +134,7 @@ const earlierPurchases = (version?: number, quantity = 12) => ({
           version: read,
           purchasedAt: '2026-11-15T15:00:00.000Z',
           quantity: { value: quantity },
-          unitText: 'pc',
+          unitLabel: 'pc',
           purchasedBy: { id: ME },
         },
       })),

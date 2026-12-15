@@ -101,15 +101,16 @@
     "brandColor": "Ngjyra e markës",
     "density": "Densiteti",
     "fontScale": "Madhësia e shkronjave",
+    "fontScaleDesc": "Përshtat në këtë aplikacion madhësinë e tekstit të telefonit",
     "highContrast": "Kontrast i lartë",
     "highContrastDesc": "Rrit kontrastin e tekstit dhe të kornizave për aksesueshmëri",
     "densityCompact": "Kompakte",
     "densityComfortable": "Komode",
     "densitySpacious": "E gjerë",
-    "fontSmall": "Të vogla",
-    "fontDefault": "Të parazgjedhura",
-    "fontLarge": "Të mëdha",
-    "fontExtraLarge": "Shumë të mëdha"
+    "fontSmall": "Më të vogla",
+    "fontDefault": "Njësoj",
+    "fontLarge": "Më të mëdha",
+    "fontExtraLarge": "Maksimale"
   },
   "dietaryProfile": {
     "dietEmpty": "Ende s'ke zgjedhur një dietë",

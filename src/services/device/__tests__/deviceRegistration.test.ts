@@ -302,7 +302,7 @@ describe('registerDeviceInBackground — a new locale', () => {
     await landed;
 
     const location = registration().networkLocation;
-    expect(location).toHaveProperty('language', null);
+    expect(location).toHaveProperty('locale', null);
     // Nor a country it never read.
     expect(location).not.toHaveProperty('ipCountry');
   });

@@ -68,12 +68,25 @@ suggestion row fading in under one still sliding out. Two mechanisms replace it:
   outside it cannot slide, so it pops in as the Reveal mounts and out as it
   unmounts.
 - **A row that leaves a list is `useRowPresence` over `useRowReflow`**, the order
-  Android's `DefaultItemAnimator` uses: the data changes at the tap, the tapped
-  row slides out in its place (`PresenceRow`), one drop takes every row that
-  left while the rows below glide up, and a row that arrived meanwhile fades in
-  after them. A scroll drops every sliding row at once. The add sheet runs on it
-  (`SuggestionList`); the pantry and shopping-list deletes still slide first and
-  save after (`useSlideAnimation` + `useRowReflow`).
+  Android's `DefaultItemAnimator` uses: the data changes at the tap and the tapped
+  row slides out in its place (`PresenceRow`). Rows hold still while any row
+  slides, so a finger tapping down the list meets the rows it saw; then one drop
+  takes every row that left while the rest glide into place, and the rows that
+  arrived fade in after them, so the rows below a leaver and its replacement
+  never move. A scroll drops every sliding row at once. The add sheet runs on it
+  (`SuggestionList`), and so do the pantry delete and the shopping list's delete
+  and tick. A change no tap waits on lands at once.
+
+### React Native's `LayoutAnimation` does nothing on Android
+
+FlashList documents removal as `prepareForLayoutAnimationRender()` then
+`LayoutAnimation.configureNext`, and its guide calls `LayoutAnimation`
+experimental on Android. React Native 0.88 attaches the driver to an Android
+surface only under the `enableLayoutAnimationsOnAndroid` feature flag, which
+defaults to `false` (`FabricUIManagerBinding.cpp`), so `configureNext` animates
+nothing there: a pantry delete built on it jumped in one frame on an emulator.
+Turning the flag on means overriding an internal React Native flag, and on
+Reanimated 4.6+ both libraries then animate the same layout.
 
 ### Fallback flag
 
@@ -138,7 +151,8 @@ switch tabs mid-fade.
   `ActionButtons.tsx`
 
 **Row reflow (CSS transitions).** Delete a row on the pantry and the shopping list, and
-watch the rows below slide up (`useRowReflow`). In the add-items sheet, quick-add a
+tick a shopping-list row: it slides out in place, then the rows below slide up
+(`useRowPresence`). In the add-items sheet, quick-add a
 suggestion in the overview and under "More": the row slides out in place, the rows below
 glide up after it, and the row that takes the freed fifth slot fades in last, never under
 a moving row (`useRowPresence`). Tap three rows quickly, and scroll mid-slide.

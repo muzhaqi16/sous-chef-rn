@@ -122,24 +122,19 @@ describe('what is sent', () => {
       { quantityInput: '1 1/2' },
       {
         pantryId: PANTRY_ID,
-        quantity: { measured: { value: 1.5, unit: { id: 'unit-cup' } } },
+        stockAmount: { measured: { value: 1.5, unit: { id: 'unit-cup' } } },
         today: todayKey(),
       },
     ],
     [
-      'a unit typed by its name',
-      { unitId: null },
-      { quantity: { measured: { unit: { name: 'cups' } } } },
-    ],
-    [
       'a whole count with no unit as that many packages, which the server counts in the item’s own unit',
       { unit: '', unitId: null },
-      { quantity: { packages: { count: 2 } } },
+      { stockAmount: { packages: { count: 2 } } },
     ],
     [
       'a fraction with no unit in pieces',
       { quantityInput: '1 1/2', unit: '', unitId: null },
-      { quantity: { measured: { value: 1.5, unit: { name: 'piece' } } } },
+      { stockAmount: { measured: { value: 1.5, unit: { symbol: 'pc' } } } },
     ],
     [
       'the item by its trimmed name, brand and category',
@@ -257,8 +252,8 @@ describe('what was paid', () => {
       { costPerUnit: '4.99' },
       {
         // The price of one of the unit the amount is in.
-        unitCost: {
-          money: { amount: 4.99, currencyCode: 'USD' },
+        unitPrice: {
+          money: { amount: '4.99', currencyCode: 'USD' },
           per: inCups(1),
         },
         acquisitionMethod: 'PURCHASED',

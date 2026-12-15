@@ -12,7 +12,7 @@ const setup = () => {
 };
 
 describe('resolveRowActions', () => {
-  it('hands a row-removing action to the list to run', () => {
+  it('hands a row-removing action to the list to run, with its row', () => {
     const { factory, onDelete } = setup();
     const onRemoveRow = jest.fn();
 
@@ -20,7 +20,7 @@ describe('resolveRowActions', () => {
       resolveRowActions(factory, 'item-1', onRemoveRow)?.right ?? [];
     remove?.onPress();
 
-    expect(onRemoveRow).toHaveBeenCalledWith(onDelete);
+    expect(onRemoveRow).toHaveBeenCalledWith('item-1', onDelete);
     expect(onDelete).not.toHaveBeenCalled();
   });
 

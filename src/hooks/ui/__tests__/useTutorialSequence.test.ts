@@ -3,7 +3,12 @@ import { useTutorialSequence, type TutorialStep } from '../useTutorialSequence';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 
 import { useStore } from '#store';
-import { replayTipsFor } from '#store/tipAccessors';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { hintKey } from '#entities/account/domain/tutorialProgress';
+import { useReplayTips } from '#entities/account/tutorialProgressData';
+import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import {
@@ -15,14 +20,19 @@ import {
 /** The session as a component reads it. */
 const sessionNow = () => renderHook(useTutorialSession).result.current;
 
-/** The hint record the store keeps, in the shape these assertions read. */
-const hints = () => useStore.getState().featureHintsShown;
+/** The signed-in account, the tour steps `shown` to it on any phone. */
+const signedIn = (id = 'user-1', shown: readonly string[] = []) =>
+  anAccount({ id, settings: { tutorialProgressKeys: shown.map(hintKey) } });
+
+/** Another account the device holds, signed in again. */
+const signBackIn = (id: string) =>
+  act(() => {
+    useStore.setState(state => ({ user: state.user && { ...state.user, id } }));
+  });
 
 let mockTutorialsOn = true;
-let mockUserId = 'user-1';
 jest.mock('#store/useAppStore', () => ({
   ...jest.requireActual('#store/useAppStore'),
-  useUserId: () => mockUserId,
   useShowTutorials: () => mockTutorialsOn,
 }));
 
@@ -39,7 +49,7 @@ const steps: TutorialStep[] = [
 const targetRects: Record<string, TargetRect | null> = { a: rect, b: rect };
 
 const renderSequence = () =>
-  renderHook(() =>
+  renderHookOnDevice(() =>
     useTutorialSequence({
       steps,
       targetRects,
@@ -49,14 +59,9 @@ const renderSequence = () =>
   );
 
 beforeEach(() => {
-  useStore.setState({
-    featureHintsShown: {},
-    lastUnpromptedTipAt: {},
-    toursMetElsewhere: {},
-  });
+  seedDevice(signedIn());
   startTutorialSession();
   mockTutorialsOn = true;
-  mockUserId = 'user-1';
   mockOverlayOpen = false;
 });
 
@@ -74,7 +79,7 @@ const renderTour = (
     sequence?: TutorialStep[];
   } = {},
 ) =>
-  renderHook(() =>
+  renderHookOnDevice(() =>
     useTutorialSequence({
       steps: options.sequence ?? steps,
       targetRects,
@@ -87,21 +92,21 @@ const renderTour = (
   );
 
 describe('useTutorialSequence — per-step completion', () => {
-  it('records each step in MMKV as it is advanced, scoped to this sequence only', () => {
+  it('records each step on the account as it is advanced, scoped to this sequence only', () => {
     const { result } = renderSequence();
 
     act(() => {
       result.current.advance(); // step A → step B remains
     });
 
-    expect(hints()['feature_hint_shown_user-1_step_a']).toBe(true);
+    expect(hasFeatureHintBeenShown('step_a')).toBe(true);
     expect(useStore.getState().isTutorialsEnabled).toBe(true);
 
     act(() => {
       result.current.advance(); // step B is the last step
     });
 
-    expect(hints()['feature_hint_shown_user-1_step_b']).toBe(true);
+    expect(hasFeatureHintBeenShown('step_b')).toBe(true);
     // Finishing this sequence must not touch the global tutorials-enabled
     // flag — that flag is only set by the user via Settings.
     expect(useStore.getState().isTutorialsEnabled).toBe(true);
@@ -114,8 +119,8 @@ describe('useTutorialSequence — per-step completion', () => {
       result.current.skipAll();
     });
 
-    expect(hints()['feature_hint_shown_user-1_step_a']).toBe(true);
-    expect(hints()['feature_hint_shown_user-1_step_b']).toBe(true);
+    expect(hasFeatureHintBeenShown('step_a')).toBe(true);
+    expect(hasFeatureHintBeenShown('step_b')).toBe(true);
     expect(useStore.getState().isTutorialsEnabled).toBe(true);
   });
 });
@@ -129,7 +134,7 @@ describe('useTutorialSequence — order and missing targets', () => {
     initialRects: Props['rects'],
   ) => {
     const titles: (string | null)[] = [];
-    const rendered = renderHook(
+    const rendered = renderHookOnDevice(
       ({ rects }: Props) => {
         const result = useTutorialSequence({
           steps: sequence,
@@ -170,7 +175,7 @@ describe('useTutorialSequence — order and missing targets', () => {
       totalSteps: 2,
     });
     // Passed over, not seen: a later visit tries it again.
-    expect(hints()['feature_hint_shown_user-1_step_a']).toBeUndefined();
+    expect(hasFeatureHintBeenShown('step_a')).toBe(false);
   });
 
   it('neither shows nor counts a step that does not apply', () => {
@@ -189,7 +194,7 @@ describe('useTutorialSequence — order and missing targets', () => {
 
 describe('useTutorialSequence — not now', () => {
   it('hides the step without marking it, so a later session shows it again', () => {
-    const { result } = renderHook(() =>
+    const { result } = renderHookOnDevice(() =>
       useTutorialSequence({
         steps,
         targetRects,
@@ -205,7 +210,7 @@ describe('useTutorialSequence — not now', () => {
     });
 
     expect(result.current.currentStep).toBeNull();
-    expect(hints()['feature_hint_shown_user-1_step_a']).toBeUndefined();
+    expect(hasFeatureHintBeenShown('step_a')).toBe(false);
   });
 });
 
@@ -228,7 +233,7 @@ describe('useTutorialSequence — a tour continues on the action', () => {
     act(() => emitTutorialEvent('list.itemAdded'));
 
     expect(result.current.currentStep?.title).toBe('B');
-    expect(hints()['feature_hint_shown_user-1_step_a']).toBe(true);
+    expect(hasFeatureHintBeenShown('step_a')).toBe(true);
   });
 
   it('ignores other actions', () => {
@@ -251,7 +256,7 @@ describe('useTutorialSequence — done only when it finishes', () => {
     const again = renderTour();
 
     expect(again.result.current.currentStep?.title).toBe('B');
-    expect(hints()['feature_hint_shown_user-1_step_b']).toBeUndefined();
+    expect(hasFeatureHintBeenShown('step_b')).toBe(false);
   });
 });
 
@@ -380,7 +385,7 @@ describe('useTutorialSequence — a step inside a sheet', () => {
     act(() => emitTutorialEvent('list.itemAdded'));
 
     expect(result.current.inlineStep).toBeNull();
-    expect(hints()['feature_hint_shown_user-1_step_pick']).toBe(true);
+    expect(hasFeatureHintBeenShown('step_pick')).toBe(true);
   });
 });
 
@@ -410,13 +415,15 @@ describe('useTutorialSequence — unprompted tips are rationed', () => {
       renderTour({ tourId: 'pantry' }).result.current.currentStep?.title,
     ).toBe('A');
 
-    mockUserId = 'user-2';
+    act(() => {
+      seedDevice(signedIn('user-2'));
+    });
     expect(
       renderTour({ tourId: 'recipes', sequence: recipes }).result.current
         .currentStep?.title,
     ).toBe('C');
 
-    mockUserId = 'user-1';
+    signBackIn('user-1');
     expect(
       renderTour({ tourId: 'recipes', sequence: recipes }).result.current
         .currentStep,
@@ -443,30 +450,66 @@ describe('useTutorialSequence — unprompted tips are rationed', () => {
   });
 });
 
-describe('useTutorialSequence — tours met on another device', () => {
-  it('shows none unasked, and runs one the user starts', () => {
-    useStore.setState({ toursMetElsewhere: { 'user-1': true } });
+describe('useTutorialSequence — tours met on another phone', () => {
+  it('a tour finished there shows none of its steps here', () => {
+    act(() => {
+      seedDevice(signedIn('user-1', ['step_a', 'step_b']));
+    });
 
     expect(renderTour().result.current.currentStep).toBeNull();
-    expect(
-      renderTour({ startedByUser: true }).result.current.currentStep?.title,
-    ).toBe('A');
+  });
+
+  it('a tour left there mid-way picks up here at the step reached', () => {
+    act(() => {
+      seedDevice(signedIn('user-1', ['step_a']));
+    });
+
+    expect(renderTour().result.current.currentStep?.title).toBe('B');
   });
 });
 
 describe('useTutorialSequence — Replay tips', () => {
-  it('a tour put away mid-way shows again from its first step', () => {
-    const { result } = renderTour();
-    act(() => result.current.advanceInPlace());
-    act(() => result.current.pause());
-    expect(result.current.currentStep).toBeNull();
+  /** A tour on screen, and App Settings' Replay tips. */
+  const renderWithReplay = () =>
+    renderHookOnDevice(() => ({
+      tour: useTutorialSequence({
+        steps,
+        targetRects,
+        canStart: true,
+        isPaused: false,
+        startDelay: 0,
+        tourId: 'tour-1',
+      }),
+      replayTips: useReplayTips(),
+    }));
 
+  const replay = (replayTips: () => void) =>
     act(() => {
       tutorialSession.replay();
-      replayTipsFor('user-1');
+      replayTips();
     });
 
-    expect(result.current.currentStep?.title).toBe('A');
+  it('a tour put away mid-way shows again from its first step', () => {
+    const { result } = renderWithReplay();
+    act(() => result.current.tour.advanceInPlace());
+    act(() => result.current.tour.pause());
+    expect(result.current.tour.currentStep).toBeNull();
+
+    replay(result.current.replayTips);
+
+    expect(result.current.tour.currentStep?.title).toBe('A');
+  });
+
+  it('a tour seen to the end shows again', () => {
+    act(() => {
+      seedDevice(signedIn('user-1', ['step_a', 'step_b']));
+    });
+    const { result } = renderWithReplay();
+    expect(result.current.tour.currentStep).toBeNull();
+
+    replay(result.current.replayTips);
+
+    expect(result.current.tour.currentStep?.title).toBe('A');
   });
 });
 

@@ -42,6 +42,7 @@ import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { setTelemetryStateSource } from '#services/telemetry/telemetryState';
 import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
+import { handOffEarlierLanguagePick } from '#store/earlierLanguagePick';
 
 const secureStore = () => requirePlatform('secureStore');
 
@@ -115,23 +116,6 @@ export const handleStoreRehydration = (
   // Each launch derives the telemetry flags, before `isHydrated` flips.
   useStore.getState().applyTelemetryDefaults();
 
-  // Before `isHydrated`, so no hook needs a side-effect to catch up.
-  if (state?.theme) {
-    requirePlatform('appearance').applyTheme(state.theme);
-  }
-
-  // Before `isHydrated`, so the first paint is in the user's language: their
-  // pick, else the device's. The device's is never stored, so it is followed
-  // until the user picks. Applied even when it is `en`, the starting language:
-  // the cache may hold answers from a launch in another. Lazy — `i18n/config`
-  // has load-time side effects.
-  const picked = state?.language;
-  void import('#i18n')
-    .then(({ changeLanguage, deviceAppLanguage }) =>
-      changeLanguage(picked ?? deviceAppLanguage()),
-    )
-    .catch(error => logger.warn('Applying the app language failed', error));
-
   void hydrateSessionTokensThenFinish(state);
 
   // Spans JS-bundle entry to this callback, so it is dominated by module
@@ -198,18 +182,9 @@ const PERSISTED_KEYS = classifyKeys(
   'biometricRetryAt',
   'biometricAttempts',
 
-  // User preferences
-  'theme',
-  'language',
-  'primaryColorOverride',
-  'densityPreference',
-  'fontScalePreference',
-  'highContrast',
-  'hapticFeedbackEnabled',
-  'showNavigationLabels',
+  // User preferences; how the app looks is the display store's, the language
+  // the phone's.
   ...MIRRORED_SETTING_KEYS,
-  'pantrySortOption',
-  'pantrySortDirection',
   'userPreferences',
 
   // Entity selections + navigation memory
@@ -220,16 +195,9 @@ const PERSISTED_KEYS = classifyKeys(
   'navigationState',
   'userNavigationStates',
 
-  // Tutorials, per account: hints seen, login count, the Getting started
-  // card, the unasked-tip clock, the push ask, tours met on another device and
-  // what tips wait for.
-  'featureHintsShown',
+  // Per account on this install: its sign-ins and the push ask's answer.
   'loginCounts',
-  'gettingStarted',
-  'lastUnpromptedTipAt',
   'pushAskAnswered',
-  'toursMetElsewhere',
-  'tipFacts',
 
   // Telemetry: the one real user choice (the feature flags are env-derived)
   'userConsent',
@@ -305,7 +273,10 @@ export const useStore = create<RootState>()(
         skipHydration: true,
         // zustand's default merge restores every stored key, a dropped one
         // included, until the next write leaves it out.
-        merge: (stored, current) => ({ ...current, ...storedFields(stored) }),
+        merge: (stored, current) => {
+          handOffEarlierLanguagePick(stored);
+          return { ...current, ...storedFields(stored) };
+        },
         partialize: state => {
           // Only PERSISTED_KEYS data fields enter the blob; actions and
           // unclassified keys cannot leak in.

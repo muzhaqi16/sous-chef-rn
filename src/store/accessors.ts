@@ -1,5 +1,5 @@
 import type { MirroredSettings } from '#domain/serverSettings';
-import type { AppearanceSettings } from '#platform/ports';
+import { useDisplayStore } from './displayStore';
 import { useStore } from './index';
 import type { PendingTabAdd } from './slices/uiSlice';
 
@@ -52,11 +52,6 @@ export const replaceSelectedHome = (homeId: string | null): void => {
   store.setSelectedMealPlanId(null);
 };
 
-/** The account's unasked prompt showed at `at`: no other shows this session. */
-export const recordUnpromptedTip = (userId: string, at: number): void => {
-  useStore.getState().recordUnpromptedTip(userId, at);
-};
-
 /** The account answered the ask to turn on expiry pushes: it is not asked again. */
 export const answerPushAsk = (userId: string): void => {
   useStore.getState().answerPushAsk(userId);
@@ -76,24 +71,6 @@ export const unselectMealPlan = (planId: string): void => {
   if (store.selectedMealPlanId === planId) store.setSelectedMealPlanId(null);
 };
 
-/** These Getting started items are done for the account; none comes undone. */
-export const markGettingStartedDone = (
-  userId: string,
-  items: string[],
-): void => {
-  useStore.getState().markGettingStartedDone(userId, items);
-};
-
-/** Every Getting started item is done and said so: the card retires. */
-export const retireGettingStarted = (userId: string): void => {
-  useStore.getState().retireGettingStarted(userId);
-};
-
-/** The account put the Getting started card away on this device until Replay tips. */
-export const hideGettingStarted = (userId: string): void => {
-  useStore.getState().hideGettingStarted(userId);
-};
-
 /** The pantry the app shows; null before one is picked. */
 export const selectedPantryId = (): string | null =>
   useStore.getState().selectedPantryId;
@@ -106,20 +83,9 @@ export const takePantryScrollToTop = (): boolean => {
   return true;
 };
 
-/** The appearance the person chose, as the device holds it now. */
-export const storedAppearance = (): AppearanceSettings => {
-  const state = useStore.getState();
-  return {
-    primaryColorOverride: state.primaryColorOverride,
-    densityPreference: state.densityPreference,
-    fontScalePreference: state.fontScalePreference,
-    highContrast: state.highContrast,
-  };
-};
-
 /** Shows or hides the tab bar's labels. */
 export const setNavigationLabelsShown = (shown: boolean): void => {
-  useStore.getState().setShowNavigationLabels(shown);
+  useDisplayStore.getState().setShowNavigationLabels(shown);
 };
 
 /** Records whether the person shares usage data. */

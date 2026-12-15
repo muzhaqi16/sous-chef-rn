@@ -62,6 +62,16 @@ export interface KeyValueStore {
   openedWithEmptyStore(): boolean;
 }
 
+/**
+ * Synchronous key-value storage in its own unencrypted file, which the OS
+ * backup carries to a new phone: never anything secret or an account's.
+ */
+export interface BackedUpStore {
+  getString(key: string): string | undefined;
+  set(key: string, value: string): void;
+  remove(key: string): void;
+}
+
 export interface SessionTokens {
   accessToken: string;
   refreshToken: string;
@@ -129,6 +139,11 @@ export interface AppearanceSettings {
 export interface Appearance {
   applyTheme(theme: ThemePreference): void;
   apply(settings: AppearanceSettings): void;
+  /**
+   * Reports whether the phone asks for higher contrast soon after, then every
+   * change; returns the unsubscribe.
+   */
+  subscribeHighContrast(listener: (on: boolean) => void): () => void;
 }
 
 export interface ImagePrefetch {
@@ -205,6 +220,19 @@ export interface ApproximateLocation {
   requestAccess(): Promise<LocationAccess>;
   /** `off` when location is switched off; null when the device cannot say. */
   currentPlace(): Promise<{ lat: number; lng: number } | 'off' | null>;
+  openSettings(): void;
+}
+
+/**
+ * The app's language, kept by the phone as its per-app language. Android lets
+ * the app set it; iOS only its page in the phone's settings.
+ */
+export interface AppLanguage {
+  /** Whether `set` reaches the phone; where it does not, `openSettings` does. */
+  readonly setsInApp: boolean;
+  /** Sets the phone's per-app language for the app, a BCP 47 tag. */
+  set(tag: string): void;
+  /** Opens the app's page in the phone's settings. */
   openSettings(): void;
 }
 
@@ -285,6 +313,7 @@ export interface RowDatabase {
 export interface PlatformServices {
   environment: Env;
   keyValueStore: KeyValueStore;
+  backedUpStore: BackedUpStore;
   secureStore: SecureStore;
   platformInfo: PlatformInfo;
   appLifecycle: AppLifecycle;
@@ -296,6 +325,7 @@ export interface PlatformServices {
   reviewPrompt: ReviewPrompt;
   installReferrer: InstallReferrer;
   approximateLocation: ApproximateLocation;
+  appLanguage: AppLanguage;
   fileParts: FileParts;
   screen: ScreenHooks;
   rowDatabase: RowDatabase;

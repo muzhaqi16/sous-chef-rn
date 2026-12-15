@@ -31,7 +31,7 @@ Jest computes no layout, so a label that wraps mid-word or a row that clips
 passes every unit test. `flows/layout/` walks the five tabs, Profile and App
 Settings under one condition each, through `subflows/walk-main-screens.yaml`:
 
-- `large-text.yaml`: the app's own Extra Large text (×1.3). Maestro cannot set
+- `large-text.yaml`: the app's own Largest text (×1.3). Maestro cannot set
   the system font size; for the worst case run
   `adb shell settings put system font_scale 2.0` first, pass
   `-e OS_FONT_SCALE=200`, and set it back to `1.0` after. Only then

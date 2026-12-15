@@ -1,15 +1,41 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { ScrollViewProps } from 'react-native';
+import { createValueContext } from '#hooks/utils/createValueContext';
+import type { SlideDirection } from './types';
 import type { useRowReflow } from './useRowReflow';
 
-/** A row as its list draws it. */
-export interface PresentRow<T> {
-  key: string;
-  row: T;
-  /** Tapped away: it slides out in its place, and its press does nothing. */
-  leaving: boolean;
-  /** Arrived with the last drop: drawn clear until the rows have moved. */
-  hidden: boolean;
+/**
+ * What the rows of a `useRowPresence` list read while they change. It changes
+ * only while a tapped row leaves, so the rows keep their own objects: FlashList
+ * re-renders a cell whose `item` changes identity.
+ */
+export interface RowPresence {
+  /** Tapped rows still sliding out, and the way each goes. */
+  sliding: ReadonlyMap<string, SlideDirection>;
+  /** Rows gone from the data, drawn until the drop. */
+  gone: ReadonlyMap<string, unknown>;
+  arrived: ReadonlySet<string>;
+  reflowing: boolean;
+  /** A row's slide out has ended. */
+  onLeft: (key: string) => void;
+}
+
+export const RowPresenceContext = createValueContext<RowPresence>(
+  'RowPresenceProvider',
+);
+
+/** One row's part in a change. */
+export function rowPresenceOf(presence: RowPresence, key: string) {
+  const tappedWay = presence.sliding.get(key);
+  const [batch = 1] = presence.sliding.values();
+  return {
+    /** Tapped away, or gone from the data: it slides out and its press does nothing. */
+    leaving: tappedWay !== undefined || presence.gone.has(key),
+    /** Its tap's way, or the tapped row's it leaves with. */
+    direction: tappedWay ?? batch,
+    /** Arrived with the last drop: drawn clear until the rows have moved. */
+    hidden: presence.reflowing && presence.arrived.has(key),
+  };
 }
 
 interface Presence<T> {
@@ -20,13 +46,18 @@ interface Presence<T> {
   order: readonly string[];
   /** What each key drawn but gone from `rows` last held. */
   gone: ReadonlyMap<string, T>;
-  sliding: ReadonlySet<string>;
+  /** Tapped rows still sliding out, and the way each goes. */
+  sliding: ReadonlyMap<string, SlideDirection>;
+  /** Whether a tapped row is out and waits on the drop, the only one that glides. */
+  tapped: boolean;
   arrived: ReadonlySet<string>;
 }
 
 const sign = (keys: readonly string[]) => keys.join('\u0000');
 
 const NONE: ReadonlySet<string> = new Set();
+const NONE_SLIDING: ReadonlyMap<string, SlideDirection> = new Map();
+const NONE_GONE: ReadonlyMap<string, never> = new Map<string, never>();
 
 function initial<T>(
   rows: readonly T[],
@@ -37,54 +68,38 @@ function initial<T>(
     rows,
     signature: sign(order),
     order,
-    gone: new Map(),
-    sliding: NONE,
+    gone: NONE_GONE,
+    sliding: NONE_SLIDING,
+    tapped: false,
     arrived: NONE,
   };
 }
 
-/** `next`, with each `keep` key of `prev` held among them where it stood. */
-function merge(
-  prev: readonly string[],
-  next: readonly string[],
-  keep: ReadonlySet<string>,
-): string[] {
-  const inNext = new Set(next);
-  const kept = new Map<string, string[]>();
-  let pending: string[] = [];
-  for (const key of prev) {
-    if (inNext.has(key)) {
-      if (pending.length > 0) kept.set(key, pending);
-      pending = [];
-    } else if (keep.has(key)) {
-      pending.push(key);
-    }
-  }
-  return [...next.flatMap(key => [...(kept.get(key) ?? []), key]), ...pending];
-}
-
 /**
- * The drawn order once every row not sliding has landed. A row that arrives
- * while one slides waits for the next drop, so it fades in after the move.
+ * The drawn order once the rows land. Nothing lands while a row slides, so the
+ * rows hold still under a finger still tapping, and one drop lands every
+ * change: a drop that took the leavers before their arrivals would move the
+ * rows below twice.
  */
 function landed<T>(presence: Presence<T>, keyOf: (row: T) => string) {
+  if (presence.sliding.size > 0) return presence;
   const drawn = new Set(presence.order);
-  const keys = presence.rows.map(keyOf);
-  const next =
-    presence.sliding.size > 0 ? keys.filter(key => drawn.has(key)) : keys;
-  return {
-    order: merge(presence.order, next, presence.sliding),
-    arrived: new Set(next.filter(key => !drawn.has(key))),
-  };
+  const order = presence.rows.map(keyOf);
+  return { order, arrived: new Set(order.filter(key => !drawn.has(key))) };
 }
 
-function land<T>(presence: Presence<T>, keyOf: (row: T) => string) {
+function land<T>(
+  presence: Presence<T>,
+  keyOf: (row: T) => string,
+): Presence<T> {
+  if (presence.sliding.size > 0) return presence;
   const { order, arrived } = landed(presence, keyOf);
   const drawn = new Set(order);
   return {
     ...presence,
     order,
     arrived,
+    tapped: false,
     gone: new Map([...presence.gone].filter(([key]) => drawn.has(key))),
   };
 }
@@ -95,8 +110,12 @@ function reconcile<T>(
   signature: string,
   keyOf: (row: T) => string,
 ): Presence<T> {
-  // Rows that arrive in an empty list are its first: drawn at once.
-  if (presence.order.length === 0) return initial(rows, keyOf);
+  // Rows that arrive in an empty list are its first, and a change no tap is
+  // waiting on (a sort, a filter, a sync) is the list as it now is: drawn at
+  // once, as FlashList draws a new `data`.
+  if (presence.order.length === 0 || !presence.tapped) {
+    return initial(rows, keyOf);
+  }
   const keys = new Set(rows.map(keyOf));
   const gone = new Map(presence.gone);
   for (const row of presence.rows) {
@@ -107,15 +126,16 @@ function reconcile<T>(
   return { ...presence, rows, signature, gone };
 }
 
-const without = (set: ReadonlySet<string>, key: string) =>
-  new Set([...set].filter(each => each !== key));
+const without = <V>(map: ReadonlyMap<string, V>, key: string) =>
+  new Map([...map].filter(([each]) => each !== key));
 
 /**
- * The rows a list draws while they change, for `useRowReflow`'s list. The data
- * changes at the tap; the tapped row (`slideOut`) stays in its place until its
- * slide ends (`onLeft`), then one drop takes every row that left, the rows
- * below glide up, and a row that arrived meanwhile fades in after them.
- * `keyOf` is read in state updates, so it is a module-scope function.
+ * The rows a list draws while they change, for `useRowReflow`'s list; each is
+ * a `PresenceRow` under `RowPresenceContext`. The data changes at the tap; a
+ * tapped row (`slideOut`) stays in its place until its slide ends. Once no row
+ * slides, one drop takes every row that left as the rest glide into place, and
+ * the rows that arrived fade in after them. A change no tap waits on lands at
+ * once. `keyOf` is read in state updates, so it is a module-scope function.
  */
 export function useRowPresence<T>(
   rows: readonly T[],
@@ -130,34 +150,34 @@ export function useRowPresence<T>(
     setPresence(current);
   }
 
-  // One drop per drawn order: an armed drop lands whatever changed meanwhile.
+  // Once no tapped row slides, one drop lands every change, gliding the rows
+  // into place; a tapped row the data still holds lands where it is.
   const drawnSignature = sign(current.order);
-  const due = sign(landed(current, keyOf).order) !== drawnSignature;
-  const drop = useEffectEvent(() =>
-    reflow.removeRow(() => setPresence(state => land(state, keyOf))),
-  );
+  const settled = current.tapped && current.sliding.size === 0;
+  const moves = sign(landed(current, keyOf).order) !== drawnSignature;
+  const drop = useEffectEvent(() => {
+    const landAll = () => setPresence(state => land(state, keyOf));
+    if (moves) reflow.removeRow(landAll);
+    else landAll();
+  });
   useEffect(() => {
-    if (due) drop();
-  }, [due, drawnSignature]);
+    if (settled) drop();
+  }, [settled, drawnSignature]);
 
   const byKey = new Map(rows.map(row => [keyOf(row), row]));
-  const drawn = current.order.flatMap((key): PresentRow<T>[] => {
+  const drawn = current.order.flatMap(key => {
     const row = byKey.get(key) ?? current.gone.get(key);
-    if (row === undefined) return [];
-    return [
-      {
-        key,
-        row,
-        leaving: current.sliding.has(key),
-        hidden: reflow.reflowing && current.arrived.has(key),
-      },
-    ];
+    return row === undefined ? [] : [row];
   });
 
-  const slideOut = (key: string) =>
+  const slideOut = (key: string, direction: SlideDirection = 1) =>
     setPresence(state =>
       state.order.includes(key)
-        ? { ...state, sliding: new Set([...state.sliding, key]) }
+        ? {
+            ...state,
+            tapped: true,
+            sliding: new Map([...state.sliding, [key, direction]]),
+          }
         : state,
     );
 
@@ -171,14 +191,22 @@ export function useRowPresence<T>(
   // A recycled cell drops its slide: while the list scrolls, every row that
   // left drops at once, without the glide `useRowReflow` turns off.
   const handleScrollBeginDrag: ScrollViewProps['onScrollBeginDrag'] = event => {
-    setPresence(state => land({ ...state, sliding: NONE }, keyOf));
+    setPresence(state => land({ ...state, sliding: NONE_SLIDING }, keyOf));
     reflow.onScrollBeginDrag(event);
+  };
+
+  const presenceValue: RowPresence = {
+    sliding: current.sliding,
+    gone: current.gone,
+    arrived: current.arrived,
+    reflowing: reflow.reflowing,
+    onLeft,
   };
 
   return {
     rows: drawn,
+    presence: presenceValue,
     slideOut,
-    onLeft,
     onScrollBeginDrag: handleScrollBeginDrag,
   };
 }

@@ -3,6 +3,7 @@ import type {
   ReceiptCheckInLineInput,
   UnitRefInput,
 } from '#graphql/generated/schemaTypes';
+import type { Money } from '#domain/money';
 import type { HeldUnit, StockAmount } from '#domain/stockAmount';
 import { stockAmountInputOf } from '#entities/pantryItem/stockAmountInput';
 import { PIECE_REF } from '#entities/unit/domain/unit';
@@ -20,11 +21,16 @@ import {
   receiptLineAmount,
   type ListLineAmount,
 } from '../utils/receiptLineAmount';
+import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 
 /**
  * What a line still lacks before the API can record it; `purchase`, the
  * earlier purchase it fills picked again.
  */
+/** A discount on the whole order, as sent. */
+export const orderDiscountInput = (discount: Money | undefined) =>
+  discount && currencyAmountInputOf(discount);
+
 export type CheckInLineNeed =
   | 'item'
   | 'unit'
@@ -141,11 +147,17 @@ function checkInLineOf({
         ? { shouldAddToPantry: false }
         : { pantryItemId: ids.pantryItemId }),
       item,
-      quantity: stockAmountInputOf(amount, landingUnit(listLine, heldUnit)),
-      ...(price === null ? {} : { totalPaid: { amount: price, currencyCode } }),
+      stockAmount: stockAmountInputOf(amount, landingUnit(listLine, heldUnit)),
+      ...(price === null
+        ? {}
+        : {
+            totalPrice: currencyAmountInputOf({ amount: price, currencyCode }),
+          }),
       ...(discount === undefined
         ? {}
-        : { discount: { amount: discount, currencyCode } }),
+        : {
+            discount: currencyAmountInputOf({ amount: discount, currencyCode }),
+          }),
       // The receipt for a purchase already stocked fills it in, and ticks no
       // list line: that purchase already did.
       ...(filled

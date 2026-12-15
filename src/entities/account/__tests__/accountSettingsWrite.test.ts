@@ -2,12 +2,14 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { isRecord } from '#utils/isRecord';
 import { mirroredSettings } from '#store/accessors';
+import { useStore } from '#store';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import type { UnitSystem } from '#entities/account/domain/account';
 import { useAccount, useUpdateSettings } from '../accountData';
@@ -167,5 +169,96 @@ describe("the account's settings write", () => {
 
     expect(mirroredSettings().isBudgetAndPricesEnabled).toBe(false);
     expect(result.current.settings?.isBudgetAndPricesEnabled).toBe(false);
+  });
+});
+
+// `profile/saved-settings` § A change applies at once and is saved when online.
+describe('settings changed offline', () => {
+  beforeEach(() => {
+    jest.useRealTimers();
+  });
+
+  afterEach(() => {
+    useStore.setState({ isOnline: true, apiReachable: null });
+  });
+
+  /** The writer over the app's own links, its queue included, offline. */
+  const renderQueuedWriter = (server: EdgeServer) => {
+    const rendered = renderHookOnDevice(
+      () => ({
+        ...useUpdateSettings(),
+        settings: useAccount().account?.settings,
+      }),
+      {
+        seed: [
+          anAccount({
+            id: 'user-1',
+            readsIn: 'METRIC',
+            settings: { isTutorialsEnabled: false },
+          }),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+    return rendered;
+  };
+
+  /** The server takes each change. */
+  const takesChanges = () =>
+    new EdgeServer().answers(UpdateUserPreferencesDocument, {
+      updateSettings: {
+        __typename: 'UpdateSettingsPayload',
+        userSettings: { __typename: 'UserSettings', id: 'settings-1' },
+      },
+    });
+
+  const backOnline = async () => {
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await queueDrained();
+  };
+
+  it('sends only the last of two changes to one setting', async () => {
+    const server = takesChanges();
+    const { result } = renderQueuedWriter(server);
+
+    await act(async () => {
+      await result.current.updateSettings({ preferredUnitSystem: 'IMPERIAL' });
+      await result.current.updateSettings({ preferredUnitSystem: 'SYSTEM' });
+    });
+    expect(result.current.settings?.preferredUnitSystem).toBe('SYSTEM');
+    await backOnline();
+
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
+      { input: { regional: { preferredUnitSystem: 'SYSTEM' } } },
+    ]);
+  });
+
+  it('still shows and sends what a later change leaves of an earlier one', async () => {
+    const server = takesChanges();
+    const { result } = renderQueuedWriter(server);
+
+    await act(async () => {
+      await result.current.updateSettings({
+        isTutorialsEnabled: true,
+        preferredUnitSystem: 'SYSTEM',
+      });
+      await result.current.updateSettings({ preferredUnitSystem: 'IMPERIAL' });
+    });
+    expect(result.current.settings).toMatchObject({
+      isTutorialsEnabled: true,
+      preferredUnitSystem: 'IMPERIAL',
+    });
+    await backOnline();
+
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
+      { input: { ui: { isTutorialsEnabled: true } } },
+      { input: { regional: { preferredUnitSystem: 'IMPERIAL' } } },
+    ]);
   });
 });

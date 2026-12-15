@@ -58,7 +58,10 @@ const TYPENAME_OF: Record<
   test: 'TestNotificationData',
 };
 
-/** The payload as the server states it: a low stock's amount in pieces. */
+/**
+ * The payload as the server states it: a low stock's amount in pieces, a
+ * recommended recipe's share under the server's name.
+ */
 const statedPayload = (data: StatedNotificationData) => {
   if (data.kind === 'lowStock') {
     const { kind, currentQuantity, ...fields } = data;
@@ -69,6 +72,17 @@ const statedPayload = (data: StatedNotificationData) => {
         currentQuantity === undefined
           ? null
           : { value: currentQuantity, unitId: 'unit-pc' },
+    };
+  }
+  if (data.kind === 'recipeRecommendations') {
+    const { kind, recipes, ...fields } = data;
+    return {
+      __typename: TYPENAME_OF[kind],
+      ...fields,
+      recipes: recipes.map(({ matchPercentage, ...recipe }) => ({
+        ...recipe,
+        coveragePercent: matchPercentage,
+      })),
     };
   }
   const { kind, ...fields } = data;

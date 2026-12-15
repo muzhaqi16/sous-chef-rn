@@ -16,9 +16,8 @@ export interface RecipeLineContent {
   readonly name: string;
   /** Null when the line states no amount ("salt, to taste"). */
   readonly quantity: number | null;
+  /** Null when the line names no unit: a typed one is resolved before it is saved. */
   readonly unitId: string | null;
-  /** The unit as typed where no held unit matched it; null when `unitId` names it. */
-  readonly unitName: string | null;
   readonly itemId: string | null;
   /** The line as it was written or captured. */
   readonly originalText: string | null;
@@ -87,7 +86,7 @@ export interface RecipeEdit {
 
 /** One line of a recipe as its edit opens. */
 export interface EditableLine
-  extends Omit<RecipeLineContent, 'unitId' | 'unitName' | 'itemId'> {
+  extends Omit<RecipeLineContent, 'unitId' | 'itemId'> {
   readonly unit: IngredientUnit | null;
   readonly item: { readonly id: string } | null;
   readonly sortOrder: number;

@@ -9,6 +9,7 @@
  * the server's.
  */
 import type { Money } from '#domain/money';
+import { statedMoney } from '../fixtures/money';
 import type {
   MealPlanType,
   PlannedMeal,
@@ -108,7 +109,7 @@ export const aMealPlan = ({
           planServings: servings,
           user: { __typename: 'User', id: ownerId },
           createdBy: creatorId ? { __typename: 'User', id: creatorId } : null,
-          budgetAmount: budget && { __typename: 'CurrencyAmount', ...budget },
+          budgetAmount: statedMoney(budget),
           dietaryProfile: dietaryProfileId
             ? { __typename: 'DietaryProfile', id: dietaryProfileId }
             : null,

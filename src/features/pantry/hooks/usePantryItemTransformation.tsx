@@ -92,7 +92,7 @@ function breakdownWeight(
 export const formatAmountLeft = (
   item: { amountLeft: MeasureShape },
   system: ReadingSystem,
-): string => formatReading(readingOf(item.amountLeft, system));
+): string | null => formatReading(readingOf(item.amountLeft, system));
 
 export const formatPackageBreakdown = (
   breakdown: PackageBreakdown | null | undefined,

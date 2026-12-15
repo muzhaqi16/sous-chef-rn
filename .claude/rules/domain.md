@@ -11,11 +11,11 @@ paths:
 # Domain rules and the API contracts they encode
 
 Purity and imports are lint's (`sous-chef/domain-imports`). These are facts
-about the API (`@muzhaqi16/api-schema` 5.0.0-844b4e1; its SDL doc comments are the
+about the API (`@muzhaqi16/api-schema` 5.0.0-b7d020b; its SDL doc comments are the
 source), written once as pure functions.
 
 - Expiry is date-only: write with `toDateKey`, read with `fromDateKey` (`src/domain/dateKey.ts`), never `new Date(key)`; an item is expired only from the day after (`src/domain/expiry.ts`). `fact`
-- A pantry create states its amount once in `quantity`: `measured` (500 g) or `packages` (2 packs of 500 g), which the server sizes; `packageSize` is one package's content, in a unit other than the stack's; `item` is exactly one of `id`, `inline` or `variationId`; stock amounts go through `src/domain/stockAmount.ts`. `fact`
+- A pantry create states its amount once in `stockAmount`: `measured` (500 g) or `packages` (2 packs of 500 g), which the server sizes; `packageSize` is one package's content, in a unit other than the stack's; `item` is exactly one of `id`, `inline` or `variationId`; stock amounts go through `src/domain/stockAmount.ts`. `fact`
 - Shopping-list ownership is `ownerships` via `isShoppingListOwner`, never the collaborator `role`. `fact`
 - A vacuous suggestion payload is refused; whether an empty array counts as a change depends on the field; photos stay out of it (`media.photoUploads` attaches uploads as PENDING with the suggestion); see `buildSuggestibleItemChanges`. `fact`
 - Route catalog writes on `Item.canEdit`/`canSuggest`, never `visibility`; `canEdit: false` doesn't imply suggest. `fact`

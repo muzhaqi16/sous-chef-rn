@@ -62,7 +62,7 @@ describe('PasteIngredientsSheet', () => {
       {
         input: {
           lineTexts: ['2 cups flour', 'salt, to taste'],
-          locale: 'en-US',
+          language: 'en-US',
         },
       },
     ]);

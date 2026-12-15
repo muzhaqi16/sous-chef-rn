@@ -4,7 +4,7 @@ import {
   ReceiptMatchConfidence,
   ReceiptParser,
 } from '#graphql/generated/schemaTypes';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { formatNetWeightDisplay } from '#utils/formatQuantity';
 import {
@@ -162,7 +162,7 @@ export function useReceiptMatches(
   );
   // A picked store asks again for the same lines: the last answer stands until
   // the new one lands, so the proposals stay on screen.
-  const answer = usePreservedQueryData(data, undefined, JSON.stringify(sent));
+  const answer = usePreservedValue(data, undefined, JSON.stringify(sent));
   const resolved = answer?.receiptResolution;
 
   const matches = new Map<number, ReceiptLineMatch>();

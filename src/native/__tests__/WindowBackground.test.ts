@@ -31,14 +31,18 @@ describe('WindowBackground on Android', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
   });
 
-  it('hands the resolved theme to the navigation bar, following the system or not', () => {
+  it('hands the resolved theme to the navigation bar, and whether it follows the system to the next splash screen', () => {
     const setTheme = jest.fn();
     const setColorScheme = jest.spyOn(Appearance, 'setColorScheme');
     nativeModules.WindowBackgroundModule = { setTheme };
 
     WindowBackground.setTheme('dark', true);
+    WindowBackground.setTheme('dark', false);
 
-    expect(setTheme).toHaveBeenCalledWith('dark');
+    expect(setTheme.mock.calls).toEqual([
+      ['dark', true],
+      ['dark', false],
+    ]);
     expect(setColorScheme).not.toHaveBeenCalled();
   });
 

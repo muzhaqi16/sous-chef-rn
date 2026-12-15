@@ -170,9 +170,12 @@
     "field": {
       "trackingUnit": "La unidad de este artículo se cambia desde el campo Unidad, que muestra qué pasa con sus existencias antes de guardar.",
       "unit": "Esa unidad no se puede usar aquí. Elige una de la lista.",
-      "quantityMeasuredUnit": "Este artículo no se puede registrar en esa unidad. Elige una de la lista.",
+      "stockAmountMeasuredUnit": "Este artículo no se puede registrar en esa unidad. Elige una de la lista.",
+      "usageAmountMeasuredUnit": "Este artículo no se puede registrar en esa unidad. Elige una de la lista.",
       "netWeight": "Introduce el tamaño del paquete y su unidad, o deja ambos vacíos.",
       "quantity": "Esa cantidad no es válida. Prueba con un número como 2, 0,5 o 1 1/2.",
+      "stockAmount": "Esa cantidad no es válida. Prueba con un número como 2, 0,5 o 1 1/2.",
+      "usageAmount": "Esa cantidad no es válida. Prueba con un número como 2, 0,5 o 1 1/2.",
       "quantityValue": "Esa cantidad no es válida. Prueba con un número como 2, 0,5 o 1 1/2.",
       "quantityUnit": "Haz el recuento en una unidad del mismo tipo que la del artículo (peso con peso, volumen con volumen).",
       "remainingUnit": "Indica el peso restante en una unidad de peso, como g u oz.",
@@ -190,8 +193,9 @@
       "packageSize": "Indica el tamaño del paquete en una unidad del mismo tipo que la de este artículo (peso con peso, volumen con volumen).",
       "resolution": "Elige si usar la estimación o introducir la cantidad tú mismo.",
       "amount": "Introduce un importe de cero o más.",
-      "quantityMeasuredValue": "Indica una cantidad mayor que cero.",
-      "quantityPackagesSize": "No sabemos cuánto contiene un paquete de esto. Indica el tamaño del paquete o la cantidad con su unidad (por ejemplo, 1 kg).",
+      "stockAmountMeasuredValue": "Indica una cantidad mayor que cero.",
+      "usageAmountMeasuredValue": "Indica una cantidad mayor que cero.",
+      "stockAmountPackagesSize": "No sabemos cuánto contiene un paquete de esto. Indica el tamaño del paquete o la cantidad con su unidad (por ejemplo, 1 kg).",
       "unitId": "Esa unidad no se puede usar aquí. Elige una de la lista.",
       "primaryUpc": "Ese código de barras no es válido. Comprueba los dígitos e inténtalo de nuevo.",
       "consumeUnit": "Este artículo no se puede usar en esa unidad. Elige otra de la lista."
@@ -342,8 +346,8 @@
     "dismissNamed": "Descartar {{name}}",
     "done": "Listo",
     "duplicatePlan": "Duplicar plan",
-    "eG1114": "p. ej., 1, 1 1/4",
     "eG1114Or15": "p. ej., 1, 1 1/4 o 1.5",
+    "eG1Or15": "p. ej., 1 o 1.5",
     "eG12": "p. ej., 12",
     "eG145": "p. ej., 14.5",
     "eG2": "p. ej., 2",
@@ -1099,5 +1103,722 @@
   "imagePicker": {
     "addPhoto": "Añadir foto",
     "chooseFromLibrary": "Elegir de la galería"
+  },
+  "units": {
+    "cup": {
+      "symbol": {
+        "one": "taza",
+        "other": "tazas"
+      },
+      "name": {
+        "one": "taza",
+        "other": "tazas"
+      },
+      "spellings": ""
+    },
+    "g": {
+      "symbol": {
+        "one": "g",
+        "other": "g"
+      },
+      "name": {
+        "one": "gramo",
+        "other": "gramos"
+      },
+      "spellings": "grs"
+    },
+    "pc": {
+      "symbol": {
+        "one": "ud.",
+        "other": "ud."
+      },
+      "name": {
+        "one": "unidad",
+        "other": "unidades"
+      },
+      "spellings": "pieza, piezas, pza, pzas, uds"
+    },
+    "itm": {
+      "symbol": {
+        "one": "artículo",
+        "other": "artículos"
+      },
+      "name": {
+        "one": "artículo",
+        "other": "artículos"
+      },
+      "spellings": ""
+    },
+    "oz": {
+      "symbol": {
+        "one": "oz",
+        "other": "oz"
+      },
+      "name": {
+        "one": "onza",
+        "other": "onzas"
+      },
+      "spellings": ""
+    },
+    "tbsp": {
+      "symbol": {
+        "one": "cda.",
+        "other": "cda."
+      },
+      "name": {
+        "one": "cucharada",
+        "other": "cucharadas"
+      },
+      "spellings": "cdas"
+    },
+    "can": {
+      "symbol": {
+        "one": "lata",
+        "other": "latas"
+      },
+      "name": {
+        "one": "lata",
+        "other": "latas"
+      },
+      "spellings": ""
+    },
+    "lb": {
+      "symbol": {
+        "one": "lb",
+        "other": "lb"
+      },
+      "name": {
+        "one": "libra",
+        "other": "libras"
+      },
+      "spellings": ""
+    },
+    "tsp": {
+      "symbol": {
+        "one": "cdta.",
+        "other": "cdta."
+      },
+      "name": {
+        "one": "cucharadita",
+        "other": "cucharaditas"
+      },
+      "spellings": "cdita, cditas, cdtas"
+    },
+    "bag": {
+      "symbol": {
+        "one": "bolsa",
+        "other": "bolsas"
+      },
+      "name": {
+        "one": "bolsa",
+        "other": "bolsas"
+      },
+      "spellings": ""
+    },
+    "kg": {
+      "symbol": {
+        "one": "kg",
+        "other": "kg"
+      },
+      "name": {
+        "one": "kilogramo",
+        "other": "kilogramos"
+      },
+      "spellings": "kilo, kilos"
+    },
+    "mL": {
+      "symbol": {
+        "one": "mL",
+        "other": "mL"
+      },
+      "name": {
+        "one": "mililitro",
+        "other": "mililitros"
+      },
+      "spellings": ""
+    },
+    "L": {
+      "symbol": {
+        "one": "L",
+        "other": "L"
+      },
+      "name": {
+        "one": "litro",
+        "other": "litros"
+      },
+      "spellings": "lt, lts"
+    },
+    "box": {
+      "symbol": {
+        "one": "caja",
+        "other": "cajas"
+      },
+      "name": {
+        "one": "caja",
+        "other": "cajas"
+      },
+      "spellings": ""
+    },
+    "mg": {
+      "symbol": {
+        "one": "mg",
+        "other": "mg"
+      },
+      "name": {
+        "one": "miligramo",
+        "other": "miligramos"
+      },
+      "spellings": ""
+    },
+    "fl oz": {
+      "symbol": {
+        "one": "fl oz",
+        "other": "fl oz"
+      },
+      "name": {
+        "one": "onza líquida",
+        "other": "onzas líquidas"
+      },
+      "spellings": ""
+    },
+    "hg": {
+      "symbol": {
+        "one": "hg",
+        "other": "hg"
+      },
+      "name": {
+        "one": "hectogramo",
+        "other": "hectogramos"
+      },
+      "spellings": ""
+    },
+    "jar": {
+      "symbol": {
+        "one": "tarro",
+        "other": "tarros"
+      },
+      "name": {
+        "one": "tarro",
+        "other": "tarros"
+      },
+      "spellings": "frasco, frascos"
+    },
+    "btl": {
+      "symbol": {
+        "one": "botella",
+        "other": "botellas"
+      },
+      "name": {
+        "one": "botella",
+        "other": "botellas"
+      },
+      "spellings": ""
+    },
+    "pt": {
+      "symbol": {
+        "one": "pt",
+        "other": "pt"
+      },
+      "name": {
+        "one": "pinta",
+        "other": "pintas"
+      },
+      "spellings": ""
+    },
+    "pkg": {
+      "symbol": {
+        "one": "paquete",
+        "other": "paquetes"
+      },
+      "name": {
+        "one": "paquete",
+        "other": "paquetes"
+      },
+      "spellings": ""
+    },
+    "qt": {
+      "symbol": {
+        "one": "qt",
+        "other": "qt"
+      },
+      "name": {
+        "one": "cuarto de galón",
+        "other": "cuartos de galón"
+      },
+      "spellings": ""
+    },
+    "doz": {
+      "symbol": {
+        "one": "docena",
+        "other": "docenas"
+      },
+      "name": {
+        "one": "docena",
+        "other": "docenas"
+      },
+      "spellings": ""
+    },
+    "gal": {
+      "symbol": {
+        "one": "gal",
+        "other": "gal"
+      },
+      "name": {
+        "one": "galón",
+        "other": "galones"
+      },
+      "spellings": ""
+    },
+    "bunch": {
+      "symbol": {
+        "one": "manojo",
+        "other": "manojos"
+      },
+      "name": {
+        "one": "manojo",
+        "other": "manojos"
+      },
+      "spellings": ""
+    },
+    "pinch": {
+      "symbol": {
+        "one": "pizca",
+        "other": "pizcas"
+      },
+      "name": {
+        "one": "pizca",
+        "other": "pizcas"
+      },
+      "spellings": ""
+    },
+    "case": {
+      "symbol": {
+        "one": "caja grande",
+        "other": "cajas grandes"
+      },
+      "name": {
+        "one": "caja grande",
+        "other": "cajas grandes"
+      },
+      "spellings": ""
+    },
+    "dash": {
+      "symbol": {
+        "one": "chorrito",
+        "other": "chorritos"
+      },
+      "name": {
+        "one": "chorrito",
+        "other": "chorritos"
+      },
+      "spellings": ""
+    },
+    "pack": {
+      "symbol": {
+        "one": "pack",
+        "other": "packs"
+      },
+      "name": {
+        "one": "pack",
+        "other": "packs"
+      },
+      "spellings": ""
+    },
+    "clove": {
+      "symbol": {
+        "one": "diente",
+        "other": "dientes"
+      },
+      "name": {
+        "one": "diente",
+        "other": "dientes"
+      },
+      "spellings": ""
+    },
+    "head": {
+      "symbol": {
+        "one": "cabeza",
+        "other": "cabezas"
+      },
+      "name": {
+        "one": "cabeza",
+        "other": "cabezas"
+      },
+      "spellings": ""
+    },
+    "stalk": {
+      "symbol": {
+        "one": "tallo",
+        "other": "tallos"
+      },
+      "name": {
+        "one": "tallo",
+        "other": "tallos"
+      },
+      "spellings": ""
+    },
+    "slice": {
+      "symbol": {
+        "one": "rebanada",
+        "other": "rebanadas"
+      },
+      "name": {
+        "one": "rebanada",
+        "other": "rebanadas"
+      },
+      "spellings": "rodaja, rodajas, loncha, lonchas"
+    },
+    "sprig": {
+      "symbol": {
+        "one": "ramita",
+        "other": "ramitas"
+      },
+      "name": {
+        "one": "ramita",
+        "other": "ramitas"
+      },
+      "spellings": "rama, ramas"
+    },
+    "leaf": {
+      "symbol": {
+        "one": "hoja",
+        "other": "hojas"
+      },
+      "name": {
+        "one": "hoja",
+        "other": "hojas"
+      },
+      "spellings": ""
+    },
+    "carton": {
+      "symbol": {
+        "one": "cartón",
+        "other": "cartones"
+      },
+      "name": {
+        "one": "cartón",
+        "other": "cartones"
+      },
+      "spellings": "brik, briks"
+    },
+    "tube": {
+      "symbol": {
+        "one": "tubo",
+        "other": "tubos"
+      },
+      "name": {
+        "one": "tubo",
+        "other": "tubos"
+      },
+      "spellings": ""
+    },
+    "tub": {
+      "symbol": {
+        "one": "tarrina",
+        "other": "tarrinas"
+      },
+      "name": {
+        "one": "tarrina",
+        "other": "tarrinas"
+      },
+      "spellings": ""
+    },
+    "dL": {
+      "symbol": {
+        "one": "dL",
+        "other": "dL"
+      },
+      "name": {
+        "one": "decilitro",
+        "other": "decilitros"
+      },
+      "spellings": ""
+    },
+    "cL": {
+      "symbol": {
+        "one": "cL",
+        "other": "cL"
+      },
+      "name": {
+        "one": "centilitro",
+        "other": "centilitros"
+      },
+      "spellings": ""
+    },
+    "cup (metric)": {
+      "symbol": {
+        "one": "taza métrica",
+        "other": "tazas métricas"
+      },
+      "name": {
+        "one": "taza métrica",
+        "other": "tazas métricas"
+      },
+      "spellings": ""
+    },
+    "tbsp (AU)": {
+      "symbol": {
+        "one": "cucharada australiana",
+        "other": "cucharadas australianas"
+      },
+      "name": {
+        "one": "cucharada australiana",
+        "other": "cucharadas australianas"
+      },
+      "spellings": ""
+    },
+    "fl oz (imp)": {
+      "symbol": {
+        "one": "fl oz (imp)",
+        "other": "fl oz (imp)"
+      },
+      "name": {
+        "one": "onza líquida imperial",
+        "other": "onzas líquidas imperiales"
+      },
+      "spellings": ""
+    },
+    "pt (imp)": {
+      "symbol": {
+        "one": "pt (imp)",
+        "other": "pt (imp)"
+      },
+      "name": {
+        "one": "pinta imperial",
+        "other": "pintas imperiales"
+      },
+      "spellings": ""
+    },
+    "gal (imp)": {
+      "symbol": {
+        "one": "gal (imp)",
+        "other": "gal (imp)"
+      },
+      "name": {
+        "one": "galón imperial",
+        "other": "galones imperiales"
+      },
+      "spellings": ""
+    },
+    "in": {
+      "symbol": {
+        "one": "in",
+        "other": "in"
+      },
+      "name": {
+        "one": "pulgada",
+        "other": "pulgadas"
+      },
+      "spellings": ""
+    },
+    "ft": {
+      "symbol": {
+        "one": "ft",
+        "other": "ft"
+      },
+      "name": {
+        "one": "foot",
+        "other": "feet"
+      },
+      "spellings": ""
+    },
+    "cm": {
+      "symbol": {
+        "one": "cm",
+        "other": "cm"
+      },
+      "name": {
+        "one": "centímetro",
+        "other": "centímetros"
+      },
+      "spellings": ""
+    },
+    "m": {
+      "symbol": {
+        "one": "m",
+        "other": "m"
+      },
+      "name": {
+        "one": "metro",
+        "other": "metros"
+      },
+      "spellings": ""
+    },
+    "yd": {
+      "symbol": {
+        "one": "yd",
+        "other": "yd"
+      },
+      "name": {
+        "one": "yarda",
+        "other": "yardas"
+      },
+      "spellings": ""
+    },
+    "mi": {
+      "symbol": {
+        "one": "mi",
+        "other": "mi"
+      },
+      "name": {
+        "one": "milla",
+        "other": "millas"
+      },
+      "spellings": ""
+    },
+    "km": {
+      "symbol": {
+        "one": "km",
+        "other": "km"
+      },
+      "name": {
+        "one": "kilómetro",
+        "other": "kilómetros"
+      },
+      "spellings": ""
+    },
+    "serving": {
+      "symbol": {
+        "one": "porción",
+        "other": "porciones"
+      },
+      "name": {
+        "one": "porción",
+        "other": "porciones"
+      },
+      "spellings": "ración, raciones"
+    },
+    "stick": {
+      "symbol": {
+        "one": "barrita",
+        "other": "barritas"
+      },
+      "name": {
+        "one": "barrita",
+        "other": "barritas"
+      },
+      "spellings": ""
+    },
+    "handful": {
+      "symbol": {
+        "one": "puñado",
+        "other": "puñados"
+      },
+      "name": {
+        "one": "puñado",
+        "other": "puñados"
+      },
+      "spellings": ""
+    },
+    "bulb": {
+      "symbol": {
+        "one": "bulbo",
+        "other": "bulbos"
+      },
+      "name": {
+        "one": "bulbo",
+        "other": "bulbos"
+      },
+      "spellings": ""
+    },
+    "loaf": {
+      "symbol": {
+        "one": "barra",
+        "other": "barras"
+      },
+      "name": {
+        "one": "barra",
+        "other": "barras"
+      },
+      "spellings": "hogaza, hogazas"
+    },
+    "container": {
+      "symbol": {
+        "one": "envase",
+        "other": "envases"
+      },
+      "name": {
+        "one": "envase",
+        "other": "envases"
+      },
+      "spellings": "recipiente, recipientes"
+    },
+    "block": {
+      "symbol": {
+        "one": "bloque",
+        "other": "bloques"
+      },
+      "name": {
+        "one": "bloque",
+        "other": "bloques"
+      },
+      "spellings": ""
+    },
+    "bowl": {
+      "symbol": {
+        "one": "tazón",
+        "other": "tazones"
+      },
+      "name": {
+        "one": "tazón",
+        "other": "tazones"
+      },
+      "spellings": "cuenco, cuencos"
+    },
+    "scoop": {
+      "symbol": {
+        "one": "bola",
+        "other": "bolas"
+      },
+      "name": {
+        "one": "bola",
+        "other": "bolas"
+      },
+      "spellings": ""
+    },
+    "pouch": {
+      "symbol": {
+        "one": "bolsita",
+        "other": "bolsitas"
+      },
+      "name": {
+        "one": "bolsita",
+        "other": "bolsitas"
+      },
+      "spellings": ""
+    },
+    "packet": {
+      "symbol": {
+        "one": "sobre",
+        "other": "sobres"
+      },
+      "name": {
+        "one": "sobre",
+        "other": "sobres"
+      },
+      "spellings": ""
+    },
+    "tray": {
+      "symbol": {
+        "one": "bandeja",
+        "other": "bandejas"
+      },
+      "name": {
+        "one": "bandeja",
+        "other": "bandejas"
+      },
+      "spellings": ""
+    },
+    "jug": {
+      "symbol": {
+        "one": "garrafa",
+        "other": "garrafas"
+      },
+      "name": {
+        "one": "garrafa",
+        "other": "garrafas"
+      },
+      "spellings": ""
+    }
   }
 }

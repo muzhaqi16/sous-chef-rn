@@ -6,7 +6,6 @@ import {
   clearApolloClient,
 } from '#apollo/clientRegistry';
 import { refreshUnitVocabulary } from '#apollo/offlineQueue/refreshUnitVocabulary';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 const UNIT_FRAGMENT = gql`
@@ -40,12 +39,12 @@ describe('refreshUnitVocabulary keeps what the retry needs', () => {
       query: UNITS_QUERY,
       data: {
         searchUnits: [
-          asAbbreviation({
+          {
             __typename: 'Unit',
             id: 'unit-retired',
             symbol: 'tbsp',
             name: 'Tablespoon',
-          }),
+          },
         ],
       },
     });

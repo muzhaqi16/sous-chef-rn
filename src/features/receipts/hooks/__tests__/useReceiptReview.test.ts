@@ -131,7 +131,11 @@ const kroger = (
 const unnamedKroger = () => kroger({ parsed: parsedReceipt(KROGER_LINES) });
 
 /** An amount the check-in states, in the account's currency. */
-const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
+/** `amount` US dollars as a check-in sends it, a decimal string. */
+const usd = (amount: number) => ({
+  amount: String(amount),
+  currencyCode: 'USD',
+});
 const sentInput = (variables: Record<string, unknown>) =>
   variables.input as Record<string, unknown>;
 
@@ -424,9 +428,9 @@ describe('useReceiptReview', () => {
             pantryItemId: milkIds?.pantryItemId,
             item: { id: 'cat-milk' },
             // A bare 1 with no unit is one package, for the API to size.
-            quantity: { packages: { count: 1 } },
+            stockAmount: { packages: { count: 1 } },
             // What was paid, with the saving apart: the API records 3.29.
-            totalPaid: usd(2.79),
+            totalPrice: usd(2.79),
             discount: usd(0.5),
             rawText: 'KRO WHL MILK',
             resolvedBy: null,
@@ -437,8 +441,8 @@ describe('useReceiptReview', () => {
             pantryItemId: bananaIds?.pantryItemId,
             // A typed name goes under the id the device minted for it.
             item: { inline: { id: bananaIds?.newItemId, name: 'Bananas' } },
-            quantity: { measured: { value: 2.14, unit: { id: 'unit-lb' } } },
-            totalPaid: usd(1.26),
+            stockAmount: { measured: { value: 2.14, unit: { id: 'unit-lb' } } },
+            totalPrice: usd(1.26),
             rawText: 'BANANAS',
             resolvedBy: null,
             wasEdited: true,
@@ -561,7 +565,7 @@ describe('useReceiptReview', () => {
 
     const [milk] = sentLines().filter(line => line.rawText === 'KRO WHL MILK');
     expect(milk).toBeDefined();
-    expect(milk).not.toHaveProperty('totalPaid');
+    expect(milk).not.toHaveProperty('totalPrice');
   });
 
   // IN-04: the milk already moved to the pantry gets its receipt: the line
@@ -643,7 +647,7 @@ describe('useReceiptReview', () => {
     ],
     [
       ErrorCode.ValidationFailed,
-      'quantity',
+      'stockAmount',
       'receipts.review.purchaseDiffersAmount',
       'quantity',
     ],
@@ -655,7 +659,7 @@ describe('useReceiptReview', () => {
     ],
     [
       ErrorCode.ValidationFailed,
-      'totalPaid',
+      'totalPrice',
       'receipts.review.purchaseDiffersPaid',
       'price',
     ],
@@ -730,8 +734,8 @@ describe('useReceiptReview', () => {
 
     expect(sentLines()[0]).toEqual(
       expect.objectContaining({
-        totalPaid: { amount: 2.79, currencyCode: 'MXN' },
-        discount: { amount: 0.5, currencyCode: 'MXN' },
+        totalPrice: { amount: '2.79', currencyCode: 'MXN' },
+        discount: { amount: '0.5', currencyCode: 'MXN' },
       }),
     );
   });
@@ -911,7 +915,7 @@ describe('useReceiptReview', () => {
         rawText: 'KRO WHL MILK',
         item: { id: 'cat-milk' },
       });
-      expect(milk).not.toHaveProperty('totalPaid');
+      expect(milk).not.toHaveProperty('totalPrice');
     });
 
     it('adds the item it is sure of, and only suggests the one it guesses', async () => {
@@ -1617,8 +1621,8 @@ describe('useReceiptReview', () => {
       expect(sentLines()).toEqual([
         expect.objectContaining({
           shoppingListItemId: 'sli-milk',
-          quantity: { packages: { count: 1 } },
-          totalPaid: usd(2.79),
+          stockAmount: { packages: { count: 1 } },
+          totalPrice: usd(2.79),
         }),
         expect.not.objectContaining({ shoppingListItemId: expect.anything() }),
       ]);
@@ -1682,7 +1686,7 @@ describe('useReceiptReview', () => {
       expect(sentLines()).toEqual([
         expect.objectContaining({
           shoppingListItemId: 'sli-milk',
-          quantity: { measured: { value: 2, unit: { id: 'unit-btl' } } },
+          stockAmount: { measured: { value: 2, unit: { id: 'unit-btl' } } },
         }),
       ]);
     });
@@ -1722,7 +1726,7 @@ describe('useReceiptReview', () => {
 
       expect(sentLines()).toEqual([
         expect.objectContaining({
-          quantity: { measured: { value: 1, unit: { id: 'unit-carton' } } },
+          stockAmount: { measured: { value: 1, unit: { id: 'unit-carton' } } },
         }),
       ]);
     });

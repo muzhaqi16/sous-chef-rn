@@ -1,5 +1,9 @@
 import type { AccountFields } from '#entities/account/accountRows.generated';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import {
+  PantryItemOrderField,
+  SortOrder,
+  UnitSystem,
+} from '#graphql/generated/schemaTypes';
 import { seedAccount } from '#/test-utils/scopeRowSeed';
 import { useStore } from '#store';
 
@@ -10,6 +14,14 @@ export type DietaryProfileRowSeed = Partial<
 >;
 /** What a seed states of the person's profile; the rest from the SDL. */
 export type ProfileRowSeed = Partial<NonNullable<AccountFields['profile']>>;
+/** The person's pantry order, as the row holds it. */
+export type PantryItemOrderRow = NonNullable<
+  AccountFields['settings']
+>['pantryItemOrder'];
+/** The account's receipt-photo answer, as the row holds it. */
+export type ConsentRowSeed = NonNullable<
+  AccountFields['receiptPhotoReadingConsent']
+>;
 /** The person's notification choices, as the row holds them. */
 export type NotificationPreferencesRowSeed = NonNullable<
   AccountFields['notificationPreferences']
@@ -40,6 +52,7 @@ export function writeUserSettings(
     canAccessDevTools,
     isEmailVerified,
     defaultHomeId = null,
+    receiptPhotoReadingConsent = null,
     held = true,
   }: {
     dietaryProfile?: DietaryProfileRowSeed | null;
@@ -48,6 +61,7 @@ export function writeUserSettings(
     canAccessDevTools?: boolean;
     isEmailVerified?: boolean;
     defaultHomeId?: string | null;
+    receiptPhotoReadingConsent?: ConsentRowSeed | null;
     held?: boolean;
   } = {},
 ) {
@@ -57,6 +71,7 @@ export function writeUserSettings(
     {
       id: userId,
       defaultHomeId,
+      receiptPhotoReadingConsent,
       ...(dietaryProfile === undefined ? {} : { dietaryProfile }),
       ...(profile === undefined ? {} : { profile }),
       ...(notificationPreferences === undefined
@@ -77,6 +92,14 @@ export function writeUserSettings(
         preferredCurrency: 'USD',
         isStoreModeEnabled: true,
         isBudgetAndPricesEnabled: null,
+        isShoppingListItemImagesEnabled: true,
+        pantryItemOrder: {
+          __typename: 'PantryItemOrderPreference',
+          field: PantryItemOrderField.AddedAt,
+          direction: SortOrder.Desc,
+        },
+        tutorialProgressKeys: [],
+        lastUnpromptedTutorialAt: null,
         ...overrides,
       },
     },

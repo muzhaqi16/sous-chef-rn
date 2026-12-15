@@ -29,8 +29,15 @@ export interface ImageValidationError extends Error {
     // The server read the uploaded object's magic bytes and they did not match
     // the extension its key was minted for. A problem with the FILE the person
     // picked, not a transient upload failure — and not a `key` they filled in.
-    | 'CONTENT_MISMATCH';
+    | 'CONTENT_MISMATCH'
+    // The server refused this person an upload for its purpose: a receipt
+    // photo while the account holds no yes to the server reading them.
+    | 'FORBIDDEN';
 }
+
+/** Whether an upload failed because the server refused its purpose. */
+export const isUploadForbidden = (error: unknown): boolean =>
+  (error as Partial<ImageValidationError> | null)?.code === 'FORBIDDEN';
 
 /**
  * `message` is LOG text, deliberately English — it goes to

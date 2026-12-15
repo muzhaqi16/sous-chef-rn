@@ -15,7 +15,7 @@ import {
   type SettingsChange,
   type SettingValues,
 } from '#domain/serverSettings';
-import { useTranslation } from '#i18n';
+import { getResolvedLanguage, t as translate, useTranslation } from '#i18n';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { heldIn } from '#replica/heldRows';
@@ -33,6 +33,7 @@ import {
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { snapshotFields } from '#utils/snapshotFields';
 import type { Account } from './domain/account';
+import type { AccountPartInputs } from './accountWrites';
 import type { BrandList } from './domain/brandList';
 import type { DietaryRestriction } from './domain/dietaryRestriction';
 import {
@@ -76,6 +77,12 @@ const toAccount = (row: AccountRow): Account => ({
     isBudgetAndPricesEnabled: row.settings.isBudgetAndPricesEnabled,
     preferredCurrency: row.settings.preferredCurrency,
     timezone: row.settings.timezone,
+    isShoppingListItemImagesEnabled:
+      row.settings.isShoppingListItemImagesEnabled,
+    pantryItemOrder: {
+      field: row.settings.pantryItemOrder.field,
+      direction: row.settings.pantryItemOrder.direction,
+    },
   },
   dietaryProfile: row.dietaryProfile && {
     id: row.dietaryProfile.id,
@@ -148,6 +155,20 @@ export function useRereadAccount(): () => Promise<{
   };
 }
 
+/** A settings change as the account's row holds it. */
+const rowFieldsOf = ({
+  pantryItemOrder,
+  ...rest
+}: SettingsChange): AccountPartInputs<'settings'>['fields'] => ({
+  ...rest,
+  ...(pantryItemOrder && {
+    pantryItemOrder: {
+      __typename: 'PantryItemOrderPreference',
+      ...pantryItemOrder,
+    },
+  }),
+});
+
 /**
  * The one writer of the account's settings: shown on the account's row and the
  * store's mirror at once, replayed when the API is reachable, and put back
@@ -177,7 +198,7 @@ export async function applyAccountSettings(
     write =>
       client.mutate({ mutation: UpdateUserPreferencesDocument, ...write }),
     settle,
-    { userId, fields: updates },
+    { userId, fields: rowFieldsOf(updates) },
     sendsOnline(updates) ? { online: true } : {},
   );
   const landed = settled.status !== 'failed';
@@ -191,6 +212,22 @@ export async function applyAccountSettings(
     );
   }
   return landed;
+}
+
+/**
+ * Records the language the app shows on the account, which the server writes
+ * the person's emails in, unless the account's tag already names it (`en-US`
+ * names `en`). A refusal is left unsaid: the device keeps its language.
+ */
+export function recordAppLanguage(client: ApolloClient, userId: string): void {
+  const language = getResolvedLanguage();
+  const held = heldAccountRow(userId)?.settings?.locale;
+  if (held?.split('-')[0] === language) return;
+  void applyAccountSettings(
+    client,
+    { locale: language },
+    { fallback: translate('settings.updateFailed'), present: 'none' },
+  );
 }
 
 /** The account-settings writer, for a component; its settle is the only alerter. */

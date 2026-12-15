@@ -25,11 +25,8 @@ import { generateEntityId } from '#utils/generateEntityId';
 import { createPantryItemWrite, type CreateItemInputs } from './localWrites';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import { measurementProfileInputOf } from '#entities/pantryItem/stockAmountInput';
-import {
-  packageSizeInputOf,
-  unitNamedBy,
-  unitPriceInputOf,
-} from './stackInputs';
+import { unitPriceInputOf } from '#entities/currency/moneyInput';
+import { packageSizeInputOf, unitNamedBy } from './stackInputs';
 
 /**
  * A typed item goes under an id minted here, which the row names at once: the
@@ -86,7 +83,7 @@ const createInputOf = ({
     value === null || value === undefined ? value : { value, unit };
   return {
     item: sourceOf(item),
-    quantity,
+    stockAmount: quantity,
     ...(storage && {
       storage: {
         storageState: storage.storageState,
@@ -117,7 +114,7 @@ const purchaseInputOf = (
   unit: UnitRefInput,
 ): PurchaseInfoInput => ({
   ...bought,
-  ...(costPerUnit && { unitCost: unitPriceInputOf(costPerUnit, unit) }),
+  ...(costPerUnit && { unitPrice: unitPriceInputOf(costPerUnit, unit) }),
 });
 
 /**

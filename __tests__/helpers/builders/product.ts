@@ -8,12 +8,10 @@
  */
 import type { Unmasked } from '@apollo/client/masking';
 import type { NetWeightKind } from '#domain/items/createItemMapping';
-import type { UnitType } from '#domain/measure';
 import type { ItemByLookupQuery } from '#features/barcode/hooks/useSearchResults.generated';
 import { ExternalSource } from '#graphql/generated/schemaTypes';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';
-import { readingAsAbbreviation } from '../fixtures/unitLabels';
 import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 import type { FigureSeed, MeasureSeed, UnitSeed } from './pantry';
@@ -71,27 +69,23 @@ type MeasureRow = NonNullable<NonNullable<LookupNode>['packageSize']>;
 
 const unitId = (symbol: string) => `unit-${symbol}`;
 
-const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
-  readingAsAbbreviation({
-    __typename: 'QuantityReading',
-    value,
-    unitId: unitId(unit),
-    symbol: unit,
-    isDisplayedAsFraction: false,
-    type,
-  });
+// A reading names its unit by id; the device holds the rest.
+const readingRow = ({ value, unit }: FigureSeed): MeasureRow['metric'] => ({
+  __typename: 'QuantityReading',
+  value,
+  unitId: unitId(unit),
+});
 
 const measureRow = ({
   metric,
   imperial,
-  type = 'WEIGHT',
   ...stored
 }: MeasureSeed): MeasureRow => ({
   __typename: 'Quantity',
   value: stored.value,
   unitId: unitId(stored.unit),
-  metric: readingRow(metric ?? stored, type),
-  imperial: readingRow(imperial ?? stored, type),
+  metric: readingRow(metric ?? stored),
+  imperial: readingRow(imperial ?? stored),
 });
 
 const creditRow = (
@@ -176,7 +170,11 @@ const nodeOf = ({
       store: { __typename: 'Store', ...store },
       price: {
         __typename: 'UnitPrice',
-        money: { __typename: 'CurrencyAmount', amount: price, currencyCode },
+        money: {
+          __typename: 'CurrencyAmount',
+          amount: String(price),
+          currencyCode,
+        },
         per: {
           __typename: 'Quantity',
           value: 1,

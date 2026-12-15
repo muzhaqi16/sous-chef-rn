@@ -392,7 +392,8 @@
     "contentUnitCount_other": "{{count}} {{unit}}"
   },
   "fractionInput": {
-    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2"
+    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2",
+    "formatsHintDecimal": "Formats: 0.75 or 2"
   },
   "tagInput": {
     "maxTagsReached_one": "Maximum {{count}} tag reached",

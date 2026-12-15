@@ -4,7 +4,7 @@ import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { defaultPantryOf } from '#domain/homePantries';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { errorService } from '#services/errorService';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useDataState } from '#hooks/app/useDataState';
 import {
   useCreateHome,
@@ -163,7 +163,7 @@ export function useOnboardingSetup() {
   const userId = user?.id;
   const hasUnverifiedEmail = useHasUnverifiedEmail();
   const homesQuery = useHomesRead({ skip: !userId });
-  const homesHeld = usePreservedQueryData(
+  const homesHeld = usePreservedValue(
     homesQuery.homes,
     undefined,
     userId ?? '',

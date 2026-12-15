@@ -37,7 +37,7 @@ const purchase = (
     version,
     purchasedAt,
     quantity: { value: quantity },
-    unitText: 'pc',
+    unitLabel: 'pc',
     purchasedBy: { id: buyer },
   },
 });

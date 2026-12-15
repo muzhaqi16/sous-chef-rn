@@ -9,6 +9,7 @@ import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   EdgeServer,
   renderHookOnDevice,
+  type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import DocumentScanner, {
@@ -21,13 +22,21 @@ import { LABELLING_TIMEOUT_MS } from '../../utils/onDeviceStructuring';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
-import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
+import {
+  ConsentPurpose,
+  ConsentSource,
+  ErrorCode,
+  ImageUploadPurpose,
+} from '#graphql/generated/schemaTypes';
 import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
+import { RecordConsentDocument } from '#operations/user/user.generated';
+import { AccountRowDocument } from '#entities/account/account.generated';
+import { anAccount } from '#/test-utils/builders/account';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { toDateKey } from '#domain/dateKey';
 import { useStore } from '#store';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
-import { useReceiptPhotoConsentStore } from '../../store/receiptPhotoConsentStore';
+import { RECEIPT_PHOTO_NOTICE_VERSION } from '../../domain/photoConsent';
 import { useReceiptScan } from '../useReceiptScan';
 import type { RecognizedPage } from '#types/textRecognition';
 import type { ReceiptLineLabels } from '#types/receiptStructuring';
@@ -82,25 +91,64 @@ const RECEIPT: RecognizedPage[] = [
   },
 ];
 
-/** The API presigns each photo in turn: the n-th goes up as `receipt-photos/u1/p-<n>.jpg`. */
-const presigning = () => {
-  let presigned = 0;
-  return new EdgeServer().answersFrom(CreateImageUploadUrlDocument, () => ({
-    createImageUploadUrl: {
-      __typename: 'CreateImageUploadUrlPayload',
-      url: 'https://storage.example/receipts',
-      key: `receipt-photos/u1/p-${presigned++}.jpg`,
-      fields: [],
+const ME = 'user-1';
+type Answer = { id: string; isGranted: boolean };
+const SAID_YES: Answer = { id: 'consent-yes', isGranted: true };
+const SAID_NO: Answer = { id: 'consent-no', isGranted: false };
+
+/** The account as the API reads it back, holding `answer`. */
+const accountHolding = (
+  answer: Answer | null,
+): AnswerOf<typeof AccountRowDocument> => ({
+  me: {
+    __typename: 'User',
+    id: ME,
+    receiptPhotoReadingConsent: answer && {
+      __typename: 'ConsentRecord',
+      ...answer,
     },
-  }));
+  },
+});
+
+/**
+ * The API: it presigns each photo in turn (the n-th goes up as
+ * `receipt-photos/u1/p-<n>.jpg`), records each consent answer, and reads the
+ * account back with the last one.
+ */
+const theApi = () => {
+  let presigned = 0;
+  let recorded: Answer | null = null;
+  return new EdgeServer()
+    .answersFrom(CreateImageUploadUrlDocument, () => ({
+      createImageUploadUrl: {
+        __typename: 'CreateImageUploadUrlPayload',
+        url: 'https://storage.example/receipts',
+        key: `receipt-photos/u1/p-${presigned++}.jpg`,
+        fields: [],
+      },
+    }))
+    .answersFrom(RecordConsentDocument, ({ input }) => {
+      recorded = { id: input.id, isGranted: input.isGranted };
+      return {
+        recordConsent: {
+          __typename: 'RecordConsentPayload',
+          consentRecord: { __typename: 'ConsentRecord', ...recorded },
+        },
+      };
+    })
+    .answersFrom(AccountRowDocument, () => accountHolding(recorded));
 };
+
+/** The account's answer before the render: a no, the text path, unless a test says otherwise. */
+let consent: Answer | null;
 
 let server: EdgeServer;
 let storage: ObjectStorage;
 
 beforeEach(() => {
-  server = presigning();
+  server = theApi();
   storage = new ObjectStorage();
+  consent = SAID_NO;
 });
 
 afterEach(() => storage.restore());
@@ -115,7 +163,11 @@ const renderScan = (
   const onCancel = jest.fn();
   const view = renderHookOnDevice(
     () => useReceiptScan({ onCancel, serverParsing, deviceReading }),
-    { link: server.link, buildFlags: { deviceReceiptModel } },
+    {
+      seed: [anAccount({ id: ME, receiptPhotoConsent: consent })],
+      link: server.link,
+      buildFlags: { deviceReceiptModel },
+    },
   );
   return { ...view, onCancel };
 };
@@ -143,9 +195,17 @@ beforeEach(() => {
   maskPhotos.mockResolvedValue(null);
   canMaskPhotos.mockReturnValue(false);
   useStore.setState({ isOnline: true, apiReachable: null });
-  // The text path, unless a test says otherwise.
-  useReceiptPhotoConsentStore.setState({ consent: 'declined' });
 });
+
+/** The receipt-photo question, as the dialog asked it the `nth` time. */
+const consentAsked = (nth = 1) => {
+  const call = jest.mocked(alertService.alert).mock.calls[nth - 1];
+  if (!call) throw new Error('the consent dialog was not shown');
+  const [title, message, buttons = []] = call;
+  const press = (label: string) =>
+    buttons.find(button => button.text === label)?.onPress?.();
+  return { title, message, buttons, press };
+};
 
 const scannedOnePage = () => {
   scanDocument.mockResolvedValue({
@@ -353,7 +413,11 @@ describe('useReceiptScan', () => {
       (_, at) => `file:///page-${at}.jpg`,
     );
 
+    // Scanned offline by an account that has not answered, so nothing was
+    // asked; then the connection is back.
     const failedRead = async (pages = PAGES, serverParsing = true) => {
+      consent = null;
+      useStore.setState({ isOnline: false, apiReachable: null });
       const view = renderScan(serverParsing);
       scanDocument.mockResolvedValue({
         status: ScanDocumentResponseStatus.Success,
@@ -361,13 +425,21 @@ describe('useReceiptScan', () => {
       });
       recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
       await drained(() => view.result.current.scan());
+      useStore.setState({ isOnline: true, apiReachable: true });
+      await drained(async () => view.rerender({}));
       return view;
+    };
+
+    /** Taps send, and says yes when asked. */
+    const sendSayingYes = async (send: () => Promise<void>) => {
+      await drained(send);
+      await drained(async () => consentAsked().press('Send photos'));
     };
 
     describe('offline, for a user who agreed', () => {
       const offlineRead = async (lines: RecognizedPage[]) => {
         useStore.setState({ isOnline: false, apiReachable: null });
-        useReceiptPhotoConsentStore.setState({ consent: 'granted' });
+        consent = SAID_YES;
         preparePhotos.mockImplementation(async uris =>
           uris.map((_, at) => ({
             uri: `file:///kept-${at}.jpg`,
@@ -412,12 +484,8 @@ describe('useReceiptScan', () => {
       });
     });
 
-    it('waits for the tap from a user who has not agreed', async () => {
-      useStore.setState({ isOnline: false, apiReachable: null });
-      const { result, rerender } = await failedRead();
-
-      useStore.setState({ isOnline: true, apiReachable: true });
-      await drained(async () => rerender({}));
+    it('waits for the tap from an account that has not answered', async () => {
+      const { result } = await failedRead();
 
       expect(result.current.status).toBe('readFailed');
       expect(storage.posted).not.toHaveBeenCalled();
@@ -453,7 +521,7 @@ describe('useReceiptScan', () => {
       expect(storage.posted).not.toHaveBeenCalled();
     });
 
-    it('sends the photos on consent, keeps only their keys, and deletes every copy', async () => {
+    it('asks first, sends the photos on a yes, keeps only their keys, and deletes every copy', async () => {
       const { result } = await failedRead();
       preparePhotos.mockImplementation(async uris =>
         uris.map((_, at) => ({
@@ -463,7 +531,17 @@ describe('useReceiptScan', () => {
       );
 
       await drained(() => result.current.sendPhotos());
+      expect(preparePhotos).not.toHaveBeenCalled();
+      await drained(async () => consentAsked().press('Send photos'));
 
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            isGranted: true,
+            source: ConsentSource.Prompt,
+          }),
+        },
+      ]);
       expect(preparePhotos).toHaveBeenCalledWith(PAGES);
       expect(storage.posted).toHaveBeenCalledTimes(4);
       expect(server.requestsFor(CreateImageUploadUrlDocument)).toEqual(
@@ -504,11 +582,12 @@ describe('useReceiptScan', () => {
         })),
       );
 
-      await drained(async () => {
+      await sendSayingYes(async () => {
         const { sendPhotos } = result.current;
         await Promise.all([sendPhotos(), sendPhotos()]);
       });
 
+      expect(alertService.alert).toHaveBeenCalledTimes(1);
       expect(preparePhotos).toHaveBeenCalledTimes(1);
       expect(useReceiptDraftStore.getState().draft?.photoKeys).toHaveLength(4);
       expect(result.current.status).toBe('saved');
@@ -521,11 +600,44 @@ describe('useReceiptScan', () => {
       ]);
       storage.answersNext(400);
 
-      await drained(() => result.current.sendPhotos());
+      await sendSayingYes(() => result.current.sendPhotos());
 
       expect(deletePhotos).toHaveBeenCalledWith(['file:///prepared-0.jpg']);
       expect(useReceiptDraftStore.getState().draft).toBeNull();
       expect(result.current.status).toBe('failed');
+    });
+
+    it('sends nothing and deletes the pages on a no when asked', async () => {
+      const { result } = await failedRead();
+
+      await drained(() => result.current.sendPhotos());
+      await drained(async () => consentAsked().press('Use text only'));
+
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([
+        { input: expect.objectContaining({ isGranted: false }) },
+      ]);
+      expect(deletePhotos).toHaveBeenCalledWith(PAGES);
+      expect(preparePhotos).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
+      expect(result.current.status).toBe('idle');
+    });
+
+    // A no recorded on another device: no photo goes, and nothing is asked.
+    it('offers nothing to send, and deletes the pages, for an account that said no', async () => {
+      consent = SAID_NO;
+      const view = renderScan();
+      scanDocument.mockResolvedValue({
+        status: ScanDocumentResponseStatus.Success,
+        scannedImages: PAGES,
+      });
+      recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
+
+      await drained(() => view.result.current.scan());
+
+      expect(view.result.current.status).toBe('failed');
+      expect(deletePhotos).toHaveBeenCalledWith(PAGES);
+      expect(alertService.alert).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
     });
 
     it('sends nothing and deletes the pages when the user declines', async () => {
@@ -543,8 +655,9 @@ describe('useReceiptScan', () => {
       ['no connection', { isOnline: false, apiReachable: null }],
       ['the API down', { isOnline: true, apiReachable: false }],
     ])('waits to send with %s', async (_cause, network) => {
+      const { result, rerender } = await failedRead();
       useStore.setState(network);
-      const { result } = await failedRead();
+      await drained(async () => rerender({}));
 
       expect(result.current.canSendPhotos).toBe(false);
       await drained(() => result.current.sendPhotos());
@@ -563,15 +676,12 @@ describe('useReceiptScan', () => {
       );
       storage.answersNext('held');
 
-      let sending: Promise<void> = Promise.resolve();
-      await act(async () => {
-        sending = result.current.sendPhotos();
-      });
+      await sendSayingYes(() => result.current.sendPhotos());
       // A later scan saved while the first photo is still going up.
       unmount();
       const later = { pages: ['LATER'], scannedAt: '2026-10-02T09:00:00Z' };
       useReceiptDraftStore.getState().saveDraft(later);
-      await drained(() => sending);
+      await drainTimers();
 
       expect(deletePhotos).toHaveBeenCalledWith([
         'file:///prepared-0.jpg',
@@ -607,21 +717,11 @@ describe('useReceiptScan', () => {
       });
 
     beforeEach(() => {
-      useReceiptPhotoConsentStore.setState({ consent: 'granted' });
+      consent = SAID_YES;
     });
 
-    /** The one-time question, as the dialog asks it. */
-    const consentAsked = () => {
-      const [call] = jest.mocked(alertService.alert).mock.calls;
-      if (!call) throw new Error('the consent dialog was not shown');
-      const [title, message, buttons = []] = call;
-      const press = (label: string) =>
-        buttons.find(button => button.text === label)?.onPress?.();
-      return { title, message, buttons, press };
-    };
-
-    it('asks once, online, in a dialog before the first scan, keeps the answer, then scans', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+    it('asks online in a dialog before the first scan, records the answer, then scans', async () => {
+      consent = null;
       canMaskPhotos.mockReturnValue(true);
       scannedOnePage();
       const { result } = renderScan();
@@ -635,27 +735,97 @@ describe('useReceiptScan', () => {
       expect(dialog.message).toMatch(
         /Card numbers your phone finds are covered first/,
       );
-      expect(dialog.message).toMatch(/You can change this in App Settings/);
+      expect(dialog.message).toMatch(
+        /Your answer applies on every device signed in to your account, and you can change it in App Settings/,
+      );
       // The scanner presents over the app, never over the dialog's modal.
       expect(dialog.buttons.every(button => button.afterClose)).toBe(true);
       expect(scanDocument).not.toHaveBeenCalled();
 
-      await act(async () => {
-        dialog.press('Use text only');
-      });
-      expect(useReceiptPhotoConsentStore.getState().consent).toBe('declined');
+      await drained(async () => dialog.press('Use text only'));
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([
+        {
+          input: {
+            id: expect.any(String),
+            purpose: ConsentPurpose.ReceiptPhotoReading,
+            isGranted: false,
+            noticeVersion: RECEIPT_PHOTO_NOTICE_VERSION,
+            source: ConsentSource.Prompt,
+            answeredAt: expect.any(String),
+            replacesConsentId: null,
+          },
+        },
+      ]);
       expect(scanDocument).toHaveBeenCalledTimes(1);
-      await drainTimers();
       expect(result.current.status).toBe('saved');
 
+      // The account holds the answer now: the next scan asks nothing.
       await drained(() => result.current.scan());
       expect(scanDocument).toHaveBeenCalledTimes(2);
       expect(alertService.alert).toHaveBeenCalledTimes(1);
     });
 
+    // Another device recorded an answer after the one this phone showed.
+    it('asks again when the server refuses a yes over an answer given meanwhile', async () => {
+      consent = null;
+      server
+        .answers(RecordConsentDocument, {
+          recordConsent: {
+            __typename: 'ConflictError',
+            code: ErrorCode.Conflict,
+          },
+        })
+        .answers(AccountRowDocument, accountHolding(SAID_NO));
+      scannedOnePage();
+      const { result } = renderScan();
+
+      await drained(() => result.current.scan());
+      await drained(async () => consentAsked().press('Send photos'));
+
+      expect(scanDocument).not.toHaveBeenCalled();
+      expect(alertService.alert).toHaveBeenCalledTimes(2);
+      server.answersFrom(RecordConsentDocument, ({ input }) => ({
+        recordConsent: {
+          __typename: 'RecordConsentPayload',
+          consentRecord: {
+            __typename: 'ConsentRecord',
+            id: input.id,
+            isGranted: true,
+          },
+        },
+      }));
+      await drained(async () => consentAsked(2).press('Send photos'));
+
+      const [, again] = server.requestsFor(RecordConsentDocument);
+      expect(again).toEqual({
+        input: expect.objectContaining({
+          isGranted: true,
+          replacesConsentId: SAID_NO.id,
+        }),
+      });
+      expect(scanDocument).toHaveBeenCalledTimes(1);
+    });
+
     // A tap beside the dialog presses its cancel button.
+    // The tablet holds the no the person gave on their phone.
+    it('reads the text, sends no photo and asks nothing, for a no given on another device', async () => {
+      consent = SAID_NO;
+      scannedOnePage();
+      const { result } = renderScan();
+
+      await drained(() => result.current.scan());
+
+      expect(alertService.alert).not.toHaveBeenCalled();
+      expect(preparePhotos).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
+      expect(useReceiptDraftStore.getState().draft?.pages[0]).toContain(
+        'GV WHOLE MILK',
+      );
+      expect(result.current.status).toBe('saved');
+    });
+
     it('takes a dismissed dialog as text only', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+      consent = null;
       const { result } = renderScan();
 
       await drained(() => result.current.scan());
@@ -666,22 +836,22 @@ describe('useReceiptScan', () => {
       expect(cancel?.text).toBe('Use text only');
     });
 
-    it('keeps "Send photos" as granted, then scans', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+    it('records "Send photos" as a yes, then scans', async () => {
+      consent = null;
       scannedOnePage();
       const { result } = renderScan();
 
       await drained(() => result.current.scan());
-      await act(async () => {
-        consentAsked().press('Send photos');
-      });
+      await drained(async () => consentAsked().press('Send photos'));
 
-      expect(useReceiptPhotoConsentStore.getState().consent).toBe('granted');
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([
+        { input: expect.objectContaining({ isGranted: true }) },
+      ]);
       expect(scanDocument).toHaveBeenCalledTimes(1);
     });
 
     it('asks once and scans once for a double tap', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+      consent = null;
       scannedOnePage();
       const { result } = renderScan();
 
@@ -690,30 +860,27 @@ describe('useReceiptScan', () => {
       );
       expect(alertService.alert).toHaveBeenCalledTimes(1);
 
-      await act(async () => {
-        consentAsked().press('Use text only');
-      });
-      await drainTimers();
+      await drained(async () => consentAsked().press('Use text only'));
       expect(result.current.status).toBe('saved');
       expect(scanDocument).toHaveBeenCalledTimes(1);
     });
 
     // A session that ends while the dialog is open closes the screen first.
-    it('keeps no answer and starts nothing once the screen has closed', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+    it('records no answer and starts nothing once the screen has closed', async () => {
+      consent = null;
       const { result, unmount } = renderScan();
 
       await drained(() => result.current.scan());
       const dialog = consentAsked();
       unmount();
-      dialog.press('Use text only');
+      await drained(async () => dialog.press('Use text only'));
 
-      expect(useReceiptPhotoConsentStore.getState().consent).toBeNull();
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([]);
       expect(scanDocument).not.toHaveBeenCalled();
     });
 
     it('says the whole receipt is sent where the build cannot cover card numbers', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+      consent = null;
       canMaskPhotos.mockReturnValue(false);
       const { result } = renderScan();
 
@@ -723,34 +890,8 @@ describe('useReceiptScan', () => {
       expect(consentAsked().message).not.toMatch(/Card numbers/);
     });
 
-    // Metro's inline requires create the store in the tap's handler, before it
-    // has loaded what was stored.
-    it('waits for the stored answer before asking', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
-      const { persist } = useReceiptPhotoConsentStore;
-      const hydrated = jest
-        .spyOn(persist, 'hasHydrated')
-        .mockReturnValue(false);
-      const rehydrate = jest
-        .spyOn(persist, 'rehydrate')
-        .mockImplementation(async () => {
-          useReceiptPhotoConsentStore.setState({ consent: 'declined' });
-        });
-      scannedOnePage();
-      const { result } = renderScan();
-
-      await drained(() => result.current.scan());
-
-      expect(rehydrate).toHaveBeenCalled();
-      expect(alertService.alert).not.toHaveBeenCalled();
-      expect(scanDocument).toHaveBeenCalledTimes(1);
-      expect(recognizeAndDelete).toHaveBeenCalled();
-      hydrated.mockRestore();
-      rehydrate.mockRestore();
-    });
-
     it('neither asks nor sends photos where the server reads no receipts', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+      consent = null;
       scannedOnePage();
       const { result } = renderScan(false);
 
@@ -759,11 +900,11 @@ describe('useReceiptScan', () => {
       expect(scanDocument).toHaveBeenCalledTimes(1);
       expect(preparePhotos).not.toHaveBeenCalled();
       expect(result.current.status).toBe('saved');
-      expect(useReceiptPhotoConsentStore.getState().consent).toBeNull();
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([]);
     });
 
     it('scans without asking while offline, from the text', async () => {
-      useReceiptPhotoConsentStore.setState({ consent: null });
+      consent = null;
       useStore.setState({ isOnline: false });
       scannedOnePage();
       const { result } = renderScan();
@@ -773,7 +914,7 @@ describe('useReceiptScan', () => {
       expect(scanDocument).toHaveBeenCalledTimes(1);
       expect(recognizeAndDelete).toHaveBeenCalled();
       expect(preparePhotos).not.toHaveBeenCalled();
-      expect(useReceiptPhotoConsentStore.getState().consent).toBeNull();
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([]);
     });
 
     it('sends the photos and keeps the text, with no on-device parse', async () => {
@@ -845,6 +986,40 @@ describe('useReceiptScan', () => {
         expect.any(Number),
         { route: 'text', pages: '1' },
       );
+    });
+
+    // A no recorded on another device that this phone has yet to read.
+    it('reads the text without asking when the server refuses the photos, and reads the account again', async () => {
+      const reportError = jest.spyOn(errorService, 'reportError');
+      server
+        .answers(CreateImageUploadUrlDocument, {
+          createImageUploadUrl: {
+            __typename: 'ForbiddenError',
+            code: ErrorCode.Forbidden,
+          },
+        })
+        .answers(AccountRowDocument, accountHolding(SAID_NO));
+      scannedPages(2);
+      preparePhotos.mockResolvedValue(prepared(2));
+      recognizeAndDelete.mockResolvedValue(RECEIPT);
+      const { result } = renderScan();
+
+      await drained(() => result.current.scan());
+
+      expect(storage.posted).not.toHaveBeenCalled();
+      expect(alertService.alert).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+      const draft = useReceiptDraftStore.getState().draft;
+      expect(draft?.photoKeys).toBeUndefined();
+      expect(draft?.pages[0]).toContain('GV WHOLE MILK');
+      expect(result.current.status).toBe('saved');
+      expect(server.requestsFor(AccountRowDocument)).toHaveLength(1);
+
+      // The account's no is held now: the next scan prepares no photo.
+      preparePhotos.mockClear();
+      await drained(() => result.current.scan());
+      expect(preparePhotos).not.toHaveBeenCalled();
+      reportError.mockRestore();
     });
 
     it('sends the photos of pages the phone could not read, without asking', async () => {
@@ -1102,12 +1277,6 @@ describe('useReceiptScan', () => {
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
         expect(draft?.hasMaskedPhotos).toBeUndefined();
       });
-    });
-
-    it('forgets the answer at sign-out', () => {
-      resetSessionScopedStores();
-
-      expect(useReceiptPhotoConsentStore.getState().consent).toBeNull();
     });
   });
 
@@ -1400,7 +1569,7 @@ describe('useReceiptScan', () => {
 
     describe('with photo consent', () => {
       beforeEach(() => {
-        useReceiptPhotoConsentStore.setState({ consent: 'granted' });
+        consent = SAID_YES;
         scannedOnePage();
         preparePhotos.mockResolvedValue(prepared);
         maskPhotos.mockImplementation(async photos =>

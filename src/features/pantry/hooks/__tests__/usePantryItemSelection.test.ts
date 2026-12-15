@@ -64,7 +64,7 @@ describe('usePantryItemSelection', () => {
         input: expect.objectContaining({
           item: { id: 'cat-milk' },
           // One with no unit named: one package, in the item's own unit.
-          quantity: { packages: { count: 1 } },
+          stockAmount: { packages: { count: 1 } },
           pantryId: 'p1',
         }),
       },

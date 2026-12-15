@@ -4,6 +4,8 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { resolveCurrency } from '#domain/money';
+import { moneyOf } from '#entities/currency/moneyData';
+import { estimatedPriceOf } from '#entities/shoppingList/listedLine';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
@@ -54,8 +56,9 @@ function pricedLinesOf(
   let sum = 0;
   let pricedLines = 0;
   for (const line of unbought) {
-    const price = (line.priceEstimate.estimated ?? line.suggestedPrice?.price)
-      ?.money;
+    const price =
+      estimatedPriceOf(line.priceEstimate) ??
+      (line.suggestedPrice && moneyOf(line.suggestedPrice.price.money));
     if (price?.currencyCode !== currency) continue;
     pricedLines += 1;
     sum += price.amount * (line.quantity?.value ?? 1);

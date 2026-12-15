@@ -38,6 +38,7 @@ import {
   useCategoryIndex,
 } from '#entities/category/categoryData';
 import {
+  measureIn,
   type UnitIndex,
   unitOfAmount,
   useUnitIndex,
@@ -121,11 +122,13 @@ const convertToScannedItem = (
   netWeight: item.netWeight?.value,
   netWeightKind: item.netWeightKind ?? undefined,
   displayUnit: unitOfAmount(units, item.netWeight) ?? undefined,
-  packageSize: item.packageSize ?? undefined,
+  packageSize: item.packageSize
+    ? measureIn(units, item.packageSize)
+    : undefined,
   packs: item.packs
     ? {
         count: item.packs.count,
-        each: item.packs.each,
+        each: measureIn(units, item.packs.each),
         container: heldEntry(units, item.packs.container),
       }
     : undefined,

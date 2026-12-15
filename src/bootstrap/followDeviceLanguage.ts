@@ -1,20 +1,31 @@
 import { requirePlatform } from '#platform/install';
 import { changeLanguage, deviceAppLanguage, getResolvedLanguage } from '#i18n';
-import { chosenLanguage } from '#store/preferenceAccessors';
 import { logger } from '#utils/environment';
 
+function show(language: string) {
+  changeLanguage(language).catch((error: unknown) =>
+    logger.warn('Following the phone language failed', error),
+  );
+}
+
 /**
- * A user who never picked a language takes the device's again on each return
- * to the foreground: Android keeps the app running through a change of the
- * device's or the app's language in Settings, where iOS restarts it.
+ * The app speaks the language the phone sets for it, else the phone's own:
+ * from the start, before the first paint, and again on a return to the
+ * foreground once it has changed, since Android keeps the app running through
+ * a change in Settings, where iOS restarts it.
  */
 export function followDeviceLanguage(): () => void {
+  let followed = deviceAppLanguage();
+  // Even `en`, the starting language: the cache may hold answers from a
+  // launch in another.
+  show(followed);
   return requirePlatform('appLifecycle').subscribe(state => {
-    if (state !== 'active' || chosenLanguage()) return;
+    if (state !== 'active') return;
+    // Compared with the phone's last language, not the app's: a pick handed
+    // to Android shows before the phone reports it.
     const language = deviceAppLanguage();
-    if (language === getResolvedLanguage()) return;
-    changeLanguage(language).catch((error: unknown) =>
-      logger.warn('Following the device language failed', error),
-    );
+    if (language === followed) return;
+    followed = language;
+    if (language !== getResolvedLanguage()) show(language);
   });
 }

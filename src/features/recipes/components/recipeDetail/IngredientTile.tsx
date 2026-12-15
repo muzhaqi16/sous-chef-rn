@@ -10,6 +10,7 @@ import { SkeletonLine } from '#components/atoms/Skeleton/SkeletonLine';
 import { SkeletonRectangle } from '#components/atoms/Skeleton/SkeletonRectangle';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
+import { useTextScale } from '#hooks/ui/useTextEnlarged';
 import {
   alertSeverityLabelKey,
   householdAlertReasonKey,
@@ -24,6 +25,9 @@ import { sizes } from '#theme/foundations/sizes';
 import { type } from '#theme/foundations/type';
 
 const IMAGE_SIZE = 64;
+// Wide enough for "Missing" at the default text size; it grows with the text,
+// so a word never breaks across lines.
+const TILE_WIDTH = 112;
 const COMPACT_IMAGE_SIZE = sizes.itemCard.compact.image;
 
 interface IngredientTileProps {
@@ -94,6 +98,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
   const [lead] = ordered;
   const summary = alertSummary(ordered, t);
   const strict = !!lead && isStrictSeverity(lead.severity);
+  const textScale = useTextScale();
   const variantStyles = styles.useVariants({
     corner: isAdded ? 'added' : 'add',
     compact,
@@ -103,7 +108,11 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
     <Card
       elevation="sm"
       padding="sm"
-      style={variantStyles.tile}
+      style={
+        compact
+          ? variantStyles.tile
+          : [variantStyles.tile, variantStyles.wide(textScale)]
+      }
       onPress={onPress}
       disabled={isAdded ? !lead : false}
       accessibilityLabel={[
@@ -181,27 +190,32 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
 };
 
 /** The tile's placeholder: the same card, its photo and two lines of text. */
-export const IngredientTileSkeleton: React.FC = () => (
-  <Card elevation="sm" padding="sm" style={styles.tile}>
-    <SkeletonRectangle
-      width={IMAGE_SIZE}
-      height={IMAGE_SIZE}
-      borderRadius={radii.md}
-    />
-    <SkeletonLine width="50%" height={type.caption.fontSize} />
-    <SkeletonLine width="80%" height={type.label.fontSize} />
-  </Card>
-);
+export const IngredientTileSkeleton: React.FC = () => {
+  const textScale = useTextScale();
+  return (
+    <Card
+      elevation="sm"
+      padding="sm"
+      style={[styles.tile, styles.wide(textScale)]}
+    >
+      <SkeletonRectangle
+        width={IMAGE_SIZE}
+        height={IMAGE_SIZE}
+        borderRadius={radii.md}
+      />
+      <SkeletonLine width="50%" height={type.caption.fontSize} />
+      <SkeletonLine width="80%" height={type.label.fontSize} />
+    </Card>
+  );
+};
 
 const styles = StyleSheet.create(theme => ({
   tile: {
-    width: 112,
     alignItems: 'center',
     gap: theme.spacing.xs,
     variants: {
       compact: {
         true: {
-          width: 'auto',
           maxWidth: 168,
           flexDirection: 'row',
           gap: theme.spacing.sm,
@@ -209,6 +223,9 @@ const styles = StyleSheet.create(theme => ({
       },
     },
   },
+  wide: (textScale: number) => ({
+    width: Math.round(TILE_WIDTH * Math.max(1, textScale)),
+  }),
   image: {
     width: IMAGE_SIZE,
     height: IMAGE_SIZE,

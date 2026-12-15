@@ -26,6 +26,7 @@ import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { moneyOf } from '#entities/currency/moneyData';
 
 type UsageAnswer = NonNullable<
   GetPantryUsageAnalyticsQuery['pantry']
@@ -66,12 +67,12 @@ const rankedFoodOf =
 const unitTotalOf =
   (units: UnitIndex) =>
   (entry: UnitTotalAnswer): UnitTotal => {
-    const unit = heldEntry(units, entry.total.unit);
+    const unit = heldEntry(units, entry.totalQuantity.unit);
     return {
-      unitId: entry.total.unitId,
+      unitId: entry.totalQuantity.unitId,
       unitName: unit?.name ?? null,
       unitSymbol: unit?.symbol ?? null,
-      totalQuantity: entry.total.value,
+      totalQuantity: entry.totalQuantity.value,
       count: entry.count,
       unit,
     };
@@ -81,7 +82,11 @@ const unitCostOf =
   (units: UnitIndex) =>
   (entry: UnitCostAnswer): UnitCost => {
     const unit = heldEntry(units, entry.per.unit);
-    return { cost: entry.money, unitSymbol: unit?.symbol ?? null, unit };
+    return {
+      cost: moneyOf(entry.money),
+      unitSymbol: unit?.symbol ?? null,
+      unit,
+    };
   };
 
 const usageOf = (answer: UsageAnswer, units: UnitIndex): UsageAnalytics => ({
@@ -89,8 +94,16 @@ const usageOf = (answer: UsageAnswer, units: UnitIndex): UsageAnalytics => ({
   averageUsageCountPerDay: answer.averageUsageCountPerDay,
   periodStartsAt: answer.periodStartsAt,
   periodEndsAt: answer.periodEndsAt,
-  usageByPurpose: answer.usageByPurpose,
-  usageBySource: answer.usageBySource,
+  usageByPurpose: answer.usageByPurpose.map(({ purpose, count, percent }) => ({
+    purpose,
+    count,
+    percentage: percent,
+  })),
+  usageBySource: answer.usageBySource.map(({ source, count, percent }) => ({
+    source,
+    count,
+    percentage: percent,
+  })),
   topUsedItems: answer.topUsedItems.map(rankedFoodOf(units)),
   usageTrend: trendOf(answer.usageTrend),
 });
@@ -102,17 +115,17 @@ const wasteOf = (answer: WasteAnswer, units: UnitIndex): WasteAnalytics => ({
   recycled: answer.recycledCount,
   periodStartsAt: answer.periodStartsAt,
   periodEndsAt: answer.periodEndsAt,
-  valueByCurrency: answer.valueByCurrency,
+  valueByCurrency: answer.valueByCurrency.map(moneyOf),
   wasteByReason: answer.wasteByReason.map(
-    ({ wasteReason, count, percentage }) => ({
+    ({ wasteReason, count, percent }) => ({
       wasteReason,
       count,
-      percentage,
+      percentage: percent,
     }),
   ),
   topWastedItems: answer.topWastedItems.map(entry => ({
     ...rankedFoodOf(units)(entry),
-    valueByCurrency: entry.valueByCurrency,
+    valueByCurrency: entry.valueByCurrency.map(moneyOf),
   })),
   wasteTrend: trendOf(answer.wasteTrend),
 });
@@ -149,16 +162,16 @@ const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
       additionCount: period.additionCount,
       consumptionCount: period.consumptionCount,
       wasteCount: period.wasteCount,
-      additionCost: period.additionCost,
+      additionCost: period.additionCost.map(moneyOf),
     })),
     costAnalytics: costAnalytics && {
-      totalSpentByCurrency: costAnalytics.totalSpentByCurrency,
+      totalSpentByCurrency: costAnalytics.totalSpentByCurrency.map(moneyOf),
       averageCostPerUnit: costAnalytics.averageUnitCosts.map(unitCostOf(units)),
       costByStore: costAnalytics.costByStore.map(store => ({
         storeId: store.storeId,
         storeName: store.storeName,
         itemCount: store.itemCount,
-        totalSpentByCurrency: store.totalSpentByCurrency,
+        totalSpentByCurrency: store.totalSpentByCurrency.map(moneyOf),
         averageCostPerUnit: store.averageUnitCosts.map(unitCostOf(units)),
       })),
     },

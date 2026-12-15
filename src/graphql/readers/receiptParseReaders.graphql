@@ -18,13 +18,6 @@ fragment ReceiptParseReaders on ReceiptParse {
         }
       }
       productName
-      quantity {
-        unit {
-          id
-        }
-        unitText
-        value
-      }
       text
       totalPrice {
         amount
@@ -39,6 +32,13 @@ fragment ReceiptParseReaders on ReceiptParse {
           unitId
           value
         }
+      }
+      writtenQuantity {
+        unit {
+          id
+        }
+        unitText
+        value
       }
     }
     merchant {

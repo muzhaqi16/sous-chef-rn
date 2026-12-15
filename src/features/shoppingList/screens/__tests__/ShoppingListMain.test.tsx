@@ -30,7 +30,7 @@ import { isRecord } from '#utils/isRecord';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
-import { markFeatureHintShown } from '#store/tipAccessors';
+import { hintKey } from '#entities/account/domain/tutorialProgress';
 import {
   startTutorialSession,
   tutorialSession,
@@ -190,7 +190,16 @@ interface Visit {
   role?: MembershipRole;
   storeMode?: boolean;
   pricesOn?: boolean;
+  /** The first-shop steps the account was shown before. */
+  shown?: readonly string[];
 }
+
+/**
+ * The account's tutorial keys: a guide finished before, so the list's tips
+ * wait to be asked for, and `shown` behind it.
+ */
+const seenBefore = (shown: readonly string[] = []) =>
+  ['shopping_interactive_tutorial', ...shown].map(hintKey);
 
 /** The list tab as HomeTabs mounts it, over the lists the device holds. */
 async function openListTab({
@@ -202,6 +211,7 @@ async function openListTab({
   role = MembershipRole.Owner,
   storeMode = false,
   pricesOn = false,
+  shown,
 }: Visit = {}) {
   useStore.setState({ selectedShoppingListId: selected });
   const [first] = lists;
@@ -219,7 +229,10 @@ async function openListTab({
         anAccount({
           id: USER_ID,
           pricesOn,
-          settings: { isStoreModeEnabled: storeMode },
+          settings: {
+            isStoreModeEnabled: storeMode,
+            tutorialProgressKeys: seenBefore(shown),
+          },
         }),
         aHome({ ...FAMILY, role, pantries: ['p1'] }),
         ...(lists.length === 0 && !holdLists ? [noShoppingLists] : []),
@@ -264,13 +277,8 @@ beforeEach(() => {
     apiReachable: true,
     isStoreModeEnabled: false,
     isBudgetAndPricesEnabled: false,
-    // Tips on, none seen yet, and no tip shown unasked yet.
     isTutorialsEnabled: true,
-    featureHintsShown: {},
-    lastUnpromptedTipAt: {},
   });
-  // A guide finished before: the list's tips wait to be asked for.
-  markFeatureHintShown('shopping_interactive_tutorial', USER_ID);
   // The + menu belongs to the tab navigation says is focused.
   mockNav.navigation.getState.mockReturnValue({
     type: 'tab',
@@ -606,7 +614,10 @@ describe('an empty list', () => {
       </TabBarActionsProvider>,
       {
         seed: [
-          anAccount({ id: USER_ID }),
+          anAccount({
+            id: USER_ID,
+            settings: { tutorialProgressKeys: seenBefore() },
+          }),
           aShoppingList({ id: 'list-1', name: 'Groceries' }),
         ],
         link: server.link,
@@ -867,17 +878,14 @@ describe('the first-shop guide and the tips', () => {
     expect(screen.getByTestId(shoppingListTestIDs.tourSheetHint)).toBeTruthy();
   });
 
-  /** The guide picked up at `step`, the steps before it done. */
-  const guideAt = (...done: string[]) => {
-    done.forEach(featureId => markFeatureHintShown(featureId, USER_ID));
-    tutorialSession.startGuide(GUIDE_TOURS.shop);
-  };
-
   it('checks off the first line from its check step', async () => {
-    guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick);
+    tutorialSession.startGuide(GUIDE_TOURS.shop);
     server.holds(UpdateShoppingListItemDocument);
     const viewed = stepViewed(FIRST_SHOP_STEP.check);
-    await openListTab({ lines: [MILK] });
+    await openListTab({
+      lines: [MILK],
+      shown: [FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick],
+    });
     await viewed;
 
     fireEvent.press(screen.getByTestId(kitTestIDs.spotlightTarget));
@@ -890,9 +898,12 @@ describe('the first-shop guide and the tips', () => {
   });
 
   it('steps aside while a sheet is open', async () => {
-    guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick);
+    tutorialSession.startGuide(GUIDE_TOURS.shop);
     const viewed = stepViewed(FIRST_SHOP_STEP.check);
-    await openListTab({ lines: [MILK] });
+    await openListTab({
+      lines: [MILK],
+      shown: [FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick],
+    });
     await viewed;
 
     fireEvent(
@@ -906,9 +917,12 @@ describe('the first-shop guide and the tips', () => {
   });
 
   it('opens the move for the first bought line from its put-away step', async () => {
-    guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick, FIRST_SHOP_STEP.check);
+    tutorialSession.startGuide(GUIDE_TOURS.shop);
     const viewed = stepViewed(FIRST_SHOP_STEP.putAway);
-    await openListTab({ lines: [BOUGHT_OATS] });
+    await openListTab({
+      lines: [BOUGHT_OATS],
+      shown: [FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick, FIRST_SHOP_STEP.check],
+    });
     await viewed;
 
     fireEvent.press(screen.getByTestId(kitTestIDs.spotlightTarget));

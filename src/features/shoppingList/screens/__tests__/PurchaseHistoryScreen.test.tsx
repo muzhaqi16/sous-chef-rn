@@ -9,6 +9,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import type { Money } from '#domain/money';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { PurchaseHistoryScreen } from '../PurchaseHistoryScreen';
@@ -28,6 +29,8 @@ jest.mock('#hooks/navigation/useAppNavigation');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
+/** `money` as the API states it, its amount a decimal string. */
+const stated = (money: Money) => ({ ...money, amount: String(money.amount) });
 
 // Distinct ids matter: two purchasers sharing one id are the SAME normalized
 // User, so a display name or email on either would be read for both.
@@ -44,7 +47,7 @@ const purchase = {
   quantity: 2,
   unitPrice: usd(2.5),
   totalPrice: usd(5),
-  unitText: 'kg',
+  unitLabel: 'kg',
   purchasedBy: purchaser('Sam'),
 } satisfies ItemPurchase;
 
@@ -63,16 +66,18 @@ function openHistory(
           ({
             purchasedAt,
             quantity,
-            unitText: unitSymbol,
+            unitLabel: unitSymbol,
             unitPrice,
+            totalPrice,
             ...node
           }) => ({
             node: {
               ...node,
               purchasedAt,
               quantity: { value: quantity },
-              unitPrice: unitPrice && { money: unitPrice },
-              unitText: unitSymbol,
+              unitPrice: unitPrice && { money: stated(unitPrice) },
+              totalPrice: totalPrice && stated(totalPrice),
+              unitLabel: unitSymbol,
             },
           }),
         ),

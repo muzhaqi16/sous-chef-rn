@@ -7,6 +7,7 @@ import { installPlatform, requirePlatform } from '#platform/install';
 import { streamedFileParts } from '#native/fileParts';
 import type {
   AppLifecycle,
+  Appearance,
   AppLifecycleState,
   Connectivity,
   ConnectivityState,
@@ -133,6 +134,33 @@ export function createMemoryConnectivity(): Connectivity & {
   };
 }
 
+/**
+ * Appearance that applies nothing, and a phone a test moves with
+ * `reportHighContrast`: not asking for more contrast until then, and reported
+ * to each subscriber as it subscribes.
+ */
+export function createMemoryAppearance(): Appearance & {
+  reportHighContrast: (on: boolean) => void;
+} {
+  let asks = false;
+  const listeners = new Set<(on: boolean) => void>();
+  return {
+    applyTheme: () => {},
+    apply: () => {},
+    subscribeHighContrast: listener => {
+      listeners.add(listener);
+      listener(asks);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    reportHighContrast: on => {
+      asks = on;
+      for (const listener of [...listeners]) listener(on);
+    },
+  };
+}
+
 /** Intents that go nowhere. A test spies on the one it asserts, reached through
  * `requirePlatform('screen').useNavigationIntents()`. */
 const memoryNavigationIntents: NavigationIntents = {
@@ -180,6 +208,7 @@ export function createMemoryPlatform(): PlatformServices {
     // `FEATURE_FLAGS=<flag>=on npx jest …` runs a suite as that build would.
     environment: { NODE_ENV: 'test', FEATURE_FLAGS: process.env.FEATURE_FLAGS },
     keyValueStore: createMemoryKeyValueStore(),
+    backedUpStore: createMemoryKeyValueStore(),
     secureStore: createMemorySecureStore(),
     platformInfo: {
       os: 'ios',
@@ -189,7 +218,7 @@ export function createMemoryPlatform(): PlatformServices {
     },
     appLifecycle: createMemoryAppLifecycle(),
     connectivity: createMemoryConnectivity(),
-    appearance: { applyTheme: () => {}, apply: () => {} },
+    appearance: createMemoryAppearance(),
     imagePrefetch: { prefetch: () => {} },
     haptics: { selection: () => {}, success: () => {}, warning: () => {} },
     // No reader on and no accessibility timeout; a test that needs one spies.
@@ -214,6 +243,9 @@ export function createMemoryPlatform(): PlatformServices {
       currentPlace: () => Promise.resolve(null),
       openSettings: () => {},
     },
+    // Android's: the app sets the phone's per-app language itself. A test
+    // spies on `set`, or swaps the host for iOS's.
+    appLanguage: { setsInApp: true, set: () => {}, openSettings: () => {} },
     fileParts: streamedFileParts,
     screen: createMemoryScreen(),
     rowDatabase: createNodeRowDatabase(),
@@ -243,6 +275,10 @@ export const memoryConnectivity = (): ReturnType<
   requirePlatform('connectivity') as ReturnType<
     typeof createMemoryConnectivity
   >;
+
+/** The installed appearance, to report the phone asking for more contrast. */
+export const memoryAppearance = (): ReturnType<typeof createMemoryAppearance> =>
+  requirePlatform('appearance') as ReturnType<typeof createMemoryAppearance>;
 
 /** The installed SQLite host, to see what a database still holds. */
 export const memoryRowDatabase = (): ReturnType<typeof createNodeRowDatabase> =>

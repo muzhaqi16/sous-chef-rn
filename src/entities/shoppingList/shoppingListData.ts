@@ -17,7 +17,7 @@ import {
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from './listRows.generated';
-import { linePurchaseOf, toListedLine } from './listedLine';
+import { estimatedPriceOf, linePurchaseOf, toListedLine } from './listedLine';
 import { rankOfPriority } from './linePriority';
 import { lineUnitIdOf } from './lineQuantity';
 import {
@@ -31,6 +31,7 @@ import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
 import type { HeldItem } from '#domain/items/itemSuggestion';
 import { dedupeById } from '#utils/dedupeById';
 import { heldEntry } from '#utils/heldEntry';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 
 const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
   id: row.id,
@@ -55,7 +56,7 @@ const toEditedLine = (
   notes: row.notes,
   categoryName: row.categoryName,
   priority: rankOfPriority(row.priority),
-  estimatedPrice: row.priceEstimate.estimated?.money ?? null,
+  estimatedPrice: estimatedPriceOf(row.priceEstimate),
   preferredStore: nameRef(row.storeInfo.preferredStore),
   brand: nameRef(row.brand),
   netWeight: row.packageSize?.value ?? null,
@@ -79,7 +80,7 @@ const toLineDetail = (
   brand: nameRef(row.brand),
   netWeight: row.packageSize?.value ?? null,
   netWeightUnit: heldEntry(units, row.packageSize?.unit),
-  estimatedPrice: row.priceEstimate.estimated?.money ?? null,
+  estimatedPrice: estimatedPriceOf(row.priceEstimate),
   preferredStore: nameRef(row.storeInfo.preferredStore),
   purchaseInfo: linePurchaseOf(row.purchaseInfo),
   purchaseHistory: {
@@ -120,6 +121,17 @@ export function useShoppingList(id: string | null): ShoppingList | null {
 /** One line the device holds, live, as its cell shows it; null until it holds all of it. */
 export function useListedLine(id: string | null): ListedLine | null {
   const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
+  const units = useUnitIndex();
+  return row ? toListedLine(row, units) : null;
+}
+
+/** `useListedLine`, and once the device drops it the last it held: its list row draws it while it slides out. */
+export function usePreservedListedLine(id: string): ListedLine | null {
+  const row = usePreservedValue(
+    useRow(SHOPPING_LIST_ITEM_TABLE, id) ?? undefined,
+    null,
+    id,
+  );
   const units = useUnitIndex();
   return row ? toListedLine(row, units) : null;
 }

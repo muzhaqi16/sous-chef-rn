@@ -19,7 +19,7 @@ import { resolveImageUrl } from '#utils/imageUtils';
 import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
+import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { CachedImage } from '#components/atoms/CachedImage';
 import {
   hasShelfPrices,

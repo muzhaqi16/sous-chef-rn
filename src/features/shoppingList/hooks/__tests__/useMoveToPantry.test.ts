@@ -160,7 +160,7 @@ describe('moving a line to the pantry', () => {
         pantryId: 'pantry-1',
         pantryItemId: expect.any(String),
         // An amount naming no unit lands in the one the move names.
-        quantity: { measured: { value: 2, unit: { id: 'unit-L' } } },
+        stockAmount: { measured: { value: 2, unit: { id: 'unit-L' } } },
         shouldRemoveFromList: true,
         // Kept by a queued replay, so an expiry counts from the day of the move.
         today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -187,7 +187,7 @@ describe('moving a line to the pantry', () => {
     });
 
     expect(sentInput(server)).toMatchObject({
-      quantity: { packages: { count: 2 } },
+      stockAmount: { packages: { count: 2 } },
       // Under the API's names: the app's would be refused as unknown fields.
       measurementProfile: {
         portionUnit: { id: 'unit-can' },
@@ -197,7 +197,7 @@ describe('moving a line to the pantry', () => {
       storageState: StorageState.Frozen,
       expiresOn: '2024-12-31',
       shouldRemoveFromList: false,
-      totalCost: { amount: 5.99, currencyCode: 'USD' },
+      totalPrice: { amount: '5.99', currencyCode: 'USD' },
       notes: 'Keep frozen',
     });
   });
@@ -316,7 +316,6 @@ describe('the pantry, as the move shows it', () => {
             id: 'unit-line',
             name: 'line unit',
             symbol: 'lu',
-            localizedSymbolForms: { one: 'lu', other: 'lu' },
             type,
           },
         },

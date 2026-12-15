@@ -20,7 +20,7 @@ import type { Unit } from '#entities/unit/domain/unit';
 import { useStore } from '#store';
 import { landListSeed } from '../scopeRowSeed';
 import { landPantry } from '../fixtures/pantryFixtures';
-import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
+import { statedMoney } from '../fixtures/money';
 import type { Seed } from './seed';
 
 /** A unit as a test names it (its id is `unit-<symbol>`); a count unless said. */
@@ -210,23 +210,21 @@ export const aUnit = ({
   symbol,
   type,
   isDisplayedAsFraction,
-  localizedSymbolForms: { one: symbol, other: symbol },
 });
 
 const unitRow = ({
   symbol,
   type = 'COUNT',
   isDisplayedAsFraction = false,
-}: UnitSeed) =>
-  asAbbreviation({
-    __typename: 'Unit',
-    id: unitId(symbol),
-    name: symbol,
-    symbol,
-    type,
-    isDisplayedAsFraction,
-    commonFractions: null,
-  });
+}: UnitSeed) => ({
+  __typename: 'Unit',
+  id: unitId(symbol),
+  name: symbol,
+  symbol,
+  type,
+  isDisplayedAsFraction,
+  commonFractions: null,
+});
 
 const countedUnitRow = ({
   of,
@@ -241,29 +239,19 @@ const countedUnitRow = ({
   commonFractions: fractions ?? null,
 });
 
-const readingRow = (
-  { value, unit }: FigureSeed,
-  type: UnitType,
-  isDisplayedAsFraction: boolean,
-) =>
-  readingAsAbbreviation({
-    __typename: 'QuantityReading',
-    value,
-    unitId: unitId(unit),
-    symbol: unit,
-    isDisplayedAsFraction,
-    type,
-  });
+// A reading names its unit by id; the device holds the rest.
+const readingRow = ({ value, unit }: FigureSeed) => ({
+  __typename: 'QuantityReading',
+  value,
+  unitId: unitId(unit),
+});
 
-const measureRow = (
-  { metric, imperial, type = 'COUNT', ...stored }: MeasureSeed,
-  isDisplayedAsFraction = false,
-) => ({
+const measureRow = ({ metric, imperial, ...stored }: MeasureSeed) => ({
   __typename: 'Quantity',
   value: stored.value,
   unitId: unitId(stored.unit),
-  metric: readingRow(metric ?? stored, type, isDisplayedAsFraction),
-  imperial: readingRow(imperial ?? stored, type, isDisplayedAsFraction),
+  metric: readingRow(metric ?? stored),
+  imperial: readingRow(imperial ?? stored),
 });
 
 /** One package's contents: the seed's measure, else its net weight in its unit. */
@@ -305,9 +293,6 @@ const remainingRow = (
     : null;
 };
 
-const moneyRow = (money: Money | null | undefined) =>
-  money ? { __typename: 'CurrencyAmount', ...money } : null;
-
 /** `value` in the unit `symbol` names, as the server states a figure. */
 const figureRow = (value: number, symbol: string) => ({
   __typename: 'Quantity',
@@ -323,7 +308,7 @@ const unitPriceRow = (money: Money | null | undefined, symbol: string) =>
   money
     ? {
         __typename: 'UnitPrice',
-        money: moneyRow(money),
+        money: statedMoney(money),
         per: figureRow(1, symbol),
       }
     : null;
@@ -485,7 +470,7 @@ const keptFields = ({
   ...(costPerUnit !== undefined && {
     unitCost: unitPriceRow(costPerUnit, unit.symbol),
   }),
-  ...(totalCost !== undefined && { totalCost: moneyRow(totalCost) }),
+  ...(totalCost !== undefined && { totalCost: statedMoney(totalCost) }),
   ...(earliestBatchExpiresOn !== undefined && { earliestBatchExpiresOn }),
 });
 
@@ -493,28 +478,17 @@ const keptFields = ({
 const stackFields = (item: PantryItemSeed) => {
   const unit = item.unit ?? PIECE;
   const quantity = item.quantity ?? 1;
-  const asFraction = unit.isDisplayedAsFraction ?? false;
   const shown = item.displayAmount ?? { value: quantity, unit: unit.symbol };
   return {
     version: item.version ?? 1,
     displayAmount: {
       __typename: 'DisplayAmount',
       value: shown.value,
-      localizedSymbol: shown.unit,
       fraction: null,
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: unitId(shown.unit),
-        symbol: shown.unit,
-      }),
+      unit: { __typename: 'Unit', id: unitId(shown.unit), symbol: shown.unit },
     },
     amountLeft: measureRow(
-      item.amountLeft ?? {
-        value: quantity,
-        unit: unit.symbol,
-        type: unit.type,
-      },
-      asFraction,
+      item.amountLeft ?? { value: quantity, unit: unit.symbol },
     ),
     remaining: remainingRow(
       item.remaining,
@@ -596,8 +570,8 @@ const batchRow = (
     quantity: { __typename: 'Quantity', value: quantity },
   }),
   isExpiryManual: isExpiryManual,
-  unitCost: unitPriceRow(costPerUnit, trackingUnit.symbol),
-  totalCost: moneyRow(totalCost),
+  unitPrice: unitPriceRow(costPerUnit, trackingUnit.symbol),
+  totalPrice: statedMoney(totalCost),
   packageSize: packageSizeRow(packageSize, netWeight, netWeightUnit),
   remaining: remainingRow(
     remaining,

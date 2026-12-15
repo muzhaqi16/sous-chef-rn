@@ -4,10 +4,11 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { QuantityTextInput } from '#components/atoms/QuantityTextInput';
 import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
 import { Text } from '#components/atoms/Text';
 import { localizeNumericHint } from '#utils/formatters/number';
+import { quantityKeypadTypesFractions } from '#utils/quantityKeypad';
 
 interface FractionInputProps {
   value: string;
@@ -27,13 +28,14 @@ interface FractionInputProps {
 // `,` as well as `.`: the keypad on a comma-locale device offers no `.` at all,
 // and `parseFractionalInput` accepts both.
 const QUANTITY = /^\d+(\s+\d+\/\d+)?$|^\d+\/\d+$|^\d+[.,]?\d*$/;
-// Every start of a QUANTITY: "1 1/" can still become one, "1a" cannot.
-const QUANTITY_START = /^(\d+([.,]\d*|\s+(\d+(\/\d*)?)?|\/\d*)?)?$/;
 
 const isValidFormat = (text: string): boolean =>
   text.trim() === '' || QUANTITY.test(text.trim());
 
-/** Accepts decimals ("1.5"), simple fractions ("1/4") and mixed numbers ("1 1/4"). */
+/**
+ * Accepts decimals ("1.5"), simple fractions ("1/4") and mixed numbers
+ * ("1 1/4"); its placeholder and hint name only what the keypad can type.
+ */
 export const FractionInput: React.FC<FractionInputProps> = ({
   value,
   onChangeText,
@@ -49,16 +51,19 @@ export const FractionInput: React.FC<FractionInputProps> = ({
   const { t } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
 
-  // Android has no keypad with "/" and a space, so the full keyboard opens
-  // there: a keystroke no quantity starts with is dropped, and TextInput puts
-  // its `value` back.
-  const handleChangeText = (text: string) => {
-    if (QUANTITY_START.test(text.trim())) onChangeText(text);
-  };
-
   const hasError = !!error || (!!value && !isValidFormat(value));
-  // Same vocabulary as the hint below, with the device's separator substituted.
-  const formatsHint = localizeNumericHint(t('fractionInput.formatsHint'));
+  const typesFractions = quantityKeypadTypesFractions();
+  // With the device's separator substituted.
+  const formatsHint = localizeNumericHint(
+    t(
+      typesFractions
+        ? 'fractionInput.formatsHint'
+        : 'fractionInput.formatsHintDecimal',
+    ),
+  );
+  const example = localizeNumericHint(
+    t(typesFractions ? 'labels.eG1114Or15' : 'labels.eG1Or15'),
+  );
 
   const variantStyles = styles.useVariants({
     focused: isFocused,
@@ -74,16 +79,14 @@ export const FractionInput: React.FC<FractionInputProps> = ({
       inputTestID={testID}
     >
       <View style={variantStyles.row}>
-        <ThemedTextInput
+        <QuantityTextInput
           ref={node => assignRef(ref, node)}
           style={variantStyles.input}
           value={value}
-          onChangeText={handleChangeText}
+          onChangeText={onChangeText}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          placeholder={placeholder ?? formatsHint}
-          // iOS's one keypad with "/" and a space: the value may be "1 1/2".
-          keyboardType="numbers-and-punctuation"
+          placeholder={placeholder ?? example}
           editable={!disabled}
           selectTextOnFocus
           testID={testID}

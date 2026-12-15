@@ -11,7 +11,6 @@ import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
-import { localizeNumericHint } from '#utils/formatters/number';
 import {
   formatNetWeightDisplay,
   formatQuantityForInput,
@@ -247,7 +246,6 @@ const AdjustQuantityForm: React.FC<
                 value={field.value}
                 onChangeText={field.onChange}
                 error={fieldState.error?.message}
-                placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
               />
             )}
           />

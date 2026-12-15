@@ -63,7 +63,7 @@ import {
   SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
@@ -73,18 +73,19 @@ import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 import { extractNodes } from '#utils/connectionUtils';
 import { generateEntityId } from '#utils/generateEntityId';
+import { moneyOf } from '#entities/currency/moneyData';
 
 /** What only the server works out for a line: none until it answers. */
 type LineFigures = Pick<
   UseRecipeData_RecipeIngredientFragment,
-  'estimatedPrice' | 'convertedQuantity'
+  'estimatedTotal' | 'convertedQuantity'
 >;
 
 /** A recipe's line as its screens show it: the row, with the server's figures. */
 type FiguredLine = RecipeIngredientFields & LineFigures;
 
 const NO_FIGURES: LineFigures = {
-  estimatedPrice: null,
+  estimatedTotal: null,
   convertedQuantity: null,
 };
 
@@ -120,12 +121,12 @@ export function useRecipeRows(recipeId: string | undefined) {
   // another recipe is not this one's.
   const current = !!recipeId && query.variables.id === recipeId;
   // A read again that fails keeps the last answer on screen.
-  const data = usePreservedQueryData(
+  const data = usePreservedValue(
     current ? query.data : undefined,
     undefined,
     recipeId ?? '',
   );
-  const figuresData = usePreservedQueryData(
+  const figuresData = usePreservedValue(
     recipeId && figuresQuery.variables.id === recipeId
       ? figuresQuery.data
       : undefined,
@@ -176,8 +177,8 @@ export function useRecipeRows(recipeId: string | undefined) {
   figuredNodes.forEach(({ id }, index) => {
     const line = lineFigures[index];
     if (!line) return;
-    const { estimatedPrice, convertedQuantity } = line;
-    figures.set(id, { estimatedPrice, convertedQuantity });
+    const { estimatedTotal, convertedQuantity } = line;
+    figures.set(id, { estimatedTotal, convertedQuantity });
   });
   const rowLines: readonly RecipeIngredientFields[] = onDevice
     ? held.lines
@@ -281,7 +282,7 @@ const toRecipeIngredient = (
   originalText: line.originalText,
   item: line.item ? { id: line.item.id } : null,
   imageUrl: line.imageUrl ?? line.item?.imageUrl ?? null,
-  estimatedPrice: line.estimatedPrice,
+  estimatedPrice: line.estimatedTotal && moneyOf(line.estimatedTotal),
   convertedQuantity: convertedIn(line.convertedQuantity, units),
 });
 

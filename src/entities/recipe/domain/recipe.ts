@@ -26,10 +26,7 @@ export interface RecipeStep {
 }
 
 /** A unit an ingredient's amount is in, with what its label reads. */
-export type IngredientUnit = Pick<
-  Unit,
-  'id' | 'name' | 'symbol' | 'localizedSymbolForms'
->;
+export type IngredientUnit = Pick<Unit, 'id' | 'name' | 'symbol'>;
 
 /** A recipe as its screens read it. */
 export interface Recipe {
@@ -135,10 +132,7 @@ export interface RecipeIngredient {
    */
   readonly convertedQuantity: {
     readonly value: number;
-    readonly unit: Pick<
-      IngredientUnit,
-      'id' | 'symbol' | 'localizedSymbolForms'
-    >;
+    readonly unit: Pick<IngredientUnit, 'id' | 'symbol'>;
   } | null;
 }
 

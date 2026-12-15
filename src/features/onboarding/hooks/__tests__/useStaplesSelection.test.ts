@@ -174,7 +174,7 @@ describe('useStaplesSelection', () => {
     expect(created(server)).toEqual([
       expect.objectContaining({
         item: { id: 'milk' },
-        quantity: { packages: { count: 1 } },
+        stockAmount: { packages: { count: 1 } },
       }),
     ]);
   });

@@ -35,7 +35,7 @@ import {
   type ShoppingListNode,
 } from '../fixtures/shoppingListFixtures';
 import { landListSeed } from '../scopeRowSeed';
-import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
+import { money, statedMoney } from '../fixtures/money';
 import type { FigureSeed, MeasureSeed } from './pantry';
 import type { Seed } from './seed';
 
@@ -210,14 +210,17 @@ export interface ShoppingListSeed {
 export const aListLine = (line: ShoppingListLineSeed): ShoppingListLineSeed =>
   line;
 
-const unitRow = (symbol: string, type?: UnitType) =>
-  asAbbreviation({
-    __typename: 'Unit',
-    id: `unit-${symbol}`,
-    name: symbol,
-    symbol,
-    ...(type && { type }),
-  });
+/** A unit as the reference data lands it from the line naming it. */
+const unitRow = (
+  symbol: string,
+  type?: UnitType,
+): { __typename: 'Unit'; id: string; name: string; symbol: string } => ({
+  __typename: 'Unit',
+  id: `unit-${symbol}`,
+  name: symbol,
+  symbol,
+  ...(type && { type }),
+});
 
 type PurchaseRow = NonNullable<ListLine['purchaseInfo']>;
 
@@ -225,7 +228,7 @@ type PurchaseRow = NonNullable<ListLine['purchaseInfo']>;
 const figureRow = (
   value: number,
   symbol: string,
-): NonNullable<PurchaseRow['purchasedAmount']> => ({
+): NonNullable<PurchaseRow['purchasedQuantity']> => ({
   __typename: 'Quantity',
   value,
   unitId: `unit-${symbol}`,
@@ -233,23 +236,23 @@ const figureRow = (
 
 /** `money` for one of the unit `symbol` names, as the server states a price. */
 const priceRow = (
-  money: Money,
+  { amount, currencyCode }: Money,
   symbol: string,
-): NonNullable<PurchaseRow['purchasedPrice']> => ({
+): NonNullable<PurchaseRow['unitPrice']> => ({
   __typename: 'UnitPrice',
-  money: { __typename: 'CurrencyAmount', ...money },
+  money: money(amount, currencyCode),
   per: figureRow(1, symbol),
 });
 
-const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
-  readingAsAbbreviation({
-    __typename: 'QuantityReading',
-    value,
-    unitId: `unit-${unit}`,
-    symbol: unit,
-    isDisplayedAsFraction: false,
-    type,
-  });
+// A reading names its unit by id; the device holds the rest.
+const readingRow = ({
+  value,
+  unit,
+}: FigureSeed): NonNullable<ListLine['quantity']>['metric'] => ({
+  __typename: 'QuantityReading',
+  value,
+  unitId: `unit-${unit}`,
+});
 
 const measureRow = ({
   metric,
@@ -262,9 +265,10 @@ const measureRow = ({
   __typename: 'Quantity',
   value: stored.value,
   unitId: `unit-${stored.unit}`,
-  unit: unitRow(stored.unit, stored.unitType),
-  metric: readingRow(metric ?? stored, type),
-  imperial: readingRow(imperial ?? stored, type),
+  // Its readings' unit type is the unit's.
+  unit: unitRow(stored.unit, stored.unitType ?? type),
+  metric: readingRow(metric ?? stored),
+  imperial: readingRow(imperial ?? stored),
 });
 
 /**
@@ -378,13 +382,11 @@ const lineRow = ({
     ...line,
     purchaseInfo: {
       ...line.purchaseInfo,
-      purchasedAmount:
+      purchasedQuantity:
         purchase?.quantity === undefined
           ? null
           : figureRow(purchase.quantity, lineUnit),
-      purchasedPrice: purchase?.price
-        ? priceRow(purchase.price, lineUnit)
-        : null,
+      unitPrice: purchase?.price ? priceRow(purchase.price, lineUnit) : null,
       purchasedBy: purchase?.by ? personRow(purchase.by) : null,
       purchasedAt: purchase?.on ?? null,
     },
@@ -449,7 +451,7 @@ const lineRow = ({
       storeDepartmentOverride: movedTo ?? null,
     }),
     priceEstimate: {
-      estimated: estimate ? priceRow(estimate, lineUnit) : null,
+      unitPrice: estimate ? priceRow(estimate, lineUnit) : null,
     },
     suggestedPrice: suggestedPrice
       ? {
@@ -545,8 +547,8 @@ export const aShoppingList = ({
       nextRecurrenceOn: repeats?.next ?? null,
       isReminderEnabled: !!remindsOn,
       reminderOn: remindsOn ?? null,
-      budgetAmount: budget ?? null,
-      totalCost: totalCost ?? null,
+      budgetAmount: statedMoney(budget),
+      totalPrice: statedMoney(totalCost),
       targetStore: store ? targetStoreRow(store) : null,
       isPublic: !!sharing,
       shareCode: sharing?.code ?? null,
@@ -558,7 +560,7 @@ export const aShoppingList = ({
       totalItems,
       completedItems,
       remainingItems: totalItems - completedItems,
-      completionRate: completionRateOf(completedItems, totalItems),
+      completionPercent: completionRateOf(completedItems, totalItems),
       ...(version !== undefined && { version }),
     };
     if (readInFull) {

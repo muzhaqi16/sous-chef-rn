@@ -50,7 +50,7 @@ import { useTranslation } from '#i18n';
 import { heldRow } from '#replica/useRow';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
-import { statedAmount } from '#utils/formatQuantity';
+import { statedFraction } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData';
@@ -236,13 +236,12 @@ export function useCorrectPackageSize() {
     // in another unit is converted by the server, so only its answer is shown.
     const sameUnit =
       unitType !== 'COUNT' && stack.packageSize?.unit.id === unitId;
-    const unit = unitIndexIn(heldReplica()).get(unitId);
     const left = batch && scaledRemaining(batch, amount);
     const corrected =
       batch && sameUnit
         ? {
-            packageSize: readingOf(unit, amount, unitId),
-            remaining: left === null ? null : readingOf(unit, left, unitId),
+            packageSize: readingOf(amount, unitId),
+            remaining: left === null ? null : readingOf(left, unitId),
           }
         : {};
 
@@ -362,11 +361,7 @@ function shownFields(
         netWeight === null || !sizeUnitId
           ? null
           : {
-              ...readingOf(
-                unitIndexIn(heldReplica()).get(sizeUnitId),
-                netWeight,
-                sizeUnitId,
-              ),
+              ...readingOf(netWeight, sizeUnitId),
               unit: unitRef(sizeUnitId),
             },
     }),
@@ -499,7 +494,7 @@ export function useUpdatePantryItemQuantity() {
         shown: {
           __typename: 'DisplayAmount',
           value: typed,
-          ...statedAmount(typed, statedIn, statedIn.isDisplayedAsFraction),
+          fraction: statedFraction(typed, statedIn.isDisplayedAsFraction),
           unit: unitRef(statedIn.id),
         },
       }),

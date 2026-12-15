@@ -32,7 +32,7 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
             amount
             currencyCode
           }
-          unitText
+          unitLabel
           # Who recorded the purchase; null once their account is gone. `email`
           # is nullable by design (the API gates it to self-or-admin), which
           # the row's displayName -> email -> "Someone" fallback covers.

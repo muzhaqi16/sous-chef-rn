@@ -73,7 +73,7 @@ const UNIT_TYPES = new Map<string, UnitType>([
 
 /** `amount` for one of the unit `symbol` names, as the API states a price. */
 const priceIn = (currencyCode: string) => (amount: number, symbol: string) => ({
-  money: { amount, currencyCode },
+  money: { amount: String(amount), currencyCode },
   per: { value: 1, unitId: unitIdOf(symbol), unit: namedUnit(symbol) },
 });
 

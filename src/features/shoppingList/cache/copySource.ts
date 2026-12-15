@@ -17,6 +17,7 @@ import { heldReplica } from '#replica/heldReplica';
 import { holdsScope } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
 import type { CollectionCoverage } from '#utils/connectionUtils';
+import { moneyOf } from '#entities/currency/moneyData';
 
 /** A copy's source: the list only when the device holds every line of it. */
 type CopySource =
@@ -56,7 +57,7 @@ export function readCopyableList(id: string): CopySource {
       id: list.id,
       name: list.name,
       description: list.description,
-      budgetAmount: list.budgetAmount,
+      budgetAmount: list.budgetAmount && moneyOf(list.budgetAmount),
       tags: list.tags,
       homeId: list.homeId,
       lines: lines.map(

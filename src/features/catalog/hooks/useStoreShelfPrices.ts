@@ -27,6 +27,7 @@ import {
   useUnitIndex,
 } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { moneyOf } from '#entities/currency/moneyData';
 
 /** One store's shelf price for an item, worded for its row. */
 export interface StoreShelfPriceRow {
@@ -139,13 +140,13 @@ function rowOf(
 ): StoreShelfPriceRow {
   const money = moneyIn(decimalsOf);
   const coins = (amount: Money) => coinsOf(amount, decimalsOf);
-  const price = coins(node.price.money);
-  const typical = coins(node.typicalPrice.money);
+  const price = coins(moneyOf(node.price.money));
+  const typical = coins(moneyOf(node.typicalPrice.money));
   const short = node.coveredDays < SHORT_HISTORY_DAYS;
 
   let usual: string | null = null;
   if (typical !== price) {
-    const typicalText = money(node.typicalPrice.money);
+    const typicalText = money(moneyOf(node.typicalPrice.money));
     usual = short
       ? t('storeShelfPrices.usuallyOver', {
           price: typicalText,
@@ -158,18 +159,21 @@ function rowOf(
     storeId: node.store.id,
     storeName: node.store.name,
     ...pricesOf(t, decimalsOf, {
-      price: node.price.money,
+      price: moneyOf(node.price.money),
       unit: heldEntry(units, node.price.per.unit),
       basis: basisOf(units, node.normalizedPrice),
-      normalizedPrice: node.normalizedPrice?.money,
+      normalizedPrice:
+        node.normalizedPrice && moneyOf(node.normalizedPrice.money),
     }),
     wasPrice: node.isOnPromotion
-      ? t('storeShelfPrices.was', { price: money(node.regularPrice.money) })
+      ? t('storeShelfPrices.was', {
+          price: money(moneyOf(node.regularPrice.money)),
+        })
       : null,
     usual,
     lowest:
       node.isCurrent &&
-      price <= coins(node.lowestPrice.money) &&
+      price <= coins(moneyOf(node.lowestPrice.money)) &&
       price < typical
         ? t('storeShelfPrices.lowestIn', {
             count: short ? node.coveredDays : PRICE_HISTORY_DAYS,
@@ -192,7 +196,7 @@ function similarRowOf(
   decimalsOf: DecimalsOf,
   units: UnitIndex,
 ): SimilarShelfPriceRow {
-  const normalized = similar.normalizedPrice.money;
+  const normalized = moneyOf(similar.normalizedPrice.money);
   const basis = basisOf(units, similar.normalizedPrice);
   const cheapest = basis
     ? cheapestSame.get(comparableKey(basis, normalized.currencyCode))
@@ -208,7 +212,7 @@ function similarRowOf(
     storeName: similar.store.name,
     product: [similar.product.name, size].filter(Boolean).join(' · '),
     ...pricesOf(t, decimalsOf, {
-      price: similar.price.money,
+      price: moneyOf(similar.price.money),
       unit: heldEntry(units, similar.price.per.unit),
       basis,
       normalizedPrice: normalized,
@@ -236,7 +240,7 @@ function similarRowsOf(
     sameAt.set(node.store.id, node);
     const basis = basisOf(units, node.normalizedPrice);
     if (!basis || !node.normalizedPrice) continue;
-    const { money } = node.normalizedPrice;
+    const money = moneyOf(node.normalizedPrice.money);
     const key = comparableKey(basis, money.currencyCode);
     const coins = coinsOf(money, decimalsOf);
     const held = cheapestSame.get(key);
@@ -247,12 +251,12 @@ function similarRowsOf(
       const same = sameAt.get(row.store.id);
       if (!same) return true;
       const basis = basisOf(units, row.normalizedPrice);
-      const theirs = row.normalizedPrice.money;
-      const ours = same.normalizedPrice?.money;
+      const theirs = moneyOf(row.normalizedPrice.money);
+      const ours = same.normalizedPrice && moneyOf(same.normalizedPrice.money);
       return (
         basis !== null &&
         basisOf(units, same.normalizedPrice) === basis &&
-        ours !== undefined &&
+        ours !== null &&
         ours.currencyCode === theirs.currencyCode &&
         coinsOf(theirs, decimalsOf) < coinsOf(ours, decimalsOf)
       );

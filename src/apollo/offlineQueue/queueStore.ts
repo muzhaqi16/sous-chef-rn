@@ -13,12 +13,14 @@ import {
   deletesItsSubject,
   dependencyIdsOf,
   holdsBack,
+  localWriteOf,
   queuedSubject,
   withoutSubjects,
 } from './queuedSubject';
 import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
 import { isOwnKey } from '#domain/isOwnKey';
 import { isRecord } from '#utils/isRecord';
+import { generateId } from '#utils/generateId';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { replayWindowMs } from './replayWindow';
 
@@ -320,6 +322,56 @@ export class QueueStore {
     }
     this.saveQueue(kept);
     return true;
+  }
+
+  /**
+   * Narrows the pending writes of the operation queued before `later` to what
+   * it leaves them to send, as its write declares (`narrowsEarlier`); one left
+   * with nothing goes. A narrowed one is a new write under a new key, since the
+   * server may hold the old key with the old input (`OPERATION_ID_REUSED`).
+   * Returns the new writes, which the screen shows in place of the old.
+   */
+  narrowEarlier(later: QueuedMutation): PendingWrite[] {
+    const write = localWriteOf(later.mutation);
+    if (!write?.narrowsEarlier) return [];
+    const queue = this.loadQueue();
+    const at = queue.findIndex(m => m.id === later.id);
+    const kept: QueuedMutation[] = [];
+    const narrowed: QueuedMutation[] = [];
+    for (const [index, m] of queue.entries()) {
+      const body = m.pendingWrite && {
+        variables: m.variables,
+        inputs: m.pendingWrite.inputs,
+      };
+      const left =
+        body &&
+        index < at &&
+        m.operationName === later.operationName &&
+        m.userId === later.userId &&
+        m.status === QueueStatus.PENDING
+          ? write.narrowsEarlier(body, later.variables)
+          : body;
+      if (left === body) {
+        kept.push(m);
+      } else if (left) {
+        const entry: QueuedMutation = {
+          ...m,
+          variables: left.variables,
+          pendingWrite: { id: generateId(), inputs: left.inputs },
+          updatedAt: Date.now(),
+        };
+        kept.push(entry);
+        narrowed.push(entry);
+      }
+    }
+    if (kept.length === queue.length && narrowed.length === 0) return [];
+    logger.debug(
+      `🔄 Queue: ${later.operationName} narrows ${
+        queue.length - kept.length + narrowed.length
+      } earlier pending write(s)`,
+    );
+    this.saveQueue(kept);
+    return narrowed.flatMap(pendingWriteOf);
   }
 
   removeMutation(mutationId: string): boolean {

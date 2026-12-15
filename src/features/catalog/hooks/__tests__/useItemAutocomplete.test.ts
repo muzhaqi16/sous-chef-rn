@@ -24,15 +24,11 @@ const LITRE: SuggestedUnit = {
   id: 'unit-l',
   name: 'litre',
   symbol: 'L',
-  localizedSymbol: 'L',
-  localizedSymbolForms: { one: 'L', other: 'L' },
 };
 const PIECE: SuggestedUnit = {
   id: 'unit-pc',
   name: 'piece',
   symbol: 'pc',
-  localizedSymbol: 'pc',
-  localizedSymbolForms: { one: 'pc', other: 'pc' },
 };
 
 const CATALOG = [

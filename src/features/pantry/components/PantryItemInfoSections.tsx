@@ -19,7 +19,7 @@ import { formatNetWeightDisplay, formatReading } from '#utils/formatQuantity';
 interface PantryItemInfoSectionsProps {
   itemId: string;
   item: PantryItemDetail;
-  quantityText: string;
+  quantityText: string | null;
   data: Pick<
     PantryItemDetailData,
     'batches' | 'batchPricing' | 'batchTotalCount' | 'recentUsage'

@@ -11,6 +11,12 @@ fragment account_row on User {
   isOnboarded
   createdAt
   defaultHomeId
+  # The person's current answer about the server reading receipt photos, on
+  # every device: null until they answer.
+  receiptPhotoReadingConsent {
+    id
+    isGranted
+  }
   profile {
     id
     firstName
@@ -30,11 +36,18 @@ fragment account_row on User {
     isPersonalizedAdsEnabled
     preferredUnitSystem
     deviceUnitSystem
-    language
+    locale
     timezone
     preferredCurrency
     isStoreModeEnabled
     isBudgetAndPricesEnabled
+    isShoppingListItemImagesEnabled
+    pantryItemOrder {
+      field
+      direction
+    }
+    tutorialProgressKeys
+    lastUnpromptedTutorialAt
   }
   notificationPreferences {
     id

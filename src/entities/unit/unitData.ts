@@ -1,4 +1,5 @@
 import { asc, inArray } from 'drizzle-orm';
+import type { Measure, MeasureReadingShape } from '#domain/measure';
 import type { Unit } from '#domain/reference';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldIndex, kindRead, NOTHING_HELD } from '#replica/heldIndex';
@@ -23,8 +24,6 @@ const UNSTATED_UNIT: Unit = {
   id: '',
   name: '',
   symbol: '',
-  localizedSymbolForms: { one: '', other: '' },
-  localizedNameForms: { one: '', other: '' },
   type: 'COUNT',
   isCommon: false,
   sortOrder: 0,
@@ -50,6 +49,45 @@ export const unitOfAmount = (
   units: UnitIndex,
   amount: { readonly unitId: string } | null | undefined,
 ): Unit | null => (amount ? units.get(amount.unitId) ?? null : null);
+
+interface Figure {
+  readonly value: number;
+  readonly unitId: string;
+}
+
+/**
+ * One system's reading of a figure, its unit's symbol and notation the held
+ * unit's: an empty symbol until the device holds it.
+ */
+const readingIn = (
+  units: UnitIndex,
+  { value, unitId }: Figure,
+): MeasureReadingShape & { unitId: string } => {
+  const unit = units.get(unitId);
+  return {
+    value,
+    unitId,
+    symbol: unit?.symbol ?? '',
+    isDisplayedAsFraction: unit?.isDisplayedAsFraction ?? null,
+    type: unit?.type ?? null,
+  };
+};
+
+/** A figure with the server's readings in both systems, each unit the held one by id. */
+export const measureIn = (
+  units: UnitIndex,
+  {
+    value,
+    unitId,
+    metric,
+    imperial,
+  }: Figure & { readonly metric: Figure; readonly imperial: Figure },
+): Measure => ({
+  value,
+  unitId,
+  metric: readingIn(units, metric),
+  imperial: readingIn(units, imperial),
+});
 
 /** A unit as a row names it: by id, the reference data holding the rest. */
 export const unitRef = (id: string): { __typename: 'Unit'; id: string } => ({

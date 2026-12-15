@@ -279,7 +279,7 @@ describe('useRecipeData', () => {
               {
                 node: {
                   id: 'l1',
-                  estimatedPrice: { amount: 2.5, currencyCode: 'EUR' },
+                  estimatedTotal: { amount: '2.5', currencyCode: 'EUR' },
                   convertedQuantity: null,
                 },
               },

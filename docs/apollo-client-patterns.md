@@ -253,12 +253,14 @@ table's `records` gives.
 A query on `errorPolicy: 'ignore'` reads `undefined` both while loading and
 after a failure, so a hook that must keep showing the last good value wraps it:
 
-| Hook                                        | Holds                                             |
-| ------------------------------------------- | ------------------------------------------------- |
-| `usePreservedQueryData(data, initial, key)` | Any value                                         |
-| `usePreservedConnection(connection, key)`   | A connection's nodes, `totalCount` and `pageInfo` |
+| Hook                                      | Holds                                             |
+| ----------------------------------------- | ------------------------------------------------- |
+| `usePreservedValue(data, initial, key)`   | Any value                                         |
+| `usePreservedConnection(connection, key)` | A connection's nodes, `totalCount` and `pageInfo` |
 
-Both live in `src/hooks/apollo/`. `key` names the SUBJECT the value was
+`usePreservedValue` is the kit's (`src/hooks/utils/`): a list row sliding out
+after a delete keeps drawing its row with it too. `usePreservedConnection` is
+in `src/hooks/apollo/`. `key` names the SUBJECT the value was
 loaded for (the variables that identify it, or the operation name for a query
 with none): a value is only ever handed back for the key it was loaded under,
 so switching pantry, list or category never re-serves the previous subject's

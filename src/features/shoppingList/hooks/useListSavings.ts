@@ -2,7 +2,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { ReadingSystem } from '#domain/measure';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -32,6 +32,7 @@ import {
 } from '#entities/storeChain/storeChainData';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { moneyOf } from '#entities/currency/moneyData';
 
 type Answer = ListSavingsQuery['shoppingListStoreSavings'];
 type Candidate = Answer['candidates'][number];
@@ -115,10 +116,12 @@ function toListSavings(
     isTarget: boolean,
   ): SavingsLine => {
     const kind = savingsLineKindOf(line.kind);
-    const amount = kind === 'none' ? null : line.totalPrice;
+    const amount =
+      kind === 'none' || !line.totalPrice ? null : moneyOf(line.totalPrice);
     const there = isTarget ? undefined : atTarget.get(line.line.id);
     const thereKind = there ? savingsLineKindOf(there.kind) : 'none';
-    const thereAmount = thereKind === 'none' ? null : there?.totalPrice ?? null;
+    const therePrice = thereKind === 'none' ? null : there?.totalPrice;
+    const thereAmount = therePrice ? moneyOf(therePrice) : null;
     // Only shelf prices at both compare, as the server's saving counts them,
     // and only in one currency.
     const gap =
@@ -173,11 +176,15 @@ function toListSavings(
       ? chainOption(chain)
       : null;
     if (!option) return null;
-    const saving = candidate.savingVsTarget;
+    const answered = candidate.savingVsTarget;
+    const saving = answered && {
+      ...answered,
+      savedAmount: moneyOf(answered.savedAmount),
+    };
     return {
       option,
       isTarget: candidate.isTarget,
-      total: candidate.total === null ? null : money(candidate.total),
+      total: candidate.total === null ? null : money(moneyOf(candidate.total)),
       saving: !saving
         ? null
         : saving.isAboutTheSame
@@ -243,7 +250,7 @@ export function useListSavings(
   const asked = !!listId && pricesShown;
   // A failed refresh answers no data: this list's last answer stands. A
   // skipped query keeps its last answer too, which may be another list's.
-  const preserved = usePreservedQueryData(
+  const preserved = usePreservedValue(
     asked ? data?.shoppingListStoreSavings : undefined,
     undefined,
     listId ?? '',

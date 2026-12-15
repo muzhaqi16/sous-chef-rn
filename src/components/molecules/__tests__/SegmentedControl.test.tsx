@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { lightTheme } from '#theme/themes';
 import { SegmentedControl } from '../SegmentedControl';
 
@@ -100,5 +105,34 @@ describe('SegmentedControl', () => {
         minHeight: lightTheme.sizes.touchTarget.min,
       });
     }
+  });
+
+  /** Lays out `option`'s label in these lines, as the platform reports them. */
+  const layOut = (option: string, lines: string[]) =>
+    fireEvent(screen.getByText(option), 'textLayout', {
+      nativeEvent: { lines: lines.map(text => ({ text })) },
+    });
+
+  // At the phone's 200% text, "Comfortable" broke inside the word in a third
+  // of the row.
+  it('stacks its options once a label breaks inside a word', () => {
+    render(<SegmentedControl {...named} />);
+
+    layOut('monthly', ['month', 'ly']);
+
+    expect(screen.getByLabelText('Frequency')).toHaveStyle({
+      flexDirection: 'column',
+    });
+  });
+
+  it('keeps its options in a row while labels wrap between words', () => {
+    render(<SegmentedControl {...named} />);
+
+    layOut('monthly', ['every ', 'month']);
+    layOut('weekly', ['week-', 'long']);
+
+    expect(screen.getByLabelText('Frequency')).toHaveStyle({
+      flexDirection: 'row',
+    });
   });
 });

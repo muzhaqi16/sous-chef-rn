@@ -170,9 +170,12 @@
     "field": {
       "trackingUnit": "Njësia e këtij artikulli ndryshohet nga fusha Njësia, e cila tregon çfarë ndodh me stokun para ruajtjes.",
       "unit": "Kjo njësi nuk mund të përdoret këtu. Zgjidhni një nga lista.",
-      "quantityMeasuredUnit": "Ky artikull nuk mund të regjistrohet në atë njësi. Zgjidh një nga lista.",
+      "stockAmountMeasuredUnit": "Ky artikull nuk mund të regjistrohet në atë njësi. Zgjidh një nga lista.",
+      "usageAmountMeasuredUnit": "Ky artikull nuk mund të regjistrohet në atë njësi. Zgjidh një nga lista.",
       "netWeight": "Vendos si madhësinë e paketimit ashtu edhe njësinë e saj, ose lëri të dyja bosh.",
       "quantity": "Ajo sasi nuk është e vlefshme. Provo një numër si 2, 0.5 ose 1 1/2.",
+      "stockAmount": "Ajo sasi nuk është e vlefshme. Provo një numër si 2, 0.5 ose 1 1/2.",
+      "usageAmount": "Ajo sasi nuk është e vlefshme. Provo një numër si 2, 0.5 ose 1 1/2.",
       "quantityValue": "Ajo sasi nuk është e vlefshme. Provo një numër si 2, 0.5 ose 1 1/2.",
       "quantityUnit": "Bëje numërimin në një njësi të të njëjtit lloj si ajo e artikullit (peshë me peshë, vëllim me vëllim).",
       "remainingUnit": "Shkruaj peshën e mbetur në një njësi peshe, si g ose oz.",
@@ -190,8 +193,9 @@
       "packageSize": "Vendosni madhësinë e paketimit në një njësi të të njëjtit lloj si ajo e artikullit (peshë me peshë, vëllim me vëllim).",
       "resolution": "Zgjidhni nëse do të përdorni vlerësimin apo do të vendosni vetë sasinë.",
       "amount": "Vendos një shumë zero ose më shumë.",
-      "quantityMeasuredValue": "Shkruaj një sasi më të madhe se zero.",
-      "quantityPackagesSize": "Nuk e dimë sa përmban një paketë e kësaj. Shkruaj madhësinë e paketës ose sasinë me njësinë e saj (p.sh. 1 kg).",
+      "stockAmountMeasuredValue": "Shkruaj një sasi më të madhe se zero.",
+      "usageAmountMeasuredValue": "Shkruaj një sasi më të madhe se zero.",
+      "stockAmountPackagesSize": "Nuk e dimë sa përmban një paketë e kësaj. Shkruaj madhësinë e paketës ose sasinë me njësinë e saj (p.sh. 1 kg).",
       "unitId": "Kjo njësi nuk mund të përdoret këtu. Zgjidhni një nga lista.",
       "primaryUpc": "Ai barkod nuk është i vlefshëm. Kontrollo shifrat dhe provo përsëri.",
       "consumeUnit": "Ky artikull nuk mund të përdoret në atë njësi. Zgjidh një tjetër nga lista."
@@ -342,8 +346,8 @@
     "dismissNamed": "Hiq {{name}}",
     "done": "U bë",
     "duplicatePlan": "Dublo planin",
-    "eG1114": "p.sh. 1, 1 1/4",
     "eG1114Or15": "p.sh. 1, 1 1/4 ose 1.5",
+    "eG1Or15": "p.sh. 1 ose 1.5",
     "eG12": "p.sh. 12",
     "eG145": "p.sh. 14.5",
     "eG2": "p.sh. 2",
@@ -1099,5 +1103,722 @@
   "imagePicker": {
     "addPhoto": "Shto foto",
     "chooseFromLibrary": "Zgjidh nga galeria"
+  },
+  "units": {
+    "cup": {
+      "symbol": {
+        "one": "filxhan",
+        "other": "filxhanë"
+      },
+      "name": {
+        "one": "filxhan",
+        "other": "filxhanë"
+      },
+      "spellings": ""
+    },
+    "g": {
+      "symbol": {
+        "one": "g",
+        "other": "g"
+      },
+      "name": {
+        "one": "gram",
+        "other": "gramë"
+      },
+      "spellings": ""
+    },
+    "pc": {
+      "symbol": {
+        "one": "copë",
+        "other": "copë"
+      },
+      "name": {
+        "one": "copë",
+        "other": "copë"
+      },
+      "spellings": ""
+    },
+    "itm": {
+      "symbol": {
+        "one": "artikull",
+        "other": "artikuj"
+      },
+      "name": {
+        "one": "artikull",
+        "other": "artikuj"
+      },
+      "spellings": ""
+    },
+    "oz": {
+      "symbol": {
+        "one": "oz",
+        "other": "oz"
+      },
+      "name": {
+        "one": "ons",
+        "other": "onse"
+      },
+      "spellings": ""
+    },
+    "tbsp": {
+      "symbol": {
+        "one": "lugë gjelle",
+        "other": "lugë gjelle"
+      },
+      "name": {
+        "one": "lugë gjelle",
+        "other": "lugë gjelle"
+      },
+      "spellings": ""
+    },
+    "can": {
+      "symbol": {
+        "one": "kanaçe",
+        "other": "kanaçe"
+      },
+      "name": {
+        "one": "kanaçe",
+        "other": "kanaçe"
+      },
+      "spellings": ""
+    },
+    "lb": {
+      "symbol": {
+        "one": "lb",
+        "other": "lb"
+      },
+      "name": {
+        "one": "paund",
+        "other": "paundë"
+      },
+      "spellings": ""
+    },
+    "tsp": {
+      "symbol": {
+        "one": "lugë çaji",
+        "other": "lugë çaji"
+      },
+      "name": {
+        "one": "lugë çaji",
+        "other": "lugë çaji"
+      },
+      "spellings": ""
+    },
+    "bag": {
+      "symbol": {
+        "one": "qese",
+        "other": "qese"
+      },
+      "name": {
+        "one": "qese",
+        "other": "qese"
+      },
+      "spellings": ""
+    },
+    "kg": {
+      "symbol": {
+        "one": "kg",
+        "other": "kg"
+      },
+      "name": {
+        "one": "kilogram",
+        "other": "kilogramë"
+      },
+      "spellings": "kile"
+    },
+    "mL": {
+      "symbol": {
+        "one": "mL",
+        "other": "mL"
+      },
+      "name": {
+        "one": "mililitër",
+        "other": "mililitra"
+      },
+      "spellings": ""
+    },
+    "L": {
+      "symbol": {
+        "one": "L",
+        "other": "L"
+      },
+      "name": {
+        "one": "litër",
+        "other": "litra"
+      },
+      "spellings": ""
+    },
+    "box": {
+      "symbol": {
+        "one": "kuti",
+        "other": "kuti"
+      },
+      "name": {
+        "one": "kuti",
+        "other": "kuti"
+      },
+      "spellings": ""
+    },
+    "mg": {
+      "symbol": {
+        "one": "mg",
+        "other": "mg"
+      },
+      "name": {
+        "one": "miligram",
+        "other": "miligramë"
+      },
+      "spellings": ""
+    },
+    "fl oz": {
+      "symbol": {
+        "one": "fl oz",
+        "other": "fl oz"
+      },
+      "name": {
+        "one": "ons i lëngshëm",
+        "other": "onse të lëngshme"
+      },
+      "spellings": ""
+    },
+    "hg": {
+      "symbol": {
+        "one": "hg",
+        "other": "hg"
+      },
+      "name": {
+        "one": "hektogram",
+        "other": "hektogramë"
+      },
+      "spellings": ""
+    },
+    "jar": {
+      "symbol": {
+        "one": "kavanoz",
+        "other": "kavanozë"
+      },
+      "name": {
+        "one": "kavanoz",
+        "other": "kavanozë"
+      },
+      "spellings": ""
+    },
+    "btl": {
+      "symbol": {
+        "one": "shishe",
+        "other": "shishe"
+      },
+      "name": {
+        "one": "shishe",
+        "other": "shishe"
+      },
+      "spellings": ""
+    },
+    "pt": {
+      "symbol": {
+        "one": "pt",
+        "other": "pt"
+      },
+      "name": {
+        "one": "pintë",
+        "other": "pinta"
+      },
+      "spellings": ""
+    },
+    "pkg": {
+      "symbol": {
+        "one": "paketë",
+        "other": "paketa"
+      },
+      "name": {
+        "one": "paketë",
+        "other": "paketa"
+      },
+      "spellings": ""
+    },
+    "qt": {
+      "symbol": {
+        "one": "qt",
+        "other": "qt"
+      },
+      "name": {
+        "one": "kuart",
+        "other": "kuartë"
+      },
+      "spellings": ""
+    },
+    "doz": {
+      "symbol": {
+        "one": "duzinë",
+        "other": "duzina"
+      },
+      "name": {
+        "one": "duzinë",
+        "other": "duzina"
+      },
+      "spellings": ""
+    },
+    "gal": {
+      "symbol": {
+        "one": "gal",
+        "other": "gal"
+      },
+      "name": {
+        "one": "gallon",
+        "other": "gallonë"
+      },
+      "spellings": ""
+    },
+    "bunch": {
+      "symbol": {
+        "one": "tufë",
+        "other": "tufa"
+      },
+      "name": {
+        "one": "tufë",
+        "other": "tufa"
+      },
+      "spellings": ""
+    },
+    "pinch": {
+      "symbol": {
+        "one": "majë",
+        "other": "maja"
+      },
+      "name": {
+        "one": "majë",
+        "other": "maja"
+      },
+      "spellings": ""
+    },
+    "case": {
+      "symbol": {
+        "one": "arkë",
+        "other": "arka"
+      },
+      "name": {
+        "one": "arkë",
+        "other": "arka"
+      },
+      "spellings": ""
+    },
+    "dash": {
+      "symbol": {
+        "one": "spërkatje",
+        "other": "spërkatje"
+      },
+      "name": {
+        "one": "spërkatje",
+        "other": "spërkatje"
+      },
+      "spellings": ""
+    },
+    "pack": {
+      "symbol": {
+        "one": "pako",
+        "other": "pako"
+      },
+      "name": {
+        "one": "pako",
+        "other": "pako"
+      },
+      "spellings": ""
+    },
+    "clove": {
+      "symbol": {
+        "one": "thelb",
+        "other": "thelbe"
+      },
+      "name": {
+        "one": "thelb",
+        "other": "thelbe"
+      },
+      "spellings": ""
+    },
+    "head": {
+      "symbol": {
+        "one": "kokë",
+        "other": "koka"
+      },
+      "name": {
+        "one": "kokë",
+        "other": "koka"
+      },
+      "spellings": ""
+    },
+    "stalk": {
+      "symbol": {
+        "one": "kërcell",
+        "other": "kërcej"
+      },
+      "name": {
+        "one": "kërcell",
+        "other": "kërcej"
+      },
+      "spellings": ""
+    },
+    "slice": {
+      "symbol": {
+        "one": "rriskë",
+        "other": "rriska"
+      },
+      "name": {
+        "one": "rriskë",
+        "other": "rriska"
+      },
+      "spellings": ""
+    },
+    "sprig": {
+      "symbol": {
+        "one": "degëz",
+        "other": "degëza"
+      },
+      "name": {
+        "one": "degëz",
+        "other": "degëza"
+      },
+      "spellings": ""
+    },
+    "leaf": {
+      "symbol": {
+        "one": "gjethe",
+        "other": "gjethe"
+      },
+      "name": {
+        "one": "gjethe",
+        "other": "gjethe"
+      },
+      "spellings": ""
+    },
+    "carton": {
+      "symbol": {
+        "one": "karton",
+        "other": "kartona"
+      },
+      "name": {
+        "one": "karton",
+        "other": "kartona"
+      },
+      "spellings": ""
+    },
+    "tube": {
+      "symbol": {
+        "one": "tubet",
+        "other": "tubetë"
+      },
+      "name": {
+        "one": "tubet",
+        "other": "tubetë"
+      },
+      "spellings": ""
+    },
+    "tub": {
+      "symbol": {
+        "one": "vazo",
+        "other": "vazo"
+      },
+      "name": {
+        "one": "vazo",
+        "other": "vazo"
+      },
+      "spellings": ""
+    },
+    "dL": {
+      "symbol": {
+        "one": "dL",
+        "other": "dL"
+      },
+      "name": {
+        "one": "decilitër",
+        "other": "decilitra"
+      },
+      "spellings": ""
+    },
+    "cL": {
+      "symbol": {
+        "one": "cL",
+        "other": "cL"
+      },
+      "name": {
+        "one": "centilitër",
+        "other": "centilitra"
+      },
+      "spellings": ""
+    },
+    "cup (metric)": {
+      "symbol": {
+        "one": "filxhan metrik",
+        "other": "filxhanë metrikë"
+      },
+      "name": {
+        "one": "filxhan metrik",
+        "other": "filxhanë metrikë"
+      },
+      "spellings": ""
+    },
+    "tbsp (AU)": {
+      "symbol": {
+        "one": "lugë gjelle australiane",
+        "other": "lugë gjelle australiane"
+      },
+      "name": {
+        "one": "lugë gjelle australiane",
+        "other": "lugë gjelle australiane"
+      },
+      "spellings": ""
+    },
+    "fl oz (imp)": {
+      "symbol": {
+        "one": "fl oz (imp)",
+        "other": "fl oz (imp)"
+      },
+      "name": {
+        "one": "ons i lëngshëm imperial",
+        "other": "onse të lëngshme imperiale"
+      },
+      "spellings": ""
+    },
+    "pt (imp)": {
+      "symbol": {
+        "one": "pt (imp)",
+        "other": "pt (imp)"
+      },
+      "name": {
+        "one": "pintë imperiale",
+        "other": "pinta imperiale"
+      },
+      "spellings": ""
+    },
+    "gal (imp)": {
+      "symbol": {
+        "one": "gal (imp)",
+        "other": "gal (imp)"
+      },
+      "name": {
+        "one": "gallon imperial",
+        "other": "gallonë imperialë"
+      },
+      "spellings": ""
+    },
+    "in": {
+      "symbol": {
+        "one": "in",
+        "other": "in"
+      },
+      "name": {
+        "one": "inç",
+        "other": "inçe"
+      },
+      "spellings": ""
+    },
+    "ft": {
+      "symbol": {
+        "one": "ft",
+        "other": "ft"
+      },
+      "name": {
+        "one": "fut",
+        "other": "futë"
+      },
+      "spellings": ""
+    },
+    "cm": {
+      "symbol": {
+        "one": "cm",
+        "other": "cm"
+      },
+      "name": {
+        "one": "centimetër",
+        "other": "centimetra"
+      },
+      "spellings": ""
+    },
+    "m": {
+      "symbol": {
+        "one": "m",
+        "other": "m"
+      },
+      "name": {
+        "one": "metër",
+        "other": "metra"
+      },
+      "spellings": ""
+    },
+    "yd": {
+      "symbol": {
+        "one": "yd",
+        "other": "yd"
+      },
+      "name": {
+        "one": "jard",
+        "other": "jardë"
+      },
+      "spellings": ""
+    },
+    "mi": {
+      "symbol": {
+        "one": "mi",
+        "other": "mi"
+      },
+      "name": {
+        "one": "milje",
+        "other": "milje"
+      },
+      "spellings": ""
+    },
+    "km": {
+      "symbol": {
+        "one": "km",
+        "other": "km"
+      },
+      "name": {
+        "one": "kilometër",
+        "other": "kilometra"
+      },
+      "spellings": ""
+    },
+    "serving": {
+      "symbol": {
+        "one": "racion",
+        "other": "racione"
+      },
+      "name": {
+        "one": "racion",
+        "other": "racione"
+      },
+      "spellings": ""
+    },
+    "stick": {
+      "symbol": {
+        "one": "shkop",
+        "other": "shkopinj"
+      },
+      "name": {
+        "one": "shkop",
+        "other": "shkopinj"
+      },
+      "spellings": ""
+    },
+    "handful": {
+      "symbol": {
+        "one": "grusht",
+        "other": "grushta"
+      },
+      "name": {
+        "one": "grusht",
+        "other": "grushta"
+      },
+      "spellings": ""
+    },
+    "bulb": {
+      "symbol": {
+        "one": "bulb",
+        "other": "bulbe"
+      },
+      "name": {
+        "one": "bulb",
+        "other": "bulbe"
+      },
+      "spellings": ""
+    },
+    "loaf": {
+      "symbol": {
+        "one": "loaf",
+        "other": "loaves"
+      },
+      "name": {
+        "one": "loaf",
+        "other": "loaves"
+      },
+      "spellings": ""
+    },
+    "container": {
+      "symbol": {
+        "one": "enë",
+        "other": "enë"
+      },
+      "name": {
+        "one": "enë",
+        "other": "enë"
+      },
+      "spellings": ""
+    },
+    "block": {
+      "symbol": {
+        "one": "bllok",
+        "other": "blloqe"
+      },
+      "name": {
+        "one": "bllok",
+        "other": "blloqe"
+      },
+      "spellings": ""
+    },
+    "bowl": {
+      "symbol": {
+        "one": "tas",
+        "other": "tasa"
+      },
+      "name": {
+        "one": "tas",
+        "other": "tasa"
+      },
+      "spellings": ""
+    },
+    "scoop": {
+      "symbol": {
+        "one": "scoop",
+        "other": "scoops"
+      },
+      "name": {
+        "one": "scoop",
+        "other": "scoops"
+      },
+      "spellings": ""
+    },
+    "pouch": {
+      "symbol": {
+        "one": "qeskë",
+        "other": "qeska"
+      },
+      "name": {
+        "one": "qeskë",
+        "other": "qeska"
+      },
+      "spellings": ""
+    },
+    "packet": {
+      "symbol": {
+        "one": "zarf",
+        "other": "zarfe"
+      },
+      "name": {
+        "one": "zarf",
+        "other": "zarfe"
+      },
+      "spellings": ""
+    },
+    "tray": {
+      "symbol": {
+        "one": "tabaka",
+        "other": "tabaka"
+      },
+      "name": {
+        "one": "tabaka",
+        "other": "tabaka"
+      },
+      "spellings": ""
+    },
+    "jug": {
+      "symbol": {
+        "one": "bidon",
+        "other": "bidonë"
+      },
+      "name": {
+        "one": "bidon",
+        "other": "bidonë"
+      },
+      "spellings": ""
+    }
   }
 }

@@ -29,7 +29,6 @@ import {
 } from '#features/pantry/components/modals/PantryActionModal';
 import { Text } from '#components/atoms/Text';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { localizeNumericHint } from '#utils/formatters/number';
 import { formatQuantityForInput } from '#utils/formatQuantity';
 import { reportValidationErrors } from '#utils/validation/common';
 import type {
@@ -201,7 +200,6 @@ const WasteFields: React.FC<{
           ref={amountRef}
           value={wasteAmountInput}
           onChangeText={amount.onChange}
-          placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
           error={amountState.error?.message}
         />
         <QuantityInputFeedback

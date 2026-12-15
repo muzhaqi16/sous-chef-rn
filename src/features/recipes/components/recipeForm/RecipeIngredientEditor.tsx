@@ -12,7 +12,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { ItemAutocompleteField } from '#features/catalog/ui/autocomplete/ItemAutocompleteField';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
-import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
+import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { FormInput } from '#components/atoms/FormInput';
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import { FieldRow } from '#components/atoms/FieldRow';
@@ -65,6 +65,7 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
   const {
     control,
     handleSubmit,
+    setError,
     setValue,
     formState: { isDirty },
   } = useForm<IngredientFormValues>({
@@ -73,7 +74,7 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
   const itemId = useWatch({ control, name: 'itemId' });
-  const { heldUnitFor } = useHeldUnitResolver();
+  const { unitToAdopt } = useResolveUnit();
   const originalText = ingredient?.originalText ?? null;
 
   // Offered only while the line is unlinked as the capture left it.
@@ -86,13 +87,20 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
     if (defaultUnit?.id) setValue('unitId', defaultUnit.id);
   };
 
-  const save = handleSubmit(values => {
+  const save = handleSubmit(async values => {
     // The counter reads and steps fractions ("1 1/4"), so the save does too.
     // No amount above zero is a line stating none ("salt, to taste"), never an
     // invented 1: the API deducts, prices and converts only a stated amount.
     const parsedQuantity = parseFractionalInput(values.quantity);
-    // A unit typed and not picked is the held unit it names, else its text.
-    const typedUnit = values.unitId ? null : heldUnitFor(values.unit);
+    // A unit typed and not picked goes as the unit it names: the API takes no other word.
+    const typed = values.unit.trim();
+    const typedUnit = values.unitId ? null : await unitToAdopt(typed, null);
+    if (!values.unitId && typed && !typedUnit) {
+      setError('unit', {
+        message: t('itemForm.unknownUnit', { unit: typed }),
+      });
+      return;
+    }
     onSave({
       id: ingredient?.id ?? `temp-ing-${generateId()}`,
       name: values.name,
@@ -197,11 +205,12 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
           <Controller
             control={control}
             name="unit"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <UnitAutocompleteField
                 variant="modal"
                 label={t('labels.unit')}
                 value={field.value}
+                error={fieldState.error?.message}
                 onChangeText={field.onChange}
                 onUnitSelected={unitId =>
                   setValue('unitId', unitId, { shouldDirty: true })

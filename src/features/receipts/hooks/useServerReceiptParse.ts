@@ -148,7 +148,6 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
     if (!askedAt.current.has(id)) {
       askedAt.current.set(id, { at: Date.now(), via });
     }
-    const locale = getDeviceLocale();
     const content = draft.photoKeys
       ? {
           photos: draft.photoKeys,
@@ -160,7 +159,11 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
         () =>
           create({
             variables: {
-              input: { id, ...content, ...(locale ? { locale } : {}) },
+              input: {
+                id,
+                ...content,
+                language: getDeviceLocale() ?? undefined,
+              },
             },
           }),
         {

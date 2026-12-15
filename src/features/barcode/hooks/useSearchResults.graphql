@@ -82,18 +82,10 @@ query ItemByLookup(
           metric {
             value
             unitId
-            symbol
-            localizedSymbol
-            isDisplayedAsFraction
-            type
           }
           imperial {
             value
             unitId
-            symbol
-            localizedSymbol
-            isDisplayedAsFraction
-            type
           }
         }
         # The package as the pieces its label states ("6 x 250mL"): a
@@ -107,18 +99,10 @@ query ItemByLookup(
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              isDisplayedAsFraction
-              type
             }
           }
           container {
@@ -131,14 +115,14 @@ query ItemByLookup(
           facts {
             id
             calories
-            totalFatGrams
+            fatGrams
             saturatedFatGrams
             transFatGrams
             cholesterolMg
             sodiumMg
-            totalCarbsGrams
+            carbsGrams
             dietaryFiberGrams
-            totalSugarsGrams
+            sugarsGrams
             addedSugarsGrams
             proteinGrams
             vitaminDMcg
@@ -178,7 +162,7 @@ query ItemByLookup(
             type
           }
         }
-        units {
+        itemUnits {
           version
           id
           isDefault
@@ -235,18 +219,10 @@ fragment useSearchResults_item on Item {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   # The item's own nutrition, else its concept's, marked as typical.
@@ -254,14 +230,14 @@ fragment useSearchResults_item on Item {
     facts {
       id
       calories
-      totalFatGrams
+      fatGrams
       saturatedFatGrams
       transFatGrams
       cholesterolMg
       sodiumMg
-      totalCarbsGrams
+      carbsGrams
       dietaryFiberGrams
-      totalSugarsGrams
+      sugarsGrams
       addedSugarsGrams
       proteinGrams
       vitaminDMcg
@@ -291,7 +267,7 @@ fragment useSearchResults_item on Item {
       id
     }
   }
-  units {
+  itemUnits {
     id
     isDefault
     unitId

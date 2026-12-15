@@ -25,7 +25,6 @@ export function usePantryItemSubmission({
   const handleConfirm = async ({
     itemName,
     quantityInput,
-    unit,
     unitId,
     unitType,
     sizeInput,
@@ -97,7 +96,8 @@ export function usePantryItemSubmission({
           .filter(Boolean)
       : undefined;
     const input = {
-      amount: { measured: { quantity, unit: refByIdOrName(unitId, unit) } },
+      // The form resolves a typed unit before it submits and refuses text no unit has.
+      amount: { measured: { quantity, unit: unitId ? { id: unitId } : null } },
       storage: {
         storageState,
         condition,

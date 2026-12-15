@@ -375,18 +375,7 @@ describe('its lists', () => {
 // The unit field drops a pick on each keystroke, so a unit typed in full is
 // text until the save resolves it.
 describe('a unit typed on an ingredient, not picked', () => {
-  it.each([
-    {
-      name: 'a held unit, by its id',
-      typed: 'tbsp',
-      unit: { id: 'unit-tbsp' },
-    },
-    {
-      name: 'no held unit, by the name typed',
-      typed: 'pinches',
-      unit: { name: 'pinches' },
-    },
-  ])('sends $name', async ({ typed, unit }) => {
+  it('sends the held unit it names, by its id', async () => {
     const server = serving().holds(CreateRecipeDocument);
     openForm(server);
     const user = userEvent.setup();
@@ -409,7 +398,7 @@ describe('a unit typed on an ingredient, not picked', () => {
     );
     fireEvent.changeText(
       ingredientEditor().getByPlaceholderText(t('labels.pcsKgEtc')),
-      typed,
+      'tbsp',
     );
     await user.press(ingredientEditor().getByLabelText(t('labels.save')));
     await addStep(user, 'Roast');
@@ -418,7 +407,9 @@ describe('a unit typed on an ingredient, not picked', () => {
     await server.requested(CreateRecipeDocument);
 
     expect(firstInput(server, CreateRecipeDocument)).toMatchObject({
-      ingredients: [{ name: 'Miso', quantity: { value: 2, unit } }],
+      ingredients: [
+        { name: 'Miso', quantity: { value: 2, unit: { id: 'unit-tbsp' } } },
+      ],
     });
   });
 });

@@ -27,6 +27,7 @@ import {
   useUnitIndex,
 } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { moneyOf } from '#entities/currency/moneyData';
 
 /** The newest price the household paid, worded for the card. */
 export interface LastPaidLine {
@@ -133,9 +134,9 @@ export function useStorePriceMemory(
     lastPaid = {
       price:
         normalized && lastBasis && lastBasis === basis
-          ? perBasis(t, lastBasis, money(normalized.money))
+          ? perBasis(t, lastBasis, money(moneyOf(normalized.money)))
           : t('labels.pricePer.unit', {
-              price: money(last.unitPrice.money),
+              price: money(moneyOf(last.unitPrice.money)),
               unit: unitLabel(heldEntry(units, last.unitPrice.per.unit)),
             }),
       storeName: last.store?.name ?? null,
@@ -176,7 +177,8 @@ export function useStorePriceMemory(
     ownUnit && asked.unit?.id === ownUnit.id && asked.homeId === shown?.homeId
       ? ownUnitPrice.data?.item?.householdPriceSummary.usual?.unitPrice
       : undefined;
-  const usualPerUnit = (ownUnit ? ownUsual : usual?.unitPrice)?.money ?? null;
+  const usualPrice = ownUnit ? ownUsual : usual?.unitPrice;
+  const usualPerUnit = usualPrice ? moneyOf(usualPrice.money) : null;
   /**
    * How a price per one of `unit` compares with the usual, to the currency's
    * smallest coin; null where the server could not put the usual on that unit.
@@ -212,7 +214,7 @@ export function useStorePriceMemory(
     lastPaid,
     usual:
       summary && usual
-        ? perBasis(t, usualBasis, money(usual.medianPrice.money))
+        ? perBasis(t, usualBasis, money(moneyOf(usual.medianPrice.money)))
         : null,
     typical:
       comparison && typicalRow
@@ -220,7 +222,7 @@ export function useStorePriceMemory(
             price: perBasis(
               t,
               basisOf(units, typicalRow.medianPrice),
-              money(typicalRow.medianPrice.money),
+              money(moneyOf(typicalRow.medianPrice.money)),
             ),
             chainName: atStore ? null : chain?.name ?? null,
           }

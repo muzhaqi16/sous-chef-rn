@@ -21,7 +21,10 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { SearchUnitsDocument } from '#operations/item/unit.generated';
+import {
+  GetUnitBySymbolDocument,
+  SearchUnitsDocument,
+} from '#operations/item/unit.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { Sheet } from '#components/templates/Sheet';
@@ -472,13 +475,46 @@ describe('units typed, not picked', () => {
 
     expect(await sentAdd()).toMatchObject({
       input: {
-        quantity: { measured: { unit: { id: 'pack' } } },
+        stockAmount: { measured: { unit: { id: 'pack' } } },
         measurementProfile: {
           portionUnit: { id: 'can' },
           portionsPerTrackingUnit: 8,
         },
       },
     });
+  });
+
+  // The API refuses a unit by a word no unit has.
+  it('says a unit nobody can name is not one it knows, and sends nothing', async () => {
+    server.answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+    renderSheet({ prefilledItemName: 'Cilantro' });
+    fireEvent.press(tab(t('labels.details')));
+    fireEvent.changeText(
+      screen.getByTestId(pantryTestIDs.addDetailsUnitPicker),
+      'flagon',
+    );
+
+    await submit();
+    // The check runs once the API has been asked for the unit.
+    await server.answered(GetUnitBySymbolDocument);
+
+    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeOnTheScreen();
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+  });
+
+  it('drops that message once the unit is cleared', async () => {
+    server.answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+    renderSheet({ prefilledItemName: 'Cilantro' });
+    fireEvent.press(tab(t('labels.details')));
+    const field = screen.getByTestId(pantryTestIDs.addDetailsUnitPicker);
+    fireEvent.changeText(field, 'flagon');
+    await submit();
+    await server.answered(GetUnitBySymbolDocument);
+    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeOnTheScreen();
+
+    await userEvent.setup().clear(field);
+
+    expect(screen.queryByText(t('moveToPantry.unknownUnit'))).toBeNull();
   });
 });
 

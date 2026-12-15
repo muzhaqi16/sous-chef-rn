@@ -289,7 +289,7 @@ describe('adding it to the shopping list', () => {
 
     expect(sentLine(server).quantity).toEqual({
       value: 3,
-      unit: { name: 'piece' },
+      unit: { symbol: 'pc' },
     });
   });
 

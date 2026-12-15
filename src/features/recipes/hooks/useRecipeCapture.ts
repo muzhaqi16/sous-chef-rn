@@ -1,4 +1,3 @@
-import { noteTipFact } from '#hooks/settings/useFeatureHint';
 import { useState } from 'react';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
@@ -99,8 +98,6 @@ export function useRecipeCapture() {
       fragment: RecipeCaptureReadersFragmentDoc,
     });
     const accepted = !!appliedPayload(settled.data);
-    // An import taken on adds a recipe of the user's own.
-    if (accepted) noteTipFact('recipeAdded');
     return classifyCaptureCreate({
       accepted,
       capture: capture && captureSummaryOf(capture),
@@ -112,12 +109,11 @@ export function useRecipeCapture() {
 
   const start = async (request: CaptureRequest): Promise<CaptureStart> => {
     const id = generateEntityId();
-    const locale = getDeviceLocale();
     const { input: source, label, link } = describeRequest(request);
     const input: CreateRecipeCaptureInput = {
       id,
       ...source,
-      ...(locale ? { locale } : {}),
+      language: getDeviceLocale() ?? undefined,
     };
     addReading({
       id,

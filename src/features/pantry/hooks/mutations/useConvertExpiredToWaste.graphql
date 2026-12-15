@@ -16,7 +16,6 @@ fragment useConvertExpiredToWaste_pantryItem on PantryItem {
   }
   displayAmount {
     value
-    localizedSymbol
     fraction
     unit {
       id

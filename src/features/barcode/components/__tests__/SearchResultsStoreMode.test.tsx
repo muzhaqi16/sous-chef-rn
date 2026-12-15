@@ -61,7 +61,7 @@ const PROPS: SearchResultsProps = {
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 /** `amount` US dollars for one of the unit `unitId` names, as the API states a price. */
 const usdPer = (amount: number, unitId = JAR.id) => ({
-  money: usd(amount),
+  money: { amount: String(amount), currencyCode: 'USD' },
   per: { value: 1, unitId, unit: { id: unitId } },
 });
 
@@ -501,8 +501,8 @@ describe('the price sheet', () => {
       expect.objectContaining({
         purchaseTracking: expect.objectContaining({
           purchasedQuantity: { value: 2, unit: { id: JAR.id } },
-          purchasedPrice: {
-            money: { amount: 3.5, currencyCode: 'USD' },
+          unitPrice: {
+            money: { amount: '3.5', currencyCode: 'USD' },
             per: { value: 1, unit: { id: JAR.id } },
           },
         }),
@@ -530,8 +530,8 @@ describe('the price sheet', () => {
       expect.objectContaining({
         purchaseTracking: expect.objectContaining({
           purchasedQuantity: { value: 2, unit: { id: JAR.id } },
-          purchasedPrice: {
-            money: { amount: 3.5, currencyCode: 'USD' },
+          unitPrice: {
+            money: { amount: '3.5', currencyCode: 'USD' },
             per: { value: 1, unit: { id: JAR.id } },
           },
         }),

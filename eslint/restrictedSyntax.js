@@ -448,6 +448,12 @@ const PRODUCTION_SYNTAX = [
       'Number() reads a comma decimal as NaN; parse typed amounts with parseDecimalInput.',
   },
   {
+    id: 'quantityKeypad',
+    selector: "Literal[value='numbers-and-punctuation']",
+    message:
+      'Type a quantity in QuantityTextInput, which opens the device’s quantity keypad: React Native maps numbers-and-punctuation on iOS only, and Android opens the full keyboard for it.',
+  },
+  {
     id: 'rawPersist',
     selector:
       "CallExpression[callee.name='require'][arguments.0.value='zustand/middleware'], ImportExpression[source.value='zustand/middleware'], CallExpression[callee.property.name='setOptions'][callee.object.property.name='persist'] > ObjectExpression > Property[key.name='name']",

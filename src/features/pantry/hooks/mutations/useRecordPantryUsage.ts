@@ -97,7 +97,7 @@ export function useRecordPantryUsage() {
     }
     const input: CreatePantryItemUsageInput = {
       pantryItemId,
-      quantity: amount,
+      usageAmount: amount,
       ...usage,
       ...(batchId ? { targetBatchId: batchId } : {}),
       today: todayKey(),

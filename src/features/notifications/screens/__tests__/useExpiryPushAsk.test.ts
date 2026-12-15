@@ -15,6 +15,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useExpiryPushAsk } from '../useExpiryPushAsk';
 
 // Registration carries the device's push token, read from the OS.
@@ -158,9 +159,16 @@ describe('useExpiryPushAsk', () => {
   });
 
   it('turns push and expiry alerts on when the person agrees', async () => {
-    const server = new EdgeServer().answers(
-      UpdateNotificationPreferencesDocument,
-      {
+    // The ask, shown unasked, notes when it showed on the account first, and
+    // the account's writes reach the server in order.
+    const server = new EdgeServer()
+      .answers(UpdateUserPreferencesDocument, {
+        updateSettings: {
+          __typename: 'UpdateSettingsPayload',
+          userSettings: { __typename: 'UserSettings', id: 'settings-1' },
+        },
+      })
+      .answers(UpdateNotificationPreferencesDocument, {
         updateNotificationPreferences: {
           __typename: 'UpdateNotificationPreferencesPayload',
           notificationPreferences: {
@@ -170,8 +178,7 @@ describe('useExpiryPushAsk', () => {
             isExpirationNotificationsEnabled: true,
           },
         },
-      },
-    );
+      });
     await openPantry({ server });
 
     press(t('notifications.expiryAsk.turnOn'));

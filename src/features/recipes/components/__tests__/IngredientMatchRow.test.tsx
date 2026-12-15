@@ -81,7 +81,6 @@ const editableOf = (
             id: `unit-${suggestedUnit}`,
             name: suggestedUnit,
             symbol: suggestedUnit,
-            localizedSymbolForms: { one: suggestedUnit, other: suggestedUnit },
           }
         : null,
       matchedStackId: matched ?? null,

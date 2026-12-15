@@ -216,7 +216,7 @@ function serving(
     })
     .answers(RecipeSuggestionsDocument, {
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
-        coverage,
+        coveragePercent: coverage,
         expiringStacks: [],
         recipe: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
       })),

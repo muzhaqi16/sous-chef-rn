@@ -48,7 +48,7 @@ describe('useConversionPreview', () => {
 
     type(1.25);
 
-    expect(result.current.previewText).toBe('1 1/4 cup ≈ 177.441 g');
+    expect(result.current.previewText).toBe('1 1/4 cups ≈ 177.441 g');
   });
 
   it("writes each side in its own unit's notation", () => {

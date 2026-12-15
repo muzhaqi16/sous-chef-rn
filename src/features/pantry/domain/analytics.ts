@@ -40,10 +40,6 @@ export interface RankedFood {
 interface LabelledUnit {
   readonly id: string;
   readonly symbol: string;
-  readonly localizedSymbolForms: {
-    readonly one: string;
-    readonly other: string;
-  };
 }
 
 export interface UsageAnalytics {

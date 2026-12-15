@@ -57,10 +57,6 @@ export interface LineUnit {
   readonly id: string;
   readonly name: string;
   readonly symbol: string;
-  readonly localizedSymbolForms: {
-    readonly one: string;
-    readonly other: string;
-  };
   readonly type: UnitType;
 }
 

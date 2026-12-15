@@ -44,11 +44,10 @@ export type BrandRef =
   | { readonly id: string; readonly name?: never }
   | { readonly name: string; readonly id?: never };
 
-/** A unit picked by id, or typed as its name or symbol. */
+/** A unit by id, or by its canonical symbol. */
 export type UnitRef =
-  | { readonly id: string; readonly name?: never; readonly symbol?: never }
-  | { readonly name: string; readonly id?: never; readonly symbol?: never }
-  | { readonly symbol: string; readonly id?: never; readonly name?: never };
+  | { readonly id: string; readonly symbol?: never }
+  | { readonly symbol: string; readonly id?: never };
 
 /** A line as an add asks the server for it. */
 export interface LineRequest {

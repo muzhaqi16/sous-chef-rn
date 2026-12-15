@@ -40,6 +40,8 @@ const SCALARS = {
   TimeZone: 'string',
   CountryCode: 'string',
   CurrencyCode: 'string',
+  // Money's amount, "12.34": the API refuses a JSON number for it.
+  Decimal: 'string',
   // Mapped to global ambient types declared in src/types/graphqlScalars.d.ts.
   // Referenced by bare name — no import — because the `module#Type` import
   // syntax collides with the project's `#` path aliases. JSON uses the

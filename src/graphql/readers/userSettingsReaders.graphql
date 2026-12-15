@@ -5,10 +5,17 @@ fragment UserSettingsReaders on UserSettings {
   isBudgetAndPricesEnabled
   isPartnerSharingEnabled
   isPersonalizedAdsEnabled
+  isShoppingListItemImagesEnabled
   isStoreModeEnabled
   isTutorialsEnabled
-  language
+  lastUnpromptedTutorialAt
+  locale
+  pantryItemOrder {
+    direction
+    field
+  }
   preferredCurrency
   preferredUnitSystem
   timezone
+  tutorialProgressKeys
 }

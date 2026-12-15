@@ -18,6 +18,7 @@ export interface DetailsPageProps {
   quantityError?: string;
   unit: string;
   setUnit: (value: string) => void;
+  unitError?: string;
   handleUnitSelected: (
     id: string | null,
     name: string | null,
@@ -45,6 +46,7 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
   quantityError,
   unit,
   setUnit,
+  unitError,
   handleUnitSelected,
   holdsContents,
   sizeInput,
@@ -86,6 +88,7 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
             onChangeText={setUnit}
             onUnitSelected={handleUnitSelected}
             placeholder={t('labels.pcsDozen')}
+            error={unitError}
             testID={pantryTestIDs.addDetailsUnitPicker}
           />
         </FieldRow>

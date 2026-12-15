@@ -6,6 +6,7 @@ import {
 import { theReference } from '#/test-utils/builders/reference';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
+import { changeLanguage } from '#i18n';
 import type { UnitItem } from '#features/catalog/hooks/useUnitAutocomplete';
 import { useUnitAutocomplete } from '#features/catalog/hooks/useUnitAutocomplete';
 
@@ -14,22 +15,18 @@ const CUP = {
   name: 'Cup',
   symbol: 'cup',
   sortOrder: 1,
-  localizedSymbolForms: { one: 'cup', other: 'cups' },
 };
 const TABLESPOON = {
   id: 'u2',
   name: 'Tablespoon',
   symbol: 'tbsp',
   sortOrder: 2,
-  localizedSymbolForms: { one: 'cucchiaio', other: 'cucchiai' },
-  localizedNameForms: { one: 'cucchiaio', other: 'cucchiai' },
 };
 const OUNCE = {
   id: 'u4',
   name: 'Ounce',
   symbol: 'oz',
   sortOrder: 3,
-  localizedSymbolForms: { one: 'oz', other: 'oz' },
 };
 
 const CUBIC_CENTIMETRE = {
@@ -65,6 +62,10 @@ async function search(
   await server.answered(SearchUnitsDocument);
 }
 
+afterEach(async () => {
+  await act(() => changeLanguage('en'));
+});
+
 describe('useUnitAutocomplete', () => {
   it('lists the units the device holds, and still asks the server for a term', async () => {
     const server = api();
@@ -89,8 +90,9 @@ describe('useUnitAutocomplete', () => {
     ['no connection', false, null],
     ['the API down on working Wi-Fi', true, false],
   ] as const)(
-    'with %s, lists every unit, finds one by any of its names, and sends nothing',
-    (_cause, isOnline, apiReachable) => {
+    'with %s, lists every unit, finds one by any of its names in the app language, and sends nothing',
+    async (_cause, isOnline, apiReachable) => {
+      await act(() => changeLanguage('it'));
       useStore.setState({ isOnline, apiReachable });
       const server = api();
       const picker = renderPicker(server);

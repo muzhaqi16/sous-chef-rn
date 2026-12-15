@@ -12,18 +12,10 @@ fragment PantryItemBatchReaders on PantryItemBatch {
   openedAt
   packageSize {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
@@ -42,18 +34,10 @@ fragment PantryItemBatchReaders on PantryItemBatch {
   }
   remaining {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
@@ -65,11 +49,11 @@ fragment PantryItemBatchReaders on PantryItemBatch {
     id
     name
   }
-  totalCost {
+  totalPrice {
     amount
     currencyCode
   }
-  unitCost {
+  unitPrice {
     money {
       amount
       currencyCode

@@ -121,7 +121,7 @@ fragment notification_row on Notification {
       recipes {
         recipeId
         name
-        matchPercentage
+        coveragePercent
       }
     }
     ... on PantryWeeklyDigestNotificationData {

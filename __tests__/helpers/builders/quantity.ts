@@ -1,5 +1,3 @@
-import { UnitType } from '#graphql/generated/schemaTypes';
-
 export const PIECE_ID = 'unit-pc';
 
 /** `value` pieces as the API states a quantity, read the same in both systems. */
@@ -8,10 +6,6 @@ export const piecesOf = (value: number) => {
     __typename: 'QuantityReading',
     value,
     unitId: PIECE_ID,
-    symbol: 'pc',
-    localizedSymbol: 'pc',
-    isDisplayedAsFraction: false,
-    type: UnitType.Count,
   } as const;
   return {
     __typename: 'Quantity',

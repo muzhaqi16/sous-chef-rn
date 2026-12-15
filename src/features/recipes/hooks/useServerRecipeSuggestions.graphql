@@ -12,7 +12,7 @@ query RecipeSuggestions(
     homeId: $homeId
     shouldExcludeDietaryConflicts: $shouldExcludeDietaryConflicts
   ) {
-    coverage
+    coveragePercent
     # Pantry basics left out of both: what is held, and what is left to buy.
     missingIngredientCount
     # Named by their items: the pantry holds an item, not a recipe's line.

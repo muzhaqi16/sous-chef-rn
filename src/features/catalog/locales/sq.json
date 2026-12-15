@@ -392,7 +392,8 @@
     "contentUnitCount_other": "{{count}} {{unit}}"
   },
   "fractionInput": {
-    "formatsHint": "Formatet: 1/4, 1 1/4, 0.75 ose 2"
+    "formatsHint": "Formatet: 1/4, 1 1/4, 0.75 ose 2",
+    "formatsHintDecimal": "Formatet: 0.75 ose 2"
   },
   "tagInput": {
     "maxTagsReached_one": "U arrit kufiri prej {{count}} etikete",

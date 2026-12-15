@@ -194,7 +194,7 @@ describe('usePantryItemSuggestions', () => {
           lowStock: [
             {
               ...MILK,
-              currentAmount: { value: 2, unitId: 'unit-unheld' },
+              currentAmount: { value: 2, unitId: 'unheld' },
               ...litres,
             },
           ],

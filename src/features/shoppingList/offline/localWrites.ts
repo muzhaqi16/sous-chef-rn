@@ -176,7 +176,7 @@ function completeList(
     totalItems: 0,
     completedItems: 0,
     remainingItems: 0,
-    completionRate: 0,
+    completionPercent: 0,
     ownerships: [
       {
         ...records.ownerships,
@@ -618,7 +618,7 @@ const movePurchasedMutator: RowMutator<
             return [];
           }
           const quantity =
-            counted(line.purchaseInfo.purchasedAmount?.value ?? null) ??
+            counted(line.purchaseInfo.purchasedQuantity?.value ?? null) ??
             counted(line.quantity?.value ?? null) ??
             1;
           const row = localMoveRow({

@@ -164,8 +164,8 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
       return {
         kind: 'recipeRecommendations',
         recipeCount: data.recipeCount,
-        recipes: data.recipes.map(({ matchPercentage, name, recipeId }) => ({
-          matchPercentage,
+        recipes: data.recipes.map(({ coveragePercent, name, recipeId }) => ({
+          matchPercentage: coveragePercent,
           name,
           recipeId,
         })),

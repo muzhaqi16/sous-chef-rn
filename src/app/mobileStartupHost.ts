@@ -6,16 +6,9 @@ import { logger, Environment } from '#utils/environment';
 import { signedInUserId } from '#store/accessors';
 import { recordStoredCredentials } from '#store/biometricAccessors';
 import { enterAppStage } from '#store/navigationAccessors';
-import {
-  setPantrySortDirection,
-  setPantrySortOption,
-} from '#store/preferenceAccessors';
 import { liveSessionUserId, startSession } from '#store/sessionAccessors';
-import type {
-  PantrySortDirection,
-  PantrySortOption,
-} from '#store/slices/preferenceTypes';
-import { replayTipsFor } from '#store/tipAccessors';
+import { replayTips } from '#entities/account/tutorialProgressData';
+import { getApolloClient } from '#apollo/clientRegistry';
 import { suppressFeatureHintsForE2E } from '#hooks/settings/useFeatureHint';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { HapticService } from '#services/haptic/HapticService';
@@ -64,8 +57,6 @@ function injectDetoxLaunchArgs(flags: EndToEndFlags): void {
       detoxUser?: string | Record<string, unknown>;
       detoxDisableBackgroundServices?: string;
       detoxEnableTelemetry?: string;
-      detoxPantrySortOption?: string;
-      detoxPantrySortDirection?: string;
       /** A guide to run, with this account's tips fresh and tips left on. */
       detoxGuide?: string;
       /** An e2e run's test proxy in front of the API; a debug build only. */
@@ -96,22 +87,11 @@ function injectDetoxLaunchArgs(flags: EndToEndFlags): void {
         );
       }
     }
-    const guideUser = signedInUserId();
-    if (args.detoxServer && args.detoxGuide && guideUser) {
-      replayTipsFor(guideUser);
+    const client = getApolloClient();
+    if (args.detoxServer && args.detoxGuide && signedInUserId() && client) {
+      void replayTips(client);
       tutorialSession.startGuide(args.detoxGuide);
       logger.debug('[Detox] Guide started via launchArgs');
-    }
-    // Seeded rather than driven through the sort modal, which renders under
-    // `{!!stats && …}` and so only exists once the stats query resolves.
-    if (args.detoxPantrySortOption) {
-      setPantrySortOption(args.detoxPantrySortOption as PantrySortOption);
-      if (args.detoxPantrySortDirection) {
-        setPantrySortDirection(
-          args.detoxPantrySortDirection as PantrySortDirection,
-        );
-      }
-      logger.debug('[Detox] Pantry sort injected via launchArgs');
     }
     if (args.detoxDisableBackgroundServices) {
       flags.backgroundServicesDisabled = true;

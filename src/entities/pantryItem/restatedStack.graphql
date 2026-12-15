@@ -46,7 +46,7 @@ fragment restatedStack_usage on PantryItem {
         purpose
         adjustmentReason
         adjustmentKind
-        totalCost {
+        totalPrice {
           amount
           currencyCode
         }

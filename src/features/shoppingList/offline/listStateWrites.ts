@@ -3,6 +3,7 @@ import type { SettleStatus } from '#apollo/utils/settleMutation';
 import type { Money } from '#domain/money';
 import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import { ListStatus } from '#graphql/generated/schemaTypes';
+import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 import { useHeldListWrite } from './listWrites';
 import {
   cancelRecurringWrite,
@@ -44,10 +45,7 @@ export function useCompleteList(settle: WriteSettle) {
           version: list.version,
           completedAt,
           ...(totalCost !== undefined && {
-            totalCost: {
-              amount: totalCost.amount,
-              currencyCode: totalCost.currencyCode,
-            },
+            totalPrice: currencyAmountInputOf(totalCost),
           }),
         },
         fields: { status: ListStatus.Completed, completedAt },

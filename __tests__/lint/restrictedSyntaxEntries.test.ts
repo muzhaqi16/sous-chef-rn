@@ -412,6 +412,18 @@ const PRODUCTION_FIXTURES: Fixture[] = [
     ],
   },
   {
+    id: 'quantityKeypad',
+    invalid: [
+      'export const F = () => <TextInput keyboardType="numbers-and-punctuation" />;',
+      "export const F = () => <TextInput keyboardType={'numbers-and-punctuation'} />;",
+      "export const props = { keyboardType: 'numbers-and-punctuation' };",
+    ],
+    valid: [
+      'export const F = () => <QuantityTextInput value={amount} />;',
+      'export const F = () => <TextInput keyboardType="decimal-pad" />;',
+    ],
+  },
+  {
     id: 'rawPersist',
     invalid: [
       "const { persist } = require('zustand/middleware');",
@@ -1184,18 +1196,18 @@ const GRAPHQL_FIXTURES: Fixture[] = [
   {
     id: 'partialPurchaseInfo',
     invalid: [
-      'fragment A on ShoppingListItem { id purchaseInfo { isPurchased purchasedPrice } }',
-      'fragment C on ShoppingListItem { id purchaseInfo { isPurchased purchasedAmount purchasedPrice purchasedAt movedToPantryAt } }',
+      'fragment A on ShoppingListItem { id purchaseInfo { isPurchased unitPrice } }',
+      'fragment C on ShoppingListItem { id purchaseInfo { isPurchased purchasedQuantity unitPrice purchasedAt movedToPantryAt } }',
       'fragment D on ShoppingListItem { id purchaseInfo { movedToPantryAt } }',
       'fragment E on ShoppingListItem { id purchaseInfo { ...SomeOtherFragment } }',
-      'fragment G on ShoppingListItem { id purchaseInfo { ... on ShoppingListItemPurchaseInfo { isPurchased purchasedPrice } } }',
-      'fragment H on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedPrice } }',
+      'fragment G on ShoppingListItem { id purchaseInfo { ... on ShoppingListItemPurchaseInfo { isPurchased unitPrice } } }',
+      'fragment H on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt unitPrice } }',
     ],
     valid: [
       'fragment A on ShoppingListItem { id purchaseInfo { ...ShoppingListItemPurchaseInfoFragment } }',
       'fragment B on ShoppingListItem { id purchaseInfo { isPurchased } }',
       'fragment C on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt } }',
-      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedAmount purchasedPrice purchasedAt purchasedBy { id } } }',
+      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedQuantity unitPrice purchasedAt purchasedBy { id } } }',
     ],
   },
   {

@@ -97,7 +97,7 @@ const ledger = ({
 });
 
 const spent = (amount: number, currencyCode: string) => ({
-  amount,
+  amount: String(amount),
   currencyCode,
 });
 
@@ -401,7 +401,7 @@ describe('the ledger', () => {
           totalConsumed: inGrams(3.14159),
           totalWasted: inGrams(0.33333334),
           netQuantity: inGrams(-177.4412),
-          additionsByUnit: [{ total: inGrams(1500), count: 3 }],
+          additionsByUnit: [{ totalQuantity: inGrams(1500), count: 3 }],
         },
       }),
     });

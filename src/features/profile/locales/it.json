@@ -100,16 +100,17 @@
     "themeDark": "Scuro",
     "brandColor": "Colore del marchio",
     "density": "Densità",
-    "fontScale": "Scala dei caratteri",
+    "fontScale": "Dimensione del testo",
+    "fontScaleDesc": "Regola in questa app la dimensione del testo del telefono",
     "highContrast": "Contrasto elevato",
     "highContrastDesc": "Aumenta il contrasto di testo e bordi per l'accessibilità",
     "densityCompact": "Compatta",
     "densityComfortable": "Comoda",
     "densitySpacious": "Spaziosa",
-    "fontSmall": "Piccolo",
-    "fontDefault": "Predefinito",
-    "fontLarge": "Grande",
-    "fontExtraLarge": "Extra grande"
+    "fontSmall": "Più piccolo",
+    "fontDefault": "Uguale",
+    "fontLarge": "Più grande",
+    "fontExtraLarge": "Massimo"
   },
   "dietaryProfile": {
     "dietEmpty": "Nessuna dieta ancora selezionata",

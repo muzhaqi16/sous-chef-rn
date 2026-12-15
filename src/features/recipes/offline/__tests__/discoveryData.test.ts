@@ -41,7 +41,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
   const today = todayKey();
 
   const suggestion = (id: string) => ({
-    coverage: 50,
+    coveragePercent: 50,
     expiringStacks: [],
     usedIngredients: [],
     recipe: { id },

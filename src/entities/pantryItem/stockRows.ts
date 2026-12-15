@@ -6,12 +6,7 @@ import {
   unitsReadIn,
 } from '#entities/unit/unitData';
 import type { RowRead } from '#replica/rowWrites';
-import {
-  resolveQuantityNotation,
-  statedAmount,
-  unitLabel,
-} from '#utils/formatQuantity';
-import type { Measure } from '#domain/measure';
+import { statedFraction } from '#utils/formatQuantity';
 import type { PantryItemFields } from './pantryRows.generated';
 import {
   amountLeftOf,
@@ -38,14 +33,6 @@ function portionsAt(
   return left !== null && unitId ? figureIn(left, unitId) : null;
 }
 
-/** A unit as a reading states it, as the reference data holds it. */
-interface ReadingUnit {
-  symbol: string;
-  localizedSymbolForms: { one: string; other: string };
-  type: UnitType;
-  isDisplayedAsFraction: boolean;
-}
-
 /** The units a stack's row names, as a write reads them over the rows. */
 export const stackUnitsIn = (
   read: Pick<RowRead, 'select'>,
@@ -64,23 +51,11 @@ export const stackUnitsIn = (
   );
 
 /** `amountLeft` before the server states it, the same in both systems: only it converts. */
-export function readingOf(
-  unit: ReadingUnit | undefined,
-  quantity: number,
-  unitId: string,
-): AmountLeft {
-  const isDisplayedAsFraction = unit?.isDisplayedAsFraction ?? false;
+export function readingOf(quantity: number, unitId: string): AmountLeft {
   const reading: AmountLeft['metric'] = {
     __typename: 'QuantityReading',
     value: quantity,
     unitId,
-    symbol: unit?.symbol ?? '',
-    localizedSymbol: unitLabel(unit, {
-      quantity,
-      notation: resolveQuantityNotation(isDisplayedAsFraction),
-    }),
-    isDisplayedAsFraction,
-    type: unit?.type ?? UnitType.Count,
   };
   return {
     __typename: 'Quantity',
@@ -108,11 +83,7 @@ function shownAmount(
     __typename: 'DisplayAmount',
     value: amount.quantity,
     // As the server states it, by the same rule, until it answers.
-    ...statedAmount(
-      amount.quantity,
-      amount.unit,
-      shownIn?.isDisplayedAsFraction,
-    ),
+    fraction: statedFraction(amount.quantity, shownIn?.isDisplayedAsFraction),
     unit: unitRef(amount.unit.id),
   };
 }
@@ -126,12 +97,9 @@ const heldInside = (
 export function remainingAt(
   row: StackRow,
   left: number | null,
-  units: UnitIndex,
 ): StackRow['remaining'] {
   const unitId = row.packageSize?.unit.id ?? row.remaining?.unitId;
-  return left !== null && unitId
-    ? readingOf(units.get(unitId), left, unitId)
-    : null;
+  return left !== null && unitId ? readingOf(left, unitId) : null;
 }
 
 /**
@@ -173,7 +141,7 @@ export function heldStockFields(
     ...(fullPackages != null && {
       stockBreakdown: { __typename: 'StockBreakdown', fullPackages },
     }),
-    amountLeft: readingOf(units.get(left.unit), left.quantity, left.unit),
+    amountLeft: readingOf(left.quantity, left.unit),
   };
 }
 
@@ -216,7 +184,6 @@ function movedContents(
               row.remaining?.value ?? null,
               contents?.size?.netWeight ?? row.packageSize?.value,
             ),
-            units,
           ),
   };
 }
@@ -260,7 +227,7 @@ export function heldStockAt(
   const inside = {
     ...movedContents(row, held - row.heldQuantity.value, units),
     ...(stated.remainingNetWeight !== undefined && {
-      remaining: remainingAt(row, stated.remainingNetWeight, units),
+      remaining: remainingAt(row, stated.remainingNetWeight),
     }),
   };
   return {
@@ -294,7 +261,7 @@ export function drawInsideFields(
   const left = Math.max(0, held - amount);
   const inside = portionUnit
     ? { remainingPortions: figureIn(left, portionUnit.id) }
-    : { remaining: remainingAt(row, left, units) };
+    : { remaining: remainingAt(row, left) };
   const moved = { ...inside, updatedAt: now, lastUsedAt: now };
   // One batch (or stock held on the row) moves every figure exactly; with more,
   // only the total is known until the server says which package it drew.
@@ -312,29 +279,6 @@ export function drawInsideFields(
   }
   return {
     ...moved,
-    amountLeft: readingOf(units.get(unitId), left, unitId),
+    amountLeft: readingOf(left, unitId),
   };
 }
-
-type QuantityRow = PantryItemFields['amountLeft'];
-
-const toReading = ({
-  isDisplayedAsFraction,
-  ...reading
-}: QuantityRow['metric']) => ({
-  ...reading,
-  isDisplayedAsFraction,
-});
-
-/** An amount a row holds in both unit systems, as the app reads it. */
-export const toMeasure = ({
-  value,
-  unitId,
-  metric,
-  imperial,
-}: QuantityRow): Measure => ({
-  value,
-  unitId,
-  metric: toReading(metric),
-  imperial: toReading(imperial),
-});

@@ -16,6 +16,7 @@
  */
 
 import { useStore, PERSISTED_KEYS } from '#store';
+import { DISPLAY_DEFAULTS } from '#store/displayStore';
 import { storage } from '#store/deviceStorage';
 import { requirePlatform } from '#platform/install';
 
@@ -38,6 +39,12 @@ describe('store persist options', () => {
   describe('partialize', () => {
     it('emits exactly the PERSISTED_KEYS allowlist', () => {
       expect(partializedKeys().sort()).toEqual([...PERSISTED_KEYS].sort());
+    });
+
+    it('keeps how the device shows the app out of the encrypted blob', () => {
+      const display = partializedKeys().filter(key => key in DISPLAY_DEFAULTS);
+
+      expect(display).toEqual([]);
     });
 
     it('persists the currency mirror alongside the user it belongs to', () => {

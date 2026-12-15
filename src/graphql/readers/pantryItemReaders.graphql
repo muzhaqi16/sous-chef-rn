@@ -5,18 +5,10 @@ fragment PantryItemReaders on PantryItem {
   activeBatchCount
   amountLeft {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
@@ -48,7 +40,6 @@ fragment PantryItemReaders on PantryItem {
   createdAt
   displayAmount {
     fraction
-    localizedSymbol
     unit {
       id
     }
@@ -118,18 +109,10 @@ fragment PantryItemReaders on PantryItem {
     }
     perUnit {
       imperial {
-        isDisplayedAsFraction
-        localizedSymbol
-        symbol
-        type
         unitId
         value
       }
       metric {
-        isDisplayedAsFraction
-        localizedSymbol
-        symbol
-        type
         unitId
         value
       }
@@ -139,20 +122,12 @@ fragment PantryItemReaders on PantryItem {
       unitId
       value
     }
-    total {
+    totalQuantity {
       imperial {
-        isDisplayedAsFraction
-        localizedSymbol
-        symbol
-        type
         unitId
         value
       }
       metric {
-        isDisplayedAsFraction
-        localizedSymbol
-        symbol
-        type
         unitId
         value
       }
@@ -162,18 +137,10 @@ fragment PantryItemReaders on PantryItem {
   }
   packageSize {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
@@ -216,18 +183,10 @@ fragment PantryItemReaders on PantryItem {
   }
   remaining {
     imperial {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }
     metric {
-      isDisplayedAsFraction
-      localizedSymbol
-      symbol
-      type
       unitId
       value
     }

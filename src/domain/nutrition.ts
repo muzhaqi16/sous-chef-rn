@@ -73,10 +73,10 @@ export interface ShownNutritionValues {
 export interface StatedRecipeNutrients {
   calories: number | null;
   proteinGrams: number | null;
-  totalCarbsGrams: number | null;
-  totalFatGrams: number | null;
+  carbsGrams: number | null;
+  fatGrams: number | null;
   dietaryFiberGrams: number | null;
-  totalSugarsGrams: number | null;
+  sugarsGrams: number | null;
   sodiumMg: number | null;
 }
 
@@ -97,10 +97,10 @@ export const recipeNutrientsOf = (
 ): RecipeNutritionFacts => ({
   calories: stated.calories,
   protein: stated.proteinGrams,
-  totalCarbs: stated.totalCarbsGrams,
-  totalFat: stated.totalFatGrams,
+  totalCarbs: stated.carbsGrams,
+  totalFat: stated.fatGrams,
   dietaryFiber: stated.dietaryFiberGrams,
-  totalSugars: stated.totalSugarsGrams,
+  totalSugars: stated.sugarsGrams,
   sodium: stated.sodiumMg,
 });
 

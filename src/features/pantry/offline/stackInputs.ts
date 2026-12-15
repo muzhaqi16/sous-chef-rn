@@ -7,6 +7,10 @@ import {
   measurementProfileInputOf,
   stockAmountInputOf,
 } from '#entities/pantryItem/stockAmountInput';
+import {
+  currencyAmountInputOf,
+  unitPriceInputOf,
+} from '#entities/currency/moneyInput';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import type {
@@ -16,8 +20,8 @@ import type {
 } from '#domain/stockAmount';
 import type {
   QuantityInput,
+  RestockPantryItemInput,
   StockAmountInput,
-  UnitPriceInput,
   UnitRefInput,
   UsageAmountInput,
 } from '#graphql/generated/schemaTypes';
@@ -46,31 +50,27 @@ export function heldTrackingUnitOf(pantryItemId: string): UnitRefInput | null {
 }
 
 /**
- * A restock's cost for one of the unit its amount names: a package for
- * packages, which name none when they are in the stack's own unit.
+ * What a restock paid, as sent: its price for one of the unit its amount names
+ * (a package for packages, which name none in the stack's own unit), and its
+ * total, which the server records exactly.
  */
-export const restockUnitCostOf = (
+export const restockPriceOf = (
   pantryItemId: string,
-  cost: Money,
+  { costPerUnit, totalCost }: { costPerUnit?: Money; totalCost?: Money },
   amount: StockAmountInput,
-): UnitPriceInput =>
-  unitPriceInputOf(
-    cost,
-    unitNamedBy(amount) ?? heldTrackingUnitOf(pantryItemId) ?? PIECE_REF,
-  );
+): Pick<RestockPantryItemInput, 'unitPrice' | 'totalPrice'> => ({
+  ...(costPerUnit && {
+    unitPrice: unitPriceInputOf(
+      costPerUnit,
+      unitNamedBy(amount) ?? heldTrackingUnitOf(pantryItemId) ?? PIECE_REF,
+    ),
+  }),
+  ...(totalCost && { totalPrice: currencyAmountInputOf(totalCost) }),
+});
 
 /** The unit an amount names: its measured unit, else its packages'. */
 export const unitNamedBy = (amount: StockAmountInput) =>
   amount.measured?.unit ?? amount.packages?.unit;
-
-/** `cost` for one of `unit`, as a write states a price. */
-export const unitPriceInputOf = (
-  cost: Money,
-  unit: UnitRefInput,
-): UnitPriceInput => ({
-  money: { amount: cost.amount, currencyCode: cost.currencyCode },
-  per: { value: 1, unit },
-});
 
 /** A restock's portion definition under the API's names. */
 export const restockProfileInputOf = (profile: MeasurementProfile) =>

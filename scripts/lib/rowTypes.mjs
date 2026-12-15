@@ -30,6 +30,7 @@ const SCALARS = {
   TimeZone: 'string',
   CountryCode: 'string',
   CurrencyCode: 'string',
+  Decimal: 'string',
   JSON: 'JsonValue',
   BigInt: 'string',
   IPv4: 'IPv4',

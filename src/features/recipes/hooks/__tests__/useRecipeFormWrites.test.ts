@@ -50,7 +50,6 @@ const line = (
   name,
   quantity: null,
   unitId: null,
-  unitName: null,
   itemId: null,
   originalText: null,
   preparation: null,

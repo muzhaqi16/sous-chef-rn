@@ -97,7 +97,7 @@ fragment listFeed_list on ShoppingList {
   canMoveToPantry
   completedItems
   completedAt
-  completionRate
+  completionPercent
   currencyCode
   description
   home {
@@ -139,7 +139,7 @@ fragment listFeed_list on ShoppingList {
     name
   }
   templateName
-  totalCost {
+  totalPrice {
     amount
     currencyCode
   }
@@ -170,18 +170,10 @@ fragment listFeed_line on ShoppingListItem {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     unit {
       id
@@ -221,7 +213,7 @@ fragment listFeed_line on ShoppingListItem {
   }
   notes
   priceEstimate {
-    estimated {
+    unitPrice {
       money {
         amount
         currencyCode
@@ -327,9 +319,9 @@ fragment listFeed_lineItem on Item {
         unitText
       }
       sodiumMg
-      totalCarbsGrams
-      totalFatGrams
-      totalSugarsGrams
+      carbsGrams
+      fatGrams
+      sugarsGrams
       transFatGrams
       vitaminDMcg
     }

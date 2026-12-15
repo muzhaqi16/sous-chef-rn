@@ -95,7 +95,7 @@ const measured = (value: number, symbol = 'lbs') => ({
 const used = (over: Record<string, unknown> = {}) => ({
   input: {
     pantryItemId: 'flour',
-    quantity: measured(1),
+    usageAmount: measured(1),
     purpose: 'GENERAL',
     today: todayKey(),
     ...over,
@@ -137,7 +137,7 @@ it('uses all it holds, with the notes its optional details take', async () => {
   await server.receives(CreatePantryItemUsageDocument);
 
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
-    used({ quantity: measured(5), notes: 'For dinner' }),
+    used({ usageAmount: measured(5), notes: 'For dinner' }),
   ]);
 });
 
@@ -164,7 +164,7 @@ it.each<[string, string, number, number]>([
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
       used({
         pantryItemId: 'stack',
-        quantity: measured(increment, symbol),
+        usageAmount: measured(increment, symbol),
       }),
     ]);
   },
@@ -312,7 +312,7 @@ describe('an amount it cannot use', () => {
 
       expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
         used({
-          quantity: { isWholeStack: true },
+          usageAmount: { isWholeStack: true },
           targetBatchId: 'b1',
         }),
       ]);

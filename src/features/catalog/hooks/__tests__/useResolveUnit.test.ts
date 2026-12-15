@@ -6,6 +6,7 @@ import {
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { theReference } from '#/test-utils/builders/reference';
 import { useStore } from '#store';
+import { changeLanguage } from '#i18n';
 import { useHeldUnitResolver, useResolveUnit } from '../useResolveUnit';
 
 type HeldUnit = Record<string, unknown> & { id: string };
@@ -23,13 +24,10 @@ const HELD: HeldUnit[] = [
   { id: 'unit-cup', name: 'cup', symbol: 'cup', type: 'VOLUME' },
 ];
 
-// Held as the API names it to an Italian reader.
-const TABLESPOON_IT: HeldUnit = {
+const TABLESPOON: HeldUnit = {
   id: 'unit-tbsp',
   name: 'tablespoon',
   symbol: 'tbsp',
-  localizedSymbolForms: { one: 'cucchiaio', other: 'cucchiai' },
-  localizedNameForms: { one: 'cucchiaio', other: 'cucchiai' },
   type: 'VOLUME',
 };
 
@@ -83,6 +81,10 @@ function resolverOn(
       answered(() => result.current.unitToAdopt(text, picked)),
   };
 }
+
+afterEach(async () => {
+  await act(() => changeLanguage('en'));
+});
 
 describe('useResolveUnit', () => {
   it('keeps a picked unit, and asks the API for one its labels do not name, its text trimmed', async () => {
@@ -160,9 +162,10 @@ describe('useResolveUnit', () => {
     ['its Italian plural', 'Cucchiai'],
     ['its canonical symbol', 'tbsp'],
     ['its canonical name', 'tablespoon'],
-  ])('resolves a unit held in the app language by %s', async (_how, text) => {
+  ])('resolves a held unit in the app language by %s', async (_how, text) => {
+    await act(() => changeLanguage('it'));
     const resolve = resolverOn(api(), {
-      held: [...HELD, TABLESPOON_IT],
+      held: [...HELD, TABLESPOON],
       isOnline: false,
     });
 
@@ -175,17 +178,9 @@ describe('useResolveUnit', () => {
     });
   });
 
-  it('resolves the canonical symbol when the units are named in Albanian', async () => {
-    const resolve = resolverOn(api(), {
-      held: [
-        {
-          ...TABLESPOON_IT,
-          localizedSymbolForms: { one: 'lugë gjelle', other: 'lugë gjelle' },
-          localizedNameForms: { one: 'lugë gjelle', other: 'lugë gjelle' },
-        },
-      ],
-      isOnline: false,
-    });
+  it('resolves the canonical symbol when the app reads in Albanian', async () => {
+    await act(() => changeLanguage('sq'));
+    const resolve = resolverOn(api(), { held: [TABLESPOON], isOnline: false });
 
     expect(await resolve.id(null, 'tbsp')).toBe('unit-tbsp');
     expect(await resolve.id(null, 'lugë gjelle')).toBe('unit-tbsp');

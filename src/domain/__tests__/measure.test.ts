@@ -38,9 +38,9 @@ describe('reading an amount in the user’s unit system', () => {
       metric: { value: 2, ...can },
       imperial: { value: 2, ...can },
     };
-    expect(formatReading(readingOf(twoCans, UnitSystem.Metric))).toBe('2 can');
+    expect(formatReading(readingOf(twoCans, UnitSystem.Metric))).toBe('2 cans');
     expect(formatReading(readingOf(twoCans, UnitSystem.Imperial))).toBe(
-      '2 can',
+      '2 cans',
     );
   });
 
@@ -50,7 +50,7 @@ describe('reading an amount in the user’s unit system', () => {
       imperial: { value: 1.5, ...cup },
     };
     expect(formatReading(readingOf(flour, UnitSystem.Imperial))).toBe(
-      '1 1/2 cup',
+      '1 1/2 cups',
     );
   });
 });
@@ -120,6 +120,6 @@ describe('a reading kept only while it describes the stored figure', () => {
   });
 
   it('writes half a can as every count reads', () => {
-    expect(formatReading({ value: 1.5, ...can })).toBe('1 1/2 can');
+    expect(formatReading({ value: 1.5, ...can })).toBe('1 1/2 cans');
   });
 });

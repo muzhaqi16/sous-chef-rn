@@ -68,7 +68,7 @@ describe('BatchListItem', () => {
       seed: [held({ quantity: 1.25 }, { unit: { symbol: 'cup' } })],
     });
 
-    expect(screen.getByText('1 1/4 cup')).toBeTruthy();
+    expect(screen.getByText('1 1/4 cups')).toBeTruthy();
   });
 
   describe('what a batch cost', () => {

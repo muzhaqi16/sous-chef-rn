@@ -47,7 +47,6 @@ import {
 } from './localWrites';
 import { useRecipeRows } from './recipeData';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
-import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import { heldEntry } from '#utils/heldEntry';
 
 type ProposedLine = NonNullable<
@@ -136,22 +135,13 @@ export function useEditableRecipe(recipeId: string | undefined) {
   };
 }
 
-/**
- * A line's amount in its unit: by id where a held unit names it, else by the
- * name typed. Undefined with no unit, as the API takes no amount without one.
- */
+/** A line's amount in its unit. Undefined with no unit, as the API takes no amount without one. */
 function quantityInputOf({
   quantity,
   unitId,
-  unitName,
 }: RecipeLineContent): QuantityInput | null | undefined {
   if (quantity === null) return null;
-  const unit = unitId
-    ? unitRefInputOf({ id: unitId })
-    : unitName
-    ? { name: unitName }
-    : null;
-  return unit ? { value: quantity, unit } : undefined;
+  return unitId ? { value: quantity, unit: { id: unitId } } : undefined;
 }
 
 const lineInputOf = (

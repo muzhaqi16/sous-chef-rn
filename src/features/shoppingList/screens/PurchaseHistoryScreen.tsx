@@ -130,7 +130,7 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
             </Text>
             <Text role="label">
               {formatQuantityWithUnit(purchase.quantity, {
-                symbol: purchase.unitText,
+                symbol: purchase.unitLabel,
               })}
             </Text>
           </View>
@@ -152,7 +152,7 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
               <View style={styles.purchasePriceCell}>
                 <Text role="label">{priceText}</Text>
                 {!!perUnitText && (
-                  <PerUnitHint price={perUnitText} unit={purchase.unitText} />
+                  <PerUnitHint price={perUnitText} unit={purchase.unitLabel} />
                 )}
               </View>
             </View>

@@ -21,7 +21,6 @@ const LITRES: Item = {
     symbol: 'L',
     type: 'VOLUME',
     isDisplayedAsFraction: false,
-    localizedSymbolForms: { one: 'L', other: 'L' },
     commonFractions: null,
   },
   storageLocationName: null,

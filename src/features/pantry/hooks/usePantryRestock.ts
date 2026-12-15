@@ -5,7 +5,7 @@ import {
 import {
   restockAmountInputOf,
   restockProfileInputOf,
-  restockUnitCostOf,
+  restockPriceOf,
   unnamedUnit,
 } from '#features/pantry/offline/stackInputs';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
@@ -157,7 +157,13 @@ export function usePantryRestock(pantryId: string | undefined) {
       return { status: 'rejected', sizeRefusal: null };
     }
     const batch: Partial<RestockDetails> = details;
-    const { measurementProfile, costPerUnit, packagePortions, ...rest } = batch;
+    const {
+      measurementProfile,
+      costPerUnit,
+      totalCost,
+      packagePortions,
+      ...rest
+    } = batch;
     const inputs: AddStockInputs = {
       delta: added,
       now: new Date().toISOString(),
@@ -173,11 +179,9 @@ export function usePantryRestock(pantryId: string | undefined) {
     const settled = await restockPantryItem.send(
       restockVariables({
         id: pantryItemId,
-        quantity,
+        stockAmount: quantity,
         ...rest,
-        ...(costPerUnit && {
-          unitCost: restockUnitCostOf(pantryItemId, costPerUnit, quantity),
-        }),
+        ...restockPriceOf(pantryItemId, { costPerUnit, totalCost }, quantity),
         ...(packagePortions !== undefined && {
           portionsPerPackage: packagePortions,
         }),
@@ -189,7 +193,7 @@ export function usePantryRestock(pantryId: string | undefined) {
       { settle: { fallback: refusal, on, present } },
     );
     if (settled.status === 'failed') {
-      // `quantity.packages.size` is the input's one field named `size`.
+      // `stockAmount.packages.size` is the input's one field named `size`.
       const { failure } = settled;
       return {
         status: 'rejected',

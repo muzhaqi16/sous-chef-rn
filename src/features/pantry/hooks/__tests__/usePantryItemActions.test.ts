@@ -353,7 +353,7 @@ describe('using some', () => {
       {
         input: expect.objectContaining({
           pantryItemId: 'item-1',
-          quantity: { measured: { value: 2, unit: { id: EACH } } },
+          usageAmount: { measured: { value: 2, unit: { id: EACH } } },
         }),
       },
     ]);
@@ -367,7 +367,7 @@ describe('using some', () => {
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
       {
         input: expect.objectContaining({
-          quantity: { measured: { value: 2, unit: { id: 'unit-doz' } } },
+          usageAmount: { measured: { value: 2, unit: { id: 'unit-doz' } } },
         }),
       },
     ]);
@@ -719,7 +719,7 @@ describe('restocking', () => {
       {
         input: expect.objectContaining({
           id: 'item-1',
-          quantity: { measured: { value: 2, unit: { id: 'unit-kg' } } },
+          stockAmount: { measured: { value: 2, unit: { id: 'unit-kg' } } },
         }),
       },
     ]);
@@ -730,7 +730,7 @@ describe('restocking', () => {
     expect(await restockIn(3, '', fiveOf('item-1'))).toEqual([
       {
         input: expect.objectContaining({
-          quantity: { measured: { value: 3, unit: { id: EACH } } },
+          stockAmount: { measured: { value: 3, unit: { id: EACH } } },
         }),
       },
     ]);
@@ -898,7 +898,7 @@ describe('a refused write', () => {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
           message: 'Quantity must be greater than 0',
-          issues: [{ path: 'quantity.measured.value' }],
+          issues: [{ path: 'usageAmount.measured.value' }],
         },
       }),
     );
@@ -907,7 +907,7 @@ describe('a refused write', () => {
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
-      t('errors.field.quantityMeasuredValue'),
+      t('errors.field.usageAmountMeasuredValue'),
     );
   });
 

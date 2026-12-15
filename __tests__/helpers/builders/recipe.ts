@@ -44,6 +44,7 @@ import {
 import { holdScopes, landListRows, reachScopes } from '../listRowSeed';
 import { namedUnit } from './reference';
 import type { Seed } from './seed';
+import { statedMoney } from '../fixtures/money';
 
 export interface RecipeLineSeed {
   id: string;
@@ -347,7 +348,7 @@ export const aRecipeAnswer = (
         isOptional: line.isOptional ?? false,
         imageUrl: line.photo ?? null,
         item: itemOf(line.item),
-        estimatedPrice: prices[line.id] ?? null,
+        estimatedTotal: statedMoney(prices[line.id]),
       }),
     ),
   });

@@ -7,10 +7,8 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { StyleSheet } from 'react-native-unistyles';
-import {
-  ThemedTextInput,
-  type ThemedTextInputRef,
-} from '#components/atoms/themedComponents';
+import type { ThemedTextInputRef } from '#components/atoms/themedComponents';
+import { QuantityTextInput } from '#components/atoms/QuantityTextInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { Chip } from '#components/molecules/Chip';
 import {
@@ -253,15 +251,12 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
                 testID={shoppingListTestIDs.quantityEditValue}
                 style={variantStyles.quantityDisplay}
               >
-                <ThemedTextInput
+                <QuantityTextInput
                   ref={inputRef}
                   style={variantStyles.quantityInput}
                   value={quantityInput}
                   onChangeText={handleInputChange}
                   onBlur={handleInputBlur}
-                  // A digits-only pad has no `/` or space, so `1 1/3` could
-                  // not be typed. Same keyboard as `FractionInput`.
-                  keyboardType="numbers-and-punctuation"
                   selectTextOnFocus
                   maxLength={10}
                   testID={shoppingListTestIDs.quantityEditInput}

@@ -2,6 +2,7 @@
 import type { Diet, Intolerance } from '#domain/diet';
 import type { ReadingSystem } from '#domain/measure';
 import { mirroredFrom } from '#domain/serverSettings';
+import type { PantryItemOrder } from '#entities/account/domain/account';
 import type {
   ExpirationFrequency,
   HealthGoal,
@@ -16,6 +17,7 @@ import {
   writeUserSettings,
   type DietaryProfileRowSeed,
   type NotificationPreferencesRowSeed,
+  type PantryItemOrderRow,
   type ProfileRowSeed,
 } from '../fixtures/userSettingsFixtures';
 import type { Seed } from './seed';
@@ -41,7 +43,13 @@ export interface SettingsSeed {
   /** Overrides `readsIn` for the person's choice, SYSTEM included. */
   preferredUnitSystem?: UnitSystem;
   preferredCurrency?: string;
-  language?: string;
+  locale?: string;
+  isShoppingListItemImagesEnabled?: boolean;
+  pantryItemOrder?: PantryItemOrder;
+  /** The tours and tips seen, the Getting started card, the facts kept. */
+  tutorialProgressKeys?: string[];
+  /** When a tip last showed unasked, as the API states it. */
+  lastUnpromptedTutorialAt?: string | null;
 }
 
 /** The person's goals and limits; each one unstated is unset. */
@@ -132,10 +140,14 @@ export interface AccountSeed {
   brandLists?: readonly BrandListSeed[];
   /** The home the person's account opens on; none unless stated. */
   defaultHomeId?: string | null;
+  /** The account's answer about the server reading receipt photos; unanswered unless stated. */
+  receiptPhotoConsent?: { id: string; isGranted: boolean } | null;
   /** Whether the person may open the developer tools, on the row and the session's user. */
   canAccessDevTools?: boolean;
   /** Whether the person's email is verified, on the row and the session's user; verified unless said. */
   isEmailVerified?: boolean;
+  /** When the person signed up, on the session's user; unknown unless said. */
+  createdAt?: string;
   /** False lands the row but leaves the account's feed unread. */
   held?: boolean;
   /**
@@ -152,6 +164,11 @@ let before:
       mirrored: ReturnType<typeof mirroredFrom>;
     })
   | null = null;
+
+const pantryItemOrderRow = (order: PantryItemOrder): PantryItemOrderRow => ({
+  __typename: 'PantryItemOrderPreference',
+  ...order,
+});
 
 const profileRow = (profile: ProfileSeed): ProfileRowSeed => ({
   __typename: 'UserProfile',
@@ -269,8 +286,10 @@ export const anAccount = ({
   restrictions = [],
   brandLists = [],
   defaultHomeId = null,
+  receiptPhotoConsent = null,
   canAccessDevTools,
   isEmailVerified,
+  createdAt,
   held = true,
   mirrored = true,
 }: AccountSeed = {}): Seed => ({
@@ -297,11 +316,15 @@ export const anAccount = ({
         },
       });
     }
+    const { pantryItemOrder, ...stated } = more ?? {};
     const settings = more && {
       preferredUnitSystem: readsIn,
       deviceUnitSystem: readsIn,
       isBudgetAndPricesEnabled: pricesOn,
-      ...more,
+      ...stated,
+      ...(pantryItemOrder && {
+        pantryItemOrder: pantryItemOrderRow(pantryItemOrder),
+      }),
     };
     writeUserSettings(settings, {
       dietaryProfile: dietaryProfile && dietaryProfileRow(dietaryProfile),
@@ -317,8 +340,18 @@ export const anAccount = ({
       canAccessDevTools,
       isEmailVerified,
       defaultHomeId,
+      receiptPhotoReadingConsent: receiptPhotoConsent && {
+        __typename: 'ConsentRecord',
+        ...receiptPhotoConsent,
+      },
       held,
     });
+    // After the row: with no session yet, landing it signs its owner in.
+    if (createdAt !== undefined) {
+      useStore.setState(state => ({
+        user: state.user && { ...state.user, createdAt },
+      }));
+    }
     if (restrictions.length > 0) landListSeed(restrictions.map(restrictionRow));
     if (brandLists.length > 0) landListSeed(brandLists.map(brandListRow));
     if (mirrored) useStore.getState().mirrorSettings(mirroredFrom(settings));

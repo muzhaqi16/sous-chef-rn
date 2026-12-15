@@ -1,8 +1,12 @@
 import { useMirroredSettings } from '#store/useAppStore';
 import { useAccount, useUpdateSettings } from '#entities/account/accountData';
+import { useReplayTips } from '#entities/account/tutorialProgressData';
 import type { AccountSettings } from '#entities/account/domain/account';
 import { useTranslation } from '#i18n';
-import { MIRRORED_SETTINGS } from '#domain/serverSettings';
+import {
+  MIRRORED_SETTINGS,
+  UNMIRRORED_SETTING_DEFAULTS,
+} from '#domain/serverSettings';
 
 /**
  * The screen's settings; the currency and the zone have their own owners, and
@@ -10,12 +14,16 @@ import { MIRRORED_SETTINGS } from '#domain/serverSettings';
  */
 export type AppSettings = Omit<
   AccountSettings,
-  'id' | 'preferredCurrency' | 'timezone' | 'deviceUnitSystem'
+  | 'id'
+  | 'preferredCurrency'
+  | 'timezone'
+  | 'deviceUnitSystem'
+  | 'pantryItemOrder'
 >;
 
 /** What a user with no settings row reads: the server's defaults. */
 const DEFAULT_SETTINGS: AppSettings = {
-  preferredUnitSystem: 'SYSTEM',
+  ...UNMIRRORED_SETTING_DEFAULTS,
   ...MIRRORED_SETTINGS,
 };
 
@@ -41,8 +49,8 @@ export const useAppSettings = () => {
 
   const resetToDefaults = async () => {
     const defaultSettings: Partial<AppSettings> = {
-      isTutorialsEnabled: true,
-      preferredUnitSystem: 'SYSTEM',
+      isTutorialsEnabled: MIRRORED_SETTINGS.isTutorialsEnabled,
+      ...UNMIRRORED_SETTING_DEFAULTS,
     };
 
     return updateSettings(defaultSettings, t('errors.resetSettingsFailed'));
@@ -56,6 +64,8 @@ export const useAppSettings = () => {
     hasLoadedSettings: !!settings,
     updateAppSetting,
     resetToDefaults,
+    /** Every tour and tip shows again, on every device signed in. */
+    replayTips: useReplayTips(),
     refetch,
   };
 };

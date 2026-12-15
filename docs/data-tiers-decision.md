@@ -44,6 +44,7 @@ A write is online only for one of these reasons, and names it in its declaration
 - **Shared catalog:** creating or editing what every account reads (catalog items, their images, located stores).
 - **Server work:** what the server computes from data the device does not hold (reading a receipt, capturing a recipe, opening a catalog recipe).
 - **Report:** a report about a person or an item, judged on the server.
+- **Consent:** answering a consent request (receipt photos). The server orders a person's answers across their devices and refuses a yes over an answer the device did not show, so the person is asked again at once; queued, that refusal would never clear.
 
 So a pantry edit is held, sending an invite is an online write (membership), signing in is an online write (identity) and recipe search is an online read. A session survives being offline: a refresh that fails on the network never signs the person out, and signing out offline ends the session on the device at once and tells the server when it next answers (`docs/session-and-transport.md`). Using the app with no account (a guest mode) is not built; it is planned as its own change.
 

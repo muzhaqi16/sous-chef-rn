@@ -76,7 +76,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - Resync is `RefetchEventManager` (`src/apollo/refetchEvents.ts`), each trigger waiting for the queue to drain; never add a refetch listener; a lazy query re-issued to refresh sets `nextFetchPolicy: 'network-only'`. `fact` (probe `lazyReexecuteFetchPolicy.library.test.tsx`)
 - A subscription is `useRecoveringSubscription`, which pairs `useSubscription` with its transport recovery; a WebSocket close is judged by its code (`src/apollo/links/wsCloseCodes.ts`), never its reason. `choice`
 
-## API contracts (`@muzhaqi16/api-schema` 5.0.0-844b4e1; its SDL doc comments are the source)
+## API contracts (`@muzhaqi16/api-schema` 5.0.0-b7d020b; its SDL doc comments are the source)
 
 - Kept in step with the API by hand: `CLIENT_NAME` is the `MIN_CLIENT_VERSIONS` key, `clientVersion()` comes from the native build, WebSocket close 4411, the identity mirrored into `connectionParams`. `fact`
 - `TopLevelErrorCode` is the API's whole `ERROR_CODES` registry, and each value has an emitter. `fact`
@@ -84,6 +84,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - `addItemsToShoppingList` answers `MERGED` onto a removed or purchased line and the client adopts that id, so a moved-off line returns under its old id. `fact`
 - A `UNIT_INVALID` refusal's `message` is unlocalizable English: its alert is the app's copy around `denial` and `validUnits` (`unitRefusalBody` in `settleMutation.ts`). `fact`
 - `DuplicatePantryItemError` is a member of `createPantryItem`'s result union, not a top-level error: branch on `__typename` and select its fields. `fact`
-- Id-only unit inputs never mint: resolve typed text with `useResolveUnit`/`useHeldUnitResolver` (held units, then `unitBySymbol`); by-name writes mint count units only. `fact`
+- No write mints a unit or names one by a word: `UnitRefInput` is `{ id }` or a canonical `{ symbol }`, and a name, an alias or another language's word is refused on its field. Resolve typed text first with `useResolveUnit` (held units by their words in the app's copy, then `unitBySymbol`, which matches canonical symbols only) and refuse a word no unit has on its field (`itemForm.unknownUnit`); a shopping line keeps it as its `unitLabel`, on a piece (`lineUnitFields`). `fact`
+- The API states a unit in canonical English only (`name`, `symbol`): every label is the app's copy, `units.<symbol>` in each locale (`unitLabel`). An amount or reading names its unit by `unitId`, read against the held units (`measureIn`). `fact`
 - A pre-join preview reads `shareLinkPreview`; `homeLink()` keeps only `HOME_JOIN`. `fact`
 - The store-route default walk is read from `storeRoute` with no store and cached as the offline fallback, never from the SDL's enum order or a list. `fact`

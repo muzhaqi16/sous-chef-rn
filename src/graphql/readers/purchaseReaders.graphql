@@ -21,6 +21,7 @@ fragment PurchaseReaders on Purchase {
     amount
     currencyCode
   }
+  unitLabel
   unitPrice {
     money {
       amount
@@ -31,6 +32,5 @@ fragment PurchaseReaders on Purchase {
       value
     }
   }
-  unitText
   version
 }

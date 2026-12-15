@@ -29,7 +29,7 @@ fragment ShoppingListItemConflict_shoppingListItem on ShoppingListItem {
   positionKey
   unitLabel
   priceEstimate {
-    estimated {
+    unitPrice {
       money {
         amount
         currencyCode

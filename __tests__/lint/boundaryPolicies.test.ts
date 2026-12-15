@@ -74,7 +74,7 @@ const CASES: Case[] = [
   },
   {
     label: "shared code reaching into a feature's utils",
-    filePath: 'src/hooks/ui/useAppearance.ts',
+    filePath: 'src/hooks/ui/useTextEnlarged.ts',
     code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
     blocked: true,
   },

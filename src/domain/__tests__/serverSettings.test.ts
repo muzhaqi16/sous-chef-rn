@@ -22,16 +22,16 @@ describe('settingsInput', () => {
     });
   });
 
-  it('sends the language, the zone and the currency as regional settings', () => {
+  it('sends the locale, the zone and the currency as regional settings', () => {
     expect(
       settingsInput({
-        language: 'fr',
+        locale: 'fr',
         timezone: 'Europe/Paris',
         preferredCurrency: 'EUR',
       }),
     ).toEqual({
       regional: {
-        language: 'fr',
+        locale: 'fr',
         timezone: 'Europe/Paris',
         preferredCurrency: 'EUR',
       },

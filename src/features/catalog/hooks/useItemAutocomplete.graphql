@@ -7,13 +7,6 @@ fragment ItemAutocomplete_itemSuggestion on ItemSuggestion {
   imageUrl
   defaultUnit {
     id
-    name
-    symbol
-    localizedSymbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   brands {
     id
@@ -33,7 +26,6 @@ fragment ItemAutocomplete_item on Item {
   # The household's one-tap unit, as a suggestion's defaultUnit.
   quickAddUnit {
     id
-    localizedSymbol
   }
   brands {
     id

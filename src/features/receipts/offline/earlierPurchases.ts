@@ -31,7 +31,7 @@ export function ownPurchases(
       id: purchase.id,
       seen: see(purchase),
       amount: formatQuantityWithUnit(purchase.quantity.value, {
-        symbol: purchase.unitText,
+        symbol: purchase.unitLabel,
       }),
       boughtOn: formatShortDate(new Date(purchase.purchasedAt)),
     }));

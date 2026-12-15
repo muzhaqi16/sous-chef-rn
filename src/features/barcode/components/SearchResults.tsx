@@ -50,19 +50,19 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 const SIZE_FIELDS = [
   'packageSize',
-  'quantityPackagesSize',
+  'stockAmountPackagesSize',
   'measurementProfile',
 ];
 const UNIT_FIELDS = [
   'trackingUnit',
-  'quantityMeasuredUnit',
-  'quantityPackagesUnit',
+  'stockAmountMeasuredUnit',
+  'stockAmountPackagesUnit',
 ];
-const COUNT_FIELDS = ['quantityMeasuredValue', 'quantityPackagesCount'];
+const COUNT_FIELDS = ['stockAmountMeasuredValue', 'stockAmountPackagesCount'];
 
 /**
- * The amount field a refusal names, by its path key (`quantityMeasuredUnit`),
- * so it is shown there and not alerted; the whole `quantity` is alerted.
+ * The amount field a refusal names, by its path key (`stockAmountMeasuredUnit`),
+ * so it is shown there and not alerted; the whole `stockAmount` is alerted.
  */
 const amountFieldOf = (
   field: string | undefined,

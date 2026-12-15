@@ -7,10 +7,7 @@ import type { Unit } from '#entities/unit/domain/unit';
 import type { AcquisitionMethod, PantryItem } from './pantryItem';
 
 /** A unit as a label names it. */
-export type UnitName = Pick<
-  Unit,
-  'id' | 'name' | 'symbol' | 'localizedSymbolForms'
->;
+export type UnitName = Pick<Unit, 'id' | 'name' | 'symbol'>;
 
 /** A stack's packages: how many, of what, and how much each holds. */
 export interface PackageBreakdown {

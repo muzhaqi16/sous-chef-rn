@@ -63,6 +63,7 @@ property, so the helper strips it before ESLint sees the entry.
 | `moduleLevelTranslate`         | `t(…)` in a module-level initializer; it runs once, before the language is known. Translate where it renders.                                                              |
 | `getI18nCall`                  | `getI18n()` outside `src/i18n`; translate through `t` from `#i18n`.                                                                                                        |
 | `typedAmountNumber`            | `Number(…)` on typed text (a `…Input` value, or a field with a numeric keypad); use `parseDecimalInput`, which reads the device's separator.                               |
+| `quantityKeypad`               | A `numbers-and-punctuation` keypad, which Android opens as the full keyboard; type a quantity in `QuantityTextInput`.                                                      |
 | `rawPersist`                   | `zustand/middleware`'s `persist` reached by `require` or `import()`, or `persist.setOptions({ name })`; persist through `persistStore`.                                    |
 | `oneShotNetworkOnly`           | `fetchPolicy: 'network-only'` on `client.query`; a one-shot read takes the client default unless it is listed under Exemptions.                                            |
 | `setFailureHandler`            | `queueManager.setFailureHandler`; `registerQueueFailureHandler` is its one registration.                                                                                   |

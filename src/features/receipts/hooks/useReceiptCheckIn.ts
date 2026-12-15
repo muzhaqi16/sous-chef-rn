@@ -15,7 +15,10 @@ import {
   useReceiptDraftActions,
   type PrintedStore,
 } from '../store/receiptDraftStore';
-import type { CheckInLineToSend } from '../offline/checkInLine';
+import {
+  orderDiscountInput,
+  type CheckInLineToSend,
+} from '../offline/checkInLine';
 import {
   localCheckInLines,
   receiptUseOf,
@@ -174,6 +177,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
     const today = todayKey();
     const input = {
       ...receipt,
+      orderDiscount: orderDiscountInput(receipt.orderDiscount),
       id: checkIn.id,
       today,
       lines: lines.map(line => line.input),

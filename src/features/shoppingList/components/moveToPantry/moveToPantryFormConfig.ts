@@ -72,7 +72,15 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
     .when('unitId', {
       is: (id: string | null) => !id,
       then: schema =>
-        schema.trim().required(lazyMessage('moveToPantry.selectUnitError')),
+        schema
+          .trim()
+          .required(lazyMessage('moveToPantry.selectUnitError'))
+          // A typed unit neither the device nor the API names: the API refuses it.
+          .test(
+            'unit-known',
+            lazyMessage('moveToPantry.unknownUnit'),
+            value => !value,
+          ),
     }),
   unitId: string().nullable().defined(),
   unitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),

@@ -115,7 +115,7 @@ describe("a check-in's lines on the device", () => {
       purchaseId: `pur-${index}`,
       pantryItemId: `pi-${index}`,
       item: { id: 'cat-milk' },
-      quantity: { packages: { count: 1 } },
+      stockAmount: { packages: { count: 1 } },
       ...input,
     },
   });
@@ -136,7 +136,7 @@ describe("a check-in's lines on the device", () => {
   it('keeps apart one item bought in two units', () => {
     const inUnit = (index: number, unitId: string) =>
       sent(index, {
-        quantity: { packages: { count: 1, unit: { id: unitId } } },
+        stockAmount: { packages: { count: 1, unit: { id: unitId } } },
       });
     expect(
       shown([inUnit(0, 'unit-a'), inUnit(1, 'unit-b')]).map(
@@ -167,7 +167,7 @@ describe("a check-in's lines on the device", () => {
           0,
           {
             shoppingListItemId: 'line-1',
-            quantity: { measured: { value: 0.5, unit: { id: 'unit-lb' } } },
+            stockAmount: { measured: { value: 0.5, unit: { id: 'unit-lb' } } },
           },
           'Spinach',
           { measured: { quantity: 0.5, unitId: 'unit-lb' } },

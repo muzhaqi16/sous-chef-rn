@@ -46,7 +46,7 @@ export const CAPTURE_WARNING_KEY: Record<CaptureWarningCode, TranslationKey> = {
 export const MEASUREMENT_BASIS_KEY: Record<MeasurementBasis, TranslationKey> = {
   PAGE_LANGUAGE: 'recipes.unitsReadByPageLanguage',
   SITE_DOMAIN: 'recipes.unitsReadBySiteDomain',
-  CALLER_LOCALE: 'recipes.unitsReadByCallerLocale',
+  CALLER_LANGUAGE: 'recipes.unitsReadByCallerLocale',
   USER_SETTING: 'recipes.unitsReadByUserSetting',
   DEFAULT: 'recipes.unitsReadByDefault',
 };

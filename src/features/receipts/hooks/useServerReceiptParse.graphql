@@ -54,7 +54,7 @@ query ReceiptParse($id: ID!) {
         # The food in plain words, which the line's match searches by.
         name
         articleCode
-        quantity {
+        writtenQuantity {
           value
           unitText
           # The printed unit as a known unit, to show in the app's language.

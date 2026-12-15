@@ -6,6 +6,7 @@ import {
   formatPackageBreakdown,
   formatPackageBreakdownFull,
 } from '../usePantryItemTransformation';
+import { changeLanguage } from '#i18n';
 import { getI18n } from '#i18n/config';
 import {
   StorageState,
@@ -174,7 +175,7 @@ describe('formatAmountLeft', () => {
     ['9 cans', reading(9, 'cans')],
     ['1 lb', reading(1, 'lb', UnitType.Weight)],
     ['1/2 box', reading(0.5, 'box')],
-    ['2 1/4 box', reading(2.25, 'box')],
+    ['2 1/4 boxes', reading(2.25, 'box')],
     ['1 1/4 L', reading(1.25, 'L', UnitType.Volume, true)],
     ['1.25 L', reading(1.25, 'L', UnitType.Volume)],
     ['177.441 L', reading(177.4412, 'L', UnitType.Volume)],
@@ -183,11 +184,14 @@ describe('formatAmountLeft', () => {
   });
 
   // The short form an Italian reader sees is a name, and agrees with the count.
-  it('takes the unit in the app language from the reading', () => {
-    const cans = {
-      ...reading(9, 'can'),
-      localizedSymbol: 'lattine',
-    };
-    expect(formatAmountLeft(left(cans), UnitSystem.Metric)).toBe('9 lattine');
+  it('reads the unit in the app language', async () => {
+    await changeLanguage('it');
+    try {
+      expect(formatAmountLeft(left(reading(9, 'can')), UnitSystem.Metric)).toBe(
+        '9 lattine',
+      );
+    } finally {
+      await changeLanguage('en');
+    }
   });
 });

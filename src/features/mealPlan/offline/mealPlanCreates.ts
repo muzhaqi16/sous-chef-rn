@@ -17,6 +17,7 @@ import type {
 import { useTranslation } from '#i18n';
 import { useUser } from '#store/useAppStore';
 import { generateEntityId } from '#utils/generateEntityId';
+import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 import {
   createMealPlanItemWrite,
   createMealPlanWrite,
@@ -37,10 +38,7 @@ const planInput = (
   endsOn: plan.endsOn,
   servings: plan.servings,
   // Stated as an input: an answer's `__typename` is no input field.
-  budgetAmount: plan.budget && {
-    amount: plan.budget.amount,
-    currencyCode: plan.budget.currencyCode,
-  },
+  budgetAmount: plan.budget && currencyAmountInputOf(plan.budget),
   dietaryProfileId: plan.dietaryProfileId,
   homeId: plan.homeId,
   templateId: plan.templateId,

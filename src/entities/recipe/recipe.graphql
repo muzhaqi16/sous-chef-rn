@@ -26,10 +26,10 @@ fragment recipe_row on Recipe {
   nutritionPerServing {
     calories
     proteinGrams
-    totalCarbsGrams
-    totalFatGrams
+    carbsGrams
+    fatGrams
     dietaryFiberGrams
-    totalSugarsGrams
+    sugarsGrams
     sodiumMg
   }
   instructions {

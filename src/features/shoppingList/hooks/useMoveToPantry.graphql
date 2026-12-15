@@ -24,7 +24,6 @@ fragment useMoveToPantry_pantryItem on PantryItem {
   }
   displayAmount {
     value
-    localizedSymbol
     fraction
     unit {
       id
@@ -110,7 +109,7 @@ fragment useMoveToPantry_pantryItem on PantryItem {
         id
       }
     }
-    total {
+    totalQuantity {
       value
     }
   }

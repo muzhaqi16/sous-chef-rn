@@ -180,21 +180,7 @@ describe('buildSuggestibleItemChanges', () => {
     });
   });
 
-  // A unit the catalog doesn't have comes back from the picker with no unitId.
-  // The server finds or creates a unit by name, so the change has to travel by
-  // name or it is silently lost.
-  it('names the unit when it was free-typed, with the figure it travels with', () => {
-    const diff = buildSuggestibleItemChanges(
-      snapshot(),
-      unchangedForm({ netWeights: [{ value: 500, unitName: 'punnet' }] }),
-    );
-
-    expect(diff.changes).toEqual({
-      netWeight: { value: 500, unit: { name: 'punnet' }, kind: 'PACKAGE' },
-    });
-  });
-
-  it('refers to the unit by id when the picker resolved it', () => {
+  it('refers to the unit by id, with the figure it travels with', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({
@@ -207,10 +193,12 @@ describe('buildSuggestibleItemChanges', () => {
     });
   });
 
-  it('does not treat a re-typed identical unit name as a change', () => {
+  it('does not treat a re-typed unit naming the same one as a change', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
-      unchangedForm({ netWeights: [{ value: 500, unitName: 'gram' }] }),
+      unchangedForm({
+        netWeights: [{ value: 500, unitName: 'grams', unitId: 'unit-g' }],
+      }),
     );
 
     expect(diff.hasChanges).toBe(false);

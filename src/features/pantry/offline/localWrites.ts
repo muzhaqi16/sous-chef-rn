@@ -76,7 +76,7 @@ import {
   cachedStackItem,
   completeLocalStack,
 } from '#entities/pantryItem/localStackRow';
-import { figureIn, unitRef, unitsReadIn } from '#entities/unit/unitData';
+import { figureIn, unitRef } from '#entities/unit/unitData';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
@@ -181,7 +181,7 @@ export type UnitChangeInputs = {
   restockQuantity: number | null;
   shown: {
     quantity: number;
-    localizedSymbol: string;
+    unitId: string;
     fraction: string | null;
   } | null;
   batches: { batchId: string; quantity: number }[];
@@ -312,8 +312,13 @@ const unitChangeConflict: ConflictRead<UnitChangeInputs> = {
 /** The amount a change shows, under the row's name for its figure. */
 const displayAmountOf = ({
   quantity,
-  ...shown
-}: NonNullable<UnitChangeInputs['shown']>) => ({ ...shown, value: quantity });
+  unitId,
+  fraction,
+}: NonNullable<UnitChangeInputs['shown']>) => ({
+  value: quantity,
+  fraction,
+  unit: unitRef(unitId),
+});
 
 const unitChangeRows: RowMutator<UnitChangeInputs> = {
   apply: (edit, { variables, inputs }) => {
@@ -327,11 +332,7 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
       trackingUnit: unit,
       quantity: { __typename: 'Quantity', value: quantity },
       heldQuantity: figureIn(held, unit.id),
-      amountLeft: readingOf(
-        unitsReadIn(edit, [unit.id]).get(unit.id),
-        held,
-        unit.id,
-      ),
+      amountLeft: readingOf(held, unit.id),
       minQuantity:
         inputs.minQuantity === null
           ? null
@@ -341,7 +342,7 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
           ? null
           : figureIn(inputs.restockQuantity, unit.id),
       ...(display && {
-        displayAmount: { __typename: 'DisplayAmount', ...display, unit },
+        displayAmount: { __typename: 'DisplayAmount', ...display },
       }),
       ...(inputs.willDropNetWeight && { packageSize: null, remaining: null }),
       ...(inputs.willDropPortions && {
@@ -449,7 +450,7 @@ const setStockRows: RowMutator<SetStockInputs> = {
     const inside =
       remainingNetWeight === undefined
         ? {}
-        : { remaining: remainingAt(stack, remainingNetWeight, units) };
+        : { remaining: remainingAt(stack, remainingNetWeight) };
     edit.patch(PANTRY_ITEM_TABLE, id, {
       quantity: { __typename: 'Quantity', value: held },
       ...inside,

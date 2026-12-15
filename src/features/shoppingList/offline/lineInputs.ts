@@ -1,5 +1,4 @@
 /** A line's add and edit in the app's values, as the API takes them: every amount names its unit. */
-import type { Money } from '#domain/money';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import type {
   LineEdit,
@@ -13,6 +12,11 @@ import {
 } from '#entities/pantryItem/stockAmountInput';
 import { priorityOfRank } from '#entities/shoppingList/linePriority';
 import type { ShoppingListItemRow } from '#entities/shoppingList/listRows.generated';
+import type { Money } from '#domain/money';
+import {
+  currencyAmountInputOf,
+  unitPriceInputOf,
+} from '#entities/currency/moneyInput';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
@@ -22,7 +26,6 @@ import type {
   PricingEstimatesInput,
   QuantityInput,
   StockAmountInput,
-  UnitPriceInput,
   UnitRefInput,
   UpdateShoppingListItemInput,
 } from '#graphql/generated/schemaTypes';
@@ -43,21 +46,11 @@ const itemRefInputOf = (item: LineItemRef): ItemRefInput => {
 };
 
 /**
- * The unit the line holds its amount in; on a line added here and not yet
- * answered, the name it was typed with; else a piece.
+ * The unit the line holds its amount in; else a piece, as an add sends a word
+ * no unit has (`lineUnitFields`).
  */
 export const lineUnitOf = (line: ShoppingListItemRow): UnitRefInput =>
-  (line.quantity && unitRefInputOf({ id: line.quantity.unitId })) ??
-  (line.unitLabel ? { name: line.unitLabel } : PIECE_REF);
-
-/** A price per one of `unit`, as a write states it. */
-export const unitPriceInputOf = (
-  { amount, currencyCode }: Money,
-  unit: UnitRefInput,
-): UnitPriceInput => ({
-  money: { amount, currencyCode },
-  per: { value: 1, unit },
-});
+  (line.quantity && unitRefInputOf({ id: line.quantity.unitId })) ?? PIECE_REF;
 
 /** An estimate as sent, per one of `unit`: null clears the line's pricing. */
 function pricingInputOf(
@@ -68,7 +61,7 @@ function pricingInputOf(
   const { estimatedPrice } = pricing;
   if (estimatedPrice === undefined) return {};
   return {
-    estimatedPrice: estimatedPrice && unitPriceInputOf(estimatedPrice, unit),
+    unitPrice: estimatedPrice && unitPriceInputOf(estimatedPrice, unit),
   };
 }
 
@@ -201,6 +194,10 @@ export const movedAmountInput = ({
   landsIn,
 }: Pick<MoveToPantryInput, 'amount' | 'landsIn'>): StockAmountInput =>
   stockAmountInputOf(amount, landsIn);
+
+/** What a move paid in all, as sent; the server records it exactly. */
+export const movedPriceInput = (paid: Money | undefined) =>
+  paid && currencyAmountInputOf(paid);
 
 /** A move's portion definition under the API's names; none when it states none. */
 export const movedProfileInput = ({

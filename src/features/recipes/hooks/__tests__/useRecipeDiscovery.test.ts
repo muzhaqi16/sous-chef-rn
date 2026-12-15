@@ -45,7 +45,7 @@ const api = (pantrySuggestions: boolean) =>
 const ranked = (coverage: number) => ({
   recipeSuggestions: [
     {
-      coverage,
+      coveragePercent: coverage,
       expiringStacks: [],
       usedIngredients: [],
       recipe: { id: 'r-1', name: 'Server stew' },

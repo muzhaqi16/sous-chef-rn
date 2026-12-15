@@ -62,7 +62,6 @@ const ingredient = (
     id: 'unit-cup',
     name: 'cup',
     symbol: 'cup',
-    localizedSymbolForms: { one: 'cup', other: 'cup' },
   },
   convertedQuantity: null,
   imageUrl: null,
@@ -260,7 +259,7 @@ const listHolding = (count: number) => ({
   totalItems: count,
   completedItems: 0,
   remainingItems: count,
-  completionRate: 0,
+  completionPercent: 0,
 });
 
 /** An applied batch; by default the list holds what it added to an empty one. */

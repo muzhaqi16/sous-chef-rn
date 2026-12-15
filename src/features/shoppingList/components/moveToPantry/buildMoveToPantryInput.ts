@@ -43,23 +43,22 @@ function missingFactField(
 
 /**
  * The unit an amount naming none is sent in: the one picked, else the list
- * line's, as a move read one before units were required, else the one typed.
+ * line's, as a move read one before units were required. The form refuses a
+ * typed word no unit has.
  */
 function landingUnit(
-  { unitId, unitValue }: MoveToPantryFormValues,
+  { unitId }: MoveToPantryFormValues,
   lineUnitId: string | null,
 ): UnitRef | null {
   const id = unitId ?? lineUnitId;
-  if (id) return { id };
-  const typed = unitValue.trim();
-  return typed ? { name: typed } : null;
+  return id ? { id } : null;
 }
 
 /**
  * The move a form that passed its schema states. A stated size carries its
  * unit and goes with a whole count in a counted unit: that many packages of
  * the picked unit, which the server records. Without one, the amount as typed,
- * in the unit picked, else the line's (`lineUnitId`), else the one typed.
+ * in the unit picked, else the line's (`lineUnitId`).
  */
 export function buildMoveToPantryInput(
   values: MoveToPantryFormValues,

@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import type { Money } from '#domain/money';
+import { moneyOf } from '#entities/currency/moneyData';
 import type {
   GoalProgress,
   NutritionGoals,
@@ -28,16 +28,16 @@ const summaryOf = (summary: Figures['nutritionSummary']): NutritionSummary => ({
   avgDailyFat: summary.avgDailyFatGrams,
   totalMeals: summary.totalMeals,
   mealsWithNutrition: summary.mealsWithNutrition,
-  coveragePercentage: summary.coveragePercentage,
+  coveragePercentage: summary.mealsWithNutritionPercent,
 });
 
 const caloriesProgressOf = (
   progress: GoalsRead['caloriesProgress'],
 ): GoalProgress | null =>
   progress && {
-    target: progress.targetCalories,
+    target: progress.calorieTarget,
     current: progress.currentCalories,
-    percentage: progress.percentage,
+    percentage: progress.percent,
     status: progress.status,
   };
 
@@ -47,7 +47,7 @@ const gramsProgressOf = (
   progress && {
     target: progress.targetGrams,
     current: progress.currentGrams,
-    percentage: progress.percentage,
+    percentage: progress.percent,
     status: progress.status,
   };
 
@@ -59,9 +59,6 @@ const goalProgressOf = (goals: GoalsRead | null): NutritionGoals | null =>
     carbsProgress: gramsProgressOf(goals.carbsProgress),
     fatProgress: gramsProgressOf(goals.fatProgress),
   };
-
-const moneyOf = (cost: Money | null): Money | null =>
-  cost && { amount: cost.amount, currencyCode: cost.currencyCode };
 
 /**
  * What the server computes over a plan: its nutrition, goal progress, spend,
@@ -102,7 +99,7 @@ export function useMealPlanFigures(planId: string | null) {
     nutritionGoalProgress: goalProgressOf(
       figures?.nutritionGoalProgress ?? null,
     ),
-    actualCost: moneyOf(figures?.actualCost ?? null),
+    actualCost: figures?.actualCost ? moneyOf(figures.actualCost) : null,
     generatedListIds:
       figures?.generatedShoppingListsConnection.edges.map(
         ({ node }) => node.id,

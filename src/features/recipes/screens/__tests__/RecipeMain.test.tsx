@@ -18,7 +18,8 @@ import {
   renderOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import { seedDevice } from '#/test-utils/builders/seed';
+import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
 import { t } from '#i18n';
@@ -42,7 +43,6 @@ import {
   MAX_CATALOG_INGREDIENTS,
   MAX_CATALOG_INGREDIENT_LENGTH,
 } from '#domain/catalogRecipes';
-import { noteTipFact } from '#hooks/settings/useFeatureHint';
 import {
   startTutorialSession,
   tutorialSession,
@@ -139,6 +139,8 @@ interface Visit {
   flags?: FeatureFlagName[];
   /** The device reads the account only once `accountRead` is called. */
   accountLate?: boolean;
+  /** Other rows the device holds: the person's saves and recipes. */
+  holding?: Seed[];
 }
 
 /** The recipes tab as HomeTabs mounts it, its discovery read answered. */
@@ -150,6 +152,7 @@ async function openRecipes(
     profile = {},
     flags = [],
     accountLate = false,
+    holding = [],
   }: Visit = {},
   server = new EdgeServer(),
 ) {
@@ -201,6 +204,7 @@ async function openRecipes(
             aPantryItem({ id: `item-${index}`, name }),
           ),
         }),
+        ...holding,
       ],
       link: server.link,
       layout: TARGET,
@@ -300,10 +304,6 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
     isTutorialsEnabled: true,
-    // Tips on, none seen yet, and nothing done that a tip waits for.
-    featureHintsShown: {},
-    lastUnpromptedTipAt: {},
-    tipFacts: {},
   });
   // The + menu belongs to the tab navigation says is focused.
   mockNav.navigation.getState.mockReturnValue({
@@ -668,9 +668,8 @@ const pressTarget = () =>
 
 describe('the tips', () => {
   it('point at Saved once a recipe is saved, and open it from there', async () => {
-    noteTipFact('recipeSaved');
     const viewed = stepViewed('recipe_tutorial_saved');
-    await openRecipes();
+    await openRecipes({ holding: [theSaves({ recipeId: 'saved-1' })] });
     await viewed;
 
     pressTarget();
@@ -679,9 +678,10 @@ describe('the tips', () => {
   });
 
   it('point at My recipes once one is imported or written, and open it from there', async () => {
-    noteTipFact('recipeAdded');
     const viewed = stepViewed('recipe_tutorial_my_recipes');
-    await openRecipes();
+    await openRecipes({
+      holding: [aRecipe({ id: 'mine-1', author: { id: ME } })],
+    });
     await viewed;
 
     pressTarget();

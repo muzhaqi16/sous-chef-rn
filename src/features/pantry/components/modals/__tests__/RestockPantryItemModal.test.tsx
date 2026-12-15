@@ -164,7 +164,7 @@ const measured = (value: number, unitId: string) => ({
 const restocked = (over: Record<string, unknown> = {}) => ({
   input: {
     id: 'flour',
-    quantity: measured(1, 'unit-lbs'),
+    stockAmount: measured(1, 'unit-lbs'),
     expiresOn: null,
     today: todayKey(),
     ...over,
@@ -214,14 +214,14 @@ describe('restocking', () => {
 
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
       restocked({
-        quantity: measured(2, 'unit-lbs'),
+        stockAmount: measured(2, 'unit-lbs'),
         notes: 'on sale',
         // The price of one of the unit restocked in.
-        unitCost: {
-          money: { amount: 1.25, currencyCode: 'USD' },
+        unitPrice: {
+          money: { amount: '1.25', currencyCode: 'USD' },
           per: { value: 1, unit: { id: 'unit-lbs' } },
         },
-        totalCost: { amount: 2.5, currencyCode: 'USD' },
+        totalPrice: { amount: '2.5', currencyCode: 'USD' },
         expiresOn: expect.stringMatching(/-20$/),
       }),
     ]);
@@ -338,7 +338,7 @@ describe('a package of a different size', () => {
   const soupRestocked = (over: Record<string, unknown>) =>
     restocked({
       id: 'soup',
-      quantity: measured(1, 'unit-case'),
+      stockAmount: measured(1, 'unit-case'),
       ...over,
     });
 
@@ -385,7 +385,7 @@ describe('a package of a different size', () => {
 
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
       soupRestocked({
-        quantity: {
+        stockAmount: {
           packages: {
             count: 1,
             unit: { id: 'unit-case' },
@@ -447,7 +447,7 @@ describe('a package of a different size', () => {
         restockPantryItem: {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
-          issues: [{ path: 'quantity.packages.size' }],
+          issues: [{ path: 'stockAmount.packages.size' }],
         },
       }),
     });

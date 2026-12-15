@@ -8,10 +8,7 @@ export type UnitChangeMethod = 'CONVERSION' | 'RECOUNT' | 'WEIGHT';
 export type UnitChangeResolution = 'CONVERT' | 'RECOUNT';
 
 /** A unit as a preview names it. */
-export type PreviewUnit = Pick<
-  Unit,
-  'id' | 'symbol' | 'isDisplayedAsFraction' | 'localizedSymbolForms'
->;
+export type PreviewUnit = Pick<Unit, 'id' | 'symbol' | 'isDisplayedAsFraction'>;
 
 /** What moving a stack onto another unit would do, in the server's figures. */
 export interface UnitChangePreview {
@@ -42,7 +39,7 @@ export interface UnitChangePreview {
   /** What the stack will read as: "1 doz" for 12 pc shown in dozens. */
   readonly displayAmountAfter: {
     readonly quantity: number;
-    readonly localizedSymbol: string;
+    readonly unit: PreviewUnit;
     readonly fraction: string | null;
   } | null;
   readonly refusal: {

@@ -39,7 +39,6 @@ const lineContentOf = (ing: IngredientFormState): RecipeLineContent => ({
   name: stripPriceFromName(ing.name),
   quantity: ing.quantity,
   unitId: ing.unitId ?? null,
-  unitName: ing.unitId ? null : firstNonBlank(ing.unitLabel)?.trim() ?? null,
   itemId: ing.itemId ?? null,
   originalText: ing.originalText ?? null,
   preparation: firstNonBlank(ing.preparation)?.trim() ?? null,

@@ -1,4 +1,3 @@
-import { noteTipFact } from '#hooks/settings/useFeatureHint';
 import { useState } from 'react';
 import { errorService } from '#services/errorService';
 import type { Recipe, SavedRecipe } from '#entities/recipe/domain/recipe';
@@ -45,7 +44,6 @@ export function useRecipeFavoriteState({
     saveOptions: SaveToFavoritesOptions,
   ): Promise<void> => {
     if (!(await save(recipeId, saveOptions))) return;
-    noteTipFact('recipeSaved');
     toastService.success(t('recipes.recipeSavedToCollection'));
     onSaved();
   };

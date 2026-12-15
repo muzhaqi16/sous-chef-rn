@@ -81,7 +81,7 @@ export type CaptureWarningCode =
 
 /** How a capture chose the region it read measures in, by the API's names. */
 export type MeasurementBasis =
-  | 'CALLER_LOCALE'
+  | 'CALLER_LANGUAGE'
   | 'DEFAULT'
   | 'PAGE_LANGUAGE'
   | 'SITE_DOMAIN'

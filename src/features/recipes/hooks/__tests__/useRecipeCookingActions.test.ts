@@ -833,7 +833,7 @@ describe('confirming the review', () => {
     ]);
     expect(flour?.substitutes).toEqual([]);
     expect(buttermilk?.substitutes.map(swap => swap.label)).toEqual([
-      '2 cup Whole Milk, 2 tbsp Lemon Juice',
+      '2 cups Whole Milk, 2 tbsp Lemon Juice',
     ]);
     // Taking the swap back puts the line out again, as it was.
     expect(taken).toMatchObject({
@@ -880,7 +880,7 @@ describe('confirming the review', () => {
     const [, buttermilk] = reviewed(cooking);
     expect(cooking.current.ingredientMatching.matchSummary.missing).toBe(1);
     expect(buttermilk?.substitutes.map(swap => swap.label)).toEqual([
-      '2 cup Whole Milk, 2 tbsp Lemon Juice',
+      '2 cups Whole Milk, 2 tbsp Lemon Juice',
     ]);
   });
 

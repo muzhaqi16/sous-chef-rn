@@ -1,12 +1,15 @@
 import { DEFAULT_CURRENCY } from '#domain/currency';
-import type { UnitSystem } from '#entities/account/domain/account';
+import type {
+  PantryItemOrder,
+  UnitSystem,
+} from '#entities/account/domain/account';
 
 /** The account settings the app writes, under the server's names. */
 export interface SettingValues {
   isTutorialsEnabled: boolean;
   preferredUnitSystem: UnitSystem;
   /** A language tag, such as 'en' or 'en-US'. */
-  language: string;
+  locale: string;
   /** An IANA time zone, such as America/New_York. */
   timezone: string;
   isStoreModeEnabled: boolean;
@@ -14,10 +17,12 @@ export interface SettingValues {
   isBudgetAndPricesEnabled: boolean | null;
   /** An ISO 4217 code, such as EUR: what the server records a new cost in. */
   preferredCurrency: string;
+  isShoppingListItemImagesEnabled: boolean;
+  pantryItemOrder: PantryItemOrder;
 }
 
 /** An `updateSettings` input group. */
-type SettingGroup = 'ui' | 'regional' | 'shopping';
+type SettingGroup = 'ui' | 'regional' | 'shopping' | 'pantry';
 
 /**
  * Every account setting the app writes, by the `updateSettings` input group
@@ -27,11 +32,13 @@ type SettingGroup = 'ui' | 'regional' | 'shopping';
 const SETTING_GROUPS = {
   isTutorialsEnabled: 'ui',
   preferredUnitSystem: 'regional',
-  language: 'regional',
+  locale: 'regional',
   timezone: 'regional',
   isStoreModeEnabled: 'shopping',
   isBudgetAndPricesEnabled: 'shopping',
   preferredCurrency: 'regional',
+  isShoppingListItemImagesEnabled: 'shopping',
+  pantryItemOrder: 'pantry',
 } satisfies Record<keyof SettingValues, SettingGroup>;
 
 export type SettingKey = keyof SettingValues;
@@ -96,6 +103,12 @@ export const MIRRORED_SETTINGS: MirroredSettings = {
   isBudgetAndPricesEnabled: null,
   preferredCurrency: DEFAULT_CURRENCY,
 };
+
+/** The server's values for settings no mirror holds, until the person changes them. */
+export const UNMIRRORED_SETTING_DEFAULTS = {
+  preferredUnitSystem: 'SYSTEM',
+  isShoppingListItemImagesEnabled: true,
+} satisfies Partial<SettingValues>;
 
 /** The `updateSettings` input for a change, each setting in its group. */
 export function settingsInput(

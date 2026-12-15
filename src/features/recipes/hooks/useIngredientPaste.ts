@@ -29,9 +29,11 @@ export function useIngredientPaste() {
   const parseLines = async (
     lines: readonly string[],
   ): Promise<PastedIngredient[] | null> => {
-    const locale = getDeviceLocale();
     // Built before the try: a value block inside one stops the compiler.
-    const input = { lineTexts: [...lines], ...(locale && { locale }) };
+    const input = {
+      lineTexts: [...lines],
+      language: getDeviceLocale() ?? undefined,
+    };
     let result;
     try {
       result = await parse({ variables: { input } });

@@ -5,6 +5,7 @@
  * answer. A line it prices is one of the list's, seeded at version 1.
  */
 import type { Money } from '#domain/money';
+import { money } from '../fixtures/money';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import { namedUnit, theReference, unitIdOf } from './reference';
@@ -21,10 +22,10 @@ const SEEN_TODAY = '2026-10-29T09:00:00.000Z';
 
 const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
-const moneyRow = (money: Money): NonNullable<Candidate['total']> => ({
-  __typename: 'CurrencyAmount',
-  ...money,
-});
+const moneyRow = ({
+  amount,
+  currencyCode,
+}: Money): NonNullable<Candidate['total']> => money(amount, currencyCode);
 
 /** A store a comparison names. */
 export interface ComparedStore {

@@ -236,14 +236,24 @@ describe('what the stack is', () => {
       },
     });
 
-    expect(shown('1 1/4 cup')).toBe(true);
+    expect(shown('1 1/4 cups')).toBe(true);
   });
 
-  // Its amount is the server's reading, which names its own unit.
-  it('shows the stack and its amount before the device holds its unit', async () => {
+  // A reading names its unit by id alone: a bare figure would read as a count.
+  it('shows the stack before the device holds its unit, and its amount once that lands', async () => {
     await openDetail({ aheadOfReference: true });
 
     expect(shown('Milk')).toBe(true);
+    expect(shown('2')).toBe(false);
+
+    act(() => {
+      seedDevice(
+        theReference({
+          units: [{ id: unitIdOf('L'), symbol: 'L', type: 'VOLUME' }],
+        }),
+      );
+    });
+
     expect(shown('2 L')).toBe(true);
   });
 

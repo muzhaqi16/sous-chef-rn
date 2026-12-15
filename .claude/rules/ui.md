@@ -68,7 +68,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A control in a row sits beside the row's press (`RowFrame`), never inside it; `rightElement` holds nothing that presses. `choice`
 - A row's secondary actions with no control of their own go to the surface as `accessibilityActions`. `choice`
 - A swipeable row takes `leftActions`/`rightActions` of `SwipeAction` descriptors (`key` is also the accessibility action name), built by `SwipeableItem/commonActions.ts`; a swipe row is handed its press (`SwipeRowPress`), and `GestureRowContext` makes `IconButton` press through RNGH. `choice`
-- A FlashList that removes rows reflows through `useRowReflow` (`removeRow`, `RowReflowContext`, `onScrollBeginDrag`). `choice`
+- A FlashList row a tap removes leaves through `useRowPresence` over `useRowReflow`: the write runs at the tap, never after the slide; the cell is a `PresenceRow` under `RowPresenceContext` and reads its row through the entity's preserved read (`usePreservedPantryItem`), and the list takes the hook's `rows` and `onScrollBeginDrag`. `choice`
 
 ## Search, chips, badges (§ Search, sort and modes)
 
@@ -98,6 +98,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Never branch an animation on reduce motion: Reanimated applies it; `useMotionEnabled()` is the one read, for what a zero duration can't stop. `fact` (react-native-reanimated 4.8.1; no probe)
 - State moving one node is a Reanimated CSS transition and a self-running loop a CSS animation, both gated by `useMotionEnabled()` (CSS ignores reduce motion); shared values are for gestures, scroll, live values and orchestrated motion. `choice`
 - A view that shows or hides in the flow is `Reveal`, its spacing inside it and never in its parent's `gap`; a row that leaves a list goes through `useRowPresence` over `useRowReflow`. An in-flow `exiting` leaves layout at once and is drawn over what moves into its place (`docs/reanimated.md`). `choice`
+- `LayoutAnimation.configureNext` animates nothing on Android: React Native attaches its driver only under `enableLayoutAnimationsOnAndroid`, default `false`. `fact` (react-native 0.88.2; no probe, device)
 
 ## Gestures (§ Pressable & gestures)
 
@@ -147,11 +148,11 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Quantities and money (§ Quantities; § Money)
 
-- An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` when the keypad has no `/`); `quantityInput` is re-formatted, never shown verbatim. `choice`
+- An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places and the quantity keypad types one, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim. `choice`
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`). `choice`
 - Render code formats money through `useMoney` or `useFormatCurrency`. `choice`
 
-## API facts the UI shows (`@muzhaqi16/api-schema` 5.0.0-844b4e1)
+## API facts the UI shows (`@muzhaqi16/api-schema` 5.0.0-b7d020b)
 
 - A shopping list is linked to a home only at creation (`UpdateShoppingListInput` takes no `homeId`); a home-linked list takes no collaborators. `fact`
 - An owner deletes a list and never leaves it: there is no transfer mutation. `fact`

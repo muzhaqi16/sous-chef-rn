@@ -11,7 +11,7 @@ import type { SortOption, SortDirection } from './pantryDisplay/types';
 import {
   PantrySortOption,
   PantrySortDirection,
-} from '#store/slices/preferenceTypes';
+} from '#features/pantry/domain/pantrySort';
 
 interface PantrySortModalProps {
   visible: boolean;

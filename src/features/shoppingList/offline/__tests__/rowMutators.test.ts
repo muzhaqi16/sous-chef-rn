@@ -410,7 +410,7 @@ describe('UpdateShoppingListItem', () => {
 
     rows.begin(tick());
 
-    expect(list()).toMatchObject({ completedItems: 2, completionRate: 50 });
+    expect(list()).toMatchObject({ completedItems: 2, completionPercent: 50 });
   });
 
   it('edits fields, and captures the line as the person saw it', () => {

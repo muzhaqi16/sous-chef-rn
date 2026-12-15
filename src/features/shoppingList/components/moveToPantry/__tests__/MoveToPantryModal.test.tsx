@@ -274,6 +274,19 @@ describe('MoveToPantryModal', () => {
     expect(screen.getByText(t('moveToPantry.selectUnitError'))).toBeTruthy();
   });
 
+  // The API refuses a unit by a word no unit has.
+  it('says a unit typed that nobody can name is not one it knows', async () => {
+    useStore.setState({ isOnline: false });
+    renderSheet();
+
+    fireEvent.changeText(lineUnitField(), 'flagon');
+    confirm();
+
+    await drainTimers();
+    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeTruthy();
+    expect(defaultProps.onConfirm).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['the Move to Pantry title', ['Move to Pantry']],
     ['the item name', ['Milk']],
@@ -328,7 +341,7 @@ describe('MoveToPantryModal', () => {
               node: {
                 id: 'pu1',
                 version: 1,
-                unitText: unit.symbol,
+                unitLabel: unit.symbol,
                 quantity: { unit: { id: 'u-purchase', type: unit.type } },
               },
             },

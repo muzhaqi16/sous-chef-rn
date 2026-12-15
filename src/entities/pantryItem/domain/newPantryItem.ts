@@ -37,13 +37,13 @@ export type NewStackItem =
       readonly variation: string;
     };
 
-/** An amount as stated, its unit picked or typed. */
+/** An amount as stated, its unit the one picked or its typed text names. */
 export type NewStackAmount =
   | StockAmount
   | {
       readonly measured: {
         readonly quantity: number | string;
-        readonly unit?: NamedRef | null;
+        readonly unit?: { readonly id: string } | null;
       };
       readonly packages?: never;
     };

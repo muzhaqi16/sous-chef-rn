@@ -314,7 +314,7 @@ describe('a suggestion', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           item: { id: 'item-b' },
-          quantity: { packages: { count: 1 } },
+          stockAmount: { packages: { count: 1 } },
         }),
       }),
     ]);
@@ -440,7 +440,7 @@ describe('a row that names its stack', () => {
         expect.objectContaining({
           input: expect.objectContaining({
             id: 'pi-held',
-            quantity: { packages: { count: 1 } },
+            stockAmount: { packages: { count: 1 } },
           }),
         }),
       ]);
@@ -476,7 +476,7 @@ describe('a row that names its stack', () => {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
           message: 'state how much one package holds',
-          issues: [{ path: 'quantity.packages.size' }],
+          issues: [{ path: 'stockAmount.packages.size' }],
         },
       });
     const expiring = {
@@ -501,7 +501,7 @@ describe('a row that names its stack', () => {
 
       expect(onRestockNeedsAmount).toHaveBeenCalledWith(
         'pi-held',
-        t('errors.field.quantityPackagesSize'),
+        t('errors.field.stockAmountPackagesSize'),
       );
       expect(toastService.success).not.toHaveBeenCalled();
       expect(toastService.error).not.toHaveBeenCalled();
@@ -520,7 +520,7 @@ describe('a row that names its stack', () => {
       await server.answered(RestockPantryItemDocument);
 
       expect(toastService.error).toHaveBeenCalledWith(
-        t('errors.field.quantityPackagesSize'),
+        t('errors.field.stockAmountPackagesSize'),
       );
       expect(shown('Milk')).toBe(true);
     });
@@ -608,7 +608,7 @@ describe('a search result', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           item: { id: 'item-e' },
-          quantity: { measured: { value: 1, unit: { id: 'unit-pc' } } },
+          stockAmount: { measured: { value: 1, unit: { id: 'unit-pc' } } },
         }),
       }),
     ]);
@@ -635,7 +635,7 @@ describe('a search result', () => {
       expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
         expect.objectContaining({
           input: expect.objectContaining({
-            quantity: { packages: { count: 1 } },
+            stockAmount: { packages: { count: 1 } },
           }),
         }),
       ]);
@@ -681,7 +681,7 @@ describe('a search result', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           id: 'pi-1',
-          quantity: { packages: { count: 1 } },
+          stockAmount: { packages: { count: 1 } },
         }),
       }),
     ]);
@@ -733,7 +733,7 @@ describe('a search result', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           id: 'pi-1',
-          quantity: { packages: { count: 1 } },
+          stockAmount: { packages: { count: 1 } },
         }),
       }),
     ]);

@@ -32,7 +32,6 @@ import {
 } from '#features/pantry/components/modals/PantryActionModal';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
-import { localizeNumericHint } from '#utils/formatters/number';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { reportValidationErrors } from '#utils/validation/common';
 import type {
@@ -230,7 +229,6 @@ const ConsumeFields: React.FC<{
           ref={quantityRef}
           value={quantityInput}
           onChangeText={quantity.onChange}
-          placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
           testID={pantryTestIDs.consumeQuantity}
           accessory={
             compact ? (

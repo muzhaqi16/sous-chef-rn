@@ -27,7 +27,7 @@ const suggestion = (
   coverage: number,
   { expiring = [], uses = [], missing = 0 }: SuggestionSeed = {},
 ) => ({
-  coverage,
+  coveragePercent: coverage,
   missingIngredientCount: missing,
   usedIngredients: uses.map((name, index) => ({
     id: `line-${id}-${index}`,

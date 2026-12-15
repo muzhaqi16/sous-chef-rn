@@ -45,7 +45,7 @@ interface PantryDetailInfoProps {
   >;
   brandName: string | null;
   /** What is left, as the header shows it: the user's unit system where read. */
-  quantityText: string;
+  quantityText: string | null;
   netWeightText: string | null;
   packageBreakdownText: string | null;
   shelfLifeDays: number | null | undefined;

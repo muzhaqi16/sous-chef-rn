@@ -1,13 +1,12 @@
-import { changeLanguage, getResolvedLanguage } from '#i18n';
-import { useStore } from '#store';
+import { changeLanguage, getResolvedLanguage, onLanguageChanged } from '#i18n';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { followDeviceLanguage } from '../followDeviceLanguage';
 
 const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 
-/** The device's language as the app reads it. */
-function deviceSetTo(language: string) {
+/** The language the phone sets for the app, else its own, as the app reads it. */
+function phoneSetTo(language: string) {
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
     value: { language },
@@ -20,53 +19,83 @@ function returnFromSettings() {
   memoryLifecycle().moveTo('active');
 }
 
-beforeEach(() => {
+let stop: (() => void) | undefined;
+
+beforeEach(async () => {
   jest.useFakeTimers();
+  await changeLanguage('en');
 });
 
-afterEach(() => {
+afterEach(async () => {
+  stop?.();
+  stop = undefined;
   jest.useRealTimers();
+  if (realNavigator)
+    Object.defineProperty(globalThis, 'navigator', realNavigator);
+  await changeLanguage('en');
 });
 
-describe('followDeviceLanguage', () => {
-  let stop: () => void;
+describe('at start', () => {
+  it('speaks the language the phone sets for the app', async () => {
+    phoneSetTo('es-ES');
 
-  beforeEach(async () => {
-    await changeLanguage('en');
-    deviceSetTo('en-US');
-    useStore.setState({ language: undefined });
     stop = followDeviceLanguage();
+
+    await drainTimers();
+    expect(getResolvedLanguage()).toBe('es');
   });
 
-  afterEach(async () => {
-    stop();
-    if (realNavigator)
-      Object.defineProperty(globalThis, 'navigator', realNavigator);
-    useStore.setState({ language: undefined });
-    await changeLanguage('en');
+  it('speaks English where the phone names no language the app ships', async () => {
+    await changeLanguage('it');
+    phoneSetTo('de-DE');
+
+    stop = followDeviceLanguage();
+
+    await drainTimers();
+    expect(getResolvedLanguage()).toBe('en');
   });
 
-  it("takes the device's new language on return when the user never picked one", async () => {
-    deviceSetTo('it-IT');
+  it('announces the starting language even when it is English', async () => {
+    phoneSetTo('en-US');
+    const announced = jest.fn();
+    const unsubscribe = onLanguageChanged(announced);
+
+    stop = followDeviceLanguage();
+
+    await drainTimers();
+    unsubscribe();
+    expect(announced).toHaveBeenCalled();
+  });
+});
+
+describe('on a return to the app', () => {
+  it("takes the phone's new language", async () => {
+    phoneSetTo('en-US');
+    stop = followDeviceLanguage();
+
+    phoneSetTo('it-IT');
     returnFromSettings();
 
     await drainTimers();
     expect(getResolvedLanguage()).toBe('it');
   });
 
-  it('keeps the language the user picked', async () => {
-    useStore.setState({ language: 'sq' });
-    await changeLanguage('sq');
-    deviceSetTo('it-IT');
+  it('keeps a pick handed to the phone before the phone reports it', async () => {
+    phoneSetTo('en-US');
+    stop = followDeviceLanguage();
+    await changeLanguage('es');
+
     returnFromSettings();
 
     await drainTimers();
-    expect(getResolvedLanguage()).toBe('sq');
+    expect(getResolvedLanguage()).toBe('es');
   });
 
-  it("falls back to English for a device language the app doesn't ship", async () => {
-    await changeLanguage('es');
-    deviceSetTo('de-DE');
+  it("falls back to English for a phone language the app doesn't ship", async () => {
+    phoneSetTo('es-ES');
+    stop = followDeviceLanguage();
+
+    phoneSetTo('de-DE');
     returnFromSettings();
 
     await drainTimers();
@@ -74,7 +103,10 @@ describe('followDeviceLanguage', () => {
   });
 
   it('changes nothing while the app is away', async () => {
-    deviceSetTo('it-IT');
+    phoneSetTo('en-US');
+    stop = followDeviceLanguage();
+
+    phoneSetTo('it-IT');
     memoryLifecycle().moveTo('background');
 
     await drainTimers();

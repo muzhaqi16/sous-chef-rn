@@ -1,12 +1,12 @@
 'use no memo';
 
 import { renderHook } from '@testing-library/react-native';
-import { usePreservedQueryData } from '../usePreservedQueryData';
+import { usePreservedValue } from '../usePreservedValue';
 
-describe('usePreservedQueryData', () => {
+describe('usePreservedValue', () => {
   it('returns initial value when current data is undefined', () => {
     const { result } = renderHook(() =>
-      usePreservedQueryData(undefined, 'fallback', 'k'),
+      usePreservedValue(undefined, 'fallback', 'k'),
     );
 
     expect(result.current).toBe('fallback');
@@ -14,7 +14,7 @@ describe('usePreservedQueryData', () => {
 
   it('returns current data when it is defined', () => {
     const { result } = renderHook(() =>
-      usePreservedQueryData('hello', 'fallback', 'k'),
+      usePreservedValue('hello', 'fallback', 'k'),
     );
 
     expect(result.current).toBe('hello');
@@ -24,7 +24,7 @@ describe('usePreservedQueryData', () => {
     // Start undefined, then get data, then lose it
     const { result, rerender } = renderHook(
       ({ data }: { data: string | undefined }) =>
-        usePreservedQueryData(data, 'initial', 'k'),
+        usePreservedValue(data, 'initial', 'k'),
       { initialProps: { data: undefined as string | undefined } },
     );
 
@@ -42,7 +42,7 @@ describe('usePreservedQueryData', () => {
   it('updates when new data becomes available after an error', () => {
     const { result, rerender } = renderHook(
       ({ data }: { data: string | undefined }) =>
-        usePreservedQueryData(data, 'initial', 'k'),
+        usePreservedValue(data, 'initial', 'k'),
       { initialProps: { data: undefined as string | undefined } },
     );
 
@@ -63,7 +63,7 @@ describe('usePreservedQueryData', () => {
     // — a subsequent network error then preserves it instead of wiping.
     const { result, rerender } = renderHook(
       ({ data }: { data: string | undefined }) =>
-        usePreservedQueryData(data, 'initial', 'k'),
+        usePreservedValue(data, 'initial', 'k'),
       { initialProps: { data: 'same' } },
     );
 
@@ -80,7 +80,7 @@ describe('usePreservedQueryData', () => {
 
     const { result, rerender } = renderHook(
       ({ data }: { data: { count: number } | undefined }) =>
-        usePreservedQueryData(data, { count: 0 }, 'k'),
+        usePreservedValue(data, { count: 0 }, 'k'),
       { initialProps: { data: undefined as { count: number } | undefined } },
     );
 
@@ -102,7 +102,7 @@ describe('usePreservedQueryData', () => {
     it('keeps the value across a failed refresh of the same key', () => {
       const { result, rerender } = renderHook(
         ({ data, subject }: Props) =>
-          usePreservedQueryData(data, 'initial', subject),
+          usePreservedValue(data, 'initial', subject),
         { initialProps: { data: 'list-a data', subject: 'a' } },
       );
 
@@ -114,7 +114,7 @@ describe('usePreservedQueryData', () => {
     it('never returns a value loaded for a different key', () => {
       const { result, rerender } = renderHook(
         ({ data, subject }: Props) =>
-          usePreservedQueryData(data, 'initial', subject),
+          usePreservedValue(data, 'initial', subject),
         { initialProps: { data: 'list-a data', subject: 'a' } },
       );
 
@@ -130,7 +130,7 @@ describe('usePreservedQueryData', () => {
     it('re-serves the first key once switched back before any other value loads', () => {
       const { result, rerender } = renderHook(
         ({ data, subject }: Props) =>
-          usePreservedQueryData(data, 'initial', subject),
+          usePreservedValue(data, 'initial', subject),
         { initialProps: { data: 'list-a data', subject: 'a' } },
       );
 

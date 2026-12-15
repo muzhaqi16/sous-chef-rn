@@ -128,13 +128,13 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     if (contentsReported && (field === 'sizeInput' || field === 'unitType')) {
       void trigger(['quantityInput', 'sizeUnitId']);
     }
+    if (errors.unitId && field === 'unit') void trigger('unitId');
   };
 
   // Setter-shaped adapters, so the four page components keep their existing
   // `value` + `setValue` prop interfaces rather than each being rewritten.
   const setQuantityInput = (v: string) => setField('quantityInput', v);
   const setUnit = (v: string) => setField('unit', v);
-  const setUnitId = (v: string | null) => setField('unitId', v);
   const setStorageState = (v: StorageState) => setField('storageState', v);
   const setSizeInput = (v: string) => setField('sizeInput', v);
   const setSizeUnit = (v: string) => setField('sizeUnitDisplay', v);
@@ -156,10 +156,12 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   // Sent by id; the field has handed a picked store's name over as text.
   const handleStoreSelected = (id: string | null) => setStoreId(id);
   // A unit typed and not picked goes as the unit it names: a held one as it is
-  // typed, else one the API names on confirm. The amount's unit may go by name,
-  // which the API resolves itself; the size's goes by id only.
+  // typed, else one the API names on confirm. Both go by id only.
   const { pickedOrHeld } = useHeldUnitResolver();
   const { unitToAdopt } = useResolveUnit();
+  // Each keystroke clears the pick, and a half-typed unit is not yet a mistake.
+  const setPickedUnit = (field: 'unitId' | 'sizeUnitId', id: string | null) =>
+    setValue(field, id, { shouldDirty: true, shouldValidate: id !== null });
   // `UnitAutocompleteField` has already written the picked unit's symbol.
   const handleUnitSelected = (
     id: string | null,
@@ -167,20 +169,16 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     type?: UnitType | null,
   ) => {
     const named = pickedOrHeld(id, type, getValues('unit'));
-    setUnitId(named.id);
+    setPickedUnit('unitId', named.id);
     setField('unitType', named.type);
   };
-  // Each keystroke clears the pick, and a half-typed unit is not yet a mistake.
   const handleSizeUnitSelected = (
     id: string | null,
     _name: string | null,
     type?: UnitType | null,
   ) => {
     const named = pickedOrHeld(id, type, getValues('sizeUnitDisplay'));
-    setValue('sizeUnitId', named.id, {
-      shouldDirty: true,
-      shouldValidate: named.id !== null,
-    });
+    setPickedUnit('sizeUnitId', named.id);
     setField('sizeUnitType', named.type);
   };
   const [resolvingUnits, setResolvingUnits] = useState(false);
@@ -290,6 +288,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
           quantityError={errors.quantityInput?.message}
           unit={unit}
           setUnit={setUnit}
+          unitError={errors.unitId?.message}
           handleUnitSelected={handleUnitSelected}
           holdsContents={takesContents(unitType)}
           sizeInput={sizeInput}

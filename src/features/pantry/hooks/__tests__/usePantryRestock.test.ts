@@ -102,7 +102,7 @@ describe('usePantryRestock', () => {
     });
     expect(sentRestock(server)).toMatchObject({
       id: ROW_ID,
-      quantity: { measured: { value: 2, unit: { id: 'unit-bag' } } },
+      stockAmount: { measured: { value: 2, unit: { id: 'unit-bag' } } },
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
   });
@@ -190,7 +190,7 @@ describe('usePantryRestock', () => {
       });
 
       expect(sentRestock(server)).toMatchObject({
-        quantity: { measured: { value: 1, unit: { id: 'unit-bag' } } },
+        stockAmount: { measured: { value: 1, unit: { id: 'unit-bag' } } },
       });
     });
 
@@ -209,13 +209,13 @@ describe('usePantryRestock', () => {
       expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
       expect(sentRestock(server)).toMatchObject({
         id: ROW_ID,
-        quantity: { packages: { count: 2 } },
+        stockAmount: { packages: { count: 2 } },
       });
     });
 
     it('says when the server could not size the packages', async () => {
       const { result } = restockOver(
-        refused('VALIDATION_FAILED', 'quantity.packages.size'),
+        refused('VALIDATION_FAILED', 'stockAmount.packages.size'),
         null,
       );
 
@@ -245,7 +245,7 @@ describe('usePantryRestock', () => {
       const added = server.requestsFor(CreatePantryItemDocument);
       expect(added).toHaveLength(1);
       expect(added[0]?.input).toMatchObject({
-        quantity: { packages: { count: 1, unit: { id: 'unit-box' } } },
+        stockAmount: { packages: { count: 1, unit: { id: 'unit-box' } } },
         shouldForceAdd: true,
       });
     });
@@ -261,7 +261,7 @@ describe('usePantryRestock', () => {
       });
 
       expect(sentRestock(server)).toMatchObject({
-        quantity: {
+        stockAmount: {
           packages: {
             count: 6,
             size: { value: 250, unit: { id: 'unit-ml' } },

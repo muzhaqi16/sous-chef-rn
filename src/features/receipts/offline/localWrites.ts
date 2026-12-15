@@ -46,6 +46,7 @@ import {
 import { markLineBought } from '#entities/shoppingList/listRowEdits';
 import type { RowMutator } from '#replica/rowWrites';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+import { moneyOf } from '#entities/currency/moneyData';
 
 /** A store new to a household, which a receipt's check-in adds on the server. */
 export interface NewUsualStore {
@@ -157,11 +158,11 @@ export const localCheckInLines = (
           pantryId,
           amount,
           // An unread price stays unknown on the row, never zero.
-          totalCost: input.totalPaid ?? undefined,
+          totalCost: input.totalPrice ? moneyOf(input.totalPrice) : undefined,
         })
       : localIntakeRow(pantryId, itemName, {
           item: input.item,
-          quantity: input.quantity,
+          stockAmount: input.stockAmount,
           purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
         });
     const stack = { id: pantryItemId, row };

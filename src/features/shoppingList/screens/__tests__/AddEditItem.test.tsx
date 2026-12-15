@@ -60,7 +60,6 @@ const UNITS = [
   { id: 'unit-g', name: 'gram', symbol: 'g', type: UnitType.Weight },
 ].map(unit => ({
   ...unit,
-  localizedSymbolForms: { one: unit.symbol, other: unit.symbol },
   localizedNameForms: { one: unit.name, other: `${unit.name}s` },
 }));
 
@@ -365,8 +364,8 @@ describe('an add', () => {
       packageSize: { value: 500, unit: { id: 'unit-g' } },
       // Per one of the line's unit, the litre it is added in.
       pricing: {
-        estimatedPrice: {
-          money: { amount: 3.5, currencyCode: 'USD' },
+        unitPrice: {
+          money: { amount: '3.5', currencyCode: 'USD' },
           per: { value: 1, unit: { id: 'unit-l' } },
         },
       },
@@ -384,13 +383,7 @@ describe('an add', () => {
           {
             id: 'item-milk',
             name: 'Whole milk',
-            defaultUnit: {
-              id: 'unit-l',
-              name: 'liter',
-              symbol: 'L',
-              localizedSymbol: 'L',
-              localizedSymbolForms: { one: 'L', other: 'L' },
-            },
+            defaultUnit: { id: 'unit-l' },
             category: { id: 'cat-dairy', name: 'Dairy' },
           },
         ],
@@ -423,7 +416,7 @@ describe('an add', () => {
 
     // A figure naming no unit is in pieces.
     expect(sentLine(server)).toMatchObject({
-      quantity: { value: '2.5', unit: { name: 'piece' } },
+      quantity: { value: '2.5', unit: { symbol: 'pc' } },
     });
   });
 
@@ -437,11 +430,11 @@ describe('an add', () => {
     await server.answered(AddItemToShoppingListDocument);
 
     expect(sentLine(server)).toMatchObject({
-      quantity: { unit: { name: 'piece' } },
+      quantity: { unit: { symbol: 'pc' } },
       pricing: {
-        estimatedPrice: {
-          money: { amount: 3.5, currencyCode: 'USD' },
-          per: { value: 1, unit: { name: 'piece' } },
+        unitPrice: {
+          money: { amount: '3.5', currencyCode: 'USD' },
+          per: { value: 1, unit: { symbol: 'pc' } },
         },
       },
     });

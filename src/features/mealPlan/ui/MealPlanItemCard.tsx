@@ -150,9 +150,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
         accessibilityLabel={accessibilityLabel}
         onPress={handlePress}
         rightActions={
-          onDelete
-            ? [{ ...deleteAction(() => onDelete(item.id)), removesRow: true }]
-            : undefined
+          onDelete ? [deleteAction(() => onDelete(item.id))] : undefined
         }
         onSwipeableWillOpen={onSwipeableWillOpen}
         onSwipeableClose={onSwipeableClose}

@@ -127,7 +127,6 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
               label={t('labels.quantity')}
               value={form.quantityInput}
               onChangeText={form.changeQuantity}
-              placeholder={t('labels.eG1114')}
               required
               error={errors.quantityInput?.message}
             />

@@ -4,7 +4,7 @@ import { GetPantryItemUsageHistoryDocument } from '#features/pantry/graphql/pant
 import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
 import type { UsageRecord } from '#features/pantry/types';
-import { useUnitIndex } from '#entities/unit/unitData';
+import { measureIn, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
 const PAGE_SIZE = 30;
@@ -30,6 +30,7 @@ export function usePantryUsageHistory(pantryItemId: string) {
       ...node,
       quantityUsed: node.quantityUsed.value,
       usageUnit: heldEntry(units, node.quantityUsed.unit),
+      statedAmount: node.statedAmount && measureIn(units, node.statedAmount),
     })) ?? [];
 
   const totalCount = connection?.totalCount ?? records.length;

@@ -21,7 +21,7 @@ import {
 import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useSelectedHomeId } from '#store/useAppStore';
 import {
   apiDiets,
@@ -44,7 +44,7 @@ const suggestionOf = (
   const [firstUsed] = answer.usedIngredients;
   return {
     recipe,
-    coverage: answer.coverage,
+    coverage: answer.coveragePercent,
     missingIngredientCount: answer.missingIngredientCount,
     usedIngredientCount: answer.usedIngredients.length,
     firstUsedItemName: firstUsed?.item?.name ?? null,
@@ -93,7 +93,7 @@ export function useSuggestionsRead(
   );
   // A failed ask answers `undefined`: the last answer for this day and home
   // stands until a new one, and never stands in for another home's.
-  const ranked = usePreservedQueryData(
+  const ranked = usePreservedValue(
     data?.recipeSuggestions,
     undefined,
     `${today}:${homeId ?? ''}`,
@@ -119,7 +119,7 @@ export function useSuggestionsRead(
     }),
     loading: enabled && loading && !data,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */
-    fromPantry: (ranked ?? []).some(answer => answer.coverage > 0),
+    fromPantry: (ranked ?? []).some(answer => answer.coveragePercent > 0),
     /** It answered with nothing, or could not answer: someone else may fill in. */
     unanswered: enabled && (ranked?.length === 0 || (!!error && !ranked)),
     refetch: async (): Promise<void> => {

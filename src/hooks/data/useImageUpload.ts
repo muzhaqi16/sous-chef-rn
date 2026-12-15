@@ -15,6 +15,7 @@ import {
   ConfirmItemImageUploadDocument,
 } from '#operations/image/imageUpload.generated';
 import {
+  ErrorCode,
   ImageUploadPurpose,
   type ImagePerspective,
 } from '#graphql/generated/schemaTypes';
@@ -33,6 +34,7 @@ import { TimeoutError } from '#utils/errors/timeoutError';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import {
   appliedPayload,
+  extractMutationPayload,
   validationFieldName,
 } from '#apollo/utils/mutationPayload';
 import type { Translate } from '#i18n/types';
@@ -83,6 +85,7 @@ export const imageErrorMessage = (
       return t('imageUpload.contentMismatchBody');
     case 'UNKNOWN_ERROR':
       return t('imageUpload.unreadableBody');
+    case 'FORBIDDEN':
     case undefined:
     default:
       return t('imageUpload.failedBody');
@@ -327,6 +330,12 @@ export const useImageUpload = () => {
         // a union member, so it lands here with no payload; keep its retryAfter.
         if (isRateLimitError(uploadUrlError)) {
           throw new UserFacingUploadError(getRateLimitMessage(uploadUrlError));
+        }
+        if (extractMutationPayload(uploadData)?.code === ErrorCode.Forbidden) {
+          throw createImageValidationError(
+            'Upload refused for its purpose',
+            'FORBIDDEN',
+          );
         }
         throw new Error('Failed to get upload URL');
       }

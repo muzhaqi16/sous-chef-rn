@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import type { MembershipRole } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
@@ -11,25 +12,22 @@ import { useStore } from '#store';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { suppressFeatureHintsForE2E } from '#hooks/settings/useFeatureHint';
+import {
+  GETTING_STARTED_HIDDEN,
+  stepKey,
+} from '#entities/account/domain/tutorialProgress';
 import { GettingStartedDocument } from '../useGettingStarted.generated';
 import { useGettingStarted } from '../useGettingStarted';
 
 const NEW = '2026-12-01T10:00:00Z';
 const OLD = '2026-01-01T10:00:00Z';
 
-const signIn = (createdAt: string) =>
-  act(() => {
-    useStore.setState({
-      user: {
-        id: 'user-1',
-        email: 'new@example.com',
-        isEmailVerified: true,
-        isOnboarded: true,
-        createdAt,
-      },
-      selectedHomeId: 'h1',
-      gettingStarted: {},
-    });
+/** The account, signed up at `signedUp`, its tutorial keys `keys`. */
+const theAccount = (signedUp: string, keys: readonly string[] = []) =>
+  anAccount({
+    id: 'user-1',
+    createdAt: signedUp,
+    settings: { tutorialProgressKeys: [...keys] },
   });
 
 /** The server stating how many recipes the account has cooked. */
@@ -53,13 +51,29 @@ const renderCard = (
   {
     server = cooked(),
     role,
-  }: { server?: EdgeServer; role?: MembershipRole } = {},
+    signedUp = NEW,
+    keys,
+    again = false,
+  }: {
+    server?: EdgeServer;
+    role?: MembershipRole;
+    signedUp?: string;
+    /** The account's tutorial keys; none unless said. */
+    keys?: readonly string[];
+    /** The app opens again over what the device holds. */
+    again?: boolean;
+  } = {},
 ) => {
   // The count Today passes, which a case changes before rendering again.
   const counted = { value: pantryItemCount };
   const rendered = renderHookOnDevice(
     () => useGettingStarted({ pantryItemCount: counted.value }),
-    { seed: [aHome({ id: 'h1', role })], link: server.link },
+    {
+      seed: again
+        ? []
+        : [theAccount(signedUp, keys), aHome({ id: 'h1', role })],
+      link: server.link,
+    },
   );
   return {
     ...rendered,
@@ -78,11 +92,11 @@ const doneOf = (card: ReturnType<typeof useGettingStarted>['card']) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useStore.setState({ selectedHomeId: 'h1' });
 });
 
 describe('useGettingStarted', () => {
   it('A new account: the four items in order, with how many are done', async () => {
-    signIn(NEW);
     const { result, answered } = renderCard();
 
     await answered();
@@ -96,16 +110,12 @@ describe('useGettingStarted', () => {
   });
 
   it('An existing user updates the app: no card', () => {
-    signIn(OLD);
-
-    const { result } = renderCard();
+    const { result } = renderCard(0, { signedUp: OLD });
 
     expect(result.current.card).toBeNull();
   });
 
   it('A member who may not add to the pantry: no stock or shop item', () => {
-    signIn(NEW);
-
     const { result } = renderCard(0, { role: 'GUEST' });
 
     expect(result.current.card?.items.map(item => item.id)).toEqual([
@@ -115,15 +125,12 @@ describe('useGettingStarted', () => {
   });
 
   it('Staples picked in onboarding: stocking is already done', () => {
-    signIn(NEW);
-
     const { result } = renderCard(3);
 
     expect(doneOf(result.current.card).stock).toBe(true);
   });
 
   it('Done without the guide, or on another phone: planning and cooking tick from the account', async () => {
-    signIn(NEW);
     planAMeal();
 
     const { result, answered } = renderCard(0, { server: cooked(1) });
@@ -134,8 +141,6 @@ describe('useGettingStarted', () => {
   });
 
   it('counts each item done once in the funnel', () => {
-    signIn(NEW);
-
     const { countsAgain } = renderCard(3);
     countsAgain(4);
 
@@ -147,7 +152,6 @@ describe('useGettingStarted', () => {
   });
 
   it('ticks shopping once a bought item is moved to the pantry', async () => {
-    signIn(NEW);
     const { result } = renderCard();
 
     act(() => emitTutorialEvent('list.movedToPantry'));
@@ -156,43 +160,44 @@ describe('useGettingStarted', () => {
   });
 
   it('Offline on Today: a done item stays done with nothing read', () => {
-    signIn(NEW);
-    act(() => useStore.getState().markGettingStartedDone('user-1', ['stock']));
-
-    const { result } = renderCard(null);
+    const { result } = renderCard(null, { keys: [stepKey('stock')] });
 
     expect(doneOf(result.current.card).stock).toBe(true);
   });
 
   it('Hiding the card: gone, including after a restart', () => {
-    signIn(NEW);
     const first = renderCard();
 
     act(() => first.result.current.hide());
     expect(first.result.current.card).toBeNull();
     first.unmount();
 
-    expect(renderCard().result.current.card).toBeNull();
+    expect(renderCard(0, { again: true }).result.current.card).toBeNull();
+  });
+
+  it('Hidden on another phone: the card goes here too', () => {
+    const { result } = renderCard();
+    expect(result.current.card).not.toBeNull();
+
+    act(() => {
+      seedDevice(theAccount(NEW, [GETTING_STARTED_HIDDEN]));
+    });
+
+    expect(result.current.card).toBeNull();
   });
 
   it('The last item: the card says so once, then does not appear again', () => {
-    signIn(NEW);
-    act(() =>
-      useStore.getState().markGettingStartedDone('user-1', ['shop', 'cook']),
-    );
     planAMeal();
-    const first = renderCard(4);
+    const first = renderCard(4, { keys: [stepKey('shop'), stepKey('cook')] });
 
     expect(first.result.current.card?.allDone).toBe(true);
     first.unmount();
 
-    expect(useStore.getState().gettingStarted['user-1']?.retired).toBe(true);
-    expect(renderCard(4).result.current.card).toBeNull();
+    expect(renderCard(4, { again: true }).result.current.card).toBeNull();
   });
 
   // Last: the suppression lasts for the process.
   it('stays out of the way of a Detox run', () => {
-    signIn(NEW);
     suppressFeatureHintsForE2E();
 
     expect(renderCard().result.current.card).toBeNull();

@@ -1,7 +1,10 @@
 import { getOperationAST, type DocumentNode } from 'graphql';
 import { inputTypeNameOf } from '#apollo/utils/documentOperation';
 import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
-import type { WriteSubject } from '#apollo/pendingWrites/types';
+import type {
+  RegisteredWrite,
+  WriteSubject,
+} from '#apollo/pendingWrites/types';
 import type { QueuedMutation, RowAdoption } from './types';
 import { isRecord } from '#utils/isRecord';
 import { versionOf } from '#apollo/utils/returnedVersion';
@@ -16,15 +19,21 @@ export interface QueuedSubject {
   mintedIds: string[];
 }
 
+/** The local write a queued document sends, if it is one. */
+export const localWriteOf = (
+  mutation: DocumentNode,
+): RegisteredWrite | undefined => {
+  // Never throws, as `operationNameOf` does: an unnamed document has none.
+  const name = getOperationAST(mutation)?.name?.value;
+  return name === undefined ? undefined : LOCAL_WRITES[name];
+};
+
 /**
  * What a write's descriptor states of its subject. Unstated, the input's name
  * says: its `id`, minted by a `Create*Input`, deleted by a `Delete*Input`.
  */
-const subjectOf = (mutation: DocumentNode): WriteSubject => {
-  // Never throws, as `operationNameOf` does: an unnamed document has none.
-  const name = getOperationAST(mutation)?.name?.value;
-  return (name === undefined ? undefined : LOCAL_WRITES[name]?.subject) ?? {};
-};
+const subjectOf = (mutation: DocumentNode): WriteSubject =>
+  localWriteOf(mutation)?.subject ?? {};
 
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;

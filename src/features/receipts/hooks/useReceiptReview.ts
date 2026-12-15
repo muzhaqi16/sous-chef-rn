@@ -94,13 +94,13 @@ const HEADER_LINES = 6;
 type DiffersOn =
   | Extract<
       keyof ReceiptCheckInLineInput,
-      'quantity' | 'totalPaid' | 'discount' | 'item'
+      'stockAmount' | 'totalPrice' | 'discount' | 'item'
     >
   | Extract<keyof CreateReceiptCheckInInput, 'storeId'>;
 
 const PURCHASE_DIFFERS: Record<DiffersOn, TranslationKey> = {
-  quantity: 'receipts.review.purchaseDiffersAmount',
-  totalPaid: 'receipts.review.purchaseDiffersPaid',
+  stockAmount: 'receipts.review.purchaseDiffersAmount',
+  totalPrice: 'receipts.review.purchaseDiffersPaid',
   discount: 'receipts.review.purchaseDiffersDiscount',
   item: 'receipts.review.purchaseDiffersItem',
   storeId: 'receipts.review.purchaseDiffersStore',
@@ -110,12 +110,12 @@ const PURCHASE_DIFFERS: Record<DiffersOn, TranslationKey> = {
 const LINE_FACTS: Record<
   Extract<
     keyof ReceiptCheckInLineInput,
-    'quantity' | 'totalPaid' | 'discount' | 'item'
+    'stockAmount' | 'totalPrice' | 'discount' | 'item'
   >,
   ReceiptLineFact
 > = {
-  quantity: 'quantity',
-  totalPaid: 'price',
+  stockAmount: 'quantity',
+  totalPrice: 'price',
   discount: 'price',
   item: 'item',
 };

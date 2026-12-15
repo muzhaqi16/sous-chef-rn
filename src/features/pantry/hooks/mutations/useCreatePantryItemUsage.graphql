@@ -16,7 +16,6 @@ fragment useCreatePantryItemUsage_pantryItem on PantryItem {
   }
   displayAmount {
     value
-    localizedSymbol
     fraction
     unit {
       id
@@ -28,18 +27,10 @@ fragment useCreatePantryItemUsage_pantryItem on PantryItem {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      isDisplayedAsFraction
-      type
     }
   }
   isLowStock

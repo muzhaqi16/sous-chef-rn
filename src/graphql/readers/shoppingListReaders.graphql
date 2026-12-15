@@ -13,7 +13,7 @@ fragment ShoppingListReaders on ShoppingList {
   canMoveToPantry
   completedAt
   completedItems
-  completionRate
+  completionPercent
   currencyCode
   description
   home {
@@ -61,11 +61,11 @@ fragment ShoppingListReaders on ShoppingList {
     name
   }
   templateName
-  totalCost {
+  totalItems
+  totalPrice {
     amount
     currencyCode
   }
-  totalItems
   updatedAt
   version
 }

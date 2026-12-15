@@ -20,7 +20,7 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
       avgDailyFatGrams
       totalMeals
       mealsWithNutrition
-      coveragePercentage
+      mealsWithNutritionPercent
       mealTypeBreakdown {
         mealCount
         mealType
@@ -33,27 +33,27 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
     nutritionGoalProgress {
       overallScore
       caloriesProgress {
-        targetCalories
+        calorieTarget
         currentCalories
-        percentage
+        percent
         status
       }
       proteinProgress {
         targetGrams
         currentGrams
-        percentage
+        percent
         status
       }
       carbsProgress {
         targetGrams
         currentGrams
-        percentage
+        percent
         status
       }
       fatProgress {
         targetGrams
         currentGrams
-        percentage
+        percent
         status
       }
     }

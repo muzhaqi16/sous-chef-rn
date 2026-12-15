@@ -269,14 +269,14 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          issues: [{ path: 'quantity.packages.size' }],
+          issues: [{ path: 'stockAmount.packages.size' }],
         }),
         { ...options, present: 'none' },
       );
 
       expect(settled.failure).toMatchObject({
         field: 'size',
-        body: t('errors.field.quantityPackagesSize'),
+        body: t('errors.field.stockAmountPackagesSize'),
       });
     });
 

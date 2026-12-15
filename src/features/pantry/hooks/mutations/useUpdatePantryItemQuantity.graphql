@@ -15,7 +15,6 @@ fragment useUpdatePantryItemQuantity_pantryItem on PantryItem {
   }
   displayAmount {
     value
-    localizedSymbol
     fraction
     unit {
       id

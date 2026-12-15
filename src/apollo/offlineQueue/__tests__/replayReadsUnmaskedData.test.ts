@@ -49,7 +49,7 @@ const replayClient = (
       totalItems: 5,
       completedItems: 0,
       remainingItems: 5,
-      completionRate: 0,
+      completionPercent: 0,
     },
   ]);
   return new ApolloClient({

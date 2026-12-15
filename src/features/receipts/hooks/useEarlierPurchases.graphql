@@ -28,7 +28,7 @@ query EarlierPurchasesOfItem(
           quantity {
             value
           }
-          unitText
+          unitLabel
           purchasedBy {
             id
           }

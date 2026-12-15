@@ -32,6 +32,7 @@ import {
 } from '#entities/storeChain/storeChainData';
 import { heldEntry } from '#utils/heldEntry';
 import { useFeedStalled } from '#hooks/data/feedState';
+import { moneyOf } from '#entities/currency/moneyData';
 
 const NO_LISTS: ListSummary[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
@@ -61,8 +62,8 @@ const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
   totalItems: list.totalItems,
   completedItems: list.completedItems,
   canMoveToPantry: list.canMoveToPantry,
-  budget: list.budgetAmount,
-  totalCost: list.totalCost,
+  budget: list.budgetAmount && moneyOf(list.budgetAmount),
+  totalCost: list.totalPrice && moneyOf(list.totalPrice),
   targetStore: list.targetStore && {
     id: list.targetStore.id,
     name: list.targetStore.name,

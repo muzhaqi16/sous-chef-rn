@@ -13,7 +13,6 @@ it('starts from the defaults on a blob an earlier version wrote', async () => {
       version: useStore.persist.getOptions().version! - 1,
       state: {
         user: { id: 'user-1', email: 'cook@example.com' },
-        theme: 'DARK',
         selectedHomeId: 'home-1',
       },
     }),
@@ -23,7 +22,6 @@ it('starts from the defaults on a blob an earlier version wrote', async () => {
 
   expect(useStore.getState()).toMatchObject({
     user: null,
-    theme: useStore.getInitialState().theme,
     selectedHomeId: null,
   });
   expect(console.error).toHaveBeenCalledWith(

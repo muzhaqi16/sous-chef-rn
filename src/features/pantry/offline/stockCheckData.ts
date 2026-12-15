@@ -24,11 +24,11 @@ import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { heldRow, useRows } from '#replica/useRow';
-import { toMeasure } from '#entities/pantryItem/stockRows';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import { unnamedUnit } from './stackInputs';
 import type { PantryStockCheckEntryInput } from '#graphql/generated/schemaTypes';
 import {
+  measureIn,
   type UnitIndex,
   unitOfRow,
   useUnitIndex,
@@ -56,7 +56,7 @@ const checkOf = (
   id: stack.id,
   pantryId: stack.pantryId,
   name: stack.itemName,
-  amountLeft: toMeasure(stack.amountLeft),
+  amountLeft: measureIn(units, stack.amountLeft),
   unitSymbol,
   contents: stack.packageSize
     ? {

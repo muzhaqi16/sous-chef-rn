@@ -71,22 +71,24 @@ const toUnitChangePreview = (
 ): UnitChangePreview | null => {
   const fromUnit = units.get(answer.fromUnit.id);
   const toUnit = units.get(answer.toUnit.id);
-  return fromUnit && toUnit ? previewOf(answer, fromUnit, toUnit) : null;
+  return fromUnit && toUnit
+    ? previewOf(answer, { fromUnit, toUnit }, units)
+    : null;
 };
 
-/** What the stack will read as, its figure under the app's name. */
-const shownAfter = ({
-  value,
-  ...reading
-}: NonNullable<PreviewAnswer['displayAmountAfter']>) => ({
-  quantity: value,
-  ...reading,
-});
+/** What the stack will read as, its figure under the app's name; null where its unit is not held. */
+const shownAfter = (
+  { value, unitId, fraction }: NonNullable<PreviewAnswer['displayAmountAfter']>,
+  units: UnitIndex,
+): UnitChangePreview['displayAmountAfter'] => {
+  const unit = units.get(unitId);
+  return unit ? { quantity: value, unit, fraction } : null;
+};
 
 const previewOf = (
   answer: PreviewAnswer,
-  fromUnit: UnitChangePreview['fromUnit'],
-  toUnit: UnitChangePreview['toUnit'],
+  { fromUnit, toUnit }: Pick<UnitChangePreview, 'fromUnit' | 'toUnit'>,
+  units: UnitIndex,
 ): UnitChangePreview => ({
   method: answer.method,
   isExact: answer.isExact,
@@ -108,7 +110,7 @@ const previewOf = (
   willDropThresholds: answer.willDropThresholds,
   conflictingPantryItemId: answer.conflictingPantryItemId,
   displayAmountAfter:
-    answer.displayAmountAfter && shownAfter(answer.displayAmountAfter),
+    answer.displayAmountAfter && shownAfter(answer.displayAmountAfter, units),
   refusal: answer.refusal && {
     code: answer.refusal.code,
     field: answer.refusal.fieldName,
@@ -124,7 +126,11 @@ const shownAsPreviewed = (preview: UnitChangePreview): UnitChangeInputs => ({
   heldQuantity: preview.heldQuantityAfter,
   minQuantity: preview.minQuantityAfter,
   restockQuantity: preview.restockQuantityAfter,
-  shown: preview.displayAmountAfter,
+  shown: preview.displayAmountAfter && {
+    quantity: preview.displayAmountAfter.quantity,
+    unitId: preview.displayAmountAfter.unit.id,
+    fraction: preview.displayAmountAfter.fraction,
+  },
   batches: preview.batches.flatMap(({ batchId, quantityAfter }) =>
     batchId ? [{ batchId, quantity: quantityAfter }] : [],
   ),

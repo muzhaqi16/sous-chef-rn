@@ -34,7 +34,7 @@ import { GetRecipeReviewsDocument } from '#features/recipes/graphql/recipe.gener
 import { UpdateRecipeReviewDocument } from '#features/recipes/graphql/recipeReview.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
 import { scopesReadOf } from '#replica/localReplica';
@@ -132,7 +132,7 @@ export function useRecipeReviewData(recipeId: string) {
     GetRecipeReviewsDocument,
     recipeId && online ? { variables: { id: recipeId } } : skipToken,
   );
-  const answered = usePreservedQueryData(query.data, undefined, recipeId);
+  const answered = usePreservedValue(query.data, undefined, recipeId);
   const answeredReviews = useFragmentList({
     fragment: RecipeReview_RowFragmentDoc,
     fragmentName: 'recipeReview_row',

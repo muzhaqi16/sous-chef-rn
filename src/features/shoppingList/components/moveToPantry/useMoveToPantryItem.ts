@@ -48,7 +48,7 @@ export function useMoveToPantryItem({
       ? {
           id: heldPurchaseUnit.id,
           type: heldPurchaseUnit.type,
-          symbol: purchase.unitText,
+          symbol: purchase.unitLabel,
         }
       : null;
 

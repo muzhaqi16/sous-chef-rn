@@ -10,7 +10,7 @@ import {
   aWaitingWrite,
 } from '#/test-utils/builders/waitingWrites';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { changeLanguage, getResolvedLanguage, t } from '#i18n';
 import { Environment } from '#utils/environment';
 import { authService } from '#services/authService';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -133,6 +133,10 @@ beforeEach(() => {
   });
 });
 
+afterEach(async () => {
+  await act(() => changeLanguage('en'));
+});
+
 describe('the profile screen', () => {
   it('names the person by their full name and shows their email', async () => {
     await openProfile();
@@ -168,18 +172,14 @@ describe('the profile screen', () => {
     expect(mockNav[opened]).toHaveBeenCalledTimes(1);
   });
 
-  it('switches to a language picked at once, and saves it', async () => {
-    const server = await openProfile({
-      server: new EdgeServer().holds(UpdateUserPreferencesDocument),
-    });
+  // The session records it on the account (`useRecordAppLanguage`).
+  it('switches to a language picked at once', async () => {
+    await openProfile();
 
     await call('language', 'onSave', 'es');
-    await server.receives(UpdateUserPreferencesDocument);
 
     expect(row('language').value).toBe('es');
-    expect(server.requestsFor(UpdateUserPreferencesDocument)).toMatchObject([
-      { input: { regional: { language: 'es' } } },
-    ]);
+    expect(getResolvedLanguage()).toBe('es');
   });
 
   it('saves a currency picked', async () => {

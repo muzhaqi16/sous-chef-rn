@@ -293,22 +293,19 @@ describe('ReceiptReviewScreen rows', () => {
   });
 
   // The API names the known unit a printed one stands for; the line reads it
-  // in the app's language until the user types a unit of their own.
+  // in the app's copy until the user types a unit of their own.
   it('shows a printed unit as the unit it names, else as printed', async () => {
-    const piece = {
-      symbol: 'pc',
-      localizedSymbolForms: { one: 'pz', other: 'pz' },
-    };
+    const piece = { symbol: 'pc' };
     await openReview(
       receipt(
         [
-          item('TOMATOES', undefined, { unit: 'pc', measureUnit: piece }),
+          item('TOMATOES', undefined, { unit: 'PCS', measureUnit: piece }),
           item('BASIL', undefined, { unit: 'bnch' }),
           item('ONIONS', undefined, { unit: 'pc', measureUnit: piece }),
         ],
         {
           choices: {
-            0: lineChoice({ quantity: 2, unitText: 'pc' }),
+            0: lineChoice({ quantity: 2, unitText: 'PCS' }),
             1: lineChoice({ quantity: 1, unitText: 'bnch' }),
             2: lineChoice({ quantity: 3, unitText: 'kg' }),
           },
@@ -316,16 +313,13 @@ describe('ReceiptReviewScreen rows', () => {
       ),
     );
 
-    expect(screen.getByText(/TOMATOES · 2 pz/)).toBeTruthy();
+    expect(screen.getByText(/TOMATOES · 2 pc/)).toBeTruthy();
     expect(screen.getByText(/BASIL · 1 bnch/)).toBeTruthy();
     expect(screen.getByText(/ONIONS · 3 kg/)).toBeTruthy();
   });
 
   it('shows packages as how many, each holding what', async () => {
-    const fluidOunce = {
-      symbol: 'fl oz',
-      localizedSymbolForms: { one: 'oz liq', other: 'oz liq' },
-    };
+    const fluidOunce = { symbol: 'fl oz' };
     await openReview(
       receipt(
         [
@@ -352,7 +346,7 @@ describe('ReceiptReviewScreen rows', () => {
       ),
     );
 
-    expect(screen.getByText(/WHOLE MILK · 1 x 64 oz liq/)).toBeTruthy();
+    expect(screen.getByText(/WHOLE MILK · 1 x 64 fl oz/)).toBeTruthy();
     expect(screen.getByText(/OAT MILK · 2 x 1 L/)).toBeTruthy();
   });
 });

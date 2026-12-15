@@ -15,6 +15,7 @@ import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 import { useCreateShoppingList } from '../useCreateShoppingList';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 
 const FALLBACK = 'Failed to create list';
 // The server's id validator: cuid2, or a legacy cuid v1 / 24-char hex.
@@ -125,7 +126,7 @@ describe('useCreateShoppingList', () => {
         isDefault: false,
         homeId: 'home-1',
         tags: ['staples'],
-        budgetAmount: { amount: 40, currencyCode: 'USD' },
+        budgetAmount: { amount: '40', currencyCode: 'USD' },
         mealPlanId: 'plan-1',
       },
     ],
@@ -255,8 +256,8 @@ describe('a list made with its lines', () => {
       {
         id: 'line-1',
         item: { inline: { id: shown?.itemId, name: 'Tomatoes' } },
-        // A unit named with no amount is one of it.
-        quantity: { value: 1, unit: { name: 'pc' } },
+        // A unit word with no id goes as one piece, under the word.
+        quantity: { value: 1, unit: PIECE_REF },
         unitLabel: 'pc',
       },
     ]);

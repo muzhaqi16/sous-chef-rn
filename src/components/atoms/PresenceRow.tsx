@@ -6,7 +6,10 @@ import Animated, {
 import { SLIDE_PRESETS } from '#constants/animations';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
 import { useSlideAnimation } from '#hooks/animations/useSlideAnimation';
-import type { PresentRow } from '#hooks/animations/useRowPresence';
+import {
+  RowPresenceContext,
+  rowPresenceOf,
+} from '#hooks/animations/useRowPresence';
 import { motion } from '#theme/motion';
 
 const ARRIVAL: CSSTransitionProperties = {
@@ -17,25 +20,23 @@ const ARRIVAL: CSSTransitionProperties = {
 const SHOWN: ViewStyle = { opacity: 1 };
 const CLEAR: ViewStyle = { opacity: 0 };
 
-interface PresenceRowProps
-  extends Pick<PresentRow<unknown>, 'leaving' | 'hidden'> {
+interface PresenceRowProps {
+  /** The row's key in its `useRowPresence` list. */
   rowKey: string;
-  /** The slide out has ended: `useRowPresence`'s `onLeft`. */
-  onLeft: (key: string) => void;
   children: React.ReactNode;
 }
 
 /**
- * A row of a `useRowPresence` list: it slides out while `leaving`, back when
- * it stops leaving, and fades in once `hidden` clears.
+ * A row of a `useRowPresence` list, under its `RowPresenceContext`: it slides
+ * out while leaving, back when it stops leaving, and fades in once it shows.
  */
 export const PresenceRow: React.FC<PresenceRowProps> = ({
   rowKey,
-  leaving,
-  hidden,
-  onLeft,
   children,
 }) => {
+  const presence = RowPresenceContext.useValue();
+  const { leaving, direction, hidden } = rowPresenceOf(presence, rowKey);
+  const { onLeft } = presence;
   // Reanimated's CSS transitions ignore reduce motion.
   const motionEnabled = useMotionEnabled();
   const { animatedSlideStyle, triggerSlide, resetSlide } = useSlideAnimation({
@@ -44,7 +45,7 @@ export const PresenceRow: React.FC<PresenceRowProps> = ({
   });
 
   const follow = useEffectEvent((slidingOut: boolean) => {
-    if (slidingOut) triggerSlide(1, () => onLeft(rowKey));
+    if (slidingOut) triggerSlide(direction, () => onLeft(rowKey));
     else resetSlide();
   });
   useEffect(() => {

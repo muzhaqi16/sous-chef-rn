@@ -11,7 +11,7 @@ import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useScreenTelemetry } from '#hooks/performance/useScreenTelemetry';
-import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
+import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { SortableShoppingList } from '#features/shoppingList/components/SortableShoppingList/SortableList';

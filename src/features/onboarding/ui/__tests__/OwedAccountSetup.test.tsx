@@ -59,7 +59,7 @@ const owe = (accountSetupOwed: boolean) =>
   useStore.setState({
     user: USER,
     userPreferences: {
-      [USER.id]: { showShoppingListImages: true, accountSetupOwed },
+      [USER.id]: { accountSetupOwed },
     },
   });
 
