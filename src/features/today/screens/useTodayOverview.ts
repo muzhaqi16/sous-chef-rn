@@ -4,13 +4,13 @@ import { fromDateKey } from '#domain/dateKey';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useToday } from '#hooks/app/useToday';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { readFeedAgain } from '#hooks/data/feedState';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
-import { useServerRecipeSuggestions } from '#features/recipes/hooks/useServerRecipeSuggestions';
+import { usePantrySuggestions } from '#features/recipes/hooks/usePantrySuggestions';
 import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
 import { useSavedRecipeIds } from '#entities/recipe/recipeData';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
@@ -18,7 +18,6 @@ import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveS
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
 import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
 import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
-import { feedEngine } from '#apollo/feed/feedEngine';
 
 /** How many of Recipes' pantry suggestions Today previews. */
 export const SUGGESTION_PREVIEW = 3;
@@ -99,11 +98,9 @@ export function useTodayOverview() {
       recipeId: item.recipe?.id ?? null,
     }));
 
-  const suggestionsEnabled = useFeatureFlag('pantrySuggestions');
-  const suggestions = useServerRecipeSuggestions(
-    suggestionsEnabled && isFocused,
-    { fetchPolicy: 'cache-first' },
-  );
+  const suggestions = usePantrySuggestions(isFocused, {
+    fetchPolicy: 'cache-first',
+  });
 
   const {
     lists,
@@ -157,14 +154,12 @@ export function useTodayOverview() {
     /** The first run starts by creating or joining a household. */
     needsHousehold: hasNoHousehold,
     // The counts and the lists are the feed's: it reads them again.
-    retry: () => {
-      feedEngine.retry();
-    },
+    retry: readFeedAgain,
     refreshing,
     /** Pull to refresh: every section asks again, and the spinner waits for all. */
     refresh: () => {
       void executeRefreshWithFinally(
-        () => Promise.allSettled([refetchLists(), suggestions.refresh()]),
+        () => Promise.allSettled([refetchLists(), suggestions?.refresh()]),
         setRefreshing,
       );
     },
@@ -174,11 +169,9 @@ export function useTodayOverview() {
     moreMeals: dayMeals.length > meals.length,
     mealsState,
     // The plans are the feed's: it reads them again.
-    retryMeals: () => {
-      feedEngine.retry();
-    },
+    retryMeals: readFeedAgain,
     suggestions: {
-      items: suggestionsEnabled
+      items: suggestions
         ? toDisplayItems(
             suggestions.rows.slice(0, SUGGESTION_PREVIEW),
             t,
@@ -186,11 +179,11 @@ export function useTodayOverview() {
           )
         : [],
       /** Asked and not yet answered: the section holds its rows' place. */
-      loading: suggestions.loading,
+      loading: suggestions?.loading ?? false,
       /** Until they answer, whether the pantry holds anything decides. */
-      fromPantry: suggestions.loading
+      fromPantry: suggestions?.loading
         ? (stats?.totalItems ?? 0) > 0
-        : suggestions.fromPantry,
+        : suggestions?.fromPantry ?? false,
     },
     shopping: activeList
       ? {

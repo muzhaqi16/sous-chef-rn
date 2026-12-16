@@ -2,7 +2,7 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
-import { DEFAULT_CURRENCY } from '#domain/currency';
+import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 import { useStore } from '#store';
 import { useSettingsMirror } from '../useSettingsMirror';
 

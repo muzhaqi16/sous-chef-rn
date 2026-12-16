@@ -20,7 +20,7 @@ import { HomeCard } from '#features/home/components/HomeCard';
 import {
   getInvitableRoles,
   canInviteToHome,
-} from '#features/home/utils/homePermissions';
+} from '#features/home/domain/homePermissions';
 import { commonStyles } from '#styles/commonStyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useDataState } from '#hooks/app/useDataState';

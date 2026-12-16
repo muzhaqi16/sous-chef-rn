@@ -5,7 +5,7 @@ import {
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useDataState } from '#hooks/app/useDataState';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
-import { useFeedStalled } from '#hooks/data/feedState';
+import { heldReadLoading, useFeedStalled } from '#hooks/data/feedState';
 
 /** The template an edit session loads from the device; none while creating a new one. */
 export function useMealTemplateForEdit(templateId: string | undefined) {
@@ -19,7 +19,9 @@ export function useMealTemplateForEdit(templateId: string | undefined) {
     meals.flatMap(meal => (meal.recipe ? [meal.recipe.id] : [])),
   );
   const state = useDataState({
-    loading: !!templateId && !template && !notFound && !offline && !stalled,
+    loading:
+      !!templateId &&
+      heldReadLoading({ held: !!template, notFound, offline, stalled }),
     hasResult: !!template,
     isEmpty: !template,
     skipped: !templateId,

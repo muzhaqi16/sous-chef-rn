@@ -1,6 +1,6 @@
 import type { Translate } from '#i18n/types';
 import type { UnitType } from '#domain/measure';
-import { DEFAULT_CURRENCY } from '#domain/currency';
+import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** An amount and the currency it is in, as the API states every amount. */

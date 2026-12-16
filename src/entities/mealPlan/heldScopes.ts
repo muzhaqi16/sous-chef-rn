@@ -1,5 +1,4 @@
 import { asc, eq } from 'drizzle-orm';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
@@ -11,16 +10,15 @@ import {
   mealPlanItemRows,
   type MealPlanItemRow,
 } from './mealPlanRows.generated';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 // A position's kind is the feed's string.
 export const MEAL_PLAN_KIND: string = SyncScopeKind.MealPlan;
 export const MEAL_TEMPLATE_KIND: string = SyncScopeKind.MealTemplate;
-
-/** Asks the feed again for what it has not read, loading while it does. */
-export const readAgain = async () => {
-  feedEngine.retry();
-};
 
 /**
  * A read of a kind's root table, answered only once every scope of that kind
@@ -51,8 +49,8 @@ export function useHeldRoots<T>(
   );
   return {
     rows: active ? rows : undefined,
-    loading: active && !held && !offline && !stalled,
-    refetch: readAgain,
+    loading: active && heldReadLoading({ held, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }
 

@@ -52,6 +52,7 @@ import {
 import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import { unitRef } from '#entities/unit/unitData';
 import { cachedRecord } from '#replica/cachedRecord';
+import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import type { CaptureContext } from '#replica/pendingWrite';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 import { withCurrentMealVersion } from './cookReplay';
@@ -94,19 +95,6 @@ type Content = NonNullable<Revision['proposed']>;
 type ProposedLine = Content['ingredients'][number];
 /** The content fields an edit states; one it leaves out is unchanged. */
 type StatedContent = Partial<Omit<Content, '__typename' | 'ingredients'>>;
-
-// What the server gives a new row, so an edit queued behind its create has a
-// version to state.
-const NEW_ROW_VERSION = 1;
-
-/**
- * A recipe the server makes, before the create states its own fields:
- * unrated, unreviewed and unpublished, as the table's default is.
- */
-const FRESH_RECIPE: RecipeFields = {
-  ...RECIPE_DEFAULTS.fields,
-  version: NEW_ROW_VERSION,
-};
 
 /** A recipe's lines in their order, as the write has left them. */
 const linesOf = (read: RowRead, recipeId: string): Line[] =>
@@ -429,7 +417,7 @@ function createdRow(
   const cook = input.timing?.cookTimeMinutes ?? null;
   const calories = input.nutrition?.caloriesPerServing ?? null;
   return {
-    ...FRESH_RECIPE,
+    ...RECIPE_DEFAULTS.fields,
     id,
     createdBy,
     name: input.name,
@@ -515,7 +503,7 @@ function forkedRow(
   createdBy: RecipeFields['createdBy'],
 ): RecipeFields {
   return {
-    ...FRESH_RECIPE,
+    ...RECIPE_DEFAULTS.fields,
     id,
     createdBy,
     name,

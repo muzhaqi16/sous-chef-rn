@@ -1,9 +1,12 @@
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useSavedRecipeList } from '#features/recipes/offline/recipeData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { sortedLabels } from '#features/recipes/utils/folders';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 /** The folders the person's saves sit in, read from the saves the device holds. */
 export function useRecipeFolders() {
@@ -14,7 +17,11 @@ export function useRecipeFolders() {
     (saves ?? []).flatMap(save => (save.folder ? [save.folder] : [])),
   );
   const state = useDataState({
-    loading: saves === undefined && !offline && !stalled,
+    loading: heldReadLoading({
+      held: saves !== undefined,
+      offline,
+      stalled,
+    }),
     hasResult: saves !== undefined,
     isEmpty: folders.length === 0,
   });
@@ -26,9 +33,7 @@ export function useRecipeFolders() {
       state === 'offline' || state === 'error'
         ? {
             state,
-            onRetry: () => {
-              feedEngine.retry();
-            },
+            onRetry: readFeedAgain,
           }
         : undefined,
   };

@@ -7,8 +7,8 @@ import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
 import type { MealPlan, PlannedMeal } from './domain/mealPlan';
+import { readFeedAgain } from '#hooks/data/feedState';
 import {
-  readAgain,
   MEAL_PLAN_KIND,
   readPlanMeals,
   useHeldRoots,
@@ -92,7 +92,7 @@ export function useHeldMealPlan(id: string | null) {
   return {
     plan: row ? toMealPlan(row) : null,
     notFound,
-    refetch: readAgain,
+    refetch: readFeedAgain,
   };
 }
 

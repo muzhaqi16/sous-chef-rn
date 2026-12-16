@@ -708,7 +708,9 @@ describe('an edit of a stack', () => {
     expect(writes.current.stack).toMatchObject(shows);
   });
 
-  it('sends a picked location by its id and a typed brand by its name', async () => {
+  // The shown brand is one the device has never read, at version 0; the lock
+  // is the stack's own version.
+  it('sends a picked location by its id and a typed brand by its name, at the stack’s version', async () => {
     const server = new EdgeServer();
     const writes = onDevice(server, [labelled]);
 
@@ -723,6 +725,7 @@ describe('an edit of a stack', () => {
     expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
       expect.objectContaining({
         input: expect.objectContaining({
+          version: 3,
           storage: { storageLocation: { id: 'loc-2' } },
           brand: { name: 'Sunrise' },
         }),

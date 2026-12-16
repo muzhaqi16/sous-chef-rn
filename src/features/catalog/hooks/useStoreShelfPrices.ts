@@ -10,7 +10,7 @@ import { useCurrencyDecimals, type DecimalsOf } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { useShelfPricesOffered } from './useShelfPricesOffered';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { formatMonthDay } from '#utils/formatters/date';
 import { formatCurrency } from '#utils/formatters/number';
@@ -285,7 +285,7 @@ export function useStoreShelfPrices(
   const { t } = useTranslation();
   const decimalsOf = useCurrencyDecimals();
   const units = useUnitIndex();
-  const offered = useFeatureFlag('storeShelfPrices');
+  const offered = useShelfPricesOffered();
   const pricesShown = useBudgetAndPricesEnabled();
   const subject =
     offered && pricesShown && itemId && listId ? { itemId, listId } : null;

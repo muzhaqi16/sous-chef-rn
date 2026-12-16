@@ -67,6 +67,29 @@ describe('useFolderActions', () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it('is busy while a move is on its way to the server', async () => {
+    const { result, server } = renderFolders(
+      new EdgeServer()
+        .answers(DeleteRecipeFolderDocument, moved)
+        .holds(DeleteRecipeFolderDocument),
+    );
+
+    let renaming: Promise<boolean> | undefined;
+    act(() => {
+      renaming = result.current.renameFolder('Weeknight', 'Dinners');
+    });
+    await server.receives(DeleteRecipeFolderDocument);
+
+    expect(result.current.loading).toBe(true);
+
+    await server.release(DeleteRecipeFolderDocument);
+    await act(async () => {
+      await renaming;
+    });
+
+    expect(result.current.loading).toBe(false);
+  });
+
   describe('renameFolder', () => {
     it.each([
       ['to the same name', 'Weeknight', 'Weeknight'],

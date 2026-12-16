@@ -6,7 +6,7 @@ import {
   canDelete,
   canView,
   type PermissionLevel,
-} from '#features/mealPlan/utils/homeLinkedPermissions';
+} from '#features/mealPlan/domain/homeLinkedPermissions';
 
 describe('homeLinkedPermissions', () => {
   describe('mapRoleToPermissionLevel', () => {

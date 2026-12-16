@@ -14,7 +14,7 @@ import {
 import { Icon, type IconName } from '#components/atoms/Icon';
 import { useTranslation } from '#i18n';
 import type { AisleHeaderRow } from '#features/shoppingList/components/SortableShoppingList/types';
-import type { AisleRouteNote } from '#features/shoppingList/screens/useAisleView';
+import type { AisleRouteNote } from '#features/shoppingList/screens/useLearnedRouteNote';
 import type {
   StoreModeEstimate,
   StoreModeTab,

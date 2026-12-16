@@ -66,7 +66,7 @@ store.
 
 Edit controls (tab-bar add button, checkbox, swipe-delete, "+") render only when
 `useMealPlanPermissions(plan).canEdit` is true. Permissions follow the home-linked
-model in `utils/homeLinkedPermissions.ts`: the owner is `plan.user` (not
+model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 `createdBy`); a home `MEMBER` edits but cannot delete.
 
 ## Hooks

@@ -1,3 +1,10 @@
+/**
+ * The `version` of a row the device creates: the API creates every versioned
+ * row at `version Int @default(1)`, and an edit queued behind the create
+ * states it as its lock.
+ */
+export const NEW_ROW_VERSION = 1;
+
 /** The record a field holds where it holds one: itself, or a list's entry. */
 type RecordIn<TValue> = NonNullable<
   TValue extends readonly (infer TEntry)[] ? TEntry : TValue

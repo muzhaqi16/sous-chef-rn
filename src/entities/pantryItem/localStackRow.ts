@@ -67,7 +67,6 @@ export function completeLocalStack(
   return {
     ...fields,
     id,
-    version: 1,
     createdAt: now,
     updatedAt: now,
     pantryId: row.pantryId,

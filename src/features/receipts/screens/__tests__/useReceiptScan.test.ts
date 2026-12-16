@@ -158,15 +158,15 @@ afterEach(() => storage.restore());
 const renderScan = (
   serverParsing = true,
   deviceReading = false,
-  deviceReceiptModel = false,
+  deviceModel = false,
 ) => {
   const onCancel = jest.fn();
   const view = renderHookOnDevice(
-    () => useReceiptScan({ onCancel, serverParsing, deviceReading }),
+    () =>
+      useReceiptScan({ onCancel, serverParsing, deviceReading, deviceModel }),
     {
       seed: [anAccount({ id: ME, receiptPhotoConsent: consent })],
       link: server.link,
-      buildFlags: { deviceReceiptModel },
     },
   );
   return { ...view, onCancel };
@@ -1534,7 +1534,7 @@ describe('useReceiptScan', () => {
         expect(useReceiptDraftStore.getState().draft?.parsed).toBeUndefined();
       });
 
-      it('reads by the rules alone with `deviceReceiptModel` off', async () => {
+      it('reads by the rules alone, never asking for the model, with the model off', async () => {
         const { result } = renderScan(true, true);
 
         await drained(() => result.current.scan());

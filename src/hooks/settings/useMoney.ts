@@ -6,7 +6,7 @@ import {
 import { useCurrencies } from '#entities/currency/currencyData';
 import { useStoredCurrency } from '#store/useAppStore';
 import { formatCurrency } from '#utils/formatters/number';
-import { DEFAULT_CURRENCY } from '#domain/currency';
+import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 
 /**
  * Money at its currency's `decimalPlaces`, the precision the server stores it

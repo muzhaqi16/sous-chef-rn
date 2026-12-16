@@ -667,6 +667,31 @@ describe('vouching for a stack past its date', () => {
   });
 });
 
+// A use from one batch alone is part of stock tracking.
+describe('using one batch', () => {
+  const TWO_BATCHES: PantryItemBatchSeed[] = [
+    { id: 'b1', status: 'ACTIVE', quantity: 1 },
+    { id: 'b2', status: 'ACTIVE', quantity: 1 },
+  ];
+
+  it.each([
+    { tracking: 'on', stockChecks: true, offered: true },
+    { tracking: 'off', stockChecks: false, offered: false },
+  ])(
+    'is offered on each batch with stock tracking $tracking: $offered',
+    async ({ stockChecks, offered }) => {
+      await openDetail({ batches: TWO_BATCHES, stockChecks });
+
+      expect(screen.getAllByLabelText(t('a11y.wasteBatch'))).toHaveLength(2);
+      for (const { id } of TWO_BATCHES) {
+        expect(screen.queryByTestId(pantryTestIDs.batchUse(id)) !== null).toBe(
+          offered,
+        );
+      }
+    },
+  );
+});
+
 describe('recipes to try', () => {
   it('opens a suggestion with what its card shows', async () => {
     const server = holdingIt().answers(CatalogRecipesForItemDocument, {

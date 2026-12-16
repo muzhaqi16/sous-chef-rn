@@ -8,11 +8,9 @@ import { GetOnboardingItemsDocument } from './useOnboardingItems.generated';
 /**
  * The catalog foods the kitchen step offers, curated and ranked by how many
  * recipes call for them, never a branded product. A food with any alert for
- * the user's own answers is left out, a trace or a diet included: the API
- * raises a meat department as MAY_CONTAIN for a diet. The curated path applies
- * only `types` and `level`; any other filter is a VALIDATION_FAILED.
- * `hasLoaded` sits beside `loading` because `cache-and-network` reports
- * loading on every mount whatever the cache holds.
+ * the user's answers is left out, a trace or a diet included: the API raises a
+ * meat department as MAY_CONTAIN for a diet. The curated path refuses any
+ * filter but `types` and `level`; `hasLoaded`, as `loading` is set each mount.
  */
 export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
   const homeId = useSelectedHomeId();

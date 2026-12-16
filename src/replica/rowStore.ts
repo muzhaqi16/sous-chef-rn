@@ -169,13 +169,11 @@ export class RowStore {
   ) {}
 
   /**
-   * Opens `name` with each table brought to its definition, its rows kept
-   * while their shape holds: an app update must not leave an offline person
-   * with nothing it can still read. A table that changed shape starts empty,
-   * and it or one new to a store held before reads in full once the server is
-   * reachable, as every position is dropped: a scope's position never covered
-   * the rows of a table it did not have. A deleted row is overwritten, so emptying the store leaves none
-   * of it in the file.
+   * Opens `name` with each table brought to its definition, its rows kept while
+   * their shape holds, so an update leaves an offline person rows to read. A
+   * table that changed shape starts empty, and every position is dropped, as
+   * none covered a table its scope lacked, so it reads in full once reachable.
+   * A deleted row is overwritten, so an emptied store leaves none in the file.
    */
   static open(name: string, schema: RowSchema): RowStore {
     const { connection, opening } = requirePlatform('rowDatabase').open(name);

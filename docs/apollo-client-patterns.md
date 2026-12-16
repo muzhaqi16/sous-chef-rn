@@ -460,8 +460,12 @@ const updated = appliedPayload(settled.data)?.item;
   (`sous-chef/network-read-selects-version`). A fragment no operation spreads
   only feeds `readFragment` / `writeFragment` and is exempt.
 - **A version is never invented, because a write sends it as the lock.** A
-  hand-built row states the version it knows from an answer, else the one
-  the cache holds, else 0, and 0 only for a row the server hasn't created.
+  hand-built row states the version from an answer, else the one the cache
+  holds, else 1 for a row the device creates (`NEW_ROW_VERSION`,
+  `src/replica/rowDefaults.ts`): the API creates every versioned row at
+  `version Int @default(1)`. A reference to a row the cache doesn't hold,
+  such as a planned meal's recipe, carries 0, and no write sends it: an input
+  states only its own row's version.
 - **`answerOrderingLink` keeps a newer row** (`src/apollo/links/`). When an answer's copy of a row has a lower
   `version` than the one the server last gave the device, the link lays the
   device's copy over the answer before Apollo stores it: scalars, embedded

@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY } from '#domain/currency';
+import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 import type {
   PantryItemOrder,
   UnitSystem,

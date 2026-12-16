@@ -29,7 +29,7 @@ import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePagin
 import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { DEFAULT_CURRENCY } from '#domain/currency';
+import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 import { unitIdOf } from '#/test-utils/builders/reference';
 import { money } from '#/test-utils/fixtures/money';
 import {

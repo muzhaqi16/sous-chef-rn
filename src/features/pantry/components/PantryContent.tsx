@@ -142,13 +142,11 @@ export const PantryContent = React.forwardRef<
     // pantry show their own.
     const initialSkeletons =
       loading && !searchQuery && !noHomeSelected && !noHomes && !noPantries;
-    // Until a server search answers, an empty list is not "no results".
-    const showSkeletons = initialSkeletons;
 
     // Skeletons and rows never show together. A tab switch needs no cover of
     // its own: a tab read before arrives with its rows, one never read with
-    // none (`usePantryQueryFilterSwitch.test.ts`).
-    const bodyItems = showSkeletons ? [] : sortedItems;
+    // none (`PantryContent.test.tsx`).
+    const bodyItems = initialSkeletons ? [] : sortedItems;
     const isEmpty = bodyItems.length === 0;
 
     // The ROWS hold still under a sheet, where each write would re-render every
@@ -336,7 +334,7 @@ export const PantryContent = React.forwardRef<
                     ListFooterComponent={
                       !footerVisible ? null : isEmpty ? (
                         <PantryEmptyState
-                          showSkeletons={showSkeletons}
+                          showSkeletons={initialSkeletons}
                           searchQuery={searchQuery}
                           itemCount={items.length}
                           locationFilter={locationFilter}

@@ -122,8 +122,6 @@ function completeLine(
   return {
     ...fields,
     id: line.id,
-    // The server owns the version; its answer carries the real one.
-    version: 1,
     createdAt: now,
     updatedAt: now,
     shoppingList: { ...fields.shoppingList, id: listId },
@@ -164,7 +162,6 @@ function completeList(
   return {
     ...fields,
     id: list.id,
-    version: 1,
     updatedAt: now,
     name: list.name,
     isDefault: list.isDefault ?? false,

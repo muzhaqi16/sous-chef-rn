@@ -1,9 +1,7 @@
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { useLineDetail } from '#entities/shoppingList/shoppingListData';
-import {
-  retryRowRead,
-  useRowLineGone,
-} from '#features/shoppingList/offline/useRowListReads';
+import { useRowLineGone } from '#features/shoppingList/offline/useRowListReads';
+import { readFeedAgain } from '#hooks/data/feedState';
 import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
 
@@ -29,7 +27,7 @@ export function useShoppingListItemDetail(itemId: string, listId: string) {
 
   const retry = () => {
     if (isUnconfirmed) return;
-    void retryRowRead();
+    void readFeedAgain();
   };
 
   return { item, notFound, state, retry };

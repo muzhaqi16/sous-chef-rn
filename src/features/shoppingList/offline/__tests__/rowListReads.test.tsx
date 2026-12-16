@@ -166,14 +166,36 @@ it('reads a list the device does not hold as offline, never as empty', () => {
   expect(result.current).toBe('offline');
 });
 
-it('waits for a list the device does not hold while the server is reachable', () => {
-  const { result } = renderHookWithApollo(
-    () => usePaginatedShoppingItems({ listId: 'list-9' }),
-    { operationMocks: [] },
-  );
+it.each([
+  {
+    what: 'a list the device does not hold',
+    listId: 'list-9',
+    replicaOpen: true,
+    lists: 'ready',
+  },
+  {
+    what: 'a held list, and the lists, before the replica opens',
+    listId: 'list-1',
+    replicaOpen: false,
+    lists: 'loading',
+  },
+])(
+  'waits for $what while the server is reachable',
+  ({ listId, replicaOpen, lists }) => {
+    if (!replicaOpen) endReplicaProcess();
 
-  expect(result.current.state.loading).toBe(true);
-});
+    const { result } = renderHookWithApollo(
+      () => ({
+        lines: usePaginatedShoppingItems({ listId }).state.loading,
+        detail: useShoppingListItemsQuery(listId).loading,
+        lists: useShoppingListsLite().state,
+      }),
+      { operationMocks: [] },
+    );
+
+    expect(result.current).toEqual({ lines: true, detail: true, lists });
+  },
+);
 
 /** The feed's read of the reach: these lists, each read in full. */
 const reachRead = (listIds: readonly string[]) => {

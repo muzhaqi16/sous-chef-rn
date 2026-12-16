@@ -1,5 +1,4 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { readInRow } from '#apollo/feed/readInRow';
 import type { Pantry } from '#entities/pantryItem/domain/pantry';
@@ -16,7 +15,11 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 import type {
   Home,
   HomeListing,
@@ -221,10 +224,6 @@ function readListings(
     });
 }
 
-const readAgain = async () => {
-  feedEngine.retry();
-};
-
 /**
  * The person's homes from the replica. An answer only once every home the
  * person reaches is held: short of that, an absent home is not a home gone, so
@@ -268,8 +267,8 @@ export function useHomeListings({
   );
   return {
     homes: active ? homes : undefined,
-    loading: active && !held && !offline && !stalled,
-    refetch: readAgain,
+    loading: active && heldReadLoading({ held, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }
 

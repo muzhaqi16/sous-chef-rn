@@ -13,7 +13,7 @@ import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
 import { useUser } from '#store/useAppStore';
-import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
+import type { MealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
 import { Text } from '#components/atoms/Text';

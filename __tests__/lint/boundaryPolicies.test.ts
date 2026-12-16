@@ -222,6 +222,24 @@ const CASES: Case[] = [
     blocked: true,
   },
   {
+    label: 'a flag read in a screen, outside its decision hook',
+    filePath: 'src/features/profile/screens/AppSettingsScreen.tsx',
+    code: `import { useFeatureFlag as x } from '#hooks/settings/useFeatureFlag';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a flag read in its decision hook',
+    filePath: 'src/features/recipes/hooks/usePantrySuggestions.ts',
+    code: `import { useFeatureFlag as x } from '#hooks/settings/useFeatureFlag';\n${VALUE_USE}`,
+    blocked: false,
+  },
+  {
+    label: "the server's flags kept read at the session root",
+    filePath: 'src/bootstrap/AuthenticatedSubscriptions.tsx',
+    code: `import { useServerFeatureFlagsRead as x } from '#hooks/settings/useFeatureFlag';\n${VALUE_USE}`,
+    blocked: false,
+  },
+  {
     label: "Apollo's useSubscription outside the recovering wrapper",
     filePath: 'src/hooks/apollo/useChangeFeed.ts',
     code: `import { useSubscription as x } from '@apollo/client/react';\n${VALUE_USE}`,

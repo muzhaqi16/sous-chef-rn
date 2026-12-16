@@ -1,5 +1,4 @@
 import { asc } from 'drizzle-orm';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import type { Currency } from '#domain/reference';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { kindRead } from '#replica/heldIndex';
@@ -34,8 +33,3 @@ export const useCurrencies = (): readonly Currency[] | null =>
     currenciesIn,
     null,
   );
-
-/** Asks the feed for the currencies again, as a failed read's retry does. */
-export const readCurrenciesAgain = (): void => {
-  feedEngine.retry();
-};

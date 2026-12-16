@@ -1,4 +1,3 @@
-import { feedEngine } from '#apollo/feed/feedEngine';
 import type { HomeDetail } from '#entities/home/domain/home';
 import {
   useHeldHome,
@@ -8,7 +7,11 @@ import {
 import { useDataState } from '#hooks/app/useDataState';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useHomeInviteSurface } from '../components/useHomeInviteSurface';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 /**
  * A home's detail from its rows, the join code and invites read online.
@@ -37,7 +40,7 @@ export function useHomeDetailRead(homeId: string) {
       }
     : null;
   const homeState = useDataState({
-    loading: !held && !notFound && !offline && !stalled,
+    loading: heldReadLoading({ held: !!held, notFound, offline, stalled }),
     hasResult: !!held || notFound,
     isEmpty: !held,
   });
@@ -45,8 +48,6 @@ export function useHomeDetailRead(homeId: string) {
     home,
     homeState,
     inviteSurfaceHeld: surface !== null,
-    refetch: async () => {
-      feedEngine.retry();
-    },
+    refetch: readFeedAgain,
   };
 }

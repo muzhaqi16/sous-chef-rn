@@ -3,7 +3,6 @@ import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useHeldBrandLists } from '#entities/account/accountData';
 import type { BrandList } from '#entities/account/domain/brandList';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -21,14 +20,14 @@ import {
   useUpdateBrandList,
   type BrandListChanges,
 } from '#features/profile/offline/brandListWrites';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 /** One of the user's lists, as the screens and the scan card show it. */
 export type BrandListView = BrandList;
-
-const catchUp = async () => {
-  feedEngine.retry();
-};
 
 /**
  * The user's own brand lists and their writes. Every write shows on the
@@ -42,7 +41,7 @@ export function useBrandLists() {
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
   const state = useDataState({
-    loading: !held && !offline && !stalled,
+    loading: heldReadLoading({ held, offline, stalled }),
     hasResult: held,
     isEmpty: lists.length === 0,
   });
@@ -120,7 +119,7 @@ export function useBrandLists() {
     /** True once the account's lists are held. */
     loaded: held,
     state,
-    refetch: catchUp,
+    refetch: readFeedAgain,
     createList,
     renameList: (id: string, name: string) => updateList(id, { name }),
     setEnabled: (id: string, enabled: boolean) => updateList(id, { enabled }),

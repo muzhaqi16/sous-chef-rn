@@ -15,7 +15,7 @@ export const recipesTestIDs = {
   activeFiltersSummary: 'active-filters-summary',
 
   myRecipesScreen: 'my-recipes-screen',
-  /** `FilterTabs` builds each tab's id under this prefix. */
+  /** The prefix of each filter chip's id. */
   savedRecipesFilterTabPrefix: 'saved-recipes-filter-tab',
 
   addManually: 'recipes-add-manually',

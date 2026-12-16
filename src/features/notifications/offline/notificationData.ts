@@ -3,7 +3,6 @@
  * notification feature's `Notification`.
  */
 import { desc, eq } from 'drizzle-orm';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useAccountHeld } from '#entities/account/accountRow';
 import {
   NOTIFICATION_TABLE,
@@ -251,11 +250,6 @@ export function useNotificationFeed(category: NotificationCategory | null): {
   );
   return { notifications: feed.values, held: useAccountHeld() };
 }
-
-/** Asks the account's feed for what the device does not hold yet. */
-export const readFeedAgain = (): void => {
-  feedEngine.retry();
-};
 
 /** One notification the device holds, live; null when it holds none. */
 export function useHeldNotification(id: string): Notification | null {

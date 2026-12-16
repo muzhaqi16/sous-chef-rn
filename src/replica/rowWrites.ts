@@ -478,11 +478,10 @@ export class RowWrites implements LocalEffects {
   /**
    * The table rows an answer states, wherever they sit in it; one naming only
    * its key, as a removal's does, states nothing, and its version alone only
-   * moves a held row. A row's column holds its own copy of what it names: that
-   * copy lands over the server's row held, and never makes one, which only its
-   * own scope's feed does. A table held only where reached gets a row stated
-   * whole, as a copy a fork makes, or one a write made; some of its columns,
-   * such as a recipe's counts, only move a row held.
+   * moves a held row. A column's copy of a row it names lands over a held row,
+   * never makes one: only that row's scope feed does. A table held only where
+   * reached gets a row stated whole, as a fork's copy or a write's row; some
+   * columns, such as a recipe's counts, only move a held row.
    */
   private rowsIn(data: unknown): ServerRow[] {
     const found: ServerRow[] = [];

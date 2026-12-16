@@ -45,12 +45,6 @@ function toComplexityError(error: unknown): ComplexityErrorLike | null {
   return error;
 }
 
-/**
- * Check if an error is a query complexity error
- *
- * @param error - Error object to check
- * @returns True if the error is a query complexity error
- */
 export function isQueryComplexityError(error: unknown): boolean {
   const err = toComplexityError(error);
   if (!err) return false;
@@ -72,12 +66,6 @@ export function isQueryComplexityError(error: unknown): boolean {
   return false;
 }
 
-/**
- * Extract query complexity error details
- *
- * @param error - Error containing query complexity issue
- * @returns Query complexity details or null
- */
 export function getQueryComplexityDetails(
   error: unknown,
 ): QueryComplexityDetails | null {

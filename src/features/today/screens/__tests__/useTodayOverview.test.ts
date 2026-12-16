@@ -327,7 +327,7 @@ it('asks the feed again on a meals retry', async () => {
   await shows(result, overview => overview.meals.length > 0);
   await reachRead(server);
 
-  act(() => result.current.overview.retryMeals());
+  await act(() => result.current.overview.retryMeals());
 
   await reachRead(server, 2);
   expect(reachReads(server)).toHaveLength(2);

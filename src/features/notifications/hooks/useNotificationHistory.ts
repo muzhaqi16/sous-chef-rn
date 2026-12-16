@@ -6,20 +6,21 @@
 
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 import type { Notification } from '#features/notifications/domain/notification';
 import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
-import {
-  readFeedAgain,
-  useNotificationFeed,
-} from '#features/notifications/offline/notificationData';
+import { useNotificationFeed } from '#features/notifications/offline/notificationData';
 
 interface NotificationHistory {
   notifications: readonly Notification[];
   /** Why there is no feed to show: not held yet, offline, or none. */
   state: DataState;
   /** Reads the account's feed again. */
-  retry: () => void;
+  retry: () => Promise<void>;
 }
 
 export function useNotificationHistory(
@@ -29,7 +30,7 @@ export function useNotificationHistory(
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
   const state = useDataState({
-    loading: !held && !offline && !stalled,
+    loading: heldReadLoading({ held, offline, stalled }),
     hasResult: held,
     isEmpty: notifications.length === 0,
   });

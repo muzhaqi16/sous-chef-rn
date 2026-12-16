@@ -429,23 +429,32 @@ the keychain namespace, which locales ship, and `features` — a per-feature
 feature.
 
 A capability inside a feature is switched by `featureFlags` instead
-(`src/config/featureFlags.ts`): a closed `FeatureFlag` union with a default
-each. The fork's `appConfig.featureFlags` overrides the default, and a build's
-`FEATURE_FLAGS` env value (`pantrySuggestions=off`) overrides both. Code reads a
-flag only through `useFeatureFlag`. A flag the server owns
+(`src/config/featureFlags.ts`): a closed `FeatureFlag` union, each flag with a
+default and its category from "Feature Toggles"
+(martinfowler.com/articles/feature-toggles.html): `release`, `experiment`,
+`ops` or `permission`. A release flag also states `removeWhen`, the condition
+for deleting it, and the type refuses one without it. The fork's
+`appConfig.featureFlags` overrides the default, and a build's `FEATURE_FLAGS`
+env value (`pantrySuggestions=off`) overrides both. Code reads a flag only
+through `useFeatureFlag`, and only in the flag's decision hooks, the doors of
+the `useFeatureFlag` policy in `eslint/boundaries.js`. A flag the server owns
 (`src/config/serverFeatureFlags.ts` maps each `FeatureFlagName`) is on only where
 the build allows it AND the user's `me.featureFlags` entry is `enabled`, which is
 true exactly when its state is `ON`: a feature that needs a plan the user lacks
 (`UPGRADE_REQUIRED`) reads as off. It is off until the first answer, and the
 cached answer holds offline; a `FEATURE_DISABLED` or `PREMIUM_REQUIRED` refusal
 re-reads it (`errorLink`). A flagged capability is a seam, not a branch in the
-code it extends:
+code it extends: its decision hook returns what plugs in, or null, and the
+caller uses that, never the bare flag:
 
 - the existing component takes it as an optional prop, and renders as before
-  without it (`RecipeIngredientList`'s `onPasteIngredients`);
-- or a selector picks between the code that predates it and the new code, each
+  without it (`RecipeIngredientList`'s `onPasteIngredients`, from
+  `useIngredientPasteSheet`);
+- a component or a handler takes the old one's place (`useReviewedMealCook`,
+  `useStillGood`);
+- or a decision picks between the code that predates it and the new code, each
   a separate hook (`useRecipeDiscovery` over `useCatalogDiscovery` and
-  `useServerRecipeSuggestions`).
+  `usePantrySuggestions`).
 
 With the flag off, the feature does what it did before the capability existed. The keychain strings
 are held by `src/native/storage/__tests__/keychainUpgrade.test.ts`, which reads what the shipped

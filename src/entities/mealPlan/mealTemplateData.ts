@@ -4,12 +4,8 @@ import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
 import type { MealTemplate, TemplateMeal } from './domain/mealTemplate';
-import {
-  readAgain,
-  MEAL_TEMPLATE_KIND,
-  useHeldRoots,
-  useOutOfReach,
-} from './heldScopes';
+import { readFeedAgain } from '#hooks/data/feedState';
+import { MEAL_TEMPLATE_KIND, useHeldRoots, useOutOfReach } from './heldScopes';
 import {
   MEAL_TEMPLATE_ITEM_TABLE,
   MEAL_TEMPLATE_TABLE,
@@ -73,7 +69,7 @@ export function useHeldMealTemplate(id: string | null) {
   return {
     template: row ? toMealTemplate(row) : null,
     notFound,
-    refetch: readAgain,
+    refetch: readFeedAgain,
   };
 }
 

@@ -1,4 +1,3 @@
-import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   HOME_TABLE,
   STORAGE_LOCATION_TABLE,
@@ -10,7 +9,11 @@ import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { holdsKind, REACH_TABLE } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { useTableRead } from '#replica/useLiveRows';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 // A position's kind is the feed's string.
 const HOME_KIND: string = SyncScopeKind.Home;
@@ -42,9 +45,7 @@ export function useRowStorageLocations(
   );
   return {
     locations,
-    loading: !!homeId && !held && !offline && !stalled,
-    refetch: async () => {
-      feedEngine.retry();
-    },
+    loading: !!homeId && heldReadLoading({ held, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }

@@ -3,7 +3,6 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useSyncExternalStore } from 'react';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { positionOf, subscribeToPositions } from '#replica/feedPositions';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import type {
@@ -31,7 +30,11 @@ import {
   useChainIndex,
 } from '#entities/storeChain/storeChainData';
 import { heldEntry } from '#utils/heldEntry';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 import { moneyOf } from '#entities/currency/moneyData';
 
 const NO_LISTS: ListSummary[] = [];
@@ -136,10 +139,6 @@ const readCollaborators = (store: RowStore, listId: string) =>
     .orderBy(asc(shoppingListCollaboratorRows.id))
     .all();
 
-const readAgain = async () => {
-  feedEngine.retry();
-};
-
 // A position's kind is the feed's string.
 const LIST_KIND: string = SyncScopeKind.ShoppingList;
 
@@ -170,8 +169,8 @@ export function useRowShoppingLists(active: boolean) {
   return {
     lists: active ? lists : NO_LISTS,
     held: !active || held,
-    loading: active && (!store || (!held && !offline && !stalled)),
-    refetch: readAgain,
+    loading: active && heldReadLoading({ held, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }
 
@@ -219,8 +218,8 @@ export function useRowListDetail(listId: string | null) {
     ownerships: list ? ownershipsOf(list) : [],
     notFound,
     loading:
-      !!listId && !list && !notFound && (!store || (!offline && !stalled)),
-    refetch: readAgain,
+      !!listId && heldReadLoading({ held: !!list, notFound, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }
 
@@ -244,9 +243,6 @@ export function useRowLineGone(listId: string | null): boolean {
   const outOfReach = !!listId && reach !== null && !reach.has(listId);
   return outOfReach || readInFull;
 }
-
-/** Asks the feed again, as a row read's retry does. */
-export const retryRowRead = readAgain;
 
 /**
  * A list's people as the replica holds them, for what the person may do to
@@ -294,8 +290,8 @@ export function useRowList(listId: string | null) {
   return {
     list: list ? detailOf(list, chains) : null,
     ownerships: list ? ownershipsOf(list) : [],
-    loading: !!listId && !list && (!store || (!offline && !stalled)),
-    refetch: readAgain,
+    loading: !!listId && heldReadLoading({ held: !!list, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }
 

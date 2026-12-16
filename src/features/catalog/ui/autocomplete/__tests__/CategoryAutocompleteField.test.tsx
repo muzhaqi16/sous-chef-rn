@@ -4,7 +4,10 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import type { Category, CategoryKind } from '#domain/category';
+import type {
+  Category,
+  CategoryKind,
+} from '#entities/category/domain/category';
 import { theReference } from '#/test-utils/builders/reference';
 import type { Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';

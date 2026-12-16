@@ -15,7 +15,7 @@ import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { useTranslation } from '#i18n';
 import { Telemetry } from '#services/telemetry';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import type { ReceiptReading } from './useReceiptReading';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
@@ -106,13 +106,9 @@ const scanStart = (pages: number) => ({ at: Date.now(), pages });
 
 type SavedRoute = 'photos' | 'text' | 'device';
 
-interface UseReceiptScanOptions {
+interface UseReceiptScanOptions extends ReceiptReading {
   /** The user closed the scanner without a page, with no receipt saved. */
   onCancel: () => void;
-  /** The server reads receipts for this user; off, only the phone reads them. */
-  serverParsing: boolean;
-  /** The phone reads a receipt by the server's rules first; off, the server reads every one. */
-  deviceReading: boolean;
 }
 
 /**
@@ -125,6 +121,7 @@ export function useReceiptScan({
   onCancel,
   serverParsing,
   deviceReading,
+  deviceModel,
 }: UseReceiptScanOptions) {
   const { t } = useTranslation();
   const draft = useReceiptDraft();
@@ -132,7 +129,6 @@ export function useReceiptScan({
   const { answer: answerConsent, readAgain: readConsentAgain } =
     useReceiptPhotoConsent();
   const client = useApolloClient();
-  const deviceModel = useFeatureFlag('deviceReceiptModel');
   // A new scan or a discard ends the saved receipt, and its lookups with it.
   const endSaved = () => {
     if (draft) forgetReceipt(client.cache, draft.serverParse?.id);

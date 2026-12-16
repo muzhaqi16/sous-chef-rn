@@ -1,7 +1,10 @@
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useRowHome } from '../offline/useRowHome';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 /**
  * A home's dietary needs, each sharing member's restrictions: the home row's
@@ -19,9 +22,8 @@ export function useHomeDietaryNeedsRead(homeId: string | null | undefined) {
   }));
   return {
     needs: needs ?? (notFound ? [] : undefined),
-    loading: !!homeId && !home && !notFound && !offline && !stalled,
-    refetch: () => {
-      feedEngine.retry();
-    },
+    loading:
+      !!homeId && heldReadLoading({ held: !!home, notFound, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }

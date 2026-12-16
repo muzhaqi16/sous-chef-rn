@@ -44,14 +44,14 @@ export const handleTokenRefreshOnResume = async (
   }
 };
 
+/** What the account may do beyond its own data. */
+type AccountRole = 'USER' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+
 /**
  * The signed-in user as persisted. `email` / `isEmailVerified` / `role` are
  * API-gated, null unless the caller is that user or an admin: read them with a
  * fallback, never assert (`firstNonBlank` where a blank must fall through).
  */
-/** What the account may do beyond its own data. */
-type AccountRole = 'USER' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
-
 export interface User {
   id: string;
   email: string | null;

@@ -5,7 +5,7 @@ import {
   canManageHome,
   getAssignableRoles,
   type HomeViewer,
-} from '#features/home/utils/homePermissions';
+} from '#features/home/domain/homePermissions';
 
 const EVERY_ROLE = [
   MembershipRole.Guest,

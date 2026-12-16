@@ -4,7 +4,7 @@ import { daysUntilExpiry, stillGoodMove } from '#domain/expiry';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { PantryItemSheet } from '#features/pantry/components/PantryItemDetailSheets';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
-import type { PantryPermissions } from '#features/pantry/utils/pantryPermissions';
+import type { PantryPermissions } from '#features/pantry/domain/pantryPermissions';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';

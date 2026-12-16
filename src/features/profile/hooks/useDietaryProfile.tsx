@@ -15,7 +15,6 @@ import type {
   RestrictionKind,
   RestrictionSeverity,
 } from '#entities/account/domain/dietaryRestriction';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation } from '#i18n';
@@ -29,7 +28,11 @@ import {
   newRestrictionRow,
   restrictionKindInputOf,
 } from '#features/profile/offline/restrictionRow';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 /** The person's dietary profile with their own restrictions, oldest first. */
 type DietaryProfileWithRestrictions = DietaryProfile & {
@@ -48,10 +51,6 @@ const DIETARY_PROFILE_DEFAULTS: Omit<DietaryProfileWithRestrictions, 'id'> = {
   maxCookTimeMinutes: null,
 };
 
-const catchUp = async () => {
-  feedEngine.retry();
-};
-
 /**
  * Every write resolves to `true` once it landed or is queued and `false` when
  * it failed. A failure is alerted here, except a removal: its screen names it.
@@ -64,7 +63,7 @@ export const useDietaryProfile = () => {
   const { restrictions, held } = useDietaryRestrictions();
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
-  const loading = !held && !offline && !stalled;
+  const loading = heldReadLoading({ held, offline, stalled });
   const state = useDataState({
     loading,
     hasResult: held,
@@ -154,7 +153,7 @@ export const useDietaryProfile = () => {
     editableProfile: dietaryProfile ?? (held ? DIETARY_PROFILE_DEFAULTS : null),
     loading,
     state,
-    refetch: catchUp,
+    refetch: readFeedAgain,
     updateDietaryProfile,
     addDietaryRestriction,
     removeDietaryRestriction,

@@ -16,7 +16,7 @@ import {
   canManageMember,
   getAssignableRoles,
   type HomeViewer,
-} from '#features/home/utils/homePermissions';
+} from '#features/home/domain/homePermissions';
 import { MemberSettingsSheet } from './MemberSettingsSheet';
 
 interface HomeMemberCardProps {

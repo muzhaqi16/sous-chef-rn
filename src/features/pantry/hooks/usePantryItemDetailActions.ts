@@ -12,12 +12,10 @@ import {
   useUpdatePantryItem,
 } from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
-import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
-import { useStacksToCheck } from '#features/pantry/offline/stockCheckData';
-import { readExpiry, stillGoodMove } from '#domain/expiry';
+import { useStillGood } from '#features/pantry/hooks/useStillGood';
+import { readExpiry } from '#domain/expiry';
 import type { ExpiryKind } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import {
@@ -165,10 +163,7 @@ export function usePantryItemDetailActions({
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
-  const answerStockCheck = useStockCheckAnswer();
-  // Still good answers the stack as a stock check reads it, from the same row the screen shows.
-  const [shown] = useStacksToCheck([itemId]);
-  const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
+  const handleStillGood = useStillGood(itemId);
   const today = useToday();
 
   const confirmDelete = () => {
@@ -298,31 +293,6 @@ export function usePantryItemDetailActions({
       }),
     );
   };
-
-  const confirmStillGood = async () => {
-    const move = shown ? stillGoodMove(shown, today) : null;
-    if (!shown || !move) return;
-    const { refused } = await answerStockCheck([
-      {
-        row: {
-          id: shown.id,
-          pantryId: shown.pantryId,
-          seen: shown.seen,
-          name: shown.name,
-          stillGood: move,
-        },
-        choice: { answer: 'STILL_GOOD' },
-      },
-    ]);
-    const [first] = refused;
-    if (first) alertService.alert(t('labels.error'), first.why);
-  };
-
-  const handleStillGood = stockCheckOn
-    ? () => {
-        void confirmStillGood();
-      }
-    : undefined;
 
   const handleConfirmAdjust = (
     newQuantity: number,

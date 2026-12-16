@@ -6,7 +6,6 @@ import { FormScreen } from '#components/templates/FormScreen';
 import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import {
   useRecipeFormWrites,
   type RecipeWriteFailure,
@@ -19,7 +18,7 @@ import { useCaptureDraft } from '#features/recipes/hooks/useCaptureDraft';
 import { useCaptureReview } from '#features/recipes/hooks/useCaptureReview';
 import { useCaptureSources } from '#features/recipes/hooks/useCaptureSources';
 import { useRecipeCaptureActions } from '#features/recipes/store/recipeCaptureStore';
-import { PasteIngredientsSheet } from '#features/recipes/components/recipeForm/PasteIngredientsSheet';
+import { useIngredientPasteSheet } from './useIngredientPasteSheet';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
 import { RecipeStepList } from '#features/recipes/components/recipeForm/RecipeStepList';
@@ -184,8 +183,10 @@ export const RecipeFormScreen: React.FC<
     setIngredientEditor({});
   };
 
-  const [pasteVisible, setPasteVisible] = useState(false);
-  const pasteEnabled = useFeatureFlag('ingredientPaste');
+  const paste = useIngredientPasteSheet({
+    room: Math.max(0, MAX_RECIPE_INGREDIENTS - form.state.ingredients.length),
+    onPasted: form.appendIngredients,
+  });
   // A captured recipe's unlinked lines offer the items its capture proposed.
   const captureSources = useCaptureSources();
   const { review: captureReview } = useCaptureReview(
@@ -272,9 +273,7 @@ export const RecipeFormScreen: React.FC<
           onEditIngredient={handleEditIngredient}
           onRemoveIngredient={form.removeIngredient}
           onAddIngredient={handleAddIngredient}
-          onPasteIngredients={
-            pasteEnabled ? () => setPasteVisible(true) : undefined
-          }
+          onPasteIngredients={paste?.open}
         />
 
         {/* Steps */}
@@ -311,17 +310,7 @@ export const RecipeFormScreen: React.FC<
         onDismiss={() => setStepEditor(null)}
         onSave={handleSaveStep}
       />
-      {pasteEnabled ? (
-        <PasteIngredientsSheet
-          visible={pasteVisible}
-          onDismiss={() => setPasteVisible(false)}
-          room={Math.max(
-            0,
-            MAX_RECIPE_INGREDIENTS - form.state.ingredients.length,
-          )}
-          onPasted={form.appendIngredients}
-        />
-      ) : null}
+      {paste?.sheet}
     </>
   );
 };

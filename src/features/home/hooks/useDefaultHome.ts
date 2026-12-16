@@ -310,9 +310,9 @@ export const useDefaultHome = () => {
     // lets `usePantryQuery` fire on it.
     if (isSelectedPantryStale) return;
 
-    // Case 1: no homes. `errorPolicy: 'ignore'` makes "no homes" and "the list
-    // failed to load" the same empty array, so a selection this list cannot
-    // convict waits only until the refetch below settles.
+    // Case 1: no homes. The device holds the same empty list when the feed
+    // could not read the homes, so a selection this list cannot convict waits
+    // only until the refetch above settles.
     if (homesList.length === 0) {
       // Nothing can validate a pantry with no home, and `usePantryQuery` gates
       // on this flag alone.

@@ -5,7 +5,7 @@ import {
   canEdit,
   canView,
   getPermissionLevel,
-} from '#features/mealPlan/utils/homeLinkedPermissions';
+} from '#features/mealPlan/domain/homeLinkedPermissions';
 
 export interface MealTemplatePermissions {
   canEdit: boolean;

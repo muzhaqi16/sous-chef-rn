@@ -88,7 +88,6 @@ function completeHome(
       currencyCode: home.currencyCode ?? null,
       isPublic: home.isPublic ?? false,
       maxMembers: home.maxMembers ?? null,
-      version: 1,
       createdAt: now,
       updatedAt: now,
       // A new home has no member sharing dietary needs yet.
