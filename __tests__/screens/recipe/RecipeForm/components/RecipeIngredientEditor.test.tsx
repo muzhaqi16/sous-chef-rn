@@ -5,6 +5,7 @@ import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { theReference } from '#/test-utils/builders/reference';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
+import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
 
 type EditorProps = React.ComponentProps<typeof RecipeIngredientEditor>;
@@ -160,5 +161,33 @@ describe('RecipeIngredientEditor', () => {
 
     expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('takes the unit of an item picked after a refused one, and saves it', async () => {
+    server
+      .answers(GetUnitBySymbolDocument, { unitBySymbol: null })
+      .answers(ItemSuggestionsDocument, {
+        itemSuggestions: [
+          {
+            id: 'item-milk',
+            name: 'Whole milk',
+            defaultUnit: { id: 'unit-cup' },
+          },
+        ],
+      });
+    renderEditor();
+    typeName('Whole');
+    await server.answered(ItemSuggestionsDocument);
+    typeUnit('flagon');
+    await save();
+    await server.answered(GetUnitBySymbolDocument);
+
+    await userEvent.setup().press(screen.getByText('Whole milk'));
+
+    expect(screen.queryByText(t('errors.unknownUnit'))).toBeNull();
+    await save();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'item-milk', unitId: 'unit-cup' }),
+    );
   });
 });

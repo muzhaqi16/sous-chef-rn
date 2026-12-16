@@ -83,7 +83,8 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
   const handleItemSelect = ({ id, defaultUnit }: ItemSuggestion) => {
     setValue('itemId', id, { shouldDirty: true });
     const seededUnit = unitLabel(defaultUnit);
-    if (seededUnit) setValue('unit', seededUnit);
+    // Validating drops an earlier save's refusal of the word it replaces.
+    if (seededUnit) setValue('unit', seededUnit, { shouldValidate: true });
     if (defaultUnit?.id) setValue('unitId', defaultUnit.id);
   };
 
