@@ -28,6 +28,7 @@ import {
   reconcileShoppingCreateReplay,
 } from './replayReconcilers';
 import { ListStatus, StoreDepartment } from '#graphql/generated/schemaTypes';
+import { inTheLineUnit } from './replayPreparers';
 import { isRecord } from '#utils/isRecord';
 import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 import type {
@@ -482,7 +483,7 @@ export const updateShoppingListItemWrite = defineRowWrite(
     settlesFromFeed: true,
     conflict: listLineConflict,
     rows: updateRowMutator,
-    prepare: withCurrentUnits,
+    prepare: inTheLineUnit,
     overwritesQuantity: 'whenSet',
   },
 );

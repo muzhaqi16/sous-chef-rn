@@ -21,6 +21,11 @@ export type UpdateRowInputs = {
   purchase?: { listId: string; isPurchased: boolean; now: string };
   /** The row as the person saw it. */
   baseline?: RowFields;
+  /**
+   * Its pieces stand for the line's unit, which the server names when it
+   * answers the line's add: a replay states the unit the line names by then.
+   */
+  inLineUnit?: true;
 };
 
 export type RemoveRowsInputs = { listId: string };

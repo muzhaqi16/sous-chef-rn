@@ -28,7 +28,10 @@ import type {
   ShownLabels,
 } from '#entities/shoppingList/domain/lineAdd';
 import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
-import { localLineQuantity } from '#entities/shoppingList/lineQuantity';
+import {
+  lineUnitIdOf,
+  localLineQuantity,
+} from '#entities/shoppingList/lineQuantity';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import {
   ListStatus,
@@ -103,6 +106,18 @@ function useLineUpdate(settle: WriteSettle) {
   };
 }
 
+/**
+ * Marks an update whose amounts are in the line's unit while the line names
+ * none: its add left the unit to the server, which has not answered yet.
+ */
+const inLineUnit = (
+  line: ShoppingListItemRow,
+  update: LineUpdate,
+): LineUpdate =>
+  lineUnitIdOf(line.quantity) === null
+    ? { ...update, inputs: { ...update.inputs, inLineUnit: true } }
+    : update;
+
 const tracked = (
   line: ShoppingListItemRow,
   purchaseTracking: PurchaseTrackingInput & { isPurchased: boolean },
@@ -155,23 +170,26 @@ export function usePurchaseListLine() {
       send(lineId, line => {
         // Both are in the line's unit: the price per one of it.
         const unit = lineUnitOf(line);
-        return tracked(line, {
-          isPurchased: true,
-          purchasedQuantity: { value: purchasedQuantity, unit },
-          ...(purchasedPrice !== null && {
-            unitPrice: unitPriceInputOf(
-              {
-                amount: purchasedPrice,
-                currencyCode: resolveCurrency(
-                  heldRow(SHOPPING_LIST_TABLE, line.listId)?.currencyCode,
-                  preferred,
-                ),
-              },
-              unit,
-            ),
+        return inLineUnit(
+          line,
+          tracked(line, {
+            isPurchased: true,
+            purchasedQuantity: { value: purchasedQuantity, unit },
+            ...(purchasedPrice !== null && {
+              unitPrice: unitPriceInputOf(
+                {
+                  amount: purchasedPrice,
+                  currencyCode: resolveCurrency(
+                    heldRow(SHOPPING_LIST_TABLE, line.listId)?.currencyCode,
+                    preferred,
+                  ),
+                },
+                unit,
+              ),
+            }),
+            ...(product && { purchasedItem: purchasedItem(product) }),
           }),
-          ...(product && { purchasedItem: purchasedItem(product) }),
-        });
+        );
       }),
   };
 }
@@ -204,7 +222,7 @@ export function useEditListLine() {
         // A figure in another unit waits for the server's line: shown here it
         // would read in the old unit.
         const sameUnit = unitId === null || unitId === line.quantity?.unitId;
-        return {
+        const update: LineUpdate = {
           input: {
             quantity: {
               value: quantityInput,
@@ -226,6 +244,7 @@ export function useEditListLine() {
               : {},
           },
         };
+        return unitId === null ? inLineUnit(line, update) : update;
       }),
     /** To `aisle`, or back under its item's aisle with null. */
     moveToAisle: (lineId: string, aisle: Aisle | null) =>
@@ -264,10 +283,12 @@ export function useEditLineFields() {
       lineId,
       line => {
         const sent = lineUpdateInput(input, line);
-        return {
+        const update = {
           input: sent,
           inputs: { fields: editedLineFields(cache, sent, line, labels) },
         };
+        // A unit the edit names is the person's, not the line's.
+        return input.unit === undefined ? inLineUnit(line, update) : update;
       },
       onConflictRefresh,
     );
