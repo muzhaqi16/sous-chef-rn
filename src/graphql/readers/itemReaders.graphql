@@ -26,9 +26,6 @@ fragment ItemReaders on Item {
     isPrimary
   }
   description
-  displayUnit {
-    id
-  }
   imageCredit {
     license
     licenseUrl
@@ -41,16 +38,34 @@ fragment ItemReaders on Item {
     url
   }
   imageUrl
+  itemUnits {
+    id
+    isDefault
+    unitId
+    version
+  }
   matchedVariation {
     id
     source
     upc
   }
   name
-  netWeight
+  netWeight {
+    unitId
+    value
+  }
   netWeightKind
   packageSize {
-    ...MeasureReaders
+    imperial {
+      unitId
+      value
+    }
+    metric {
+      unitId
+      value
+    }
+    unitId
+    value
   }
   packs {
     container {
@@ -58,17 +73,28 @@ fragment ItemReaders on Item {
     }
     count
     each {
-      ...MeasureReaders
+      imperial {
+        unitId
+        value
+      }
+      metric {
+        unitId
+        value
+      }
+      unitId
+      value
     }
   }
   photos {
     id
     ...ItemPhotoReaders
   }
+  preferredTrackingUnit {
+    id
+  }
   primaryUpc
   quickAddUnit {
     id
-    localizedSymbol
   }
   shelfLifeDays
   shelfLifeOpenedDays
@@ -82,12 +108,6 @@ fragment ItemReaders on Item {
   }
   tags
   type
-  units {
-    id
-    isDefault
-    unitId
-    version
-  }
   variationBrand {
     id
     name

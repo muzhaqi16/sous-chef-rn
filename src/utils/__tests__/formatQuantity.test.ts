@@ -7,12 +7,13 @@ import {
   formatQuantityForInput,
   formatPackageSize,
   formatQuantityWithUnit,
-  statedAmount,
+  statedFraction,
   formatNetWeightDisplay,
   unitLabel,
 } from '../formatQuantity';
 import { getI18n } from '#i18n/config';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import { requirePlatform } from '#platform/install';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -94,19 +95,14 @@ describe('formatQuantityDisplay', () => {
   });
 
   // The label differs by the reader's language; the canonical symbol does not.
-  it('upscales grams and millilitres by symbol, whatever the label', () => {
-    expect(
-      formatQuantityDisplay(1500, { symbol: 'g', localizedSymbol: 'gr' }),
-    ).toBe('1.5 kg');
-    expect(
-      formatQuantityDisplay(1500, { symbol: 'mL', localizedSymbol: 'cc' }),
-    ).toBe('1.5 L');
-  });
-
-  it('does not upscale a unit whose label only reads like grams', () => {
-    expect(
-      formatQuantityDisplay(1500, { symbol: 'pc', localizedSymbol: 'g' }),
-    ).toBe('1500 g');
+  it('upscales grams and millilitres by symbol, in any language', async () => {
+    await getI18n().changeLanguage('es');
+    try {
+      expect(formatQuantityDisplay(1500, { symbol: 'g' })).toBe('1.5 kg');
+      expect(formatQuantityDisplay(1500, { symbol: 'mL' })).toBe('1.5 L');
+    } finally {
+      await getI18n().changeLanguage('en');
+    }
   });
 });
 
@@ -137,54 +133,33 @@ describe('formatNetWeightDisplay', () => {
 });
 
 describe('formatAmountWithUnit', () => {
-  const can = {
-    symbol: 'can',
-    localizedSymbolForms: { one: 'lata', other: 'latas' },
-  };
+  afterEach(async () => {
+    await getI18n().changeLanguage('en');
+  });
 
-  it("writes the figure as every quantity is, with the server's label", () => {
+  it("writes the figure as every quantity is, with its unit's label in the app's language", async () => {
+    await getI18n().changeLanguage('it');
+
     expect(
-      formatAmountWithUnit({
-        quantity: 1.25,
-        localizedSymbol: 'lattine',
-        unit: can,
-      }),
+      formatAmountWithUnit({ quantity: 1.25, unit: { symbol: 'can' } }),
     ).toBe('1 1/4 lattine');
   });
 
   it('never upscales: the amount is what the stack holds', () => {
     expect(
-      formatAmountWithUnit({
-        quantity: 1500,
-        localizedSymbol: 'g',
-        unit: { symbol: 'g' },
-      }),
+      formatAmountWithUnit({ quantity: 1500, unit: { symbol: 'g' } }),
     ).toBe('1500 g');
   });
 });
 
-describe('statedAmount', () => {
-  const dozen = {
-    symbol: 'doz',
-    localizedSymbolForms: { one: 'dozzina', other: 'dozzine' },
-  };
-
-  it('states a fraction where the unit shows one, with the singular it reads', () => {
-    expect(statedAmount(1.25, dozen, true)).toEqual({
-      fraction: '1/4',
-      localizedSymbol: 'dozzine',
-    });
-    expect(statedAmount(0.25, dozen, true)).toEqual({
-      fraction: '1/4',
-      localizedSymbol: 'dozzina',
-    });
+describe('statedFraction', () => {
+  it('states a fraction where the unit shows one', () => {
+    expect(statedFraction(1.25, true)).toBe('1/4');
+    expect(statedFraction(0.25, true)).toBe('1/4');
   });
 
-  it('states a number where the unit shows none, read plural', () => {
-    expect(statedAmount(0.5, dozen, false)).toEqual({
-      fraction: null,
-      localizedSymbol: 'dozzine',
-    });
+  it('states none where the unit shows a number', () => {
+    expect(statedFraction(0.5, false)).toBeNull();
   });
 });
 
@@ -193,14 +168,18 @@ describe('unitLabel', () => {
     await getI18n().changeLanguage('en');
   });
 
-  it('shows the localized short form', () => {
-    expect(unitLabel({ symbol: 'pc', localizedSymbol: 'pz' })).toBe('pz');
+  it("shows a unit's short form in the app's language", async () => {
+    await getI18n().changeLanguage('it');
+
+    expect(unitLabel({ symbol: 'pc' })).toBe('pz');
   });
 
-  it('falls back to the canonical symbol, then the name, when the localized one is blank', () => {
-    // An optimistic unit the cache lacked is filled with the SDL neutral, ''.
-    expect(unitLabel({ symbol: 'pc', localizedSymbol: '' })).toBe('pc');
+  it('shows text no unit names as it is, its symbol first', () => {
+    expect(unitLabel({ symbol: 'sprig' })).toBe('sprig');
     expect(unitLabel({ symbol: '', name: 'pinch' })).toBe('pinch');
+    expect(unitLabel({ symbol: 'sprig', name: 'sprig of thyme' })).toBe(
+      'sprig',
+    );
   });
 
   it('is empty for no unit', () => {
@@ -208,69 +187,45 @@ describe('unitLabel', () => {
     expect(unitLabel({ symbol: null })).toBe('');
   });
 
-  it('shows the singular short form without a quantity', () => {
-    expect(
-      unitLabel({
-        symbol: 'can',
-        localizedSymbolForms: { one: 'lata', other: 'latas' },
-      }),
-    ).toBe('lata');
+  it('shows the singular short form without a quantity', async () => {
+    await getI18n().changeLanguage('es');
+
+    expect(unitLabel({ symbol: 'can' })).toBe('lata');
   });
 
-  it('shows the name, singular without a quantity, canonical when blank', () => {
-    const cup = {
-      symbol: 'cup',
-      name: 'cup',
-      localizedNameForms: { one: 'taza', other: 'tazas' },
-    };
+  it('shows the name, singular without a quantity', async () => {
+    await getI18n().changeLanguage('es');
+    const cup = { symbol: 'cup', name: 'cup' };
+
     expect(unitLabel(cup, { form: 'name' })).toBe('taza');
     expect(unitLabel(cup, { form: 'name', quantity: 3 })).toBe('tazas');
-    expect(
-      unitLabel(
-        { ...cup, localizedNameForms: { one: '', other: '' } },
-        { form: 'name' },
-      ),
-    ).toBe('cup');
-  });
-
-  it('falls back to the singular when the plural is blank', () => {
-    const can = {
-      symbol: 'can',
-      name: 'can',
-      localizedSymbolForms: { one: 'lata', other: '' },
-      localizedNameForms: { one: 'lata', other: '' },
-    };
-    expect(unitLabel(can, { quantity: 3 })).toBe('lata');
-    expect(unitLabel(can, { form: 'name', quantity: 3 })).toBe('lata');
+    expect(unitLabel({ symbol: 'x', name: 'sprig' }, { form: 'name' })).toBe(
+      'sprig',
+    );
   });
 
   // en and sq need one/other; es and it add many (1,000,000). Only 1 reads as
   // one, and a part of one reads singular: "1/2 cup", "mezzo cucchiaino".
   it.each([
-    ['en', { one: 'can', other: 'cans' }],
-    ['es', { one: 'lata', other: 'latas' }],
-    ['it', { one: 'lattina', other: 'lattine' }],
-    ['sq', { one: 'paketë', other: 'paketa' }],
+    ['en', { one: 'cup', other: 'cups' }],
+    ['es', { one: 'taza', other: 'tazas' }],
+    ['it', { one: 'tazza', other: 'tazze' }],
+    ['sq', { one: 'filxhan', other: 'filxhanë' }],
   ])('picks the %s plural by its plural rules', async (language, forms) => {
     await getI18n().changeLanguage(language);
-    const unit = {
-      symbol: 'x',
-      localizedSymbolForms: forms,
-      localizedNameForms: forms,
-    };
+    const cup = { symbol: 'cup', name: 'cup' };
     for (const quantity of [0, 0.5, 1, 1.5, 2, 1_000_000]) {
       const expected =
         quantity === 1 || quantity === 0.5 ? forms.one : forms.other;
-      expect(unitLabel(unit, { quantity })).toBe(expected);
-      expect(unitLabel(unit, { form: 'name', quantity })).toBe(expected);
+      expect(unitLabel(cup, { quantity })).toBe(expected);
+      expect(unitLabel(cup, { form: 'name', quantity })).toBe(expected);
     }
   });
 
-  it('reads a part of one singular only as a fraction is written', () => {
-    const can = {
-      symbol: 'can',
-      localizedSymbolForms: { one: 'lata', other: 'latas' },
-    };
+  it('reads a part of one singular only as a fraction is written', async () => {
+    await getI18n().changeLanguage('es');
+    const can = { symbol: 'can' };
+
     expect(unitLabel(can, { quantity: 0.5 })).toBe('lata');
     expect(unitLabel(can, { quantity: 0.5, notation: 'decimal' })).toBe(
       'latas',
@@ -282,11 +237,10 @@ describe('unitLabel', () => {
     );
   });
 
-  it('reads a number by its size as written, to three places', () => {
-    const can = {
-      symbol: 'can',
-      localizedSymbolForms: { one: 'lata', other: 'latas' },
-    };
+  it('reads a number by its size as written, to three places', async () => {
+    await getI18n().changeLanguage('es');
+    const can = { symbol: 'can' };
+
     expect(unitLabel(can, { quantity: -1 })).toBe('lata');
     expect(unitLabel(can, { quantity: 0.0001 })).toBe('latas');
     expect(unitLabel(can, { quantity: 0.9999 })).toBe('lata');
@@ -305,13 +259,10 @@ describe('unitLabel', () => {
       jest.isolateModules(() => {
         const isolated: typeof import('../formatQuantity') =
           jest.requireActual('../formatQuantity');
-        const unit = {
-          symbol: 'can',
-          localizedSymbolForms: { one: 'lata', other: 'latas' },
-        };
-        expect(isolated.unitLabel(unit, { quantity: 0.5 })).toBe('lata');
-        expect(isolated.unitLabel(unit, { quantity: 1 })).toBe('lata');
-        expect(isolated.unitLabel(unit, { quantity: 2 })).toBe('latas');
+        const cup = { symbol: 'cup' };
+        expect(isolated.unitLabel(cup, { quantity: 0.5 })).toBe('cup');
+        expect(isolated.unitLabel(cup, { quantity: 1 })).toBe('cup');
+        expect(isolated.unitLabel(cup, { quantity: 2 })).toBe('cups');
       });
     } finally {
       Object.defineProperty(Intl, 'PluralRules', {
@@ -421,7 +372,7 @@ describe('formatPackageSize', () => {
   it('keeps a size on one line: every space is a no-break space', () => {
     expect(formatPackageSize(12, { symbol: 'oz' })).toBe('12\u00a0oz');
     expect(formatPackageSize(1.5, { symbol: 'cup' })).toBe(
-      '1\u00a01/2\u00a0cup',
+      '1\u00a01/2\u00a0cups',
     );
   });
 });
@@ -429,7 +380,7 @@ describe('formatPackageSize', () => {
 describe('formatQuantityWithUnit', () => {
   it('puts the unit after the quantity, as the chip shows them', () => {
     expect(formatQuantityWithUnit(2, { symbol: 'pc' })).toBe('2 pc');
-    expect(formatQuantityWithUnit(1.5, { symbol: 'cup' })).toBe('1 1/2 cup');
+    expect(formatQuantityWithUnit(1.5, { symbol: 'cup' })).toBe('1 1/2 cups');
   });
 
   it('is the quantity alone when there is no unit', () => {
@@ -486,7 +437,10 @@ describe('the value set the fraction seeding was verified against', () => {
 });
 
 describe('formatQuantityForInput', () => {
-  afterEach(() => jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.'));
+  afterEach(() => {
+    jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.');
+    jest.restoreAllMocks();
+  });
 
   it('seeds a cooking fraction that reads back as the same value', () => {
     expect(formatQuantityForInput(1.25)).toBe('1 1/4');
@@ -509,6 +463,13 @@ describe('formatQuantityForInput', () => {
 
   it('seeds a decimal-pad field without a fraction', () => {
     expect(formatQuantityForInput(1.25, { notation: 'decimal' })).toBe('1.25');
+  });
+
+  it('seeds decimals on Android, whose quantity keypad has no slash', () => {
+    jest.replaceProperty(requirePlatform('platformInfo'), 'os', 'android');
+    expect(formatQuantityForInput(1.25)).toBe('1.25');
+    expect(formatQuantityForInput(0.33333334)).toBe('0.333');
+    expect(formatQuantityForInput(2)).toBe('2');
   });
 
   it('seeds nothing for an absent quantity', () => {

@@ -1,6 +1,6 @@
 import { DataStateView } from '#components/organisms/DataStateView';
 import React, { useState, useEffect } from 'react';
-import { getResolvedLanguage, useTranslation } from '#i18n';
+import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { logger } from '#utils/environment';
@@ -45,7 +45,8 @@ export const useConfigurableSettings = () => {
     toPerformanceDashboard,
     toChangePassword,
   } = useAppNavigation();
-  const { language, selectLanguage } = useLanguagePreference();
+  const { language, picksInApp, selectLanguage, openPhoneSettings } =
+    useLanguagePreference();
   const {
     preferredCurrency,
     currentLabel: currencyLabel,
@@ -150,15 +151,25 @@ export const useConfigurableSettings = () => {
       // own builder; this hook only ever sees PROFILE_SETTINGS_CONFIG.
 
       case 'language':
+        if (!picksInApp) {
+          return {
+            ...base,
+            type: 'navigation',
+            subtitle: SUPPORTED_LANGUAGES.find(
+              option => option.value === language,
+            )?.label,
+            onPress: openPhoneSettings,
+          };
+        }
         if (config.type === 'modal') {
           return {
             ...base,
             type: 'modal',
             // Unpicked, the app follows the device: show what it is in.
-            value: language ?? getResolvedLanguage(),
+            value: language,
             options: [...SUPPORTED_LANGUAGES],
             onSave: (v: string) => {
-              void selectLanguage(v);
+              selectLanguage(v);
             },
           };
         }

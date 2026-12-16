@@ -13,8 +13,8 @@ describe('meal plan data', () => {
         name: 'Soup week',
         description: 'Something warm',
         planType: 'WEEKLY',
-        startDate: '2026-03-09',
-        endDate: '2026-03-15',
+        startsOn: '2026-03-09',
+        endsOn: '2026-03-15',
         homeId: 'home-1',
         servings: 3,
         ownerId: 'user-2',
@@ -33,8 +33,8 @@ describe('meal plan data', () => {
         name: 'Soup week',
         description: 'Something warm',
         planType: 'WEEKLY',
-        startDate: '2026-03-09',
-        endDate: '2026-03-15',
+        startsOn: '2026-03-09',
+        endsOn: '2026-03-15',
         homeId: 'home-1',
         servings: 3,
         ownerId: 'user-2',
@@ -47,9 +47,9 @@ describe('meal plan data', () => {
 
   it('orders the plans newest first, and by id within a start day', () => {
     seedDevice(
-      aMealPlan({ id: 'b', startDate: '2026-03-02' }),
-      aMealPlan({ id: 'c', startDate: '2026-03-09' }),
-      aMealPlan({ id: 'a', startDate: '2026-03-02' }),
+      aMealPlan({ id: 'b', startsOn: '2026-03-02' }),
+      aMealPlan({ id: 'c', startsOn: '2026-03-09' }),
+      aMealPlan({ id: 'a', startsOn: '2026-03-02' }),
     );
 
     const { plans } = renderHook(() => useHeldMealPlans(ONLINE)).result.current;
@@ -74,7 +74,7 @@ describe('meal plan data', () => {
   it('reads a plan’s meals in the app’s terms, by day', () => {
     const later = aPlannedMeal({
       id: 'mpi-2',
-      date: '2026-01-07',
+      plannedOn: '2026-01-07',
       mealType: 'LUNCH',
       customMealName: 'Leftovers',
     });

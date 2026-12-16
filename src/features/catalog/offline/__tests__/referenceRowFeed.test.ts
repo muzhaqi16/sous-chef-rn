@@ -42,7 +42,7 @@ const unit = (name: string) => ({
 const currency = {
   __typename: 'Currency',
   id: 'currency-all',
-  code: 'ALL',
+  currencyCode: 'ALL',
   decimalPlaces: 0,
   isActive: false,
 };
@@ -94,7 +94,7 @@ describe('the reference feed over the replica', () => {
     });
     expect(db().select().from(unitRows).get()?.symbol).toBe('lb');
     expect(db().select().from(currencyRows).get()).toMatchObject({
-      code: 'ALL',
+      currencyCode: 'ALL',
       decimalPlaces: 0,
       isActive: false,
     });

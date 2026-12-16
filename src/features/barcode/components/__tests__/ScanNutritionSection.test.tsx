@@ -22,7 +22,7 @@ const NONE: NutritionFactsValues = {
   iron: null,
   potassium: null,
   servingSize: null,
-  servingUnit: null,
+  servingUnitText: null,
 };
 
 // The Unmeat tuna, per 100 g.
@@ -51,7 +51,7 @@ describe('ScanNutritionSection', () => {
     render(
       <ScanNutritionSection
         nutrition={{
-          facts: { ...TUNA, servingSize: 100, servingUnit: 'g' },
+          facts: { ...TUNA, servingSize: 100, servingUnitText: 'g' },
           typicalOf: null,
         }}
       />,

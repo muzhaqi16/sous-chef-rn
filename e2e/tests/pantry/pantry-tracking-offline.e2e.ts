@@ -311,7 +311,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
       element(by.id(pantryTestIDs.stockCheckSave)),
     );
     // While the check is open, another member uses an egg.
-    await useOnServer(staleEggs.id, 1);
+    await useOnServer(staleEggs.id, 1, 'pc');
     await element(by.id(pantryTestIDs.stockCheckSave)).tap();
 
     // Only the eggs ask again.

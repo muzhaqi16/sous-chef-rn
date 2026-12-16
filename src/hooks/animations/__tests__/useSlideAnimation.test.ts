@@ -95,4 +95,42 @@ describe('useSlideAnimation', () => {
 
     expect(withTiming).toHaveBeenCalledTimes(2);
   });
+
+  it('resetSlide returns a sliding row to rest and drops its action', () => {
+    const ends: ((finished: boolean) => void)[] = [];
+    (withTiming as jest.Mock).mockImplementation(
+      (toValue: number, _config: unknown, end?: (f: boolean) => void) => {
+        if (end) ends.push(end);
+        return toValue;
+      },
+    );
+    const onComplete = jest.fn();
+    const { result } = renderHook(() =>
+      useSlideAnimation({ itemId: 'item-1', slideDistance: 200 }),
+    );
+
+    act(() => {
+      result.current.triggerSlide(1, onComplete);
+      result.current.resetSlide();
+    });
+    // The slide out ends after the reset began; its action must not run.
+    act(() => {
+      ends.forEach(end => end(true));
+    });
+
+    expect(withTiming).toHaveBeenLastCalledWith(0, expect.anything());
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('resetSlide on a row at rest starts no animation', () => {
+    const { result } = renderHook(() =>
+      useSlideAnimation({ itemId: 'item-1' }),
+    );
+
+    act(() => {
+      result.current.resetSlide();
+    });
+
+    expect(withTiming).not.toHaveBeenCalled();
+  });
 });

@@ -1,17 +1,17 @@
 import React, { useEffect } from 'react';
 import { useUpdateUser, useUser } from '#store/useAppStore';
 import { useAccountRow } from '#entities/account/accountRow';
-import { useBudgetAndPricesCarryOver } from '#features/profile/hooks/useBudgetAndPricesCarryOver';
 import { usePricePrompt } from '#features/shoppingList/hooks/usePricePrompt';
 import { useSettingsMirror } from './useSettingsMirror';
+import { useRecordAppLanguage } from './useRecordAppLanguage';
 
 interface CoreDataProviderProps {
   children: React.ReactNode;
 }
 
 /**
- * The account's settings mirror and price prompts, and the store's copy of the
- * profile. Must sit inside `ApolloProvider` but ABOVE navigation.
+ * The account's settings mirror and price prompts, the app's language recorded
+ * on the account, and the store's copy of the profile. Must sit inside `ApolloProvider` but ABOVE navigation.
  */
 export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
   children,
@@ -21,7 +21,7 @@ export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
 
   // The account's settings, mirrored for the first paint of the next launch.
   useSettingsMirror();
-  useBudgetAndPricesCarryOver();
+  useRecordAppLanguage();
   usePricePrompt();
 
   // The store's copy of the profile follows the account's row, which the feed

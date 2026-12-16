@@ -17,18 +17,6 @@ export enum DensityPreference {
   SPACIOUS = 'spacious',
 }
 
-export enum PantrySortOption {
-  NAME = 'name',
-  EXPIRY = 'expiry',
-  QUANTITY = 'quantity',
-  RECENT = 'recent',
-}
-
-export enum PantrySortDirection {
-  ASC = 'asc',
-  DESC = 'desc',
-}
-
 export enum ThemePreference {
   LIGHT = 'LIGHT',
   DARK = 'DARK',
@@ -36,13 +24,11 @@ export enum ThemePreference {
 }
 
 /**
- * The one source of defaults — read by `initialPreferencesState`, the
- * `applyAppearance` null-fallbacks and the pantry-sort component defaults.
+ * The one source of defaults — read by `initialPreferencesState` and the
+ * `applyAppearance` null-fallbacks.
  */
 export const PREFERENCE_DEFAULTS = {
   theme: ThemePreference.SYSTEM,
   density: DensityPreference.COMFORTABLE,
   fontScale: FontScalePreference.MD,
-  pantrySortOption: PantrySortOption.RECENT,
-  pantrySortDirection: PantrySortDirection.DESC,
 };

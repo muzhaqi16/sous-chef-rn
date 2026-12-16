@@ -12,7 +12,7 @@ export interface BatchPricingSummary {
   isAveraged: boolean;
   /**
    * Some remaining stock has no recorded cost. `PantryItem.totalCost` covers
-   * only the priced part while `costPerUnit` spreads it over ALL units, so the
+   * only the priced part while its `unitCost` spreads it over ALL units, so the
    * rate reads below anything actually paid — don't show it as a price.
    */
   isRateDiluted: boolean;
@@ -31,9 +31,9 @@ const acquiredAt = (batch: Priced): string =>
   batch.purchasedOn ?? batch.createdAt;
 
 /**
- * `PantryItem.costPerUnit`/`totalCost` are the server's, derived from these same
- * batches — read them rather than re-deriving, since `unitCostBasis` prices a
- * weight-tracked stack off `remainingNetWeight` rather than quantity.
+ * `PantryItem.unitCost`/`totalCost` are the server's, derived from these same
+ * batches — read them rather than re-deriving, since a weight-tracked batch's
+ * `unitCostBasis` prices its remaining contents rather than its quantity.
  */
 export function summarizeBatchPricing(
   batches: readonly Priced[],

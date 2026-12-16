@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { ReceiptMatchMethod } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import type { UnitType } from '#domain/measure';
@@ -17,6 +18,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { ReceiptLineSheet } from '../ReceiptLineSheet';
 import { useEarlierPurchases } from '../../hooks/useEarlierPurchases';
 import { EarlierPurchasesOfItemDocument } from '../../hooks/useEarlierPurchases.generated';
+import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 import { receiptsTestIDs } from '../../testIDs';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
 import { checkInLineToSend } from '../../offline/checkInLine';
@@ -130,9 +132,9 @@ const earlierPurchases = (version?: number, quantity = 12) => ({
         node: {
           id: EGGS,
           version: read,
-          purchaseDate: '2026-11-15T15:00:00.000Z',
-          quantity,
-          unitSymbol: 'pc',
+          purchasedAt: '2026-11-15T15:00:00.000Z',
+          quantity: { value: quantity },
+          unitLabel: 'pc',
           purchasedBy: { id: ME },
         },
       })),
@@ -205,7 +207,7 @@ const renderSheet = (
     refusal,
   }: {
     choice?: ReturnType<typeof lineChoice>;
-    refusal?: { message: string; on?: string };
+    refusal?: { message: string; on?: ReceiptLineFact };
   } = {},
 ) => openSheet({ line, choice, refusal });
 
@@ -419,26 +421,77 @@ describe('the receipt for an earlier purchase', () => {
     expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 4 });
   });
 
-  // A conflicting fact fails the line on that field, for review.
-  it('shows a refusal on the field it names', async () => {
-    renderSheet(MILK, {
-      choice: lineChoice({
-        price: MILK.price,
-        notStocked: true,
-        existingPurchase: pickedPurchase(EGGS, 3),
-      }),
-      refusal: {
-        message: t('receipts.review.purchaseDiffersPaid'),
-        on: 'totalPaid',
-      },
-    });
+  // A conflicting fact fails the line on that field, for review, never by the
+  // purchase. The quantity input renders nothing here (mocked above).
+  it.each([
+    ['quantity', t('receipts.review.purchaseDiffersAmount'), false],
+    ['price', t('receipts.review.purchaseDiffersPaid'), true],
+    ['item', t('receipts.review.purchaseDiffersItem'), true],
+  ] as const)(
+    'shows a refusal on its %s under that field',
+    async (on, message, fieldShown) => {
+      renderSheet(MILK, {
+        choice: lineChoice({
+          price: MILK.price,
+          notStocked: true,
+          existingPurchase: pickedPurchase(EGGS, 3),
+        }),
+        refusal: { message, on },
+      });
 
-    await drainTimers();
-    expect(screen.getByTestId('field-Total paid-error')).toHaveTextContent(
-      t('receipts.review.purchaseDiffersPaid'),
-    );
-    expect(screen.queryByTestId(receiptsTestIDs.lineRefusal)).toBeNull();
-  });
+      await drainTimers();
+      expect(screen.queryByTestId(receiptsTestIDs.lineRefusal)).toBeNull();
+      expect(screen.queryByText(message) !== null).toBe(fieldShown);
+    },
+  );
+
+  // The milk's purchase picked, then the line made cream: Save books the
+  // price on a new purchase of the cream and stocks it, never on the milk's.
+  it.each([
+    [
+      'a suggested product',
+      () =>
+        fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSuggestion(0))),
+    ],
+    [
+      'a typed name',
+      () =>
+        fireEvent.changeText(
+          screen.getByPlaceholderText(t('receipts.review.productPlaceholder')),
+          'Heavy cream',
+        ),
+    ],
+  ])(
+    'drops a purchase picked for the product the line named once it is %s',
+    async (_, makeCream) => {
+      server.answersFrom(EarlierPurchasesOfItemDocument, ({ itemId }) =>
+        earlierPurchases(itemId === 'cat-milk' ? 3 : undefined),
+      );
+      const { onSave } = openSheet({
+        line: MILK,
+        choice: lineChoice({ price: MILK.price }),
+        candidates: [
+          {
+            itemId: 'cat-cream',
+            itemName: 'Heavy cream',
+            detail: null,
+            method: ReceiptMatchMethod.Search,
+          },
+        ],
+      });
+      await drainTimers();
+      fireEvent.press(screen.getByTestId(EGGS_CHIP));
+
+      makeCream();
+      await drainTimers();
+      fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+
+      await drainTimers();
+      expect(saved(onSave)).toMatchObject({ itemName: 'Heavy cream' });
+      expect(sentAsReceiptFor(saved(onSave))).toBeUndefined();
+      expect(saved(onSave)).not.toHaveProperty('notStocked');
+    },
+  );
 
   // A similar purchase may be another one: it is offered, never assumed.
   it('keeps the line a new purchase unless one is picked', async () => {

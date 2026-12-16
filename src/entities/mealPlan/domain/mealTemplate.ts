@@ -5,7 +5,7 @@ export interface MealTemplate {
   readonly id: string;
   readonly name: string;
   readonly description: string | null;
-  readonly category: TemplateCategory;
+  readonly templateCategory: TemplateCategory;
   /** The days it declares; a meal can fall past them (`templateSpan`). */
   readonly durationDays: number;
   /** How many a meal serves when it does not say. */
@@ -46,7 +46,7 @@ export interface NewMealTemplate {
   readonly id?: string;
   readonly name: string;
   readonly description?: string;
-  readonly category?: TemplateCategory;
+  readonly templateCategory?: TemplateCategory;
   readonly durationDays?: number;
   /** How many a meal serves when it does not say. */
   readonly servings?: number;
@@ -59,7 +59,7 @@ export interface NewMealTemplate {
 export interface MealTemplateChanges {
   readonly name?: string;
   readonly description?: string | null;
-  readonly category?: TemplateCategory;
+  readonly templateCategory?: TemplateCategory;
   /** How many a meal serves when it does not say. */
   readonly servings?: number;
   readonly tags?: readonly string[];

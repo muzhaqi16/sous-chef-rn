@@ -1,7 +1,7 @@
 import type { CreateLocationInputs } from '#features/catalog/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { NewStorageLocation } from '#entities/storageLocation/domain/storageLocation';
-import { generateEntityId } from '#utils/generateEntityId';
+import { newLocationOf } from '#features/catalog/offline/storageLocationData';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import { createStorageLocationWrite } from '#features/catalog/offline/localWrites';
@@ -24,13 +24,10 @@ export function useCreateStorageLocation(homeId: string | undefined) {
       return false;
     }
 
-    const id = generateEntityId();
-    const inputs: CreateLocationInputs = {
-      location: { ...input, id },
-      homeId,
-    };
+    const location = newLocationOf(input);
+    const inputs: CreateLocationInputs = { location, homeId };
     const settled = await create.send(
-      { input: { ...input, homeId, id } },
+      { input: { ...location, homeId } },
       inputs,
     );
     return settled.status !== 'failed';

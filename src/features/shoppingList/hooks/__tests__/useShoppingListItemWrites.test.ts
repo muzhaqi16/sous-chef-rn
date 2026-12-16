@@ -184,7 +184,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
     );
 
     expect(writes.current.itemData).toMatchObject({
-      unitName: 'cans',
+      unitLabel: 'cans',
       unitId: 'unit-1',
       netWeight: 500,
       netWeightUnit: { id: 'unit-2', symbol: 'g' },
@@ -215,7 +215,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
     expect(writes.current.itemData).toMatchObject({
       brand: null,
       unitId: null,
-      unitName: null,
+      unitLabel: null,
       netWeight: null,
       netWeightUnit: null,
       preferredStore: null,
@@ -233,7 +233,7 @@ const sentLineId = (variables: Record<string, unknown>) => {
 /** Adds each line under its minted id, naming `servedItemId`. */
 const adds = (
   server: EdgeServer,
-  { servedItemId = 'item-sauce', packageSizeCleared = false } = {},
+  { servedItemId = 'item-sauce', wasPackageSizeCleared = false } = {},
 ) =>
   server.answersFrom(AddItemToShoppingListDocument, variables => ({
     addItemsToShoppingList: {
@@ -241,8 +241,8 @@ const adds = (
       results: [
         {
           index: 0,
-          success: true,
-          packageSizeCleared,
+          didSucceed: true,
+          wasPackageSizeCleared: wasPackageSizeCleared,
           item: {
             id: sentLineId(variables),
             version: 1,
@@ -274,7 +274,7 @@ describe('useShoppingListItemWrites.createItem', () => {
   };
 
   it('says so when an add leaves the line it joined with no package size', async () => {
-    const add = adding(adds(new EdgeServer(), { packageSizeCleared: true }));
+    const add = adding(adds(new EdgeServer(), { wasPackageSizeCleared: true }));
 
     await drained(() =>
       add.current.writes.createItem(

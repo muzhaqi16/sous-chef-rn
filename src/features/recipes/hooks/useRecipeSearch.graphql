@@ -1,13 +1,13 @@
 # The recipes the API holds, best match first, then the catalog's hits, under
 # one cursor. Inline, not fragments: the search hook reads the cards off the
 # result, where a spread's fields are masked.
-query SearchRecipes(
+query SearchRecipesConnection(
   $query: String!
   $filters: RecipeFilters
   $first: Int
   $after: String
 ) {
-  searchRecipes(query: $query, filters: $filters, first: $first, after: $after) {
+  searchRecipesConnection(query: $query, filters: $filters, first: $first, after: $after) {
     edges {
       cursor
       node {
@@ -39,6 +39,6 @@ query SearchRecipes(
       hasNextPage
       endCursor
     }
-    catalogAvailable
+    isCatalogAvailable
   }
 }

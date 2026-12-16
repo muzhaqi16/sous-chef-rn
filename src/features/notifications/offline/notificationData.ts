@@ -126,7 +126,9 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
     case 'LowStockNotificationData':
       return {
         kind: 'lowStock',
-        currentQuantity: data.currentQuantity,
+        ...(data.currentAmount && {
+          currentQuantity: data.currentAmount.value,
+        }),
         itemName: data.itemName,
       };
     case 'MealPlanReminderNotificationData':
@@ -162,8 +164,8 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
       return {
         kind: 'recipeRecommendations',
         recipeCount: data.recipeCount,
-        recipes: data.recipes.map(({ matchPercentage, name, recipeId }) => ({
-          matchPercentage,
+        recipes: data.recipes.map(({ coveragePercent, name, recipeId }) => ({
+          matchPercentage: coveragePercent,
           name,
           recipeId,
         })),
@@ -193,7 +195,7 @@ const toNotification = (row: NotificationRow): Notification => {
   return {
     id: row.id,
     type: row.type,
-    category: row.category ?? 'SYSTEM',
+    notificationCategory: row.notificationCategory ?? 'SYSTEM',
     priority: row.priority,
     isAuthoredContent: row.isAuthoredContent,
     title: row.title,
@@ -221,7 +223,11 @@ const readFeed = (
     rowDb(store)
       .select()
       .from(notificationRows)
-      .where(category ? eq(notificationRows.category, category) : undefined)
+      .where(
+        category
+          ? eq(notificationRows.notificationCategory, category)
+          : undefined,
+      )
       .orderBy(desc(notificationRows.sentAt))
       .all(),
     previous,

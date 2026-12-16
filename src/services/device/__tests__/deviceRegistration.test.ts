@@ -61,7 +61,12 @@ import {
   registerSessionTeardown,
   runSessionTeardown,
 } from '#store/sessionTeardown';
-import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  ErrorDisposition,
+  type RegisterDeviceInput,
+  type UpdateDeviceInput,
+} from '#graphql/generated/schemaTypes';
 import {
   RegisterDeviceDocument,
   UpdateDeviceDocument,
@@ -78,8 +83,8 @@ registerMobileSessionHost();
 const USER = {
   id: 'u1',
   email: 'u1@example.com',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
 const REGISTERED: AnswerOf<typeof RegisterDeviceDocument> = {
@@ -127,7 +132,7 @@ const registered = () => says('info', 'Device registered successfully');
 /** The inputs of the requests for `document` that carry `key`. */
 const inputsWith = (
   document: typeof RegisterDeviceDocument | typeof UpdateDeviceDocument,
-  key: string,
+  key: keyof RegisterDeviceInput | keyof UpdateDeviceInput,
 ) =>
   server
     .requestsFor(document)
@@ -145,7 +150,8 @@ const registration = () => {
 };
 
 /** The device updates the server received that carry `key`. */
-const updatesWith = (key: string) => inputsWith(UpdateDeviceDocument, key);
+const updatesWith = (key: keyof UpdateDeviceInput) =>
+  inputsWith(UpdateDeviceDocument, key);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -295,10 +301,27 @@ describe('registerDeviceInBackground — a new locale', () => {
     registerDeviceInBackground();
     await landed;
 
-    const location = registration().location;
-    expect(location).toHaveProperty('language', null);
+    const location = registration().networkLocation;
+    expect(location).toHaveProperty('locale', null);
     // Nor a country it never read.
     expect(location).not.toHaveProperty('ipCountry');
+  });
+
+  // The API names the reading by what it is, a fraction of a full charge.
+  it('sends the battery as the fraction the device read', async () => {
+    mockCollect.mockResolvedValueOnce({
+      deviceId: 'local-1',
+      batteryLevel: 0.42,
+      isBatteryCharging: true,
+    });
+    const landed = registered();
+
+    registerDeviceInBackground();
+    await landed;
+
+    expect(registration().deviceDetails).toMatchObject({
+      power: { batteryFraction: 0.42, isBatteryCharging: true },
+    });
   });
 
   // A LAN address says nothing about where the device is; the API records the
@@ -309,7 +332,7 @@ describe('registerDeviceInBackground — a new locale', () => {
     registerDeviceInBackground();
     await landed;
 
-    expect(registration().location).not.toHaveProperty('ipAddress');
+    expect(registration().networkLocation).not.toHaveProperty('ipAddress');
   });
 });
 
@@ -558,7 +581,7 @@ describe('logout — push/notification teardown', () => {
 
     // No clear: the row carries the device credential biometric sign-in
     // exchanges after a deliberate sign-out.
-    expect(updatesWith('clearPushToken')).toEqual([]);
+    expect(updatesWith('shouldClearPushToken')).toEqual([]);
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     expect(useStore.getState().user).toBeNull();
   });

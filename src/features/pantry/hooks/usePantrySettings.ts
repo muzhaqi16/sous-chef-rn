@@ -7,11 +7,11 @@ import {
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
+import { deletePantryWrite } from '#features/pantry/offline/localWrites';
 import {
-  deletePantryWrite,
-  markPantryAsDefaultWrite,
-} from '#features/pantry/offline/localWrites';
-import { useSavePantry } from '#features/pantry/offline/pantryData';
+  useMarkPantryAsDefault,
+  useSavePantry,
+} from '#features/pantry/offline/pantryData';
 import type { PantryDetails } from '#entities/pantryItem/domain/pantry';
 
 interface UsePantrySettingsArgs {
@@ -32,26 +32,12 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
   const { savePantry } = useSavePantry();
 
   // Absolute flag on an existing row, so a replay lands the same state.
-  const markAsDefault = useLocalWrite(markPantryAsDefaultWrite, {
-    fallback: t('errors.saveSettingsFailed'),
-  });
+  const { setDefault } = useMarkPantryAsDefault();
 
   const removePantry = useLocalWrite(deletePantryWrite, {
     fallback: t('errors.deletePantryFailed'),
     removal: true,
   });
-
-  /**
-   * False when the flag did not stick, so the caller can put its switch back.
-   * In line with the pantry's saves: the server moves its version.
-   */
-  const setDefault = async (id: string): Promise<boolean> => {
-    const settled = await markAsDefault.send(
-      { input: { id } },
-      { entity: { __typename: 'Pantry', id }, fields: { isDefault: true } },
-    );
-    return settled.status !== 'failed';
-  };
 
   /** The one pantry create, with its refusal shown to the user. */
   const createPantry = async (

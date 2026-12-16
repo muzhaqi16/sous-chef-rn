@@ -11,49 +11,49 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
     }
     nutritionSummary {
       totalCalories
-      totalProtein
-      totalCarbs
-      totalFat
+      totalProteinGrams
+      totalCarbsGrams
+      totalFatGrams
       avgDailyCalories
-      avgDailyProtein
-      avgDailyCarbs
-      avgDailyFat
+      avgDailyProteinGrams
+      avgDailyCarbsGrams
+      avgDailyFatGrams
       totalMeals
       mealsWithNutrition
-      coveragePercentage
+      mealsWithNutritionPercent
       mealTypeBreakdown {
         mealCount
         mealType
         totalCalories
-        totalCarbs
-        totalFat
-        totalProtein
+        totalCarbsGrams
+        totalFatGrams
+        totalProteinGrams
       }
     }
     nutritionGoalProgress {
       overallScore
       caloriesProgress {
-        target
-        current
-        percentage
+        calorieTarget
+        currentCalories
+        percent
         status
       }
       proteinProgress {
-        target
-        current
-        percentage
+        targetGrams
+        currentGrams
+        percent
         status
       }
       carbsProgress {
-        target
-        current
-        percentage
+        targetGrams
+        currentGrams
+        percent
         status
       }
       fatProgress {
-        target
-        current
-        percentage
+        targetGrams
+        currentGrams
+        percent
         status
       }
     }
@@ -77,7 +77,10 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
           id
           usedPantryItems {
             pantryItemId
-            quantityUsed
+            quantityUsed {
+              value
+              unitId
+            }
           }
         }
       }

@@ -7,6 +7,6 @@ import { useMirroredSetting } from '#store/useAppStore';
  */
 export function useBudgetAndPricesEnabled(): boolean {
   const offered = useFeatureFlag('budgetAndPrices');
-  const enabled = useMirroredSetting('budgetAndPrices');
+  const enabled = useMirroredSetting('isBudgetAndPricesEnabled');
   return offered && enabled === true;
 }

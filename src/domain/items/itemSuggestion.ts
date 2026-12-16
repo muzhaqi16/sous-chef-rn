@@ -5,12 +5,6 @@ export interface SuggestedUnit {
   readonly id: string;
   readonly name: string;
   readonly symbol: string;
-  readonly localizedSymbol: string;
-  /** Its symbol in the app's language, by plural category. */
-  readonly localizedSymbolForms: {
-    readonly one: string;
-    readonly other: string;
-  };
 }
 
 /** A brand or category a found item names. */

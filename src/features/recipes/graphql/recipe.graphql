@@ -122,7 +122,7 @@ mutation OpenCatalogRecipe(
         ...RecipeReaders
         ...useRecipeData_recipe
       }
-      created
+      outcome
     }
     ... on Error {
       code
@@ -357,26 +357,35 @@ mutation UpdateFavoriteRecipe($input: UpdateFavoriteRecipeInput!) {
 # The pick and up to three `alternativeMatches` come in the order a cook draws
 # them, so an empty stack is last. Each stack is read from the pantry's rows,
 # and each line from the recipe's, the held row first.
-query MatchRecipeIngredientsToPantry(
+query RecipeIngredientMatches(
   $pantryId: ID!
   $recipeId: ID!
-  $servings: Float
+  $servingsToCook: Float
 ) {
-  matchRecipeIngredientsToPantry(
+  recipeIngredientMatches(
     pantryId: $pantryId
     recipeId: $recipeId
-    servings: $servings
+    servingsToCook: $servingsToCook
   ) {
     ingredient {
       id
     }
     isAvailable
     matchKind
-    availableQuantity
-    suggestedQuantity
-    shortfall
-    suggestedUnit {
-      id
+    availableQuantity {
+      value
+      unitId
+    }
+    suggestedQuantity {
+      value
+      unitId
+      unit {
+        id
+      }
+    }
+    shortfall {
+      value
+      unitId
     }
     matchedPantryItem {
       version
@@ -431,21 +440,22 @@ mutation MarkRecipeAsCooked(
           id
           name
         }
-        # The stacks the cook drew from, so the pantry shows what is left: a
-        # cook publishes no pantry event. What each row recorded is what the
-        # cook reports, since a draw stops at what its stack held.
+        # What each row recorded is what the cook reports, since a draw stops at
+        # what its stack held.
         pantryItemsUsedConnection(first: $stacksFirst) {
           edges {
             node {
               id
-              quantityUsed
-              usageUnit {
-                id
+              quantityUsed {
+                value
+                unitId
+                unit {
+                  id
+                }
               }
               pantryItem {
                 id
-                quantity
-                ...PantryItemReaders
+                version
               }
             }
           }
@@ -454,6 +464,15 @@ mutation MarkRecipeAsCooked(
             endCursor
           }
         }
+      }
+      # The stacks the cook drew from as they now stand, so the pantry shows
+      # what is left: a cook publishes no pantry event.
+      pantryItems {
+        id
+        quantity {
+          value
+        }
+        ...PantryItemReaders
       }
       # The planned meal the cook completed, with its cookingLogId.
       mealPlanItem {
@@ -483,7 +502,7 @@ mutation MarkRecipeAsCooked(
 # The stacks are the answer's own; this reads only what each row recorded,
 # each stack's own amount from the pantry's rows.
 query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
-  recipeCookingLogs(recipeId: $recipeId, first: 1) {
+  recipeCookingLogsConnection(recipeId: $recipeId, first: 1) {
     edges {
       node {
         id
@@ -491,9 +510,12 @@ query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
           edges {
             node {
               id
-              quantityUsed
-              usageUnit {
-                id
+              quantityUsed {
+                value
+                unitId
+                unit {
+                  id
+                }
               }
               pantryItem {
                 id

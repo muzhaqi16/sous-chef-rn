@@ -114,7 +114,11 @@ const cook = () =>
   begin(
     MarkRecipeAsCookedDocument,
     {
-      input: { id: 'cook-1', recipeId: RECIPE_ID, deductFromPantry: false },
+      input: {
+        id: 'cook-1',
+        recipeId: RECIPE_ID,
+        shouldDeductFromPantry: false,
+      },
     },
     { draws: [], now: NOW } satisfies CookRecipeInputs,
   );

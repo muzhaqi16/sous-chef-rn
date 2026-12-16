@@ -9,12 +9,12 @@ export interface CopyableLine {
   itemName?: string | null;
   quantity?: number | null;
   quantityInput?: string | null;
-  category?: string | null;
+  categoryName?: string | null;
   notes?: string | null;
-  unitName?: string | null;
+  unitLabel?: string | null;
   unitId?: string | null;
   itemId?: string | null;
-  sortOrder?: string | null;
+  positionKey?: string | null;
 }
 
 /** The list being copied, settings and lines together. */
@@ -70,12 +70,12 @@ export function listFromTemplate(
       name: line.itemName ?? '',
       itemId: line.itemId,
       unitId: line.unitId,
-      unitName: line.unitName,
+      unitLabel: line.unitLabel,
       quantity: line.quantity,
       quantityInput: line.quantityInput,
-      category: line.category,
+      categoryName: line.categoryName,
       notes: line.notes,
-      sortOrder: line.sortOrder,
+      positionKey: line.positionKey,
     });
   }
 

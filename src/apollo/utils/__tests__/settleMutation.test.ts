@@ -119,10 +119,10 @@ describe('settleMutation', () => {
     it('tells the first element it refused, in the app’s terms, and stays applied', async () => {
       const settled = await settleMutation(
         batch(
-          { index: 0, success: true, failure: null },
+          { index: 0, didSucceed: true, failure: null },
           {
             index: 1,
-            success: false,
+            didSucceed: false,
             failure: {
               code: 'NOT_FOUND',
               disposition: 'FAIL',
@@ -142,7 +142,7 @@ describe('settleMutation', () => {
 
     it('says nothing when every element landed', async () => {
       const settled = await settleMutation(
-        batch({ index: 0, success: true, failure: null }),
+        batch({ index: 0, didSucceed: true, failure: null }),
         options,
       );
 
@@ -269,14 +269,14 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          issues: [{ path: 'amount.packages.size' }],
+          issues: [{ path: 'stockAmount.packages.size' }],
         }),
         { ...options, present: 'none' },
       );
 
       expect(settled.failure).toMatchObject({
         field: 'size',
-        body: t('errors.field.amountPackagesSize'),
+        body: t('errors.field.stockAmountPackagesSize'),
       });
     });
 
@@ -794,6 +794,7 @@ describe('settleMutation', () => {
       expect(settled.failure).toEqual({
         code: ErrorCode.ValidationFailed,
         field: 'quantity',
+        fieldPath: null,
         title: t('labels.error'),
         body: t('errors.field.quantity', { defaultValue: FALLBACK }),
         refusal: {

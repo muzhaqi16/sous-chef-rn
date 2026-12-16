@@ -22,7 +22,8 @@ interface Row {
   id: string;
   name?: string;
   imageUrl?: string | null;
-  currentQuantity?: number | null;
+  /** What a held stack holds, in its own unit. */
+  currentAmount?: { value: number; unitId: string } | null;
   defaultUnitId?: string | null;
   defaultUnit?: {
     id: string;
@@ -48,7 +49,7 @@ const MILK: Row = {
 
 const row = (over: Row) => ({
   itemId: `item-${over.id}`,
-  category: null,
+  categoryName: null,
   pantryItemId: null,
   defaultUnitId: null,
   ...over,
@@ -69,7 +70,7 @@ const suggesting = ({
         lowStock: lowStock.map(over => ({
           ...row(over),
           source: 'LOW_STOCK' as const,
-          currentQuantity: null,
+          currentAmount: null,
           defaultUnit: null,
           ...over,
         })),
@@ -174,21 +175,27 @@ describe('usePantryItemSuggestions', () => {
 
     it('says how much a low-stock stack has left', async () => {
       const result = await answered(
-        suggesting({ lowStock: [{ ...MILK, currentQuantity: 2, ...litres }] }),
+        suggesting({
+          lowStock: [
+            {
+              ...MILK,
+              currentAmount: { value: 2, unitId: 'unit-l' },
+              ...litres,
+            },
+          ],
+        }),
       );
       expect(result.current.grouped.lowStock?.[0]?.subtitle).toBe('2 L left');
     });
 
-    it('names no amount when the unit it has is not the stack unit', async () => {
-      // The API's `defaultUnit` on a held-stack row is the item's default.
+    it('names no amount in a unit the device does not hold', async () => {
       const result = await answered(
         suggesting({
           lowStock: [
             {
               ...MILK,
-              currentQuantity: 2,
+              currentAmount: { value: 2, unitId: 'unheld' },
               ...litres,
-              defaultUnitId: 'unit-kg',
             },
           ],
         }),
@@ -301,7 +308,7 @@ describe('usePantryItemSuggestions', () => {
     await server.answered(GetPantryItemSuggestionsDocument);
 
     expect(server.requestsFor(GetPantryItemSuggestionsDocument)).toEqual([
-      { pantryId: 'pantry-1', limit: 5, today: TODAY },
+      { pantryId: 'pantry-1', first: 5, today: TODAY },
     ]);
   });
 });

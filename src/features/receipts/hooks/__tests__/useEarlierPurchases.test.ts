@@ -28,16 +28,16 @@ const EGGS = 'purchase-eggs';
 
 const purchase = (
   id: string,
-  purchaseDate: string,
+  purchasedAt: string,
   buyer: string,
   { quantity = 12, version = 3 } = {},
 ) => ({
   node: {
     id,
     version,
-    purchaseDate,
-    quantity,
-    unitSymbol: 'pc',
+    purchasedAt,
+    quantity: { value: quantity },
+    unitLabel: 'pc',
     purchasedBy: { id: buyer },
   },
 });
@@ -156,6 +156,27 @@ describe('useEarlierPurchases', () => {
 
     expect(result.current).toEqual({ purchases: [], state: 'empty' });
     expect(server.requestsFor(EarlierPurchasesOfItemDocument)).toEqual([]);
+  });
+
+  // A product typed over leaves the line naming none until another is picked.
+  it("offers none of a product's purchases once the line names no product", async () => {
+    const server = new EdgeServer().answers(
+      EarlierPurchasesOfItemDocument,
+      purchasesAnswer([purchase(EGGS, '2026-11-15T15:00:00.000Z', ME)]),
+    );
+    let itemId: string | null = 'item-eggs';
+    const { result, rerender } = onDevice(
+      () => useEarlierPurchases(itemId),
+      server,
+    );
+    await drainTimers();
+    expect(result.current.purchases.map(({ id }) => id)).toEqual([EGGS]);
+
+    itemId = null;
+    rerender(undefined);
+    await drainTimers();
+
+    expect(result.current).toEqual({ purchases: [], state: 'empty' });
   });
 
   // The line is sent at the purchase as it was picked: a change another

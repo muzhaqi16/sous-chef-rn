@@ -47,7 +47,7 @@ function wrapItems(
       row = {
         id: node.id,
         isPurchased: forcePurchasedState,
-        sortOrder: node.sortOrder,
+        positionKey: node.positionKey,
         storeDepartment: node.storeDepartment,
       };
       rowCache.set(node, row);

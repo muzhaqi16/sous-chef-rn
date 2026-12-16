@@ -515,6 +515,13 @@ const overrides = [
     },
   },
   {
+    // This module IS where a quantity field's keypad is chosen.
+    files: ['src/components/atoms/QuantityTextInput.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ allow: ['quantityKeypad'] }),
+    },
+  },
+  {
     // This module IS the parseFloat replacement.
     files: ['src/utils/parseDecimalInput.ts'],
     rules: {

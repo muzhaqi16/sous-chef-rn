@@ -1,11 +1,16 @@
 import { trackFunnelStep } from '#services/telemetry/growthEvents';
 import { signedInUser } from '#store/sessionAccessors';
-import type { TipFact } from '#store/slices/tutorialSlice';
 import {
-  hasSeenFeatureHint,
-  hasTipFact,
-  recordTipFact,
-} from '#store/tipAccessors';
+  ACTIVATION_REACHED,
+  RECIPE_OPENED,
+  hintKey,
+} from '#entities/account/domain/tutorialProgress';
+import {
+  heldTutorialProgress,
+  useChangeTutorialProgress,
+  useTutorialProgress,
+} from '#entities/account/tutorialProgressData';
+import { holdsDatedFood } from '#entities/pantryItem/pantryItemData';
 
 /**
  * Under Detox every hint reports as already shown: the overlay dims the screen
@@ -22,36 +27,45 @@ export const suppressFeatureHintsForE2E = (): void => {
 /** Under Detox: tips and the Getting started card stay out of the way. */
 export const featureHintsSuppressed = (): boolean => suppressedForE2E;
 
-/** Per account: each account on a device sees each hint once. */
-export const hasFeatureHintBeenShown = (
-  featureId: string,
-  userId?: string,
-): boolean => {
-  if (suppressedForE2E) return true;
-  return hasSeenFeatureHint(featureId, userId);
-};
+/** The signed-in account has been shown the hint, on any device. */
+export const hasFeatureHintBeenShown = (featureId: string): boolean =>
+  suppressedForE2E || heldTutorialProgress().keys.has(hintKey(featureId));
+
+/** One half of a new account's activation, seen now. */
+export type ActivationStep = 'recipeOpened' | 'datedFood';
 
 /** How soon after sign-up both first steps count as activation. */
 const ACTIVATION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
- * Notes, for the signed-in account on this device, that it did this. An
- * account that has dated food in its pantry and has opened a recipe within
- * three days of sign-up has reached activation, sent once.
+ * Notes a step of a new account's activation: an account that has dated food
+ * in its pantry and has opened a recipe within three days of sign-up has
+ * reached it, sent once. Dated food is read from the pantries held.
  */
-export const noteTipFact = (fact: TipFact): void => {
-  const user = signedInUser();
-  if (!user) return;
-  recordTipFact(user.id, fact);
-  if (
-    hasTipFact('activationReached', user.id) ||
-    !hasTipFact('datedItem', user.id) ||
-    !hasTipFact('recipeOpened', user.id)
-  ) {
-    return;
-  }
-  const createdAt = user.createdAt ? Date.parse(user.createdAt) : NaN;
-  if (!(Date.now() - createdAt <= ACTIVATION_WINDOW_MS)) return;
-  recordTipFact(user.id, 'activationReached');
-  trackFunnelStep('activation_reached');
-};
+export function useNoteActivationStep(): (step: ActivationStep) => void {
+  const changeProgress = useChangeTutorialProgress();
+  return step => {
+    const user = signedInUser();
+    if (!user) return;
+    const { keys } = heldTutorialProgress();
+    const add =
+      step === 'recipeOpened' && !keys.has(RECIPE_OPENED)
+        ? [RECIPE_OPENED]
+        : [];
+    const createdAt = user.createdAt ? Date.parse(user.createdAt) : NaN;
+    const reached =
+      !keys.has(ACTIVATION_REACHED) &&
+      (step === 'recipeOpened' || keys.has(RECIPE_OPENED)) &&
+      (step === 'datedFood' || holdsDatedFood()) &&
+      Date.now() - createdAt <= ACTIVATION_WINDOW_MS;
+    if (reached) {
+      add.push(ACTIVATION_REACHED);
+      trackFunnelStep('activation_reached');
+    }
+    if (add.length > 0) changeProgress({ add });
+  };
+}
+
+/** Whether the signed-in account has reached activation, live. */
+export const useActivationReached = (): boolean =>
+  useTutorialProgress().keys.has(ACTIVATION_REACHED);

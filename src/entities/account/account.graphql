@@ -5,12 +5,18 @@ fragment account_row on User {
   id
   email
   displayName
-  emailVerified
+  isEmailVerified
   role
   canAccessDevTools
-  onBoarded
+  isOnboarded
   createdAt
   defaultHomeId
+  # The person's current answer about the server reading receipt photos, on
+  # every device: null until they answer.
+  receiptPhotoReadingConsent {
+    id
+    isGranted
+  }
   profile {
     id
     firstName
@@ -19,45 +25,49 @@ fragment account_row on User {
     bio
     avatar
     phone
-    dateOfBirth
+    bornOn
     gender
     profileVisibility
   }
   settings {
     id
-    theme
-    compactMode
-    showTutorials
-    shareUsageData
-    shareWithPartners
-    personalizedAds
+    isTutorialsEnabled
+    isPartnerSharingEnabled
+    isPersonalizedAdsEnabled
     preferredUnitSystem
     deviceUnitSystem
-    language
+    locale
     timezone
     preferredCurrency
-    storeMode
-    budgetAndPrices
+    isStoreModeEnabled
+    isBudgetAndPricesEnabled
+    isShoppingListItemImagesEnabled
+    pantryItemOrder {
+      field
+      direction
+    }
+    tutorialProgressKeys
+    lastUnpromptedTutorialAt
   }
   notificationPreferences {
     id
-    emailEnabled
-    pushEnabled
-    expirationNotifications
+    isEmailEnabled
+    isPushEnabled
+    isExpirationNotificationsEnabled
     expirationNotificationFrequency
     expirationDaysThreshold
-    lowStockAlerts
-    shoppingListUpdates
-    pantryChanges
-    recipeRecommendations
-    mealPlanReminders
-    cookingReminders
-    collaborationInvites
-    homeInvites
-    sharedListUpdates
-    weeklyDigest
-    monthlyReport
-    quietHoursEnabled
+    isLowStockAlertsEnabled
+    isShoppingListUpdatesEnabled
+    isPantryChangesEnabled
+    isRecipeRecommendationsEnabled
+    isMealPlanRemindersEnabled
+    isCookingRemindersEnabled
+    isCollaborationInvitesEnabled
+    isHomeInvitesEnabled
+    isSharedListUpdatesEnabled
+    isWeeklyDigestEnabled
+    isMonthlyReportEnabled
+    isQuietHoursEnabled
     quietHoursStart
     quietHoursEnd
     quietHoursTimezone
@@ -65,9 +75,9 @@ fragment account_row on User {
   dietaryProfile {
     id
     calorieTarget
-    proteinTarget
-    carbsTarget
-    fatTarget
+    proteinTargetGrams
+    carbsTargetGrams
+    fatTargetGrams
     cooksFor
     religiousDiet
     maxCookTimeMinutes

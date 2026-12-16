@@ -24,14 +24,16 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import {
+  checkSentVariables,
   throwOnMisrepresentedFixtureValues,
   throwOnUnknownFixtureKeys,
+  throwOnUnsendableVariables,
 } from '#/test-utils/schemaCompletion';
 import { OPERATION_ROOT_DIRS } from '#/test-utils/sourceRoots';
 
 const ECHO_ITEMS = gql`
   query ProbeEchoItems($filters: ItemFilters) {
-    items(filters: $filters) {
+    itemsConnection(filters: $filters) {
       edges {
         node {
           id
@@ -163,7 +165,7 @@ describe('completion does not alter what the fixture states', () => {
     // from within an operation to across two.
     const items = gql`
       query ProbeItemList {
-        items {
+        itemsConnection {
           edges {
             node {
               id
@@ -203,7 +205,7 @@ describe('a row stated in two answers is one row', () => {
   `;
   const PLANS = gql`
     query ProbePlans {
-      mealPlans {
+      mealPlansConnection {
         edges {
           node {
             id
@@ -216,13 +218,17 @@ describe('a row stated in two answers is one row', () => {
     }
   `;
   const plansOf = (...ids: string[]) => ({
-    mealPlans: { edges: ids.map(id => ({ node: { id } })) },
+    mealPlansConnection: { edges: ids.map(id => ({ node: { id } })) },
   });
   type Plans = {
-    mealPlans: { edges: Array<{ node: { createdBy: { id: string } } }> };
+    mealPlansConnection: {
+      edges: Array<{ node: { createdBy: { id: string } } }>;
+    };
   };
   const authors = (data: unknown) =>
-    (data as Plans).mealPlans.edges.map(({ node }) => node.createdBy.id);
+    (data as Plans).mealPlansConnection.edges.map(
+      ({ node }) => node.createdBy.id,
+    );
 
   it('names what it leaves unstated the same in each answer', () => {
     // The store generates a row per field and arguments, so a list and a read by
@@ -349,7 +355,7 @@ describe('completion is memoized per variables, not across them', () => {
       request: { query: ECHO_ITEMS, variables: () => true },
       result: (vars: { filters: { category: string } }) => ({
         data: {
-          items: {
+          itemsConnection: {
             __typename: 'ItemConnection',
             edges: [
               {
@@ -364,9 +370,11 @@ describe('completion is memoized per variables, not across them', () => {
     const run = (category: string) =>
       (
         echo.result as (v: Record<string, unknown>) => {
-          data: { items: { edges: Array<{ node: { name: string } }> } };
+          data: {
+            itemsConnection: { edges: Array<{ node: { name: string } }> };
+          };
         }
-      )({ filters: { category } }).data.items.edges[0]!.node.name;
+      )({ filters: { category } }).data.itemsConnection.edges[0]!.node.name;
 
     expect(run('a')).toBe('a');
     expect(run('b')).toBe('b');
@@ -510,6 +518,44 @@ describe('a fixture stating a value the type cannot hold is rejected', () => {
     });
 
     expect(() => throwOnMisrepresentedFixtureValues()).not.toThrow();
+  });
+});
+
+describe('variables the API refuses fail the test that sent them', () => {
+  const PROBE_PASSWORD = gql`
+    mutation ProbeChangePassword($input: ChangePasswordInput!) {
+      changePassword(input: $input) {
+        __typename
+      }
+    }
+  `;
+  const PASSWORDS = { currentPassword: 'OldPass1', newPassword: 'NewPass1' };
+
+  it('names the operation and the field its input type lacks', () => {
+    checkSentVariables(PROBE_PASSWORD, {
+      input: { ...PASSWORDS, notAnInputField: 1 },
+    });
+
+    expect(() => throwOnUnsendableVariables()).toThrow(
+      /ProbeChangePassword: .*Field "notAnInputField" is not defined by type "ChangePasswordInput"/,
+    );
+  });
+
+  it('names a required field left out', () => {
+    checkSentVariables(PROBE_PASSWORD, { input: {} });
+
+    expect(() => throwOnUnsendableVariables()).toThrow(
+      /Field "currentPassword" of required type "String!" was not provided/,
+    );
+  });
+
+  // JSON carries no `undefined`, so such a key never reaches the API.
+  it('says nothing about a key the wire drops', () => {
+    checkSentVariables(PROBE_PASSWORD, {
+      input: { ...PASSWORDS, notAnInputField: undefined },
+    });
+
+    expect(() => throwOnUnsendableVariables()).not.toThrow();
   });
 });
 

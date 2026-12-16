@@ -26,7 +26,7 @@ const makeCollaborator = (): ListCollaborator => ({
   canEditItems: true,
   canMarkPurchased: true,
   canInviteOthers: false,
-  invitedAt: '2024-01-01T00:00:00Z',
+  sentAt: '2024-01-01T00:00:00Z',
   collaborator: null,
 });
 

@@ -36,7 +36,7 @@ const INPUT: SignInCredentials = {
 const USER_ID = 'u1';
 
 const signedIn = (
-  user: { emailVerified?: boolean } = {},
+  user: { isEmailVerified?: boolean } = {},
 ): AnswerOf<typeof LoginDocument> => ({
   login: {
     __typename: 'AuthPayload',
@@ -45,8 +45,8 @@ const signedIn = (
       __typename: 'User',
       id: USER_ID,
       email: INPUT.email,
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
       ...user,
     },
   },
@@ -168,7 +168,7 @@ describe('an account not yet verified', () => {
   it('goes to verification, its stored sign-in left unasked about', async () => {
     memoryKeychain.hold(INPUT.email, 'dc1:secret');
     server
-      .answers(LoginDocument, signedIn({ emailVerified: false }))
+      .answers(LoginDocument, signedIn({ isEmailVerified: false }))
       .answers(MyDeviceCredentialsDocument, listing());
 
     await authService.login(INPUT);

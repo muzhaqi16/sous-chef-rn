@@ -15,7 +15,7 @@ import type {
   GetRecipeQuery,
   GetRecipeReviewsQuery,
 } from '#features/recipes/graphql/recipe.generated';
-import type { SearchRecipesQuery } from '#features/recipes/hooks/useRecipeSearch.generated';
+import type { SearchRecipesConnectionQuery } from '#features/recipes/hooks/useRecipeSearch.generated';
 import {
   ExternalSource,
   SyncScopeKind,
@@ -41,10 +41,10 @@ import {
   recipeRow,
   savedRow,
 } from '../fixtures/recipeFixtures';
-import { asAbbreviation } from '../fixtures/unitLabels';
 import { holdScopes, landListRows, reachScopes } from '../listRowSeed';
 import { namedUnit } from './reference';
 import type { Seed } from './seed';
+import { statedMoney } from '../fixtures/money';
 
 export interface RecipeLineSeed {
   id: string;
@@ -113,13 +113,18 @@ export interface CardSeed {
   totalTimeMinutes?: number | null;
 }
 
-const unitOf = (symbol: string) =>
-  asAbbreviation({
-    __typename: 'Unit',
-    id: `unit-${symbol}`,
-    name: symbol,
-    symbol,
-  });
+/** A line's amount: one stated with no unit is a count, in pieces. */
+const quantityOf = ({
+  quantity,
+  unit,
+}: RecipeLineSeed): RecipeIngredientRow['quantity'] =>
+  quantity == null
+    ? null
+    : {
+        __typename: 'Quantity',
+        value: quantity,
+        unit: namedUnit(unit ?? 'pc'),
+      };
 
 const itemOf = (item: RecipeLineSeed['item']): RecipeIngredientRow['item'] =>
   item
@@ -150,7 +155,7 @@ const recipeFields = (
   | 'version'
   | 'isExternal'
   | 'sourceMapping'
-  | 'source'
+  | 'sourceName'
   | 'originalAuthor'
   | 'pendingRevision'
   | 'latestRevision'
@@ -181,7 +186,7 @@ const recipeFields = (
         syncStatus: seed.catalog,
       }
     : null,
-  source: seed.source ?? null,
+  sourceName: seed.source ?? null,
   originalAuthor: seed.originalAuthor ?? null,
   pendingRevision: seed.pendingEdit
     ? {
@@ -263,10 +268,9 @@ export const aRecipe = (seed: RecipeSeed): Seed => ({
             name: line.name,
             recipeId: seed.id,
             sortOrder,
-            quantity: line.quantity ?? null,
-            unit: line.unit ? unitOf(line.unit) : null,
+            quantity: quantityOf(line),
             isOptional: line.isOptional ?? false,
-            image: line.photo ?? null,
+            imageUrl: line.photo ?? null,
             item: itemOf(line.item),
           }),
         },
@@ -340,12 +344,11 @@ export const aRecipeAnswer = (
     ingredients: (seed.lines ?? []).map((line, sortOrder) =>
       recipeIngredientRead(line.id, line.name, {
         sortOrder,
-        quantity: line.quantity ?? null,
-        unit: line.unit ? namedUnit(line.unit) : null,
+        quantity: quantityOf(line),
         isOptional: line.isOptional ?? false,
-        image: line.photo ?? null,
+        imageUrl: line.photo ?? null,
         item: itemOf(line.item),
-        estimatedPrice: prices[line.id] ?? null,
+        estimatedTotal: statedMoney(prices[line.id]),
       }),
     ),
   });
@@ -500,10 +503,12 @@ export interface CatalogHitSeed {
 /** What a search lists: a recipe the API holds, or a catalog hit. */
 export type SearchResultSeed = { recipe: RecipeSeed } | { hit: CatalogHitSeed };
 
-type SearchAnswer = MockPart<Unmasked<SearchRecipesQuery>>;
+type SearchAnswer = MockPart<Unmasked<SearchRecipesConnectionQuery>>;
 
 type SearchNode = NonNullable<
-  NonNullable<NonNullable<SearchAnswer['searchRecipes']>['edges']>[number]
+  NonNullable<
+    NonNullable<SearchAnswer['searchRecipesConnection']>['edges']
+  >[number]
 >['node'];
 
 const searchNodeOf = (result: SearchResultSeed): SearchNode => {
@@ -538,19 +543,23 @@ const searchNodeOf = (result: SearchResultSeed): SearchNode => {
 /**
  * One page of the server's answer to `SearchRecipes`, listing `results` in
  * order: the last unless `more`, `after` its end cursor, the catalog asked
- * unless `catalogAvailable` is false.
+ * unless `isCatalogAvailable` is false.
  */
 export const aSearchAnswer = (
   results: readonly SearchResultSeed[],
   {
     after = null,
     more = false,
-    catalogAvailable = true,
-  }: { after?: string | null; more?: boolean; catalogAvailable?: boolean } = {},
+    isCatalogAvailable = true,
+  }: {
+    after?: string | null;
+    more?: boolean;
+    isCatalogAvailable?: boolean;
+  } = {},
 ): SearchAnswer => ({
-  searchRecipes: {
+  searchRecipesConnection: {
     edges: results.map(result => ({ node: searchNodeOf(result) })),
     pageInfo: { endCursor: after, hasNextPage: more },
-    catalogAvailable,
+    isCatalogAvailable: isCatalogAvailable,
   },
 });

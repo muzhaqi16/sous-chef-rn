@@ -9,10 +9,10 @@ fragment LoginUser on User {
   # because this fragment writes `User:me`, and the member and collaborator
   # cells read it back off that same record.
   displayName
-  emailVerified
+  isEmailVerified
   role
   canAccessDevTools
-  onBoarded
+  isOnboarded
   createdAt
   defaultHomeId
   # `authSlice.setAuth` reads the name and avatar off this payload before any
@@ -26,14 +26,13 @@ fragment LoginUser on User {
     bio
     avatar
     phone
-    dateOfBirth
+    bornOn
     gender
     profileVisibility
   }
   settings {
     id
-    theme
-    showTutorials
+    isTutorialsEnabled
     timezone
     # The currency the SERVER records a new cost in when nothing else names one
     # (`resolveIntakeCurrency`: purchase → list → this → the system default). Read
@@ -42,8 +41,8 @@ fragment LoginUser on User {
     preferredCurrency
     # Seeded into the store at sign-in, so a new device shows the account's
     # shopping switches before any settings read.
-    storeMode
-    budgetAndPrices
+    isStoreModeEnabled
+    isBudgetAndPricesEnabled
   }
 }
 

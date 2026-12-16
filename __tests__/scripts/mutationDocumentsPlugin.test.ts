@@ -29,8 +29,8 @@ const OUTPUT = path.join(
 );
 
 const SCHEMA = buildSchema(`
-  interface BatchElementResult { index: Int! }
-  type LineResult implements BatchElementResult { index: Int! }
+  interface BatchElementOutcome { index: Int! }
+  type LineResult implements BatchElementOutcome { index: Int! }
   type OtherResult { index: Int! }
   union EitherResult = LineResult | OtherResult
   type BatchPayload {
@@ -162,7 +162,7 @@ describe('the mutation documents table', () => {
 });
 
 describe('the element result fields', () => {
-  it('are the fields that list an object implementing BatchElementResult', () => {
+  it('are the fields that list an object implementing BatchElementOutcome', () => {
     expect(generate([])).toContain(
       'export const ELEMENT_RESULT_FIELDS: readonly string[] = ["itemResults","results"];',
     );
@@ -170,7 +170,7 @@ describe('the element result fields', () => {
 
   it('need the interface in the schema', () => {
     expect(() => generate([], buildSchema('type Query { thing: ID }'))).toThrow(
-      'BatchElementResult',
+      'BatchElementOutcome',
     );
   });
 });

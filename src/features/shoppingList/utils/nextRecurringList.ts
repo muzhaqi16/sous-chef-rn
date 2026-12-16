@@ -1,3 +1,4 @@
+import { toDateKey } from '#domain/dateKey';
 import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import {
   listFromTemplate,
@@ -43,8 +44,8 @@ export function advanceRecurringDate(
 }
 
 export interface DerivedRecurringList extends DerivedList {
-  /** Where the source list's `nextRecurringDate` pointer moves to. */
-  nextRecurringDate: string;
+  /** The day the source list next repeats on, as `YYYY-MM-DD`. */
+  nextRecurrenceOn: string;
 }
 
 interface RollOptions {
@@ -76,10 +77,8 @@ export function nextRecurringList(
       currency: options.currency,
       ...(options.mintId && { mintId: options.mintId }),
     }),
-    nextRecurringDate: advanceRecurringDate(
-      options.pattern,
-      options.interval ?? 0,
-      from,
-    ).toISOString(),
+    nextRecurrenceOn: toDateKey(
+      advanceRecurringDate(options.pattern, options.interval ?? 0, from),
+    ),
   };
 }

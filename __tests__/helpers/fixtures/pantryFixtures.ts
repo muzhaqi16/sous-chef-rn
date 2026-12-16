@@ -21,7 +21,6 @@ import { reachOf } from '#replica/localReplica';
 import { decodeRow } from '#replica/rowTables';
 import { landListSeed } from '../scopeRowSeed';
 import { holdScopes } from '../listRowSeed';
-import { asAbbreviation, readingAsAbbreviation } from './unitLabels';
 
 export interface PantryItemFixture {
   id: string;
@@ -30,7 +29,6 @@ export interface PantryItemFixture {
   heldQuantity?: number;
   unit?: Record<string, unknown>;
   displayUnit?: Record<string, unknown>;
-  netWeightUnit?: Record<string, unknown>;
   /** Any other column of the row, as the server states it. */
   fields?: Record<string, unknown>;
 }
@@ -59,21 +57,20 @@ const piece = {
   name: 'piece',
   symbol: 'pc',
   type: UnitType.Count,
-  displayAsFraction: false,
+  isDisplayedAsFraction: false,
   commonFractions: null,
 };
 
 /** A stack of pieces, undated and stocked, as the feed lands it. */
 export function stackRow(pantryId: string, item: PantryItemFixture) {
   const held = item.heldQuantity ?? item.quantity ?? 1;
-  const reading = readingAsAbbreviation({
-    __typename: 'MeasureReading',
+  const trackingUnitId =
+    typeof item.unit?.id === 'string' ? item.unit.id : piece.id;
+  const reading = {
+    __typename: 'QuantityReading',
     value: held,
     unitId: piece.id,
-    symbol: piece.symbol,
-    displayAsFraction: false,
-    type: UnitType.Count,
-  });
+  };
   return {
     __typename: 'PantryItem',
     id: item.id,
@@ -81,33 +78,32 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
     pantryId,
     itemId: `item-${item.id}`,
     itemName: item.itemName ?? `Item ${item.id}`,
-    quantity: item.quantity ?? 1,
-    heldQuantity: held,
+    quantity: { __typename: 'Quantity', value: item.quantity ?? 1 },
+    heldQuantity: {
+      __typename: 'Quantity',
+      value: held,
+      unitId: trackingUnitId,
+    },
     stockBreakdown: { __typename: 'StockBreakdown', fullPackages: held },
     displayAmount: {
       __typename: 'DisplayAmount',
-      quantity: held,
-      localizedSymbol: piece.symbol,
+      value: held,
       fraction: null,
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: piece.id,
-        symbol: piece.symbol,
-      }),
+      unit: { __typename: 'Unit', id: piece.id, symbol: piece.symbol },
     },
     amountLeft: {
-      __typename: 'Measure',
+      __typename: 'Quantity',
       value: held,
       unitId: piece.id,
       metric: reading,
       imperial: reading,
     },
-    unit: item.unit ?? asAbbreviation(piece),
+    trackingUnit: item.unit ?? piece,
     displayUnit: item.displayUnit ?? null,
     consumeUnit: null,
-    netWeightUnit: item.netWeightUnit ?? null,
+    packageSize: null,
     portionUnit: null,
-    remainingNetWeight: null,
+    remaining: null,
     remainingPortions: null,
     activeBatchCount: 0,
     item: { __typename: 'Item', id: `item-${item.id}`, version: 1 },
@@ -147,7 +143,7 @@ export function landPantry(pantry: PantryFixture): void {
       homeId,
       name: location.name ?? `Location ${location.id}`,
       type: location.type ?? StorageType.PantryShelf,
-      temperature: location.temperature ?? null,
+      storageState: location.temperature ?? null,
       isDefault: false,
       parentLocation: null,
     })),

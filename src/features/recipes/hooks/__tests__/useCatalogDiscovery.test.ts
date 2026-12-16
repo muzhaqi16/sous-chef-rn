@@ -35,21 +35,21 @@ const hit = (id: number) => ({
 const ids = (count: number) =>
   Array.from({ length: count }, (_, index) => index + 1);
 
-const draw = (count: number, catalogAvailable = true, from = 1) => ({
+const draw = (count: number, isCatalogAvailable = true, from = 1) => ({
   randomCatalogRecipes: {
     recipes: ids(count).map(id => hit(from + id - 1)),
-    catalogAvailable,
+    isCatalogAvailable: isCatalogAvailable,
   },
 });
 
-const matches = (count: number, catalogAvailable = true) => ({
+const matches = (count: number, isCatalogAvailable = true) => ({
   catalogRecipesByIngredients: {
     matches: ids(count).map(id => ({
       usedIngredientCount: 2,
       missedIngredientCount: 1,
       recipe: hit(id),
     })),
-    catalogAvailable,
+    isCatalogAvailable: isCatalogAvailable,
   },
 });
 
@@ -134,7 +134,7 @@ describe('useCatalogDiscovery', () => {
 
     // Split at commas, each once, and sorted as the API sorts them.
     expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([
-      { ingredients: ['beans', 'black', 'eggs', 'milk'], first: 25 },
+      { ingredientNames: ['beans', 'black', 'eggs', 'milk'], first: 25 },
     ]);
     expect(server.requestsFor(RandomCatalogRecipesDocument)).toEqual([]);
     expect(result.current.mode).toBe('pantry');
@@ -153,7 +153,7 @@ describe('useCatalogDiscovery', () => {
     await server.answered(CatalogRecipesByIngredientsDocument);
 
     const [sent] = server.requestsFor(CatalogRecipesByIngredientsDocument);
-    expect(sent?.ingredients).toHaveLength(20);
+    expect(sent?.ingredientNames).toHaveLength(20);
   });
 
   it('shows 15 recipes at a time', async () => {

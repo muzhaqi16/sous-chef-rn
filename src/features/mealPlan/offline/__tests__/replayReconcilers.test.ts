@@ -17,7 +17,7 @@ const SERVER_ID = 'server-meal-1';
 const SERVER_VERSION = 4;
 
 const createVariables = {
-  input: { id: MINTED_ID, mealPlanId: 'plan-1', date: '2026-09-29' },
+  input: { id: MINTED_ID, mealPlanId: 'plan-1', plannedOn: '2026-09-29' },
 };
 const createdAs = (id: string, version: number = SERVER_VERSION) => ({
   createMealPlanItem: {

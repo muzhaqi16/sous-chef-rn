@@ -36,10 +36,10 @@ describe('the create-meal-plan schema', () => {
 
   it('refuses a missing start date, on the start-date field', async () => {
     const error = await createMealPlanSchema
-      .validate({ ...valid, name: 'Week one', startDate: null })
+      .validate({ ...valid, name: 'Week one', startsOn: null })
       .catch((e: ValidationError) => e);
 
-    expect((error as ValidationError).path).toBe('startDate');
+    expect((error as ValidationError).path).toBe('startsOn');
   });
 
   it('defaults to the selected home, and to personal without one', () => {
@@ -53,12 +53,12 @@ describe('the plan the form states', () => {
   const filled: CreateMealPlanFormValues = {
     ...createMealPlanDefaults(null),
     name: ' Week one ',
-    startDate: new Date(2026, 2, 2),
+    startsOn: new Date(2026, 2, 2),
   };
   const beside = { currencyCode: 'EUR', dietaryProfileId: 'profile-1' };
 
   it('is none before a start day is picked', () => {
-    expect(newMealPlan({ ...filled, startDate: null }, beside)).toBeNull();
+    expect(newMealPlan({ ...filled, startsOn: null }, beside)).toBeNull();
   });
 
   it("is a week of the person's own, with a blank description and unread servings left to defaults", () => {
@@ -67,8 +67,8 @@ describe('the plan the form states', () => {
     ).toEqual({
       name: 'Week one',
       planType: 'WEEKLY',
-      startDate: '2026-03-02',
-      endDate: '2026-03-08',
+      startsOn: '2026-03-02',
+      endsOn: '2026-03-08',
       servings: 2,
     });
   });

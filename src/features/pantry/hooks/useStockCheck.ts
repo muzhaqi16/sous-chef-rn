@@ -41,8 +41,8 @@ export interface StockCheckRow {
   /** What the household sees of it: a count found against it fails if it moved. */
   seen: Seen;
   name: string;
-  /** What the pantry says is left, "2 lb". */
-  amount: string;
+  /** What the pantry says is left, "2 lb"; null until the device holds its unit. */
+  amount: string | null;
   /** The stack's own unit, which "Some left" is counted in. */
   unitSymbol: string;
   /** The unit what a package holds is counted in: "Some left" can count it too. */

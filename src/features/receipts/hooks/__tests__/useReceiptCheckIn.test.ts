@@ -247,7 +247,7 @@ describe('useReceiptCheckIn', () => {
           results: [
             {
               index: 0,
-              success: true,
+              didSucceed: true,
               failure: null,
               item: { id: 'item-held' },
               pantryItem: {

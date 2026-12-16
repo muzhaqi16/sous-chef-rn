@@ -49,7 +49,10 @@ describe('Receipt intake', () => {
     home = await openTrackingHome(generateItemName('Receipt'));
     // Added last, so the picker lists it first.
     execFileSync('xcrun', ['simctl', 'addmedia', device.id, RECEIPT]);
-    await bootstrapAuthenticatedSession({ photoLibrary: true });
+    await bootstrapAuthenticatedSession({
+      photoLibrary: true,
+      receiptPhotos: true,
+    });
     await selectHome(home.homeId, WAIT);
     await new PantryScreen().navigateToTab();
   });

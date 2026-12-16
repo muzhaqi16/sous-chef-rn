@@ -3,10 +3,10 @@
 # `withPrices`, to mark a store priced from shelf prices.
 query SearchStores(
   $search: String!
-  $limit: Int
+  $first: Int
   $withPrices: Boolean = false
 ) {
-  stores(filters: { search: $search }, first: $limit) {
+  storesConnection(filters: { search: $search }, first: $first) {
     edges {
       node {
         id

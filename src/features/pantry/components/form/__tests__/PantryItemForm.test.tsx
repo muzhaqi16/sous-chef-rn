@@ -37,7 +37,7 @@ import {
   UpdatePantryItemDocument,
   UpdatePantryItemQuantityDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { PreviewPantryItemUnitChangeDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
+import { PantryItemUnitChangePreviewDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import {
   GetUnitBySymbolDocument,
@@ -267,7 +267,9 @@ describe('where it is kept', () => {
 
     expect(edits()).toEqual([
       expect.objectContaining({
-        storage: expect.objectContaining({ location: { id: 'loc-freezer' } }),
+        storage: expect.objectContaining({
+          storageLocation: { id: 'loc-freezer' },
+        }),
       }),
     ]);
   });
@@ -347,7 +349,10 @@ describe('the quantity', () => {
     await server.requested(UpdatePantryItemQuantityDocument);
     expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
       expect.objectContaining({
-        input: expect.objectContaining({ id: 'item-1', quantity: '2' }),
+        input: expect.objectContaining({
+          id: 'item-1',
+          quantity: { value: '2', unit: { id: 'unit-kg' } },
+        }),
       }),
     ]);
   });
@@ -392,12 +397,15 @@ describe('the quantity', () => {
       ),
     );
     fireEvent.press(saveButton());
-    await server.receives(PreviewPantryItemUnitChangeDocument);
+    await server.receives(PantryItemUnitChangePreviewDocument);
 
     expect(
-      server.requestsFor(PreviewPantryItemUnitChangeDocument),
+      server.requestsFor(PantryItemUnitChangePreviewDocument),
     ).toContainEqual({
-      input: expect.objectContaining({ id: 'item-1', unitId: 'unit-stick' }),
+      input: expect.objectContaining({
+        id: 'item-1',
+        trackingUnit: { id: 'unit-stick' },
+      }),
     });
   });
 });

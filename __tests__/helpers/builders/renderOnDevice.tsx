@@ -1,4 +1,8 @@
-import React, { type ReactElement, type ReactNode } from 'react';
+import React, {
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import {
   ApolloClient,
   type ApolloLink,
@@ -437,6 +441,18 @@ function deviceWrapper(setup: DeviceSetup) {
   return deviceSetUp(setup).wrapper;
 }
 
+type Provider = ComponentType<{ children: ReactNode }>;
+
+/** The device's providers, with `Within` inside them. */
+function deviceWrapperAround(setup: DeviceSetup, Within: Provider): Provider {
+  const Device = deviceWrapper(setup);
+  return ({ children }) => (
+    <Device>
+      <Within>{children}</Within>
+    </Device>
+  );
+}
+
 /**
  * `render` on a device: the in-memory replica holds the seeds, and the client
  * sends to the link given (by default, a server that answers nothing). No
@@ -494,7 +510,21 @@ export function renderOnDevice(
   });
 }
 
-/** `renderHook` on a device, as `renderOnDevice` renders a component. */
-export function renderHookOnDevice<T>(hook: () => T, setup: DeviceSetup = {}) {
-  return renderHook(hook, { wrapper: deviceWrapper(setup) });
+/**
+ * `renderHook` on a device, as `renderOnDevice` renders a component; a hook
+ * that takes props is handed `initialProps`, then each `rerender`'s, and one
+ * read from a context renders `within` its provider.
+ */
+export function renderHookOnDevice<T, P>(
+  hook: (props: P) => T,
+  {
+    initialProps,
+    within,
+    ...setup
+  }: DeviceSetup & { initialProps?: P; within?: Provider } = {},
+) {
+  const wrapper = within
+    ? deviceWrapperAround(setup, within)
+    : deviceWrapper(setup);
+  return renderHook(hook, { wrapper, initialProps });
 }

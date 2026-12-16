@@ -12,7 +12,7 @@ const ITEM = 'jif-creamy';
 const match = (listId: string, entryId: string, viaParent: boolean) => ({
   brandList: { id: listId },
   entry: { id: entryId },
-  viaParent,
+  isMatchedViaParent: viaParent,
 });
 
 const entry = (
@@ -27,7 +27,7 @@ const list = (
   name: string,
   enabled: boolean,
   brands: ReturnType<typeof entry>[],
-): BrandListView => ({ id, name, enabled, brands });
+): BrandListView => ({ id, name, isEnabled: enabled, brands });
 
 /** A server that matches the item to these lists' entries. */
 const matching = (...matches: ReturnType<typeof match>[]) =>

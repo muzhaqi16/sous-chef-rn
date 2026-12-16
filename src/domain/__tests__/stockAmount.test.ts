@@ -89,11 +89,21 @@ describe('stockAmountOf', () => {
     });
   });
 
-  it("leaves the unit to the write's default when none is given", () => {
+  it('leaves the unit to the record it lands on when none is given', () => {
     expect(stockAmountOf(2, { unitId: null })).toStrictEqual({
       measured: { quantity: 2 },
     });
     expect(stockAmountOf(1)).toStrictEqual({ measured: { quantity: 1 } });
+  });
+
+  // A stack made offline holds a unit whose id is empty until the server names it.
+  it('reads an empty unit id as no unit', () => {
+    expect(stockAmountOf(2, { unitId: '' })).toStrictEqual({
+      measured: { quantity: 2 },
+    });
+    expect(stockAmountOf(2, { asPackages: true, unitId: '' })).toStrictEqual({
+      packages: { count: 2 },
+    });
   });
 
   it('states packages of the size given, in the counted unit given', () => {

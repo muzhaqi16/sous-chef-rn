@@ -30,8 +30,14 @@ query ReceiptParse($id: ID!) {
     status
     warnings {
       code
-      counted
-      printed
+      counted {
+        amount
+        currencyCode
+      }
+      printed {
+        amount
+        currencyCode
+      }
     }
     receipt {
       merchant {
@@ -40,25 +46,33 @@ query ReceiptParse($id: ID!) {
         storeNumber
       }
       purchasedOn
-      purchaseTime
+      purchaseTimeOfDay
       lines {
         text
         kind
-        product
+        productName
         # The food in plain words, which the line's match searches by.
         name
-        code
-        quantity
-        unit
-        # The printed unit as a known unit, to show in the app's language.
-        measureUnit {
-          id
+        articleCode
+        writtenQuantity {
+          value
+          unitText
+          # The printed unit as a known unit, to show in the app's language.
+          unit {
+            id
+          }
         }
         unitPrice {
-          amount
-          currencyCode
+          money {
+            amount
+            currencyCode
+          }
+          per {
+            value
+            unitId
+          }
         }
-        amount {
+        totalPrice {
           amount
           currencyCode
         }
@@ -67,9 +81,9 @@ query ReceiptParse($id: ID!) {
         packages {
           count
           size {
-            quantity
-            unit
-            measureUnit {
+            value
+            unitText
+            unit {
               id
             }
           }

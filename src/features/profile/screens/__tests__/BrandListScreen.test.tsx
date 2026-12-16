@@ -84,7 +84,7 @@ const listServer = () =>
     .holds(UpdateBrandListDocument)
     .holds(DeleteBrandListDocument)
     .answers(SearchBrandsDocument, {
-      brands: {
+      brandsConnection: {
         edges: [
           { node: { __typename: 'Brand', id: 'b-chips', name: 'ChipCo' } },
         ],

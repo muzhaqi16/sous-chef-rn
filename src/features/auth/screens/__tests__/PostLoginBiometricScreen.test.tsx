@@ -37,8 +37,8 @@ beforeEach(() => {
     user: {
       id: USER_ID,
       email: 'chef@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     navigationState: 'biometric_setup',
     userNavigationStates: {},

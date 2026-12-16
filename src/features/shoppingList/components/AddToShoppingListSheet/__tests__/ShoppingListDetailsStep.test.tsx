@@ -17,15 +17,19 @@ import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { ErrorCode, UnitType } from '#graphql/generated/schemaTypes';
+import { ErrorCode, Priority, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
-  AutocompleteCategoriesDocument,
+  CategorySuggestionsDocument,
   SearchBrandsDocument,
 } from '#operations/item/item.generated';
-import { SearchUnitsDocument } from '#operations/item/unit.generated';
+import {
+  GetUnitBySymbolDocument,
+  SearchUnitsDocument,
+} from '#operations/item/unit.generated';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
@@ -57,15 +61,17 @@ const catalog = () =>
       };
     })
     .answers(SearchBrandsDocument, {
-      brands: {
+      brandsConnection: {
         edges: [{ node: { id: 'brand-horizon', name: 'Horizon' } }],
       },
     })
     .answers(SearchStoresDocument, {
-      stores: { edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }] },
+      storesConnection: {
+        edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }],
+      },
     })
-    .answers(AutocompleteCategoriesDocument, {
-      autocompleteCategories: { suggestions: [] },
+    .answers(CategorySuggestionsDocument, {
+      categorySuggestions: [],
     });
 
 /** The queue takes an add: it answers with its payload null. */
@@ -206,17 +212,59 @@ describe('the details step', () => {
 
     expect(sentLine(server)).toMatchObject({
       item: { inline: { name: 'Oat milk' } },
-      quantity: '2',
-      unit: { id: 'unit-l' },
+      quantity: { value: '2', unit: { id: 'unit-l' } },
       brand: { id: 'brand-horizon' },
-      netWeight: { netWeight: 500, netWeightUnitId: 'unit-g' },
-      pricing: { estimatedPrice: { amount: 3.5, currencyCode: 'USD' } },
-      priority: 2,
+      packageSize: { value: 500, unit: { id: 'unit-g' } },
+      // Per one of the line's unit, the litre it is added in.
+      pricing: {
+        unitPrice: {
+          money: { amount: '3.5', currencyCode: 'USD' },
+          per: { value: 1, unit: { id: 'unit-l' } },
+        },
+      },
+      priority: Priority.High,
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',
-      category: 'Dairy',
+      categoryName: 'Dairy',
     });
     expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a unit typed as the unit it names, by id', async () => {
+    const server = renderStep({
+      server: addTaken(),
+      prefilledItemName: 'Rice',
+    });
+
+    fireEvent.changeText(screen.getByTestId(QUANTITY), '500');
+    fireEvent.changeText(screen.getByTestId(UNIT), 'grams');
+    await add();
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(sentLine(server)).toMatchObject({
+      quantity: { value: '500', unit: { id: 'unit-g' } },
+      unitLabel: 'grams',
+    });
+  });
+
+  // The API refuses a unit by a word no unit has: the line keeps the word.
+  it('counts a unit word no unit has in pieces, under the word', async () => {
+    const server = renderStep({
+      server: addTaken().answers(GetUnitBySymbolDocument, {
+        unitBySymbol: null,
+      }),
+      prefilledItemName: 'Cilantro',
+    });
+
+    fireEvent.changeText(screen.getByTestId(QUANTITY), '2');
+    fireEvent.changeText(screen.getByTestId(UNIT), 'bunches');
+    await add();
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(sentLine(server)).toMatchObject({
+      quantity: { value: '2', unit: PIECE_REF },
+      unitLabel: 'bunches',
+    });
   });
 
   it('sends a brand typed rather than picked by its name', async () => {
@@ -244,7 +292,7 @@ describe('the details step', () => {
     fireEvent.changeText(screen.getByPlaceholderText('e.g., 4.99'), '3.50');
 
     await act(async () => {
-      useStore.setState({ budgetAndPrices: false });
+      useStore.setState({ isBudgetAndPricesEnabled: false });
     });
 
     expect(

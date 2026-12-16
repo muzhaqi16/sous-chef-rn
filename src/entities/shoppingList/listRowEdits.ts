@@ -28,7 +28,7 @@ export function moveListCounts(
     totalItems,
     completedItems,
     remainingItems: totalItems - completedItems,
-    completionRate: completionRateOf(completedItems, totalItems),
+    completionPercent: completionRateOf(completedItems, totalItems),
   });
 }
 

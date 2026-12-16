@@ -26,7 +26,7 @@ const addedLinesOf = (
 ): AddedLine[] =>
   (appliedPayload(data)?.results ?? []).map(line => ({
     index: line.index,
-    rowId: line.success ? line.item?.id ?? null : null,
+    rowId: line.didSucceed ? line.item?.id ?? null : null,
     merged: line.outcome === CreateOutcome.Merged,
   }));
 
@@ -42,7 +42,7 @@ interface AddedRow {
   /** Why the line was taken back, for the surface to present; never presented here. */
   failure: SettledFailure | null;
   /** The server dropped the package size the line asked for. */
-  packageSizeCleared: boolean;
+  wasPackageSizeCleared: boolean;
 }
 
 /** One batch, as it ended: what was sent, and what the server said of it. */
@@ -81,7 +81,10 @@ export function useAddShoppingRows() {
       write: addItemToShoppingListWrite,
     });
     const [answered] = appliedPayload(data)?.results ?? [];
-    return { ...created, packageSizeCleared: !!answered?.packageSizeCleared };
+    return {
+      ...created,
+      wasPackageSizeCleared: !!answered?.wasPackageSizeCleared,
+    };
   };
 
   const addRows = <TItem extends LineRequest & { readonly id: string }>(
@@ -99,8 +102,7 @@ export function useAddShoppingRows() {
         const row = rowOf(line);
         return row && { ...row, shoppingListId: listId };
       },
-      write => {
-        const sent = write.variables.input.items;
+      (write, sent) => {
         let lines: readonly AddedLine[] = [];
         let listed: ReadonlySet<string> = new Set();
         // Once, as the batch ended: the update runs for a refusal too.

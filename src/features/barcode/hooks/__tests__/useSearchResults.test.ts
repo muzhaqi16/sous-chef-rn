@@ -34,7 +34,7 @@ const OATS: ProductSeed = { id: 'item-oats', name: 'Oat Milk' };
 
 /** Which lookup a request is: the barcode's, else the store SKU's. */
 const byBarcode = (variables: Record<string, unknown>) =>
-  isRecord(variables.lookup) && 'upc' in variables.lookup;
+  isRecord(variables.lookup) && 'barcode' in variables.lookup;
 
 /** A server that finds `upc` by its barcode and `sku` as a store SKU. */
 const lookingUp = ({
@@ -136,7 +136,7 @@ describe('a scanned code', () => {
     await server.answered(ItemByLookupDocument);
 
     const [sent] = lookupsSent(server);
-    expect(sent?.lookup).toEqual({ upc: { code, format: upcFormat } });
+    expect(sent?.lookup).toEqual({ barcode: { code, format: upcFormat } });
   });
 
   it('is looked up as a store SKU when no barcode matches', async () => {
@@ -144,7 +144,9 @@ describe('a scanned code', () => {
     const { result } = scan(server, { code: 'SKU123' });
     await server.answered(ItemByLookupDocument, 2);
 
-    expect(lookupsSent(server)[1]?.lookup).toEqual({ sku: { sku: 'SKU123' } });
+    expect(lookupsSent(server)[1]?.lookup).toEqual({
+      storeSku: { sku: 'SKU123' },
+    });
     expect(result.current).toMatchObject({
       loading: false,
       item: { id: 'item-sku', name: 'Store Oats' },
@@ -256,6 +258,11 @@ describe("the scanned barcode's own pack", () => {
           type: 'COUNT',
         },
       },
+    ],
+    [
+      'is listed in the unit the item is counted in by preference',
+      { preferredUnit: 'can' },
+      { preferredUnit: expect.objectContaining({ id: 'unit-can' }) },
     ],
     [
       'reads its size in each unit system',
@@ -414,7 +421,11 @@ describe('an item the new-item form creates', () => {
         confirmItemImageUpload: {
           __typename: 'ConfirmItemImageUploadPayload',
           url: 'https://cdn.test/new-item.jpg',
-          item: { __typename: 'Item', id: 'new-item' },
+          item: {
+            __typename: 'Item',
+            id: 'new-item',
+            imageUrl: 'https://cdn.test/new-item.jpg',
+          },
           pantryItems: [],
           shoppingListItems: [],
         },
@@ -527,6 +538,64 @@ describe('an item the new-item form creates', () => {
       },
     ]);
     expect(result.current.item?.imageUrl).toBe('https://cdn.test/new-item.jpg');
+  });
+
+  it('creates the item with no photo, then uploads front and back to it, the starred back its main', async () => {
+    let primary: string | null = null;
+    const server = creating().answersFrom(
+      ConfirmItemImageUploadDocument,
+      ({ input }) => {
+        const url = `https://cdn.test/${
+          isRecord(input) ? String(input.perspective) : ''
+        }.jpg`;
+        // The first photo takes the empty primary slot; a later one only when starred.
+        if (isRecord(input) && (!primary || input.shouldMakePrimary === true))
+          primary = url;
+        return {
+          confirmItemImageUpload: {
+            __typename: 'ConfirmItemImageUploadPayload',
+            url,
+            item: { __typename: 'Item', id: 'new-item', imageUrl: primary },
+            pantryItems: [],
+            shoppingListItems: [],
+          },
+        };
+      },
+    );
+    const { result } = await missed(server);
+
+    await act(async () => {
+      await result.current.handleAddItem({
+        name: 'New Oats',
+        selectedImages: [
+          PHOTO,
+          {
+            ...PHOTO,
+            uri: 'file:///back.jpg',
+            perspective: 'back',
+            isPrimary: true,
+          },
+        ],
+      });
+    });
+
+    const [created] = server.requestsFor(CreateItemDocument);
+    expect(created?.input).not.toHaveProperty('media');
+    const [front, back, ...more] = server.requestsFor(
+      ConfirmItemImageUploadDocument,
+    );
+    expect(more).toEqual([]);
+    expect(front?.input).toMatchObject({
+      itemId: 'new-item',
+      perspective: 'FRONT',
+    });
+    expect(front?.input).not.toMatchObject({ shouldMakePrimary: true });
+    expect(back?.input).toMatchObject({
+      itemId: 'new-item',
+      perspective: 'BACK',
+      shouldMakePrimary: true,
+    });
+    expect(result.current.item?.imageUrl).toBe('https://cdn.test/BACK.jpg');
   });
 
   it('hands an invalid barcode back to the form, not an alert', async () => {

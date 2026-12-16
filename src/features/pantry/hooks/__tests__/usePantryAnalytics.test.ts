@@ -62,7 +62,7 @@ describe('usePantryAnalytics', () => {
     expect(server.requestsFor(GetPantryLedgerAnalyticsDocument)).toEqual([
       {
         pantryId: 'p1',
-        filter: { dateRange: 'LAST_MONTH', topItemsLimit: 10 },
+        filter: { dateRangePreset: 'LAST_MONTH', topItemsLimit: 10 },
         granularity: 'WEEKLY',
       },
     ]);

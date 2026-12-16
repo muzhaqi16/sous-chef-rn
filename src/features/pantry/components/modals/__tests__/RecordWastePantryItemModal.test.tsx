@@ -95,10 +95,14 @@ const openWaste = () =>
     FLOUR,
   );
 
-/** The flour's batch `b1`, holding two of its five pounds. */
+/**
+ * The flour's batch `b1`, holding two of its five pounds. The stack is at
+ * version 3 and the batch at 1, its own.
+ */
 const openOnBatch = () =>
   open(<BatchWaste />, {
     ...FLOUR,
+    version: 3,
     batches: [aPantryItemBatch({ id: 'b1', quantity: 2 })],
   });
 
@@ -139,12 +143,16 @@ const discard = () => {
 const MORE_THAN_HELD = (amount = '5') =>
   t('deduction.exceedsAvailableWaste', { amount, unit: 'lbs' });
 
+/** `value` pounds, as a waste states it. */
+const inPounds = (value: number) => ({
+  measured: { value, unit: { id: 'unit-lbs' } },
+});
+
 /** A waste as the server receives it: all the flour, expired, unless said. */
 const wasted = (over: Record<string, unknown> = {}) => ({
   input: {
     pantryItemId: 'flour',
-    amount: { quantity: 5 },
-    usageUnitId: 'unit-lbs',
+    usageAmount: inPounds(5),
     purpose: 'WASTE',
     wasteReason: 'EXPIRED',
     isComposted: false,
@@ -187,7 +195,7 @@ it('records the reason, what was kept from the bin, and the notes', async () => 
 
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
     wasted({
-      amount: { quantity: 2 },
+      usageAmount: inPounds(2),
       wasteReason: 'SPOILED',
       isComposted: true,
       notes: 'went mouldy',
@@ -268,10 +276,11 @@ describe('from one batch', () => {
     expect(server.requestsFor(WastePantryItemBatchDocument)).toEqual([
       {
         input: {
-          id: 'b1',
+          batchId: 'b1',
           wasteReason: 'EXPIRED',
           isComposted: false,
           isRecycled: false,
+          version: 1,
         },
       },
     ]);
@@ -299,7 +308,7 @@ describe('from one batch', () => {
     await server.receives(CreatePantryItemUsageDocument);
 
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
-      wasted({ amount: { quantity: 1 }, targetBatchId: 'b1' }),
+      wasted({ usageAmount: inPounds(1), targetBatchId: 'b1' }),
     ]);
   });
 });

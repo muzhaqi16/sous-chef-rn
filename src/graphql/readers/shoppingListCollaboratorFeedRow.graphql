@@ -19,8 +19,7 @@ fragment ShoppingListCollaboratorFeedRow on ShoppingListCollaborator {
   }
   collaboratorId
   email
-  invitedAt
-  invitedBy {
+  inviter {
     id
     displayName
     email
@@ -31,6 +30,7 @@ fragment ShoppingListCollaboratorFeedRow on ShoppingListCollaborator {
   }
   inviterName
   role
+  sentAt
   shoppingList {
     id
     description

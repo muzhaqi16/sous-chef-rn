@@ -18,8 +18,8 @@ import { OwedAccountSetup } from '../OwedAccountSetup';
 const USER = {
   id: 'user-1',
   email: 'maya@example.com',
-  emailVerified: true,
-  onBoarded: false,
+  isEmailVerified: true,
+  isOnboarded: false,
 };
 
 const invitesOf = (count: number) => ({
@@ -59,7 +59,7 @@ const owe = (accountSetupOwed: boolean) =>
   useStore.setState({
     user: USER,
     userPreferences: {
-      [USER.id]: { showShoppingListImages: true, accountSetupOwed },
+      [USER.id]: { accountSetupOwed },
     },
   });
 

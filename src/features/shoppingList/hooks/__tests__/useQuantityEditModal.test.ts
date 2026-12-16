@@ -92,9 +92,7 @@ const saved = () =>
         version: 4,
         shoppingList: { id: 'list-1' },
         purchaseInfo: { isPurchased: false },
-        unit: null,
-        unitName: null,
-        amount: null,
+        unitLabel: null,
       },
       shoppingList: { id: 'list-1' },
     },
@@ -129,7 +127,7 @@ describe('the quantity sheet', () => {
       quantity: 2,
       unitName: 'gal',
       unitId: 'unit-gal',
-      category: 'Dairy',
+      categoryName: 'Dairy',
       itemUnits: [
         {
           id: 'unit-gal',
@@ -152,8 +150,8 @@ describe('the quantity sheet', () => {
     ['no quantity, as none', { quantity: null }, { quantity: 0 }],
     ['no name, as an item', { name: '' }, { itemName: t('labels.item') }],
     [
-      'no unit, by the name typed, offering none',
-      { unit: undefined, unitName: 'kilogram' },
+      'no amount, by the unit name typed, offering none',
+      { quantity: null, unitName: 'kilogram' },
       { unitName: 'kilogram', unitId: null, itemUnits: [] },
     ],
   ])('opens a line with %s', (_, line, opened) => {
@@ -179,27 +177,27 @@ describe('saving a quantity', () => {
     [
       'in the unit picked',
       '5',
-      'unit-gal',
-      { quantity: '5', unit: { id: 'unit-gal' } },
+      'unit-L',
+      { quantity: { value: '5', unit: { id: 'unit-L' } } },
     ],
-    // An omitted unit is left as it is; a null one would clear it.
+    // None picked, it is in the line's own unit.
     [
-      'leaving the unit alone when none is picked',
+      'in the line’s unit when none is picked',
       '5',
       null,
-      { quantity: '5' },
+      { quantity: { value: '5', unit: { id: 'unit-gal' } } },
     ],
     [
       'with a comma decimal made a point',
       '1,5',
       'unit-gal',
-      { quantity: '1.5', unit: { id: 'unit-gal' } },
+      { quantity: { value: '1.5', unit: { id: 'unit-gal' } } },
     ],
     [
       'with a mixed number as typed',
       '2 1/3',
       'unit-gal',
-      { quantity: '2 1/3', unit: { id: 'unit-gal' } },
+      { quantity: { value: '2 1/3', unit: { id: 'unit-gal' } } },
     ],
   ])('sends it %s, at the line’s version', async (_, typed, unitId, input) => {
     const server = new EdgeServer();

@@ -19,7 +19,10 @@ from `src/store/deviceStorage.ts`, the platform's key-value store. On mobile
 that is the encrypted MMKV instance (`src/native/storage/mmkv.ts`, adapted in
 `keyValueStore.ts` beside it), so "MMKV" below means device storage there. When
 storage falls back to the unencrypted recovery instance, neither the cache nor
-the queue is written: the queue then lives in memory for the session.
+the queue is written: the queue then lives in memory for the session. How the
+device shows the app (`src/store/displayStore.ts`) is the one exception: it is
+written to its own unencrypted file, `backedUpStore`, which the OS backup
+carries to a new phone, so nothing secret or an account's goes there.
 
 ## 1. Read path — local-first
 
@@ -48,7 +51,7 @@ the queue is written: the queue then lives in memory for the session.
   not opted out with `refetchOn: false` and have not answered since the trigger. A hidden home tab
   catches up when it is shown (`docs/apollo-client-patterns.md` § Resync).
 - A transient API failure does not wipe a cached read: `usePreservedConnection` /
-  `usePreservedQueryData` keep the last good value for the subject it was loaded for (each takes the
+  `usePreservedValue` keep the last good value for the subject it was loaded for (each takes the
   subject's key, so switching subject never shows the previous one's rows).
 - A first-page background refetch that lands **before** the queue replays an offline create cannot
   lose that item: the row is in its pending write (§2), over the page, so the page lands as it
@@ -61,14 +64,14 @@ another and one home a third; a meal plan, a meal template and the person's acco
 settings, dietary profile, brand lists, notifications) are scopes too. Recipes and stores read through
 the persisted cache and refetch on resync until their kinds move (`data-tiers-decision.md`). The contract is
 `docs/api/offline-sync.md` in `sous-chef-api`. `FeedEngine` (`src/apollo/feed/feedEngine.ts`) runs one
-pass at a time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for
+pass at a time, and what arrives during a pass joins it. It asks `syncScopesConnection` and `mySyncPokes` for
 every kind a feed adapter registers (`FEED_KINDS`, `feedRegistry.ts`), `REFERENCE` included, since the
 server lists and pokes only a kind it is asked for.
 
 - **Triggers.** A resync, once the queue is idle (`refetchEvents.ts`), a drained queue, and
   `mySyncPokes` (`useChangeFeed`), which holds no row, so a lost poke only delays a pull. A poke for the
   position held, or naming only this device's own write, pulls nothing.
-- **A pass.** `syncScopes` read to its last page, then each kind's pulls of what moved (at most 25
+- **A pass.** `syncScopesConnection` read to its last page, then each kind's pulls of what moved (at most 25
   scopes a request until `offlineLimits` reaches production) and its full reads. Kinds run four at a
   time in `FEED_ADAPTERS` order: home, pantry, lists, plans, account, templates, reference data,
   recipes, so Today's gate goes first. Four, as Android's OkHttp sends at most five requests a host and
@@ -90,7 +93,7 @@ server lists and pokes only a kind it is asked for.
 - **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
   holds, and dates the position.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
-  template names. A session's first `syncScopes` read leaves out the kinds that have it, so a person
+  template names. A session's first `syncScopesConnection` read leaves out the kinds that have it, so a person
   with many recipes still gets the first screen's scopes in one page; their reach is read once the
   other kinds' work is done, and a recipe a held plan names is read with the pass. Until it is held its screens read it online (`rowFirst`), the Saved list shows its
   save's card, and My recipes lists the ones held, its footer saying more are coming (`holdsKind`).
@@ -103,7 +106,7 @@ server lists and pokes only a kind it is asked for.
   release), and a scope's rows replace the held ones only on the page that completes
   it, with the cursor taken before them. A read that stops on a fault or a wait lands the scopes it
   finished (`readWholeScopes`); the rest stay owed.
-- **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope of a kind a `syncScopes` read
+- **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope of a kind a `syncScopesConnection` read
   named, missing from that read to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a
   scope with a position counts as held. The scope's rows and its position leave in one transaction.
   Queued writes stay, and reach the changes not saved when their replay is refused.
@@ -329,7 +332,7 @@ answer replaces the pending write's row, so a mutation that moves stock returns 
 - `quantity` is the physical count, a part-used package counted whole (the API's `countOf`).
 - `heldQuantity` is the exact fraction held, each batch by its own size (the API's `packagesHeld`).
 - `stockBreakdown.fullPackages` is the unopened count.
-- `remainingNetWeight` and `remainingPortions` are what is inside.
+- `remaining` (the net weight) and `remainingPortions` are what is inside.
 
 A use stated in what is inside moves all four before the answer on a stack of one batch: one batch is
 one package size, so its packages scale with its contents (`heldAfterDraw`). A 64 fl oz carton less
@@ -359,9 +362,10 @@ behind `pantryTrackingFoundation`) sends only the rows answered. Closing it is d
 nothing and confirms nothing. A saved round or Not now puts the entry away until the household's next
 day (`useStockCheckEntry`): each answer brings the next stacks in doubt, so the entry would otherwise ask
 again at once. One `recordPantryStockCheck` carries the check's `checkedAt`, an
-idempotency key, and each row's `expectedVersion`, so a queued check keeps the time it was made, a
+idempotency key, and each row's `version`, so a queued check keeps the time it was made, a
 replay applies nothing twice, and a row whose stack moved since fails alone with `VERSION_CONFLICT`. That
-row stays in the sheet to be counted again; the absolute count is never rebased onto newer stock
+row stays in the sheet to be counted again; the absolute count moves only onto the version the device's
+own earlier write on that stack returned, as every queued write does, never onto another member's change
 (CHECK-03), and accepted rows stand (REL-02). Its local write (`recordPantryStockCheckWrite`) sets each answered
 row's absolute count ahead of the answer:
 
@@ -380,7 +384,7 @@ row's absolute count ahead of the answer:
 
 **Cooking.** A recipe is cooked one way, from its page or a planned meal: `useRecipeCookingActions`
 under `RecipeCookFlow`. The review scales each draw once, by servings / `Recipe.servings`, and the
-confirm sends one `markRecipeAsCooked` with `exactStacks`, the stacks drawn and a cooking-log id minted
+confirm sends one `markRecipeAsCooked` with `shouldUseExactStacks`, the stacks drawn and a cooking-log id minted
 once and queued with it, so a replay converges on that log and draws nothing twice. Its row mutator
 (`cookRows`) draws what the device can prove at once, as a use does; a draw only the server can
 convert waits. COOK-01's 12 eggs and 64 fl oz less 4 eggs and 16 fl oz read 8 and 48 at once and after
@@ -610,8 +614,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   account clears it. Writes on a refused create's row follow it unsent (`heldBy`): the list shows the
   parent, and its retry or discard takes them along. `retryRefusedChange` returns the entries to
   `PENDING`, newest, with `overwrites` set, and shows them on their rows again; on a conflict such a write
-  goes out at the row's version with no comparison, as the person chose it (a stock check's entries go
-  without `expectedVersion`, which the API applies to each stack as it stands). The toast and the list
+  goes out at the row's version with no comparison, as the person chose it (a stock check's entries each
+  go at the version of the stack the device holds, `retryStockCheckAsItStands`). The toast and the list
   name the change the same way (`nameOfChange`). A retry that finds the row
   gone stays listed with discard as the only choice (`namesNoRow`).
 - **Queue-health telemetry** at each drain: `offline_queue_depth` + `offline_queue_oldest_age_ms`
@@ -642,7 +646,7 @@ What a replay restates is only what the device knows better by then. `prepareRep
   a counting unit for a symbol it does not know. A flat `unitId` takes no
   symbol, so after such a refusal the retry looks up the unit's current id by symbol (`unitBySymbol`).
 - **A pantry create** (`preparePantryItemCreate`, `features/pantry/offline/`) replays with
-  `forceAdd: true`, so a stack for the same item and unit another member added meanwhile absorbs it
+  `shouldForceAdd: true`, so a stack for the same item and unit another member added meanwhile absorbs it
   (`outcome: MERGED`) instead of refusing it (§ 7).
 - **The day** (`$today`) is always the replay's: it only dates the totals the response reads back.
 
@@ -720,7 +724,8 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
 - **By key.** Every local-first write's key is its id, minted once in `begin`, so it travels with
   the write through the queue. A resend under a spent key writes nothing and answers the
   row as it stands with `converged: true`, whatever version it names. So `rebasePending` moves the
-  writes behind it only past this write's own step, and `updateRow.commit` files a tick by the answer.
+  writes behind it, on each row it states a version for (a stock check's each entry), only past this
+  write's own step, and `updateRow.commit` files a tick by the answer.
   A conflict rolls the claim back, so a merge resends under the same key. An entry an older build
   queued has no key and settles through § 5's re-read. Every write's document reads `converged`
   (`@graphql-eslint/require-selections`).
@@ -742,8 +747,8 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   evicts, so a response that writes the deleted `{ id }` back cannot make the row readable again.
 - **Pantry duplicates — decided locally.** `createPantryItem` never merges: it REFUSES with
   `DuplicatePantryItemError` and writes nothing. The key is `(pantryId, itemId, deletedAt: null)` — location,
-  unit, expiry and brand are not part of it, and `forceAdd` joins the held stack instead. A queued create
-  replays with `forceAdd: true` (§ 5): a stack another device added meanwhile absorbs the quantity and
+  unit, expiry and brand are not part of it, and `shouldForceAdd` joins the held stack instead. A queued create
+  replays with `shouldForceAdd: true` (§ 5): a stack another device added meanwhile absorbs the quantity and
   comes back as `outcome: MERGED` under its own id, and `commit` lists that row in place of the minted
   one.
   So the add sites ask the device first, via `findHeldPantryItemDuplicate`
@@ -876,7 +881,7 @@ Worth knowing beyond the pattern:
   puts back exactly that entry, never a refetch. Undo is sent only after the dismissal settles, so a
   queued pair replays in order.
 - **Pantry granular deltas** (`AdjustPantryItemQuantity`, `RestockPantryItem`, `CreatePantryItemUsage`,
-  `OpenPantryItemBatch`, `WastePantryItemBatch`, `ConvertExpiredToWaste`) are relative, so entity-id
+  `OpenPantryItemBatch`, `WastePantryItemBatch`, `ConvertExpiredPantryItemToWaste`) are relative, so entity-id
   idempotency can't dedupe them: the server records each write's `Idempotency-Key`
   in the delta's transaction, and a replay answers the row with `converged: true`.
 - **A move to the pantry** mints its stack's id as a hint, honoured only where the move creates a

@@ -32,7 +32,7 @@ function seededCache() {
       totalItems: 2,
       completedItems: 1,
       remainingItems: 1,
-      completionRate: 50,
+      completionPercent: 50,
     },
   ]);
   return cache;

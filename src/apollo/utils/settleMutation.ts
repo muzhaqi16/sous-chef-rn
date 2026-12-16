@@ -15,6 +15,7 @@ import {
   extractMutationPayload,
   firstIssuePath,
   isErrorTypename,
+  isRefusedElement,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -48,6 +49,8 @@ export type SettleStatus = 'applied' | 'queued' | 'failed';
 export interface SettledFailure {
   code: string | null;
   field: string | null;
+  /** A nested field's whole path, as its key (`stockAmountMeasuredUnit`); else null. */
+  fieldPath: string | null;
   title: string;
   body: string;
   /** What the server refused; absent when no answer from it arrived. */
@@ -99,7 +102,7 @@ interface Failure {
   code: string | null;
   disposition: ErrorDisposition | undefined;
   field: string | null;
-  /** The whole path as one copy key: `amount.packages.size` is `amountPackagesSize`. */
+  /** The whole path as one copy key: `stockAmount.packages.size` is `stockAmountPackagesSize`. */
   fieldPath: string | null;
   resource: string | null;
   /** `UnitEligibilityError`: the units the operation would take, best first. */
@@ -276,21 +279,21 @@ function describe(
 ): SettledFailure {
   const { code, field, fieldPath, resource, available, availableUnitSymbol } =
     failure;
+  const named = { code, field, fieldPath };
   const title = options.title ?? t('labels.error');
   const copy: Partial<Record<string, { title: string; body: string }>> =
     options.copy ?? {};
   const override = code ? copy[code] : undefined;
-  if (override) return { code, field, ...override };
+  if (override) return { ...named, ...override };
 
   if (error !== undefined && isRateLimitError(error)) {
-    return { code, field, title, body: getRateLimitMessage(error) };
+    return { ...named, title, body: getRateLimitMessage(error) };
   }
   // Only the version codes mean the row changed since it was read; `CONFLICT`
   // is a state refusal and takes its code's own copy below.
   if (isVersionConflictCode(code)) {
     return {
-      code,
-      field,
+      ...named,
       title: t('errors.changedElsewhereTitle'),
       body: options.onVersionConflict
         ? t('errors.changedElsewhereLatestShown')
@@ -299,16 +302,14 @@ function describe(
   }
   if (code === TopLevelErrorCode.UnitInvalid) {
     return {
-      code,
-      field,
+      ...named,
       title: t('errors.invalidUnitTitle'),
       body: unitRefusalBody(failure),
     };
   }
   if (code === ErrorCode.InsufficientQuantity && available !== null) {
     return {
-      code,
-      field,
+      ...named,
       title,
       body: t('errors.onlyAvailable', {
         amount: formatQuantityForDisplay(available),
@@ -318,8 +319,7 @@ function describe(
   }
   if (isGoneCode(code)) {
     return {
-      code,
-      field,
+      ...named,
       title: t('errors.notFoundTitle'),
       body: getNotFoundMessage(resource),
     };
@@ -333,8 +333,7 @@ function describe(
     errorService.hasUserFriendlyMessage(code)
   ) {
     return {
-      code,
-      field,
+      ...named,
       title,
       body: errorService.getUserFriendlyMessage(code),
     };
@@ -346,15 +345,13 @@ function describe(
       .map(name => (name ? `errors.field.${name}` : null))
       .find(key => key !== null && isTranslationKey(key));
     return {
-      code,
-      field,
+      ...named,
       title,
       body: fieldKey ? t(fieldKey) : options.fallback,
     };
   }
   return {
-    code,
-    field,
+    ...named,
     title,
     body: code
       ? errorService.getUserFriendlyMessage(code, options.fallback)
@@ -369,7 +366,7 @@ function refusedElementOf(
 ): SettledFailure | undefined {
   const [refused] = elementResultsOf(extractMutationPayload(data)).flatMap(
     result =>
-      isRecord(result) && result.success === false
+      isRefusedElement(result)
         ? [isRecord(result.failure) ? result.failure : {}]
         : [],
   );

@@ -5,6 +5,7 @@ import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
 import { DatePickerField } from '#components/molecules/DatePickerField';
+import { fromDateKey } from '#domain/dateKey';
 import { listSettingsStyles as styles } from './styles';
 
 interface ReminderSectionProps {
@@ -14,7 +15,7 @@ interface ReminderSectionProps {
   canEdit: boolean;
   listId: string | undefined;
   reminderDate: string | null;
-  reminderEnabled: boolean;
+  isReminderEnabled: boolean;
 }
 
 /** set or clear a shopping reminder. Owner-only, and only for a list that already exists. */
@@ -24,7 +25,7 @@ export const ReminderSection: React.FC<ReminderSectionProps> = ({
   canEdit,
   listId,
   reminderDate,
-  reminderEnabled,
+  isReminderEnabled,
 }) => {
   const { t } = useTranslation();
   if (!listId || !canEdit) return null;
@@ -35,13 +36,13 @@ export const ReminderSection: React.FC<ReminderSectionProps> = ({
 
       <DatePickerField
         label={t('shoppingListScreens.reminderDateLabel')}
-        value={reminderDate ? new Date(reminderDate) : null}
+        value={reminderDate ? fromDateKey(reminderDate) : null}
         onChange={handleSetReminderDate}
         minimumDate={new Date()}
         placeholder={t('shoppingListScreens.setReminderPlaceholder')}
       />
 
-      {!!reminderEnabled && (
+      {!!isReminderEnabled && (
         <Pressable
           style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
           onPress={handleClearReminder}

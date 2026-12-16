@@ -14,46 +14,85 @@ fragment useStorePriceMemory_item on Item {
   householdPriceSummary(homeId: $homeId) {
     lastPaid {
       unitPrice {
-        amount
-        currencyCode
-      }
-      unit {
-        id
+        money {
+          amount
+          currencyCode
+        }
+        per {
+          value
+          unitId
+          unit {
+            id
+          }
+        }
       }
       normalizedPrice {
-        amount
-        currencyCode
+        money {
+          amount
+          currencyCode
+        }
+        per {
+          value
+          unitId
+          unit {
+            id
+          }
+        }
       }
-      basis
       store {
         id
         name
       }
-      paidAt
-      onSale
+      purchasedAt
+      isOnSale
     }
     usual {
-      basis
       medianPrice {
-        amount
-        currencyCode
+        money {
+          amount
+          currencyCode
+        }
+        per {
+          value
+          unitId
+          unit {
+            id
+          }
+        }
       }
       unitPrice {
-        amount
-        currencyCode
+        money {
+          amount
+          currencyCode
+        }
+        per {
+          value
+          unitId
+          unit {
+            id
+          }
+        }
       }
     }
   }
   # What it typically costs by store and by chain, read for the list's store.
   priceComparison {
     rows {
-      basis
-      scope
+      priceScope
       medianPrice {
-        amount
-        currencyCode
+        money {
+          amount
+          currencyCode
+        }
+        per {
+          value
+          unitId
+          unit {
+            id
+          }
+        }
       }
-      meetsMinimumSample
+      hasMinimumSample
       store {
         id
       }
@@ -78,15 +117,24 @@ query StorePriceMemory($itemId: ID!, $homeId: ID!) {
 # The usual per one of a list line's own unit, when the price sheet counts in
 # it. The summary's objects merge (`catalogTypePolicies`), so this joins what
 # the lookup stored rather than replacing it.
-query HouseholdUsualUnitPrice($itemId: ID!, $homeId: ID!, $unitId: ID!) {
+query HouseholdUsualUnitPrice($itemId: ID!, $homeId: ID!, $unit: UnitRefInput!) {
   item(id: $itemId) {
     version
     id
     householdPriceSummary(homeId: $homeId) {
       usual {
-        unitPrice(unitId: $unitId) {
-          amount
-          currencyCode
+        unitPrice(unit: $unit) {
+          money {
+            amount
+            currencyCode
+          }
+          per {
+            value
+            unitId
+            unit {
+              id
+            }
+          }
         }
       }
     }

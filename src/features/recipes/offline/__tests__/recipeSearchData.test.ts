@@ -8,7 +8,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { UseRecipeSummaries_RecipeFragmentDoc } from '#entities/recipe/recipeData.generated';
-import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
+import { SearchRecipesConnectionDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
 import { ExternalSource } from '#graphql/generated/schemaTypes';
 import { useRecipeSearchPages } from '../recipeSearchData';
@@ -23,8 +23,8 @@ const recipe = (n: number) => ({
 });
 
 /** Three recipes the API holds and a catalog hit, in that order of rank. */
-const curry: MockDataFor<typeof SearchRecipesDocument> = {
-  searchRecipes: {
+const curry: MockDataFor<typeof SearchRecipesConnectionDocument> = {
+  searchRecipesConnection: {
     edges: [
       { node: { __typename: 'Recipe', ...recipe(1) } },
       { node: { __typename: 'Recipe', ...recipe(2) } },
@@ -38,13 +38,16 @@ const curry: MockDataFor<typeof SearchRecipesDocument> = {
       },
       { node: { __typename: 'Recipe', ...recipe(3) } },
     ],
-    catalogAvailable: true,
+    isCatalogAvailable: true,
   },
 };
 
 /** "curry" answered with three recipes and a catalog hit, read a page. */
 async function searchedCurry(seed: Seed[] = []) {
-  const server = new EdgeServer().answers(SearchRecipesDocument, curry);
+  const server = new EdgeServer().answers(
+    SearchRecipesConnectionDocument,
+    curry,
+  );
   const { result } = renderHookOnDevice(
     () => ({ pages: useRecipeSearchPages(), cache: useApolloClient().cache }),
     { link: server.link, seed },

@@ -259,7 +259,7 @@ const RestockFields: React.FC<{
     const inUnit = (quantity: number, unit: ShownQuantity['unit']) => ({
       quantity,
       unit,
-      displayAsFraction: null,
+      isDisplayedAsFraction: null,
     });
     if (shared.exactFactor !== null) {
       // The tracking unit or a dozen of it: no conversion.
@@ -302,7 +302,6 @@ const RestockFields: React.FC<{
           label={t('restockItem.quantityToAdd')}
           value={amount.value}
           onChangeText={amount.onChange}
-          placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
           required
           error={
             amountState.error?.message ??
@@ -332,7 +331,7 @@ const RestockFields: React.FC<{
             onSelect={value => amount.onChange(formatQuantityForInput(value))}
             selectedValue={addAmount ?? undefined}
             unit={shared.activeUnit}
-            displayAsFraction
+            isDisplayedAsFraction
           />
         ) : null}
       </View>

@@ -8,7 +8,12 @@ import {
   PANTRY_ITEM_DEFAULTS,
   type PantryItemFields,
 } from './pantryRows.generated';
-import { unitRef, unitsReadIn } from '#entities/unit/unitData';
+import { figureIn, unitRef } from '#entities/unit/unitData';
+import {
+  AMOUNT_SCALE,
+  decimalOf,
+  RATE_SCALE,
+} from '#entities/currency/moneyInput';
 import { typedExpiryKind } from './restatedStack';
 import { readingOf } from './stockRows';
 import type { LocalPantryItem } from './writeLocalPantryItem';
@@ -49,14 +54,16 @@ export function completeLocalStack(
 ): PantryItemFields {
   const quantity = row.quantity ?? 1;
   // The stated unit only: the API resolves an unstated one from data the device lacks.
-  const unit = row.unitId ? unitRef(row.unitId) : fields.unit;
-  const costPerUnit: PantryItemFields['costPerUnit'] = row.costPerUnit
-    ? {
-        __typename: 'CurrencyAmount',
-        amount: row.costPerUnit.amount,
-        currencyCode: row.costPerUnit.currencyCode,
-      }
+  const unit = row.unitId ? unitRef(row.unitId) : fields.trackingUnit;
+  const size = row.packageSize;
+  const remaining = size
+    ? row.remainingNetWeight === undefined
+      ? quantity * size.netWeight
+      : row.remainingNetWeight
     : null;
+  // Figures the write states are in the stack's own unit, as the server holds them.
+  const inUnit = (value: number) => figureIn(value, unit.id);
+  const cost = row.costPerUnit;
   return {
     ...fields,
     id,
@@ -72,33 +79,33 @@ export function completeLocalStack(
       firstNonBlank(row.itemId) ?? localItemIdFor(id),
       row.itemName,
     ),
-    quantity,
+    quantity: { __typename: 'Quantity', value: quantity },
     // Fresh stock: every package is whole, so what is held is the count.
-    heldQuantity: quantity,
+    heldQuantity: inUnit(quantity),
     stockBreakdown: {
       ...fields.stockBreakdown,
       fullPackages: Math.floor(quantity),
     },
-    unit,
-    amountLeft: readingOf(
-      unitsReadIn(read, [unit.id]).get(unit.id),
-      quantity,
-      unit.id,
-    ),
-    displayAmount: { ...fields.displayAmount, quantity, unit },
-    ...(row.packageSize && {
-      netWeight: row.packageSize.netWeight,
-      netWeightUnit: unitRef(row.packageSize.netWeightUnitId),
-      remainingNetWeight:
-        row.remainingNetWeight === undefined
-          ? quantity * row.packageSize.netWeight
-          : row.remainingNetWeight,
+    trackingUnit: unit,
+    amountLeft: readingOf(quantity, unit.id),
+    displayAmount: { ...fields.displayAmount, value: quantity, unit },
+    ...(size && {
+      packageSize: {
+        ...readingOf(size.netWeight, size.netWeightUnitId),
+        unit: unitRef(size.netWeightUnitId),
+      },
+      remaining:
+        remaining === null ? null : readingOf(remaining, size.netWeightUnitId),
     }),
     ...(row.portions && {
       portionUnitId: row.portions.unitId,
       portionUnit: unitRef(row.portions.unitId),
       portionsPerTrackingUnit: row.portions.perPackage,
-      remainingPortions: quantity * row.portions.perPackage,
+      remainingPortions: {
+        __typename: 'Quantity',
+        value: quantity * row.portions.perPackage,
+        unitId: row.portions.unitId,
+      },
     }),
     // A picked location is a home row, which only the replica holds.
     storageLocation: row.storageLocationId
@@ -118,18 +125,31 @@ export function completeLocalStack(
     expiresOn: row.expiresOn ?? null,
     // A date on a new row was typed, so stated; none waits for the server's estimate.
     expiryKind: typedExpiryKind(row.expiresOn ?? null),
-    minQuantity: row.minQuantity ?? null,
-    restockQuantity: row.restockQuantity ?? null,
+    minQuantity: row.minQuantity == null ? null : inUnit(row.minQuantity),
+    restockQuantity:
+      row.restockQuantity == null ? null : inUnit(row.restockQuantity),
     condition: row.condition ?? fields.condition,
     acquisitionMethod: row.acquisitionMethod ?? fields.acquisitionMethod,
     tags: row.tags ?? [],
     storageNotes: row.storageNotes ?? null,
-    costPerUnit,
-    totalCost: costPerUnit && {
-      __typename: 'CurrencyAmount',
-      amount: costPerUnit.amount * quantity,
-      currencyCode: costPerUnit.currencyCode,
-    },
+    unitCost: cost
+      ? {
+          __typename: 'UnitPrice',
+          money: {
+            __typename: 'CurrencyAmount',
+            amount: decimalOf(cost.amount, RATE_SCALE),
+            currencyCode: cost.currencyCode,
+          },
+          per: inUnit(1),
+        }
+      : null,
+    totalCost: cost
+      ? {
+          __typename: 'CurrencyAmount',
+          amount: decimalOf(cost.amount * quantity, AMOUNT_SCALE),
+          currencyCode: cost.currencyCode,
+        }
+      : null,
     brand: row.brand
       ? {
           ...cachedRecord(cache, LocalStackRow_BrandFragmentDoc, {

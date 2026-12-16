@@ -8,7 +8,7 @@ import type { Category, CategoryKind } from '#domain/category';
 import { theReference } from '#/test-utils/builders/reference';
 import type { Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
-import { AutocompleteCategoriesDocument } from '#operations/item/item.generated';
+import { CategorySuggestionsDocument } from '#operations/item/item.generated';
 import { CategoryAutocompleteField } from '../CategoryAutocompleteField';
 
 const DAIRY = {
@@ -34,11 +34,8 @@ const FIELD = 'category-field';
 
 /** The API: the category search finds `found`, whatever was typed. */
 const api = (found: readonly Category[]) =>
-  new EdgeServer().answersFrom(AutocompleteCategoriesDocument, () => ({
-    autocompleteCategories: {
-      totalCount: found.length,
-      suggestions: [...found],
-    },
+  new EdgeServer().answersFrom(CategorySuggestionsDocument, () => ({
+    categorySuggestions: [...found],
   }));
 
 function renderField(
@@ -80,12 +77,12 @@ describe('CategoryAutocompleteField', () => {
       );
 
       fireEvent.changeText(screen.getByTestId(FIELD), 'da');
-      await server.requested(AutocompleteCategoriesDocument);
-      await server.answered(AutocompleteCategoriesDocument);
+      await server.requested(CategorySuggestionsDocument);
+      await server.answered(CategorySuggestionsDocument);
       fireEvent.press(screen.getByText('Dairy'));
 
-      expect(server.requestsFor(AutocompleteCategoriesDocument)).toEqual([
-        { input: { query: 'da', limit: 5, type } },
+      expect(server.requestsFor(CategorySuggestionsDocument)).toEqual([
+        { input: { query: 'da', first: 5, type } },
       ]);
       expect(onChangeText).toHaveBeenLastCalledWith('Dairy');
       expect(onCategorySelected).toHaveBeenLastCalledWith('c1');
@@ -109,7 +106,7 @@ describe('CategoryAutocompleteField', () => {
       expect(screen.getByText('Dairy')).toBeTruthy();
       expect(screen.queryByText('Dairy-free')).toBeNull();
       expect(screen.queryByText('Produce')).toBeNull();
-      expect(server.requestsFor(AutocompleteCategoriesDocument)).toEqual([]);
+      expect(server.requestsFor(CategorySuggestionsDocument)).toEqual([]);
     },
   );
 });

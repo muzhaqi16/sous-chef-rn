@@ -31,7 +31,6 @@ export const pantrySwipeActions = ({
       labelKey: 'swipeActions.consume',
       onPress: onConsume,
       haptic: false,
-      removesRow: true,
     });
   if (onWaste)
     left.push({
@@ -40,7 +39,6 @@ export const pantrySwipeActions = ({
       labelKey: 'swipeActions.recordWaste',
       onPress: onWaste,
       haptic: false,
-      removesRow: true,
     });
   if (onRestock)
     left.push({
@@ -53,7 +51,7 @@ export const pantrySwipeActions = ({
 
   const right: SwipeAction[] = [];
   if (onEdit) right.push(editAction(onEdit));
-  if (onDelete) right.push({ ...deleteAction(onDelete), removesRow: true });
+  if (onDelete) right.push(deleteAction(onDelete));
 
   return { left, right };
 };

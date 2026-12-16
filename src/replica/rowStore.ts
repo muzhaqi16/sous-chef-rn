@@ -5,7 +5,6 @@ import type {
   SqlRow,
   SqlValue,
 } from '#platform/ports';
-import { isRecord } from '#utils/isRecord';
 
 /** A column a table holds besides `id`, with its SQL type. */
 export interface ColumnSchema {
@@ -17,6 +16,8 @@ export interface ColumnSchema {
 export interface TableSchema {
   name: string;
   columns: readonly ColumnSchema[];
+  /** What its rows hold, what a JSON column nests included. */
+  shape: string;
   /** Statements that make its indexes, when missing. */
   indexes: readonly string[];
 }
@@ -59,6 +60,7 @@ const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS scope_reach (id TEXT PRIMARY KEY, kind TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reach_read (id TEXT PRIMARY KEY, read_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS row_table_shape (table_name TEXT PRIMARY KEY, shape TEXT NOT NULL)',
 ];
 
 /** Kernel columns a store made before them lacks: added empty, in place. */
@@ -83,95 +85,37 @@ const createStatement = (name: string, columns: readonly ColumnSchema[]) =>
     .join('')})`;
 
 /**
- * Brings one table to its definition, keeping its rows: a new column is added
- * in place, and a column removed or retyped rebuilds the table with the
- * columns that kept their type. A rebuilt table's shadows go, so each
- * shadowed row first goes back to the server's copy (or away, where the
- * server held none): the queue's restore applies its writes again. `made`
- * when it was not there, `changed` when it held rows and had to change.
+ * Brings one table to its definition. A table whose rows hold another shape
+ * starts empty, its shadows gone: a copied row would hand its reader the old
+ * shape of a JSON column, and a column it lacked would read as null. The
+ * queue's restore applies its writes again. `made` when it was not there,
+ * `changed` when it held another shape, or one no record names.
  */
 function holdTable(
   connection: SqlConnection,
   table: TableSchema,
 ): 'made' | 'changed' | 'kept' {
-  const held = new Map(
-    connection
-      .run(`PRAGMA table_info(${table.name})`)
-      .map(column => [String(column.name), String(column.type)]),
+  const exists = connection.run(`PRAGMA table_info(${table.name})`).length > 0;
+  const [recorded] = connection.run(
+    'SELECT shape FROM row_table_shape WHERE table_name = ?',
+    [table.name],
   );
-  if (held.size === 0) {
-    connection.run(createStatement(table.name, table.columns));
-    return 'made';
-  }
-  const kept = (name: string, type: string) =>
-    name === 'id' ||
-    table.columns.some(column => column.name === name && column.type === type);
-  if ([...held].every(([name, type]) => kept(name, type))) {
-    const added = table.columns.filter(column => !held.has(column.name));
-    for (const column of added) {
-      connection.run(
-        `ALTER TABLE ${table.name} ADD COLUMN ${column.name} ${column.type}`,
-      );
-    }
-    return added.length > 0 ? 'changed' : 'kept';
-  }
-  const shared = [
-    'id',
-    ...table.columns
-      .filter(column => held.get(column.name) === column.type)
-      .map(column => column.name),
-  ].join(', ');
-  const next = `${table.name}__next`;
+  if (exists && recorded?.shape === table.shape) return 'kept';
   connection.run('BEGIN');
   try {
-    restoreShadowed(connection, table.name, held);
-    connection.run(`DROP TABLE IF EXISTS ${next}`);
-    connection.run(createStatement(next, table.columns));
-    connection.run(
-      `INSERT INTO ${next} (${shared}) SELECT ${shared} FROM ${table.name}`,
-    );
-    connection.run(`DROP TABLE ${table.name}`);
-    connection.run(`ALTER TABLE ${next} RENAME TO ${table.name}`);
+    connection.run(`DROP TABLE IF EXISTS ${table.name}`);
     connection.run('DELETE FROM row_shadow WHERE table_name = ?', [table.name]);
+    connection.run(createStatement(table.name, table.columns));
+    connection.run(
+      'INSERT OR REPLACE INTO row_table_shape (table_name, shape) VALUES (?, ?)',
+      [table.name, table.shape],
+    );
     connection.run('COMMIT');
   } catch (error) {
     connection.run('ROLLBACK');
     throw error;
   }
-  return 'changed';
-}
-
-const sqlValueOf = (value: unknown): SqlValue =>
-  typeof value === 'string' || typeof value === 'number' ? value : null;
-
-/** Each row a pending write changed, put back to the server's copy it shadows. */
-function restoreShadowed(
-  connection: SqlConnection,
-  table: string,
-  held: ReadonlyMap<string, string>,
-): void {
-  const shadows = connection.run(
-    'SELECT id, row FROM row_shadow WHERE table_name = ?',
-    [table],
-  );
-  for (const { id, row } of shadows) {
-    if (typeof row !== 'string') {
-      connection.run(`DELETE FROM ${table} WHERE id = ?`, [String(id)]);
-      continue;
-    }
-    const saved: unknown = JSON.parse(row);
-    if (!isRecord(saved)) continue;
-    // The shadow was written at the held definition, so its columns are held.
-    const columns = Object.keys(saved).filter(
-      name => name !== 'id' && held.has(name),
-    );
-    connection.run(
-      `INSERT OR REPLACE INTO ${table} (id${columns
-        .map(name => `, ${name}`)
-        .join('')}) VALUES (?${columns.map(() => ', ?').join('')})`,
-      [String(id), ...columns.map(name => sqlValueOf(saved[name]))],
-    );
-  }
+  return exists ? 'changed' : 'made';
 }
 
 /** A table's row by column; `id` is every table's key. */
@@ -222,16 +166,15 @@ export class RowStore {
     readonly opening: RowDatabaseOpening,
     /** Whether a table holding rows was brought to a new definition. */
     readonly migrated: boolean,
-    /** Whether this open made the database: it held no table before. */
-    readonly created: boolean,
   ) {}
 
   /**
-   * Opens `name` with each table brought to its definition, its rows kept: an
-   * app update must not leave an offline person with nothing. A table that
-   * changed, or one new to a store held before, reads in full once the server
-   * is reachable, as every position is dropped: a scope's position never
-   * covered the rows of a table it did not have. A deleted row is overwritten, so emptying the store leaves none
+   * Opens `name` with each table brought to its definition, its rows kept
+   * while their shape holds: an app update must not leave an offline person
+   * with nothing it can still read. A table that changed shape starts empty,
+   * and it or one new to a store held before reads in full once the server is
+   * reachable, as every position is dropped: a scope's position never covered
+   * the rows of a table it did not have. A deleted row is overwritten, so emptying the store leaves none
    * of it in the file.
    */
   static open(name: string, schema: RowSchema): RowStore {
@@ -257,7 +200,7 @@ export class RowStore {
       connection.close();
       throw error;
     }
-    return new RowStore(connection, opening, changed, created);
+    return new RowStore(connection, opening, changed);
   }
 
   read(sql: string, params: readonly SqlValue[] = []): SqlRow[] {

@@ -14,6 +14,8 @@ import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { authTestIDs } from '#features/auth/testIDs';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import { LoginDocument } from '#operations/auth/auth.generated';
 import { LoginScreen } from '../LoginScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -22,14 +24,18 @@ const navigation = jest.mocked(useAppNavigation)();
 const EMAIL = 'chef@example.com';
 const BIOMETRIC = /fingerprint|biometric|touch id|face id/i;
 
-/** The server refuses the sign-in with `code`. */
-const refusing = (code: string) =>
-  jest
-    .spyOn(authService, 'login')
-    .mockImplementation(async (_input, options) => {
-      options?.onRefusal?.(code);
-      return false;
-    });
+/** Opens the screen on a server that refuses the sign-in with `code`. */
+const openRefusing = (code: ErrorCode) => {
+  const server = new EdgeServer().answers(LoginDocument, {
+    login: {
+      __typename: 'AuthenticationError',
+      code,
+      disposition: ErrorDisposition.Fail,
+      message: 'Refused',
+    },
+  });
+  renderOnDevice(<LoginScreen />, { link: server.link, realLinks: true });
+};
 
 /** Types a well-formed sign-in and sends it. */
 async function signIn() {
@@ -121,8 +127,7 @@ describe('LoginScreen', () => {
   // emailed code is what clears it. Left as a toast on this form, the only
   // thing the reader can do is submit the same password again.
   it('offers code entry when the mailbox is unverified, with a way back', async () => {
-    refusing('AUTH_EMAIL_NOT_VERIFIED');
-    renderOnDevice(<LoginScreen />);
+    openRefusing(ErrorCode.AuthEmailNotVerified);
 
     await signIn();
     expect(screen.getByTestId(authTestIDs.codeVerificationScreen)).toBeTruthy();
@@ -138,8 +143,7 @@ describe('LoginScreen', () => {
   });
 
   it('keeps wrong credentials on the form, without a toast, until a field changes', async () => {
-    refusing('AUTH_CREDENTIALS_INVALID');
-    renderOnDevice(<LoginScreen />);
+    openRefusing(ErrorCode.AuthCredentialsInvalid);
 
     await signIn();
     expect(screen.getByText('Invalid email or password')).toBeTruthy();

@@ -5,7 +5,12 @@
 fragment useToggleShoppingItem_item on ShoppingListItem {
   id
   itemName
-  quantity
+  quantity {
+    value
+    unit {
+      id
+    }
+  }
   quantityInput
   purchaseInfo {
     isPurchased
@@ -17,13 +22,10 @@ fragment useToggleShoppingItem_item on ShoppingListItem {
   }
   version
   updatedAt
-  category
+  categoryName
   notes
-  unitName
-  unit {
-    id
-  }
-  sortOrder
+  unitLabel
+  positionKey
   item {
     version
     id

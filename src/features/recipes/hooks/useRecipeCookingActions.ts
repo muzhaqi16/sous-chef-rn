@@ -29,7 +29,7 @@ interface UseRecipeCookingActionsOptions extends CookContext {
 
 interface MarkCookedInput {
   servings: number;
-  deductFromPantry: boolean;
+  shouldDeductFromPantry: boolean;
   useGranularDeduction: boolean;
   notes?: string;
 }
@@ -37,15 +37,15 @@ interface MarkCookedInput {
 interface FireMarkCookedVars {
   recipeId: string;
   servings?: number;
-  deductFromPantry: boolean;
+  shouldDeductFromPantry: boolean;
   notes?: string;
 }
 
 /** The pantry a deducting cook draws on; omitted, the server picks a default. */
 const deductingFrom = (
-  deductFromPantry: boolean,
+  shouldDeductFromPantry: boolean,
   pantryId: string | null | undefined,
-) => (deductFromPantry && pantryId ? { pantryId } : {});
+) => (shouldDeductFromPantry && pantryId ? { pantryId } : {});
 
 /** What the cook left undeducted, and whether one cause covers all of it. */
 interface SkippedDeductions {
@@ -96,9 +96,12 @@ export function useRecipeCookingActions({
     const settled = await markCooked.send(
       {
         input: {
-          ...vars,
-          ...deductingFrom(vars.deductFromPantry, pantryId),
           id,
+          recipeId: vars.recipeId,
+          servingsCooked: vars.servings,
+          shouldDeductFromPantry: vars.shouldDeductFromPantry,
+          notes: vars.notes,
+          ...deductingFrom(vars.shouldDeductFromPantry, pantryId),
         },
       },
       inputs,
@@ -218,8 +221,8 @@ export function useRecipeCookingActions({
     // Refused: the sheet keeps what was entered, under the failure toast.
     if (failure)
       return refusalEndsCook(failure, plannedMeal) ? 'done' : 'retry';
-    if (queued) queuedToast(vars.deductFromPantry);
-    else if (vars.deductFromPantry) deductionToast(skipped, drawn);
+    if (queued) queuedToast(vars.shouldDeductFromPantry);
+    else if (vars.shouldDeductFromPantry) deductionToast(skipped, drawn);
     else toastService.success(t('recipes.markedCooked'));
     return 'done';
   };
@@ -248,7 +251,7 @@ export function useRecipeCookingActions({
     const { failure, queued } = await fireMarkCooked({
       recipeId: recipe,
       servings: cook?.servings,
-      deductFromPantry: false,
+      shouldDeductFromPantry: false,
       notes: cook?.notes,
     });
     if (failure)
@@ -282,7 +285,7 @@ export function useRecipeCookingActions({
         : await cookAsEntered({
             recipeId,
             servings: input.servings,
-            deductFromPantry: input.deductFromPantry,
+            shouldDeductFromPantry: input.shouldDeductFromPantry,
             notes: input.notes,
           });
     });
@@ -297,7 +300,7 @@ export function useRecipeCookingActions({
       const { failure, queued, skipped, drawn } = await fireMarkCooked({
         recipeId,
         servings: reviewedCook?.servings,
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
         notes: reviewedCook?.notes,
       });
       if (failure && !refusalEndsCook(failure, plannedMeal)) return;

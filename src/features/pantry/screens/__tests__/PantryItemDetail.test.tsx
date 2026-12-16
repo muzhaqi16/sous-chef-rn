@@ -232,18 +232,28 @@ describe('what the stack is', () => {
       stack: {
         ...MILK,
         quantity: 1.25,
-        unit: { symbol: 'cup', type: 'VOLUME', displayAsFraction: true },
+        unit: { symbol: 'cup', type: 'VOLUME', isDisplayedAsFraction: true },
       },
     });
 
-    expect(shown('1 1/4 cup')).toBe(true);
+    expect(shown('1 1/4 cups')).toBe(true);
   });
 
-  // Its amount is the server's reading, which names its own unit.
-  it('shows the stack and its amount before the device holds its unit', async () => {
+  // A reading names its unit by id alone: a bare figure would read as a count.
+  it('shows the stack before the device holds its unit, and its amount once that lands', async () => {
     await openDetail({ aheadOfReference: true });
 
     expect(shown('Milk')).toBe(true);
+    expect(shown('2')).toBe(false);
+
+    act(() => {
+      seedDevice(
+        theReference({
+          units: [{ id: unitIdOf('L'), symbol: 'L', type: 'VOLUME' }],
+        }),
+      );
+    });
+
     expect(shown('2 L')).toBe(true);
   });
 
@@ -268,6 +278,59 @@ describe('what the stack is', () => {
     await openDetail({ stack: { ...MILK, quantity: 177.4412 } });
 
     expect(shown('177.441 L')).toBe(true);
+  });
+});
+
+/** Fakes the clock alone, at `now`: the screen's own waits run as they do. */
+const clockAt = (now: Date) =>
+  jest.useFakeTimers({
+    now,
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
+
+describe('how long it has been in the pantry', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('counts calendar days, so a stack added late yesterday is a day old', async () => {
+    clockAt(new Date(2026, 2, 8, 9, 0));
+
+    await openDetail({
+      stack: { ...MILK, createdAt: new Date(2026, 2, 7, 23, 0).toISOString() },
+    });
+
+    expect(shown(t('labels.durationDays', { count: 1 }))).toBe(true);
+  });
+
+  it('reads a stack added ahead of the device clock as added today', async () => {
+    const now = new Date(2026, 2, 8, 23, 59, 45);
+    clockAt(now);
+
+    await openDetail({
+      stack: {
+        ...MILK,
+        createdAt: new Date(now.getTime() + 30_000).toISOString(),
+      },
+    });
+
+    expect(shown(t('labels.today'))).toBe(true);
+    expect(shown(t('labels.durationDays', { count: -1 }))).toBe(false);
   });
 });
 
@@ -595,7 +658,7 @@ describe('vouching for a stack past its date', () => {
             {
               pantryItemId: 'pi1',
               answer: 'STILL_GOOD',
-              expectedVersion: 3,
+              version: 3,
             },
           ],
         }),

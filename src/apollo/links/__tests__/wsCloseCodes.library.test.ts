@@ -21,7 +21,7 @@
 // rely on.
 jest.unmock('graphql-ws');
 
-import { createClient } from 'graphql-ws';
+import { CloseCode, createClient } from 'graphql-ws';
 import { isLibraryFatalCloseCode, WS_CLOSE_TERMINATED } from '../wsCloseCodes';
 
 /** The clock only moves past a timer with a delay, so each socket step has one. */
@@ -106,6 +106,31 @@ class HoldingSocket {
 
   close(closeCode = 1000, closeReason = '') {
     this.readyState = HoldingSocket.CLOSED;
+    this.onclose?.({ code: closeCode, reason: closeReason });
+  }
+}
+
+/** Opens, and never answers the handshake. */
+class SilentSocket {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+
+  readyState = SilentSocket.OPEN;
+  onopen: (() => void) | null = null;
+  onmessage: ((e: { data: string }) => void) | null = null;
+  onclose: ((e: { code: number; reason: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  constructor() {
+    setTimeout(() => this.onopen?.(), SOCKET_STEP_MS);
+  }
+
+  send() {}
+
+  close(closeCode = 1000, closeReason = '') {
+    this.readyState = SilentSocket.CLOSED;
     this.onclose?.({ code: closeCode, reason: closeReason });
   }
 }
@@ -226,6 +251,44 @@ describe('isLibraryFatalCloseCode matches the installed graphql-ws', () => {
     await jest.runAllTimersAsync();
 
     expect(closes).toContain(WS_CLOSE_TERMINATED);
+  });
+
+  // `wsLink` bounds the rotation gate a handshake holds with
+  // `connectionAckWaitTimeout`: a handshake left unanswered closes, and the
+  // client dials again.
+  it('closes a handshake unanswered past connectionAckWaitTimeout, and dials again', async () => {
+    const ACK_WAIT_MS = 100;
+    const closes: number[] = [];
+    let dials = 0;
+    const client = createClient({
+      url: 'ws://localhost:4000/graphql',
+      webSocketImpl: SilentSocket,
+      lazy: true,
+      connectionAckWaitTimeout: ACK_WAIT_MS,
+      retryAttempts: Infinity,
+      retryWait: () => Promise.resolve(),
+      shouldRetry: () => true,
+      on: {
+        connecting: () => {
+          dials++;
+        },
+        closed: e => closes.push((e as { code: number }).code),
+      },
+    });
+
+    client.subscribe(
+      { query: '{ __typename }' },
+      { next: () => {}, error: () => {}, complete: () => {} },
+    );
+    await jest.advanceTimersByTimeAsync(ACK_WAIT_MS + 10 * SOCKET_STEP_MS);
+
+    expect(closes[0]).toBe(CloseCode.ConnectionAcknowledgementTimeout);
+    expect(dials).toBeGreaterThan(1);
+
+    // Disposed mid-dial, the client rejects with the close that dial ends on.
+    const disposed = Promise.resolve(client.dispose()).catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(2 * ACK_WAIT_MS);
+    await disposed;
   });
 
   // Why `wsLink` paces dials in `url()` rather than `retryWait`.

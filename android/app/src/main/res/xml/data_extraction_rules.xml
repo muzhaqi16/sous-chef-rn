@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ backup and device transfer: only the display store's MMKV file
+  (src/native/storage/backedUpStore.ts), never the session, the replica or the
+  queue. MMKV keeps a .crc beside each file.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="mmkv/sous-chef-display" />
+        <include domain="file" path="mmkv/sous-chef-display.crc" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="mmkv/sous-chef-display" />
+        <include domain="file" path="mmkv/sous-chef-display.crc" />
+    </device-transfer>
+</data-extraction-rules>

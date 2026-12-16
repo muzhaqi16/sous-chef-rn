@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { render, screen } from '@testing-library/react-native';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
-import { useStore } from '#store';
+import { useDisplayStore } from '#store/displayStore';
 import { FontScalePreference } from '#store/slices/preferenceTypes';
 
 // The Unistyles mock does not resolve variants, so this reads what the line
@@ -58,8 +58,8 @@ describe('StatusLine', () => {
   it('takes a second line rather than cutting the status when text is enlarged', () => {
     expect(textOf('neutral').numberOfLines).toBe(1);
 
-    useStore.setState({ fontScalePreference: FontScalePreference.LG });
+    useDisplayStore.setState({ fontScalePreference: FontScalePreference.LG });
     expect(textOf('neutral').numberOfLines).toBe(2);
-    useStore.setState({ fontScalePreference: FontScalePreference.MD });
+    useDisplayStore.setState({ fontScalePreference: FontScalePreference.MD });
   });
 });

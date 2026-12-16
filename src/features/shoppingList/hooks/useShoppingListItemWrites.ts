@@ -50,7 +50,7 @@ export function useShoppingListItemWrites(
       alertService.alert(created.failure.title, created.failure.body);
       return false;
     }
-    if (created.packageSizeCleared) {
+    if (created.wasPackageSizeCleared) {
       toastService.info(t('shoppingListScreens.packageSizeCleared'));
     }
     return created.outcome === 'kept';

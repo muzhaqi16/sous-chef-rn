@@ -135,7 +135,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
 
     // A stack the local check could not see (a windowed list, a collaborator's
     // add) is joined by the server: the add is forced.
-    const outcome = await addItem(item.id, item.name);
+    const outcome = await addItem(item.id, item.name, item.defaultUnit?.id);
     pendingItemIds.current.delete(item.id);
     if (outcome.status === 'rejected') {
       // The success toast has already fired; correct it.
@@ -180,7 +180,11 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
       t(pantrySheetConfig.quickAdd.toastMessageKey, { name: pantryItem.name }),
     );
 
-    const outcome = await addItem(pantryItem.itemId, pantryItem.name);
+    const outcome = await addItem(
+      pantryItem.itemId,
+      pantryItem.name,
+      pantryItem.defaultUnitId,
+    );
     pendingItemIds.current.delete(pantryItem.itemId);
     if (outcome.status === 'rejected') {
       // Put the tile back and correct the toast that already fired.

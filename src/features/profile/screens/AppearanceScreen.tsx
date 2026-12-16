@@ -5,7 +5,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
-import { usePreferences, useThemePreferences } from '#store/useAppStore';
+import { useThemePreferences } from '#store/useAppStore';
 import {
   ThemePreference,
   DensityPreference,
@@ -56,9 +56,9 @@ const FONT_SCALE_OPTIONS = Object.values(FontScalePreference);
 
 export default function AppearanceScreen() {
   const { t } = useTranslation();
-  const { theme, setTheme } = usePreferences();
-
   const {
+    theme,
+    setTheme,
     primaryColorOverride,
     densityPreference,
     fontScalePreference,
@@ -83,6 +83,7 @@ export default function AppearanceScreen() {
       <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.themeSection')}</Text>
         <SegmentedControl
+          accessibilityLabel={t('appearance.themeSection')}
           options={[
             ThemePreference.LIGHT,
             ThemePreference.DARK,
@@ -133,6 +134,7 @@ export default function AppearanceScreen() {
       <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.density')}</Text>
         <SegmentedControl
+          accessibilityLabel={t('appearance.density')}
           options={DENSITY_OPTIONS}
           value={densityPreference}
           formatLabel={v => t(DENSITY_META[v].labelKey)}
@@ -140,10 +142,16 @@ export default function AppearanceScreen() {
         />
       </View>
 
-      {/* Font Scale */}
+      {/* Text size */}
       <View style={styles.group}>
-        <Text role="bodyStrong">{t('appearance.fontScale')}</Text>
+        <View style={styles.heading}>
+          <Text role="bodyStrong">{t('appearance.fontScale')}</Text>
+          <Text role="caption" tone="secondary">
+            {t('appearance.fontScaleDesc')}
+          </Text>
+        </View>
         <SegmentedControl
+          accessibilityLabel={t('appearance.fontScale')}
           options={FONT_SCALE_OPTIONS}
           value={fontScalePreference}
           formatLabel={v => t(FONT_SCALE_META[v].labelKey)}
@@ -178,6 +186,10 @@ const styles = StyleSheet.create(theme => ({
   // A setting's name over its control, as a kit field spaces a label.
   group: {
     gap: theme.spacing.sm,
+  },
+  // A setting's name over the line that explains it.
+  heading: {
+    gap: theme.spacing.xs,
   },
   colorRow: {
     flexDirection: 'row',

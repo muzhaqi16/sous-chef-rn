@@ -15,8 +15,6 @@ import { HapticService } from '#services/haptic/HapticService';
 // separate gesture system, so the tap fires both toggle and row navigation.
 import { Pressable } from 'react-native-gesture-handler';
 import { motion } from '#theme/motion';
-import { layout } from '#theme/foundations/spacing';
-import { hitSlopFor } from '#theme/touchTarget';
 
 type AnimatedCheckboxProps = {
   checked: boolean;
@@ -33,15 +31,6 @@ type AnimatedCheckboxProps = {
    * box sticks visually checked when the user cancels.
    */
   optimistic?: boolean;
-};
-
-/**
- * The touch floor around the box, inside the row: the gap to the thumbnail
- * bounds the right side, so the row's inset makes up the width on the left.
- */
-const rowSlop = (size: number) => {
-  const { top, bottom } = hitSlopFor(size, size);
-  return { top, bottom, left: layout.rowInsetHorizontal, right: layout.rowGap };
 };
 
 export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
@@ -143,8 +132,7 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={disabled}
-      style={variantStyles.pressable}
-      hitSlop={rowSlop(size)}
+      style={[variantStyles.pressable, variantStyles.target(size)]}
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: !!visuallyChecked, disabled }}
@@ -171,6 +159,21 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  // The target is the floor, laid out at the box's size and pulled by its
+  // slack: the gap to the thumbnail takes the end, the row's inset the rest.
+  target: (size: number) => {
+    const slack = theme.sizes.touchTarget.min - size;
+    const end = Math.min(theme.layout.rowSlotGap, slack);
+    return {
+      minWidth: theme.sizes.touchTarget.min,
+      minHeight: theme.sizes.touchTarget.min,
+      justifyContent: 'center',
+      paddingStart: slack - end,
+      marginStart: end - slack,
+      marginEnd: -end,
+      marginVertical: -slack / 2,
+    };
+  },
   pressable: {
     variants: {
       disabled: {

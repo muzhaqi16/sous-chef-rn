@@ -24,14 +24,14 @@ export const deleteAction = (onPress: () => void): SwipeAction => ({
 
 /**
  * Resolves one row's swipe actions, handing a row-removing one to the list to
- * run — `SwipeableItem` ignores `removesRow` by design. Called from the ROW: in
- * the list it would pass a closure over the FlashList ref into a call during
- * render, which the React Compiler refuses.
+ * run with the row's id — `SwipeableItem` ignores `removesRow` by design.
+ * Called from the ROW: in the list it would pass a closure over the FlashList
+ * ref into a call during render, which the React Compiler refuses.
  */
 export function resolveRowActions(
   itemSwipeActions: ItemSwipeActionsFactory | undefined,
   id: string,
-  onRemoveRow: ((commit: () => void) => void) | undefined,
+  onRemoveRow: ((id: string, commit: () => void) => void) | undefined,
 ): { left?: SwipeAction[]; right?: SwipeAction[] } | undefined {
   const built = itemSwipeActions?.(id);
   if (!built) return undefined;
@@ -39,7 +39,7 @@ export function resolveRowActions(
   const prepare = (list: SwipeAction[] | undefined) =>
     list?.map(action =>
       action.removesRow && onRemoveRow
-        ? { ...action, onPress: () => onRemoveRow(action.onPress) }
+        ? { ...action, onPress: () => onRemoveRow(id, action.onPress) }
         : action,
     );
 

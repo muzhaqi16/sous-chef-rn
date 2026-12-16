@@ -45,7 +45,7 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { FloatingTabBar } from '../FloatingTabBar';
 import type { TabAppearance } from '#features/types';
-import { useStore } from '#store';
+import { setNavigationLabelsShown } from '#store/accessors';
 import { TAB_BAR_HEIGHT, getTabBarBottomOffset } from '#constants/layout';
 import { withTiming } from 'react-native-reanimated';
 import { SHEET } from '#constants/animations';
@@ -376,7 +376,7 @@ describe('FloatingTabBar', () => {
 
   describe('height', () => {
     afterEach(() => {
-      useStore.setState({ showNavigationLabels: true });
+      setNavigationLabelsShown(true);
     });
 
     it('shows the tab labels, and hides them when asked', () => {
@@ -386,7 +386,7 @@ describe('FloatingTabBar', () => {
       expect(pantryTab().getByText(t('labels.pantry'))).toBeTruthy();
 
       act(() => {
-        useStore.setState({ showNavigationLabels: false });
+        setNavigationLabelsShown(false);
       });
 
       expect(pantryTab().queryByText(t('labels.pantry'))).not.toBeOnTheScreen();
@@ -438,7 +438,7 @@ describe('FloatingTabBar', () => {
       const labelledBottom = addButtonBottom();
 
       act(() => {
-        useStore.setState({ showNavigationLabels: false });
+        setNavigationLabelsShown(false);
       });
 
       expect(barHeight()).toBe(TAB_BAR_HEIGHT);

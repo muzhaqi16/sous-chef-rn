@@ -105,8 +105,8 @@ const serverPlan = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   version: 1,
   name: 'Week',
-  startDate: '2026-11-02',
-  endDate: '2026-11-08',
+  startsOn: '2026-11-02',
+  endsOn: '2026-11-08',
   ...over,
 });
 
@@ -115,7 +115,7 @@ const serverMeal = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   version: 1,
   mealPlanId: 'plan-1',
-  date: '2026-11-03',
+  plannedOn: '2026-11-03',
   mealType: MealType.Dinner,
   ...over,
 });
@@ -142,8 +142,8 @@ describe('CreateMealPlan', () => {
           id: 'plan-2',
           name: 'Next week',
           planType: MealPlanType.Weekly,
-          startDate: '2026-11-09',
-          endDate: '2026-11-15',
+          startsOn: '2026-11-09',
+          endsOn: '2026-11-15',
         },
       },
       {
@@ -151,8 +151,8 @@ describe('CreateMealPlan', () => {
           id: 'plan-2',
           name: 'Next week',
           planType: MealPlanType.Weekly,
-          startDate: '2026-11-09',
-          endDate: '2026-11-15',
+          startsOn: '2026-11-09',
+          endsOn: '2026-11-15',
         },
         creatorId,
         now: NOW,
@@ -211,7 +211,7 @@ describe('CreateMealPlanItem', () => {
     const item = {
       id: 'meal-3',
       mealPlanId: 'plan-1',
-      date: '2026-11-04',
+      plannedOn: '2026-11-04',
       mealType: MealType.Lunch,
       meal: { recipeId: 'recipe-1' },
     };
@@ -230,7 +230,7 @@ describe('CreateMealPlanItem', () => {
     });
 
     reopen([write]);
-    expect(meal('meal-3')).toMatchObject({ date: '2026-11-04' });
+    expect(meal('meal-3')).toMatchObject({ plannedOn: '2026-11-04' });
   });
 
   it('goes when refused', () => {
@@ -255,7 +255,7 @@ describe('DeleteMealPlanItem', () => {
 
     rows.refuse(write.id);
 
-    expect(meal('meal-1')).toMatchObject({ date: '2026-11-03' });
+    expect(meal('meal-1')).toMatchObject({ plannedOn: '2026-11-03' });
   });
 });
 
@@ -293,7 +293,7 @@ describe('CreateMealTemplate', () => {
     const input = {
       id: 'tpl-1',
       name: 'Weeknights',
-      category: TemplateCategory.Weekly,
+      templateCategory: TemplateCategory.Weekly,
       durationDays: 7,
       items: [
         {

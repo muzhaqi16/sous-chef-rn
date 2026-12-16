@@ -17,9 +17,9 @@ import type {
 export const shownParts = ({
   quantity,
   unit,
-  displayAsFraction,
+  isDisplayedAsFraction,
 }: ShownQuantity): { amount: string; unit: string } => {
-  const notation = resolveQuantityNotation(displayAsFraction);
+  const notation = resolveQuantityNotation(isDisplayedAsFraction);
   return {
     amount: formatQuantityForDisplay(quantity, { notation }),
     unit: unitLabel(unit, { quantity, notation }),
@@ -97,7 +97,7 @@ export function judgeDeduction(
     ? exceeds(actionVerb, {
         quantity: cap,
         unit: shared.activeUnit,
-        displayAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
+        isDisplayedAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
       })
     : { ok: true, amount: deduction };
 }

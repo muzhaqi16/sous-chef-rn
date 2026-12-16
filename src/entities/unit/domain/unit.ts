@@ -6,12 +6,11 @@ export interface Unit {
   readonly name: string;
   readonly symbol: string;
   readonly type: UnitType;
-  readonly displayAsFraction: boolean;
-  readonly localizedSymbolForms: {
-    readonly one: string;
-    readonly other: string;
-  };
+  readonly isDisplayedAsFraction: boolean;
 }
+
+/** The count the API lands an amount in where a write names no unit, by its canonical symbol. */
+export const PIECE_REF: { readonly symbol: string } = { symbol: 'pc' };
 
 /** A unit a count can be shown in: a dozen is twelve of its base piece. */
 export interface CountedUnit extends Unit {

@@ -5,6 +5,7 @@ import {
   STORAGE_LOCATION_DEFAULTS,
   STORAGE_LOCATION_TABLE,
 } from '#entities/home/homeRows.generated';
+import { capacityRow } from '#entities/storageLocation/storageLocations';
 import type { StorageLocationReadersFragment } from '#graphql/readers/storageLocationReaders.generated';
 
 export interface StorageLocationSeed {
@@ -17,7 +18,9 @@ export interface StorageLocationSeed {
   /** Its home's default location; not unless said. */
   isDefault?: boolean;
   /** At no set temperature unless said. */
-  temperature?: StorageState | null;
+  storageState?: StorageState | null;
+  /** Its capacity, with the unit it is written in; none unless said. */
+  capacity?: { value: number; unitText: string | null } | null;
   description?: string | null;
   /** Where it sorts among its siblings; 0 unless said. */
   sortOrder?: number;
@@ -41,7 +44,8 @@ export const storageLocationOnServer = (
   homeId,
   name: location.name ?? `Location ${location.id}`,
   type: location.type ?? 'PANTRY_SHELF',
-  temperature: location.temperature ?? null,
+  storageState: location.storageState ?? null,
+  capacity: capacityRow(location.capacity),
   isDefault: location.isDefault ?? false,
   description: location.description ?? null,
   sortOrder: location.sortOrder ?? 0,

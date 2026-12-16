@@ -82,6 +82,7 @@ beforeEach(() => {
             isPurchased: false,
             movedToPantryAt: null,
           },
+          priceEstimate: { __typename: 'PriceEstimate', estimated: null },
         },
       },
       {

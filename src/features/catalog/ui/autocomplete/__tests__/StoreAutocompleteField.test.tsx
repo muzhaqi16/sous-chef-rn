@@ -31,7 +31,7 @@ const api = (
     .answersFrom(SearchStoresDocument, ({ search }) => {
       const stores = typeof search === 'string' ? found[search] ?? [] : [];
       return {
-        stores: {
+        storesConnection: {
           edges: stores.map(
             ({ name, address = null, storeNumber = null }, index) => ({
               node: { id: `store-${index}`, name, address, storeNumber },

@@ -8,28 +8,28 @@ export type ExpirationFrequency =
 
 /** What the person lets the app send, and when it stays quiet. */
 export interface NotificationSettings {
-  emailEnabled: boolean;
-  pushEnabled: boolean;
+  isEmailEnabled: boolean;
+  isPushEnabled: boolean;
 
-  expirationNotifications: boolean;
+  isExpirationNotificationsEnabled: boolean;
   expirationNotificationFrequency: ExpirationFrequency;
   expirationDaysThreshold: number;
-  lowStockAlerts: boolean;
-  pantryChanges: boolean;
+  isLowStockAlertsEnabled: boolean;
+  isPantryChangesEnabled: boolean;
 
-  shoppingListUpdates: boolean;
-  collaborationInvites: boolean;
-  homeInvites: boolean;
-  sharedListUpdates: boolean;
+  isShoppingListUpdatesEnabled: boolean;
+  isCollaborationInvitesEnabled: boolean;
+  isHomeInvitesEnabled: boolean;
+  isSharedListUpdatesEnabled: boolean;
 
-  recipeRecommendations: boolean;
-  mealPlanReminders: boolean;
-  cookingReminders: boolean;
+  isRecipeRecommendationsEnabled: boolean;
+  isMealPlanRemindersEnabled: boolean;
+  isCookingRemindersEnabled: boolean;
 
-  weeklyDigest: boolean;
-  monthlyReport: boolean;
+  isWeeklyDigestEnabled: boolean;
+  isMonthlyReportEnabled: boolean;
 
-  quietHoursEnabled: boolean;
+  isQuietHoursEnabled: boolean;
   /** "HH:mm" */
   quietHoursStart: string | null;
   quietHoursEnd: string | null;
@@ -39,23 +39,23 @@ export interface NotificationSettings {
 
 /** What a setting reads as before the device holds the account's own. */
 export const UNSTATED_SETTINGS: NotificationSettings = {
-  emailEnabled: true,
-  pushEnabled: false,
-  expirationNotifications: true,
+  isEmailEnabled: true,
+  isPushEnabled: false,
+  isExpirationNotificationsEnabled: true,
   expirationNotificationFrequency: 'DAILY_MORNING',
   expirationDaysThreshold: 3,
-  lowStockAlerts: true,
-  pantryChanges: true,
-  shoppingListUpdates: true,
-  collaborationInvites: true,
-  homeInvites: true,
-  sharedListUpdates: true,
-  recipeRecommendations: true,
-  mealPlanReminders: true,
-  cookingReminders: true,
-  weeklyDigest: false,
-  monthlyReport: false,
-  quietHoursEnabled: false,
+  isLowStockAlertsEnabled: true,
+  isPantryChangesEnabled: true,
+  isShoppingListUpdatesEnabled: true,
+  isCollaborationInvitesEnabled: true,
+  isHomeInvitesEnabled: true,
+  isSharedListUpdatesEnabled: true,
+  isRecipeRecommendationsEnabled: true,
+  isMealPlanRemindersEnabled: true,
+  isCookingRemindersEnabled: true,
+  isWeeklyDigestEnabled: false,
+  isMonthlyReportEnabled: false,
+  isQuietHoursEnabled: false,
   quietHoursStart: '22:00',
   quietHoursEnd: '08:00',
   quietHoursTimezone: null,
@@ -63,23 +63,23 @@ export const UNSTATED_SETTINGS: NotificationSettings = {
 
 /** The API's settings for a new account (`notificationPreferencesDefaults`). */
 export const NEW_ACCOUNT_SETTINGS: Partial<NotificationSettings> = {
-  emailEnabled: false,
-  pushEnabled: false,
-  expirationNotifications: false,
+  isEmailEnabled: false,
+  isPushEnabled: false,
+  isExpirationNotificationsEnabled: false,
   expirationNotificationFrequency: 'DAILY_MORNING',
   expirationDaysThreshold: 3,
-  lowStockAlerts: false,
-  pantryChanges: false,
-  shoppingListUpdates: false,
-  collaborationInvites: true,
-  homeInvites: true,
-  sharedListUpdates: false,
-  recipeRecommendations: false,
-  mealPlanReminders: false,
-  cookingReminders: false,
-  weeklyDigest: false,
-  monthlyReport: false,
-  quietHoursEnabled: false,
+  isLowStockAlertsEnabled: false,
+  isPantryChangesEnabled: false,
+  isShoppingListUpdatesEnabled: false,
+  isCollaborationInvitesEnabled: true,
+  isHomeInvitesEnabled: true,
+  isSharedListUpdatesEnabled: false,
+  isRecipeRecommendationsEnabled: false,
+  isMealPlanRemindersEnabled: false,
+  isCookingRemindersEnabled: false,
+  isWeeklyDigestEnabled: false,
+  isMonthlyReportEnabled: false,
+  isQuietHoursEnabled: false,
   quietHoursStart: '22:00',
   quietHoursEnd: '08:00',
 };

@@ -49,7 +49,7 @@ describe('a stock check', () => {
         results: [
           {
             pantryItemId: 'eggs',
-            success: false,
+            didSucceed: false,
             failure: { code: 'VERSION_CONFLICT', issues: [] },
           },
         ],
@@ -74,9 +74,7 @@ describe('a stock check', () => {
     expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([
       expect.objectContaining({
         input: expect.objectContaining({
-          entries: [
-            { pantryItemId: 'eggs', answer: 'USED_UP', expectedVersion: 4 },
-          ],
+          entries: [{ pantryItemId: 'eggs', answer: 'USED_UP', version: 4 }],
         }),
       }),
     ]);

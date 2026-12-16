@@ -15,7 +15,7 @@ const meal = (
   id: string,
   mealType: MealType,
   fields: Partial<PlannedMeal> = {},
-) => aPlannedMeal({ id, date: DAY_KEY, mealType, ...fields });
+) => aPlannedMeal({ id, plannedOn: DAY_KEY, mealType, ...fields });
 
 /** The groups' meals by id, slot by slot. */
 const idsBySlot = (groups: readonly { items: readonly PlannedMeal[] }[]) =>
@@ -37,7 +37,7 @@ afterEach(() => {
 describe('useDailyMeals', () => {
   it('groups nothing on a day with no meal', () => {
     const { result } = renderDay([
-      meal('next', 'LUNCH', { date: NEXT_DAY_KEY }),
+      meal('next', 'LUNCH', { plannedOn: NEXT_DAY_KEY }),
     ]);
 
     expect(result.current.dailyMeals).toEqual([]);
@@ -53,9 +53,9 @@ describe('useDailyMeals', () => {
   ])('shows the day of the selected local date at %s', (_label, day) => {
     const { result } = renderDay(
       [
-        meal('before', 'LUNCH', { date: '2025-06-14' }),
+        meal('before', 'LUNCH', { plannedOn: '2025-06-14' }),
         meal('on', 'LUNCH'),
-        meal('after', 'LUNCH', { date: NEXT_DAY_KEY }),
+        meal('after', 'LUNCH', { plannedOn: NEXT_DAY_KEY }),
       ],
       { day },
     );
@@ -115,7 +115,7 @@ describe('useDailyMeals', () => {
     const { result } = renderDay([
       meal('breakfast', 'BREAKFAST'),
       meal('dinner', 'DINNER'),
-      meal('later', 'LUNCH', { date: '2025-07-01' }),
+      meal('later', 'LUNCH', { plannedOn: '2025-07-01' }),
     ]);
 
     expect([...result.current.daysWithMeals].sort()).toEqual([
@@ -140,7 +140,7 @@ describe('useDailyMeals', () => {
       ['moved'],
     ]);
 
-    meals = [meal('moved', 'DINNER', { date: NEXT_DAY_KEY })];
+    meals = [meal('moved', 'DINNER', { plannedOn: NEXT_DAY_KEY })];
     rerender({});
 
     expect([...result.current.daysWithMeals]).toEqual([NEXT_DAY_KEY]);

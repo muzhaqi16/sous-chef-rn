@@ -23,7 +23,7 @@ const pendingFor = (server: EdgeServer, ...lists: ('list-1' | 'list-2')[]) =>
     me: {
       __typename: 'User',
       id: USER_ID,
-      pendingCollaborationInvitesConnection: {
+      pendingShoppingListInvitesConnection: {
         edges: lists.map(listId => ({
           node: {
             id: listId === 'list-1' ? 'inv-1' : 'inv-2',
@@ -89,8 +89,8 @@ beforeEach(() => {
     user: {
       id: USER_ID,
       email: 'invitee@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
   });
 });
@@ -126,7 +126,7 @@ describe('usePendingListInvites', () => {
         answering.answers(AcceptShoppingListInviteDocument, {
           acceptShoppingListInvite: {
             __typename: 'AcceptShoppingListInvitePayload',
-            collaborator: { id: 'inv-1' },
+            shoppingListCollaborator: { id: 'inv-1' },
             shoppingList: { version: 1, id: 'list-1' },
           },
         }),
@@ -152,7 +152,7 @@ describe('usePendingListInvites', () => {
         answering.answers(DeclineShoppingListInviteDocument, {
           declineShoppingListInvite: {
             __typename: 'DeclineShoppingListInvitePayload',
-            collaborator: { id: 'inv-1' },
+            shoppingListInvite: { id: 'inv-1' },
             shoppingList: null,
           },
         }),

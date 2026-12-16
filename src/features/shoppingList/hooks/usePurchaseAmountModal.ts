@@ -5,9 +5,7 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
 import type { PurchaseAmounts } from '#entities/shoppingList/domain/purchase';
 import { unitLabel } from '#utils/formatQuantity';
-import { useListLine } from '#features/shoppingList/offline/useListLine';
-import { useUnitIndex } from '#entities/unit/unitData';
-import { heldEntry } from '#utils/heldEntry';
+import { useListedLine } from '#entities/shoppingList/shoppingListData';
 
 export interface PurchaseAmountItem {
   id: string;
@@ -53,8 +51,7 @@ export function usePurchaseAmountModal(
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const liveItem = useListLine(selectedItemId);
-  const units = useUnitIndex();
+  const liveItem = useListedLine(selectedItemId);
 
   // The `items` snapshot covers the initial open before the device holds the
   // row; it carries no estimate, so that path shows none until the row arrives.
@@ -63,7 +60,15 @@ export function usePurchaseAmountModal(
     : null;
   // In the list's currency, which the sheet shows the price in.
   const liveEstimatedPrice = liveItem?.priceEstimate.estimated?.amount ?? null;
-  const selectedItemRaw = liveItem ?? fallbackItem;
+  const selectedItemRaw = liveItem
+    ? {
+        id: liveItem.id,
+        itemName: liveItem.itemName,
+        quantity: liveItem.quantity,
+        unit: liveItem.unit,
+        unitLabel: liveItem.unitLabel,
+      }
+    : fallbackItem;
 
   const selectedItem: PurchaseAmountItem | null = selectedItemRaw
     ? {
@@ -72,8 +77,8 @@ export function usePurchaseAmountModal(
         requestedQuantity: selectedItemRaw.quantity ?? 1,
         unitName:
           firstNonBlank(
-            unitLabel(heldEntry(units, selectedItemRaw.unit)),
-            selectedItemRaw.unitName,
+            unitLabel(selectedItemRaw.unit),
+            selectedItemRaw.unitLabel,
           ) ?? null,
         estimatedPrice: liveEstimatedPrice,
       }

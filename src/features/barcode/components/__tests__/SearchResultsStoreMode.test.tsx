@@ -59,6 +59,11 @@ const PROPS: SearchResultsProps = {
 };
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
+/** `amount` US dollars for one of the unit `unitId` names, as the API states a price. */
+const usdPer = (amount: number, unitId = JAR.id) => ({
+  money: { amount: String(amount), currencyCode: 'USD' },
+  per: { value: 1, unitId, unit: { id: unitId } },
+});
 
 /** The list's line for the scanned product, a jar at an estimated $3.49. */
 const matchedLine = ({ bought = false, withUnit = true } = {}) =>
@@ -82,18 +87,25 @@ const addsLines = (server: EdgeServer) =>
   server.answersFrom(AddItemToShoppingListDocument, ({ input }) => {
     const [sent] =
       isRecord(input) && Array.isArray(input.items) ? input.items : [];
+    // The line lands in the unit the add names, else in the product's own: the
+    // API's add default.
+    const quantity = isRecord(sent) ? sent.quantity : undefined;
+    const unit = isRecord(quantity) ? quantity.unit : undefined;
+    const unitId =
+      isRecord(unit) && typeof unit.id === 'string' ? unit.id : JAR.id;
     return {
       addItemsToShoppingList: {
         __typename: 'AddItemsToShoppingListPayload',
         results: [
           {
-            success: true,
+            didSucceed: true,
             item: {
               __typename: 'ShoppingListItem',
               id: isRecord(sent) ? String(sent.id) : '',
               version: 1,
               shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
               item: { __typename: 'Item', id: ITEM.id },
+              quantity: { value: 1, unitId, unit: { id: unitId } },
               purchaseInfo: {
                 isPurchased: false,
                 movedToPantryAt: null,
@@ -158,9 +170,8 @@ const priceMemory = (server: EdgeServer) =>
       householdPriceSummary: {
         lastPaid: null,
         usual: {
-          basis: 'PER_KG',
-          medianPrice: { __typename: 'CurrencyAmount', ...usd(7.69) },
-          unitPrice: { __typename: 'CurrencyAmount', ...usd(3.49) },
+          medianPrice: usdPer(7.69, 'unit-kg'),
+          unitPrice: usdPer(3.49),
         },
       },
       priceComparison: { rows: [] },
@@ -175,11 +186,10 @@ const shelfPrices = (server: EdgeServer, { similar = false } = {}) =>
       storePrices: [
         {
           store: { __typename: 'Store', id: 's-aldi', name: 'ALDI' },
-          price: { __typename: 'CurrencyAmount', ...usd(1.99) },
-          onPromotion: false,
+          price: usdPer(1.99),
+          isOnPromotion: false,
           isCurrent: true,
           normalizedPrice: null,
-          normalizedBasis: null,
           aisle: null,
         },
       ],
@@ -192,8 +202,7 @@ const shelfPrices = (server: EdgeServer, { similar = false } = {}) =>
                 id: 'item-kroger-pb',
                 name: 'Kroger Creamy Peanut Butter',
               },
-              price: { __typename: 'CurrencyAmount', ...usd(1.79) },
-              basis: 'PER_KG',
+              price: usdPer(1.79),
             },
           ]
         : [],
@@ -396,7 +405,7 @@ describe('putting it in the cart', () => {
           __typename: 'AddItemsToShoppingListPayload',
           results: [
             {
-              success: true,
+              didSucceed: true,
               item: { __typename: 'ShoppingListItem', id: 'line-held' },
             },
           ],
@@ -425,7 +434,7 @@ describe('putting it in the cart', () => {
             __typename: 'AddItemsToShoppingListPayload',
             results: [
               {
-                success: false,
+                didSucceed: false,
                 item: null,
                 failure: { code: 'FORBIDDEN', message: 'no' },
               },
@@ -491,8 +500,11 @@ describe('the price sheet', () => {
     expect(ticksSent(server)).toEqual([
       expect.objectContaining({
         purchaseTracking: expect.objectContaining({
-          purchasedQuantity: 2,
-          purchasedPrice: { amount: 3.5, currencyCode: 'USD' },
+          purchasedQuantity: { value: 2, unit: { id: JAR.id } },
+          unitPrice: {
+            money: { amount: '3.5', currencyCode: 'USD' },
+            per: { value: 1, unit: { id: JAR.id } },
+          },
         }),
       }),
     ]);
@@ -517,8 +529,11 @@ describe('the price sheet', () => {
     expect(ticksSent(server)).toEqual([
       expect.objectContaining({
         purchaseTracking: expect.objectContaining({
-          purchasedQuantity: 2,
-          purchasedPrice: { amount: 3.5, currencyCode: 'USD' },
+          purchasedQuantity: { value: 2, unit: { id: JAR.id } },
+          unitPrice: {
+            money: { amount: '3.5', currencyCode: 'USD' },
+            per: { value: 1, unit: { id: JAR.id } },
+          },
         }),
       }),
     ]);

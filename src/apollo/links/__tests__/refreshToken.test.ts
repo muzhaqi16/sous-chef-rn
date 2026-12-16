@@ -36,7 +36,7 @@ jest.mock('#utils/backoff', () => ({
 jest.mock('../wsLink', () => ({
   reconnectWebSocket: jest.fn(),
   registerTokenRefresh: jest.fn(),
-  registerRefreshInFlightCheck: jest.fn(),
+  registerRotationGate: jest.fn(),
 }));
 
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
@@ -56,7 +56,7 @@ import {
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { OperationTypeNode, parse } from 'graphql';
 import { isNetworkError } from '#utils/isNetworkError';
-import { reconnectWebSocket } from '../wsLink';
+import { reconnectWebSocket, registerRotationGate } from '../wsLink';
 import { registerApolloClient } from '#apollo/clientRegistry';
 import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { classifyError } from '#apollo/offlineQueue/queueErrorPolicy';
@@ -76,6 +76,8 @@ const mockedIsNetworkError = isNetworkError as jest.MockedFunction<
 const mockedReconnectWebSocket = reconnectWebSocket as jest.MockedFunction<
   typeof reconnectWebSocket
 >;
+// The socket's side of the gate, registered as refreshToken.ts loads.
+const rotationGate = jest.mocked(registerRotationGate).mock.calls[0]![0];
 describe('refreshToken', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -93,6 +95,7 @@ describe('refreshToken', () => {
       expect(state).toEqual({
         isRefreshing: false,
         refreshPromise: null,
+        handshake: null,
         retryCount: 0,
         lastRefreshTime: 0,
       });
@@ -855,6 +858,85 @@ describe('refreshToken', () => {
       const state = getRefreshState();
       expect(state.isRefreshing).toBe(false);
       expect(state.refreshPromise).toBeNull();
+    });
+  });
+
+  /**
+   * A socket handshake presenting the refresh token holds the gate an HTTP
+   * refresh does, until its ack or close; each waits for the other.
+   */
+  describe('a handshake holding the gate', () => {
+    const storeHolding = (refreshToken: string, accessToken = 'access') => {
+      (mockedUseStore.getState as jest.Mock).mockReturnValue({
+        accessToken,
+        refreshToken,
+        tokenRefreshFailed: jest.fn(),
+        setTokens: jest.fn(),
+        setNeedsTokenRefresh: jest.fn(),
+      });
+    };
+    const rotatedOverHttp = {
+      data: {
+        refresh: {
+          __typename: 'RefreshTokenPayload',
+          session: { accessToken: 'http-access', refreshToken: 'http-refresh' },
+        },
+      },
+    };
+
+    beforeEach(() => {
+      storeHolding('stored-refresh');
+    });
+
+    it('is refused while an HTTP refresh is in flight', () => {
+      mutate.mockReturnValue(new Promise(() => {}));
+      void proactiveTokenRefresh();
+
+      expect(rotationGate.holdForHandshake('stored-refresh')).toBeNull();
+    });
+
+    it('is refused while another handshake holds it', () => {
+      rotationGate.holdForHandshake('stored-refresh');
+
+      expect(rotationGate.holdForHandshake('stored-refresh')).toBeNull();
+    });
+
+    it('keeps a scheduled refresh waiting, then hands it the pair the ack stored', async () => {
+      const release = rotationGate.holdForHandshake('stored-refresh');
+      const refreshed = proactiveTokenRefresh();
+      await Promise.resolve();
+
+      expect(mutate).not.toHaveBeenCalled();
+
+      storeHolding('acked-refresh', 'acked-access');
+      release!();
+
+      await expect(refreshed).resolves.toBe('acked-access');
+      expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it('refreshes once the handshake rotated nothing', async () => {
+      mutate.mockResolvedValue(rotatedOverHttp);
+      const release = rotationGate.holdForHandshake('stored-refresh');
+      const refreshed = proactiveTokenRefresh();
+      release!();
+
+      await expect(refreshed).resolves.toBe('http-access');
+      expect(mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a waiting refresh go when the session ends', async () => {
+      mutate.mockResolvedValue(rotatedOverHttp);
+      rotationGate.holdForHandshake('stored-refresh');
+      const waiting = proactiveTokenRefresh();
+
+      const refreshed = await whileSessionEnds(async () => {
+        clearRefreshState();
+        return waiting;
+      });
+
+      expect(refreshed).toBeNull();
+      expect(mutate).not.toHaveBeenCalled();
     });
   });
 

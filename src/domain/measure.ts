@@ -38,8 +38,7 @@ export function resolveReadingSystem(
 export interface MeasureReadingShape {
   value: number;
   symbol: string;
-  localizedSymbol?: string | null;
-  displayAsFraction?: boolean | null;
+  isDisplayedAsFraction?: boolean | null;
   type?: UnitType | null;
 }
 

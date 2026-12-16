@@ -7,7 +7,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { getPerspectiveLabel, CAPTURE_PERSPECTIVES } from '#utils/imageUtils';
-import { ImagePicker } from '#features/catalog/components/ImagePicker';
+import { ImagePicker } from '#components/organisms/ImagePicker/ImagePicker';
 import type { ImageFile } from '#types/media';
 import type { SelectedImage } from '#features/catalog/types';
 import { ModalPicker } from '#components/molecules/ModalPicker';
@@ -23,7 +23,7 @@ interface MultiImagePickerProps {
   label?: string;
   /**
    * Offer a "main photo" star. Only where the server will honour it — on the
-   * suggestion path photos land PENDING and `makePrimary` is ignored, so the star
+   * suggestion path photos land PENDING and `shouldMakePrimary` is ignored, so the star
    * would promise something review might never grant.
    */
   allowPrimarySelection?: boolean;

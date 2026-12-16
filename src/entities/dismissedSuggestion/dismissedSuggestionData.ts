@@ -123,7 +123,7 @@ export function useDismissSuggestion(
         input: {
           itemId,
           surface,
-          dismissed: true,
+          isDismissed: true,
         },
       },
       { dismissal },
@@ -134,7 +134,7 @@ export function useDismissSuggestion(
           input: {
             itemId,
             surface,
-            dismissed: false,
+            isDismissed: false,
           },
         },
         { dismissal },

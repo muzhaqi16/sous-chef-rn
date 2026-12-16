@@ -85,7 +85,7 @@ function completeHome(
       name: home.name,
       description: home.description ?? null,
       timezone: home.timezone ?? null,
-      currency: home.currency ?? null,
+      currencyCode: home.currencyCode ?? null,
       isPublic: home.isPublic ?? false,
       maxMembers: home.maxMembers ?? null,
       version: 1,

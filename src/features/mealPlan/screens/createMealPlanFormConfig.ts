@@ -18,7 +18,7 @@ export interface CreateMealPlanFormValues {
   name: string;
   description: string;
   planType: MealPlanType;
-  startDate: Date | null;
+  startsOn: Date | null;
   servings: string;
   budget: string;
   trackNutrition: boolean;
@@ -30,7 +30,7 @@ export const createMealPlanSchema: ObjectSchema<CreateMealPlanFormValues> =
     name: string().trim().required(lazyMessage('mealPlan.nameRequiredMessage')),
     description: string().defined(),
     planType: mixed<MealPlanType>().oneOf(MEAL_PLAN_TYPES).required(),
-    startDate: date()
+    startsOn: date()
       .nullable()
       .required(lazyMessage('mealPlan.startDateRequiredMessage')),
     servings: string().defined(),
@@ -46,7 +46,7 @@ export const createMealPlanDefaults = (
   name: '',
   description: '',
   planType: 'WEEKLY',
-  startDate: new Date(),
+  startsOn: new Date(),
   servings: String(startingServings(cooksFor, DEFAULT_PLAN_SERVINGS)),
   budget: '',
   trackNutrition: false,
@@ -57,15 +57,15 @@ export const createMealPlanDefaults = (
  * A plan's last day: a week runs seven days, and a month to the day before the
  * same day next month.
  */
-function planEndDate(startDate: Date, planType: MealPlanType): Date {
+function planEndDate(startsOn: Date, planType: MealPlanType): Date {
   switch (planType) {
     case 'WEEKLY':
-      return addDays(startDate, 6);
+      return addDays(startsOn, 6);
     case 'MONTHLY':
-      return addDays(addMonths(startDate, 1), -1);
+      return addDays(addMonths(startsOn, 1), -1);
     case 'CUSTOM':
     case 'DAILY':
-      return addWeeks(startDate, 1);
+      return addWeeks(startsOn, 1);
   }
 }
 
@@ -82,16 +82,16 @@ export function newMealPlan(
   values: CreateMealPlanFormValues,
   { currencyCode, dietaryProfileId }: NewPlanContext,
 ): NewMealPlan | null {
-  const { startDate, planType, homeSelection, budget } = values;
-  if (!startDate) return null;
+  const { startsOn: startsOn, planType, homeSelection, budget } = values;
+  if (!startsOn) return null;
   // Empty clears the budget; a non-numeric entry is dropped rather than sent as NaN.
   const amount = budget.trim() === '' ? Number.NaN : Number(budget);
   return {
     name: values.name.trim(),
     description: values.description.trim() || undefined,
     planType,
-    startDate: toDateKey(startDate),
-    endDate: toDateKey(planEndDate(startDate, planType)),
+    startsOn: toDateKey(startsOn),
+    endsOn: toDateKey(planEndDate(startsOn, planType)),
     servings: parseInt(values.servings) || DEFAULT_PLAN_SERVINGS,
     budget: Number.isNaN(amount) ? undefined : { amount, currencyCode },
     dietaryProfileId:

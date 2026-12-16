@@ -5,6 +5,40 @@ import { Text } from '#components/atoms/Text';
 import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
 
 describe('CollapsingHeroDetail', () => {
+  // The bar is handed the title only once the large title has scrolled under
+  // it, so the name a screen reader reads at rest is the one on screen.
+  describe('naming the screen', () => {
+    it('reads the name once at the top: from the large title, not the bar', () => {
+      render(
+        <CollapsingHeroDetail
+          title="Sim Cola"
+          onBack={jest.fn()}
+          renderHero={() => <Text>Hero</Text>}
+        >
+          <Text role="title">Sim Cola</Text>
+        </CollapsingHeroDetail>,
+      );
+
+      expect(screen.getAllByText('Sim Cola')).toHaveLength(1);
+    });
+
+    it('names it in the bar while a state stands in for the content', () => {
+      render(
+        <CollapsingHeroDetail
+          title="Sim Cola"
+          onBack={jest.fn()}
+          renderHero={() => <Text>Hero</Text>}
+          state={{ value: 'error', onRetry: jest.fn() }}
+        >
+          <Text role="title">Sim Cola</Text>
+        </CollapsingHeroDetail>,
+      );
+
+      expect(screen.getAllByText('Sim Cola')).toHaveLength(1);
+      expect(screen.queryByText('Hero')).toBeNull();
+    });
+  });
+
   // It skips the navigator's inset layout so its hero can reach the edge; the
   // content still keeps clear of a landscape cutout.
   describe('in landscape with a cutout at the left', () => {

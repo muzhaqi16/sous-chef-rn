@@ -130,7 +130,8 @@ export type NotificationData =
     }
   | {
       readonly kind: 'lowStock';
-      readonly currentQuantity: number;
+      /** Absent when the server cannot name the unit it is in. */
+      readonly currentQuantity?: number;
       readonly itemName: string;
     }
   | {
@@ -218,7 +219,7 @@ export type NotificationAction =
 export interface Notification {
   readonly id: string;
   readonly type: NotificationType;
-  readonly category: NotificationCategory;
+  readonly notificationCategory: NotificationCategory;
   readonly priority: NotificationPriority;
   /**
    * Whether a person wrote `title` and `message`. Only then do they reach the

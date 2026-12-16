@@ -7,6 +7,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { ItemPhoto, PhotoStatus } from '#domain/image';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
+import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useReportPhotoHeaderAction } from '../useReportPhotoHeaderAction';
@@ -20,10 +21,10 @@ const PUBLIC_ITEM = {
 const photo = (id: string, status: PhotoStatus): ItemPhoto => ({
   id,
   url: `https://cdn.test/${id}.jpg`,
-  perspective: 'front',
+  perspective: 'FRONT',
   isPrimary: false,
   status,
-  credit: null,
+  imageCredit: null,
   variants: [],
 });
 
@@ -38,7 +39,7 @@ beforeEach(() => {
   server = new EdgeServer().answers(CreateItemReportDocument, {
     createItemReport: {
       __typename: 'CreateItemReportPayload',
-      alreadyReported: false,
+      outcome: CreateOutcome.Created,
       item: { id: 'item-1' },
     },
   });

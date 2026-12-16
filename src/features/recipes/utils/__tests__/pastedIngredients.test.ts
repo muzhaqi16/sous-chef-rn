@@ -42,7 +42,6 @@ describe('toPastedIngredient', () => {
       id: 'u-cup',
       name: 'cup',
       symbol: 'cup',
-      localizedSymbolForms: { one: 'cup', other: 'cup' },
     },
     preparation: 'sifted',
     note: null,

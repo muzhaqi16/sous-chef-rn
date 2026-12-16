@@ -9,7 +9,7 @@ import { InfoRow } from '#components/atoms/InfoRow';
 import { listSettingsStyles as styles } from './styles';
 
 interface ListStatusSectionProps {
-  completedShopDate: string | null;
+  completedAt: string | null;
   completing: boolean;
   formatDate: (date?: string | null) => string;
   handleArchiveToggle: () => void;
@@ -25,7 +25,7 @@ interface ListStatusSectionProps {
 
 /** the complete / reactivate / archive row. Owner-only, and only for a list that already exists. */
 export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
-  completedShopDate,
+  completedAt,
   completing,
   formatDate,
   handleArchiveToggle,
@@ -47,10 +47,10 @@ export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
       </Text>
 
       <InfoRow label={t('labels.status')} value={statusDisplay} />
-      {!!isCompleted && !!completedShopDate && (
+      {!!isCompleted && !!completedAt && (
         <InfoRow
           label={t('shoppingListScreens.completedOn')}
-          value={formatDate(completedShopDate)}
+          value={formatDate(completedAt)}
         />
       )}
 

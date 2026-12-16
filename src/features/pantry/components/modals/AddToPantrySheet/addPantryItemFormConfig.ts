@@ -30,6 +30,7 @@ export const FIELD_PAGE: Partial<Record<keyof AddPantryItemFormData, number>> =
   {
     itemName: 0,
     quantityInput: 1,
+    unitId: 1,
     sizeInput: 1,
     sizeUnitId: 1,
   };
@@ -97,7 +98,16 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   expirationDate: date().nullable().defined(),
   storageState: mixed<StorageState>().oneOf(STORAGE_STATES).defined(),
   unit: string().defined(),
-  unitId: string().nullable().defined(),
+  // A typed unit neither the device nor the API names: the API refuses it.
+  unitId: string()
+    .nullable()
+    .defined()
+    .test(
+      'unit-known',
+      lazyMessage('moveToPantry.unknownUnit'),
+      (value, context: { parent: AddPantryItemFormData }) =>
+        !!value || !context.parent.unit.trim(),
+    ),
   unitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
   storageLocation: string().defined(),
   selectedStorageLocationId: string().nullable().defined(),

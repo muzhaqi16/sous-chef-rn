@@ -38,10 +38,10 @@ const accepted = (
 ): AnswerOf<typeof CreateRecipeCaptureDocument> => ({
   createRecipeCapture: {
     __typename: 'CreateRecipeCapturePayload',
-    capture: {
+    recipeCapture: {
       id: 'capture-1',
       status,
-      alreadySaved: false,
+      wasAlreadySaved: false,
       recipe: status === RecipeCaptureStatus.Saved ? { id: 'recipe-1' } : null,
       draft:
         status === RecipeCaptureStatus.Saved ? { name: 'Miso salmon' } : null,
@@ -71,7 +71,7 @@ async function startWith(
 }
 
 describe('useRecipeCapture', () => {
-  it('sends the minted id with the device locale and remembers the capture', async () => {
+  it('sends the minted id with the device language and remembers the capture', async () => {
     const server = takesIn();
 
     const outcome = await startWith(server);
@@ -82,7 +82,7 @@ describe('useRecipeCapture', () => {
         input: {
           id: 'capture-1',
           url: 'https://www.example-cooking.com/miso-salmon/',
-          locale: 'en-AU',
+          language: 'en-AU',
         },
       },
     ]);
@@ -113,7 +113,7 @@ describe('useRecipeCapture', () => {
           id: 'capture-1',
           text: 'Miso salmon for two\n2 tbsp white miso',
           sourceUrl: 'https://www.instagram.com/p/post/',
-          locale: 'en-AU',
+          language: 'en-AU',
         },
       },
     ]);

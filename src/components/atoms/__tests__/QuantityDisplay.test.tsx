@@ -40,8 +40,8 @@ describe('QuantityDisplay', () => {
     expect(screen.getByText('1/3')).toBeTruthy();
   });
 
-  it('keeps decimals for a unit whose displayAsFraction is false', () => {
-    render(<QuantityDisplay quantity={0.5} displayAsFraction={false} />);
+  it('keeps decimals for a unit whose isDisplayedAsFraction is false', () => {
+    render(<QuantityDisplay quantity={0.5} isDisplayedAsFraction={false} />);
     expect(screen.getByText('0.5')).toBeTruthy();
   });
 
@@ -74,7 +74,7 @@ describe('QuantityDisplay', () => {
   });
 
   it('renders a cooking fraction for a unit that shows one', () => {
-    render(<QuantityDisplay quantity={0.25} displayAsFraction={true} />);
+    render(<QuantityDisplay quantity={0.25} isDisplayedAsFraction={true} />);
     expect(screen.getByText('1/4')).toBeTruthy();
   });
 

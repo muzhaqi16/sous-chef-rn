@@ -1,6 +1,3 @@
-/** The app's colour theme; SYSTEM follows the device's appearance. */
-export type AppTheme = 'DARK' | 'LIGHT' | 'SYSTEM';
-
 /** How a person reads weights and volumes; SYSTEM follows the device's region. */
 export type UnitSystem = 'IMPERIAL' | 'METRIC' | 'SYSTEM';
 
@@ -25,30 +22,47 @@ export interface AccountProfile {
   readonly avatar: string | null;
   readonly phone: string | null;
   /** A calendar date, `YYYY-MM-DD`. */
-  readonly dateOfBirth: string | null;
+  readonly bornOn: string | null;
   readonly gender: string | null;
   readonly profileVisibility: ProfileVisibility;
 }
 
-/** What an edit changes on the profile: a field left out is left as it is. */
-export type ProfileChanges = Partial<AccountProfile>;
+/**
+ * What an edit changes on the profile: a field left out is left as it is. The
+ * avatar is set by confirming its upload, never by an edit.
+ */
+export type ProfileChanges = Partial<Omit<AccountProfile, 'avatar'>>;
 
-/** How the app looks and reads for the person, on every device they use. */
+/** What the person's pantries sort their items by, under the API's names. */
+export type PantryItemOrderField =
+  | 'ADDED_AT'
+  | 'CREATED_AT'
+  | 'CURRENT_QUANTITY'
+  | 'EXPIRES_ON'
+  | 'ITEM_NAME';
+
+/** How the person's pantries list their items, on every device they use. */
+export interface PantryItemOrder {
+  readonly field: PantryItemOrderField;
+  readonly direction: 'ASC' | 'DESC';
+}
+
+/** How the app reads for the person, on every device they use. */
 export interface AccountSettings {
   readonly id: string;
-  readonly theme: AppTheme;
-  readonly compactMode: boolean;
-  readonly showTutorials: boolean;
+  readonly isTutorialsEnabled: boolean;
   readonly preferredUnitSystem: UnitSystem;
   /** The system the device's region reads, which SYSTEM follows. */
   readonly deviceUnitSystem: UnitSystem;
-  readonly storeMode: boolean;
+  readonly isStoreModeEnabled: boolean;
   /** Null until the person answers the price prompt or flips the switch. */
-  readonly budgetAndPrices: boolean | null;
+  readonly isBudgetAndPricesEnabled: boolean | null;
   /** The ISO code money is kept and shown in. */
   readonly preferredCurrency: string;
   /** The IANA zone the account is timed in; "UTC" until a device writes its own. */
   readonly timezone: string;
+  readonly isShoppingListItemImagesEnabled: boolean;
+  readonly pantryItemOrder: PantryItemOrder;
 }
 
 /** What a person eats and plans for: daily goals and cooking limits. */

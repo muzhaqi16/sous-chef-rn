@@ -10,7 +10,7 @@ const PLAN_ID = 'plan-1';
 const DINNER = aPlannedMeal({ id: 'mpi-1' });
 const LUNCH = aPlannedMeal({
   id: 'mpi-2',
-  date: '2026-01-07',
+  plannedOn: '2026-01-07',
   mealType: 'LUNCH',
 });
 

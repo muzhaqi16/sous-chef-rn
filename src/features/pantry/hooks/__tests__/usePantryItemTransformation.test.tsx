@@ -6,6 +6,7 @@ import {
   formatPackageBreakdown,
   formatPackageBreakdownFull,
 } from '../usePantryItemTransformation';
+import { changeLanguage } from '#i18n';
 import { getI18n } from '#i18n/config';
 import {
   StorageState,
@@ -47,7 +48,7 @@ describe('formatPackageBreakdown', () => {
   it('formats breakdown with per-unit weight', () => {
     const result = formatPackageBreakdown(
       {
-        count: 12,
+        contentQuantity: 12,
         contentUnit: { name: 'cans' },
         perUnitNetWeight: 12,
         perUnitNetWeightUnit: { symbol: 'oz' },
@@ -59,7 +60,7 @@ describe('formatPackageBreakdown', () => {
   it('writes a fractional per-unit weight as a decimal', () => {
     const result = formatPackageBreakdown(
       {
-        count: 4,
+        contentQuantity: 4,
         contentUnit: { name: 'cans' },
         perUnitNetWeight: 14.5,
         perUnitNetWeightUnit: { symbol: 'oz' },
@@ -71,7 +72,7 @@ describe('formatPackageBreakdown', () => {
   it('formats breakdown without per-unit weight', () => {
     const result = formatPackageBreakdown(
       {
-        count: 6,
+        contentQuantity: 6,
         contentUnit: { name: 'bottles', symbol: 'btl' },
       },
       t,
@@ -87,7 +88,7 @@ describe('formatPackageBreakdownFull', () => {
   it('appends total when available', () => {
     const result = formatPackageBreakdownFull(
       {
-        count: 12,
+        contentQuantity: 12,
         contentUnit: { name: 'cans' },
         perUnitNetWeight: 12,
         perUnitNetWeightUnit: { symbol: 'oz' },
@@ -104,7 +105,7 @@ describe('formatPackageBreakdownFull', () => {
       value,
       unitId,
       symbol,
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       type: UnitType.Weight,
     });
     const measure = (value: number, metric: number, imperial: number) => ({
@@ -114,7 +115,7 @@ describe('formatPackageBreakdownFull', () => {
       imperial: reading(imperial, 'unit-oz', 'oz'),
     });
     const cans = {
-      count: 12,
+      contentQuantity: 12,
       contentUnit: { name: 'cans' },
       perUnitNetWeight: 340.19,
       perUnitNetWeightUnit: { id: 'unit-g', symbol: 'g' },
@@ -153,8 +154,8 @@ describe('formatAmountLeft', () => {
     value: number,
     symbol: string,
     type: UnitType = UnitType.Count,
-    displayAsFraction = false,
-  ) => ({ value, unitId: `u-${symbol}`, symbol, type, displayAsFraction });
+    isDisplayedAsFraction = false,
+  ) => ({ value, unitId: `u-${symbol}`, symbol, type, isDisplayedAsFraction });
   const left = (metric: ReturnType<typeof reading>, imperial = metric) => ({
     amountLeft: { metric, imperial },
   });
@@ -174,7 +175,7 @@ describe('formatAmountLeft', () => {
     ['9 cans', reading(9, 'cans')],
     ['1 lb', reading(1, 'lb', UnitType.Weight)],
     ['1/2 box', reading(0.5, 'box')],
-    ['2 1/4 box', reading(2.25, 'box')],
+    ['2 1/4 boxes', reading(2.25, 'box')],
     ['1 1/4 L', reading(1.25, 'L', UnitType.Volume, true)],
     ['1.25 L', reading(1.25, 'L', UnitType.Volume)],
     ['177.441 L', reading(177.4412, 'L', UnitType.Volume)],
@@ -183,11 +184,14 @@ describe('formatAmountLeft', () => {
   });
 
   // The short form an Italian reader sees is a name, and agrees with the count.
-  it('takes the unit in the app language from the reading', () => {
-    const cans = {
-      ...reading(9, 'can'),
-      localizedSymbol: 'lattine',
-    };
-    expect(formatAmountLeft(left(cans), UnitSystem.Metric)).toBe('9 lattine');
+  it('reads the unit in the app language', async () => {
+    await changeLanguage('it');
+    try {
+      expect(formatAmountLeft(left(reading(9, 'can')), UnitSystem.Metric)).toBe(
+        '9 lattine',
+      );
+    } finally {
+      await changeLanguage('en');
+    }
   });
 });

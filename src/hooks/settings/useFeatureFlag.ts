@@ -54,7 +54,10 @@ export const useFeatureFlag = (flag: FeatureFlag): boolean => {
   if (!me) return false;
   // A flag the schema adds and this build has not mapped fails to compile here.
   const states: readonly { flag: ServerFlagName; enabled: boolean }[] =
-    me.featureFlags;
+    me.featureFlags.map(({ flag: name, isEnabled }) => ({
+      flag: name,
+      enabled: isEnabled,
+    }));
   return serverFlagsOf(states)[flag] ?? false;
 };
 

@@ -147,10 +147,10 @@ const sent = (server: EdgeServer) => [
 ];
 
 /** A correction of the batch's size as the server receives it. */
-const resized = (netWeight: number, netWeightUnitId: string) => ({
+const resized = (value: number, unitId: string) => ({
   input: {
     batchId: 'b-1',
-    correction: { packageSize: { netWeight, netWeightUnitId } },
+    correction: { packageSize: { value, unit: { id: unitId } } },
     reason: 'Label misread',
     version: 1,
   },
@@ -192,7 +192,7 @@ describe('CorrectPackageSizeModal', () => {
         input: expect.objectContaining({
           id: 'pi-1',
           measurementProfile: {
-            portionUnitId: 'unit-can',
+            portionUnit: { id: 'unit-can' },
             portionsPerTrackingUnit: 10,
           },
         }),

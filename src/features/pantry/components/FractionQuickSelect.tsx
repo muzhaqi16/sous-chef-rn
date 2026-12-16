@@ -16,13 +16,13 @@ interface FractionQuickSelectProps {
   /** The unit shown after each fraction, e.g. "cup" */
   unit?: UnitLabelSource;
   /** When true, format labels as fractions (1/4) instead of decimals (0.25) */
-  displayAsFraction?: boolean;
+  isDisplayedAsFraction?: boolean;
 }
 
 const TOLERANCE = 0.001;
 
-function formatLabel(value: number, displayAsFraction?: boolean): string {
-  if (displayAsFraction) {
+function formatLabel(value: number, isDisplayedAsFraction?: boolean): string {
+  if (isDisplayedAsFraction) {
     return formatQuantityAsFraction(value);
   }
   return Number.isInteger(value)
@@ -35,7 +35,7 @@ export const FractionQuickSelect: React.FC<FractionQuickSelectProps> = ({
   onSelect,
   selectedValue,
   unit,
-  displayAsFraction,
+  isDisplayedAsFraction,
 }) => {
   if (fractions.length === 0) return null;
 
@@ -44,10 +44,10 @@ export const FractionQuickSelect: React.FC<FractionQuickSelectProps> = ({
       {fractions.map(value => {
         const isSelected =
           selectedValue != null && Math.abs(selectedValue - value) < TOLERANCE;
-        const label = formatLabel(value, displayAsFraction);
+        const label = formatLabel(value, isDisplayedAsFraction);
         const unitText = unitLabel(unit, {
           quantity: value,
-          notation: displayAsFraction ? 'mixed' : 'decimal',
+          notation: isDisplayedAsFraction ? 'mixed' : 'decimal',
         });
         const chipLabel = unitText ? `${label} ${unitText}` : label;
 

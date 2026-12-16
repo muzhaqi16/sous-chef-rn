@@ -12,7 +12,7 @@ import { useFeatureFlag, useServerFeatureFlagsRead } from '../useFeatureFlag';
 const USER = 'user-1';
 
 const flags = (
-  ...featureFlags: { flag: FeatureFlagName; enabled: boolean }[]
+  ...featureFlags: { flag: FeatureFlagName; isEnabled: boolean }[]
 ): AnswerOf<typeof MyFeatureFlagsDocument> => ({
   me: { id: USER, featureFlags },
 });
@@ -34,7 +34,7 @@ describe('useFeatureFlag', () => {
   it('is on where the server turns it on for this user', async () => {
     const server = new EdgeServer().answers(
       MyFeatureFlagsDocument,
-      flags({ flag: FeatureFlagName.RecipeCaptureUrl, enabled: true }),
+      flags({ flag: FeatureFlagName.RecipeCaptureUrl, isEnabled: true }),
     );
     const { result } = renderSignedIn(
       () => useFeatureFlag('recipeCaptureUrl'),
@@ -48,7 +48,7 @@ describe('useFeatureFlag', () => {
   it('is off where the server turns it off', async () => {
     const server = new EdgeServer().answers(
       MyFeatureFlagsDocument,
-      flags({ flag: FeatureFlagName.RecipeCaptureUrl, enabled: false }),
+      flags({ flag: FeatureFlagName.RecipeCaptureUrl, isEnabled: false }),
     );
     const { result } = renderSignedIn(
       () => useFeatureFlag('recipeCaptureUrl'),
@@ -60,13 +60,13 @@ describe('useFeatureFlag', () => {
   });
 
   // The query selects no `state`: an UPGRADE_REQUIRED feature arrives as
-  // `enabled: false`, so it stays hidden until there is a paywall to offer.
+  // `isEnabled: false`, so it stays hidden until there is a paywall to offer.
   it('hides a feature that needs a plan the user does not hold', async () => {
     const server = new EdgeServer().answers(
       MyFeatureFlagsDocument,
       flags(
-        { flag: FeatureFlagName.RecipeCaptureUrl, enabled: true },
-        { flag: FeatureFlagName.RecipeCapturePhoto, enabled: false },
+        { flag: FeatureFlagName.RecipeCaptureUrl, isEnabled: true },
+        { flag: FeatureFlagName.RecipeCapturePhoto, isEnabled: false },
       ),
     );
     const { result } = renderSignedIn(
@@ -84,7 +84,7 @@ describe('useFeatureFlag', () => {
   it('keeps its last answer through a re-read that fails', async () => {
     const server = new EdgeServer().answers(
       MyFeatureFlagsDocument,
-      flags({ flag: FeatureFlagName.RecipeCaptureUrl, enabled: true }),
+      flags({ flag: FeatureFlagName.RecipeCaptureUrl, isEnabled: true }),
     );
     const { result } = renderSignedIn(
       () => useFeatureFlag('recipeCaptureUrl'),
@@ -118,7 +118,7 @@ describe('useFeatureFlag', () => {
   it('asks nothing while signed out, and offers nothing', () => {
     const server = new EdgeServer().answers(
       MyFeatureFlagsDocument,
-      flags({ flag: FeatureFlagName.IngredientPaste, enabled: true }),
+      flags({ flag: FeatureFlagName.IngredientPaste, isEnabled: true }),
     );
 
     const { result } = renderSignedIn(

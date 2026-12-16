@@ -16,8 +16,8 @@ query MealPlanFeedChanges($input: SyncChangesInput!) {
         version
         name
         description
-        startDate
-        endDate
+        startsOn
+        endsOn
         planType
         planServings: servings
         budgetAmount {
@@ -43,7 +43,7 @@ query MealPlanFeedChanges($input: SyncChangesInput!) {
         id
         version
         mealPlanId
-        date
+        plannedOn
         mealType
         customMealName
         notes
@@ -87,8 +87,8 @@ query MealPlanFeedSnapshot($input: SyncSnapshotsInput!) {
           version
           name
           description
-          startDate
-          endDate
+          startsOn
+          endsOn
           planType
           planServings: servings
           budgetAmount {
@@ -114,7 +114,7 @@ query MealPlanFeedSnapshot($input: SyncSnapshotsInput!) {
           id
           version
           mealPlanId
-          date
+          plannedOn
           mealType
           customMealName
           notes

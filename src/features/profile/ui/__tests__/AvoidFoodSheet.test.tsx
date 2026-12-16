@@ -20,7 +20,7 @@ jest.mock('#components/atoms/Icon', () => ({
 /** A server finding two bacons for any term. */
 const findingBacon = () =>
   new EdgeServer().answers(SearchAvoidableFoodsDocument, {
-    searchItems: {
+    searchItemsConnection: {
       edges: [
         { node: { id: 'bacon', name: 'Bacon' } },
         { node: { id: 'turkey-bacon', name: 'Turkey Bacon' } },
@@ -63,6 +63,13 @@ afterEach(() => {
 });
 
 describe('AvoidFoodSheet', () => {
+  it('names the choice of why the food is avoided', async () => {
+    await renderSheet(true);
+
+    const group = screen.getByLabelText(t('dietaryProfile.avoidSeverityLabel'));
+    expect(group).toHaveProp('accessibilityRole', 'radiogroup');
+  });
+
   it('avoids the picked food by default, then closes', async () => {
     const { onDismiss, onPick } = await renderSheet(true);
 

@@ -21,7 +21,7 @@ export function useHomeMutations({
   // One home create, wherever it is made — the local-first one, which writes
   // the home and the creator's membership before it fires.
   const { createHome: createHomeWrite, creating } = useCreateHome();
-  // `createDefaultPantry` is forced off so no pantry carries a server-minted
+  // `shouldCreateDefaultPantry` is forced off so no pantry carries a server-minted
   // id, which makes minting the home's first pantry this caller's job.
   const { createPantry, creating: creatingPantry } = useCreatePantry();
 
@@ -35,21 +35,23 @@ export function useHomeMutations({
       | string
       | {
           name: string;
-          allowJoinCode?: boolean;
+          isJoinLinkEnabled?: boolean;
         },
   ) => {
     const input =
       typeof nameOrInput === 'string'
-        ? { name: nameOrInput, allowJoinCode: true }
+        ? { name: nameOrInput, isJoinLinkEnabled: true }
         : nameOrInput;
 
     const outcome = await createHomeWrite({
       name: input.name.trim(),
-      // The server refuses `createHome` outright when `allowJoinCode` is true
+      // The server refuses `createHome` outright when `isJoinLinkEnabled` is true
       // and the caller's email is unverified, so asking for one here would fail
       // the whole creation. Create the home without one instead; it can be
       // enabled later through `enableHomeJoinLink` once the address is verified.
-      allowJoinCode: hasUnverifiedEmail ? false : input.allowJoinCode ?? true,
+      isJoinLinkEnabled: hasUnverifiedEmail
+        ? false
+        : input.isJoinLinkEnabled ?? true,
     });
 
     if (outcome.status === 'rejected') {

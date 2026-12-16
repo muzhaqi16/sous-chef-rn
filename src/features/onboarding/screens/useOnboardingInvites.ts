@@ -2,7 +2,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { extractNodes } from '#utils/connectionUtils';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useDataState } from '#hooks/app/useDataState';
 import { useUser } from '#store/useAppStore';
 import type { PendingInvite } from '#features/onboarding/domain/pendingInvite';
@@ -15,7 +15,7 @@ export function useOnboardingInvites() {
     GetMyPendingInvitesDocument,
     userId ? {} : skipToken,
   );
-  const held = usePreservedQueryData(data, undefined, userId ?? '');
+  const held = usePreservedValue(data, undefined, userId ?? '');
   const invites: PendingInvite[] = extractNodes(
     held?.me?.pendingHomeInvitesConnection,
   ).map(invite => ({

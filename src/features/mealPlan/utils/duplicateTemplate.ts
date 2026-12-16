@@ -11,7 +11,12 @@ import type { SourceTemplateMeal } from './planFromTemplate';
 export interface SourceTemplate {
   readonly template: Pick<
     MealTemplate,
-    'description' | 'category' | 'durationDays' | 'servings' | 'tags' | 'homeId'
+    | 'description'
+    | 'templateCategory'
+    | 'durationDays'
+    | 'servings'
+    | 'tags'
+    | 'homeId'
   >;
   readonly meals: readonly SourceTemplateMeal[];
 }
@@ -61,7 +66,7 @@ export function duplicateTemplate(
       id: mint(),
       name: options.newName,
       meals: copies,
-      category: template.category,
+      templateCategory: template.templateCategory,
       durationDays: template.durationDays,
       servings: template.servings,
       tags: template.tags,

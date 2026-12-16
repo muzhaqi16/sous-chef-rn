@@ -13,7 +13,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { SuggestedUnit } from '#domain/items/itemSuggestion';
 import {
-  AutocompleteItemsDocument,
+  ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
 import { useStore } from '#store';
@@ -24,15 +24,11 @@ const LITRE: SuggestedUnit = {
   id: 'unit-l',
   name: 'litre',
   symbol: 'L',
-  localizedSymbol: 'L',
-  localizedSymbolForms: { one: 'L', other: 'L' },
 };
 const PIECE: SuggestedUnit = {
   id: 'unit-pc',
   name: 'piece',
   symbol: 'pc',
-  localizedSymbol: 'pc',
-  localizedSymbolForms: { one: 'pc', other: 'pc' },
 };
 
 const CATALOG = [
@@ -76,13 +72,12 @@ const CHICKEN_BREAST = {
  */
 const api = () =>
   new EdgeServer()
-    .answersFrom(AutocompleteItemsDocument, variables => {
+    .answersFrom(ItemSuggestionsDocument, variables => {
       const { query } = variables.input as { query: string };
-      const suggestions = CATALOG.filter(item =>
-        item.name.toLowerCase().startsWith(query.toLowerCase()),
-      );
       return {
-        autocompleteItems: { totalCount: suggestions.length, suggestions },
+        itemSuggestions: CATALOG.filter(item =>
+          item.name.toLowerCase().startsWith(query.toLowerCase()),
+        ),
       };
     })
     .answersFrom(SearchItemsSemanticDocument, () => ({
@@ -140,8 +135,8 @@ async function search(
   nth = 1,
 ) {
   act(() => picker.result.current.handleSearchTermChange(term));
-  await server.requested(AutocompleteItemsDocument, nth);
-  await server.answered(AutocompleteItemsDocument, nth);
+  await server.requested(ItemSuggestionsDocument, nth);
+  await server.answered(ItemSuggestionsDocument, nth);
 }
 
 afterEach(() => {
@@ -156,8 +151,8 @@ describe('useItemAutocomplete', () => {
 
     await search(picker, server, 'mil');
 
-    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
-      { input: { query: 'mil', limit: 10 } },
+    expect(server.requestsFor(ItemSuggestionsDocument)).toEqual([
+      { input: { query: 'mil', first: 10 } },
     ]);
     expect(picker.result.current.displayItems).toEqual([
       {
@@ -218,8 +213,8 @@ describe('useItemAutocomplete', () => {
       expect(picker.result.current.displayItems).toEqual([
         expect.objectContaining({ id: 'milk', defaultUnit: LITRE }),
       ]);
-      expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
-        { input: { query: 'mi', limit: 10 } },
+      expect(server.requestsFor(ItemSuggestionsDocument)).toEqual([
+        { input: { query: 'mi', first: 10 } },
       ]);
     },
   );
@@ -252,7 +247,7 @@ describe('useItemAutocomplete', () => {
         defaultUnit: expect.objectContaining({ id: 'unit-pc' }),
       }),
     ]);
-    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([]);
+    expect(server.requestsFor(ItemSuggestionsDocument)).toEqual([]);
   });
 
   it('offline, lists an item both held and seen once, in the unit the device holds', async () => {
@@ -276,7 +271,7 @@ describe('useItemAutocomplete', () => {
     const view = renderOnDevice(createElement(ItemPicker, { term: 'mi' }), {
       link: server.link,
     });
-    await server.answered(AutocompleteItemsDocument);
+    await server.answered(ItemSuggestionsDocument);
     expect(screen.getByText('Mince')).toBeOnTheScreen();
 
     view.rerender(createElement(Fragment));

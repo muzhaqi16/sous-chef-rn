@@ -92,12 +92,12 @@ export const PersonalInformationScreen: React.FC = () => {
             void updateProfile({ phone: v });
           },
         };
-      case 'dateOfBirth':
+      case 'bornOn':
         return {
-          value: extractDateString(profile?.dateOfBirth),
+          value: extractDateString(profile?.bornOn),
           // A calendar date, sent as the YYYY-MM-DD the field validates.
           onSave: v => {
-            void updateProfile({ dateOfBirth: v || null });
+            void updateProfile({ bornOn: v || null });
           },
         };
       case 'gender':

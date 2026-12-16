@@ -2,7 +2,7 @@
 fragment useDietarySharing_membership on Membership {
   version
   id
-  sharesDietaryNeeds
+  isSharingDietaryNeeds
 }
 
 mutation UpdateDietarySharing($input: UpdateDietarySharingInput!) {

@@ -58,11 +58,36 @@ const TYPENAME_OF: Record<
   test: 'TestNotificationData',
 };
 
-/** The payload as the server states it. */
-const statedPayload = ({ kind, ...fields }: StatedNotificationData) => ({
-  __typename: TYPENAME_OF[kind],
-  ...fields,
-});
+/**
+ * The payload as the server states it: a low stock's amount in pieces, a
+ * recommended recipe's share under the server's name.
+ */
+const statedPayload = (data: StatedNotificationData) => {
+  if (data.kind === 'lowStock') {
+    const { kind, currentQuantity, ...fields } = data;
+    return {
+      __typename: TYPENAME_OF[kind],
+      ...fields,
+      currentAmount:
+        currentQuantity === undefined
+          ? null
+          : { value: currentQuantity, unitId: 'unit-pc' },
+    };
+  }
+  if (data.kind === 'recipeRecommendations') {
+    const { kind, recipes, ...fields } = data;
+    return {
+      __typename: TYPENAME_OF[kind],
+      ...fields,
+      recipes: recipes.map(({ matchPercentage, ...recipe }) => ({
+        ...recipe,
+        coveragePercent: matchPercentage,
+      })),
+    };
+  }
+  const { kind, ...fields } = data;
+  return { __typename: TYPENAME_OF[kind], ...fields };
+};
 
 export interface NotificationSeed {
   id: string;
@@ -111,7 +136,7 @@ export const aNotification = ({
       __typename: 'Notification',
       id,
       type,
-      category,
+      notificationCategory: category,
       priority,
       data: statedPayload(data),
       sentAt,

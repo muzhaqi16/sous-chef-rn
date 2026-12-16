@@ -39,16 +39,16 @@ export const BASE_DIMENSIONS: readonly BaseDimension[] = [
  */
 export type NetWeightKind = 'PACKAGE' | 'REFERENCE' | 'SERVING';
 
-/** A net-weight row as the form collects it: a picked unit's id, or a typed name. */
+/** A net-weight row as submitted: its unit by id, a typed one resolved first. */
 export interface NetWeightRow {
   value: number;
   unitName: string;
-  unitId?: string;
+  unitId: string;
 }
 
-/** An item-unit row as the form collects it; each unit is an id or a typed name. */
+/** An item-unit row as submitted: each unit by id, typed ones resolved first. */
 export interface ItemUnitRow {
-  unitId?: string;
+  unitId: string;
   unitName?: string;
   isDefault?: boolean;
   packageSize?: number;

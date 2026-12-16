@@ -24,8 +24,11 @@ import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { DEFAULT_CURRENCY } from '#domain/currency';
+import { unitIdOf } from '#/test-utils/builders/reference';
+import { money } from '#/test-utils/fixtures/money';
 import {
   useEditList,
+  useEditListLine,
   usePurchaseListLine,
   useRemoveListLines,
 } from '../listWrites';
@@ -148,6 +151,29 @@ describe('a tick', () => {
   });
 });
 
+describe("a line's quantity changed alone", () => {
+  it('is sent in the unit the line holds: 2 cans made 4 sends 4 cans', async () => {
+    const server = queuing();
+    const { result } = renderHookOnDevice(() => useEditListLine(), {
+      seed: [milk({ quantity: 2, unit: 'can' })],
+      link: server.link,
+    });
+
+    act(() => {
+      void result.current.setQuantity('line-1', '4', null);
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(sent(server)).toEqual([
+      {
+        id: 'line-1',
+        version: 3,
+        quantity: { value: '4', unit: { id: unitIdOf('can') } },
+      },
+    ]);
+  });
+});
+
 describe("store mode's mark", () => {
   it('puts an open line in the cart, naming the product bought', async () => {
     const server = new EdgeServer();
@@ -162,7 +188,7 @@ describe("store mode's mark", () => {
       expect.objectContaining({
         purchaseTracking: {
           isPurchased: true,
-          purchasedItem: { variation: 'var-1' },
+          purchasedItem: { variationId: 'var-1' },
         },
       }),
     ]);
@@ -191,9 +217,13 @@ describe("store mode's mark", () => {
 });
 
 describe('a recorded purchase', () => {
+  // Milk by the gallon: what was bought, and its price, are in the line's unit.
+  const GALLON = { id: unitIdOf('gal') };
+  const byTheGallon = () => [milk({ quantity: 1, unit: 'gal' })];
+
   it("sends the amounts and the product, priced in the list's currency, showing the line bought while it is sent", async () => {
     const server = new EdgeServer();
-    const list = onList(server);
+    const list = onList(server, byTheGallon());
 
     act(() => {
       void list.current.write.recordPurchase(
@@ -210,9 +240,12 @@ describe('a recorded purchase', () => {
         version: 3,
         purchaseTracking: {
           isPurchased: true,
-          purchasedQuantity: 2,
-          purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
-          purchasedItem: { variation: 'var-1' },
+          purchasedQuantity: { value: 2, unit: GALLON },
+          unitPrice: {
+            money: { amount: '4.5', currencyCode: 'EUR' },
+            per: { value: 1, unit: GALLON },
+          },
+          purchasedItem: { variationId: 'var-1' },
         },
       },
     ]);
@@ -230,17 +263,18 @@ describe('a recorded purchase', () => {
           purchaseInfo: {
             isPurchased: true,
             movedToPantryAt: null,
-            purchasedQuantity: 2,
-            purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
+            purchasedQuantity: { value: 2, unitId: GALLON.id },
+            unitPrice: {
+              money: money(4.5, 'EUR'),
+              per: { value: 1, unitId: GALLON.id },
+            },
           },
-          unit: null,
-          unitName: null,
-          amount: null,
+          unitLabel: null,
         },
         shoppingList: { id: 'list-1' },
       },
     });
-    const list = onList(server);
+    const list = onList(server, byTheGallon());
 
     let stands: boolean | undefined;
     await act(async () => {
@@ -259,7 +293,7 @@ describe('a recorded purchase', () => {
 
   it('sends no price when none was paid, and drops a refused record, saying why', async () => {
     const server = refusing();
-    const list = onList(server);
+    const list = onList(server, byTheGallon());
 
     let stands: boolean | undefined;
     await act(async () => {
@@ -272,7 +306,10 @@ describe('a recorded purchase', () => {
     expect(stands).toBe(false);
     expect(sent(server)).toEqual([
       expect.objectContaining({
-        purchaseTracking: { isPurchased: true, purchasedQuantity: 2 },
+        purchaseTracking: {
+          isPurchased: true,
+          purchasedQuantity: { value: 2, unit: GALLON },
+        },
       }),
     ]);
     expect(list.current.toBuy).toEqual(['line-1']);
@@ -378,7 +415,7 @@ const stopTrackingPrices: ListChange = [
 describe("a list's settings", () => {
   it.each<[...ListChange, Record<string, unknown>]>([
     [...rename, { name: 'Weekly Run' }],
-    [...stopTrackingPrices, { settings: { priceTracking: false } }],
+    [...stopTrackingPrices, { settings: { isPriceTrackingEnabled: false } }],
   ])(
     'keep %s queued, sent at the version held, and it stands',
     async (_, change, read, shown, input) => {
@@ -457,7 +494,7 @@ describe("a list's settings", () => {
         id: 'list-1',
         version: 1,
         planning: {
-          budgetAmount: { amount: 75, currencyCode: DEFAULT_CURRENCY },
+          budgetAmount: { amount: '75', currencyCode: DEFAULT_CURRENCY },
         },
       },
     ]);

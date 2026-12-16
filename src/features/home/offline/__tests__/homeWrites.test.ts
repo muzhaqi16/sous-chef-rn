@@ -48,25 +48,6 @@ describe("a home's settings", () => {
     await act(() => sent);
   });
 
-  it('close the join code through the same write', async () => {
-    const server = new EdgeServer().answers(UpdateHomeDocument, {
-      updateHome: { __typename: 'UpdateHomePayload' },
-    });
-    const { result } = renderWrite(server);
-
-    await act(async () => {
-      await result.current.updateHome(
-        'home-1',
-        { allowJoinCode: false },
-        FALLBACK,
-      );
-    });
-
-    expect(server.requestsFor(UpdateHomeDocument)).toEqual([
-      { input: { id: 'home-1', allowJoinCode: false, version: 1 } },
-    ]);
-  });
-
   it('go back when the server refuses them, said once in the app’s words', async () => {
     const server = new EdgeServer().answers(UpdateHomeDocument, {
       updateHome: {

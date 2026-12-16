@@ -2,7 +2,7 @@ import { logger } from '#utils/environment';
 import { useEffect, useState } from 'react';
 import { useLazyQuery } from '@apollo/client/react';
 import {
-  AutocompleteItemsDocument,
+  ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
 import type {
@@ -18,7 +18,6 @@ import {
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { onFailedRead } from '#utils/onFailedRead';
-import { symbolLabels, unitLabel } from '#utils/formatQuantity';
 import {
   type CategoryIndex,
   useCategoryIndex,
@@ -34,31 +33,31 @@ import {
   type ItemAutocomplete_ItemSuggestionFragment,
 } from './useItemAutocomplete.generated';
 
-// The app's fields alone, without what the answer carrying them adds.
-const suggestedUnit = ({
+// The app's fields alone, without what the unit carrying them adds.
+const suggestedUnit = ({ id, name, symbol }: SuggestedUnit): SuggestedUnit => ({
   id,
   name,
   symbol,
-  ...labels
-}: SuggestedUnit): SuggestedUnit => ({
-  id,
-  name,
-  symbol,
-  ...symbolLabels(labels),
 });
 
-const foundItemToSuggestion = (
+function foundItemToSuggestion(
   item: ItemAutocomplete_ItemSuggestionFragment,
-): ItemSuggestion => ({
-  id: item.id,
-  name: item.name,
-  imageUrl: item.imageUrl,
-  defaultUnit: item.defaultUnit ? suggestedUnit(item.defaultUnit) : null,
-  brands: item.brands.map(({ id, name }) => ({ id, name })),
-  category: item.category
-    ? { id: item.category.id, name: item.category.name }
-    : null,
-});
+  units: UnitIndex,
+): ItemSuggestion {
+  const stated = item.defaultUnit;
+  const unit = heldEntry(units, stated);
+  return {
+    id: item.id,
+    name: item.name,
+    imageUrl: item.imageUrl,
+    // The held unit, labelled as the answer reads it to this person.
+    defaultUnit: stated && unit ? suggestedUnit({ ...unit, ...stated }) : null,
+    brands: item.brands.map(({ id, name }) => ({ id, name })),
+    category: item.category
+      ? { id: item.category.id, name: item.category.name }
+      : null,
+  };
+}
 
 function semanticItemToSuggestion(
   node: ItemAutocomplete_ItemFragment,
@@ -74,8 +73,7 @@ function semanticItemToSuggestion(
     id: node.id,
     name: node.name,
     imageUrl: node.imageUrl,
-    // The held unit, labelled as the answer reads it to this person.
-    defaultUnit: unit ? suggestedUnit({ ...unit, ...node.quickAddUnit }) : null,
+    defaultUnit: unit ? suggestedUnit(unit) : null,
     brands: node.brands.map(({ brand }) => ({
       id: brand.id,
       name: brand.name,
@@ -90,9 +88,7 @@ const heldItemToSuggestion = ({
   ...item
 }: HeldItem): ItemSuggestion => ({
   ...item,
-  defaultUnit: unit
-    ? suggestedUnit({ ...unit, localizedSymbol: unitLabel(unit) })
-    : null,
+  defaultUnit: unit ? suggestedUnit(unit) : null,
   brands: brand ? [brand] : [],
 });
 
@@ -113,7 +109,7 @@ const SEMANTIC_QUIET_MS = 600;
 
 export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const [fetchItems, { data, loading, variables }] = useLazyQuery(
-    AutocompleteItemsDocument,
+    ItemSuggestionsDocument,
     { refetchOn: false },
   );
   const [
@@ -132,7 +128,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const search = (term: string) => {
     setActiveTerm(term);
     onFailedRead(
-      fetchItems({ variables: { input: { query: term, limit: 10 } } }),
+      fetchItems({ variables: { input: { query: term, first: 10 } } }),
       error => logger.warn('Item autocomplete failed', error),
     );
   };
@@ -140,7 +136,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   // Semantic search catches typos, OCR noise and natural language the tsvector
   // autocomplete misses; it is auth-gated and embedding-priced, so it fires only
   // once autocomplete has finished empty.
-  const found = data?.autocompleteItems.suggestions;
+  const found = data?.itemSuggestions;
   const hasAutocompleteResults = !!found?.length;
   const autocompleteFoundNothing =
     activeTerm !== '' &&
@@ -194,7 +190,9 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
     fragmentName: 'ItemAutocomplete_item',
     from: semanticFound ?? [],
   });
-  const foundSuggestions = complete(foundRead).map(foundItemToSuggestion);
+  const foundSuggestions = complete(foundRead).map(item =>
+    foundItemToSuggestion(item, units),
+  );
   const semanticSuggestions = complete(semanticRead).map(node =>
     semanticItemToSuggestion(node, units, categories),
   );
@@ -226,8 +224,8 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
       .map(item => ref('Item')(item.id)),
   });
   const held = useHeldItems();
-  const seenSuggestions = complete(seenSuggestionRead).map(
-    foundItemToSuggestion,
+  const seenSuggestions = complete(seenSuggestionRead).map(item =>
+    foundItemToSuggestion(item, units),
   );
   const seenItems = complete(seenItemRead).map(node =>
     semanticItemToSuggestion(node, units, categories),

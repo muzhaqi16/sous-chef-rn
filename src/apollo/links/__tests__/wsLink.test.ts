@@ -85,7 +85,8 @@ import {
   resumeWebSocketAfterOnline,
   onWebSocketReconnected,
   registerTokenRefresh,
-  registerRefreshInFlightCheck,
+  registerRotationGate,
+  type RotationGate,
 } from '../wsLink';
 
 describe('wsLink', () => {
@@ -1043,7 +1044,7 @@ describe('wsLink', () => {
         registerTokenRefresh(() => Promise.resolve(null));
       });
 
-      it('has HTTP rotate the pair, then dials on the new token and presents none', async () => {
+      it('has HTTP rotate the pair, then dials on the new pair', async () => {
         setStoredTokens(EXPIRED, 'refresh-token');
         const refreshOverHttp = jest.fn(() => {
           setStoredTokens('rotated-access', 'rotated-refresh');
@@ -1056,7 +1057,7 @@ describe('wsLink', () => {
 
         expect(refreshOverHttp).toHaveBeenCalledTimes(1);
         expect(params.authorization).toBe('Bearer rotated-access');
-        expect(params.refreshToken).toBeUndefined();
+        expect(params.refreshToken).toBe('rotated-refresh');
       });
 
       it('presents the refresh token when HTTP could not rotate', async () => {
@@ -1080,33 +1081,106 @@ describe('wsLink', () => {
       });
     });
 
-    describe('while the HTTP half is mid-rotation', () => {
+    describe('through the rotation gate', () => {
+      const release = jest.fn();
+      /** A gate an HTTP refresh holds while `httpHolds` is true. */
+      const gate = (httpHolds: boolean): RotationGate => ({
+        settled: () => undefined,
+        holdForHandshake: jest.fn(() => (httpHolds ? null : release)),
+      });
+
       afterEach(() => {
-        registerRefreshInFlightCheck(() => false);
+        onHandlers.closed({ code: 1000, reason: '', wasClean: true });
+        registerRotationGate({
+          settled: () => undefined,
+          holdForHandshake: () => () => undefined,
+        });
       });
 
-      it('withholds the refresh token', () => {
+      it('withholds the refresh token while an HTTP refresh holds it', () => {
         // Rotation is single-use, so two transports presenting the same token
-        // makes one of them a loser — a wasted round trip and a superseded
-        // rotation in the server's log. The next dial re-runs this function.
+        // makes one of them a loser. The next dial re-runs this function.
         setStoredTokens('access-token', 'refresh-token');
-        registerRefreshInFlightCheck(() => true);
+        registerRotationGate(gate(true));
 
-        expect(connectionParams().refreshToken).toBeUndefined();
+        const params = connectionParams();
+
+        expect(params.refreshToken).toBeUndefined();
+        expect(params.authorization).toBe('Bearer access-token');
       });
 
-      it('still authenticates the dial', () => {
+      it('holds it while the handshake presents the refresh token', () => {
         setStoredTokens('access-token', 'refresh-token');
-        registerRefreshInFlightCheck(() => true);
-
-        expect(connectionParams().authorization).toBe('Bearer access-token');
-      });
-
-      it('sends it again once the rotation has settled', () => {
-        setStoredTokens('access-token', 'refresh-token');
-        registerRefreshInFlightCheck(() => false);
+        const free = gate(false);
+        registerRotationGate(free);
 
         expect(connectionParams().refreshToken).toBe('refresh-token');
+        expect(free.holdForHandshake).toHaveBeenCalledWith('refresh-token');
+        expect(release).not.toHaveBeenCalled();
+      });
+
+      it('lets go once the ack has stored the pair it rotated', () => {
+        const { useStore } = require('#store');
+        const setTokens = jest.fn(() => {
+          expect(release).not.toHaveBeenCalled();
+        });
+        useStore.getState.mockReturnValue({
+          accessToken: 'access-token',
+          refreshToken: 'refresh-token',
+          isOnline: true,
+          setTokens,
+        });
+        registerRotationGate(gate(false));
+        connectionParams();
+
+        onHandlers.connected(
+          {},
+          {
+            accessToken: 'rotated-access',
+            refreshToken: 'rotated-refresh',
+            tokenRefreshed: true,
+          },
+        );
+
+        expect(setTokens).toHaveBeenCalled();
+        expect(release).toHaveBeenCalledTimes(1);
+      });
+
+      it('lets go when the socket closes unanswered', () => {
+        setStoredTokens('access-token', 'refresh-token');
+        registerRotationGate(gate(false));
+        connectionParams();
+
+        onHandlers.closed({
+          code: 4504,
+          reason: 'Connection acknowledgement timeout',
+          wasClean: true,
+        });
+
+        expect(release).toHaveBeenCalledTimes(1);
+      });
+
+      it('waits out an HTTP refresh in flight before dialling', async () => {
+        setStoredTokens('access-token', 'refresh-token');
+        let settle = () => {};
+        const settling = new Promise<void>(resolve => {
+          settle = resolve;
+        });
+        registerRotationGate({ ...gate(false), settled: () => settling });
+
+        let dialled = false;
+        const dialling = dialGate().then(() => {
+          dialled = true;
+        });
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(dialled).toBe(false);
+
+        settle();
+        await dialling;
+
+        expect(dialled).toBe(true);
       });
     });
   });

@@ -186,7 +186,7 @@ describe('useAppNavigation', () => {
           iron: 0.1,
           potassium: 107,
           servingSize: 100,
-          servingUnit: 'g',
+          servingUnitText: 'g',
         },
       };
       act(() => result.current.toNutritionScreen(params));

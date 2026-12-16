@@ -1,5 +1,5 @@
 import React from 'react';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { CreateOutcome, ErrorCode } from '#graphql/generated/schemaTypes';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
@@ -66,7 +66,7 @@ describe('ReportItemForm', () => {
     const server = new EdgeServer().answers(CreateItemReportDocument, {
       createItemReport: {
         __typename: 'CreateItemReportPayload',
-        alreadyReported: false,
+        outcome: CreateOutcome.Created,
         item: { id: 'item-1' },
       },
     });

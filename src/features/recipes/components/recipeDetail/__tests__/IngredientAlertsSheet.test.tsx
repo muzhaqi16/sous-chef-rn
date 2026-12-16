@@ -13,8 +13,8 @@ import { IngredientAlertsSheet } from '../IngredientAlertsSheet';
 const MILK_LEMON: SubstituteOption = {
   id: 's-milk-lemon',
   parts: [
-    { key: 'milk', text: '1 cup milk', inPantry: true },
-    { key: 'lemon', text: '1 tbsp lemon juice', inPantry: true },
+    { key: 'milk', text: '1 cup milk', isInPantry: true },
+    { key: 'lemon', text: '1 tbsp lemon juice', isInPantry: true },
   ],
   stock: 'all',
   per: null,
@@ -23,7 +23,7 @@ const MILK_LEMON: SubstituteOption = {
 };
 const YOGURT: SubstituteOption = {
   id: 's-yogurt',
-  parts: [{ key: 'yogurt', text: '¾ cup plain yogurt', inPantry: false }],
+  parts: [{ key: 'yogurt', text: '¾ cup plain yogurt', isInPantry: false }],
   stock: 'none',
   per: '1 cup',
   note: 'Thicker; thin with milk.',

@@ -5,7 +5,7 @@ import { Text } from '#components/atoms/Text';
 import { IconButton } from '#components/atoms/IconButton';
 import type { SwipeRowPress } from '#components/molecules/RowFrame';
 
-import { useStore } from '#store';
+import { useDisplayStore } from '#store/displayStore';
 import { FontScalePreference } from '#store/slices/preferenceTypes';
 import { ListItem } from '../ListItem';
 
@@ -182,11 +182,11 @@ describe('ListItem', () => {
 
   describe('with text enlarged', () => {
     afterEach(() => {
-      useStore.setState({ fontScalePreference: FontScalePreference.MD });
+      useDisplayStore.setState({ fontScalePreference: FontScalePreference.MD });
     });
 
     it('gives its title and subtitle a line more, so they wrap rather than cut', () => {
-      useStore.setState({ fontScalePreference: FontScalePreference.XL });
+      useDisplayStore.setState({ fontScalePreference: FontScalePreference.XL });
       render(
         <ListItem
           title="Nutella Buttercream Cupcakes"

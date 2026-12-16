@@ -12,7 +12,6 @@ import {
   usePantryState,
   useShoppingListState,
   useHomeState,
-  usePreferences,
   useNavigationUtils,
   useNavigationState,
   useSetHomeAndPantry,
@@ -24,8 +23,8 @@ const mockState: Record<string, unknown> = {
   user: {
     id: 'u1',
     email: 'test@example.com',
-    emailVerified: true,
-    onBoarded: true,
+    isEmailVerified: true,
+    isOnboarded: true,
   },
   accessToken: 'access-token-123',
   refreshToken: 'refresh-token-456',
@@ -55,10 +54,6 @@ const mockState: Record<string, unknown> = {
   setSelectedPantryId: jest.fn(),
   setSelectedHomeId: jest.fn(),
   setSelectedShoppingListId: jest.fn(),
-  theme: 'LIGHT',
-  language: 'en',
-  setTheme: jest.fn(),
-  setLanguage: jest.fn(),
   getUserNavigationState: jest.fn(),
   setOnBoardingStep: jest.fn(),
 };
@@ -82,8 +77,8 @@ afterEach(() => {
     user: {
       id: 'u1',
       email: 'test@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: true,
     isHomeSelectionReady: true,
@@ -212,13 +207,6 @@ describe('grouped hooks', () => {
     const { result } = renderHook(() => useHomeState());
     expect(result.current.selectedHomeId).toBe('home-1');
     expect(result.current.setSelectedHomeId).toBe(mockState.setSelectedHomeId);
-  });
-
-  it('usePreferences returns theme and language', () => {
-    const { result } = renderHook(() => usePreferences());
-    expect(result.current.theme).toBe('LIGHT');
-    expect(result.current.language).toBe('en');
-    expect(result.current.setTheme).toBe(mockState.setTheme);
   });
 
   it('useNavigationUtils returns navigation utility functions', () => {

@@ -191,6 +191,21 @@ describe('a category', () => {
   });
 });
 
+describe('a low-stock alert', () => {
+  it('says how much the stack has left', () => {
+    openList([lowStock()]);
+
+    expect(
+      screen.getByText(
+        t('notifications.copy.message.lowStock', {
+          itemName: 'Milk',
+          quantity: '1',
+        }),
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('pressing a notification', () => {
   it('opens its detail at once and marks it read', async () => {
     const server = openList([report()], answeringReads());
@@ -273,7 +288,7 @@ describe('the list actions', () => {
       new EdgeServer().answers(MarkAllNotificationsAsReadDocument, {
         markAllNotificationsAsRead: {
           __typename: 'MarkAllNotificationsAsReadPayload',
-          summary: { __typename: 'BulkSummary', total: 1 },
+          summary: { __typename: 'BulkSummary', totalCount: 1 },
         },
       }),
     );
@@ -292,7 +307,7 @@ describe('the list actions', () => {
       new EdgeServer().answers(BulkDeleteNotificationsDocument, {
         bulkDeleteNotifications: {
           __typename: 'BulkDeleteNotificationsPayload',
-          summary: { __typename: 'BulkSummary', total: 1 },
+          summary: { __typename: 'BulkSummary', totalCount: 1 },
         },
       }),
     );

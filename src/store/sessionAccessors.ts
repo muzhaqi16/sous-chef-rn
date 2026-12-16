@@ -56,11 +56,6 @@ export const startSession = (
   refreshToken: string,
 ): boolean => useStore.getState().setAuth(user, accessToken, refreshToken);
 
-/** Updates the signed-in account the device holds; no write reaches the server. */
-export const updateSignedInUser = (updates: Partial<User>): void => {
-  useStore.getState().updateUser(updates);
-};
-
 /** Drops what a refused sign-in left, without ending a session. */
 export const discardSignIn = (): void => {
   useStore.getState().clearAuth();

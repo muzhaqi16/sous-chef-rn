@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { useCatalogReadOptions } from '#features/recipes/hooks/useCatalogReadOptions';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import type { CatalogRecipe } from '#features/recipes/domain/discovery';
 import { CatalogRecipesForItemDocument } from './useRecipeSuggestionsForItem.generated';
@@ -29,7 +29,9 @@ export function useRecipeSuggestionsForItem(
   // Empty for a name the API would refuse, which leaves nothing to ask about.
   const ingredients = catalogIngredientNames(itemName ? [itemName] : []);
   const asked = ingredients.length > 0;
-  const variables = asked ? { ingredients, first: SUGGESTION_COUNT } : null;
+  const variables = asked
+    ? { ingredientNames: ingredients, first: SUGGESTION_COUNT }
+    : null;
   const readOptions = useCatalogReadOptions(
     CatalogRecipesForItemDocument,
     variables,
@@ -44,7 +46,7 @@ export function useRecipeSuggestionsForItem(
     variables ? { variables, ...readOptions } : skipToken,
   );
   // A skipped query keeps the last item's suggestions; with nothing asked, none.
-  const held = usePreservedQueryData(
+  const held = usePreservedValue(
     asked ? data : undefined,
     undefined,
     ingredients.join('\n'),

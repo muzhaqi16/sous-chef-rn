@@ -15,6 +15,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useExpiryPushAsk } from '../useExpiryPushAsk';
 
 // Registration carries the device's push token, read from the OS.
@@ -35,7 +36,7 @@ const RICE = { id: 'rice', name: 'Rice', expiresOn: null };
 const onboarding: Seed = {
   land() {
     const { user } = useStore.getState();
-    if (user) useStore.setState({ user: { ...user, onBoarded: false } });
+    if (user) useStore.setState({ user: { ...user, isOnboarded: false } });
   },
 };
 
@@ -58,7 +59,7 @@ const press = (text: string) =>
 interface Visit {
   pantry?: Seed;
   /** The account's push choice; off unless said. */
-  pushEnabled?: boolean;
+  isPushEnabled?: boolean;
   /** Whether the device allows notifications; not yet unless said. */
   allowed?: boolean;
   more?: Seed[];
@@ -69,7 +70,7 @@ interface Visit {
 /** The ask on the Pantry tab, once the OS permission has been read. */
 async function openPantry({
   pantry = pantryHolding(MILK),
-  pushEnabled = false,
+  isPushEnabled = false,
   allowed = false,
   more = [],
   nameWanted = false,
@@ -80,7 +81,7 @@ async function openPantry({
     .mockResolvedValue(allowed ? 'granted' : 'denied');
   const notifications: NotificationPreferencesSeed = {
     id: 'prefs-1',
-    pushEnabled,
+    isPushEnabled,
   };
   const view = renderHookOnDevice(
     () =>
@@ -158,20 +159,26 @@ describe('useExpiryPushAsk', () => {
   });
 
   it('turns push and expiry alerts on when the person agrees', async () => {
-    const server = new EdgeServer().answers(
-      UpdateNotificationPreferencesDocument,
-      {
+    // The ask, shown unasked, notes when it showed on the account first, and
+    // the account's writes reach the server in order.
+    const server = new EdgeServer()
+      .answers(UpdateUserPreferencesDocument, {
+        updateSettings: {
+          __typename: 'UpdateSettingsPayload',
+          userSettings: { __typename: 'UserSettings', id: 'settings-1' },
+        },
+      })
+      .answers(UpdateNotificationPreferencesDocument, {
         updateNotificationPreferences: {
           __typename: 'UpdateNotificationPreferencesPayload',
           notificationPreferences: {
             __typename: 'NotificationPreferences',
             id: 'prefs-1',
-            pushEnabled: true,
-            expirationNotifications: true,
+            isPushEnabled: true,
+            isExpirationNotificationsEnabled: true,
           },
         },
-      },
-    );
+      });
     await openPantry({ server });
 
     press(t('notifications.expiryAsk.turnOn'));
@@ -181,8 +188,8 @@ describe('useExpiryPushAsk', () => {
     expect(server.requestsFor(UpdateNotificationPreferencesDocument)).toEqual([
       {
         input: {
-          channels: { pushEnabled: true },
-          expiration: { expirationNotifications: true },
+          channels: { isPushEnabled: true },
+          expiration: { isExpirationNotificationsEnabled: true },
         },
       },
     ]);
@@ -201,8 +208,8 @@ describe('useExpiryPushAsk', () => {
   it.each([
     ['allowed and on: no ask', true, true, 0],
     ['allowed by the device but off in the app: asks', true, false, 1],
-  ])('%s', async (_, allowed, pushEnabled, asks) => {
-    await openPantry({ allowed, pushEnabled });
+  ])('%s', async (_, allowed, isPushEnabled, asks) => {
+    await openPantry({ allowed, isPushEnabled });
 
     expect(asked()).toHaveLength(asks);
   });
@@ -217,7 +224,7 @@ describe('useExpiryPushAsk', () => {
   it('reads the dated food for a caller that wants its name, with push on', async () => {
     const { result } = await openPantry({
       allowed: true,
-      pushEnabled: true,
+      isPushEnabled: true,
       nameWanted: true,
     });
 

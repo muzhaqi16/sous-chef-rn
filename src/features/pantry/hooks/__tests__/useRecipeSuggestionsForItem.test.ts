@@ -15,7 +15,7 @@ const catalogOf = (...names: string[]) =>
   new EdgeServer().answers(CatalogRecipesForItemDocument, {
     catalogRecipesByIngredients: {
       matches: names.map((name, index) => recipe(`${index + 1}`, name)),
-      catalogAvailable: true,
+      isCatalogAvailable: true,
     },
   });
 
@@ -39,7 +39,7 @@ describe('useRecipeSuggestionsForItem', () => {
     ]);
     expect(result.current.loadingRecipes).toBe(false);
     expect(server.requestsFor(CatalogRecipesForItemDocument)).toEqual([
-      { ingredients: ['tomatoes'], first: 5 },
+      { ingredientNames: ['tomatoes'], first: 5 },
     ]);
   });
 
@@ -49,7 +49,7 @@ describe('useRecipeSuggestionsForItem', () => {
     await server.answered(CatalogRecipesForItemDocument);
 
     expect(server.requestsFor(CatalogRecipesForItemDocument)).toEqual([
-      { ingredients: ['beans', 'black'], first: 5 },
+      { ingredientNames: ['beans', 'black'], first: 5 },
     ]);
   });
 

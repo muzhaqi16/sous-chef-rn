@@ -13,14 +13,10 @@ const COPY_NAMES = new Set(COPY_ATTRIBUTES);
 const LEADING_WORD = /^\s*(\p{L}+)/u;
 const TRAILING_WORD = /(\p{L}+)\s*$/u;
 
-// Beside a number these are not nouns: "1 1/4 cup", "250g", "(5s)", "3 Mar", "12 EUR".
-const UNIT_NAME =
-  /^(unit|units|symbol|unitSymbol|abbreviation)$|[a-z0-9](Unit|Symbol|Abbreviation)$/;
-const UNIT_HOLDER = /^unit$|Unit$/;
-const UNIT_CALL = /Unit|Symbol/;
 const DATE_NAME = /date|time|month|weekday/i;
 const CURRENCY_NAME =
   /^(money|formatMoney|formatCurrency|formatPrice)$|currency/i;
+// Literal text beside a number that is a symbol, not a noun: "250g", "(5s)".
 const UNIT_SYMBOLS = new Set([
   'g',
   'kg',
@@ -148,7 +144,7 @@ module.exports = {
     schema: [],
     messages: {
       concatenated:
-        '`{{number}}` is joined to `{{noun}}`, so the plural form, the word order and the number format are fixed in code: at one it reads "1 {{noun}}", and no locale can reorder it. Use one key holding a whole sentence per plural form: `t(\'key\', { count })`.',
+        '`{{number}}` is joined to `{{noun}}`, so the plural form, the word order and the number format are fixed in code: at one it reads "1 {{noun}}", and no locale can reorder it. Use one key holding a whole sentence per plural form: `t(\'key\', { count })`; a quantity and its unit go through `formatQuantityWithUnit`.',
     },
   },
   create(context) {
@@ -222,29 +218,9 @@ module.exports = {
       return !!match?.[1] && !UNIT_SYMBOLS.has(match[1]);
     };
 
-    const isUnitReference = node => {
-      const target = unwrap(node);
-      if (target.type === 'Identifier') return UNIT_NAME.test(target.name);
-      if (target.type === 'CallExpression') {
-        const callee = nameOf(target.callee);
-        return (
-          (!!callee && UNIT_CALL.test(callee)) ||
-          (target.arguments.length > 0 &&
-            target.arguments.every(argument => isUnitReference(argument)))
-        );
-      }
-      if (target.type !== 'MemberExpression') return false;
-      const property = nameOf(target);
-      const holder = nameOf(target.object);
-      return (
-        (!!property && UNIT_NAME.test(property)) ||
-        (!!holder && UNIT_HOLDER.test(holder))
-      );
-    };
-
     /**
      * A string operand that reads as a word at the `edge` touching the number,
-     * not a unit, date, currency or separator.
+     * not a date, money, a separator or a literal unit symbol.
      */
     const isNounString = (node, edge) => {
       const target = unwrap(node);
@@ -287,10 +263,7 @@ module.exports = {
         );
       }
       const name = nameOf(target);
-      return !(
-        isUnitReference(target) ||
-        (name && (DATE_NAME.test(name) || CURRENCY_NAME.test(name)))
-      );
+      return !(name && (DATE_NAME.test(name) || CURRENCY_NAME.test(name)));
     };
 
     const report = (numberNode, noun) =>

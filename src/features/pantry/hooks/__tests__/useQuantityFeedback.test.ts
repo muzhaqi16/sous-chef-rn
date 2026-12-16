@@ -6,7 +6,7 @@ import {
   eggsShared,
   pantryActionShared,
 } from '#/test-utils/pantryActionShared';
-import { ConvertQuantityDocument } from '#operations/item/conversions.generated';
+import { QuantityConversionDocument } from '#operations/item/conversions.generated';
 import { useQuantityFeedback } from '../useQuantityFeedback';
 import type { PantryActionSharedState } from '#features/pantry/types';
 
@@ -32,14 +32,14 @@ const convertedFeedback = async (
   shared: ReturnType<typeof pantryActionShared>,
   converted: number,
 ) => {
-  const server = new EdgeServer().answers(ConvertQuantityDocument, {
-    convertQuantity: { value: converted },
+  const server = new EdgeServer().answers(QuantityConversionDocument, {
+    quantityConversion: { value: converted },
   });
   const { result } = renderHookOnDevice(
     () => useQuantityFeedback(input, shared),
     { link: server.link },
   );
-  await server.answered(ConvertQuantityDocument);
+  await server.answered(QuantityConversionDocument);
   return read(result.current);
 };
 
@@ -105,7 +105,7 @@ describe('useQuantityFeedback', () => {
         leftAfter: drawn => ({
           quantity: Math.round((1 - drawn) * 10 * 1000) / 1000,
           unit: { symbol: 'cans' },
-          displayAsFraction: null,
+          isDisplayedAsFraction: null,
         }),
       });
 
@@ -147,7 +147,7 @@ describe('useQuantityFeedback', () => {
         leftAfter: drawn => ({
           quantity: 40 - drawn * CARTON_FL_OZ,
           unit: { symbol: 'fl oz' },
-          displayAsFraction: null,
+          isDisplayedAsFraction: null,
         }),
         ...overrides,
       });

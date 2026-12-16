@@ -32,7 +32,7 @@ const ADDED_VIA: Record<UsualStoreSource, TranslationKey> = {
 
 /** Pinned; else not compared; else how it came and when it was last used. */
 const statusOf = (row: UsualStoreRow, t: TranslateFn): string => {
-  if (row.pinned) return t('usualStores.pinned');
+  if (row.isPinned) return t('usualStores.pinned');
   if (!row.compared) return t('usualStores.notCompared');
   return [
     t(ADDED_VIA[row.addedVia]),
@@ -116,11 +116,11 @@ const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
         data={stores ?? []}
         renderItem={({ item }) => {
           const pin: SwipeAction = {
-            key: item.pinned ? 'unpin' : 'pin',
-            icon: item.pinned ? 'pin' : 'pin-outline',
-            labelKey: item.pinned ? 'usualStores.unpin' : 'usualStores.pin',
+            key: item.isPinned ? 'unpin' : 'pin',
+            icon: item.isPinned ? 'pin' : 'pin-outline',
+            labelKey: item.isPinned ? 'usualStores.unpin' : 'usualStores.pin',
             onPress: () => {
-              void writes.setPinned(item.choice, !item.pinned);
+              void writes.setPinned(item.choice, !item.isPinned);
             },
           };
           return (
@@ -149,13 +149,13 @@ const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
                 <IconButton
                   name={pin.icon}
                   size="md"
-                  tone={item.pinned ? 'primary' : 'textSecondary'}
+                  tone={item.isPinned ? 'primary' : 'textSecondary'}
                   pulled
                   onPress={pin.onPress}
                   accessibilityLabel={t(pin.labelKey)}
                   accessibilityRole="button"
                   testID={catalogTestIDs.usualStorePin(item.key)}
-                  selected={item.pinned}
+                  selected={item.isPinned}
                 />
               }
             />

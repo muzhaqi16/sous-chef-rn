@@ -66,7 +66,7 @@ export function useListArchiveSection({
     statusDisplay,
     isCompleted,
     isArchived,
-    completedShopDate: shoppingList?.completedShopDate ?? null,
+    completedAt: shoppingList?.completedAt ?? null,
     completing,
     reactivating,
     // Complete / reactivate — the hook owns its own failure alert and

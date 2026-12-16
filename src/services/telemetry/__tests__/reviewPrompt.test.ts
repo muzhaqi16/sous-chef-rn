@@ -31,7 +31,11 @@ describe('askForReviewAfterSuccess', () => {
 
   const onboarded = (value: boolean) =>
     useStore.setState({
-      user: { ...(useStore.getState().user ?? {}), id: 'u1', onBoarded: value },
+      user: {
+        ...(useStore.getState().user ?? {}),
+        id: 'u1',
+        isOnboarded: value,
+      },
     } as Partial<ReturnType<typeof useStore.getState>>);
 
   const after = (ms: number) => {

@@ -6,27 +6,15 @@ import { useUnitIndex, useUnits } from '#entities/unit/unitData';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import { filterByTerm, type Accessor } from '#hooks/search/useLocalSearch';
+import { unitWords } from '#utils/formatQuantity';
 
 /** A unit as a picker lists it, from the device's units or the server's search. */
-export type UnitItem = Pick<
-  Unit,
-  | 'id'
-  | 'name'
-  | 'symbol'
-  | 'localizedSymbolForms'
-  | 'localizedNameForms'
-  | 'type'
->;
+export type UnitItem = Pick<Unit, 'id' | 'name' | 'symbol' | 'type'>;
 
 // The app's language as well as the canonical English, so "tbsp" still finds
 // tablespoon under Italian.
 const UNIT_SEARCH_KEYS: ReadonlyArray<Accessor<UnitItem>> = [
-  'symbol',
-  'name',
-  unit => unit.localizedSymbolForms.one,
-  unit => unit.localizedSymbolForms.other,
-  unit => unit.localizedNameForms.one,
-  unit => unit.localizedNameForms.other,
+  unit => unitWords(unit).join(' '),
 ];
 
 export function useUnitAutocomplete() {
@@ -43,7 +31,7 @@ export function useUnitAutocomplete() {
     SearchUnitsDocument,
     debouncedSearchTerm.length >= 2
       ? {
-          variables: { query: debouncedSearchTerm, limit: 10 },
+          variables: { query: debouncedSearchTerm, first: 10 },
           fetchPolicy: 'cache-first',
           refetchOn: false,
         }

@@ -53,7 +53,7 @@ describe('shopping list data', () => {
     landListSeed({
       __typename: 'ShoppingList',
       id: 'list-1',
-      priceTracking: null,
+      isPriceTrackingEnabled: null,
     });
     const { result } = renderHook(() => useShoppingLists(['list-1']));
     await drainTimers();

@@ -41,6 +41,8 @@ import {
   inputOnSurvivingRow,
   mentionsId,
   queuedSubject,
+  restatedVersions,
+  statedVersions,
   subjectTypeOf,
   withoutSubjects,
 } from './queuedSubject';
@@ -469,9 +471,16 @@ export class QueueManager {
     } catch (error) {
       throw new ReplayNotPreparedError(mutation.operationName, error);
     }
+    // One subject moves from the version it sent, or by one with none; the
+    // rows of a list each from the version their entry states.
     const [entityId, ...otherSubjects] = queuedSubject(mutation).subjectIds;
-    const rebaseKey = otherSubjects.length === 0 ? entityId : undefined;
-    const capturedVersion = versionOf(variables.input);
+    const stated = statedVersions({ mutation: mutation.mutation, variables });
+    const rebases: readonly (readonly [string, number | undefined])[] =
+      otherSubjects.length > 0
+        ? [...stated]
+        : entityId === undefined
+        ? []
+        : [[entityId, stated.get(entityId)]];
 
     logger.info(`🔄 Queue: Replaying ${mutation.operationName}`);
 
@@ -518,7 +527,9 @@ export class QueueManager {
     // SUCCESS and dequeued while its rows still show the change.
     const outcome = classifyReplayResult(payload);
     if (outcome.status !== 'rejected') {
-      this.rebasePending(mutation, rebaseKey, capturedVersion, payload);
+      for (const [rebaseKey, capturedVersion] of rebases) {
+        this.rebasePending(mutation, rebaseKey, capturedVersion, payload);
+      }
     }
     const pendingWriteId = mutation.pendingWrite?.id;
     const pendingWrites = pendingWritesOf(client.cache);
@@ -866,8 +877,10 @@ export class QueueManager {
     this.rewritePending(
       replayed,
       pending => queuedSubject(pending).subjectIds.includes(entityId),
-      input =>
-        input.version === base ? { ...input, version: returned } : input,
+      (input, { mutation }) =>
+        restatedVersions({ mutation, variables: { input } }, (rowId, version) =>
+          rowId === entityId && version === base ? returned : version,
+        ) ?? input,
     );
   }
 
@@ -1033,7 +1046,10 @@ export class QueueManager {
   private rewritePending(
     replayed: WriteAt,
     affects: (pending: QueuedMutation) => boolean,
-    rewrite: (input: Record<string, unknown>) => Record<string, unknown>,
+    rewrite: (
+      input: Record<string, unknown>,
+      pending: QueuedMutation,
+    ) => Record<string, unknown>,
   ): void {
     for (const stored of queueStore.getPendingMutationsForUser(
       replayed.userId,
@@ -1045,7 +1061,7 @@ export class QueueManager {
       const input: unknown = pending.variables.input;
       if (pending.id === replayed.id || !isRecord(input)) continue;
       if (!affects(pending)) continue;
-      const next = rewrite(input);
+      const next = rewrite(input, pending);
       if (next !== input) {
         const variables = { ...pending.variables, input: next };
         queueStore.updateMutation(pending.id, { variables });

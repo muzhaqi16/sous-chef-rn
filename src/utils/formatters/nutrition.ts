@@ -3,16 +3,16 @@ import type {
   NutritionSummaryFacts,
 } from '#domain/nutrition';
 import type { MacroSummary } from '#types/nutrition';
-import { formatQuantityForDisplay } from '#utils/formatQuantity';
+import { formatQuantityWithUnit } from '#utils/formatQuantity';
 
 /** The serving the figures are stated for, or null when the row names none. */
 export function formatServing(
-  facts: Pick<NutritionFactsValues, 'servingSize' | 'servingUnit'>,
+  facts: Pick<NutritionFactsValues, 'servingSize' | 'servingUnitText'>,
 ): string | null {
-  const { servingSize, servingUnit } = facts;
-  const unit = servingUnit?.trim();
+  const { servingSize, servingUnitText } = facts;
+  const unit = servingUnitText?.trim();
   if (servingSize === null || servingSize <= 0 || !unit) return null;
-  return `${formatQuantityForDisplay(servingSize)} ${unit}`;
+  return formatQuantityWithUnit(servingSize, { symbol: unit });
 }
 
 /** Calories, protein, carbs and fat, as the API stores them. */

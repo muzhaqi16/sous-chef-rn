@@ -29,10 +29,6 @@ import { Text } from '#components/atoms/Text';
 import { authoritativeBiometryName } from '#components/organisms/biometric/biometryLabel';
 import { authTestIDs } from '#features/auth/testIDs';
 
-// `onRefusal` hands back the code as the untyped string the server sent.
-const EMAIL_NOT_VERIFIED: string = 'AUTH_EMAIL_NOT_VERIFIED';
-const CREDENTIALS_INVALID: string = 'AUTH_CREDENTIALS_INVALID';
-
 /** Module-level function to load auth info.
  *  Extracted from useEffect to avoid try-catch bailout. */
 async function loadAuthInfoAsync(
@@ -149,22 +145,17 @@ export function LoginScreen(): React.JSX.Element {
 
     // `login` reports its own failures and resolves false; it does not throw.
     const signedIn = await authService.login(input, {
-      onRefusal: code => {
+      onRefusal: refused => {
         // A 403 with valid credentials: the mailbox is unproven and the emailed
         // code clears it, so the screen offers code entry.
-        if (code === EMAIL_NOT_VERIFIED) {
+        if (refused.reason === 'emailNotVerified') {
           setUnverifiedEmail(input.email);
           return false;
         }
-        if (code !== CREDENTIALS_INVALID) return false;
-        const message = errorService.getUserFriendlyMessage(
-          code,
-          t('errors.codes.genericRetry'),
-        );
-        setRefusal({ ...input, message });
+        setRefusal({ ...input, message: refused.message });
         // Android reads the live region as it appears.
         if (Platform.OS === 'ios') {
-          AccessibilityInfo.announceForAccessibility(message);
+          AccessibilityInfo.announceForAccessibility(refused.message);
         }
         return true;
       },

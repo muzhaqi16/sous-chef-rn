@@ -1,7 +1,9 @@
 import chroma from 'chroma-js';
 import { UnistylesRuntime } from 'react-native-unistyles';
 import type { AppearanceSettings } from '#platform/ports';
+import { FontScalePreference } from '#store/slices/preferenceTypes';
 import { applyAppearanceToRuntime } from '../applyAppearance';
+import { MAX_FONT_SCALE } from '../foundations/type';
 import { darkTheme, lightTheme, type ThemeColors } from '../themes';
 
 const runtime = jest.mocked(UnistylesRuntime);
@@ -109,5 +111,44 @@ describe('High Contrast with the default brand', () => {
     });
 
     expect(failing).toEqual([]);
+  });
+});
+
+/** The light theme `applyAppearanceToRuntime` hands Unistyles. */
+function builtLight(settings: Partial<AppearanceSettings>) {
+  runtime.updateTheme.mockClear();
+  applyAppearanceToRuntime({ ...DEFAULTS, ...settings });
+  const [, updater] =
+    runtime.updateTheme.mock.calls.find(([name]) => name === 'light') ?? [];
+  if (!updater) throw new Error('no light theme was applied');
+  return updater(lightTheme);
+}
+
+/**
+ * Body text's drawn size with the phone's text at `phoneScale`: React Native
+ * multiplies by the phone's scale, up to the `Text` atom's
+ * `maxFontSizeMultiplier`.
+ */
+const drawnBody = (theme: ReturnType<typeof builtLight>, phoneScale: number) =>
+  theme.type.body.fontSize * Math.min(phoneScale, theme.maxFontScaleMultiplier);
+
+const BODY = lightTheme.type.body.fontSize;
+
+describe('the text size', () => {
+  it("leaves the phone's text size as it is by default", () => {
+    const theme = builtLight({});
+
+    expect(drawnBody(theme, 1)).toBe(BODY);
+    expect(drawnBody(theme, 1.5)).toBe(BODY * 1.5);
+  });
+
+  it("adjusts the phone's text size, up to the cap", () => {
+    const smaller = builtLight({ fontScalePreference: FontScalePreference.SM });
+    const largest = builtLight({ fontScalePreference: FontScalePreference.XL });
+
+    // The app's size rounds to whole points; the phone's scale applies on top.
+    expect(drawnBody(smaller, 1.5)).toBe(Math.round(BODY * 0.9) * 1.5);
+    expect(drawnBody(largest, 1.2)).toBe(Math.round(BODY * 1.3) * 1.2);
+    expect(drawnBody(largest, 2)).toBeCloseTo(BODY * MAX_FONT_SCALE, 0);
   });
 });

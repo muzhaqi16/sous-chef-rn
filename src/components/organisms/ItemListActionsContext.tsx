@@ -6,8 +6,6 @@ import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 export interface ItemListActions {
   onItemPress: (id: string) => void;
   onSwipeableWillOpen?: (ref: SwipeableRef) => void;
-  /** Runs a row's `removesRow` action, so the list can reflow around it. */
-  onRemoveRow?: (commit: () => void) => void;
 }
 
 const actionsContext = createActionsContext<ItemListActions>(

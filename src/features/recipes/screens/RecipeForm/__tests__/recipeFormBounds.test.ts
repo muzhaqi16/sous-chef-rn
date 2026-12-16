@@ -75,14 +75,14 @@ describe('the recipe form bounds', () => {
     });
   });
 
-  describe('imageUrl', () => {
+  describe('videoUrl', () => {
     it.each([
-      'https://example.com/a.png',
-      'http://example.com/a.png',
-      ' https://example.com/a.png ',
+      'https://example.com/a.mp4',
+      'http://example.com/a.mp4',
+      ' https://example.com/a.mp4 ',
       '',
-    ])('accepts %p', async imageUrl => {
-      expect(await firstError({ ...base(), imageUrl })).toBeNull();
+    ])('accepts %p', async videoUrl => {
+      expect(await firstError({ ...base(), videoUrl })).toBeNull();
     });
 
     // The API's URL scalar refuses these before any resolver runs.
@@ -96,8 +96,8 @@ describe('the recipe form bounds', () => {
       'https://',
       'https://exa mple.com/a.png',
       `https://example.com/${'a'.repeat(2048)}`,
-    ])('refuses %p on the field', async imageUrl => {
-      expect(await firstError({ ...base(), imageUrl })).toContain('http');
+    ])('refuses %p on the field', async videoUrl => {
+      expect(await firstError({ ...base(), videoUrl })).toContain('http');
     });
   });
 

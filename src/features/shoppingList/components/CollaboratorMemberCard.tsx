@@ -123,10 +123,10 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
                 text={t('shoppingListScreens.owner')}
               />
             )}
-            {!!member.invitedAt && (
+            {!!member.sentAt && (
               <Text role="caption" style={styles.invitedText}>
                 {t('shoppingListScreens.invitedOn', {
-                  date: formatShortDate(new Date(member.invitedAt)),
+                  date: formatShortDate(new Date(member.sentAt)),
                 })}
               </Text>
             )}

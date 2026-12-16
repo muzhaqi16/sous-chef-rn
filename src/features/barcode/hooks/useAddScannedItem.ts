@@ -1,16 +1,18 @@
 import type { ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
-import {
-  AcquisitionMethod,
-  type StockAmountInput,
-} from '#graphql/generated/schemaTypes';
+import { PIECE_SYMBOL, pieceUnitIn } from '#features/barcode/domain/pieceUnit';
+import { AcquisitionMethod } from '#graphql/generated/schemaTypes';
+import type { Unit } from '#domain/reference';
+import type { UnitRef } from '#entities/shoppingList/domain/lineAdd';
+import { useUnits } from '#entities/unit/unitData';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import {
   usePantryIntake,
   type AddPantryItemOutcome,
 } from '#features/pantry/hooks/usePantryIntake';
 import { refByIdOrName } from '#utils/refInput';
-import { contentsOf } from '#domain/stockAmount';
+import { contentsOf, type StockAmount } from '#domain/stockAmount';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
 import { useTranslation } from '#i18n';
 
@@ -26,15 +28,30 @@ const scannedPantrySource = (item: ScannedItem) =>
 const scannedListItemRef = (item: ScannedItem) =>
   item.variationId ? { variation: item.variationId } : { itemId: item.id };
 
-/** The unit an add naming none counts in; the default unit on a fresh item. */
-const scannedUnitId = (item: ScannedItem) =>
-  item.trackingUnit?.id ?? item.unitId;
+/**
+ * The unit a scan's list line counts in: the item's preferred unit, else a
+ * piece, as the API counted a line that named none.
+ */
+const scannedListUnitOf = (
+  item: ScannedItem,
+  units: readonly Unit[] | null,
+): { ref: UnitRef; id: string | null; symbol: string } => {
+  const { preferredUnit } = item;
+  if (preferredUnit) {
+    const { id, symbol } = preferredUnit;
+    return { ref: { id }, id, symbol };
+  }
+  const piece = pieceUnitIn(units ?? []);
+  return piece
+    ? { ref: { id: piece.id }, id: piece.id, symbol: piece.symbol }
+    : { ref: PIECE_REF, id: null, symbol: PIECE_SYMBOL };
+};
 
 /**
  * Packages always name their COUNT unit: left to the API, they land in the
  * item's tracking unit, which can be a measure, and a can becomes 3.4 cup.
  */
-const scannedAmountOf = (amount: ScanAmount): StockAmountInput | null =>
+const scannedAmountOf = (amount: ScanAmount): StockAmount | null =>
   resolveIntakeDraft({
     purchased: amount.packaged
       ? {
@@ -76,6 +93,7 @@ export function useAddScannedItem({
   const { addItem } = usePantryIntake(pantryId);
 
   const { addRow } = useAddShoppingRows();
+  const units = useUnits();
 
   // A size goes only when the user gave one: one sent is kept as the user's,
   // not the record's. So does a date: with none, the server estimates one from
@@ -116,18 +134,20 @@ export function useAddScannedItem({
     item: ScannedItem,
   ): Promise<ScannedListOutcome> => {
     if (!shoppingListId) return { outcome: 'reverted', rowId: null };
+    const unit = scannedListUnitOf(item, units);
     const { id, outcome } = await addRow({
       listId: shoppingListId,
       row: {
         itemName: item.name,
         quantity: SCANNED_QUANTITY,
         itemId: item.id,
-        unitId: scannedUnitId(item),
-        unitName: item.trackingUnit?.symbol,
+        unitId: unit.id,
+        unitLabel: unit.symbol,
       },
       line: {
         item: scannedListItemRef(item),
         quantity: SCANNED_QUANTITY,
+        unit: unit.ref,
         // A record brings its own brand; one sent here would replace it.
         brand: item.variationId
           ? undefined

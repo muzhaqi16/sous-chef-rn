@@ -149,7 +149,7 @@ replaced on write. When one document selects part of it, that write strips
 the rest, and a strict reader of the whole value goes incomplete: the pantry
 item detail blanked this way under every list refresh. Each such field is
 selected in one shape everywhere, or its type policy states the merge
-(`purchaseInfo`, `Pantry.stats`). A merge suits fields that stay true
+(`purchaseInfo`, `PackageBreakdown`). A merge suits fields that stay true
 separately. It does not suit fields that describe one thing together: merging
 a new photo's `url` into the old `catalogImageId` would name two photos.
 An entity field selected in two shapes needs a merge: a review rule
@@ -165,7 +165,14 @@ feature's `offline/localWrites.ts`), list it in `registry.data.ts`, then send it
 (`src/apollo/pendingWrites/useLocalWrite.ts`), which owns the mutation, its
 local-first marker, the rows and the settle step; `sending` says a send is on
 its way. A send held behind an earlier step passes `ready`, which hands back the
-write to send or null when there is nothing to send. Code that is not a hook,
+write to send or null when there is nothing to send. A change that must never
+read as saved before the server holds it passes `online: true`: the queue
+refuses it offline and never queues a failed send, so the rows go back and the
+person is told; an answer lost after the server took it goes back too, until
+the feed brings the server's copy. The currency is one (`sendsOnline` in
+`src/domain/serverSettings.ts`), sent alone (`SettingsChange`): queued, the
+money on screen would read in a currency the account does not hold. Code that
+is not a hook,
 or that is handed its caller's mutate, uses its core, `sendLocalWrite`. The
 change shows on the rows over the server's copy until the server answers. The
 answer, sent `no-cache`, lands on the rows and reaches no Apollo cache; a
@@ -246,12 +253,14 @@ table's `records` gives.
 A query on `errorPolicy: 'ignore'` reads `undefined` both while loading and
 after a failure, so a hook that must keep showing the last good value wraps it:
 
-| Hook                                        | Holds                                             |
-| ------------------------------------------- | ------------------------------------------------- |
-| `usePreservedQueryData(data, initial, key)` | Any value                                         |
-| `usePreservedConnection(connection, key)`   | A connection's nodes, `totalCount` and `pageInfo` |
+| Hook                                      | Holds                                             |
+| ----------------------------------------- | ------------------------------------------------- |
+| `usePreservedValue(data, initial, key)`   | Any value                                         |
+| `usePreservedConnection(connection, key)` | A connection's nodes, `totalCount` and `pageInfo` |
 
-Both live in `src/hooks/apollo/`. `key` names the SUBJECT the value was
+`usePreservedValue` is the kit's (`src/hooks/utils/`): a list row sliding out
+after a delete keeps drawing its row with it too. `usePreservedConnection` is
+in `src/hooks/apollo/`. `key` names the SUBJECT the value was
 loaded for (the variables that identify it, or the operation name for a query
 with none): a value is only ever handed back for the key it was loaded under,
 so switching pantry, list or category never re-serves the previous subject's
@@ -277,7 +286,7 @@ const meals = useConnectionData({
 `catalogRecipesByIngredients` and `randomCatalogRecipes` decline resync
 (`refetchOn: false`) and are kept in the cache instead. The field policy in
 `src/features/recipes/cache/typePolicies.ts` keeps a complete page over one the
-API answered with `catalogAvailable: false`, so a refresh during an outage keeps
+API answered with `isCatalogAvailable: false`, so a refresh during an outage keeps
 the list. `createAnswerNotesLink` records when each complete page arrived
 (`noteCatalogAnswer`, `features/recipes/store/catalogFetchTimes.ts`). A link and
 not `merge`, which also runs on an answer served from the device, so a week-old page read offline would count as fresh. A reader takes its
@@ -387,7 +396,7 @@ Evicting the names instead would blank every screen offline, and
 
 **A transient query opts out** with `refetchOn: false`: searches,
 autocompletes, analytics, conversion and join-code previews, barcode lookups,
-`CanDeleteAccount`. The `transientQueryResync` entry of `no-restricted-syntax`
+`AccountDeletionEligibility`. The `transientQueryResync` entry of `no-restricted-syntax`
 reports a Search*, Autocomplete*, \*Analytics or named preview query that lacks
 it. A one-shot `client.query` needs no opt-out; nothing re-runs it.
 
@@ -532,8 +541,9 @@ beside a version key holding `CURRENT_CACHE_VERSION`. That version names the
 SHAPE of the blob, not the app that wrote it: bump it by hand for a `cache.ts`
 change that makes old data unsafe, or a server change that redefines what
 persisted data means. `__tests__/apollo/cacheSchemaVersion.test.ts` pins the
-constant and hashes every type-policy module, so a policy edit cannot land
-without the decision. `load()` clears and returns null on any other version, so
+constant, hashes every type-policy module and pins the API schema package it was
+reviewed against, so neither a policy edit nor a new contract lands without the
+decision. A new contract also decides `QUEUE_FORMAT`. `load()` clears and returns null on any other version, so
 a mismatch costs one cold network paint.
 
 Restore happens once, in `restorePersistedCache()` (`src/apollo/client.ts`),

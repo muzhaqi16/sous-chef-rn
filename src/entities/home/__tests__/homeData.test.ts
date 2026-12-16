@@ -32,7 +32,7 @@ describe('home data', () => {
       userId: 'user-2',
       role: 'ADMIN',
       displayName: 'Sam',
-      sharesDietaryNeeds: true,
+      isSharingDietaryNeeds: true,
       canViewPantry: true,
       canAddItems: true,
       canRemoveItems: true,

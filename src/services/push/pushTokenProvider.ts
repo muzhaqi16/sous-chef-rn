@@ -34,7 +34,7 @@ export function getPushTokenProvider(): PushTokenProvider {
 
 /**
  * Gated on OS permission; null when denied or on the no-op provider. The
- * `pushEnabled` preference is enforced server-side at send time, so a registered
+ * `isPushEnabled` preference is enforced server-side at send time, so a registered
  * token is harmless when push is disabled there.
  */
 export async function acquirePushToken(): Promise<string | null> {

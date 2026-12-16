@@ -9,12 +9,13 @@ import {
 } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import { t } from '#i18n';
 
 import {
   PantrySortDirection,
   PantrySortOption,
-} from '#store/slices/preferenceTypes';
+} from '#features/pantry/domain/pantrySort';
 import { kitTestIDs } from '#components/testIDs';
 import {
   OverlayBackdropProvider,
@@ -60,6 +61,15 @@ function Content({ over, shown, sheetOpen }: ContentProps) {
       <PantryContent {...props({ items, ...over })} />
     </OverlayBackdropProvider>
   );
+}
+
+/** The content with the pantry's own delete, as the screen wires it. */
+function DeletingContent() {
+  const { removeItem } = usePantryItemMutations({ pantryId: 'p1' });
+  const onItemDelete = (id: string) => {
+    removeItem(id).catch(() => undefined);
+  };
+  return <Content over={{ onItemDelete }} sheetOpen={false} />;
 }
 
 function renderContent(
@@ -148,8 +158,8 @@ describe('the order of the rows', () => {
     aPantryItem({ id: 'i3', name: 'Apples' }),
   ];
   const byName = {
-    initialSortOption: PantrySortOption.NAME,
-    initialSortDirection: PantrySortDirection.ASC,
+    sortOption: PantrySortOption.NAME,
+    sortDirection: PantrySortDirection.ASC,
   };
 
   it('sorts the loaded rows itself', () => {
@@ -264,10 +274,25 @@ describe('the chrome', () => {
   });
 });
 
+// A slide still running, as when its cell is recycled or the screen leaves.
+const { withTiming } = jest.requireMock<{
+  withTiming: jest.Mock<unknown, [unknown, unknown, unknown]>;
+}>('react-native-reanimated');
+
 describe('the rows', () => {
-  it('deletes a row once it has slid away', async () => {
-    const deleted = new Promise<string>(resolve => {
-      renderContent({ onItemDelete: resolve }, MILK);
+  const finishes = withTiming.getMockImplementation();
+  afterEach(() => {
+    withTiming.mockImplementation(finishes);
+  });
+
+  it('draws a deleted stack as it was until its row has slid away', () => {
+    const slides: Array<(finished: boolean) => void> = [];
+    withTiming.mockImplementation((toValue, _config, finish) => {
+      if (typeof finish === 'function') slides.push(finish as never);
+      return toValue;
+    });
+    renderOnDevice(<DeletingContent />, {
+      seed: [aPantry({ id: 'p1', items: MILK })],
     });
     let node = screen.getByText('Milk').parent;
     while (node && !node.props.accessibilityActions) node = node.parent;
@@ -277,6 +302,26 @@ describe('the rows', () => {
       nativeEvent: { actionName: 'delete' },
     });
 
-    expect(await deleted).toBe('i1');
+    expect(screen.getByText('Milk')).toBeTruthy();
+    act(() => {
+      for (const finish of slides.splice(0)) finish(true);
+    });
+    expect(screen.queryByText('Milk')).toBeNull();
+  });
+
+  it('deletes a stack at the tap, while its row slides away', () => {
+    withTiming.mockImplementation(toValue => toValue);
+    const onItemDelete = jest.fn();
+    renderContent({ onItemDelete }, MILK);
+    let node = screen.getByText('Milk').parent;
+    while (node && !node.props.accessibilityActions) node = node.parent;
+    if (!node) throw new Error('the row offers no actions');
+
+    fireEvent(node, 'accessibilityAction', {
+      nativeEvent: { actionName: 'delete' },
+    });
+
+    expect(onItemDelete).toHaveBeenCalledWith('i1');
+    expect(screen.getByText('Milk')).toBeTruthy();
   });
 });

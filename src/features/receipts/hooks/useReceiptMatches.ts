@@ -4,12 +4,12 @@ import {
   ReceiptMatchConfidence,
   ReceiptParser,
 } from '#graphql/generated/schemaTypes';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { formatNetWeightDisplay } from '#utils/formatQuantity';
 import {
-  ResolveReceiptLinesDocument,
-  type ResolveReceiptLinesQuery,
+  ReceiptResolutionDocument,
+  type ReceiptResolutionQuery,
 } from './useReceiptMatches.generated';
 import type { PrintedStore } from '../store/receiptDraftStore';
 import type {
@@ -25,7 +25,11 @@ import {
   type ChainIndex,
   useChainIndex,
 } from '#entities/storeChain/storeChainData';
-import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import {
+  type UnitIndex,
+  unitOfAmount,
+  useUnitIndex,
+} from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
 export interface ReceiptMatchLine {
@@ -45,7 +49,7 @@ const SURE = new Set<ReceiptMatchConfidence>([
   ReceiptMatchConfidence.Medium,
 ]);
 
-type Resolved = ResolveReceiptLinesQuery['resolveReceiptLines'];
+type Resolved = ReceiptResolutionQuery['receiptResolution'];
 type ResolvedCandidate = Resolved['lines'][number]['candidates'][number];
 
 const storeOf = (
@@ -70,7 +74,10 @@ const candidateDetail = (
   const [onlyBrand, ...otherBrands] = item.brands;
   if (onlyBrand && otherBrands.length === 0) return onlyBrand.brand.name;
   return item.netWeightKind === NetWeightKind.Package
-    ? formatNetWeightDisplay(item.netWeight, heldEntry(units, item.displayUnit))
+    ? formatNetWeightDisplay(
+        item.netWeight?.value,
+        unitOfAmount(units, item.netWeight),
+      )
     : null;
 };
 
@@ -125,7 +132,7 @@ export function useReceiptMatches(
   const merchant = merchantInputOf(printedStore);
 
   const { data, loading, error, refetch } = useQuery(
-    ResolveReceiptLinesDocument,
+    ReceiptResolutionDocument,
     sent.length > 0 && pantryKnown
       ? {
           variables: {
@@ -142,7 +149,7 @@ export function useReceiptMatches(
                 clientId: String(line.index),
                 text: line.text,
                 ...(line.name ? { name: line.name } : {}),
-                code: line.code,
+                articleCode: line.code,
               })),
             },
           },
@@ -155,15 +162,15 @@ export function useReceiptMatches(
   );
   // A picked store asks again for the same lines: the last answer stands until
   // the new one lands, so the proposals stay on screen.
-  const answer = usePreservedQueryData(data, undefined, JSON.stringify(sent));
-  const resolved = answer?.resolveReceiptLines;
+  const answer = usePreservedValue(data, undefined, JSON.stringify(sent));
+  const resolved = answer?.receiptResolution;
 
   const matches = new Map<number, ReceiptLineMatch>();
   for (const line of resolved?.lines ?? []) {
     const best = line.best
       ? toCandidate(line.best, line.candidates, units)
       : undefined;
-    const sure = SURE.has(line.confidence);
+    const sure = SURE.has(line.matchConfidence);
     matches.set(Number(line.clientId), {
       ...(best && sure ? { preselect: best } : {}),
       ...(best && !sure ? { guess: best } : {}),

@@ -58,10 +58,10 @@ export type ItemPhoto = {
   readonly id: string;
   readonly url: string;
   /** The side of the item it shows (front, label, ingredients). */
-  readonly perspective: string | null;
+  readonly perspective: PhotoPerspective | null;
   readonly isPrimary: boolean;
   readonly status: PhotoStatus;
-  readonly credit: PhotoCreditValue | null;
+  readonly imageCredit: PhotoCreditValue | null;
   readonly variants: readonly (ImageRendition & { readonly id: string })[];
 };
 

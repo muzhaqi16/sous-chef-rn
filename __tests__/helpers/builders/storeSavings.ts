@@ -5,6 +5,7 @@
  * answer. A line it prices is one of the list's, seeded at version 1.
  */
 import type { Money } from '#domain/money';
+import { money } from '../fixtures/money';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import { namedUnit, theReference, unitIdOf } from './reference';
@@ -21,10 +22,10 @@ const SEEN_TODAY = '2026-10-29T09:00:00.000Z';
 
 const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
-const moneyRow = (money: Money): NonNullable<Candidate['total']> => ({
-  __typename: 'CurrencyAmount',
-  ...money,
-});
+const moneyRow = ({
+  amount,
+  currencyCode,
+}: Money): NonNullable<Candidate['total']> => money(amount, currencyCode);
 
 /** A store a comparison names. */
 export interface ComparedStore {
@@ -71,7 +72,7 @@ export interface ComparedStoreSeed {
   /** $60 unless stated; null where too few lines are priced. */
   total?: Money | null;
   /** What it saves against the list's $60, over the lines it covers. */
-  saving?: { amount: number; coveredLines: number; aboutTheSame?: boolean };
+  saving?: { amount: number; coveredLines: number; isAboutTheSame?: boolean };
   prices?: readonly StorePriceSeed[];
 }
 
@@ -89,14 +90,19 @@ const cellOf = ({
     id: line.id,
   },
   kind: match,
-  amount: price && moneyRow(price),
+  totalPrice: price && moneyRow(price),
   isCurrent: lastSeen === undefined,
   observedAt: lastSeen ?? SEEN_TODAY,
   product: product
     ? { __typename: 'Item', version: 1, id: product.id, name: product.name }
     : null,
-  packageNetWeight: product?.size?.weight ?? null,
-  packageNetWeightUnit: product?.size ? namedUnit(product.size.unit) : null,
+  packageSize: product?.size
+    ? {
+        __typename: 'Quantity',
+        value: product.size.weight,
+        unit: namedUnit(product.size.unit),
+      }
+    : null,
 });
 
 const candidateOf = ({
@@ -123,10 +129,10 @@ const candidateOf = ({
   savingVsTarget: saving
     ? {
         __typename: 'StoreSaving',
-        amount: moneyRow(usd(saving.amount)),
+        savedAmount: moneyRow(usd(saving.amount)),
         targetAmount: moneyRow(usd(60)),
         coveredLines: saving.coveredLines,
-        aboutTheSame: saving.aboutTheSame ?? false,
+        isAboutTheSame: saving.isAboutTheSame ?? false,
       }
     : null,
   lines: prices.map(cellOf),

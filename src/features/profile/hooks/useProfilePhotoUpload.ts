@@ -1,19 +1,17 @@
+import { useLandConfirmedAvatar } from '#entities/account/accountData';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import type { ImageFile } from '#types/media';
-import { useProfileData } from './useProfileData';
-import { useUpdateProfile } from './useUpdateProfile';
 
-/** Puts a photo on the person's profile as their avatar. */
+/** Puts a photo on the person's profile as their avatar: confirming its upload sets it. */
 export function useProfilePhotoUpload() {
   const { uploadProfileImage } = useImageUpload();
-  // A refused avatar reverts on the account's row and is alerted there.
-  const { updateProfile } = useUpdateProfile(useProfileData().profile);
+  const landConfirmedAvatar = useLandConfirmedAvatar();
 
   /** Resolves whether the photo was uploaded; a failed upload is alerted. */
   const uploadProfilePhoto = async (file: ImageFile): Promise<boolean> => {
-    const imageUrl = await uploadProfileImage(file);
-    if (!imageUrl) return false;
-    await updateProfile({ avatar: imageUrl });
+    const url = await uploadProfileImage(file);
+    if (url === null) return false;
+    landConfirmedAvatar(url);
     return true;
   };
 

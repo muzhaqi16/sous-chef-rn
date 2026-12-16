@@ -27,7 +27,7 @@ describe('judgeDeduction', () => {
     expect(
       validateDeductionQuantity('2', shared(1.25), 'consume', onError),
     ).toBeNull();
-    expect(onError).toHaveBeenCalledWith(expect.stringContaining('1 1/4 cup'));
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('1 1/4 cups'));
   });
 
   it('names the cap in decimals for a unit not shown as a fraction', () => {
@@ -51,7 +51,7 @@ describe('judgeDeduction', () => {
       validateDeductionQuantity('200', shared(177.4412), 'waste', onError),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot waste more than available quantity (177.441 cup)',
+      'Cannot waste more than available quantity (177.441 cups)',
     );
   });
 
@@ -93,7 +93,7 @@ describe('judgeDeduction', () => {
       validateDeductionQuantity('2.46', shared(2.456), 'waste', onError),
     ).toBeNull();
     expect(onError).toHaveBeenCalledWith(
-      'Cannot waste more than available quantity (2.456 cup)',
+      'Cannot waste more than available quantity (2.456 cups)',
     );
   });
 

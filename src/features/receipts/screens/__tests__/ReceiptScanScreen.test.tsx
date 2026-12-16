@@ -37,7 +37,9 @@ const readingServer = () =>
     .answers(MyFeatureFlagsDocument, {
       me: {
         id: ME,
-        featureFlags: [{ flag: FeatureFlagName.ReceiptParsing, enabled: true }],
+        featureFlags: [
+          { flag: FeatureFlagName.ReceiptParsing, isEnabled: true },
+        ],
       },
     })
     .answersFrom(CreateReceiptParseDocument, variables => ({
@@ -106,7 +108,7 @@ const SAVED: [string, Partial<ReceiptDraft>, boolean, string, string[]][] = [
   ],
   [
     'says a masked photo went with the personal details covered',
-    { photoKeys: ['k1'], photosMasked: true },
+    { photoKeys: ['k1'], hasMaskedPhotos: true },
     true,
     "Your phone couldn't read this receipt on its own, so its photo was sent to be read, with card numbers, member numbers and names covered. The photo is deleted once read.",
     [],

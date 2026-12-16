@@ -1,7 +1,7 @@
 /**
  * Runs a corpus `build.mjs` wrote through the server half of the app's
  * pipeline, as the app calls it: `createReceiptParse` + polled `receiptParse`,
- * then `resolveReceiptLines` on the review's lines. Writes one result per
+ * then `receiptResolution` on the review's lines. Writes one result per
  * receipt to `<corpus>/pipeline/` for the D8 metrics (design.md § D8 of the
  * `receipt-scanning` change); `pipeline-report.mjs` summarises them.
  *
@@ -126,25 +126,34 @@ const CREATE = `mutation CreateReceiptParse($input: CreateReceiptParseInput!) {
   }
 }`;
 
+// What `fromServerReceipt` reads: the app's own `ReceiptParse` selection.
 const PARSE = `query ReceiptParse($id: ID!) {
   receiptParse(id: $id) {
     id
     status
     warnings { code counted printed }
     receipt {
-      merchant { name }
+      merchant { name address storeNumber }
       purchasedOn
-      lines { text kind product code quantity unit unitPrice amount appliesTo }
+      purchaseTimeOfDay
+      lines {
+        text kind productName name articleCode
+        quantity { value unitText unit { id } }
+        unitPrice { amount currencyCode }
+        totalPrice { amount currencyCode }
+        appliesTo
+        packages { count size { value unitText unit { id } } }
+      }
     }
   }
 }`;
 
-const RESOLVE = `query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
-  resolveReceiptLines(input: $input) {
+const RESOLVE = `query ReceiptResolution($input: ReceiptResolutionInput!) {
+  receiptResolution(input: $input) {
     store { id }
     lines {
       clientId
-      confidence
+      matchConfidence
       best { method item { id name } }
       candidates { method item { id name } }
     }
@@ -197,14 +206,14 @@ const headerOf = receipt =>
 
 const resolveLines = async (token, receipt, review, parsedBy) => {
   const started = Date.now();
-  const { resolveReceiptLines: resolved } = await graphql(token, RESOLVE, {
+  const { receiptResolution: resolved } = await graphql(token, RESOLVE, {
     input: {
       merchantHeader: headerOf(receipt) || undefined,
       parsedBy,
       lines: review.map(line => ({
         clientId: String(line.index),
         text: line.printed,
-        ...(line.code ? { code: line.code } : {}),
+        ...(line.code ? { articleCode: line.code } : {}),
       })),
     },
   });
@@ -218,7 +227,7 @@ const resolveLines = async (token, receipt, review, parsedBy) => {
         printed: line.printed,
         ...(line.code ? { code: line.code } : {}),
         price: line.price ?? null,
-        confidence: match?.confidence ?? 'NONE',
+        confidence: match?.matchConfidence ?? 'NONE',
         best: match?.best
           ? { name: match.best.item.name, method: match.best.method }
           : null,

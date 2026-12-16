@@ -18,7 +18,7 @@ const sent = () =>
   new EdgeServer().answers(AddCollaboratorDocument, {
     inviteToShoppingList: {
       __typename: 'InviteToShoppingListPayload',
-      collaborator: { id: 'c-1' },
+      shoppingListCollaborator: { id: 'c-1' },
     },
   });
 

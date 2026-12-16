@@ -11,10 +11,7 @@ import type { DerivedTemplate } from './duplicateTemplate';
 
 /** The plan a template is cut from, with every meal of it. */
 export interface PlanToTemplate {
-  readonly plan: Pick<
-    MealPlan,
-    'servings' | 'homeId' | 'startDate' | 'endDate'
-  >;
+  readonly plan: Pick<MealPlan, 'servings' | 'homeId' | 'startsOn' | 'endsOn'>;
   readonly meals: readonly SourceMeal[];
 }
 
@@ -46,7 +43,7 @@ export function templateFromPlan(
     }
     cut.push({
       id: mint(),
-      dayOffset: daysBetweenKeys(plan.startDate, meal.date),
+      dayOffset: daysBetweenKeys(plan.startsOn, meal.plannedOn),
       mealType: meal.mealType,
       meal: reference,
       ...(meal.servings != null && { servings: meal.servings }),
@@ -56,7 +53,7 @@ export function templateFromPlan(
 
   // The span the plan actually covers, counted inclusively: a Monday-to-Sunday
   // plan is seven days, not the six its endpoints differ by.
-  const durationDays = daysBetweenKeys(plan.startDate, plan.endDate) + 1;
+  const durationDays = daysBetweenKeys(plan.startsOn, plan.endsOn) + 1;
 
   return {
     template: {
@@ -66,7 +63,7 @@ export function templateFromPlan(
       meals: cut,
       servings: plan.servings,
       ...(options.description != null && { description: options.description }),
-      ...(options.category != null && { category: options.category }),
+      ...(options.category != null && { templateCategory: options.category }),
       ...(options.tags != null && { tags: options.tags }),
       ...(plan.homeId != null && { homeId: plan.homeId }),
     },

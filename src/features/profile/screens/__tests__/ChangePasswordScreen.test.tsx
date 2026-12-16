@@ -39,8 +39,10 @@ jest.mock('#utils/validation/auth', () => ({
   },
 }));
 
+// Accepts the form as filled, so the change sends what was typed.
 jest.mock('@hookform/resolvers/yup', () => ({
-  yupResolver: () => jest.fn().mockResolvedValue({ values: {}, errors: {} }),
+  yupResolver: () => (values: unknown) =>
+    Promise.resolve({ values, errors: {} }),
 }));
 
 jest.mock('#components/atoms/Icon', () => ({
@@ -90,8 +92,8 @@ const signedIn = {
   user: {
     id: 'user-1',
     email: 'test@example.com',
-    emailVerified: true,
-    onBoarded: true,
+    isEmailVerified: true,
+    isOnboarded: true,
   },
   accessToken: 'old-access',
   refreshToken: 'old-refresh',

@@ -33,7 +33,7 @@ const BOUGHT: SheetLine = {
   id: 'line-1',
   itemName: 'Milk',
   quantity: 1,
-  unitName: null,
+  unitLabel: null,
   unit: null,
   item: null,
 };
@@ -41,7 +41,8 @@ const BOUGHT: SheetLine = {
 const MOVE: MoveToPantryInput = {
   pantryId: 'pantry-1',
   amount: { measured: { quantity: 2 } },
-  removeFromList: true,
+  landsIn: { id: 'unit-L' },
+  shouldRemoveFromList: true,
 };
 
 /** list-1 holding Milk, bought unless stated, and the pantry it goes to. */
@@ -158,8 +159,9 @@ describe('moving a line to the pantry', () => {
         id: 'line-1',
         pantryId: 'pantry-1',
         pantryItemId: expect.any(String),
-        amount: { measured: { quantity: 2 } },
-        removeFromList: true,
+        // An amount naming no unit lands in the one the move names.
+        stockAmount: { measured: { value: 2, unit: { id: 'unit-L' } } },
+        shouldRemoveFromList: true,
         // Kept by a queued replay, so an expiry counts from the day of the move.
         today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
@@ -171,22 +173,31 @@ describe('moving a line to the pantry', () => {
     await moveLine(server, {
       input: {
         amount: { packages: { count: 2 } },
-        measurementProfile: { portionsPerTrackingUnit: 10 },
+        measurementProfile: {
+          portionUnitId: 'unit-can',
+          portionsPerTrackingUnit: 10,
+          isWholePortionsOnly: true,
+        },
         storageState: StorageState.Frozen,
         expiresOn: '2024-12-31',
-        removeFromList: false,
+        shouldRemoveFromList: false,
         totalCost: 5.99,
         notes: 'Keep frozen',
       },
     });
 
     expect(sentInput(server)).toMatchObject({
-      amount: { packages: { count: 2 } },
-      measurementProfile: { portionsPerTrackingUnit: 10 },
+      stockAmount: { packages: { count: 2 } },
+      // Under the API's names: the app's would be refused as unknown fields.
+      measurementProfile: {
+        portionUnit: { id: 'unit-can' },
+        portionsPerTrackingUnit: 10,
+        isWholePortionsOnly: true,
+      },
       storageState: StorageState.Frozen,
       expiresOn: '2024-12-31',
-      removeFromList: false,
-      totalCost: { amount: 5.99, currencyCode: 'USD' },
+      shouldRemoveFromList: false,
+      totalPrice: { amount: '5.99', currencyCode: 'USD' },
       notes: 'Keep frozen',
     });
   });
@@ -305,7 +316,6 @@ describe('the pantry, as the move shows it', () => {
             id: 'unit-line',
             name: 'line unit',
             symbol: 'lu',
-            localizedSymbolForms: { one: 'lu', other: 'lu' },
             type,
           },
         },
@@ -350,7 +360,7 @@ describe('the pantry, as the move shows it', () => {
   it("shows the server's default expiry once the answer lands", async () => {
     const server = echoes(new EdgeServer(), { expiresOn: '2026-10-12' });
     const { result, openMinted } = await moveLine(server, {
-      input: { removeFromList: false },
+      input: { shouldRemoveFromList: false },
     });
     openMinted();
 
@@ -410,7 +420,7 @@ describe('the list, as the move shows it', () => {
 
       const { result } = await moveLine(answer(new EdgeServer()), {
         seed: held(bought),
-        input: { removeFromList: false },
+        input: { shouldRemoveFromList: false },
       });
 
       const { lines } = result.current;

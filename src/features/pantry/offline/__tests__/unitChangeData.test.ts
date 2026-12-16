@@ -16,7 +16,7 @@ import type {
 } from '#features/pantry/domain/unitChange';
 import {
   ChangePantryItemUnitDocument,
-  PreviewPantryItemUnitChangeDocument,
+  PantryItemUnitChangePreviewDocument,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { t } from '#i18n';
 import { useStore } from '#store';
@@ -62,8 +62,8 @@ async function changeOn(
   id = 'pi-1',
 ): Promise<ChangeOutcome | undefined> {
   const { result } = renderHookOnDevice(() => usePantryUnitChange(), {
-    link: server.answers(PreviewPantryItemUnitChangeDocument, {
-      previewPantryItemUnitChange: { version: 3, ...OZ_TO_LB },
+    link: server.answers(PantryItemUnitChangePreviewDocument, {
+      pantryItemUnitChangePreview: { version: 3, ...OZ_TO_LB },
     }).link,
     seed: [OUNCES_AND_POUNDS],
   });
@@ -96,16 +96,16 @@ describe('a preview', () => {
 
   it("returns the server's before and after, in the app's terms", async () => {
     const server = new EdgeServer().answers(
-      PreviewPantryItemUnitChangeDocument,
+      PantryItemUnitChangePreviewDocument,
       {
-        previewPantryItemUnitChange: {
+        pantryItemUnitChangePreview: {
           version: 3,
           ...OZ_TO_LB,
-          quantityBefore: 2,
-          quantityAfter: 1.1,
+          quantityBefore: { value: 2, unitId: 'unit-oz' },
+          quantityAfter: { value: 1.1, unitId: 'unit-lb' },
           refusal: {
             code: 'UNIT_CHANGE_NEEDS_RESOLUTION',
-            field: 'resolution',
+            fieldName: 'resolution',
           },
         },
       },
@@ -113,8 +113,8 @@ describe('a preview', () => {
 
     const outcome = await previewOn(server);
 
-    expect(server.requestsFor(PreviewPantryItemUnitChangeDocument)).toEqual([
-      { input: { id: 'pi-1', unitId: 'u-lb' } },
+    expect(server.requestsFor(PantryItemUnitChangePreviewDocument)).toEqual([
+      { input: { id: 'pi-1', trackingUnit: { id: 'u-lb' } } },
     ]);
     const preview = outcome?.status === 'ready' ? outcome.preview : null;
     expect(preview).toMatchObject({
@@ -129,6 +129,38 @@ describe('a preview', () => {
     // The lock its change goes with stays with the data layer.
     expect(preview).not.toHaveProperty('version');
   });
+
+  it('states each amount in its unit: a recount in the new one, a size in its own', async () => {
+    const server = new EdgeServer().answers(
+      PantryItemUnitChangePreviewDocument,
+      { pantryItemUnitChangePreview: { version: 3, ...OZ_TO_LB } },
+    );
+    const { result } = renderHookOnDevice(() => usePantryUnitChange(), {
+      link: server.link,
+      seed: [OUNCES_AND_POUNDS],
+    });
+
+    await act(async () => {
+      await result.current.preview('pi-1', {
+        unitId: 'u-lb',
+        resolution: 'RECOUNT',
+        quantity: 3,
+        packageSize: { netWeight: 16, netWeightUnitId: 'u-oz' },
+      });
+    });
+
+    expect(server.requestsFor(PantryItemUnitChangePreviewDocument)).toEqual([
+      {
+        input: {
+          id: 'pi-1',
+          trackingUnit: { id: 'u-lb' },
+          resolution: 'RECOUNT',
+          quantity: { value: 3, unit: { id: 'u-lb' } },
+          packageSize: { value: 16, unit: { id: 'u-oz' } },
+        },
+      },
+    ]);
+  });
 });
 
 describe('a change', () => {
@@ -142,7 +174,7 @@ describe('a change', () => {
       {
         input: {
           id: 'pi-1',
-          unitId: 'u-lb',
+          trackingUnit: { id: 'u-lb' },
           version: 3,
         },
         batchesFirst: 100,
@@ -152,13 +184,13 @@ describe('a change', () => {
 
   it('shows at once in the confirmed figures when the connection drops, and is sent once back', async () => {
     const server = new EdgeServer()
-      .answers(PreviewPantryItemUnitChangeDocument, {
-        previewPantryItemUnitChange: {
+      .answers(PantryItemUnitChangePreviewDocument, {
+        pantryItemUnitChangePreview: {
           version: 1,
           fromUnit: { id: 'unit-oz' },
           toUnit: { id: 'unit-lb' },
-          quantityAfter: 2.5,
-          heldQuantityAfter: 2.5,
+          quantityAfter: { value: 2.5, unitId: 'unit-lb' },
+          heldQuantityAfter: { value: 2.5, unitId: 'unit-lb' },
           batches: [],
           refusal: null,
           conflictingPantryItemId: null,
@@ -224,7 +256,7 @@ describe('a change', () => {
       {
         input: {
           id: 'pi-1',
-          unitId: 'unit-lb',
+          trackingUnit: { id: 'unit-lb' },
           version: 1,
         },
         batchesFirst: 100,
@@ -238,17 +270,17 @@ describe('a change', () => {
    * the stack as `held` now.
    */
   async function replayedStale(held: {
-    quantity: number;
-    unit: { id: string };
+    quantity: { value: number };
+    trackingUnit: { id: string };
   }) {
     const server = new EdgeServer()
-      .answers(PreviewPantryItemUnitChangeDocument, {
-        previewPantryItemUnitChange: {
+      .answers(PantryItemUnitChangePreviewDocument, {
+        pantryItemUnitChangePreview: {
           version: 1,
           fromUnit: { id: 'unit-oz' },
           toUnit: { id: 'unit-lb' },
-          quantityAfter: 2.5,
-          heldQuantityAfter: 2.5,
+          quantityAfter: { value: 2.5, unitId: 'unit-lb' },
+          heldQuantityAfter: { value: 2.5, unitId: 'unit-lb' },
           batches: [],
           refusal: null,
           conflictingPantryItemId: null,
@@ -313,13 +345,19 @@ describe('a change', () => {
   it('is kept as not saved where the stack moved on before it was sent', async () => {
     // Someone used some meanwhile: still ounces, and fewer of them.
     await expect(
-      replayedStale({ quantity: 30, unit: { id: 'unit-oz' } }),
+      replayedStale({
+        quantity: { value: 30 },
+        trackingUnit: { id: 'unit-oz' },
+      }),
     ).resolves.toEqual([expect.objectContaining({ reason: 'conflict' })]);
   });
 
   it('settles where the server already holds the change', async () => {
     await expect(
-      replayedStale({ quantity: 2.5, unit: { id: 'unit-lb' } }),
+      replayedStale({
+        quantity: { value: 2.5 },
+        trackingUnit: { id: 'unit-lb' },
+      }),
     ).resolves.toEqual([]);
   });
 

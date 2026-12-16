@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, Dimensions, useWindowDimensions } from 'react-native';
+import { View, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -37,6 +37,11 @@ import { useShoppingListItemPermissions } from '#features/shoppingList/context/S
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { RowReflowContext, useRowReflow } from '#hooks/animations/useRowReflow';
+import {
+  RowPresenceContext,
+  useRowPresence,
+} from '#hooks/animations/useRowPresence';
+import { PresenceRow } from '#components/atoms/PresenceRow';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 
@@ -58,8 +63,15 @@ type RecycledRenderItemInfo = Omit<
 > & { item: ShoppingListEntry | undefined };
 const renderItem = ({ item, ...info }: RecycledRenderItemInfo) => {
   if (!item) return null;
-  if (isAisleHeader(item)) return <AisleHeader aisle={item} />;
-  return <SwipeableListItem {...info} item={item} />;
+  return (
+    <PresenceRow rowKey={item.id}>
+      {isAisleHeader(item) ? (
+        <AisleHeader aisle={item} />
+      ) : (
+        <SwipeableListItem {...info} item={item} />
+      )}
+    </PresenceRow>
+  );
 };
 const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
   items,
@@ -91,6 +103,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
   useCommitTracking(perfName);
   const flashListRef = useRef<FlashListRef<ShoppingListEntry>>(null);
   const reflow = useRowReflow(flashListRef, onScrollBeginDrag);
+  const presence = useRowPresence(items, keyExtractor, reflow);
 
   const perfCallbacks = useFlashListPerformance(flashListRef, {
     componentName: perfName,
@@ -107,10 +120,9 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
     perfCallbacks.onDataReferenceChange,
   );
 
-  // One theme + dimensions subscription for the whole list, shared to rows via
-  // context instead of N per-row subscriptions.
+  // One theme subscription for the whole list, shared to rows via context
+  // instead of N per-row subscriptions.
   const { theme } = useUnistyles();
-  const { width: screenWidth } = useWindowDimensions();
   const themeColors: SortableListThemeColors = {
     primary: theme.colors.primary,
     textPrimary: theme.colors.textPrimary,
@@ -118,7 +130,6 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
     surfaceVariant: theme.colors.surfaceVariant,
     surface: theme.colors.surface,
     border: theme.colors.border,
-    screenWidth,
   };
 
   const insets = useSafeAreaInsets();
@@ -132,16 +143,17 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
 
   const actions: SortableListActions = {
     onItemPress,
-    onRemoveRow: reflow.removeRow,
+    // Each runs at the tap, and the row slides out in its place.
+    onRemoveRow: (id, commit) => {
+      presence.slideOut(id);
+      commit();
+    },
     onTogglePurchase: onTogglePurchase
       ? (id: string, opts?: { withDetails?: boolean }) => {
           // A long-press leaves the row in place; only the plain toggle moves
-          // it to the other tab, so only that reflows the rows below it.
-          if (opts?.withDetails) {
-            onTogglePurchase(id, opts);
-            return;
-          }
-          reflow.removeRow(() => onTogglePurchase(id, opts));
+          // it to the other tab, back the way a tick reads.
+          if (!opts?.withDetails) presence.slideOut(id, -1);
+          onTogglePurchase(id, opts);
         }
       : undefined,
     onMoveToPantry,
@@ -181,50 +193,54 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
           <ItemSwipeActionsProvider value={itemSwipeActions}>
             <View style={styles.container}>
               <RowReflowContext.Provider value={reflow.reflowing}>
-                <FlashList<ShoppingListEntry>
-                  renderScrollComponent={SwipeAwareScrollComponent}
-                  ref={flashListRef}
-                  CellRendererComponent={perfCallbacks.CellRendererComponent}
-                  data={items}
-                  extraData={`${disabled}-${permissions.canRemoveItems}-${permissions.canEditItems}-${permissions.canMarkPurchased}`}
-                  keyExtractor={keyExtractor}
-                  getItemType={getItemType}
-                  renderItem={renderItem}
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={[
-                    styles.listContent,
-                    contentContainerStyle,
-                  ]}
-                  ListHeaderComponent={ListHeaderComponent ?? undefined}
-                  ListFooterComponent={ListFooterComponent ?? undefined}
-                  ListEmptyComponent={ListEmptyComponent ?? undefined}
-                  onEndReached={onEndReached}
-                  onEndReachedThreshold={onEndReachedThreshold}
-                  onLoad={perfCallbacks.onLoad}
-                  onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-                  onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-                  drawDistance={DRAW_DISTANCE}
-                  maxItemsInRecyclePool={
-                    FLASHLIST_DEFAULTS.fullScreen.maxItemsInRecyclePool
-                  }
-                  onScroll={onScroll}
-                  onScrollBeginDrag={reflow.onScrollBeginDrag}
-                  onScrollEndDrag={onScrollEndDrag}
-                  onMomentumScrollEnd={onMomentumScrollEnd}
-                  scrollEventThrottle={scrollEventThrottle}
-                  // An explicit RNGH control: given a bare `onRefresh`, FlashList
-                  // builds RN's RefreshControl, which drops RNGH's `block` gesture
-                  // and leaves the indicator hanging mid-list.
-                  refreshControl={
-                    onRefresh ? (
-                      <ThemedRefreshControl
-                        refreshing={refreshing}
-                        onRefresh={onRefresh}
-                      />
-                    ) : undefined
-                  }
-                  maintainVisibleContentPosition={MVCP_DISABLED}
-                />
+                <RowPresenceContext.Provider value={presence.presence}>
+                  <FlashList<ShoppingListEntry>
+                    renderScrollComponent={SwipeAwareScrollComponent}
+                    ref={flashListRef}
+                    CellRendererComponent={perfCallbacks.CellRendererComponent}
+                    data={presence.rows}
+                    extraData={`${disabled}-${permissions.canRemoveItems}-${permissions.canEditItems}-${permissions.canMarkPurchased}`}
+                    keyExtractor={keyExtractor}
+                    getItemType={getItemType}
+                    renderItem={renderItem}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={[
+                      styles.listContent,
+                      contentContainerStyle,
+                    ]}
+                    ListHeaderComponent={ListHeaderComponent ?? undefined}
+                    ListFooterComponent={ListFooterComponent ?? undefined}
+                    ListEmptyComponent={ListEmptyComponent ?? undefined}
+                    onEndReached={onEndReached}
+                    onEndReachedThreshold={onEndReachedThreshold}
+                    onLoad={perfCallbacks.onLoad}
+                    onViewableItemsChanged={
+                      perfCallbacks.onViewableItemsChanged
+                    }
+                    onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
+                    drawDistance={DRAW_DISTANCE}
+                    maxItemsInRecyclePool={
+                      FLASHLIST_DEFAULTS.fullScreen.maxItemsInRecyclePool
+                    }
+                    onScroll={onScroll}
+                    onScrollBeginDrag={presence.onScrollBeginDrag}
+                    onScrollEndDrag={onScrollEndDrag}
+                    onMomentumScrollEnd={onMomentumScrollEnd}
+                    scrollEventThrottle={scrollEventThrottle}
+                    // An explicit RNGH control: given a bare `onRefresh`, FlashList
+                    // builds RN's RefreshControl, which drops RNGH's `block` gesture
+                    // and leaves the indicator hanging mid-list.
+                    refreshControl={
+                      onRefresh ? (
+                        <ThemedRefreshControl
+                          refreshing={refreshing}
+                          onRefresh={onRefresh}
+                        />
+                      ) : undefined
+                    }
+                    maintainVisibleContentPosition={MVCP_DISABLED}
+                  />
+                </RowPresenceContext.Provider>
               </RowReflowContext.Provider>
             </View>
           </ItemSwipeActionsProvider>

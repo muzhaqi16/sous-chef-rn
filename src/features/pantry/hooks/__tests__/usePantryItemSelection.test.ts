@@ -60,7 +60,14 @@ describe('usePantryItemSelection', () => {
     expect(outcome).toEqual({ status: 'added' });
     expect(catalogIds(result.current)).toEqual(['cat-eggs', 'cat-milk']);
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
-      { input: expect.objectContaining({ ...MILK, pantryId: 'p1' }) },
+      {
+        input: expect.objectContaining({
+          item: { id: 'cat-milk' },
+          // One with no unit named: one package, in the item's own unit.
+          stockAmount: { packages: { count: 1 } },
+          pantryId: 'p1',
+        }),
+      },
     ]);
   });
 

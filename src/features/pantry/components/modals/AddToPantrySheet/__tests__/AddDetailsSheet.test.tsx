@@ -1,6 +1,9 @@
 import React from 'react';
+import { TextInput } from 'react-native';
 
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { withDeadline } from '#/test-utils/cacheWaits';
+import { isRecord } from '#utils/isRecord';
 import { aPantry } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
 import { theReference } from '#/test-utils/builders/reference';
@@ -18,7 +21,10 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { SearchUnitsDocument } from '#operations/item/unit.generated';
+import {
+  GetUnitBySymbolDocument,
+  SearchUnitsDocument,
+} from '#operations/item/unit.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { Sheet } from '#components/templates/Sheet';
@@ -57,7 +63,7 @@ const location = (
   name,
   type: StorageType.Cabinet,
   isDefault: false,
-  temperature,
+  storageState: temperature,
 });
 const LOCATIONS = [
   location('loc-freezer', 'Chest freezer', StorageState.Frozen),
@@ -168,7 +174,61 @@ describe('the sheet', () => {
   });
 });
 
+/**
+ * The input a focus call was made on (the spy's `this`), by what tells the
+ * inputs apart: a failed match prints these, never the whole input.
+ */
+const fieldOf = (input: unknown) => {
+  const props: unknown = isRecord(input) ? input.props : undefined;
+  return isRecord(props)
+    ? { testID: props.testID, placeholder: props.placeholder }
+    : null;
+};
+
+describe('the return key', () => {
+  /** Presses return on `field`, resolved once another input takes focus. */
+  const pressReturn = (field: ReturnType<typeof screen.getByTestId>) => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus');
+    const focused = withDeadline(
+      done => {
+        focus.mockImplementation(() => done());
+        return () => undefined;
+      },
+      () => 'nothing took focus',
+    );
+    fireEvent(field, 'submitEditing');
+    return focused.then(() => fieldOf(focus.mock.contexts.at(-1)));
+  };
+
+  it('moves from Item Name to Brand, then to Category', async () => {
+    renderSheet();
+
+    await expect(
+      pressReturn(screen.getByTestId(pantryTestIDs.addDetailsNameInput)),
+    ).resolves.toMatchObject({
+      placeholder: t('addToPantry.brandPlaceholder'),
+    });
+    await expect(
+      pressReturn(
+        screen.getByPlaceholderText(t('addToPantry.brandPlaceholder')),
+      ),
+    ).resolves.toMatchObject({ placeholder: t('labels.eGDairyProduce') });
+  });
+});
+
 describe('adding', () => {
+  it('focuses Item Name when the add is refused for it', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus');
+    renderSheet();
+
+    await submit();
+
+    expect(focus.mock.contexts.map(fieldOf)).toContainEqual(
+      expect.objectContaining({ testID: pantryTestIDs.addDetailsNameInput }),
+    );
+    focus.mockRestore();
+  });
+
   it('refuses an unnamed item on its field, from any page, and says so aloud', async () => {
     const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
     renderSheet();
@@ -359,7 +419,7 @@ describe('what one package holds', () => {
     await submit();
 
     expect(await sentAdd()).toMatchObject({
-      input: { netWeight: { netWeight: 5, netWeightUnitId: 'oz' } },
+      input: { packageSize: { value: 5, unit: { id: 'oz' } } },
     });
   });
 
@@ -378,7 +438,7 @@ describe('what one package holds', () => {
     expect(await sentAdd()).toMatchObject({
       input: {
         measurementProfile: {
-          portionUnitId: 'can',
+          portionUnit: { id: 'can' },
           portionsPerTrackingUnit: 6,
         },
       },
@@ -415,13 +475,46 @@ describe('units typed, not picked', () => {
 
     expect(await sentAdd()).toMatchObject({
       input: {
-        amount: { measured: { unit: { id: 'pack' } } },
+        stockAmount: { measured: { unit: { id: 'pack' } } },
         measurementProfile: {
-          portionUnitId: 'can',
+          portionUnit: { id: 'can' },
           portionsPerTrackingUnit: 8,
         },
       },
     });
+  });
+
+  // The API refuses a unit by a word no unit has.
+  it('says a unit nobody can name is not one it knows, and sends nothing', async () => {
+    server.answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+    renderSheet({ prefilledItemName: 'Cilantro' });
+    fireEvent.press(tab(t('labels.details')));
+    fireEvent.changeText(
+      screen.getByTestId(pantryTestIDs.addDetailsUnitPicker),
+      'flagon',
+    );
+
+    await submit();
+    // The check runs once the API has been asked for the unit.
+    await server.answered(GetUnitBySymbolDocument);
+
+    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeOnTheScreen();
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+  });
+
+  it('drops that message once the unit is cleared', async () => {
+    server.answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+    renderSheet({ prefilledItemName: 'Cilantro' });
+    fireEvent.press(tab(t('labels.details')));
+    const field = screen.getByTestId(pantryTestIDs.addDetailsUnitPicker);
+    fireEvent.changeText(field, 'flagon');
+    await submit();
+    await server.answered(GetUnitBySymbolDocument);
+    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeOnTheScreen();
+
+    await userEvent.setup().clear(field);
+
+    expect(screen.queryByText(t('moveToPantry.unknownUnit'))).toBeNull();
   });
 });
 
@@ -473,7 +566,7 @@ describe('where it is kept', () => {
     await submit();
 
     expect(await sentAdd()).toMatchObject({
-      input: { storage: { location: { name: 'Attic' } } },
+      input: { storage: { storageLocation: { name: 'Attic' } } },
     });
   });
 
@@ -489,7 +582,7 @@ describe('where it is kept', () => {
     await submit();
 
     expect(await sentAdd()).toMatchObject({
-      input: { storage: { location: { name: 'Attic' } } },
+      input: { storage: { storageLocation: { name: 'Attic' } } },
     });
   });
 });

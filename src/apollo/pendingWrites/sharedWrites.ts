@@ -2,6 +2,8 @@ import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import {
   accountPartMutator,
   accountRowOrder,
+  settingsLeftToSend,
+  settingsMutator,
 } from '#entities/account/accountWrites';
 import {
   CompleteOnboardingDocument,
@@ -18,7 +20,8 @@ export const updateUserPreferencesWrite = defineRowWrite(
   UpdateUserPreferencesDocument,
   {
     ...accountRowOrder,
-    rows: accountPartMutator('settings'),
+    rows: settingsMutator,
+    narrowsEarlier: settingsLeftToSend,
   },
 );
 export const updateNotificationPreferencesWrite = defineRowWrite(

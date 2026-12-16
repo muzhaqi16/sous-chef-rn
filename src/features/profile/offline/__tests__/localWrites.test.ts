@@ -236,7 +236,11 @@ describe('a dietary restriction', () => {
   const add = (row: DietaryRestrictionFields | undefined) =>
     begun(
       AddDietaryRestrictionDocument,
-      { id: 'minted', kind: { diet: Diet.Vegan }, severity: vegan.severity },
+      {
+        id: 'minted',
+        restrictionKind: { diet: Diet.Vegan },
+        severity: vegan.severity,
+      },
       { row },
     );
   const addAnswer = {

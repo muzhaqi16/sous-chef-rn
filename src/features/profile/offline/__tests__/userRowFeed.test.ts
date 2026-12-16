@@ -62,7 +62,7 @@ const brandList = {
   id: 'brand-list-1',
   version: 1,
   name: 'Avoid',
-  enabled: true,
+  isEnabled: true,
 };
 
 const notification = (

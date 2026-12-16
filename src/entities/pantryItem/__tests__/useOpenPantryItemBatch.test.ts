@@ -12,10 +12,15 @@ import { alertService } from '#services/alertService';
 import { useOpenPantryItemBatch, usePantryItemBatch } from '../pantryItemData';
 import { OpenPantryItemBatchDocument } from '../pantryItemWrites.generated';
 
+/** A sealed batch, held at version 1, of a stack held at version 5. */
 const sealed = aPantry({
   id: 'p1',
   items: [
-    aPantryItem({ id: 'stack-1', batches: [aPantryItemBatch({ id: 'b1' })] }),
+    aPantryItem({
+      id: 'stack-1',
+      version: 5,
+      batches: [aPantryItemBatch({ id: 'b1' })],
+    }),
   ],
 });
 
@@ -34,7 +39,7 @@ beforeEach(() => {
 });
 
 describe('useOpenPantryItemBatch', () => {
-  it('shows the batch opened at once and sends its id', async () => {
+  it('shows the batch opened at once and sends it at its own version', async () => {
     const server = new EdgeServer();
     const { result } = openOn(server);
 
@@ -45,8 +50,21 @@ describe('useOpenPantryItemBatch', () => {
 
     expect(result.current.batch?.isOpened).toBe(true);
     expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([
-      { input: expect.objectContaining({ id: 'b1' }) },
+      { input: { batchId: 'b1', today: expect.any(String), version: 1 } },
     ]);
+  });
+
+  it('sends nothing for a batch the device holds no version of', async () => {
+    const server = new EdgeServer();
+    const { result } = openOn(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await result.current.write.openBatch('b-unheld');
+    });
+
+    expect(stands).toBe(false);
+    expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([]);
   });
 
   it('keeps it opened when the write is queued', async () => {
@@ -70,7 +88,7 @@ describe('useOpenPantryItemBatch', () => {
         __typename: 'ValidationError',
         code: 'VALIDATION_FAILED',
         message: 'bad batch',
-        issues: [{ path: 'id' }],
+        issues: [{ path: 'today' }],
       },
     });
     const { result } = openOn(server);

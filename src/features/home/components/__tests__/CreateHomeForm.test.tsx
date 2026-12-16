@@ -78,7 +78,7 @@ describe('CreateHomeForm', () => {
     expect(onSubmit).toHaveBeenCalled();
     expect(onSubmit.mock.calls[0]![0]).toEqual({
       name: 'Shtëpia e Re',
-      allowJoinCode: true,
+      isJoinLinkEnabled: true,
     });
   });
 
@@ -113,7 +113,7 @@ describe('CreateHomeForm', () => {
     expect(onSubmit).toHaveBeenCalled();
     expect(onSubmit.mock.calls[0]![0]).toEqual({
       name: 'Our Flat',
-      allowJoinCode: false,
+      isJoinLinkEnabled: false,
     });
   });
 });

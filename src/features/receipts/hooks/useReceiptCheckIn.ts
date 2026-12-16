@@ -15,7 +15,10 @@ import {
   useReceiptDraftActions,
   type PrintedStore,
 } from '../store/receiptDraftStore';
-import type { CheckInLineToSend } from '../offline/checkInLine';
+import {
+  orderDiscountInput,
+  type CheckInLineToSend,
+} from '../offline/checkInLine';
 import {
   localCheckInLines,
   receiptUseOf,
@@ -117,7 +120,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
     results: readonly CheckInLineResult[],
   ) => {
     const failedIndexes = new Set(
-      results.filter(result => !result.success).map(result => result.index),
+      results.filter(result => !result.didSucceed).map(result => result.index),
     );
     const failed = lines.filter(line => failedIndexes.has(line.index));
     const count = failed.length;
@@ -128,7 +131,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
     const codes = [
       ...new Set(
         results.flatMap(result =>
-          result.success ? [] : result.failure?.code ?? '',
+          result.didSucceed ? [] : result.failure?.code ?? '',
         ),
       ),
     ];
@@ -174,6 +177,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
     const today = todayKey();
     const input = {
       ...receipt,
+      orderDiscount: orderDiscountInput(receipt.orderDiscount),
       id: checkIn.id,
       today,
       lines: lines.map(line => line.input),
@@ -267,7 +271,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
           named.id,
           chunk.map(line => ({
             index: line.index,
-            success: false,
+            didSucceed: false,
             failure: code ? { code } : null,
           })),
         );
@@ -293,7 +297,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
       settleReceiptCheckIn(client.cache, named.id, results);
       reportFailed(chunk, results);
       for (const result of results) {
-        (result.success ? added : failed).push(result.index);
+        (result.didSucceed ? added : failed).push(result.index);
       }
     }
     if (queued) {

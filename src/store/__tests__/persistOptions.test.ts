@@ -16,6 +16,7 @@
  */
 
 import { useStore, PERSISTED_KEYS } from '#store';
+import { DISPLAY_DEFAULTS } from '#store/displayStore';
 import { storage } from '#store/deviceStorage';
 import { requirePlatform } from '#platform/install';
 
@@ -40,6 +41,12 @@ describe('store persist options', () => {
       expect(partializedKeys().sort()).toEqual([...PERSISTED_KEYS].sort());
     });
 
+    it('keeps how the device shows the app out of the encrypted blob', () => {
+      const display = partializedKeys().filter(key => key in DISPLAY_DEFAULTS);
+
+      expect(display).toEqual([]);
+    });
+
     it('persists the currency mirror alongside the user it belongs to', () => {
       // `user` is persisted, so a relaunch restores the session WITHOUT going
       // back through `setAuth`. Leaving the mirror out reset it to the USD
@@ -55,7 +62,7 @@ describe('store persist options', () => {
       ['preferredCurrency', 'EUR'],
       // An opt-out whose default is the OPPOSITE of the user's choice: losing
       // it turns every tutorial back on for someone who switched them off.
-      ['showTutorials', false],
+      ['isTutorialsEnabled', false],
     ])('round-trips %s through persist and rehydrate', (key, value) => {
       const { partialize } = useStore.persist.getOptions();
       const source = { ...useStore.getState(), [key]: value };

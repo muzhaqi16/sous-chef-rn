@@ -2,7 +2,7 @@ fragment AcceptInvite_shoppingListInvite on ShoppingListCollaborator {
   id
   role
   inviterName
-  invitedBy {
+  inviter {
     id
     email
     displayName

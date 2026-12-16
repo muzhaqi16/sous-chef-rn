@@ -74,7 +74,7 @@ describe('the template the form states', () => {
         id: 'tpl-1',
         name: 'Weeknights',
         description: null,
-        category: 'DINNER',
+        templateCategory: 'DINNER',
         durationDays: 7,
         servings: 3,
         homeId: null,
@@ -97,7 +97,7 @@ describe('the template the form states', () => {
 
     expect(newMealTemplate(filled, meals)).toEqual({
       name: 'Weeknights',
-      category: 'DINNER',
+      templateCategory: 'DINNER',
       servings: 3,
       tags: ['quick', 'easy'],
       meals,

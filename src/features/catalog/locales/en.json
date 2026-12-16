@@ -243,14 +243,12 @@
   },
   "imagePicker": {
     "productImages": "Product Images",
-    "addPhoto": "Add Photo",
     "addPhotos": "Add Photos",
     "addMore": "Add More",
     "selectUpTo": "Select up to {{max}} images",
     "removeImage": "Remove image",
     "changePerspective": "Change image perspective",
-    "selectPerspective": "Select Perspective",
-    "chooseFromLibrary": "Choose from Library"
+    "selectPerspective": "Select Perspective"
   },
   "itemPhotos": {
     "pendingReview": "Pending review",
@@ -390,13 +388,12 @@
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% remaining)",
-    "weight": "{{weight}} {{unit}}",
-    "weightRemaining": "{{weight}} {{unit}} remaining",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
   },
   "fractionInput": {
-    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2"
+    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2",
+    "formatsHintDecimal": "Formats: 0.75 or 2"
   },
   "tagInput": {
     "maxTagsReached_one": "Maximum {{count}} tag reached",

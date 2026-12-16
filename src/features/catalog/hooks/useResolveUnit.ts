@@ -5,7 +5,7 @@ import type { Unit } from '#domain/reference';
 import { useUnitIndex, useUnits } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 import { useIsApiUnavailable } from '#store/useAppStore';
-import { unitLabel } from '#utils/formatQuantity';
+import { unitLabel, unitWords } from '#utils/formatQuantity';
 
 /** A unit a typed text names, as the field shows and checks it. */
 export interface ResolvedUnit {
@@ -24,15 +24,7 @@ const spellingOf = (text: string) =>
 
 // The app's language beside the canonical labels, so a unit typed in either
 // resolves; the result still carries the canonical `symbol`.
-const labelsOf = (unit: Unit) =>
-  [
-    unit.symbol,
-    unit.name,
-    unit.localizedSymbolForms.one,
-    unit.localizedSymbolForms.other,
-    unit.localizedNameForms.one,
-    unit.localizedNameForms.other,
-  ].flatMap(label => (label ? [spellingOf(label)] : []));
+const labelsOf = (unit: Unit) => unitWords(unit).map(spellingOf);
 
 // One letter added, dropped or changed.
 function withinOneEdit(a: string, b: string): boolean {

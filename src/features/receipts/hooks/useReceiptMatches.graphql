@@ -1,8 +1,8 @@
 # Catalog candidates for a receipt's item lines: by printed code, the store's
 # item number, a remembered correction, else search. A read only; the lines
 # reach the pantry through the intake mutations.
-query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
-  resolveReceiptLines(input: $input) {
+query ReceiptResolution($input: ReceiptResolutionInput!) {
+  receiptResolution(input: $input) {
     store {
       id
       name
@@ -38,7 +38,7 @@ query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
     }
     lines {
       clientId
-      confidence
+      matchConfidence
       best {
         method
         item {
@@ -53,11 +53,11 @@ query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
               name
             }
           }
-          netWeight
-          netWeightKind
-          displayUnit {
-            id
+          netWeight {
+            value
+            unitId
           }
+          netWeightKind
         }
       }
       candidates {
@@ -76,11 +76,11 @@ query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
               name
             }
           }
-          netWeight
-          netWeightKind
-          displayUnit {
-            id
+          netWeight {
+            value
+            unitId
           }
+          netWeightKind
         }
       }
     }

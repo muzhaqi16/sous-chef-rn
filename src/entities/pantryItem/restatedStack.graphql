@@ -35,15 +35,18 @@ fragment restatedStack_usage on PantryItem {
     edges {
       node {
         id
-        quantityUsed
-        usageUnit {
-          id
+        quantityUsed {
+          value
+          unitId
+          unit {
+            id
+          }
         }
         usedAt
         purpose
         adjustmentReason
         adjustmentKind
-        totalCost {
+        totalPrice {
           amount
           currencyCode
         }

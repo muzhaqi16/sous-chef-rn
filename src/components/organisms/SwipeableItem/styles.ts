@@ -7,8 +7,8 @@ import { StyleSheet } from 'react-native-unistyles';
 // content rounds its own, so its leading edge meets the tray as a rounded end.
 // Its clip cannot cut a shadow: the shadow is the card's, outside it.
 
-/** A circular action's side, as drawn; its touch reaches the floor by slop. */
-export const CIRCULAR_ACTION_SIZE = 40;
+/** A circular action's side, as drawn; its target is the platform floor. */
+const CIRCULAR_ACTION_SIZE = 40;
 
 // Action containers overhang HORIZONTALLY only, tucked under the opaque row —
 // nothing covers a vertical overhang, so it paints a dark line above and below
@@ -55,15 +55,25 @@ export const styles = StyleSheet.create(theme => {
       zIndex: theme.zIndex.raised, // above the row content, for touch priority
     },
 
-    // Its margins leave the room its slop reaches into (`SwipeActionButton`).
-    circularActionButton: {
+    // The floor around the circle, pulled by its slack so the circles keep
+    // their spacing: neighbours' targets meet in the space between them.
+    circularActionTarget: {
+      width: theme.sizes.touchTarget.min,
+      height: theme.sizes.touchTarget.min,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginHorizontal:
+        theme.spacing.xs -
+        (theme.sizes.touchTarget.min - CIRCULAR_ACTION_SIZE) / 2,
+      marginVertical: (CIRCULAR_ACTION_SIZE - theme.sizes.touchTarget.min) / 2,
+      zIndex: theme.zIndex.raised, // above the row content, for touch priority
+    },
+    circularAction: {
       width: CIRCULAR_ACTION_SIZE,
       height: CIRCULAR_ACTION_SIZE,
       borderRadius: theme.radii.full,
       justifyContent: 'center',
       alignItems: 'center',
-      marginHorizontal: theme.spacing.xs,
-      zIndex: theme.zIndex.raised, // above the row content, for touch priority
       borderWidth: theme.borderWidth.thin,
       borderColor: theme.colors.onPrimary,
       backgroundColor: 'transparent', // No fill - outlined style

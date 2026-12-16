@@ -61,8 +61,8 @@ function shuffledIndices(count: number): number[] {
 }
 
 /** Answered without the catalog, so asking again may find more. */
-const isDegraded = (page: { catalogAvailable: boolean }): boolean =>
-  !page.catalogAvailable;
+const isDegraded = (page: { isCatalogAvailable: boolean }): boolean =>
+  !page.isCatalogAvailable;
 
 /**
  * The current home's default pantry, as discovery reads it: its held stacks

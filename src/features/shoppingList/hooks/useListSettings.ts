@@ -9,6 +9,7 @@ import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingList
 import { useSetSelectedShoppingListId, useUser } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { formatMonthDayYear } from '#utils/formatters/date';
+import { fromDateKey } from '#domain/dateKey';
 import { useListArchiveSection } from './listSettings/useListArchiveSection';
 import { useListDetailsSection } from './listSettings/useListDetailsSection';
 import { useListMembershipSection } from './listSettings/useListMembershipSection';
@@ -96,6 +97,9 @@ export const useListSettings = (listId: string | undefined) => {
     canDelete: canDeleteShoppingList(membership.isOwner, homeMembership?.role),
     formatDate: (dateString?: string | null) =>
       dateString ? formatMonthDayYear(new Date(dateString)) : t('labels.never'),
+    /** A day as `YYYY-MM-DD`, such as the next repeat's. */
+    formatDay: (key?: string | null) =>
+      key ? formatMonthDayYear(fromDateKey(key)) : t('labels.never'),
     details,
     recurrence,
     reminder,

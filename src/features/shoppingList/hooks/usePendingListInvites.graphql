@@ -1,10 +1,10 @@
 # The reader's PENDING, unexpired list invites, for the list selector. The
-# sender is `inviterName`: `invitedBy.displayName` is null to an invitee who
+# sender is `inviterName`: `inviter.displayName` is null to an invitee who
 # shares nothing with the inviter yet.
 query GetPendingListInvites($first: Int!) {
   me {
     id
-    pendingCollaborationInvitesConnection(first: $first) {
+    pendingShoppingListInvitesConnection(first: $first) {
       edges {
         node {
           id

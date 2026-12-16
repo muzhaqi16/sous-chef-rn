@@ -68,7 +68,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - A field `merge` identifies a row by its reference (`readEdgeNodeId`): a row selecting its parent is not stored yet when the parent's merge runs. `fact` (probe `normalizedRowMerge.library.test.ts`)
 - Never invent or default a `version`: a write sends it as the lock, and an older answer never replaces a newer row (`answerOrderingLink`). `choice`
 - A field with a `today` argument keeps the date out of its cache key, and its reader confirms each day once (`useDayConfirmedRead`). `choice`
-- Pass the viewer's `today` to `Pantry.stats`, `suggestions` and `PantryItemFilters`; `stats` is `keyArgs: false` and `suggestions` keys without `today`. `choice`
+- Pass the viewer's `today` to `Pantry.suggestions` and `stockToConfirm`, `PantryItem.stockConfidence` and `PantryItemFilters`; none keys on it (`suggestions` and `stockToConfirm` key on `first`, `stockConfidence` is `keyArgs: false`). `choice`
 - Suspense hooks are not adopted (§ Apollo Client 4.x Notes). `choice`
 
 ## Resync and subscriptions (`docs/apollo-client-patterns.md` § Resync)
@@ -76,14 +76,15 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - Resync is `RefetchEventManager` (`src/apollo/refetchEvents.ts`), each trigger waiting for the queue to drain; never add a refetch listener; a lazy query re-issued to refresh sets `nextFetchPolicy: 'network-only'`. `fact` (probe `lazyReexecuteFetchPolicy.library.test.tsx`)
 - A subscription is `useRecoveringSubscription`, which pairs `useSubscription` with its transport recovery; a WebSocket close is judged by its code (`src/apollo/links/wsCloseCodes.ts`), never its reason. `choice`
 
-## API contracts (`@muzhaqi16/api-schema` 4.10.9; its SDL doc comments are the source)
+## API contracts (`@muzhaqi16/api-schema` 5.0.0-b7d020b; its SDL doc comments are the source)
 
-- Kept in step with the API by hand: `CLIENT_NAME` is the `MIN_CLIENT_VERSIONS` key, `CLIENT_VERSION` comes from the native build, WebSocket close 4411, the identity mirrored into `connectionParams`. `fact`
-- A code in the API's `ERROR_CODES` but not in `TopLevelErrorCode` has no emitter: keep it a literal and don't promote it; a TS string-enum member repeats the literal. `fact`
-- The two error vocabularies differ by design (`RESOURCE_NOT_FOUND` ≠ `NOT_FOUND`; `UNAUTHENTICATED` keeps Apollo's name), and `FORBIDDEN` is the one authorization code: don't "fix" the overlap. `fact`
+- Kept in step with the API by hand: `CLIENT_NAME` is the `MIN_CLIENT_VERSIONS` key, `clientVersion()` comes from the native build, WebSocket close 4411, the identity mirrored into `connectionParams`. `fact`
+- `TopLevelErrorCode` is the API's whole `ERROR_CODES` registry, and each value has an emitter. `fact`
+- One condition, one code: a refusal both channels report carries the same string in `ErrorCode` and `TopLevelErrorCode` (`NOT_FOUND`, `FORBIDDEN`, `VERSION_CONFLICT`). The one split is a home non-member, `HOME_ACCESS_DENIED` on a union member and `HOME_NOT_A_MEMBER` top-level; `UNAUTHENTICATED` keeps Apollo's name. `fact`
 - `addItemsToShoppingList` answers `MERGED` onto a removed or purchased line and the client adopts that id, so a moved-off line returns under its old id. `fact`
 - A `UNIT_INVALID` refusal's `message` is unlocalizable English: its alert is the app's copy around `denial` and `validUnits` (`unitRefusalBody` in `settleMutation.ts`). `fact`
 - `DuplicatePantryItemError` is a member of `createPantryItem`'s result union, not a top-level error: branch on `__typename` and select its fields. `fact`
-- Id-only unit inputs never mint: resolve typed text with `useResolveUnit`/`useHeldUnitResolver` (held units, then `unitBySymbol`); by-name writes mint count units only. `fact`
-- A pre-join preview reads `resolveShareLink`, never `homeByJoinCode`'s member-only connections; `homeLink()` keeps only `HOME_JOIN`. `fact`
+- No write mints a unit or names one by a word: `UnitRefInput` is `{ id }` or a canonical `{ symbol }`, and a name, an alias or another language's word is refused on its field. Resolve typed text first with `useResolveUnit` (held units by their words in the app's copy, then `unitBySymbol`, which matches canonical symbols only) and refuse a word no unit has on its field (`itemForm.unknownUnit`); a shopping line keeps it as its `unitLabel`, on a piece (`lineUnitFields`). `fact`
+- The API states a unit in canonical English only (`name`, `symbol`): every label is the app's copy, `units.<symbol>` in each locale (`unitLabel`). An amount or reading names its unit by `unitId`, read against the held units (`measureIn`). `fact`
+- A pre-join preview reads `shareLinkPreview`; `homeLink()` keeps only `HOME_JOIN`. `fact`
 - The store-route default walk is read from `storeRoute` with no store and cached as the offline fallback, never from the SDL's enum order or a list. `fact`

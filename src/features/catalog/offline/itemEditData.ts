@@ -8,8 +8,7 @@ import type {
   SuggestibleItemChangesInput,
   UpdateItemInput,
 } from '#graphql/generated/schemaTypes';
-import type { UnitIndex } from '#entities/unit/unitData';
-import { heldEntry } from '#utils/heldEntry';
+import { type UnitIndex, unitOfAmount } from '#entities/unit/unitData';
 import type { UseItemForEdit_ItemFragment } from '../hooks/useItemForEdit.generated';
 
 const nullableToUndefined = <T>(value: T | null | undefined): T | undefined =>
@@ -20,7 +19,7 @@ export function editableItemOf(
   units: UnitIndex,
 ): EditableItemSnapshot {
   const primaryBrand = item.brands[0]?.brand;
-  const displayUnit = heldEntry(units, item.displayUnit);
+  const displayUnit = unitOfAmount(units, item.netWeight);
   return {
     id: item.id,
     seen: see(item),
@@ -36,9 +35,9 @@ export function editableItemOf(
     primaryUpc: nullableToUndefined(item.primaryUpc),
     shelfLifeDays: nullableToUndefined(item.shelfLifeDays),
     shelfLifeOpenedDays: nullableToUndefined(item.shelfLifeOpenedDays),
-    netWeight: nullableToUndefined(item.netWeight),
+    netWeight: item.netWeight?.value,
     netWeightKind: nullableToUndefined(item.netWeightKind),
-    displayUnitId: item.displayUnit?.id,
+    displayUnitId: item.netWeight?.unitId,
     displayUnitName: displayUnit?.name,
     baseDimension: nullableToUndefined(item.baseDimension),
     imageUrl: nullableToUndefined(item.imageUrl),

@@ -49,7 +49,6 @@ export function useOpenCatalogRecipe() {
               source: hint.provider,
               externalId: hint.externalId,
               name: hint.name?.slice(0, MAX_NAME_LENGTH),
-              imageUrl: hint.imageUrl,
             },
             ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
           },

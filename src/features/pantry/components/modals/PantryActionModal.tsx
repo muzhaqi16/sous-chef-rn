@@ -125,8 +125,8 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   const [selectedUnitInfo, setSelectedUnitInfo] =
     useState<SelectedUnitInfo | null>(null);
 
-  // A row created offline holds a neutral unit with an empty id. Sent as
-  // `usageUnitId` it names no unit; omitted, the server uses the stack's own.
+  // A row created offline holds a neutral unit with an empty id, which names
+  // no unit: an amount picked in none is stated in the stack's own.
   const placeholderOrUnitId = pantryItem?.unit.id;
   const trackingUnitId =
     placeholderOrUnitId === '' ? undefined : placeholderOrUnitId;
@@ -190,7 +190,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       return {
         quantity: trackingQuantity - drawn,
         unit: trackingUnit,
-        displayAsFraction: null,
+        isDisplayedAsFraction: null,
       };
     }
     const {
@@ -233,7 +233,8 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       quantity: left.quantity,
       unit: left.unit,
       // A dozen reads in fractions; the stack's own unit in its own notation.
-      displayAsFraction: left.unit === unit ? unit.displayAsFraction : null,
+      isDisplayedAsFraction:
+        left.unit === unit ? unit.isDisplayedAsFraction : null,
     };
   };
 
@@ -256,8 +257,8 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
 
   const displayAsFractionOf = (unitId: string | undefined) =>
     unitId === trackingUnitId
-      ? pantryItem?.unit.displayAsFraction ?? null
-      : allUnits.find(u => u.unitId === unitId)?.displayAsFraction ?? null;
+      ? pantryItem?.unit.isDisplayedAsFraction ?? null
+      : allUnits.find(u => u.unitId === unitId)?.isDisplayedAsFraction ?? null;
 
   const shared: PantryActionSharedState = {
     selectedUnitInfo,

@@ -2,21 +2,11 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { pantrySwipeActions } from './pantrySwipeActions';
 import React from 'react';
 import { useTranslation } from '#i18n';
-import { Dimensions } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  cancelAnimation,
-} from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
-import { useRecyclingState } from '@shopify/flash-list';
 import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemCard';
 import { CardLeftSlot } from '#features/pantry/components/BaseItemCard/CardLeftSlot';
 import { CardContent } from '#features/pantry/components/BaseItemCard/CardContent';
 import { CardRightSlot } from '#features/pantry/components/BaseItemCard/CardRightSlot';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
-import { SLIDE_PRESETS } from '#constants/animations';
 import {
   usePantryActions,
   usePantryReadingSystem,
@@ -28,75 +18,7 @@ import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransforma
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import { usePantryItem } from '#entities/pantryItem/pantryItemData';
-import { motion } from '#theme/motion';
-
-// Slide animation distance only; no reactive updates needed.
-const SCREEN_WIDTH = Dimensions.get('window').width;
-
-// Delete slide-out. Always renders <Animated.View> so the tree shape never
-// changes — a View → Animated.View swap flickers the image.
-const SLIDE_INITIAL = { translateX: 0, opacity: 1 };
-
-const SlideAnimatedWrapper: React.FC<{
-  itemId: string;
-  onDelete: (id: string) => void;
-  children: (handleDelete: () => void) => React.ReactNode;
-}> = ({ itemId, onDelete, children }) => {
-  const slide = useSharedValue(SLIDE_INITIAL);
-  const isAnimating = useSharedValue(false);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: slide.get().translateX }],
-    opacity: slide.get().opacity,
-  }));
-
-  // Keyed by itemId so a recycled — or reappearing, after a reverted delete —
-  // cell never stays mid-slide.
-  useRecyclingState(undefined, [itemId], () => {
-    cancelAnimation(slide);
-    slide.set(SLIDE_INITIAL);
-    isAnimating.set(false);
-  });
-
-  // RN-scope callback for scheduleOnRN: captured by closure, so no args cross
-  // the worklet boundary.
-  const doDelete = () => {
-    onDelete(itemId);
-  };
-
-  const handleDelete = () => {
-    if (isAnimating.get()) return;
-    isAnimating.set(true);
-
-    const config = {
-      duration: SLIDE_PRESETS.exitWithFade.duration,
-      easing: motion.easing.standard,
-    };
-
-    slide.set(
-      withTiming(
-        {
-          translateX: SCREEN_WIDTH,
-          opacity: SLIDE_PRESETS.exitWithFade.opacityTarget,
-        },
-        config,
-        finished => {
-          isAnimating.set(false);
-          if (finished) {
-            scheduleOnRN(doDelete);
-          }
-        },
-      ),
-    );
-  };
-
-  return (
-    <Animated.View style={animatedStyle}>
-      {children(handleDelete)}
-    </Animated.View>
-  );
-};
+import { usePreservedPantryItem } from '#entities/pantryItem/pantryItemData';
 
 interface PantryItemCardProps {
   pantryItemId: string;
@@ -114,7 +36,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   accessory,
 }) => {
   const { t } = useTranslation();
-  const pantryItem = usePantryItem(pantryItemId);
+  const pantryItem = usePreservedPantryItem(pantryItemId);
 
   const { actions, swipeable } = usePantryActions();
   const readingSystem = usePantryReadingSystem();
@@ -183,63 +105,51 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     ? { tone: 'info', text: stockText }
     : expiryStatus;
 
-  // Shared card content — used with or without slide animation wrapper
-  const renderCard = (onDelete?: () => void) => {
-    const swipe = pantrySwipeActions({
-      onConsume: itemActions.onConsume,
-      onWaste: itemActions.onWaste,
-      onRestock: itemActions.onRestock,
-      onEdit: itemActions.onEdit,
-      onDelete,
-    });
+  const { onItemDelete } = actions;
+  const swipe = pantrySwipeActions({
+    onConsume: itemActions.onConsume,
+    onWaste: itemActions.onWaste,
+    onRestock: itemActions.onRestock,
+    onEdit: itemActions.onEdit,
+    onDelete: onItemDelete ? () => onItemDelete(id) : undefined,
+  });
 
-    return (
-      <BaseItemCard
-        itemId={id}
-        accessibilityLabel={accessibilityLabelOf(
-          name,
-          status?.text,
-          quantity,
-          rightSecondary,
-        )}
-        onPress={itemActions.onPress}
-        leftActions={swipe.left}
-        rightActions={swipe.right}
-        onSwipeableWillOpen={swipeable.onSwipeableWillOpen}
-        leftThreshold={80}
-        rightThreshold={80}
-        testID={pantryTestIDs.item(id)}
-        leftElement={leftElement}
-        rightElement={
-          <CardRightSlot
-            // Keyed by item id, matching the row's own `pantry-item-${id}` and
-            // shopping list's `shopping-list-item-${itemId}-quantity`.
-            testID={pantryTestIDs.itemQuantity(id)}
-            primary={quantity}
-            secondary={rightSecondary}
-          />
-        }
-        trailingActions={accessory}
-      >
-        <CardContent
-          title={name}
-          subtitle={
-            status ? (
-              <StatusLine tone={status.tone}>{status.text}</StatusLine>
-            ) : undefined
-          }
+  return (
+    <BaseItemCard
+      itemId={id}
+      accessibilityLabel={accessibilityLabelOf(
+        name,
+        status?.text,
+        quantity,
+        rightSecondary,
+      )}
+      onPress={itemActions.onPress}
+      leftActions={swipe.left}
+      rightActions={swipe.right}
+      onSwipeableWillOpen={swipeable.onSwipeableWillOpen}
+      leftThreshold={80}
+      rightThreshold={80}
+      testID={pantryTestIDs.item(id)}
+      leftElement={leftElement}
+      rightElement={
+        <CardRightSlot
+          // Keyed by item id, matching the row's own `pantry-item-${id}` and
+          // shopping list's `shopping-list-item-${itemId}-quantity`.
+          testID={pantryTestIDs.itemQuantity(id)}
+          primary={quantity ?? undefined}
+          secondary={rightSecondary}
         />
-      </BaseItemCard>
-    );
-  };
-
-  if (actions.onItemDelete) {
-    return (
-      <SlideAnimatedWrapper itemId={id} onDelete={actions.onItemDelete}>
-        {renderCard}
-      </SlideAnimatedWrapper>
-    );
-  }
-
-  return renderCard();
+      }
+      trailingActions={accessory}
+    >
+      <CardContent
+        title={name}
+        subtitle={
+          status ? (
+            <StatusLine tone={status.tone}>{status.text}</StatusLine>
+          ) : undefined
+        }
+      />
+    </BaseItemCard>
+  );
 };

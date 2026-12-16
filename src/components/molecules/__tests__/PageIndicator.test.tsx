@@ -36,6 +36,7 @@ describe('PageIndicator', () => {
       (sizes.touchTarget.min - (8 + spacing.xs + type.body.lineHeight)) / 2;
 
     expect(screen.getByRole('tab')).toHaveStyle({
+      minWidth: sizes.touchTarget.min,
       paddingVertical: slack,
       marginVertical: -slack,
     });

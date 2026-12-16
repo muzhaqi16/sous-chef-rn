@@ -390,6 +390,16 @@ describe('QuantityEditSheet', () => {
     );
   });
 
+  it('drops a keystroke no quantity starts with', async () => {
+    const user = userEvent.setup();
+    renderWithInit();
+    await user.press(screen.getByTestId('quantity-edit-value'));
+    const input = screen.getByTestId('quantity-edit-input');
+    const before = input.props.value;
+    fireEvent.changeText(input, 'abc');
+    expect(screen.getByTestId('quantity-edit-input').props.value).toBe(before);
+  });
+
   it('refuses an unparseable quantity on the field, with the format hint', async () => {
     const user = userEvent.setup();
     renderWithInit();

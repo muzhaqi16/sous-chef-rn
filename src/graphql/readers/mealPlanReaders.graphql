@@ -17,60 +17,60 @@ fragment MealPlanReaders on MealPlan {
   dietaryProfile {
     id
   }
-  endDate
+  endsOn
   homeId
   name
   nutritionGoalProgress {
     caloriesProgress {
-      current
-      percentage
+      calorieTarget
+      currentCalories
+      percent
       status
-      target
     }
     carbsProgress {
-      current
-      percentage
+      currentGrams
+      percent
       status
-      target
+      targetGrams
     }
     fatProgress {
-      current
-      percentage
+      currentGrams
+      percent
       status
-      target
+      targetGrams
     }
     overallScore
     proteinProgress {
-      current
-      percentage
+      currentGrams
+      percent
       status
-      target
+      targetGrams
     }
   }
   nutritionSummary {
     avgDailyCalories
-    avgDailyCarbs
-    avgDailyFat
-    avgDailyProtein
-    coveragePercentage
+    avgDailyCarbsGrams
+    avgDailyFatGrams
+    avgDailyProteinGrams
     mealsWithNutrition
+    mealsWithNutritionPercent
     mealTypeBreakdown {
       mealCount
       mealType
       totalCalories
-      totalCarbs
-      totalFat
-      totalProtein
+      totalCarbsGrams
+      totalFatGrams
+      totalProteinGrams
     }
     totalCalories
-    totalCarbs
-    totalFat
+    totalCarbsGrams
+    totalFatGrams
     totalMeals
-    totalProtein
+    totalProteinGrams
   }
   planType
   planServings: servings
-  startDate
+  startsOn
   updatedAt
   user {
     id

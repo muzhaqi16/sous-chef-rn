@@ -16,8 +16,8 @@ export type SuggestionDismissalInputs = {
 
 const dismissedOf = ({ input }: OperationVariables): boolean | undefined => {
   const value: unknown = input;
-  return isRecord(value) && typeof value.dismissed === 'boolean'
-    ? value.dismissed
+  return isRecord(value) && typeof value.isDismissed === 'boolean'
+    ? value.isDismissed
     : undefined;
 };
 

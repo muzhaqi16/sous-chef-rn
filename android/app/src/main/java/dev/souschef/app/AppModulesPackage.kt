@@ -23,6 +23,7 @@ class AppModulesPackage : ReactPackage {
     InstallReferrerModule(reactContext),
     ApproximateLocationModule(reactContext),
     WindowBackgroundModule(reactContext),
+    AppLanguageModule(reactContext),
   )
 
   override fun createViewManagers(

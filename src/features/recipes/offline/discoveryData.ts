@@ -21,7 +21,7 @@ import {
 import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useSelectedHomeId } from '#store/useAppStore';
 import {
   apiDiets,
@@ -44,7 +44,7 @@ const suggestionOf = (
   const [firstUsed] = answer.usedIngredients;
   return {
     recipe,
-    coverage: answer.coverage,
+    coverage: answer.coveragePercent,
     missingIngredientCount: answer.missingIngredientCount,
     usedIngredientCount: answer.usedIngredients.length,
     firstUsedItemName: firstUsed?.item?.name ?? null,
@@ -59,7 +59,7 @@ const suggestionOf = (
  * user may view when none is selected), in its order, each recipe the device
  * holds as its row and each expiring stack by the name its row holds. Not
  * `enabled`, it asks for nothing. The server screens the user's own
- * restrictions on its own; `excludeDietaryConflicts` adds the ones the home's
+ * restrictions on its own; `shouldExcludeDietaryConflicts` adds the ones the home's
  * members share, so every surface asks for it.
  */
 export function useSuggestionsRead(
@@ -80,7 +80,7 @@ export function useSuggestionsRead(
             first: SUGGESTION_COUNT,
             today,
             homeId,
-            excludeDietaryConflicts: true,
+            shouldExcludeDietaryConflicts: true,
           },
           ...dayRead.policy,
         }
@@ -93,7 +93,7 @@ export function useSuggestionsRead(
   );
   // A failed ask answers `undefined`: the last answer for this day and home
   // stands until a new one, and never stands in for another home's.
-  const ranked = usePreservedQueryData(
+  const ranked = usePreservedValue(
     data?.recipeSuggestions,
     undefined,
     `${today}:${homeId ?? ''}`,
@@ -119,7 +119,7 @@ export function useSuggestionsRead(
     }),
     loading: enabled && loading && !data,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */
-    fromPantry: (ranked ?? []).some(answer => answer.coverage > 0),
+    fromPantry: (ranked ?? []).some(answer => answer.coveragePercent > 0),
     /** It answered with nothing, or could not answer: someone else may fill in. */
     unanswered: enabled && (ranked?.length === 0 || (!!error && !ranked)),
     refetch: async (): Promise<void> => {
@@ -135,7 +135,7 @@ export type CatalogIdeasMode = 'pantry' | 'random' | 'none';
 interface CatalogIdeasPage {
   readonly results: readonly RecipeResult[];
   /** False when the catalog could not be asked: asking again may find more. */
-  readonly catalogAvailable: boolean;
+  readonly isCatalogAvailable: boolean;
 }
 
 const DISCOVERY_FETCH_SIZE = 25;
@@ -162,7 +162,7 @@ const pageOf = (answer: MatchesAnswer | DrawAnswer): CatalogIdeasPage => ({
             hit: toCatalogRecipe(hit),
           }),
         ),
-  catalogAvailable: answer.catalogAvailable,
+  isCatalogAvailable: answer.isCatalogAvailable,
 });
 
 /**
@@ -175,7 +175,9 @@ export function useCatalogIdeas(
   diet: DiscoveryDiet | null,
 ) {
   const pantryVariables =
-    mode === 'pantry' ? { ingredients, first: DISCOVERY_FETCH_SIZE } : null;
+    mode === 'pantry'
+      ? { ingredientNames: ingredients, first: DISCOVERY_FETCH_SIZE }
+      : null;
   const pantryOptions = useCatalogReadOptions(
     CatalogRecipesByIngredientsDocument,
     pantryVariables,

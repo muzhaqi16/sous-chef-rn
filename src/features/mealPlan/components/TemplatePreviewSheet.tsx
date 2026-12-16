@@ -44,7 +44,7 @@ interface TemplatePreviewSheetProps {
   onClose: () => void;
   onConfirm: (config: {
     templateId: string;
-    startDate: string;
+    startsOn: string;
     name?: string;
     servings?: number;
   }) => void;
@@ -159,19 +159,19 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
     resolver: yupResolver(planFromTemplateSchema),
     defaultValues: {
       name: '',
-      startDate: new Date(),
+      startsOn: new Date(),
       servings: template.servings.toString(),
     },
   });
   useSheetUnsavedInput(isDirty);
   const [copyFormOpen, setCopyFormOpen] = useState(false);
 
-  const createPlan = handleSubmit(({ name, startDate, servings }) => {
-    if (!startDate) return;
+  const createPlan = handleSubmit(({ name, startsOn: startsOn, servings }) => {
+    if (!startsOn) return;
     const servingsNum = parseInt(servings);
     onConfirm({
       templateId: template.id,
-      startDate: toDateKey(startDate),
+      startsOn: toDateKey(startsOn),
       name: name || undefined,
       servings:
         !isNaN(servingsNum) && servingsNum > 0 ? servingsNum : undefined,
@@ -235,7 +235,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
             {homeName ? ` · ${homeName}` : ''}
           </Text>
           <Text role="label" tone="primary">
-            {t(TEMPLATE_CATEGORY_LABEL_KEYS[template.category])}
+            {t(TEMPLATE_CATEGORY_LABEL_KEYS[template.templateCategory])}
           </Text>
         </View>
       </View>
@@ -261,7 +261,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
         />
         <Controller
           control={control}
-          name="startDate"
+          name="startsOn"
           render={({ field, fieldState }) => (
             <DatePickerField
               label={t('labels.startDate')}

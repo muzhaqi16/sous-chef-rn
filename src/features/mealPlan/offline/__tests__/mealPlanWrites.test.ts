@@ -251,7 +251,7 @@ describe("a meal's completion", () => {
     let outcome: unknown;
     await act(async () => {
       outcome = await meals.current.toggleCompletion('mpi-1', {
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
         servings: 3,
         notes: 'extra garlic',
       });
@@ -263,7 +263,7 @@ describe("a meal's completion", () => {
         version: 1,
         isCompleted: true,
         completedAt: expect.any(String),
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
         servings: 3,
         notes: 'extra garlic',
       },

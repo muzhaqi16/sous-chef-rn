@@ -49,7 +49,8 @@ const sentInput = (server: EdgeServer) =>
   server.requestsFor(OpenCatalogRecipeDocument)[0]?.input;
 
 describe('useOpenCatalogRecipe', () => {
-  it('names the recipe by provider and id, with the row hints', async () => {
+  // The API fetches the recipe's own photo, so the row's stays on the device.
+  it('names the recipe by provider, id and name, and sends no image', async () => {
     const server = opens();
 
     const opened = await open(HINT, server);
@@ -60,37 +61,12 @@ describe('useOpenCatalogRecipe', () => {
           source: 'SPOONACULAR',
           externalId: '716429',
           name: 'Pasta with Garlic',
-          imageUrl: HINT.imageUrl,
         },
         // The answer is what the detail screen reads, at the largest page.
         ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
       },
     ]);
     expect(opened).toEqual({ opened: true, recipeId: 'recipe-1' });
-  });
-
-  // The hit came from the API, so its image is already on the provider's host.
-  it('sends the image hint as the hit gave it', async () => {
-    const server = opens();
-
-    await open(
-      { ...HINT, imageUrl: 'https://cdn.example.com/pasta.jpg' },
-      server,
-    );
-
-    expect(sentInput(server)).toMatchObject({
-      imageUrl: 'https://cdn.example.com/pasta.jpg',
-    });
-  });
-
-  it('sends a hint without an image without one', async () => {
-    const server = opens();
-
-    await open({ ...HINT, imageUrl: undefined }, server);
-
-    expect(sentInput(server)).toEqual(
-      expect.not.objectContaining({ imageUrl: expect.anything() }),
-    );
   });
 
   // The API refuses a name over 200 characters, which would fail the open.

@@ -43,7 +43,22 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
    * it. Off, a confirmed write replays and converges, which costs only a send.
    */
   settlesFromFeed?: true;
+  /**
+   * For a write whose last value stands: what an unsent write of the same
+   * operation, queued before this one, still sends. The earlier write itself
+   * when this one replaces none of it; null when it replaces all of it.
+   */
+  narrowsEarlier?: (
+    earlier: WriteBody<TInputs>,
+    later: OperationVariables,
+  ) => WriteBody<TInputs> | null;
 }
+
+/** What a queued write sends, and what it shows until the server has it. */
+export type WriteBody<TInputs extends LocalInputs = LocalInputs> = Pick<
+  PendingWrite<TInputs>,
+  'variables' | 'inputs'
+>;
 
 /** The row a stale write is compared with, on the device and on the server. */
 export interface ConflictRead<TInputs extends LocalInputs = LocalInputs> {
@@ -68,6 +83,10 @@ export interface RegisteredWrite {
   recoverable?: false;
   conflict?: RegisteredConflict;
   settlesFromFeed?: true;
+  narrowsEarlier?(
+    earlier: WriteBody,
+    later: OperationVariables,
+  ): WriteBody | null;
 }
 
 /** A conflict read as the kernel holds it, whatever its inputs. */

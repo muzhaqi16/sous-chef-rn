@@ -1,6 +1,7 @@
 import type { TranslationKey } from '#i18n';
 import { resolveIntakeDraft, type IntakeField } from '#domain/intakeDraft';
 import { contentsOf } from '#domain/stockAmount';
+import type { UnitRef } from '#entities/shoppingList/domain/lineAdd';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { toDateKey } from '#domain/dateKey';
 import { parseFractionalInput } from '#utils/fractionUtils';
@@ -41,13 +42,28 @@ function missingFactField(
 }
 
 /**
+ * The unit an amount naming none is sent in: the one picked, else the list
+ * line's, as a move read one before units were required. The form refuses a
+ * typed word no unit has.
+ */
+function landingUnit(
+  { unitId }: MoveToPantryFormValues,
+  lineUnitId: string | null,
+): UnitRef | null {
+  const id = unitId ?? lineUnitId;
+  return id ? { id } : null;
+}
+
+/**
  * The move a form that passed its schema states. A stated size carries its
  * unit and goes with a whole count in a counted unit: that many packages of
- * the picked unit, which the server records. Without one, the amount as typed.
+ * the picked unit, which the server records. Without one, the amount as typed,
+ * in the unit picked, else the line's (`lineUnitId`).
  */
 export function buildMoveToPantryInput(
   values: MoveToPantryFormValues,
   askPrice: boolean,
+  lineUnitId: string | null,
 ): MoveToPantryBuild {
   const quantity = parseFractionalInput(values.quantityInput);
   if (quantity === null) {
@@ -93,17 +109,22 @@ export function buildMoveToPantryInput(
     const [missing = 'quantity'] = unresolved;
     return { missing: missingFactField(missing, statedTheOtherWay) };
   }
+  const landsIn = landingUnit(values, lineUnitId);
+  if (!landsIn) {
+    return { missing: missingFactField('unit', statedTheOtherWay) };
+  }
 
   return {
     input: {
       pantryId: values.pantryId ?? '',
       amount,
+      landsIn,
       measurementProfile,
       storageState: values.storageState,
       expiresOn: values.expirationDate
         ? toDateKey(values.expirationDate)
         : undefined,
-      removeFromList: values.removeFromList,
+      shouldRemoveFromList: values.shouldRemoveFromList,
       // The field asks for the TOTAL paid, as Mark Purchased does; the server
       // records it exactly and derives the unit price.
       totalCost: askPrice

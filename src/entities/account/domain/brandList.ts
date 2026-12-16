@@ -11,7 +11,7 @@ export interface BrandListBrand {
 export interface BrandList {
   readonly id: string;
   readonly name: string;
-  readonly enabled: boolean;
+  readonly isEnabled: boolean;
   /** By name. */
   readonly brands: readonly BrandListBrand[];
 }

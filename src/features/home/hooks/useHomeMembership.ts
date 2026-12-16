@@ -3,8 +3,7 @@ import type { DocumentNode } from 'graphql';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { alertService } from '#services/alertService';
 import {
-  EnableHomeJoinLinkDocument,
-  UpdateHomeJoinCodeDocument,
+  RotateHomeJoinCodeDocument,
   TransferHomeOwnershipDocument,
   RemoveMemberDocument,
   DeleteHomeInviteDocument,
@@ -21,6 +20,7 @@ import { appliedPayload, isAlreadyGone } from '#apollo/utils/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
 import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
 import { forgetHome } from '../offline/forgetHome';
+import { useHomeJoinLink } from '../offline/joinLinkWrites';
 import { useUpdateMembership } from '../offline/membershipWrites';
 
 const removeFromInvites = createRemoveFromParentConnectionUpdater(
@@ -47,9 +47,9 @@ export function useHomeMembership(
   const { markAsDefault } = useMarkHomeAsDefault();
   const { createRemoveOperation } = useCrudOperations();
 
-  const [enableJoinLinkMutation] = useMutation(EnableHomeJoinLinkDocument);
+  const { enableJoinLink, disableJoinLink } = useHomeJoinLink(homeId);
   const [rotateJoinCodeMutation, { loading: rotatingJoinCode }] = useMutation(
-    UpdateHomeJoinCodeDocument,
+    RotateHomeJoinCodeDocument,
   );
   const [transferOwnershipMutation, { loading: transferringOwnership }] =
     useMutation(TransferHomeOwnershipDocument);
@@ -199,15 +199,9 @@ export function useHomeMembership(
     return deleted;
   };
 
-  /** Mints a join code and its link server-side. */
-  const enableJoinLink = () =>
-    settleWrite(EnableHomeJoinLinkDocument, () =>
-      enableJoinLinkMutation({ variables: { input: { id: homeId } } }),
-    );
-
   // Rotate the join code to invalidate a leaked link.
   const rotateJoinCode = () =>
-    settleWrite(UpdateHomeJoinCodeDocument, () =>
+    settleWrite(RotateHomeJoinCodeDocument, () =>
       rotateJoinCodeMutation({ variables: { input: { id: homeId } } }),
     );
 
@@ -233,6 +227,7 @@ export function useHomeMembership(
     deleteHome,
     deleting,
     enableJoinLink,
+    disableJoinLink,
     rotateJoinCode,
     rotatingJoinCode,
     transferOwnership,

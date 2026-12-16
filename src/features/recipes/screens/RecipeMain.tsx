@@ -31,7 +31,10 @@ import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { GUIDE_TOURS } from '#domain/guides';
-import { hasTipFact } from '#store/tipAccessors';
+import {
+  useHasOwnRecipe,
+  useSavedRecipeIds,
+} from '#entities/recipe/recipeData';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
@@ -182,11 +185,12 @@ const RecipeMainInner: React.FC = () => {
     isPaused: !isRecipeFocused || isSheetOpen,
   });
 
-  const userId = useUserId();
+  const hasSaved = useSavedRecipeIds().size > 0;
+  const hasOwnRecipe = useHasOwnRecipe(useUserId());
   const tutorial = useTutorialSequence({
     steps: getRecipeTutorialSteps(t, {
-      hasSaved: () => hasTipFact('recipeSaved', userId),
-      hasOwnRecipe: () => hasTipFact('recipeAdded', userId),
+      hasSaved: () => hasSaved,
+      hasOwnRecipe: () => hasOwnRecipe,
       hasPantryItems: () => screen.hasPantryItems,
     }),
     targetRects: {

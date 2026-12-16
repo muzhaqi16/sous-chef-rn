@@ -68,8 +68,8 @@ export const isDateKey = (value: string): boolean =>
 
 /** A plan's first and last day, as `LocalDate` keys; both are days of the plan. */
 export interface PlanBounds {
-  startDate: string;
-  endDate: string;
+  startsOn: string;
+  endsOn: string;
 }
 
 /**
@@ -79,12 +79,12 @@ export interface PlanBounds {
  */
 export const keepDayInsidePlan = (
   dayKey: string,
-  bounds: PlanBounds | undefined,
+  bounds: PlanBounds | null,
 ): string => {
   if (!bounds) return dayKey;
-  if (![dayKey, bounds.startDate, bounds.endDate].every(isDateKey)) {
+  if (![dayKey, bounds.startsOn, bounds.endsOn].every(isDateKey)) {
     return dayKey;
   }
-  if (dayKey < bounds.startDate) return bounds.startDate;
-  return dayKey > bounds.endDate ? bounds.endDate : dayKey;
+  if (dayKey < bounds.startsOn) return bounds.startsOn;
+  return dayKey > bounds.endsOn ? bounds.endsOn : dayKey;
 };

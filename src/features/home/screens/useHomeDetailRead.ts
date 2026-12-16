@@ -27,7 +27,7 @@ export function useHomeDetailRead(homeId: string) {
     ? {
         ...held,
         // Off, none, until the online read answers.
-        allowJoinCode: surface?.allowJoinCode ?? false,
+        isJoinLinkEnabled: surface?.isJoinLinkEnabled ?? false,
         joinCode: surface?.joinCode ?? null,
         joinLink: surface?.joinLink ?? null,
         invites: surface?.invites ?? [],

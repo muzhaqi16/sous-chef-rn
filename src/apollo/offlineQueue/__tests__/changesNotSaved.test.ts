@@ -58,8 +58,8 @@ jest.mock('#apollo/clientRegistry', () => ({
 const USER = {
   id: 'user-1',
   email: 'test@souschef.dev',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 const ITEM_ID = 'item-1';
 const ROW = {
@@ -68,7 +68,7 @@ const ROW = {
   version: 3,
   itemName: 'Milk',
   storageNotes: 'top shelf',
-  minQuantity: 1,
+  minQuantity: { __typename: 'Quantity', value: 1, unitId: 'unit-pc' },
 } as const;
 
 const stale = () =>

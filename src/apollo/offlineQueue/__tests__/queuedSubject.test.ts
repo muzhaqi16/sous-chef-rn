@@ -31,7 +31,7 @@ import { CreateMealTemplateItemDocument } from '#features/mealPlan/graphql/mealT
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import {
-  ConvertExpiredToWasteDocument,
+  ConvertExpiredPantryItemToWasteDocument,
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,
   DeletePantryItemDocument,
@@ -144,7 +144,7 @@ describe('queuedSubject', () => {
     ],
     [
       'an expired-stock discard names the stack',
-      ConvertExpiredToWasteDocument,
+      ConvertExpiredPantryItemToWasteDocument,
       { id: 'pi-3' },
       ['pi-3'],
       [],
@@ -152,14 +152,14 @@ describe('queuedSubject', () => {
     [
       'opening a package names the batch',
       OpenPantryItemBatchDocument,
-      { id: 'batch-1' },
+      { batchId: 'batch-1', version: 1 },
       ['batch-1'],
       [],
     ],
     [
       'wasting a package names the batch',
       WastePantryItemBatchDocument,
-      { id: 'batch-2' },
+      { batchId: 'batch-2', version: 1 },
       ['batch-2'],
       [],
     ],

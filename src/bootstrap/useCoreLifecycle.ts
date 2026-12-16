@@ -2,6 +2,7 @@ import { useAppStateLifecycle } from '#hooks/app/useAppStateLifecycle';
 import { useNetworkStatusSync } from '#hooks/app/useNetworkStatusSync';
 import { useOnlineQueueSync } from '#hooks/app/useOnlineQueueSync';
 import { usePendingRevocationDrain } from '#hooks/app/usePendingRevocationDrain';
+import { usePhoneContrastSync } from '#hooks/app/usePhoneContrastSync';
 import { NO_STARTUP_HOST, type StartupHost } from './startupHost';
 import { useCoreStartup } from './useCoreStartup';
 
@@ -17,4 +18,5 @@ export function useCoreLifecycle(host: StartupHost = NO_STARTUP_HOST): void {
   usePendingRevocationDrain();
   useCoreStartup(host);
   useAppStateLifecycle();
+  usePhoneContrastSync();
 }

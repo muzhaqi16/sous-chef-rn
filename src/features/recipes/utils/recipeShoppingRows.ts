@@ -53,24 +53,27 @@ export function recipeShoppingRows(
       const item = ingredient.item
         ? { itemId: ingredient.item.id }
         : typedItemRef(itemName, mintId);
-      // An unstated amount is a line with none. A legacy zero states nothing
-      // either, and the API refuses a quantity that is not above it.
+      // An amount goes in the ingredient's unit, else none is stated and the
+      // list takes the server's default. A legacy zero states nothing either,
+      // and the API refuses a quantity that is not above it.
+      const { unit } = ingredient;
       const stated = ingredient.quantity;
-      const quantity = stated !== null && stated > 0 ? stated : null;
-      const unit = ingredient.unit;
+      const quantity = stated !== null && stated > 0 && unit ? stated : null;
       return {
         recipeIngredientId: ingredient.id,
         display: {
           itemName,
           quantity,
-          unitName: firstNonBlank(unit?.symbol, unit?.name) ?? null,
+          unitName:
+            quantity === null
+              ? null
+              : firstNonBlank(unit?.symbol, unit?.name) ?? null,
           itemId: itemIdOf(item),
         },
         input: {
           id,
           item,
-          ...(quantity !== null && { quantity }),
-          ...(unit && { unit: { id: unit.id } }),
+          ...(quantity !== null && unit && { quantity, unit: { id: unit.id } }),
           recipeContext: {
             recipeId,
             recipeIngredientId: ingredient.id,

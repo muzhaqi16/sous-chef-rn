@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 import { useTranslation, type TranslateFn } from '#i18n';
 import { useApolloClient, useLazyQuery } from '@apollo/client/react';
 import {
-  MatchRecipeIngredientsToPantryDocument,
+  RecipeIngredientMatchesDocument,
   RecipeCookUsesDocument,
-  type MatchRecipeIngredientsToPantryQuery,
+  type RecipeIngredientMatchesQuery,
 } from '#features/recipes/graphql/recipe.generated';
 import type {
   IngredientMatch,
@@ -25,7 +25,10 @@ import {
   type MatchUpdate,
 } from '#features/recipes/domain/cookReview';
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  type IngredientUsageInput,
+} from '#graphql/generated/schemaTypes';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import {
   cookOutcome,
@@ -59,7 +62,7 @@ import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
 type MatchAnswer =
-  MatchRecipeIngredientsToPantryQuery['matchRecipeIngredientsToPantry'][number];
+  RecipeIngredientMatchesQuery['recipeIngredientMatches'][number];
 
 const toIngredientMatch = (
   answer: MatchAnswer,
@@ -67,8 +70,8 @@ const toIngredientMatch = (
 ): IngredientMatch => ({
   ingredientId: answer.ingredient.id,
   isAvailable: answer.isAvailable,
-  suggestedQuantity: answer.suggestedQuantity,
-  suggestedUnit: heldEntry(units, answer.suggestedUnit),
+  suggestedQuantity: answer.suggestedQuantity?.value ?? null,
+  suggestedUnit: heldEntry(units, answer.suggestedQuantity?.unit),
   matchedStackId: answer.matchedPantryItem?.id ?? null,
   alternativeStackIds: answer.alternativeMatches.map(stack => stack.id),
 });
@@ -241,10 +244,9 @@ const updatedLine = (line: ReviewLine, update: MatchUpdate): ReviewLine => ({
 
 /** A cook row as the answer and the page read state it. */
 interface CookedUseRow {
-  quantityUsed: number;
-  usageUnit: { id: string } | null;
+  quantityUsed: { value: number; unit: { id: string } };
   /** The stack drawn, with what it holds after the cook where the answer says. */
-  pantryItem: { id: string; quantity?: number } | null;
+  pantryItem: { id: string; quantity?: { value: number } } | null;
 }
 
 const recordedUses = (
@@ -257,16 +259,28 @@ const recordedUses = (
       ? [
           {
             pantryItemId: node.pantryItem.id,
-            quantityUsed: node.quantityUsed,
-            unit: heldEntry(units, node.usageUnit),
+            quantityUsed: node.quantityUsed.value,
+            unit: heldEntry(units, node.quantityUsed.unit),
             // A later page names its stack by key alone: as the review read
             // it, which is what the device holds until the feed brings the cook.
             stackLeft:
-              node.pantryItem.quantity ?? reviewed.get(node.pantryItem.id) ?? 0,
+              node.pantryItem.quantity?.value ??
+              reviewed.get(node.pantryItem.id) ??
+              0,
           },
         ]
       : [],
   );
+
+/** A reviewed draw as the cook sends it, its amount in the unit it names. */
+const usageInputOf = ({
+  actualQuantity,
+  actualUnitId,
+  ...usage
+}: CookUsage): IngredientUsageInput => ({
+  ...usage,
+  actualQuantity: { value: actualQuantity, unit: { id: actualUnitId } },
+});
 
 // Each page is a request; a cook draws far fewer stacks than this many pages hold.
 const MAX_USE_PAGES = 5;
@@ -293,7 +307,7 @@ export function useRecipeIngredientMatching(
   const editableMatches = review.map(line => editableOf(line, stackOf));
 
   const [loadMatchesQuery] = useLazyQuery(
-    MatchRecipeIngredientsToPantryDocument,
+    RecipeIngredientMatchesDocument,
     // Matches read current pantry stock, so a reopened flow must ask again;
     // a re-execute otherwise inherits the client's `cache-first`.
     {
@@ -316,18 +330,19 @@ export function useRecipeIngredientMatching(
     option: SubstituteOptionData,
     servingsRatio: number,
   ): OfferedSwap => {
-    const ratio = option.scaled ? servingsRatio : 1;
+    const ratio = option.isScaled ? servingsRatio : 1;
     const parts = option.parts.map(part => {
-      const quantity = part.quantity * ratio;
+      const quantity = part.quantity.value * ratio;
+      const { unit } = part.quantity;
       return {
         key: part.item.id,
         text: t('recipes.substitutes.part', {
-          amount: formatQuantityWithUnit(quantity, heldEntry(units, part.unit)),
+          amount: formatQuantityWithUnit(quantity, heldEntry(units, unit)),
           name: part.item.name,
         }),
         stackId: part.pantryItem?.id ?? null,
         quantity,
-        unitId: part.unit.id,
+        unitId: unit.id,
       };
     });
     return {
@@ -385,7 +400,7 @@ export function useRecipeIngredientMatching(
     );
   };
 
-  // The reviewed cook is the quick cook's own write with `exactStacks`: one
+  // The reviewed cook is the quick cook's own write with `shouldUseExactStacks`: one
   // transaction, so it deducts every stack stated or none. Held as a pending
   // layer that draws what it states.
   const reviewedCook = useLocalWrite(markRecipeAsCookedWrite, {
@@ -420,7 +435,7 @@ export function useRecipeIngredientMatching(
       } catch (error) {
         errorService.reportError(error, { operation: 'Read cook uses' });
       }
-      const [edge] = result?.data?.recipeCookingLogs.edges ?? [];
+      const [edge] = result?.data?.recipeCookingLogsConnection.edges ?? [];
       if (edge?.node.id !== cookingLogId) return null;
       const connection = edge.node.pantryItemsUsedConnection;
       uses.push(...recordedUses(connection.edges, reviewed, units));
@@ -446,7 +461,7 @@ export function useRecipeIngredientMatching(
     let result;
     try {
       result = await loadMatchesQuery({
-        variables: { recipeId, pantryId, servings },
+        variables: { recipeId, pantryId, servingsToCook: servings },
       });
     } catch (error) {
       errorService.reportError(error, {
@@ -455,7 +470,7 @@ export function useRecipeIngredientMatching(
     }
     if (!result) return 'unavailable';
 
-    const answered = result.data?.matchRecipeIngredientsToPantry;
+    const answered = result.data?.recipeIngredientMatches;
     // A read that failed (offline) is not an empty answer.
     if (!answered) return 'unavailable';
     const matches = answered.map(answer => toIngredientMatch(answer, units));
@@ -548,7 +563,17 @@ export function useRecipeIngredientMatching(
       }
       const pantryItem = em.selectedStack;
       const quantity = em.adjustedQuantity;
-      if (!em.isIncluded || !pantryItem || quantity === null || quantity <= 0) {
+      // Stated in the line's unit, else the server's, else the stack's own; a
+      // stack whose unit the server has not named yet has none to state.
+      const unitId =
+        em.adjustedUnitId ?? em.match.suggestedUnit?.id ?? pantryItem?.unitId;
+      if (
+        !em.isIncluded ||
+        !pantryItem ||
+        quantity === null ||
+        quantity <= 0 ||
+        !unitId
+      ) {
         return [];
       }
       return [
@@ -556,10 +581,7 @@ export function useRecipeIngredientMatching(
           recipeIngredientId: em.ingredient.id,
           pantryItemId: pantryItem.id,
           actualQuantity: quantity,
-          actualUnitId:
-            em.adjustedUnitId ??
-            em.match.suggestedUnit?.id ??
-            pantryItem.unitId,
+          actualUnitId: unitId,
         }),
       ];
     });
@@ -598,12 +620,12 @@ export function useRecipeIngredientMatching(
         id: cookingLogId,
         recipeId,
         pantryId,
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
         // Each entry draws on the stack it names and no other; an
         // ingredient with no entry is left alone.
-        exactStacks: true,
-        ingredientsUsed,
-        servings: cook?.servings,
+        shouldUseExactStacks: true,
+        ingredientsUsed: ingredientsUsed.map(usageInputOf),
+        servingsCooked: cook?.servings,
         notes: cook?.notes,
       },
     };

@@ -8,19 +8,31 @@ describe('the currencies on the device', () => {
       seed: [
         theReference({
           currencies: [
-            { id: 'cur-all', code: 'ALL', decimalPlaces: 0, isActive: false },
-            { id: 'cur-eur', code: 'EUR', decimalPlaces: 2, isActive: true },
+            {
+              id: 'cur-all',
+              currencyCode: 'ALL',
+              decimalPlaces: 0,
+              isActive: false,
+            },
+            {
+              id: 'cur-eur',
+              currencyCode: 'EUR',
+              decimalPlaces: 2,
+              isActive: true,
+            },
           ],
         }),
       ],
     });
 
     expect(
-      result.current?.map(({ code, decimalPlaces, isActive }) => ({
-        code,
-        decimalPlaces,
-        isActive,
-      })),
+      result.current?.map(
+        ({ currencyCode: code, decimalPlaces, isActive }) => ({
+          code,
+          decimalPlaces,
+          isActive,
+        }),
+      ),
     ).toEqual([
       { code: 'ALL', decimalPlaces: 0, isActive: false },
       { code: 'EUR', decimalPlaces: 2, isActive: true },

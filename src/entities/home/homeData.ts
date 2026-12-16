@@ -40,7 +40,7 @@ const toHomeMember = (row: HomeMembershipRow): HomeMember => ({
   userId: row.userId,
   role: row.role,
   displayName: row.displayName,
-  sharesDietaryNeeds: row.sharesDietaryNeeds,
+  isSharingDietaryNeeds: row.isSharingDietaryNeeds,
   canViewPantry: row.canViewPantry,
   canAddItems: row.canAddItems,
   canRemoveItems: row.canRemoveItems,

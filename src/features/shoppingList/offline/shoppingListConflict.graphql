@@ -1,0 +1,23 @@
+# The list a stale change of its state is compared with: what it held and what the server holds now.
+query ShoppingListForConflict($id: ID!) {
+  shoppingList(id: $id) {
+    version
+    id
+    ...ShoppingListConflict_shoppingList
+  }
+}
+
+fragment ShoppingListConflict_shoppingList on ShoppingList {
+  version
+  id
+  isDefault
+  status
+  completedAt
+  templateName
+  isRecurring
+  recurringPattern
+  recurringInterval
+  nextRecurrenceOn
+  isReminderEnabled
+  reminderOn
+}

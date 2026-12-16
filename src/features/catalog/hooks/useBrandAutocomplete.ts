@@ -48,13 +48,14 @@ export function useBrandAutocomplete(
 
   const search = (term: string) => {
     onFailedRead(
-      searchBrands({ variables: { search: term, limit: 20 } }),
+      searchBrands({ variables: { search: term, first: 20 } }),
       error => logger.warn('Brand autocomplete failed', error),
     );
   };
 
   const getResults = (): BrandItem[] => {
-    const searchedBrands = brandsData?.brands.edges.map(e => e.node) ?? [];
+    const searchedBrands =
+      brandsData?.brandsConnection.edges.map(e => e.node) ?? [];
     return searchedBrands.map(brand => ({
       id: brand.id,
       name: brand.name,

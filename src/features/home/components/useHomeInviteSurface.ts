@@ -22,7 +22,7 @@ export function useHomeInviteSurface(
   const home = data?.home;
   if (!home) return null;
   return {
-    allowJoinCode: home.allowJoinCode,
+    isJoinLinkEnabled: home.isJoinLinkEnabled,
     joinCode: home.joinCode ?? null,
     joinLink: home.joinLink?.universal ?? null,
     invites: home.invitesConnection.edges.map(({ node }) => ({

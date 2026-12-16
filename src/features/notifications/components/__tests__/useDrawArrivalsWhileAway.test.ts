@@ -29,9 +29,9 @@ const drawingFor = (choices: NotificationPreferencesSeed = {}) =>
       anAccount({
         id: 'user-1',
         notifications: {
-          pushEnabled: true,
-          lowStockAlerts: true,
-          quietHoursEnabled: false,
+          isPushEnabled: true,
+          isLowStockAlertsEnabled: true,
+          isQuietHoursEnabled: false,
           ...choices,
         },
       }),
@@ -69,7 +69,7 @@ describe('a notification arriving while the app is away', () => {
 
   it('is not drawn in quiet hours', () => {
     drawingFor({
-      quietHoursEnabled: true,
+      isQuietHoursEnabled: true,
       quietHoursStart: '00:00',
       quietHoursEnd: '23:59',
       quietHoursTimezone: 'UTC',
@@ -81,7 +81,7 @@ describe('a notification arriving while the app is away', () => {
   });
 
   it('is not drawn when its toggle is off', () => {
-    drawingFor({ lowStockAlerts: false });
+    drawingFor({ isLowStockAlertsEnabled: false });
 
     lowStockArrives();
 

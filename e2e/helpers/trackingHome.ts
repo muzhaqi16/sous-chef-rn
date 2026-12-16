@@ -89,7 +89,7 @@ export async function openTrackingHome(name: string): Promise<TrackingHome> {
     `mutation ($input: CreateHomeInput!) { createHome(input: $input) { __typename
       ... on CreateHomePayload { home { id pantriesConnection(first: 2) { edges { node { id isDefault } } } } }
       ${ERROR} } }`,
-    { input: { name, createDefaultPantry: true } },
+    { input: { name, shouldCreateDefaultPantry: true } },
   );
   const home = payloadOf(createHome, 'CreateHomePayload').home;
   const pantries = home?.pantriesConnection.edges.map(edge => edge.node) ?? [];
@@ -153,21 +153,24 @@ export async function seedStack(
     | { packages: SeededPackages }
   ),
 ): Promise<SeededStack> {
-  const amount =
+  const quantity =
     'packages' in stack
       ? {
-          amount: {
-            packages: {
-              count: stack.packages.count,
-              unitId: await unitId(stack.packages.unit),
-              size: {
-                netWeight: stack.packages.size.quantity,
-                netWeightUnitId: await unitId(stack.packages.size.unit),
-              },
+          packages: {
+            count: stack.packages.count,
+            unit: { id: await unitId(stack.packages.unit) },
+            size: {
+              value: stack.packages.size.quantity,
+              unit: { id: await unitId(stack.packages.size.unit) },
             },
           },
         }
-      : { quantity: stack.quantity, unit: { id: await unitId(stack.unit) } };
+      : {
+          measured: {
+            value: stack.quantity,
+            unit: { id: await unitId(stack.unit) },
+          },
+        };
   const { createPantryItem } = await asTestUser<{
     createPantryItem: {
       __typename: string;
@@ -181,7 +184,7 @@ export async function seedStack(
       input: {
         pantryId,
         item: { inline: { name: stack.name } },
-        ...amount,
+        quantity,
         today: localDate(),
         ...(stack.expiresOn ? { expiresOn: stack.expiresOn } : {}),
       },
@@ -197,12 +200,18 @@ export async function stackOnServer(
   id: string,
 ): Promise<{ quantity: number; unit: string }> {
   const { pantryItem } = await asTestUser<{
-    pantryItem: { quantity: number; unit: { symbol: string } } | null;
-  }>('query ($id: ID!) { pantryItem(id: $id) { quantity unit { symbol } } }', {
-    id,
-  });
+    pantryItem: {
+      quantity: { value: number; unit: { symbol: string } };
+    } | null;
+  }>(
+    'query ($id: ID!) { pantryItem(id: $id) { quantity { value unit { symbol } } } }',
+    { id },
+  );
   if (!pantryItem) throw new Error(`No stack ${id}`);
-  return { quantity: pantryItem.quantity, unit: pantryItem.unit.symbol };
+  return {
+    quantity: pantryItem.quantity.value,
+    unit: pantryItem.quantity.unit.symbol,
+  };
 }
 
 /** A private recipe whose ingredients name the seeded stacks' items. */
@@ -220,8 +229,10 @@ export async function seedRecipe(recipe: {
     recipe.ingredients.map(async ingredient => ({
       name: ingredient.name,
       itemId: ingredient.itemId,
-      quantity: ingredient.quantity,
-      unitId: await unitId(ingredient.unit),
+      quantity: {
+        value: ingredient.quantity,
+        unit: { id: await unitId(ingredient.unit) },
+      },
     })),
   );
   const { createRecipe } = await asTestUser<{
@@ -264,8 +275,8 @@ export async function seedPlannedMeal(
         homeId,
         name: 'Cook',
         planType: 'DAILY',
-        startDate: today,
-        endDate: today,
+        startsOn: today,
+        endsOn: today,
       },
     },
   );
@@ -282,7 +293,7 @@ export async function seedPlannedMeal(
         mealPlanId: plan.id,
         meal: { recipeId },
         mealType: 'DINNER',
-        date: today,
+        plannedOn: today,
       },
     },
   );
@@ -319,13 +330,11 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
   type Node = {
     id: string;
     itemName: string;
-    quantity: number;
-    unit: { symbol: string };
-    netWeight: number | null;
-    netWeightUnit: { symbol: string } | null;
-    remainingNetWeight: number | null;
+    quantity: { value: number; unit: { symbol: string } };
+    packageSize: { value: number; unit: { symbol: string } } | null;
+    remaining: { value: number } | null;
     amountLeft: { value: number; unit: { symbol: string } };
-    heldQuantity: number;
+    heldQuantity: { value: number };
     stockBreakdown: { fullPackages: number };
     activeBatchCount: number;
     purchase: { totalPrice: { amount: number } | null } | null;
@@ -334,9 +343,10 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
     pantry: { itemsConnection: { edges: { node: Node }[] } } | null;
   }>(
     `query ($id: ID!) { pantry(id: $id) { id itemsConnection(first: 50) { edges { node {
-      id itemName quantity unit { symbol } netWeight netWeightUnit { symbol }
-      remainingNetWeight amountLeft { value unit { symbol } }
-      heldQuantity stockBreakdown { fullPackages } activeBatchCount
+      id itemName quantity { value unit { symbol } }
+      packageSize { value unit { symbol } } remaining { value }
+      amountLeft { value unit { symbol } }
+      heldQuantity { value } stockBreakdown { fullPackages } activeBatchCount
       purchase { id totalPrice { amount currencyCode } }
     } } } } }`,
     { id: pantryId },
@@ -345,16 +355,16 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
   return pantry.itemsConnection.edges.map(({ node }) => ({
     id: node.id,
     itemName: node.itemName,
-    quantity: node.quantity,
-    unit: node.unit.symbol,
-    netWeight: node.netWeight,
-    netWeightUnit: node.netWeightUnit?.symbol ?? null,
-    remainingNetWeight: node.remainingNetWeight,
+    quantity: node.quantity.value,
+    unit: node.quantity.unit.symbol,
+    netWeight: node.packageSize?.value ?? null,
+    netWeightUnit: node.packageSize?.unit.symbol ?? null,
+    remainingNetWeight: node.remaining?.value ?? null,
     amountLeft: {
       value: node.amountLeft.value,
       unit: node.amountLeft.unit.symbol,
     },
-    heldQuantity: node.heldQuantity,
+    heldQuantity: node.heldQuantity.value,
     fullPackages: node.stockBreakdown.fullPackages,
     activeBatchCount: node.activeBatchCount,
     totalPaid: node.purchase?.totalPrice?.amount ?? null,
@@ -366,15 +376,14 @@ export async function historyOnServer(
   stackId: string,
 ): Promise<{ quantityUsed: number; unit: string | null; usedAt: string }[]> {
   type Node = {
-    quantityUsed: number;
+    quantityUsed: { value: number; unit: { symbol: string } };
     usedAt: string;
-    usageUnit: { symbol: string } | null;
   };
   const { pantryItem } = await asTestUser<{
     pantryItem: { usageRecordsConnection: { edges: { node: Node }[] } } | null;
   }>(
     `query ($id: ID!) { pantryItem(id: $id) { id usageRecordsConnection(first: 20) { edges { node {
-      id quantityUsed usedAt usageUnit { id symbol }
+      id quantityUsed { value unit { id symbol } } usedAt
     } } } } }`,
     { id: stackId },
   );
@@ -383,16 +392,17 @@ export async function historyOnServer(
     .map(({ node }) => node)
     .sort((a, b) => a.usedAt.localeCompare(b.usedAt))
     .map(node => ({
-      quantityUsed: node.quantityUsed,
-      unit: node.usageUnit?.symbol ?? null,
+      quantityUsed: node.quantityUsed.value,
+      unit: node.quantityUsed.unit.symbol,
       usedAt: node.usedAt,
     }));
 }
 
-/** Uses `quantity` of a stack through the API, as another member's device would. */
+/** Uses `quantity` `unit` of a stack through the API, as another member's device would. */
 export async function useOnServer(
   stackId: string,
   quantity: number,
+  unit: string,
 ): Promise<void> {
   const { createPantryItemUsage } = await asTestUser<{
     createPantryItemUsage: { __typename: string };
@@ -401,7 +411,9 @@ export async function useOnServer(
     {
       input: {
         pantryItemId: stackId,
-        amount: { quantity },
+        quantity: {
+          measured: { value: quantity, unit: { id: await unitId(unit) } },
+        },
         purpose: 'GENERAL',
         today: localDate(),
       },
@@ -416,16 +428,16 @@ export async function confidenceOnServer(
 ): Promise<{ quantity: number; lastConfirmedAt: string }> {
   const { pantryItem } = await asTestUser<{
     pantryItem: {
-      quantity: number;
+      quantity: { value: number };
       stockConfidence: { lastConfirmedAt: string };
     } | null;
   }>(
-    'query ($id: ID!, $today: LocalDate!) { pantryItem(id: $id) { id quantity stockConfidence(today: $today) { lastConfirmedAt } } }',
+    'query ($id: ID!, $today: LocalDate!) { pantryItem(id: $id) { id quantity { value } stockConfidence(today: $today) { lastConfirmedAt } } }',
     { id: stackId, today: localDate() },
   );
   if (!pantryItem) throw new Error(`No stack ${stackId}`);
   return {
-    quantity: pantryItem.quantity,
+    quantity: pantryItem.quantity.value,
     lastConfirmedAt: pantryItem.stockConfidence.lastConfirmedAt,
   };
 }

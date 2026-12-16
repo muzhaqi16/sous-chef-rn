@@ -299,7 +299,9 @@ describe('DietaryRestrictionSelector', () => {
       <DietaryRestrictionSelector {...defaultProps} onAdd={onAdd} />,
       {
         link: new EdgeServer().answers(SearchAvoidableFoodsDocument, {
-          searchItems: { edges: [{ node: { id: 'bacon', name: 'Bacon' } }] },
+          searchItemsConnection: {
+            edges: [{ node: { id: 'bacon', name: 'Bacon' } }],
+          },
         }).link,
       },
     );

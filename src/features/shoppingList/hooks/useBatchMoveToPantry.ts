@@ -89,7 +89,7 @@ export function useBatchMoveToPantry({
       alreadyThereCount += payload.summary.skipped;
       failedCount += payload.summary.failed;
       for (const line of payload.results) {
-        if (line.success) continue;
+        if (line.didSucceed) continue;
         failed.push({
           name: line.itemName,
           code: line.failure?.code,

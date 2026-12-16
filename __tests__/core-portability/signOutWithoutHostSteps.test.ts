@@ -41,8 +41,8 @@ const answering = () =>
           __typename: 'User',
           id: 'user-1',
           email: SIGN_IN.email,
-          emailVerified: true,
-          onBoarded: true,
+          isEmailVerified: true,
+          isOnboarded: true,
           settings: { preferredCurrency: 'USD' },
         },
       },
@@ -80,7 +80,7 @@ it('leaves no tokens, read answers, queued writes or session-scoped state', asyn
   await readMissing(client);
   await applyAccountSettings(
     client,
-    { theme: 'DARK' },
+    { isTutorialsEnabled: false },
     { fallback: '', present: 'none' },
   );
   useNotificationStore.getState().noteOpenedFromPush('n-1');

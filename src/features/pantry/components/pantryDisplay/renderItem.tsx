@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
+import { PresenceRow } from '#components/atoms/PresenceRow';
 import { PantryItemCard } from '../PantryItemCard';
 import type { PantryListItemNode } from '#features/pantry/hooks/usePantryQuery';
 
@@ -13,7 +14,9 @@ export type PantryListNode = PantryListItemNode;
  * cache subscription via useFragment.
  */
 export const renderItem = ({ item }: ListRenderItemInfo<PantryListNode>) => (
-  <PantryItemCard pantryItemId={item.id} />
+  <PresenceRow rowKey={item.id}>
+    <PantryItemCard pantryItemId={item.id} />
+  </PresenceRow>
 );
 
 export const pantryListKeyExtractor = (item: PantryListNode) => item.id;

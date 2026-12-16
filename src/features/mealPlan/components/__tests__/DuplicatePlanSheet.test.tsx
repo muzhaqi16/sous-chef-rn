@@ -24,8 +24,8 @@ describe('DuplicatePlanSheet', () => {
   const mockMealPlan = {
     id: 'mp-1',
     name: 'Weekly Plan',
-    startDate: '2025-03-01',
-    endDate: '2025-03-07',
+    startsOn: '2025-03-01',
+    endsOn: '2025-03-07',
   };
 
   const defaultProps = {
@@ -170,8 +170,8 @@ describe('DuplicatePlanSheet', () => {
   it('steps the copy a week at a time, across a month boundary', async () => {
     const user = confirmWith({
       ...mockMealPlan,
-      startDate: '2025-03-22',
-      endDate: '2025-03-28',
+      startsOn: '2025-03-22',
+      endsOn: '2025-03-28',
     });
     await user.press(screen.getByTestId('icon-chevron-forward'));
     await user.press(duplicateButton());
@@ -184,8 +184,8 @@ describe('DuplicatePlanSheet', () => {
   it('copies a one-day plan onto one day', async () => {
     const user = confirmWith({
       ...mockMealPlan,
-      startDate: '2025-03-07',
-      endDate: '2025-03-07',
+      startsOn: '2025-03-07',
+      endsOn: '2025-03-07',
     });
     await user.press(duplicateButton());
 

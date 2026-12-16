@@ -17,6 +17,9 @@ import { usePantryItemSubmission } from '../usePantryItemSubmission';
 
 const PANTRY_ID = 'pantry-1';
 
+/** `value` in the form's cups, as a write states an amount. */
+const inCups = (value: number) => ({ value, unit: { id: 'unit-cup' } });
+
 /** Two of milk in a picked unit: the form as the sheet hands it over valid. */
 const form = (
   over: Partial<AddPantryItemFormData> = {},
@@ -119,19 +122,19 @@ describe('what is sent', () => {
       { quantityInput: '1 1/2' },
       {
         pantryId: PANTRY_ID,
-        amount: { measured: { quantity: 1.5, unit: { id: 'unit-cup' } } },
+        stockAmount: { measured: { value: 1.5, unit: { id: 'unit-cup' } } },
         today: todayKey(),
       },
     ],
     [
-      'a unit typed by its name',
-      { unitId: null },
-      { amount: { measured: { unit: { name: 'cups' } } } },
+      'a whole count with no unit as that many packages, which the server counts in the item’s own unit',
+      { unit: '', unitId: null },
+      { stockAmount: { packages: { count: 2 } } },
     ],
     [
-      'no unit for none',
-      { unit: '', unitId: null },
-      { amount: { measured: { unit: undefined } } },
+      'a fraction with no unit in pieces',
+      { quantityInput: '1 1/2', unit: '', unitId: null },
+      { stockAmount: { measured: { value: 1.5, unit: { symbol: 'pc' } } } },
     ],
     [
       'the item by its trimmed name, brand and category',
@@ -140,7 +143,7 @@ describe('what is sent', () => {
         item: {
           inline: {
             name: 'Milk',
-            brand: 'Organic Valley',
+            brandName: 'Organic Valley',
             category: { name: 'Dairy' },
           },
         },
@@ -149,7 +152,7 @@ describe('what is sent', () => {
     [
       'no brand for one of spaces',
       { brand: '  ' },
-      { item: { inline: { brand: undefined } } },
+      { item: { inline: { brandName: undefined } } },
     ],
     [
       'how it is kept',
@@ -159,12 +162,12 @@ describe('what is sent', () => {
     [
       'a picked location by its id',
       { selectedStorageLocationId: 'loc-1', storageLocation: 'Chest freezer' },
-      { storage: { location: { id: 'loc-1' } } },
+      { storage: { storageLocation: { id: 'loc-1' } } },
     ],
     [
       'a typed location by its name',
       { storageLocation: 'Top shelf' },
-      { storage: { location: { name: 'Top shelf' } } },
+      { storage: { storageLocation: { name: 'Top shelf' } } },
     ],
     [
       'trimmed notes',
@@ -184,17 +187,17 @@ describe('what is sent', () => {
     [
       'both thresholds',
       { minQuantity: '1', restockQuantity: '5' },
-      { thresholds: { minQuantity: 1, restockQuantity: 5 } },
+      { thresholds: { minQuantity: inCups(1), restockQuantity: inCups(5) } },
     ],
     [
       'a restock amount alone',
       { restockQuantity: '5' },
-      { thresholds: { minQuantity: undefined, restockQuantity: 5 } },
+      { thresholds: { minQuantity: undefined, restockQuantity: inCups(5) } },
     ],
     [
       'a measure inside a package as its size',
       { sizeInput: '500', sizeUnitId: 'unit-g', sizeUnitType: 'WEIGHT' },
-      { netWeight: { netWeight: 500, netWeightUnitId: 'unit-g' } },
+      { packageSize: { value: 500, unit: { id: 'unit-g' } } },
     ],
     [
       'a count inside a package as what it is used by',
@@ -206,9 +209,9 @@ describe('what is sent', () => {
         sizeUnitType: 'COUNT',
       },
       {
-        netWeight: undefined,
+        packageSize: undefined,
         measurementProfile: {
-          portionUnitId: 'unit-can',
+          portionUnit: { id: 'unit-can' },
           portionsPerTrackingUnit: 10,
         },
       },
@@ -221,10 +224,15 @@ describe('what is sent', () => {
         sizeUnitId: 'unit-lb',
         sizeUnitType: 'WEIGHT',
       },
-      { netWeight: undefined, measurementProfile: undefined },
+      { packageSize: undefined, measurementProfile: undefined },
     ],
-  ])('%s', async (_what, over, input) => {
-    expect(await sent(form(over))).toMatchObject(input);
+  ])('%s', async (_what, over, expected) => {
+    const input = await sent(form(over));
+    // A field expected undefined is not sent at all.
+    for (const [field, value] of Object.entries(expected)) {
+      if (value === undefined) expect(input).not.toHaveProperty(field);
+      else expect(input).toMatchObject({ [field]: value });
+    }
   });
 });
 
@@ -234,9 +242,7 @@ describe('what was paid', () => {
     ['a cost of nothing', true, { costPerUnit: '0' }],
     ['a cost with prices off', false, { costPerUnit: '4.99' }],
   ])('is not stated for %s', async (_what, pricesOn, over) => {
-    expect(await sent(form(over), pricesOn)).toMatchObject({
-      purchase: undefined,
-    });
+    expect(await sent(form(over), pricesOn)).not.toHaveProperty('purchase');
   });
 
   it.each<[string, boolean, Partial<AddPantryItemFormData>, object]>([
@@ -245,7 +251,11 @@ describe('what was paid', () => {
       true,
       { costPerUnit: '4.99' },
       {
-        costPerUnit: { amount: 4.99, currencyCode: 'USD' },
+        // The price of one of the unit the amount is in.
+        unitPrice: {
+          money: { amount: '4.99', currencyCode: 'USD' },
+          per: inCups(1),
+        },
         acquisitionMethod: 'PURCHASED',
       },
     ],

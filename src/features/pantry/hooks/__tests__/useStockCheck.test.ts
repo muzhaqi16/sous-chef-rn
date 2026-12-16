@@ -56,7 +56,7 @@ const recorded = (
   outcomes: readonly {
     id: string;
     refused?: 'VERSION_CONFLICT';
-    landed?: { version: number; quantity: number };
+    landed?: { version: number; quantity: { value: number } };
   }[],
   left: readonly PantryItemSeed[] = [],
 ): AnswerOf<typeof RecordPantryStockCheckDocument> => ({
@@ -73,7 +73,7 @@ const recorded = (
     },
     results: outcomes.map(({ id, refused, landed }) => ({
       pantryItemId: id,
-      success: !refused,
+      didSucceed: !refused,
       failure: refused ? { code: refused, issues: [] } : null,
       pantryItem: landed ? { id, ...landed } : null,
     })),
@@ -149,10 +149,10 @@ it('sends each answer against the version seen, and hands back a stale row', asy
         {
           pantryItemId: 'eggs',
           answer: 'SOME_LEFT',
-          expectedVersion: 4,
-          quantity: 6,
+          version: 4,
+          quantity: { value: 6, unit: { id: 'unit-pc' } },
         },
-        { pantryItemId: 'milk', answer: 'USED_UP', expectedVersion: 7 },
+        { pantryItemId: 'milk', answer: 'USED_UP', version: 7 },
       ],
     }),
   ]);
@@ -166,6 +166,34 @@ it('sends each answer against the version seen, and hands back a stale row', asy
       },
     ],
   });
+});
+
+// A count with no unit picked is in the stack's own: the server never picks one.
+it('recounts with no unit picked in the unit the stack is counted in', async () => {
+  const server = naming(eggs).answers(
+    RecordPantryStockCheckDocument,
+    recorded([{ id: 'eggs' }]),
+  );
+  const { result } = checkOn(server, kitchen(eggs));
+  const [eggRow] = await rowsOf(server, result);
+  if (!eggRow) throw new Error('the check names the eggs');
+
+  await answer(result.current.check, [
+    { row: eggRow, choice: { answer: 'SOME_LEFT', quantity: 3 } },
+  ]);
+
+  expect(sentChecks(server)).toEqual([
+    expect.objectContaining({
+      entries: [
+        {
+          pantryItemId: 'eggs',
+          answer: 'SOME_LEFT',
+          version: 4,
+          quantity: { value: 3, unit: { id: 'unit-pc' } },
+        },
+      ],
+    }),
+  ]);
 });
 
 // CHECK-04: a carton found holding 40 of its 64 fl oz reads so at once, as
@@ -202,9 +230,8 @@ it('shows a partial package as found while the check is queued', async () => {
   expect(sentChecks(server)[0]).toMatchObject({
     entries: [
       {
-        quantity: 1,
-        remainingNetWeight: 40,
-        remainingNetWeightUnitId: milkRow.contents.unitId,
+        quantity: { value: 1, unit: { id: 'unit-carton' } },
+        remaining: { value: 40, unit: { id: milkRow.contents.unitId } },
       },
     ],
   });
@@ -230,7 +257,10 @@ describe('what is left to check after the eggs are used up', () => {
   it('drops the eggs once the server records them used up', async () => {
     const server = naming(eggs, milk).answers(
       RecordPantryStockCheckDocument,
-      recorded([{ id: 'eggs', landed: { version: 5, quantity: 0 } }], [milk]),
+      recorded(
+        [{ id: 'eggs', landed: { version: 5, quantity: { value: 0 } } }],
+        [milk],
+      ),
     );
 
     expect(await answerEggsUsedUp(server)).toEqual(['milk']);
@@ -409,9 +439,7 @@ it('moves a due stack on by its step when it is answered Still good', async () =
 
   expect(sentChecks(server)[0]).toMatchObject({
     today: TODAY,
-    entries: [
-      { pantryItemId: 'yogurt', answer: 'STILL_GOOD', expectedVersion: 3 },
-    ],
+    entries: [{ pantryItemId: 'yogurt', answer: 'STILL_GOOD', version: 3 }],
   });
   expect(result.current.held).toMatchObject(movedOn);
 });

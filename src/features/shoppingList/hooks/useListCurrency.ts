@@ -13,5 +13,5 @@ export function useListCurrency(
   const preferred = usePreferredCurrency();
   const list = useShoppingList(listId ?? null);
   if (!list) return null;
-  return resolveCurrency(list.currency, preferred);
+  return resolveCurrency(list.currencyCode, preferred);
 }

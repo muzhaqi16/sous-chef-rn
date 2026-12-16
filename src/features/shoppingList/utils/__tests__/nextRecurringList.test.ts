@@ -1,3 +1,5 @@
+import { addDays } from 'date-fns';
+import { toDateKey } from '#domain/dateKey';
 import { RecurringPattern } from '#graphql/generated/schemaTypes';
 import { advanceRecurringDate, nextRecurringList } from '../nextRecurringList';
 import type { CopyableList } from '../listFromTemplate';
@@ -103,7 +105,7 @@ describe('nextRecurringList', () => {
       id: 'line-1',
       itemId: 'item-1',
     });
-    expect(derived.nextRecurringDate).toBe('2026-03-17T09:00:00.000Z');
+    expect(derived.nextRecurrenceOn).toBe(toDateKey(addDays(NOW, 7)));
   });
 
   it('treats a missing interval as zero, as the server does', () => {
@@ -116,6 +118,6 @@ describe('nextRecurringList', () => {
       mintId,
     });
 
-    expect(derived.nextRecurringDate).toBe(NOW.toISOString());
+    expect(derived.nextRecurrenceOn).toBe(toDateKey(NOW));
   });
 });

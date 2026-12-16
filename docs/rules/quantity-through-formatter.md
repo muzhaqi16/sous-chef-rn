@@ -19,13 +19,13 @@ Logical, conditional and arithmetic operands are followed, so `{item.minQuantity
 ## Use instead
 
 ```tsx
-<QuantityDisplay quantity={item.quantity} displayAsFraction={item.unit.displayAsFraction} unitSymbol={item.unit.symbol} />
-<Text>{formatQuantityForDisplay(item.quantity)} {unit.symbol}</Text>
-t('remaining', { quantity: formatQuantityForDisplay(item.quantity), unit })
-formatQuantityDisplay(unit.totalQuantity, unit.unitSymbol) // g→kg, mL→L
+<QuantityDisplay quantity={item.quantity} isDisplayedAsFraction={item.unit.isDisplayedAsFraction} unit={item.unit} />
+<Text>{formatQuantityWithUnit(item.quantity, item.unit)}</Text>
+t('remaining', { quantity: formatQuantityForDisplay(item.quantity) })
+formatQuantityDisplay(unit.totalQuantity, unit) // g→kg, mL→L
 ```
 
-All from `#utils/formatQuantity`; `resolveQuantityNotation(displayAsFraction)` picks the notation where a string is needed and the unit carries it.
+All from `#utils/formatQuantity`; `resolveQuantityNotation(isDisplayedAsFraction)` picks the notation where a string is needed and the unit carries it.
 
 ## Why
 

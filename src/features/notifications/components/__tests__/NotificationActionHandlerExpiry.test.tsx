@@ -21,7 +21,7 @@ const reminder = (overrides: Partial<Notification>): Notification => ({
   id: 'n1',
   type: 'EXPIRY_REMINDER',
   isAuthoredContent: false,
-  category: 'PANTRY',
+  notificationCategory: 'PANTRY',
   priority: 'NORMAL',
   data: {
     kind: 'expiryReminder',

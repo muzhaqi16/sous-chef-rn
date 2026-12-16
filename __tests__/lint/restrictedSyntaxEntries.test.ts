@@ -124,12 +124,13 @@ const PRODUCTION_FIXTURES: Fixture[] = [
     valid: ['const s = { borderWidth: theme.borderWidth.hairline };'],
   },
   {
-    id: 'hitSlopLiteral',
+    id: 'hitSlopProp',
     invalid: [
       'const a = <Pressable hitSlop={8} />;',
       'const a = <Pressable hitSlop={{ top: 8, bottom: 8 }} />;',
+      'const a = <Pressable hitSlop={hitSlop.md} />;',
     ],
-    valid: ['const a = <Pressable hitSlop={hitSlop.md} />;'],
+    valid: ['const a = <Pressable style={styles.target} />;'],
   },
   {
     id: 'toastLiteral',
@@ -408,6 +409,18 @@ const PRODUCTION_FIXTURES: Fixture[] = [
       'export const save = (rate: string) => Number(rate);',
       'export const F = () => { const save = () => onSave(parseDecimalInput(rate));\nreturn <TextInput value={rate} keyboardType="decimal-pad" />; };',
       'export const n = (priceInput: string) => parseDecimalInput(priceInput);',
+    ],
+  },
+  {
+    id: 'quantityKeypad',
+    invalid: [
+      'export const F = () => <TextInput keyboardType="numbers-and-punctuation" />;',
+      "export const F = () => <TextInput keyboardType={'numbers-and-punctuation'} />;",
+      "export const props = { keyboardType: 'numbers-and-punctuation' };",
+    ],
+    valid: [
+      'export const F = () => <QuantityTextInput value={amount} />;',
+      'export const F = () => <TextInput keyboardType="decimal-pad" />;',
     ],
   },
   {
@@ -1183,18 +1196,18 @@ const GRAPHQL_FIXTURES: Fixture[] = [
   {
     id: 'partialPurchaseInfo',
     invalid: [
-      'fragment A on ShoppingListItem { id purchaseInfo { isPurchased purchasedPrice } }',
-      'fragment C on ShoppingListItem { id purchaseInfo { isPurchased purchasedQuantity purchasedPrice purchaseDate movedToPantryAt } }',
+      'fragment A on ShoppingListItem { id purchaseInfo { isPurchased unitPrice } }',
+      'fragment C on ShoppingListItem { id purchaseInfo { isPurchased purchasedQuantity unitPrice purchasedAt movedToPantryAt } }',
       'fragment D on ShoppingListItem { id purchaseInfo { movedToPantryAt } }',
       'fragment E on ShoppingListItem { id purchaseInfo { ...SomeOtherFragment } }',
-      'fragment G on ShoppingListItem { id purchaseInfo { ... on ShoppingListItemPurchaseInfo { isPurchased purchasedPrice } } }',
-      'fragment H on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedPrice } }',
+      'fragment G on ShoppingListItem { id purchaseInfo { ... on ShoppingListItemPurchaseInfo { isPurchased unitPrice } } }',
+      'fragment H on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt unitPrice } }',
     ],
     valid: [
       'fragment A on ShoppingListItem { id purchaseInfo { ...ShoppingListItemPurchaseInfoFragment } }',
       'fragment B on ShoppingListItem { id purchaseInfo { isPurchased } }',
       'fragment C on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt } }',
-      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedQuantity purchasedPrice purchaseDate purchasedBy { id } } }',
+      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedQuantity unitPrice purchasedAt purchasedBy { id } } }',
     ],
   },
   {
@@ -1204,14 +1217,14 @@ const GRAPHQL_FIXTURES: Fixture[] = [
       'fragment F on User { id email }',
       'query Q { home(id: "1") { members { user { id email } } } }',
       'fragment F on ShoppingListCollaborator { id collaborator { id email } }',
-      'mutation M { acceptShoppingListInvite(input: {}) { ... on AcceptShoppingListInvitePayload { collaborator { collaborator { id email } } } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
+      'mutation M { acceptShoppingListInvite(input: {}) { ... on AcceptShoppingListInvitePayload { shoppingListCollaborator { collaborator { id email } } } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
     ],
     valid: [
       'query Q { me { id email displayName } }',
       'query Q { me { id unreadCount } }',
       'fragment F on HomeInvite { id email }',
-      'mutation M { acceptShoppingListInvite(input: {}) { ... on AcceptShoppingListInvitePayload { collaborator { id email } } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
-      'mutation M { inviteToShoppingList(input: {}) { collaborator { id email } ... on ValidationError { issues { path } } } }',
+      'mutation M { acceptShoppingListInvite(input: {}) { ... on AcceptShoppingListInvitePayload { shoppingListCollaborator { id email } } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
+      'mutation M { inviteToShoppingList(input: {}) { shoppingListCollaborator { id email } ... on ValidationError { issues { path } } } }',
     ],
   },
   {

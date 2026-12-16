@@ -66,12 +66,17 @@ function renderManagement(
   {
     homeId = HOME_ID,
     realLinks = false,
-  }: { homeId?: string | null; realLinks?: boolean } = {},
+    locations = [FRIDGE, PANTRY],
+  }: {
+    homeId?: string | null;
+    realLinks?: boolean;
+    locations?: StorageLocationSeed[];
+  } = {},
 ) {
   const { result } = renderHookOnDevice(
     () => useStorageLocationManagement(homeId ?? undefined),
     {
-      seed: [anAccount(), aHome({ id: HOME_ID, locations: [FRIDGE, PANTRY] })],
+      seed: [anAccount(), aHome({ id: HOME_ID, locations })],
       link: server.link,
       realLinks,
     },
@@ -142,6 +147,29 @@ describe('useStorageLocationManagement', () => {
     expect(location('loc-1')?.name).toBe('Cold room');
   });
 
+  it('sends a temperature, and a capacity with its unit, under the names the API takes', async () => {
+    const server = keepsEdit(new EdgeServer(), {
+      ...FRIDGE,
+      storageState: 'FROZEN',
+    });
+    const { change } = renderManagement(server);
+
+    await change(m =>
+      m.updateLocation('loc-1', {
+        storageState: 'FROZEN',
+        capacity: 40,
+        capacityUnitText: 'litres',
+      }),
+    );
+
+    expect(sentInput(server, UpdateStorageLocationDocument)).toEqual({
+      id: 'loc-1',
+      version: 1,
+      storageState: 'FROZEN',
+      capacity: { value: 40, unitText: 'litres' },
+    });
+  });
+
   it('deletes a location, says so, and lists the rest', async () => {
     const server = new EdgeServer().answers(DeleteStorageLocationDocument, {
       deleteStorageLocation: {
@@ -206,6 +234,47 @@ describe('useStorageLocationManagement', () => {
     expect(location('loc-1')?.isDefault).toBe(false);
   });
 
+  it('sends a new default with the version the device holds', async () => {
+    const server = new EdgeServer().answers(
+      MarkStorageLocationAsDefaultDocument,
+      {
+        markStorageLocationAsDefault: {
+          __typename: 'MarkStorageLocationAsDefaultPayload',
+          storageLocation: storageLocationOnServer(HOME_ID, {
+            ...PANTRY,
+            isDefault: true,
+            version: 8,
+          }),
+        },
+      },
+    );
+    const { change } = renderManagement(server, {
+      locations: [FRIDGE, { ...PANTRY, version: 7 }],
+    });
+
+    await change(m => m.setDefaultLocation('loc-2'));
+
+    expect(
+      server.requestsFor(MarkStorageLocationAsDefaultDocument)[0]?.input,
+    ).toEqual({ id: 'loc-2', version: 7 });
+  });
+
+  it('sends no change to a location whose version the device has not read, and says so', async () => {
+    const server = new EdgeServer();
+    const { change } = renderManagement(server);
+
+    expect(await change(m => m.setDefaultLocation('loc-unread'))).toBe(false);
+    expect(
+      await change(m => m.updateLocation('loc-unread', { name: 'Cellar' })),
+    ).toBe(false);
+
+    expect(server.requestsFor(MarkStorageLocationAsDefaultDocument)).toEqual(
+      [],
+    );
+    expect(server.requestsFor(UpdateStorageLocationDocument)).toEqual([]);
+    expect(jest.mocked(toastService.error)).toHaveBeenCalledTimes(2);
+  });
+
   it('clears the previous default when an edit sets one', async () => {
     const server = keepsEdit(new EdgeServer(), { ...PANTRY, isDefault: true });
     const { change, location } = renderManagement(server);
@@ -230,6 +299,26 @@ describe('useStorageLocationManagement', () => {
       expect(location('loc-1')?.name).toBe('Cold room');
       expect(location('loc-2')?.isDefault).toBe(true);
       expect(location('loc-1')?.isDefault).toBe(false);
+    });
+
+    it('shows a temperature, and a capacity with its unit, set offline at once', async () => {
+      const { change, location } = renderManagement(unreachable(), {
+        realLinks: true,
+      });
+
+      await change(m =>
+        m.updateLocation('loc-1', {
+          storageState: 'FROZEN',
+          capacity: 40,
+          capacityUnitText: 'litres',
+        }),
+      );
+
+      expect(location('loc-1')).toMatchObject({
+        storageState: 'FROZEN',
+        capacity: 40,
+        capacityUnitText: 'litres',
+      });
     });
 
     it('takes a location deleted offline off the list at once, the rest still read', async () => {

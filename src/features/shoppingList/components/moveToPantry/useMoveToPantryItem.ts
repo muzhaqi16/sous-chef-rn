@@ -42,13 +42,13 @@ export function useMoveToPantryItem({
   const purchaseInfo = line?.purchaseInfo ?? null;
   const purchase =
     purchaseData?.shoppingListItem?.purchasesConnection.edges[0]?.node;
-  const heldPurchaseUnit = heldEntry(units, purchase?.unit);
+  const heldPurchaseUnit = heldEntry(units, purchase?.quantity.unit);
   const purchasedUnit: PurchasedUnit | null =
     purchase && heldPurchaseUnit
       ? {
           id: heldPurchaseUnit.id,
           type: heldPurchaseUnit.type,
-          symbol: purchase.unitSymbol,
+          symbol: purchase.unitLabel,
         }
       : null;
 

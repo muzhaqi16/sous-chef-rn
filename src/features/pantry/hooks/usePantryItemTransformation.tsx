@@ -51,7 +51,7 @@ export const formatStorageState = (
 type BreakdownMeasure = MeasureShape & { value: number; unitId: string };
 
 interface PackageBreakdown {
-  count: number;
+  contentQuantity: number;
   contentUnit: UnitLabelSource;
   perUnitNetWeight?: number | null;
   perUnitNetWeightUnit?: (UnitLabelSource & { id?: string }) | null;
@@ -92,7 +92,7 @@ function breakdownWeight(
 export const formatAmountLeft = (
   item: { amountLeft: MeasureShape },
   system: ReadingSystem,
-): string => formatReading(readingOf(item.amountLeft, system));
+): string | null => formatReading(readingOf(item.amountLeft, system));
 
 export const formatPackageBreakdown = (
   breakdown: PackageBreakdown | null | undefined,
@@ -100,7 +100,9 @@ export const formatPackageBreakdown = (
   system?: ReadingSystem,
 ): string | null => {
   if (!breakdown) return null;
-  const unit = unitLabel(breakdown.contentUnit, { quantity: breakdown.count });
+  const unit = unitLabel(breakdown.contentUnit, {
+    quantity: breakdown.contentQuantity,
+  });
   const storedUnit = breakdown.perUnitNetWeightUnit;
   if (breakdown.perUnitNetWeight && storedUnit && unitLabel(storedUnit)) {
     const { weight, weightUnit } = breakdownWeight(
@@ -110,14 +112,14 @@ export const formatPackageBreakdown = (
       system,
     );
     return translate('pantryItemCard.packageContents', {
-      count: breakdown.count,
+      count: breakdown.contentQuantity,
       weight,
       weightUnit,
       unit,
     });
   }
   return translate('itemSubtitle.contentUnitCount', {
-    count: breakdown.count,
+    count: breakdown.contentQuantity,
     unit,
   });
 };
@@ -154,16 +156,6 @@ export const formatDate = (dateString: string | null | undefined) => {
   // Device locale, not a hardcoded 'en-US': the day/month order and month
   // names have to match the rest of the UI.
   return formatMonthDayYear(date);
-};
-
-// Calculate days in pantry
-export const getDaysInPantry = (createdAt: string | null | undefined) => {
-  if (!createdAt) return null;
-  const created = new Date(createdAt);
-  const now = new Date();
-  return Math.floor(
-    (now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24),
-  );
 };
 
 export const formatDaysInPantry = (

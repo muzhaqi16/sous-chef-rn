@@ -30,7 +30,7 @@ describe('meal template data', () => {
         id: 'tmpl-1',
         name: 'Soup week',
         description: 'Something warm',
-        category: 'HOLIDAY',
+        templateCategory: 'HOLIDAY',
         durationDays: 5,
         servings: 3,
         homeId: 'home-1',

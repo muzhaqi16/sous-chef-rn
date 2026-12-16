@@ -1,6 +1,6 @@
 import type {
   CreateItemInput,
-  ItemNetWeightInput,
+  QuantityInput,
   ItemUnitInput,
 } from '#graphql/generated/schemaTypes';
 import type {
@@ -11,22 +11,23 @@ import type {
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { refByIdOrName } from '#utils/refInput';
 
-const toNetWeightInput = (row: NetWeightRow): ItemNetWeightInput[] => {
-  const unit = refByIdOrName(row.unitId, row.unitName);
-  return unit ? [{ unit, value: row.value }] : [];
-};
+const toNetWeightInput = (row: NetWeightRow): QuantityInput => ({
+  unit: { id: row.unitId },
+  value: row.value,
+});
 
-const toItemUnitInput = (row: ItemUnitRow): ItemUnitInput[] => {
-  const unit = refByIdOrName(row.unitId, row.unitName);
-  if (!unit) return [];
-  return [
-    {
-      unit,
-      isDefault: row.isDefault,
-      packageSize: row.packageSize,
-      contentUnit: refByIdOrName(row.contentUnitId, row.contentUnitName),
-    },
-  ];
+const toItemUnitInput = (row: ItemUnitRow): ItemUnitInput => {
+  const unit = { id: row.unitId };
+  // With no content unit, a package size is one package's net quantity in
+  // this unit itself.
+  const contentUnit = row.contentUnitId ? { id: row.contentUnitId } : unit;
+  return {
+    unit,
+    isDefault: row.isDefault,
+    ...(row.packageSize !== undefined && {
+      contents: { value: row.packageSize, unit: contentUnit },
+    }),
+  };
 };
 
 /** An AddItemForm submission as the nested CreateItemInput the API accepts. */
@@ -60,12 +61,9 @@ export function mapFormToCreateItemInput(
       ? { baseDimension: data.baseDimension }
       : undefined,
     netWeights: data.netWeights?.length
-      ? data.netWeights.flatMap(toNetWeightInput)
+      ? data.netWeights.map(toNetWeightInput)
       : undefined,
-    unitConfig: data.units?.length
-      ? { units: data.units.flatMap(toItemUnitInput) }
-      : undefined,
-    media: data.imageUrl ? { imageUrl: data.imageUrl } : undefined,
+    itemUnits: data.units?.length ? data.units.map(toItemUnitInput) : undefined,
     storeSkus:
       data.sku && data.storeId
         ? [{ sku: data.sku, storeId: data.storeId }]

@@ -36,7 +36,7 @@ beforeEach(() => {
   memoryKeychain.reset();
   memoryKeychain.hold(EMAIL, 'dc1:secret');
   useStore.setState({
-    user: { id: 'u1', email: EMAIL, emailVerified: true, onBoarded: true },
+    user: { id: 'u1', email: EMAIL, isEmailVerified: true, isOnboarded: true },
     isOnline: true,
     apiReachable: true,
     biometricRetryAt: 0,

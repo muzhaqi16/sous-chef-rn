@@ -6,6 +6,8 @@ import { isRecord } from '#utils/isRecord';
 import { ShoppingListItemForConflictDocument } from './shoppingListItemConflict.generated';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import type { LocalShoppingListItem } from './items';
+import type { RowFieldEdits } from '#replica/entityFieldsMutator';
+import type { ShoppingListItemRow } from './listRows.generated';
 
 export type AddRowsInputs = {
   listId: string;
@@ -15,7 +17,7 @@ export type AddRowsInputs = {
 
 export type UpdateRowInputs = {
   /** What the row shows meanwhile, in its own field names. */
-  fields?: Readonly<Record<string, unknown>>;
+  fields?: RowFieldEdits<ShoppingListItemRow>;
   purchase?: { listId: string; isPurchased: boolean; now: string };
   /** The row as the person saw it. */
   baseline?: RowFields;
@@ -23,11 +25,23 @@ export type UpdateRowInputs = {
 
 export type RemoveRowsInputs = { listId: string };
 
+/**
+ * A line's fields as its conflict read states them: an amount by its figure
+ * and unit, as the readings are the server's to derive.
+ */
+export const comparedLineFields = (fields: RowFields): RowFields =>
+  isRecord(fields.quantity)
+    ? {
+        ...fields,
+        quantity: { value: fields.quantity.value, unit: fields.quantity.unit },
+      }
+    : fields;
+
 export const listLineConflict: ConflictRead<UpdateRowInputs> = {
   typename: 'ShoppingListItem',
   query: ShoppingListItemForConflictDocument,
-  changed: ({ fields, purchase }) => ({
-    ...fields,
+  changed: ({ fields = {}, purchase }) => ({
+    ...comparedLineFields(fields),
     ...(purchase && { purchaseInfo: { isPurchased: purchase.isPurchased } }),
   }),
 };
@@ -59,8 +73,8 @@ export type MoveToPantryInputs = {
 export function movedLineOf(variables: OperationVariables) {
   const input: unknown = variables.input;
   if (!isRecord(input)) return null;
-  const { pantryItemId, id, removeFromList } = input;
+  const { pantryItemId, id, shouldRemoveFromList } = input;
   return typeof pantryItemId === 'string' && typeof id === 'string'
-    ? { pantryItemId, lineId: id, removeFromList }
+    ? { pantryItemId, lineId: id, shouldRemoveFromList }
     : null;
 }

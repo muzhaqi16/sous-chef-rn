@@ -23,8 +23,8 @@ const TODAY = new Date();
 const thisWeek = aMealPlan({
   id: 'plan-1',
   name: 'Week Plan',
-  startDate: toDateKey(TODAY),
-  endDate: toDateKey(addDays(TODAY, 6)),
+  startsOn: toDateKey(TODAY),
+  endsOn: toDateKey(addDays(TODAY, 6)),
 });
 
 /** The server queueing the meal, as the offline queue answers. */
@@ -97,7 +97,7 @@ describe('AddToMealPlanSheet', () => {
         mealPlanId: 'plan-1',
         meal: { recipeId: 'recipe-1' },
         mealType: 'LUNCH',
-        date: toDateKey(TODAY),
+        plannedOn: toDateKey(TODAY),
       },
     ]);
     expect(onClose).toHaveBeenCalled();

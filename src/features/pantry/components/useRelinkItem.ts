@@ -27,7 +27,7 @@ export function useRelinkItem({
     onDismiss();
     if (outcome.status === 'moved') {
       toastService.success(
-        outcome.receiptCorrectionRecorded
+        outcome.wasReceiptCorrectionRecorded
           ? t('relinkItem.movedLearned', { name: picked.name })
           : t('relinkItem.moved', { name: picked.name }),
       );

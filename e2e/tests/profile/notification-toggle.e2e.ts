@@ -18,7 +18,7 @@ import { kitTestIDs } from '../../../src/components/testIDs';
 import { notificationsTestIDs } from '../../../src/features/notifications/testIDs';
 import { profileTestIDs } from '../../../src/features/profile/testIDs';
 
-const TARGET = notificationsTestIDs.settingSwitch('emailEnabled');
+const TARGET = notificationsTestIDs.settingSwitch('isEmailEnabled');
 
 describe('Notification settings — single tap', () => {
   beforeAll(async () => {

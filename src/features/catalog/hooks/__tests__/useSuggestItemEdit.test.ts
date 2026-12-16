@@ -71,7 +71,7 @@ const suggesting = (note = NOTE) =>
   new EdgeServer().answers(CreateItemSuggestionDocument, {
     createItemSuggestion: {
       __typename: 'CreateItemSuggestionPayload',
-      suggestion: { id: 'sug-1', status: 'PENDING', note },
+      itemEditSuggestion: { id: 'sug-1', status: 'PENDING', note },
     },
   });
 
@@ -127,7 +127,6 @@ async function ownItemRead(server: EdgeServer): Promise<EditableItemSnapshot> {
       imageUrl: null,
       canEdit: true,
       canSuggest: false,
-      displayUnit: null,
       brands: [],
     },
   });
@@ -225,7 +224,10 @@ describe('useSuggestItemEdit', () => {
           note: NOTE,
           changes: {
             name: 'Skim Milk',
-            packageInfo: { netWeight: 500, netWeightKind: 'PACKAGE' },
+            packageInfo: {
+              netWeight: { value: 500, unit: { id: 'unit-g' } },
+              netWeightKind: 'PACKAGE',
+            },
           },
         },
       },
@@ -263,9 +265,8 @@ describe('useSuggestItemEdit', () => {
               shelfLifeOpenedDays: 5,
             },
             packageInfo: {
-              netWeight: 750,
+              netWeight: { value: 750, unit: { id: 'unit-oz' } },
               netWeightKind: 'PACKAGE',
-              displayUnit: { id: 'unit-oz' },
               baseDimension: 'MASS',
             },
             brand: { id: 'brand-2' },

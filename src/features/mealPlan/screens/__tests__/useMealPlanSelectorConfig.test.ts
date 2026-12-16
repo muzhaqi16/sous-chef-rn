@@ -7,13 +7,13 @@ type ListedPlan = Parameters<
 >[0]['plans'][number];
 
 /** A week's plan of the person's own, as the plan screen hands it over. */
-const week = (id: string, startDate: string, endDate: string): ListedPlan => ({
+const week = (id: string, startsOn: string, endsOn: string): ListedPlan => ({
   id,
   name: id,
   description: null,
   planType: 'WEEKLY',
-  startDate,
-  endDate,
+  startsOn: startsOn,
+  endsOn: endsOn,
   homeId: null,
 });
 

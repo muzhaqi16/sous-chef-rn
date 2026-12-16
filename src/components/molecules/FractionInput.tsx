@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { QuantityTextInput } from '#components/atoms/QuantityTextInput';
 import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
 import { Text } from '#components/atoms/Text';
 import { localizeNumericHint } from '#utils/formatters/number';
+import { quantityKeypadTypesFractions } from '#utils/quantityKeypad';
 
 interface FractionInputProps {
   value: string;
@@ -19,9 +21,21 @@ interface FractionInputProps {
   required?: boolean;
   /** The input, for a host that only focuses it (react-hook-form). */
   ref?: React.Ref<FocusableInputRef>;
+  /** One control drawn beside the input, under the label. */
+  accessory?: React.ReactNode;
 }
 
-/** Accepts decimals ("1.5"), simple fractions ("1/4") and mixed numbers ("1 1/4"). */
+// `,` as well as `.`: the keypad on a comma-locale device offers no `.` at all,
+// and `parseFractionalInput` accepts both.
+const QUANTITY = /^\d+(\s+\d+\/\d+)?$|^\d+\/\d+$|^\d+[.,]?\d*$/;
+
+const isValidFormat = (text: string): boolean =>
+  text.trim() === '' || QUANTITY.test(text.trim());
+
+/**
+ * Accepts decimals ("1.5"), simple fractions ("1/4") and mixed numbers
+ * ("1 1/4"); its placeholder and hint name only what the keypad can type.
+ */
 export const FractionInput: React.FC<FractionInputProps> = ({
   value,
   onChangeText,
@@ -32,28 +46,24 @@ export const FractionInput: React.FC<FractionInputProps> = ({
   testID,
   required = false,
   ref,
+  accessory,
 }) => {
   const { t } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
 
-  // `,` as well as `.`: the keypad on a comma-locale device offers no `.` at
-  // all, and `parseFractionalInput` already accepts both — without it here the
-  // field rejects a value the parser handles.
-  const isValidFormat = (text: string): boolean => {
-    if (!text || text.trim() === '') return true; // Empty is valid
-
-    const pattern = /^\d+(\s+\d+\/\d+)?$|^\d+\/\d+$|^\d+[.,]?\d*$/;
-    return pattern.test(text.trim());
-  };
-
-  const handleChangeText = (text: string) => {
-    // Typing an invalid value is allowed; validation happens on blur.
-    onChangeText(text);
-  };
-
   const hasError = !!error || (!!value && !isValidFormat(value));
-  // Same vocabulary as the hint below, with the device's separator substituted.
-  const formatsHint = localizeNumericHint(t('fractionInput.formatsHint'));
+  const typesFractions = quantityKeypadTypesFractions();
+  // With the device's separator substituted.
+  const formatsHint = localizeNumericHint(
+    t(
+      typesFractions
+        ? 'fractionInput.formatsHint'
+        : 'fractionInput.formatsHintDecimal',
+    ),
+  );
+  const example = localizeNumericHint(
+    t(typesFractions ? 'labels.eG1114Or15' : 'labels.eG1Or15'),
+  );
 
   const variantStyles = styles.useVariants({
     focused: isFocused,
@@ -68,20 +78,21 @@ export const FractionInput: React.FC<FractionInputProps> = ({
       required={required}
       inputTestID={testID}
     >
-      <ThemedTextInput
-        ref={node => assignRef(ref, node)}
-        style={variantStyles.input}
-        value={value}
-        onChangeText={handleChangeText}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
-        placeholder={placeholder ?? formatsHint}
-        // The one keypad with "/" and a space: the value may be "1 1/2".
-        keyboardType="numbers-and-punctuation"
-        editable={!disabled}
-        selectTextOnFocus
-        testID={testID}
-      />
+      <View style={variantStyles.row}>
+        <QuantityTextInput
+          ref={node => assignRef(ref, node)}
+          style={variantStyles.input}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          placeholder={placeholder ?? example}
+          editable={!disabled}
+          selectTextOnFocus
+          testID={testID}
+        />
+        {accessory}
+      </View>
       {!hasError && !!value && !!isFocused && (
         <Text role="caption" tone="secondary" style={variantStyles.hintText}>
           {formatsHint}
@@ -92,8 +103,14 @@ export const FractionInput: React.FC<FractionInputProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
   input: {
     ...singleLineInputStyle(theme),
+    flex: 1,
     borderWidth: theme.borderWidth.hairline,
     borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,

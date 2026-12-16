@@ -492,10 +492,10 @@ describe('deviceInfo', () => {
       expect(info.readableVersion).toBe('1.0.0.42');
     });
 
-    it('collects firstInstallTime and lastUpdateTime as ISO strings', async () => {
+    it('collects firstInstalledAt and lastUpdatedAt as ISO strings', async () => {
       const info = await collectDeviceInformation();
-      expect(info.firstInstallTime).toContain('2023-');
-      expect(info.lastUpdateTime).toContain('2023-');
+      expect(info.firstInstalledAt).toContain('2023-');
+      expect(info.lastUpdatedAt).toContain('2023-');
     });
 
     it('collects hardware info: memory, disk, bundleId', async () => {

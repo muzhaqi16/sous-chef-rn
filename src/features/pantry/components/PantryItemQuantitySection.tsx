@@ -15,9 +15,9 @@ import {
 import {
   formatDaysInPantry,
   formatStorageState,
-  getDaysInPantry,
 } from '#features/pantry/hooks/usePantryItemTransformation';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
+import { daysInPantry } from '#features/pantry/domain/timeInPantry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { useToday } from '#hooks/app/useToday';
 
@@ -54,7 +54,7 @@ interface PantryItemQuantitySectionProps {
     | 'createdAt'
     | 'catalogItem'
   >;
-  quantityText: string;
+  quantityText: string | null;
 }
 
 /** The item's name and amount, where it is kept, and how long it has left. */
@@ -105,7 +105,7 @@ export const PantryItemQuantitySection: React.FC<
               {t('pantryItemDetail.inThePantry')}
             </Text>
             <Text role="label" style={styles.columnValue}>
-              {formatDaysInPantry(getDaysInPantry(item.createdAt), t)}
+              {formatDaysInPantry(daysInPantry(item.createdAt, today), t)}
             </Text>
           </View>
           <View style={styles.column}>

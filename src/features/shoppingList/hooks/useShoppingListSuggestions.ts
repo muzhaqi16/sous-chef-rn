@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { GetShoppingListSuggestionsDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  GetShoppingListSuggestionsDocument,
+  type GetShoppingListSuggestionsQuery,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import type { ListSuggestion } from '#features/shoppingList/domain/suggestion';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { requirePlatform } from '#platform/install';
@@ -28,6 +31,26 @@ interface UseShoppingListSuggestionsOptions {
   skip?: boolean;
 }
 
+type SuggestionRow = NonNullable<
+  GetShoppingListSuggestionsQuery['shoppingList']
+>['suggestions']['recentlyDeleted'][number];
+
+const listSuggestionOf = ({
+  id,
+  itemId,
+  name,
+  categoryName,
+  imageUrl,
+  defaultUnitId,
+}: SuggestionRow): ListSuggestion => ({
+  id,
+  itemId,
+  name,
+  categoryName,
+  imageUrl,
+  defaultUnitId,
+});
+
 /**
  * Shopping list suggestions by section, each with its own quota. The server
  * places an item in only the first section that offers it.
@@ -44,7 +67,7 @@ export function useShoppingListSuggestions({
   // miss with an error, which `useDataState` classifies as offline.
   const { data, loading, error, refetch } = useQuery(
     GetShoppingListSuggestionsDocument,
-    skipped ? skipToken : { variables: { id: shoppingListId, limit } },
+    skipped ? skipToken : { variables: { id: shoppingListId, first: limit } },
   );
 
   useApolloErrorLogger(GetShoppingListSuggestionsDocument, error);
@@ -58,9 +81,17 @@ export function useShoppingListSuggestions({
   const sections = data?.shoppingList?.suggestions;
 
   const grouped = {
-    recentlyDeleted: visibleInCatalog(sections?.recentlyDeleted ?? [], leftOut),
-    frequentlyAdded: visibleInCatalog(sections?.frequentlyAdded ?? [], leftOut),
-    popular: visibleInCatalog(sections?.popular ?? [], leftOut),
+    recentlyDeleted: visibleInCatalog(
+      sections?.recentlyDeleted ?? [],
+      leftOut,
+    ).map(listSuggestionOf),
+    frequentlyAdded: visibleInCatalog(
+      sections?.frequentlyAdded ?? [],
+      leftOut,
+    ).map(listSuggestionOf),
+    popular: visibleInCatalog(sections?.popular ?? [], leftOut).map(
+      listSuggestionOf,
+    ),
   };
 
   // Preload suggestion images into disk cache for instant display. Keyed on the

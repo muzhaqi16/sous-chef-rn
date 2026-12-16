@@ -8,18 +8,15 @@ export type UnitChangeMethod = 'CONVERSION' | 'RECOUNT' | 'WEIGHT';
 export type UnitChangeResolution = 'CONVERT' | 'RECOUNT';
 
 /** A unit as a preview names it. */
-export type PreviewUnit = Pick<
-  Unit,
-  'id' | 'symbol' | 'displayAsFraction' | 'localizedSymbolForms'
->;
+export type PreviewUnit = Pick<Unit, 'id' | 'symbol' | 'isDisplayedAsFraction'>;
 
 /** What moving a stack onto another unit would do, in the server's figures. */
 export interface UnitChangePreview {
   /** Null where no route exists. */
   readonly method: UnitChangeMethod | null;
-  readonly exact: boolean | null;
+  readonly isExact: boolean | null;
   /** An empty stack takes no amount. */
-  readonly quantityIgnored: boolean;
+  readonly willIgnoreQuantity: boolean;
   readonly fromUnit: PreviewUnit;
   readonly toUnit: PreviewUnit;
   readonly quantityBefore: number;
@@ -34,15 +31,15 @@ export interface UnitChangePreview {
   }[];
   readonly minQuantityAfter: number | null;
   readonly restockQuantityAfter: number | null;
-  readonly dropsNetWeight: boolean;
-  readonly dropsPortions: boolean;
-  readonly dropsThresholds: boolean;
+  readonly willDropNetWeight: boolean;
+  readonly willDropPortions: boolean;
+  readonly willDropThresholds: boolean;
   /** Another stack of the item already held in the new unit. */
   readonly conflictingPantryItemId: string | null;
   /** What the stack will read as: "1 doz" for 12 pc shown in dozens. */
   readonly displayAmountAfter: {
     readonly quantity: number;
-    readonly localizedSymbol: string;
+    readonly unit: PreviewUnit;
     readonly fraction: string | null;
   } | null;
   readonly refusal: {

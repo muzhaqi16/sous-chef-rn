@@ -119,7 +119,7 @@ describe('StorageLocationForm', () => {
       expect.objectContaining({
         name: 'Test Location',
         type: StorageType.PantryShelf,
-        temperature: null,
+        storageState: null,
       }),
     );
     expect(onClose).toHaveBeenCalled();

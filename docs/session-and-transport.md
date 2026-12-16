@@ -159,14 +159,12 @@ pair in the encrypted blob until the keychain confirms it. A save confirms only
 the pair it wrote: one landing after a later rotation, a sign-out or another
 sign-in leaves the current pair in the blob until its own save lands.
 
-**Both transports can rotate, and a lost race is survivable** — the server
-tells one apart from a dead session. Rotation is single-use; when an HTTP
-refresh and a WebSocket handshake reach for the same token, the loser is
-refused `AUTH_REFRESH_TOKEN_SUPERSEDED`, which means the winner's successor is
-valid and the session is alive. Survivable is not free, though, which is why
-the two are kept out of each other's way in the first place — see below. `AUTH_REFRESH_TOKEN_INVALID` is the terminal
-one. Never collapse the two: signing out on the first ends a session the
-server considers perfectly healthy.
+**A lost rotation is survivable** — the server tells one apart from a dead
+session. Rotation is single-use: a spent refresh token re-sent within ten
+seconds is refused `AUTH_REFRESH_TOKEN_SUPERSEDED`, which means a successor is
+valid and the session is alive. `AUTH_REFRESH_TOKEN_INVALID` is the terminal
+one. Never collapse the two: signing out on the first ends a session the server
+considers perfectly healthy.
 
 **The hazard that remains is re-presenting a token you already know was
 spent.** The server forgives a replay for ten seconds and then reads it as
@@ -180,21 +178,37 @@ decision lives in one place, and the socket's 4403 handling routes through it
 rather than reconnecting straight into a second rotation attempt — the
 reconnect backoff crosses the ten-second window by its fourth attempt.
 
-**Only one transport presents the refresh token at a time.**
-`connectionParams` sends it on a dial, and the rotated pair comes back in the
-`connection_ack` payload — the only delivery there will ever be. But it is
-WITHHELD while an HTTP refresh is in flight (`registerRefreshInFlightCheck`,
-registered by `refreshToken.ts`): rotation is single-use, so two transports
-presenting the same token makes one of them a loser, and recovering costs a
-round trip and a superseded rotation in the server's log. A dial in that window
-is refused 4403; the next carries both, the refresh having stored its pair by
-then. The server spends the token only when the access token has actually
-expired, so an ordinary connect still costs nothing. A dial holding an access
-token that has already expired (a launch after a long absence) has HTTP rotate
-the pair first, in `url()` before the socket opens, since the API closes a
-socket whose init has not come within 3 s; it then dials on the new token and
-presents no refresh token. The handshake's rotation is left for a token that
-expires mid-dial.
+**Only one exchange presents the refresh token at a time.** Both transports
+can rotate the pair: the HTTP `refresh`, and the socket's handshake, which
+sends the refresh token in `connectionParams` and gets the rotated pair back in
+the `connection_ack` payload, the only delivery there will ever be. So
+`refreshState` (`src/apollo/links/refreshToken.ts`) is the one gate both pass,
+and two gates are what let the race in. An HTTP refresh holds it while it runs;
+a handshake presenting the refresh token holds it until its ack or close
+(`registerRotationGate`, as `wsLink.ts` cannot import the refresh module). The
+other waits:
+
+- **A dial during an HTTP refresh** waits for it in `url()`, before the socket
+  opens, since the API closes a socket whose init has not come within 3 s. Its
+  handshake then presents the pair the refresh stored. A refresh that starts
+  after `url()` has let the dial go finds the handshake's claim refused, so the
+  dial withholds the refresh token; if its access token has expired it is
+  refused 4403, and the next dial carries the pair.
+- **An HTTP refresh during a handshake** waits for the ack, which stores any
+  pair it rotated before it lets go. The refresh then uses that pair as it is,
+  or rotates if the handshake rotated nothing. Requests refused at once share
+  that one refresh.
+- **A handshake left unanswered** holds the gate for at most
+  `HANDSHAKE_ACK_TIMEOUT_MS` (5 s): graphql-ws then closes it 4504 and dials
+  again. That is half the server's ten-second replay window, so when only the
+  ack was lost, the spent token HTTP presents next does not end the session.
+
+The server spends the token on a handshake only when the presented access
+token has actually expired, so an ordinary connect, and one just after an HTTP
+refresh, still costs nothing. A dial holding an access token that has already
+expired (a launch after a long absence) has HTTP rotate the pair first, in
+`url()`, and dials on the new pair. The handshake's rotation is left for a token
+that expires mid-dial.
 
 **A request is never sent with an access token that has already expired.**
 `authLink` tells "expires in four minutes" from "expired an hour ago": the
@@ -249,17 +263,18 @@ flight, it leaves that dial to re-dial itself: `url()` records the request
 generation it dials at, and `connected` terminates again if it moved. A burst
 costs one extra dial and drops none, and a requested re-dial skips the backoff.
 
-| Code                      | Meaning                                                                       | Response                                                         |
-| ------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 4403                      | Token is stale — expired, or superseded by a rotation we lost                 | **Never terminal.** Retry; one HTTP refresh as a fast path       |
-| 4410                      | Subscription lifetime cap                                                     | Retry with the counter reset, so the next wait is the base delay |
-| 4411                      | Build below the server minimum                                                | Stop; prompt to update                                           |
-| 4412                      | Session unrecoverable — at the handshake **or** revoked mid-stream            | Stop **and** `endSession`                                        |
-| 4429 / 4500               | Transient, but the library refuses to retry them regardless                   | The subscription layer re-subscribes (see below)                 |
-| 4413                      | API key refused                                                               | Stop, but do **not** sign the user out — it is a build fault     |
-| 1006 / 1000               | Transient                                                                     | Library retry with backoff                                       |
-| 4400 / 4401 / 4406 / 4409 | Protocol violation                                                            | Stop; only a code change fixes it                                |
-| 4004 / 4005               | graphql-ws's own BadResponse / InternalClientError — never sent by our server | Library-fatal; the subscription layer re-subscribes              |
+| Code                      | Meaning                                                                             | Response                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 4403                      | Token is stale — expired, or superseded by a rotation we lost                       | **Never terminal.** Retry; one HTTP refresh as a fast path         |
+| 4410                      | Subscription lifetime cap                                                           | Retry with the counter reset, so the next wait is the base delay   |
+| 4411                      | Build below the server minimum                                                      | Stop; prompt to update                                             |
+| 4412                      | Session unrecoverable — at the handshake **or** revoked mid-stream                  | Stop **and** `endSession`                                          |
+| 4429 / 4500               | Transient, but the library refuses to retry them regardless                         | The subscription layer re-subscribes (see below)                   |
+| 4413                      | API key refused                                                                     | Stop, but do **not** sign the user out — it is a build fault       |
+| 1006 / 1000               | Transient                                                                           | Library retry with backoff                                         |
+| 4504                      | The handshake went unanswered past `HANDSHAKE_ACK_TIMEOUT_MS`; graphql-ws closed it | Library retry with backoff; the close lets go of the rotation gate |
+| 4400 / 4401 / 4406 / 4409 | Protocol violation                                                                  | Stop; only a code change fixes it                                  |
+| 4004 / 4005               | graphql-ws's own BadResponse / InternalClientError — never sent by our server       | Library-fatal; the subscription layer re-subscribes                |
 
 **`shouldRetry` is not consulted for every code.** `shouldRetryConnectOrThrow`
 (graphql-ws `dist/client.js`) rethrows 4400, 4401, 4406, 4409, 4429, 4500 and

@@ -13,8 +13,8 @@ import type {
 } from '#features/recipes/domain/discovery';
 import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
 import {
-  SearchRecipesDocument,
-  type SearchRecipesQuery,
+  SearchRecipesConnectionDocument,
+  type SearchRecipesConnectionQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
 import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import type { RecipeFilters as RecipeFiltersInput } from '#graphql/generated/schemaTypes';
@@ -49,7 +49,8 @@ export type FetchedPage<TResult extends RecipeResult = RecipeResult> =
   | { page: SearchPage<TResult> }
   | { error: unknown };
 
-type FoundNode = SearchRecipesQuery['searchRecipes']['edges'][number]['node'];
+type FoundNode =
+  SearchRecipesConnectionQuery['searchRecipesConnection']['edges'][number]['node'];
 
 /** What a meal planned with a picked recipe names it by. */
 type PickedCopy = Pick<
@@ -78,8 +79,8 @@ const filtersInput = (filters: RecipeFilters): RecipeFiltersInput => ({
   ...(filters.intolerances.length > 0 && {
     intolerances: filters.intolerances,
   }),
-  ...(filters.mealType && { category: filters.mealType }),
-  ...(filters.maxReadyTime && { maxReadyTime: filters.maxReadyTime }),
+  ...(filters.mealType && { recipeCategory: filters.mealType }),
+  ...(filters.maxReadyTime && { maxReadyTimeMinutes: filters.maxReadyTime }),
 });
 
 /** Whether two searches ask the API the same. */
@@ -97,11 +98,12 @@ async function askTextPage(
   filters: RecipeFilters,
   after: string | null,
 ): Promise<
-  { found: SearchRecipesQuery['searchRecipes'] } | { error: unknown }
+  | { found: SearchRecipesConnectionQuery['searchRecipesConnection'] }
+  | { error: unknown }
 > {
   try {
     const result = await client.query({
-      query: SearchRecipesDocument,
+      query: SearchRecipesConnectionDocument,
       variables: {
         query,
         filters: filtersInput(filters),
@@ -111,7 +113,7 @@ async function askTextPage(
       // Nothing reads a search back from the cache, so it is never written.
       fetchPolicy: 'no-cache',
     });
-    const found = result.data?.searchRecipes;
+    const found = result.data?.searchRecipesConnection;
     return found ? { found } : { error: result.error };
   } catch (error) {
     return { error };
@@ -126,7 +128,7 @@ async function fetchIngredientPage(
   try {
     const result = await client.query({
       query: CatalogRecipesByIngredientsDocument,
-      variables: { ingredients, first: SEARCH_PAGE_SIZE },
+      variables: { ingredientNames: ingredients, first: SEARCH_PAGE_SIZE },
       fetchPolicy: 'no-cache',
     });
     const found = result.data?.catalogRecipesByIngredients;
@@ -141,7 +143,7 @@ async function fetchIngredientPage(
         ),
         next: null,
         resume: null,
-        partial: !found.catalogAvailable,
+        partial: !found.isCatalogAvailable,
       },
     };
   } catch (error) {
@@ -182,8 +184,8 @@ export function useRecipeSearchPages() {
         results: found.edges.map(edge => foundResultOf(edge.node)),
         next: hasNextPage ? from : null,
         // `hasNextPage` is false while the catalog is out; its cursor resumes it.
-        resume: found.catalogAvailable ? null : from,
-        partial: !found.catalogAvailable,
+        resume: found.isCatalogAvailable ? null : from,
+        partial: !found.isCatalogAvailable,
       },
     };
   };

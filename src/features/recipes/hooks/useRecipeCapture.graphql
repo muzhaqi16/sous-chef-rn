@@ -1,12 +1,12 @@
-# Polled until it leaves PENDING. `failureReason` is the server's English and
-# is never shown: copy comes from `failure`.
+# Polled until it leaves PENDING. `failureReason` is a code: the copy shown is
+# the app's for it.
 query RecipeCapture($id: ID!) {
   recipeCapture(id: $id) {
     id
     status
     source
-    alreadySaved
-    failure
+    wasAlreadySaved
+    failureReason
     # Named by its row where the device holds it, else by the draft's title.
     recipe {
       version
@@ -25,21 +25,23 @@ query RecipeCapture($id: ID!) {
       servings
       prepTimeMinutes
       cookTimeMinutes
-      imageUrl
+      imageUploadKey
       sourceName
-      author
+      authorName
       lines {
         originalText
         name
-        quantity
-        unit {
-          id
+        quantity {
+          value
+          unit {
+            id
+          }
         }
         preparation
         note
         isOptional
         section
-        confidence
+        matchConfidence
         item {
           version
           id
@@ -68,7 +70,7 @@ mutation CreateRecipeCapture($input: CreateRecipeCaptureInput!) {
     __typename
     ... on CreateRecipeCapturePayload {
       converged
-      capture {
+      recipeCapture {
         id
         ...RecipeCaptureReaders
       }

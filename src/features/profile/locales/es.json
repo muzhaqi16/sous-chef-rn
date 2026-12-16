@@ -100,16 +100,17 @@
     "themeDark": "Oscuro",
     "brandColor": "Color de marca",
     "density": "Densidad",
-    "fontScale": "Escala de fuente",
+    "fontScale": "Tamaño del texto",
+    "fontScaleDesc": "Ajusta en esta app el tamaño del texto de tu teléfono",
     "highContrast": "Alto contraste",
     "highContrastDesc": "Aumenta el contraste de texto y bordes para mejor accesibilidad",
     "densityCompact": "Compacta",
     "densityComfortable": "Cómoda",
     "densitySpacious": "Espaciosa",
-    "fontSmall": "Pequeño",
-    "fontDefault": "Predeterminado",
-    "fontLarge": "Grande",
-    "fontExtraLarge": "Extra grande"
+    "fontSmall": "Más pequeño",
+    "fontDefault": "Igual",
+    "fontLarge": "Más grande",
+    "fontExtraLarge": "Máximo"
   },
   "dietaryProfile": {
     "dietEmpty": "Aún no has seleccionado una dieta",
@@ -143,6 +144,7 @@
     "avoidSearchNeedsConnection": "Para buscar alimentos hace falta conexión. Inténtalo de nuevo cuando vuelvas a tenerla.",
     "avoidSuggestionsTitle": "Evitados con frecuencia",
     "avoidNamed": "Evitar {{name}}",
+    "avoidSeverityLabel": "Motivo",
     "avoidSeverity": {
       "preference": "Evitar",
       "intolerance": "Intolerancia",

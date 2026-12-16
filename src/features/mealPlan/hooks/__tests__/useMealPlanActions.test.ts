@@ -26,8 +26,8 @@ import { useMealPlanActions } from '../useMealPlanActions';
 const weekPlan = (name: string) => ({
   name,
   planType: 'WEEKLY' as const,
-  startDate: '2025-06-01',
-  endDate: '2025-06-07',
+  startsOn: '2025-06-01',
+  endsOn: '2025-06-07',
 });
 
 /** `plan-1`, holding one meal. */
@@ -71,7 +71,10 @@ describe('createMealPlan', () => {
     expect(server.requestsFor(CreateMealPlanDocument)).toEqual([
       {
         input: {
-          ...weekPlan('Camping'),
+          name: 'Camping',
+          planType: 'WEEKLY',
+          startsOn: '2025-06-01',
+          endsOn: '2025-06-07',
           id: expect.stringMatching(
             /^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/,
           ),

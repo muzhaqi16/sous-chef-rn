@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   skipToken,
-  useApolloClient,
   useFragment,
   useMutation,
   useQuery,
@@ -38,7 +37,12 @@ import {
   type CategoryIndex,
   useCategoryIndex,
 } from '#entities/category/categoryData';
-import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import {
+  measureIn,
+  type UnitIndex,
+  unitOfAmount,
+  useUnitIndex,
+} from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
 // `format` is the scanner's normalized barcode format; an empty or unknown one
@@ -61,7 +65,7 @@ const mapVisionCameraFormatToUpcFormat = (
   }
 };
 
-type LookupNode = ItemByLookupQuery['items']['edges'][number]['node'];
+type LookupNode = ItemByLookupQuery['itemsConnection']['edges'][number]['node'];
 type CreatedItem = UseSearchResults_ItemFragment;
 
 /** A lookup's node, or a created item, which has none of the scanned pack's facts. */
@@ -79,9 +83,17 @@ const cardImageOf = ({
   imageCredit,
 }: ResultItem): ScannedItem['image'] => {
   const [photo] = photos ?? [];
-  if (photo) return { url: photo.url, credit: photo.credit ?? undefined };
+  if (photo) return { url: photo.url, credit: photo.imageCredit ?? undefined };
   const url = firstNonBlank(imageUrl);
   return url ? { url, credit: imageCredit ?? undefined } : undefined;
+};
+
+/** The item's nutrition under the app's names. */
+const nutritionOf = ({
+  shownNutrition,
+}: ResultItem): ScannedItem['nutrition'] => {
+  if (!shownNutrition) return undefined;
+  return toShownNutrition(shownNutrition) ?? undefined;
 };
 
 /**
@@ -101,25 +113,27 @@ const convertToScannedItem = (
   description: firstNonBlank(item.description),
   imageUrl: firstNonBlank(item.imageUrl),
   image: cardImageOf(item),
-  nutrition: toShownNutrition(item.shownNutrition) ?? undefined,
+  nutrition: nutritionOf(item),
   canEdit: item.canEdit,
   canSuggest: item.canSuggest,
   upc: scannedCode,
   variationId: item.matchedVariation?.id,
   source: firstNonBlank(item.matchedVariation?.source),
-  unitId: item.units.find(u => u.isDefault)?.unitId,
-  netWeight: item.netWeight ?? undefined,
+  netWeight: item.netWeight?.value,
   netWeightKind: item.netWeightKind ?? undefined,
-  displayUnit: heldEntry(units, item.displayUnit) ?? undefined,
-  packageSize: item.packageSize ?? undefined,
+  displayUnit: unitOfAmount(units, item.netWeight) ?? undefined,
+  packageSize: item.packageSize
+    ? measureIn(units, item.packageSize)
+    : undefined,
   packs: item.packs
     ? {
         count: item.packs.count,
-        each: item.packs.each,
+        each: measureIn(units, item.packs.each),
         container: heldEntry(units, item.packs.container),
       }
     : undefined,
   trackingUnit: heldEntry(units, item.trackingUnit) ?? undefined,
+  preferredUnit: heldEntry(units, item.preferredTrackingUnit) ?? undefined,
   suggestedPackageUnit:
     heldEntry(units, item.suggestedPackageUnit) ?? undefined,
   // The brand typed into the create form is the item's; a scan's is the
@@ -167,7 +181,6 @@ export const useSearchResults = (
   pricesListId?: string,
 ) => {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const upcFormat = mapVisionCameraFormatToUpcFormat(format);
   const { showBottomSheet, hideBottomSheet } = useBottomSheetState();
   const { uploadItemImages } = useImageUpload();
@@ -197,19 +210,21 @@ export const useSearchResults = (
     refetch: refetchUpc,
   } = useQuery(ItemByLookupDocument, {
     variables: {
-      lookup: { upc: { code: barcode, format: upcFormat } },
+      lookup: { barcode: { code: barcode, format: upcFormat } },
       pantryId,
       ...homeVariables,
       withShelfPrices,
     },
-    // `items` is keyed by `filters`, so another code's result never serves this
+    // `itemsConnection` is keyed by `filters`, so another code's result never serves this
     // one; network-only is for a code the catalog has gained or changed since.
     fetchPolicy: 'network-only',
     refetchOn: false,
   });
 
   // Apollo keeps the previous code's data while the next one loads.
-  const upcItem = upcLoading ? undefined : upcData?.items.edges[0]?.node;
+  const upcItem = upcLoading
+    ? undefined
+    : upcData?.itemsConnection.edges[0]?.node;
 
   // A failed UPC lookup is not a miss, so an empty SKU answer never follows it.
   const skuSkipped = upcLoading || !!upcItem || !!upcError;
@@ -224,7 +239,7 @@ export const useSearchResults = (
       ? skipToken
       : {
           variables: {
-            lookup: { sku: { sku: barcode } },
+            lookup: { storeSku: { sku: barcode } },
             pantryId,
             ...homeVariables,
             withShelfPrices,
@@ -236,7 +251,7 @@ export const useSearchResults = (
 
   // A skipped query keeps its last run's data, which may be another code's.
   const skuAnswer = skuSkipped || skuLoading ? undefined : skuData;
-  const skuItem = skuAnswer?.items.edges[0]?.node;
+  const skuItem = skuAnswer?.itemsConnection.edges[0]?.node;
   const lookupError = upcError ?? (skuSkipped ? undefined : skuError);
 
   // Read live, so an edit of the created item reaches the card.
@@ -288,30 +303,24 @@ export const useSearchResults = (
     else hideBottomSheet();
   }, [missed, showBottomSheet, hideBottomSheet]);
 
-  /** Uploads the form's photos to the item it created; the card shows the first. */
+  /**
+   * Uploads the form's photos to the item it created; each confirm answers the
+   * item, so the card shows the one starred as main, else the first.
+   */
   const uploadCreatedItemImages = async (
-    createdItem: { __typename: 'Item'; id: string; imageUrl: string | null },
+    itemId: string,
     photos: SelectedImage[],
   ) => {
     if (photos.length === 0) return;
-    let uploaded: Array<{ imageUrl: string }> = [];
     try {
       // One batch: the presign endpoint caps at 20 a minute, and a call per
       // photo would alert once each after the cap trips.
-      uploaded = await uploadItemImages(photos, createdItem.id);
+      await uploadItemImages(photos, itemId);
     } catch (error) {
       errorService.reportError(error, {
         operation: 'Error handling pending image upload:',
       });
     }
-    const [first] = uploaded;
-    const imageUrl = first?.imageUrl;
-    if (!imageUrl || imageUrl === createdItem.imageUrl) return;
-    // The upload's confirm returns no item, so the card learns of the photo here.
-    client.cache.modify({
-      id: client.cache.identify(createdItem),
-      fields: { imageUrl: () => imageUrl },
-    });
   };
 
   const handleAddItem = async (
@@ -338,7 +347,7 @@ export const useSearchResults = (
         brandName: formData.brandName,
       });
       hideBottomSheet();
-      await uploadCreatedItemImages(payload.item, formData.selectedImages);
+      await uploadCreatedItemImages(payload.item.id, formData.selectedImages);
       return undefined;
     }
 

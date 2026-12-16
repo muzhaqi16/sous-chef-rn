@@ -5,7 +5,7 @@ mutation ChangePantryItemItem($input: ChangePantryItemItemInput!) {
     __typename
     ... on ChangePantryItemItemPayload {
       converged
-      receiptCorrectionRecorded
+      wasReceiptCorrectionRecorded
       pantryItem {
         id
         ...PantryItemReaders

@@ -38,7 +38,7 @@ interface ScanAmountSectionProps {
    * The held stack the add joins while it is in that stack's unit, read as its
    * row reads it. In another unit the server may open a stack of its own.
    */
-  joins?: { amount: string; unitId: string } | null;
+  joins?: { amount: string | null; unitId: string } | null;
   /** The add, at the card's foot: it adds what the card says, fields open or not. */
   action?: React.ReactNode;
 }
@@ -116,7 +116,7 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
   const stated = size ? t('barcode.amount.ofSize', { amount, size }) : amount;
   // A held product joins its stack: the summary says so ("Adds 1 can to your 2 cans").
   const summary =
-    joins && joins.unitId === packageUnitId
+    joins?.amount && joins.unitId === packageUnitId
       ? t('barcode.amount.joinsHeld', { amount: stated, held: joins.amount })
       : stated;
 

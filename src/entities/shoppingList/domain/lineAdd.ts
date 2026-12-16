@@ -6,13 +6,13 @@ export interface NewLineShown {
   readonly itemName: string;
   readonly quantity?: number | null;
   readonly quantityInput?: string | null;
-  readonly unitName?: string | null;
-  readonly category?: string | null;
+  readonly unitLabel?: string | null;
+  readonly categoryName?: string | null;
   /** The item it names; omitted, the one the request's item names. */
   readonly itemId?: string | null;
   readonly unitId?: string | null;
   /** The place the add asks for; none puts it on top. */
-  readonly sortOrder?: string | null;
+  readonly positionKey?: string | null;
 }
 
 /**
@@ -44,11 +44,10 @@ export type BrandRef =
   | { readonly id: string; readonly name?: never }
   | { readonly name: string; readonly id?: never };
 
-/** A unit picked by id, or typed as its name or symbol. */
+/** A unit by id, or by its canonical symbol. */
 export type UnitRef =
-  | { readonly id: string; readonly name?: never; readonly symbol?: never }
-  | { readonly name: string; readonly id?: never; readonly symbol?: never }
-  | { readonly symbol: string; readonly id?: never; readonly name?: never };
+  | { readonly id: string; readonly symbol?: never }
+  | { readonly symbol: string; readonly id?: never };
 
 /** A line as an add asks the server for it. */
 export interface LineRequest {
@@ -65,9 +64,9 @@ export interface LineRequest {
     readonly netWeightUnitId?: string | null;
   } | null;
   readonly notes?: string | null;
-  readonly category?: string | null;
+  readonly categoryName?: string | null;
   readonly priority?: number | null;
-  readonly sortOrder?: string | null;
+  readonly positionKey?: string | null;
   readonly pricing?: { readonly estimatedPrice?: Money | null } | null;
   readonly storePrefs?: { readonly preferredStoreId?: string | null } | null;
   /** The flow, recipe and planned meal the line was added for. */

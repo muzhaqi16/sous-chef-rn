@@ -51,6 +51,7 @@ const ListSettingsContent: React.FC<
     canEdit,
     canDelete,
     formatDate,
+    formatDay,
     details: {
       save,
       homes,
@@ -83,7 +84,7 @@ const ListSettingsContent: React.FC<
       generating,
     },
     reminder: {
-      reminderEnabled,
+      isReminderEnabled,
       reminderDate,
       handleSetReminderDate,
       handleClearReminder,
@@ -105,7 +106,7 @@ const ListSettingsContent: React.FC<
       statusDisplay,
       isCompleted,
       isArchived,
-      completedShopDate,
+      completedAt,
       completing,
       reactivating,
       handleToggleComplete,
@@ -333,7 +334,7 @@ const ListSettingsContent: React.FC<
       )}
 
       <ListStatusSection
-        completedShopDate={completedShopDate}
+        completedAt={completedAt}
         completing={completing}
         formatDate={formatDate}
         handleArchiveToggle={handleArchiveToggle}
@@ -347,7 +348,7 @@ const ListSettingsContent: React.FC<
       />
 
       <RecurringSection
-        formatDate={formatDate}
+        formatDate={formatDay}
         generating={generating}
         handleGenerateNext={handleGenerateNext}
         handleStopRecurring={handleStopRecurring}
@@ -381,7 +382,7 @@ const ListSettingsContent: React.FC<
         canEdit={canEdit}
         listId={listId}
         reminderDate={reminderDate}
-        reminderEnabled={reminderEnabled}
+        isReminderEnabled={isReminderEnabled}
       />
 
       {!!listId && !!isOwner && (

@@ -13,7 +13,7 @@ import {
   Intolerance,
 } from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
-import { SearchRecipesDocument } from '../useRecipeSearch.generated';
+import { SearchRecipesConnectionDocument } from '../useRecipeSearch.generated';
 import { useRecipeTextSearch } from '../useRecipeTextSearch';
 
 const pastaAlForno = (
@@ -44,7 +44,7 @@ const pastaWithGarlic: SearchResultSeed = {
 
 /** The API answering each query with `answerFor`'s recipes. */
 const api = (answerFor: (query: unknown) => SearchResultSeed[]) =>
-  new EdgeServer().answersFrom(SearchRecipesDocument, ({ query }) =>
+  new EdgeServer().answersFrom(SearchRecipesConnectionDocument, ({ query }) =>
     aSearchAnswer(answerFor(query)),
   );
 
@@ -69,9 +69,9 @@ describe('useRecipeTextSearch', () => {
 
     act(() => result.current.search('  pasta '));
     expect(result.current.searching).toBe(true);
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
 
-    expect(server.requestsFor(SearchRecipesDocument)).toEqual([
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([
       { query: 'pasta', filters: {}, first: 25, after: null },
     ]);
     expect(result.current.searching).toBe(false);
@@ -96,7 +96,7 @@ describe('useRecipeTextSearch', () => {
     const { result } = renderPicker(server);
 
     act(() => result.current.search('pasta'));
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
 
     expect(result.current.results.map(item => item.title)).toEqual([
       'Pasta with Garlic',
@@ -126,7 +126,7 @@ describe('useRecipeTextSearch', () => {
     const { result } = renderPicker(server);
 
     act(() => result.current.search('pasta'));
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
 
     expect(result.current.results.map(item => item.dietTags)).toEqual([
       ['dairyFree'],
@@ -137,7 +137,7 @@ describe('useRecipeTextSearch', () => {
     const server = api(() => [pastaAlForno()]);
     const { result } = renderPicker(server);
     act(() => result.current.search('pasta'));
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
     expect(result.current.results).toHaveLength(1);
 
     act(() => result.current.clear());
@@ -149,23 +149,25 @@ describe('useRecipeTextSearch', () => {
   it('shows the newer query when an older one answers last', async () => {
     const server = api(query =>
       query === 'pasta' ? [pastaAlForno()] : [pastaWithGarlic],
-    ).holds(SearchRecipesDocument, { when: ({ query }) => query === 'pasta' });
+    ).holds(SearchRecipesConnectionDocument, {
+      when: ({ query }) => query === 'pasta',
+    });
     const { result } = renderPicker(server);
 
     act(() => result.current.search('pasta'));
-    await server.receives(SearchRecipesDocument);
+    await server.receives(SearchRecipesConnectionDocument);
     expect(result.current.searching).toBe(true);
     act(() => result.current.search('garlic'));
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
     expect(result.current.searching).toBe(false);
     expect(result.current.results.map(item => item.title)).toEqual([
       'Pasta with Garlic',
     ]);
 
-    await server.release(SearchRecipesDocument);
-    await server.answered(SearchRecipesDocument, 2);
+    await server.release(SearchRecipesConnectionDocument);
+    await server.answered(SearchRecipesConnectionDocument, 2);
 
-    expect(server.requestsFor(SearchRecipesDocument)).toHaveLength(2);
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toHaveLength(2);
     expect(result.current.results.map(item => item.title)).toEqual([
       'Pasta with Garlic',
     ]);
@@ -177,7 +179,7 @@ describe('useRecipeTextSearch', () => {
       .spyOn(errorService, 'reportError')
       .mockImplementation(() => undefined);
     const server = new EdgeServer().fails(
-      SearchRecipesDocument,
+      SearchRecipesConnectionDocument,
       new Error('network down'),
     );
     const told = new Promise<void>(resolve => {

@@ -433,13 +433,13 @@ export class FeedEngine {
         return false;
       }
       this.passAnswered = true;
-      for (const { node } of data.syncScopes.edges) {
+      for (const { node } of data.syncScopesConnection.edges) {
         // A read of part of the reach speaks for the kinds it named only.
         if (!kinds.includes(node.kind)) continue;
         reached.set(node.id, { kind: node.kind, cursor: node.cursor });
       }
-      ({ hasNextPage } = data.syncScopes.pageInfo);
-      after = data.syncScopes.pageInfo.endCursor ?? null;
+      ({ hasNextPage } = data.syncScopesConnection.pageInfo);
+      after = data.syncScopesConnection.pageInfo.endCursor ?? null;
       if (hasNextPage && !after) {
         owedAgain();
         return false;

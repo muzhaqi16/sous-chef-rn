@@ -128,8 +128,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'test@souschef.dev',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     accessToken: 'token',
     isOnline: true,
@@ -201,7 +201,7 @@ describe('a review written offline', () => {
             userId: 'user-1',
             rating: 4,
             version: 1,
-            verified: true,
+            isVerifiedCook: true,
           }),
           recipe: null,
         },
@@ -224,6 +224,9 @@ describe('a review written offline', () => {
     expect(replayed.fired).toHaveLength(1);
     expect(toastError).not.toHaveBeenCalled();
     expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
-    expect(heldReview('rev-new')).toMatchObject({ rating: 4, verified: true });
+    expect(heldReview('rev-new')).toMatchObject({
+      rating: 4,
+      isVerifiedCook: true,
+    });
   });
 });

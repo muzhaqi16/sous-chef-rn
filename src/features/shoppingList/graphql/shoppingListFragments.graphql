@@ -14,12 +14,21 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   # rather than beside it: the server clears it on the same transition the
   # cache merge clears the rest on — the line re-entering an unpurchased state.
   movedToPantryAt
-  purchasedQuantity
-  purchasedPrice {
-    amount
-    currencyCode
+  purchasedQuantity {
+    value
+    unitId
   }
-  purchaseDate
+  unitPrice {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      value
+      unitId
+    }
+  }
+  purchasedAt
   purchasedBy {
     id
     displayName
@@ -43,7 +52,28 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
 fragment AddedShoppingListItemFields on ShoppingListItem {
   id
   itemName
-  quantity
+  # The row reads it in the user's unit system; null on a local line.
+  quantity {
+    value
+    unit {
+      id
+    }
+    unitId
+    metric {
+      value
+      unitId
+    }
+    imperial {
+      value
+      unitId
+    }
+  }
+  packageSize {
+    value
+    unit {
+      id
+    }
+  }
   quantityInput
   purchaseInfo {
     isPurchased
@@ -53,47 +83,35 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   }
   version
   updatedAt
-  category
+  categoryName
   notes
-  unitName
-  unit {
-    id
-  }
-  # The row reads it in the user's unit system; null on a local line.
-  amount {
-    value
-    unitId
-    metric {
-      value
-      unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
-    }
-    imperial {
-      value
-      unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
-    }
-  }
-  sortOrder
+  unitLabel
+  positionKey
   # The row reads it; a write that leaves it out blanks the row.
   suggestedPrice {
     price {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+      }
     }
-    substitute
+    isSubstitute
   }
   # Store mode totals it before suggestedPrice.
   priceEstimate {
-    estimated {
-      amount
-      currencyCode
+    unitPrice {
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+      }
     }
   }
   # Store mode groups by it; a write that leaves it out blanks the row.
@@ -121,14 +139,10 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
     totalItems
     completedItems
     remainingItems
-    completionRate
+    completionPercent
   }
   # What the edit form reads off a listed line.
   priority
-  netWeight
-  netWeightUnit {
-    id
-  }
   storeInfo {
     preferredStore {
       id

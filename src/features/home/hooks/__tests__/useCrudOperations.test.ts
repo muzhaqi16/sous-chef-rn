@@ -224,7 +224,7 @@ describe('useCrudOperations', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'unit is locked',
-            issues: [{ path: 'input.unit' }],
+            issues: [{ path: 'input.trackingUnit' }],
           },
         },
       });
@@ -240,7 +240,7 @@ describe('useCrudOperations', () => {
       const data = await removeOp();
 
       expect(data).toBe(false);
-      // The real en.json errors.field.unit string — field wins over code.
+      // The real en.json errors.field.trackingUnit string — field wins over code.
       expect(alerts()).toEqual([
         [
           'Error',

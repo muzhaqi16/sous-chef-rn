@@ -18,8 +18,8 @@ export function useDuplicateMealPlan() {
   const duplicate = async (options: DuplicateMealPlanOptions) => {
     const copy = await copyPlan(options.mealPlanId, {
       name: options.newName,
-      startDate: options.newStartDate,
-      endDate: options.newEndDate,
+      startsOn: options.newStartDate,
+      endsOn: options.newEndDate,
     });
     if (copy.status === 'unheld') {
       toastService.error(t('mealPlan.needsThePlan'));

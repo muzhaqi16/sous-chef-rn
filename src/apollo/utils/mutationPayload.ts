@@ -3,6 +3,7 @@ import { isRecord } from '#utils/isRecord';
 import { ELEMENT_RESULT_FIELDS } from '#graphql/generated/mutationDocuments.generated';
 import {
   TopLevelErrorCode,
+  type BatchElementOutcome,
   type Mutation,
 } from '#graphql/generated/schemaTypes';
 
@@ -112,6 +113,14 @@ export function elementResultsOf(payload: unknown): readonly unknown[] {
   }
   return [];
 }
+
+const APPLIED: keyof BatchElementOutcome = 'didSucceed';
+
+/** Whether one of `elementResultsOf`'s results is an element the server refused. */
+export const isRefusedElement = (
+  result: unknown,
+): result is Record<string, unknown> =>
+  isRecord(result) && result[APPLIED] === false;
 
 /**
  * The path of the first field a `ValidationError` or batch failure names, from

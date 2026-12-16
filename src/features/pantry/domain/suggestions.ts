@@ -13,7 +13,7 @@ export interface PantryItemSuggestion {
   readonly itemId: string;
   readonly name: string;
   readonly source: PantrySuggestionSource;
-  readonly category: string | null;
+  readonly categoryName: string | null;
   readonly imageUrl: string | null;
   readonly defaultUnitId: string | null;
   /** The stack the row names; a removed one on an Add Again row. */

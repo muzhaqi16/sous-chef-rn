@@ -10,5 +10,4 @@ export interface RowThemeColors {
   surfaceVariant: string;
   surface: string;
   border: string;
-  screenWidth: number;
 }

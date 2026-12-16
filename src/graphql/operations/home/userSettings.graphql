@@ -3,7 +3,7 @@ mutation MarkHomeAsDefault($input: MarkHomeAsDefaultInput!) {
     __typename
     ... on MarkHomeAsDefaultPayload {
       converged
-      settings {
+      userSettings {
         id
         ...UserSettingsReaders
         # The account's row, which the default this write moved lands on.

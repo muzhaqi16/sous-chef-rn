@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 import {
   PantrySortDirection,
   PantrySortOption,
-} from '#store/slices/preferenceTypes';
+} from '#features/pantry/domain/pantrySort';
 import { PantrySortModal } from '../PantrySortModal';
 
 jest.mock('#components/atoms/Icon', () => {

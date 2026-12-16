@@ -3,34 +3,42 @@ fragment ReceiptParseReaders on ReceiptParse {
   id
   receipt {
     lines {
-      amount {
-        amount
-        currencyCode
-      }
       appliesTo
-      code
+      articleCode
       kind
-      measureUnit {
-        id
-      }
       name
       packages {
         count
         size {
-          measureUnit {
+          unit {
             id
           }
-          quantity
-          unit
+          unitText
+          value
         }
       }
-      product
-      quantity
+      productName
       text
-      unit
-      unitPrice {
+      totalPrice {
         amount
         currencyCode
+      }
+      unitPrice {
+        money {
+          amount
+          currencyCode
+        }
+        per {
+          unitId
+          value
+        }
+      }
+      writtenQuantity {
+        unit {
+          id
+        }
+        unitText
+        value
       }
     }
     merchant {
@@ -39,12 +47,18 @@ fragment ReceiptParseReaders on ReceiptParse {
       storeNumber
     }
     purchasedOn
-    purchaseTime
+    purchaseTimeOfDay
   }
   status
   warnings {
     code
-    counted
-    printed
+    counted {
+      amount
+      currencyCode
+    }
+    printed {
+      amount
+      currencyCode
+    }
   }
 }

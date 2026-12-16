@@ -69,7 +69,10 @@ fragment notification_row on Notification {
     }
     ... on LowStockNotificationData {
       itemName
-      currentQuantity
+      currentAmount {
+        value
+        unitId
+      }
     }
     ... on ExpiryReminderNotificationData {
       itemName
@@ -118,7 +121,7 @@ fragment notification_row on Notification {
       recipes {
         recipeId
         name
-        matchPercentage
+        coveragePercent
       }
     }
     ... on PantryWeeklyDigestNotificationData {
@@ -133,7 +136,7 @@ fragment notification_row on Notification {
       wastedItemCount
     }
   }
-  category
+  notificationCategory
   sentAt
   expiresAt
   sourceId

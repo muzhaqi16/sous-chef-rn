@@ -28,7 +28,7 @@ export const ThemedStatusBar = () => {
   const barStyle = resolvedTheme === 'dark' ? 'light-content' : 'dark-content';
 
   // Read from the *registered* Unistyles theme so any runtime overrides
-  // applied by `useAppearance` (e.g. high-contrast text or a future
+  // the display settings applied (e.g. high-contrast text or a future
   // background tweak) flow through. Static module imports would snapshot
   // the original `themes.ts` exports and skip live overrides.
   const bgColor = UnistylesRuntime.getTheme(resolvedTheme).colors.background;

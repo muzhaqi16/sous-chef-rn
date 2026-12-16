@@ -23,8 +23,8 @@ import {
 
 const removePendingInvite = createRemoveFromParentConnectionUpdater(
   'User',
-  'pendingCollaborationInvitesConnection',
-  'ShoppingListCollaborator',
+  'pendingShoppingListInvitesConnection',
+  'ShoppingListInvite',
 );
 
 /** What an answer did. `listId` is the list an applied accept joined. */
@@ -78,8 +78,8 @@ export function useAnswerListInvite() {
         dropIfSpent(cache, data?.acceptShoppingListInvite, variables.input.id);
         return;
       }
-      // Kept in the cache: the invite record is now the active collaborator.
-      dropInvite(cache, payload.collaborator.id, false);
+      // Leaves the pending list: its entry is an active collaborator now.
+      dropInvite(cache, payload.shoppingListCollaborator.id, false);
     },
   });
 
@@ -87,7 +87,7 @@ export function useAnswerListInvite() {
     update: (cache, { data }, { variables }) => {
       const payload = appliedPayload(data);
       if (payload) {
-        dropInvite(cache, payload.collaborator.id, true);
+        dropInvite(cache, payload.shoppingListInvite.id, true);
         return;
       }
       dropIfSpent(cache, data?.declineShoppingListInvite, variables.input.id);

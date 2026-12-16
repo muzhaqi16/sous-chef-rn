@@ -5,10 +5,9 @@
 
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import type { WasteBatchInputs } from '#features/pantry/offline/localWrites';
+import { useWasteBatch } from '#features/pantry/offline/pantryData';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
-import { wastePantryItemBatchWrite } from '#features/pantry/offline/localWrites';
 
 /** A batch thrown out whole. */
 export interface WastedBatch {
@@ -28,11 +27,9 @@ interface BatchWasteDetails {
 
 export function useWastePantryItemBatch() {
   const { t } = useTranslation();
-  const waste = useLocalWrite(wastePantryItemBatchWrite, {
-    fallback: t('errors.wasteBatchFailed'),
-  });
+  const waste = useWasteBatch({ fallback: t('errors.wasteBatchFailed') });
 
-  const wasteBatch = async (
+  const wasteBatch = (
     batch: WastedBatch,
     { wasteReason, isComposted, isRecycled, notes }: BatchWasteDetails,
   ): Promise<SettleStatus> => {
@@ -41,19 +38,16 @@ export function useWastePantryItemBatch() {
       held: batch.quantity,
       now: new Date().toISOString(),
     };
-    const settled = await waste.send(
+    return waste.send(
       {
-        input: {
-          id: batch.id,
-          wasteReason,
-          isComposted,
-          isRecycled,
-          notes: notes || undefined,
-        },
+        batchId: batch.id,
+        wasteReason,
+        isComposted,
+        isRecycled,
+        notes: notes || undefined,
       },
       inputs,
     );
-    return settled.status;
   };
 
   return { wasteBatch };

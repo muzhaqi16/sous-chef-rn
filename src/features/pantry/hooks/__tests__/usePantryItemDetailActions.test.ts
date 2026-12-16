@@ -11,10 +11,12 @@ import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { t } from '#i18n';
 import { isRecord } from '#utils/isRecord';
+import { todayKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import {
-  ConvertExpiredToWasteDocument,
+  ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
@@ -215,7 +217,7 @@ describe('adding it to the shopping list', () => {
     new EdgeServer().answers(AddItemToShoppingListDocument, {
       addItemsToShoppingList: {
         __typename: 'AddItemsToShoppingListPayload',
-        results: [{ index: 0, success: true, failure: null }],
+        results: [{ index: 0, didSucceed: true, failure: null }],
       },
     });
 
@@ -241,8 +243,7 @@ describe('adding it to the shopping list', () => {
               // Client-minted, so a queued create replays as itself.
               id: expect.any(String),
               item: { itemId: 'catalog-1' },
-              quantity: 3,
-              unit: { id: 'unit-1' },
+              quantity: { value: 3, unit: { id: 'unit-1' } },
             },
           ],
         },
@@ -275,10 +276,10 @@ describe('adding it to the shopping list', () => {
 
     await act(() => result.current.actions.handleAddToShoppingList());
 
-    expect(sentLine(server).quantity).toBe(1);
+    expect(sentLine(server).quantity).toMatchObject({ value: 1 });
   });
 
-  it('sends no unit for a stack with none', async () => {
+  it('adds pieces of a stack with no unit', async () => {
     const { result, server } = renderActions(
       { item: { ...milk, unit: null } },
       { server: adding() },
@@ -286,7 +287,10 @@ describe('adding it to the shopping list', () => {
 
     await act(() => result.current.actions.handleAddToShoppingList());
 
-    expect(sentLine(server).unit).toBeUndefined();
+    expect(sentLine(server).quantity).toEqual({
+      value: 3,
+      unit: { symbol: 'pc' },
+    });
   });
 
   it('adds it once however often it is tapped while adding, naming the new line’s unit', async () => {
@@ -302,7 +306,7 @@ describe('adding it to the shopping list', () => {
     const line = result.current.toBuy.find(
       ({ id }) => id === sentLine(server).id,
     );
-    expect(line?.unitName).toBe('c');
+    expect(line?.unitLabel).toBe('c');
   });
 
   it('says so, and marks the add failed, when the list refuses it', async () => {
@@ -365,24 +369,64 @@ describe('discarding what expired', () => {
     },
   );
 
+  // A passed long-life estimate reads "Due a check", never expired.
+  it.each([
+    {
+      held: 'in batches',
+      activeBatchCount: 2,
+      title: () => t('pantryItemDetail.discardPassedBatchesTitle'),
+      body: () => t('pantryItemDetail.discardPassedBatchesBody'),
+    },
+    {
+      held: 'whole',
+      activeBatchCount: 0,
+      title: () => t('pantryItemDetail.discardPassedItemTitle'),
+      body: () =>
+        t('pantryItemDetail.discardPassedItemBody', {
+          quantity: '3',
+          unit: 'c',
+        }),
+    },
+  ])(
+    'asks to discard a stack held $held that is due a check as past its date, never expired',
+    ({ activeBatchCount, title, body }) => {
+      const { result } = renderActions({
+        item: {
+          ...milk,
+          activeBatchCount,
+          expiresOn: addDaysToKey(todayKey(), -10),
+          expiryKind: 'LONG_LIFE_ESTIMATE',
+        },
+      });
+
+      act(() => result.current.actions.handleDiscardExpired());
+
+      expect(lastAlert()).toMatchObject({ title: title(), body: body() });
+    },
+  );
+
   it.each([
     {
       unit: 'a fraction',
-      displayAsFraction: true,
+      isDisplayedAsFraction: true,
       quantity: 1.25,
       read: '1 1/4 c',
     },
     {
       unit: 'decimals',
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       quantity: 1.3333334,
       read: '1.333 c',
     },
   ])(
     'names what is left in a unit read in $unit',
-    ({ displayAsFraction, quantity, read }) => {
+    ({ isDisplayedAsFraction, quantity, read }) => {
       const { result } = renderActions({
-        item: { ...milk, quantity, unit: { ...milk.unit, displayAsFraction } },
+        item: {
+          ...milk,
+          quantity,
+          unit: { ...milk.unit, isDisplayedAsFraction },
+        },
       });
 
       act(() => result.current.actions.handleDiscardExpired());
@@ -408,20 +452,25 @@ describe('discarding what expired', () => {
       const { result, server } = renderActions(
         { item: { ...milk, activeBatchCount } },
         {
-          server: new EdgeServer().answers(ConvertExpiredToWasteDocument, {
-            convertExpiredToWaste: {
-              __typename: 'ConvertExpiredToWastePayload',
-              pantryItem: { id: 'item-1' },
+          server: new EdgeServer().answers(
+            ConvertExpiredPantryItemToWasteDocument,
+            {
+              convertExpiredPantryItemToWaste: {
+                __typename: 'ConvertExpiredPantryItemToWastePayload',
+                pantryItem: { id: 'item-1' },
+              },
             },
-          }),
+          ),
         },
       );
 
       act(() => result.current.actions.handleDiscardExpired());
       confirm();
-      await server.answered(ConvertExpiredToWasteDocument);
+      await server.answered(ConvertExpiredPantryItemToWasteDocument);
 
-      expect(server.requestsFor(ConvertExpiredToWasteDocument)).toEqual([
+      expect(
+        server.requestsFor(ConvertExpiredPantryItemToWasteDocument),
+      ).toEqual([
         expect.objectContaining({
           input: expect.objectContaining({ id: 'item-1' }),
         }),
@@ -434,19 +483,22 @@ describe('discarding what expired', () => {
     const { result, server } = renderActions(
       {},
       {
-        server: new EdgeServer().answers(ConvertExpiredToWasteDocument, {
-          convertExpiredToWaste: {
-            __typename: 'ForbiddenError',
-            code: 'FORBIDDEN',
-            message: 'Not yours',
+        server: new EdgeServer().answers(
+          ConvertExpiredPantryItemToWasteDocument,
+          {
+            convertExpiredPantryItemToWaste: {
+              __typename: 'ForbiddenError',
+              code: 'FORBIDDEN',
+              message: 'Not yours',
+            },
           },
-        }),
+        ),
       },
     );
 
     act(() => result.current.actions.handleDiscardExpired());
     confirm();
-    await server.answered(ConvertExpiredToWasteDocument);
+    await server.answered(ConvertExpiredPantryItemToWasteDocument);
 
     expect(toastService.success).not.toHaveBeenCalled();
   });

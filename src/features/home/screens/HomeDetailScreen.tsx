@@ -215,14 +215,14 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
             <SettingSwitch
               title={t('homeDetail.labelAllowJoinCode')}
               description={t('homeDetail.descriptionAllowJoinCode')}
-              value={home.allowJoinCode}
+              value={home.isJoinLinkEnabled}
               onValueChange={handleToggleJoinCode}
               disabled={joinCodeLoading}
               loading={joinCodeLoading}
               containerStyle={styles.joinCodeSwitch}
             />
           ) : null}
-          {canManage && !!home.allowJoinCode && !!home.joinCode ? (
+          {canManage && !!home.isJoinLinkEnabled && !!home.joinCode ? (
             <View style={styles.joinCodeRow}>
               <View style={styles.joinCodeContent}>
                 <Text

@@ -47,10 +47,10 @@ export const OnboardingCompleteScreen = () => {
       return false;
     }
 
-    // Success — RootNavigator auto-navigates to main_app once onBoarded = true.
+    // Success — RootNavigator auto-navigates to main_app once isOnboarded = true.
     // The app it opens on shows no tip unasked this session.
     tutorialSession.noteOnboardingFinished();
-    updateUser({ onBoarded: true });
+    updateUser({ isOnboarded: true });
     setIsCompleting(false);
     return true;
   };

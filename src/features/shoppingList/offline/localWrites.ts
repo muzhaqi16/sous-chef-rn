@@ -1,4 +1,5 @@
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import { columnFieldsOf } from '#replica/rowTables';
 import {
   PANTRY_ITEM_TABLE,
   pantryRows,
@@ -37,15 +38,16 @@ import type {
   UpdateRowInputs,
 } from '#entities/shoppingList/localWrites';
 import {
+  comparedLineFields,
   listLineConflict,
   movedLineOf,
 } from '#entities/shoppingList/localWrites';
 import {
   AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
-  CancelRecurringDocument,
+  CancelShoppingListRecurrenceDocument,
   CompleteShoppingListDocument,
-  CreateRecurringShoppingListDocument,
+  UpdateShoppingListRecurrenceDocument,
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
@@ -79,9 +81,17 @@ import {
   ListFeed_LineItemFragmentDoc,
   ListFeed_OwnerFragmentDoc,
 } from './listFeed.generated';
-import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import {
+  entityFieldsMutator,
+  type EntityFieldsInputs,
+} from '#replica/entityFieldsMutator';
+import type { ConflictRead } from '#apollo/pendingWrites/types';
+import { ShoppingListForConflictDocument } from './shoppingListConflict.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
-import { unitRef } from '#entities/unit/unitData';
+import {
+  lineUnitIdOf,
+  localLineQuantity,
+} from '#entities/shoppingList/lineQuantity';
 
 // What each write changes in the replica's rows. Answers land as rows, so
 // none has a `commit`.
@@ -117,12 +127,12 @@ function completeLine(
     updatedAt: now,
     shoppingList: { ...fields.shoppingList, id: listId },
     itemName: line.itemName,
-    quantity: line.quantity ?? 1,
+    quantity: localLineQuantity(null, line.quantity ?? 1, line.unitId ?? ''),
     quantityInput: line.quantityInput ?? null,
-    unitName: line.unitName ?? null,
-    category: line.category ?? null,
+    unitLabel: line.unitLabel ?? null,
+    categoryName: line.categoryName ?? null,
     notes: null,
-    sortOrder: line.sortOrder ?? '',
+    positionKey: line.positionKey ?? '',
     storeDepartment: item?.storeDepartment ?? StoreDepartment.Other,
     storeDepartmentOverride: null,
     purchaseInfo: {
@@ -131,7 +141,6 @@ function completeLine(
       movedToPantryAt: null,
     },
     item,
-    unit: line.unitId ? unitRef(line.unitId) : null,
   };
 }
 
@@ -167,7 +176,7 @@ function completeList(
     totalItems: 0,
     completedItems: 0,
     remainingItems: 0,
-    completionRate: 0,
+    completionPercent: 0,
     ownerships: [
       {
         ...records.ownerships,
@@ -226,14 +235,12 @@ const updateRowMutator: RowMutator<UpdateRowInputs> = {
     const line =
       typeof id === 'string' ? read.read(SHOPPING_LIST_ITEM_TABLE, id) : null;
     if (!line) return {};
-    const { purchaseInfo, unit, netWeightUnit, ...fields } = line;
+    const { purchaseInfo, ...fields } = line;
     return {
-      baseline: {
+      baseline: comparedLineFields({
         ...fields,
-        unit,
-        netWeightUnit,
         purchaseInfo: { isPurchased: purchaseInfo.isPurchased },
-      },
+      }),
     };
   },
   apply: (edit, { variables, inputs: { fields, purchase } }) => {
@@ -241,7 +248,13 @@ const updateRowMutator: RowMutator<UpdateRowInputs> = {
     if (typeof id !== 'string') return;
     const line = edit.read(SHOPPING_LIST_ITEM_TABLE, id);
     if (!line) return;
-    if (fields) edit.patch(SHOPPING_LIST_ITEM_TABLE, id, fields);
+    if (fields) {
+      edit.patch(
+        SHOPPING_LIST_ITEM_TABLE,
+        id,
+        columnFieldsOf(SHOPPING_LIST_ITEM_TABLE, fields),
+      );
+    }
     if (purchase && purchase.isPurchased !== line.isPurchased) {
       edit.patch(SHOPPING_LIST_ITEM_TABLE, id, {
         // A flip clears the move to pantry, as `resolveStamp` does.
@@ -347,6 +360,17 @@ const deleteListMutator: RowMutator<DeleteListInputs> = {
 /** Fields on one list row: settings, completion, template, recurrence, reminders. */
 const listFieldsMutator = entityFieldsMutator([SHOPPING_LIST_TABLE]);
 
+/** A change of a list's own state, compared with the list as the server holds it. */
+const listStateConflict: ConflictRead<EntityFieldsInputs> = {
+  typename: 'ShoppingList',
+  query: ShoppingListForConflictDocument,
+  changed: ({ fields }) => fields,
+};
+const listStateBinding = {
+  rows: listFieldsMutator,
+  conflict: listStateConflict,
+};
+
 /** What each local-first list write changes in the row store. */
 type CompletedMove = { stackRow?: PantryItemFields };
 
@@ -379,7 +403,7 @@ const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
     }
     const line = edit.read(SHOPPING_LIST_ITEM_TABLE, moved.lineId);
     if (!line) return;
-    if (moved.removeFromList) {
+    if (moved.shouldRemoveFromList) {
       edit.remove(SHOPPING_LIST_ITEM_TABLE, line.id);
       moveListCounts(edit, line.listId, -1, line.isPurchased ? -1 : 0);
       return;
@@ -388,7 +412,7 @@ const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
   },
   removes: ({ variables }) => {
     const moved = movedLineOf(variables);
-    return moved?.removeFromList
+    return moved?.shouldRemoveFromList
       ? [{ table: SHOPPING_LIST_ITEM_TABLE.name, id: moved.lineId }]
       : [];
   },
@@ -476,34 +500,35 @@ export const updateShoppingListWrite = defineRowWrite(
 );
 export const completeShoppingListWrite = defineRowWrite(
   CompleteShoppingListDocument,
-  { rows: listFieldsMutator },
+  listStateBinding,
 );
 export const markShoppingListAsActiveWrite = defineRowWrite(
   MarkShoppingListAsActiveDocument,
-  { rows: listFieldsMutator },
+  listStateBinding,
 );
 export const markShoppingListAsDefaultWrite = defineRowWrite(
   MarkShoppingListAsDefaultDocument,
-  { rows: listFieldsMutator },
+  listStateBinding,
 );
 export const markShoppingListAsTemplateWrite = defineRowWrite(
   MarkShoppingListAsTemplateDocument,
-  { rows: listFieldsMutator },
+  listStateBinding,
 );
 export const createRecurringShoppingListWrite = defineRowWrite(
-  CreateRecurringShoppingListDocument,
-  { rows: listFieldsMutator },
+  UpdateShoppingListRecurrenceDocument,
+  listStateBinding,
 );
-export const cancelRecurringWrite = defineRowWrite(CancelRecurringDocument, {
-  rows: listFieldsMutator,
-});
+export const cancelRecurringWrite = defineRowWrite(
+  CancelShoppingListRecurrenceDocument,
+  listStateBinding,
+);
 export const updateShoppingListReminderWrite = defineRowWrite(
   UpdateShoppingListReminderDocument,
-  { rows: listFieldsMutator },
+  listStateBinding,
 );
 export const deleteShoppingListReminderWrite = defineRowWrite(
   DeleteShoppingListReminderDocument,
-  { rows: listFieldsMutator },
+  listStateBinding,
 );
 /** What a move shows until the server answers: the stack it makes. */
 export const moveToPantryInputs = (
@@ -593,13 +618,15 @@ const movePurchasedMutator: RowMutator<
             return [];
           }
           const quantity =
-            counted(line.purchaseInfo.purchasedQuantity) ??
-            counted(line.quantity) ??
+            counted(line.purchaseInfo.purchasedQuantity?.value ?? null) ??
+            counted(line.quantity?.value ?? null) ??
             1;
           const row = localMoveRow({
             item: { itemName: line.itemName, item: line.item, unit: null },
             pantryId,
-            amount: { measured: { quantity, unitId: line.unit?.id } },
+            amount: {
+              measured: { quantity, unitId: lineUnitIdOf(line.quantity) },
+            },
           });
           return [completeLocalStack(read, cache, pantryItemId, row, now)];
         },

@@ -8,6 +8,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { ReceiptParseReadersFragment } from '#graphql/readers/receiptParseReaders.generated';
 import { todayKey } from '#utils/dateUtils';
+import type { Money } from '#domain/money';
 import { classifyCreateResult, outcomeOf } from '../serverReceipt';
 import { fromServerReceipt } from '../../utils/fromServerReceipt';
 import { receiptReviewLines, seedChoice } from '../../utils/receiptReviewLines';
@@ -26,7 +27,40 @@ type ServerLine = ServerReceipt['lines'][number];
 /** A line as the review reads it, its units those the device holds. */
 type ReadLine = Parameters<typeof fromServerReceipt>[0]['lines'][number];
 
-const UNSTATED = {
+/** A line as the API returns it: a field it leaves out is null. */
+const line = (
+  fields: Pick<ServerLine, 'text' | 'kind'> & Partial<ServerLine>,
+): ServerLine => ({
+  __typename: 'ParsedReceiptLine',
+  productName: null,
+  name: null,
+  articleCode: null,
+  writtenQuantity: null,
+  unitPrice: null,
+  totalPrice: null,
+  appliesTo: null,
+  packages: null,
+  ...fields,
+});
+
+/** An amount as printed: `unitText` as the receipt has it, `unitId` the unit it names. */
+const printed = (
+  value: number,
+  unitText: string,
+  unitId?: string,
+): NonNullable<ServerLine['writtenQuantity']> => ({
+  __typename: 'WrittenQuantity',
+  value,
+  unitText,
+  unit: unitId === undefined ? null : { __typename: 'Unit', id: unitId },
+});
+
+const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
+
+/** A line as the review reads it, a field the API left out null. */
+const readLine = (
+  fields: Pick<ReadLine, 'text' | 'kind'> & Partial<ReadLine>,
+): ReadLine => ({
   product: null,
   name: null,
   code: null,
@@ -37,17 +71,8 @@ const UNSTATED = {
   amount: null,
   appliesTo: null,
   packages: null,
-} as const;
-
-/** A line as the API returns it: a field it leaves out is null. */
-const line = (
-  fields: Pick<ServerLine, 'text' | 'kind'> & Partial<ServerLine>,
-): ServerLine => ({ __typename: 'ParsedReceiptLine', ...UNSTATED, ...fields });
-
-/** A line as the review reads it, a field the API left out null. */
-const readLine = (
-  fields: Pick<ReadLine, 'text' | 'kind'> & Partial<ReadLine>,
-): ReadLine => ({ ...UNSTATED, ...fields });
+  ...fields,
+});
 
 const merchant = (name: string | null): ServerReceipt['merchant'] => ({
   __typename: 'ParsedReceiptMerchant',
@@ -66,12 +91,12 @@ describe('fromServerReceipt', () => {
         kind: ReceiptLineKind.Item,
         product: 'KRO WHL MILK',
         code: '0001111041700',
-        amount: money(3.29),
+        amount: usd(3.29),
       }),
       readLine({
         text: 'SC KROGER SAVINGS 0.50-',
         kind: ReceiptLineKind.Discount,
-        amount: money(-0.5),
+        amount: usd(-0.5),
         appliesTo: 1,
       }),
       readLine({
@@ -80,28 +105,28 @@ describe('fromServerReceipt', () => {
         product: 'BANANAS',
         quantity: 2.14,
         unit: 'lb',
-        unitPrice: money(0.59),
-        amount: money(1.26),
+        unitPrice: usd(0.59),
+        amount: usd(1.26),
       }),
       readLine({
         text: 'BOTTLE DEPOSIT 0.10',
         kind: ReceiptLineKind.Deposit,
-        amount: money(0.1),
+        amount: usd(0.1),
       }),
       readLine({
         text: 'SUBTOTAL 4.15',
         kind: ReceiptLineKind.Subtotal,
-        amount: money(4.15),
+        amount: usd(4.15),
       }),
       readLine({
         text: 'TAX 0.00',
         kind: ReceiptLineKind.Tax,
-        amount: money(0),
+        amount: usd(0),
       }),
       readLine({
         text: 'VISA 4.15',
         kind: ReceiptLineKind.Payment,
-        amount: money(4.15),
+        amount: usd(4.15),
       }),
     ],
   };
@@ -138,10 +163,6 @@ describe('fromServerReceipt', () => {
   it('carries the known unit a printed one names to the review line', () => {
     const piece: ReadLine['measureUnit'] = {
       symbol: 'pc',
-      localizedSymbolForms: {
-        one: 'pz',
-        other: 'pz',
-      },
     };
     const [named, unnamed] = receiptReviewLines(
       fromServerReceipt({
@@ -170,10 +191,6 @@ describe('fromServerReceipt', () => {
     const fluidOunce: NonNullable<ReadLine['packages']>['size']['measureUnit'] =
       {
         symbol: 'fl oz',
-        localizedSymbolForms: {
-          one: 'fl oz',
-          other: 'fl oz',
-        },
       };
     const [milk, bananas] = receiptReviewLines(
       fromServerReceipt({
@@ -184,7 +201,7 @@ describe('fromServerReceipt', () => {
             kind: ReceiptLineKind.Item,
             quantity: 64,
             unit: 'fl oz',
-            amount: money(4.29),
+            amount: usd(4.29),
             packages: {
               count: 1,
               size: {
@@ -199,7 +216,7 @@ describe('fromServerReceipt', () => {
             kind: ReceiptLineKind.Item,
             quantity: 2.13,
             unit: 'lb',
-            amount: money(1.26),
+            amount: usd(1.26),
           }),
         ],
       }),
@@ -232,8 +249,8 @@ describe('fromServerReceipt', () => {
           code: '000000040110',
           quantity: 2.21,
           unit: 'lb',
-          unitPrice: money(0.46),
-          amount: money(1.02),
+          unitPrice: usd(0.46),
+          amount: usd(1.02),
         }),
         // The text prints a code and a price the server did not give.
         readLine({
@@ -275,7 +292,7 @@ describe('fromServerReceipt', () => {
           product: 'BANANAS',
           quantity: 2.21,
           unit: 'lb',
-          amount: money(1.02),
+          amount: usd(1.02),
         }),
         // As the server folds it: its figures moved onto the item.
         readLine({
@@ -301,35 +318,34 @@ describe('fromServerReceipt', () => {
         {
           __typename: 'ReceiptParseWarning',
           code: ReceiptParseWarningCode.TotalsMismatch,
-          counted: 4.05,
-          printed: 4.55,
+          counted: money(4.05),
+          printed: money(4.55),
         },
       ],
       receipt: {
         __typename: 'ParsedReceipt',
         purchasedOn: null,
-        purchaseTime: null,
+        purchaseTimeOfDay: null,
         merchant: merchant('KROGER'),
         lines: [
           line({
             text: 'KRO WHL MILK 3.29 F',
             kind: ReceiptLineKind.Item,
-            product: 'KRO WHL MILK',
-            amount: money(3.29),
+            productName: 'KRO WHL MILK',
+            totalPrice: money(3.29),
           }),
           line({
             text: 'SC KROGER SAVINGS 0.50-',
             kind: ReceiptLineKind.Discount,
-            amount: money(-0.5),
+            totalPrice: money(-0.5),
             appliesTo: 0,
           }),
           line({
             text: 'BANANAS 1.26',
             kind: ReceiptLineKind.Item,
-            product: 'BANANAS',
-            quantity: 2.14,
-            unit: 'lb',
-            amount: money(1.26),
+            productName: 'BANANAS',
+            writtenQuantity: printed(2.14, 'lb'),
+            totalPrice: money(1.26),
           }),
           line({
             text: '2.14 lb @ 0.59 /lb',
@@ -339,7 +355,7 @@ describe('fromServerReceipt', () => {
           line({
             text: 'SUBTOTAL 4.55',
             kind: ReceiptLineKind.Subtotal,
-            amount: money(4.55),
+            totalPrice: money(4.55),
           }),
         ],
       },
@@ -376,7 +392,7 @@ describe("a server line's plain name", () => {
             kind: ReceiptLineKind.Item,
             product: 'A-POTATO RUSSET ORG 3 LB',
             name: 'organic russet potatoes',
-            amount: money(3.99),
+            amount: usd(3.99),
           }),
         ],
       }),
@@ -397,7 +413,7 @@ describe("a server line's plain name", () => {
             text: 'KRO WHL MILK 3.29',
             kind: ReceiptLineKind.Item,
             product: 'KRO WHL MILK',
-            amount: money(3.29),
+            amount: usd(3.29),
           }),
         ],
       }),
@@ -424,20 +440,20 @@ describe('outcomeOf', () => {
   const MILK = line({
     text: 'GV WHOLE MILK 3.48 N',
     kind: ReceiptLineKind.Item,
-    product: 'GV WHOLE MILK',
-    amount: money(3.48),
+    productName: 'GV WHOLE MILK',
+    totalPrice: money(3.48),
   });
 
   /** A parse the server finished, reading one item unless told otherwise. */
   const parsed = ({
     warnings = [],
     purchasedOn = null,
-    purchaseTime = null,
+    purchaseTimeOfDay = null,
     lines = [MILK],
   }: {
     warnings?: Warning[];
     purchasedOn?: string | null;
-    purchaseTime?: string | null;
+    purchaseTimeOfDay?: string | null;
     lines?: ServerLine[];
   } = {}): ReceiptParseReadersFragment => ({
     __typename: 'ReceiptParse',
@@ -447,7 +463,7 @@ describe('outcomeOf', () => {
     receipt: {
       __typename: 'ParsedReceipt',
       purchasedOn,
-      purchaseTime,
+      purchaseTimeOfDay,
       merchant: merchant('WALMART'),
       lines,
     },
@@ -473,7 +489,7 @@ describe('outcomeOf', () => {
             line({
               text: 'TOTAL 3.48',
               kind: ReceiptLineKind.Total,
-              amount: money(3.48),
+              totalPrice: money(3.48),
             }),
           ],
         }),
@@ -486,9 +502,8 @@ describe('outcomeOf', () => {
     const tomatoes = line({
       text: 'TOMATOES 2 PC',
       kind: ReceiptLineKind.Item,
-      unit: 'pc',
-      amount: money(2.5),
-      measureUnit: { __typename: 'Unit', id: 'unit-pc' },
+      writtenQuantity: printed(2, 'pc', 'unit-pc'),
+      totalPrice: money(2.5),
     });
 
     const outcome = outcomeOf(parsed({ lines: [tomatoes] }));
@@ -510,8 +525,8 @@ describe('outcomeOf', () => {
     const peso = line({
       text: 'LECHE ENTERA 32.50',
       kind: ReceiptLineKind.Item,
-      product: 'LECHE ENTERA',
-      amount: money(32.5, 'MXN'),
+      productName: 'LECHE ENTERA',
+      totalPrice: money(32.5, 'MXN'),
     });
     expect(outcomeOf(parsed({ lines: [peso] }))).toMatchObject({
       parsed: { currency: 'MXN' },
@@ -522,7 +537,7 @@ describe('outcomeOf', () => {
     const unpriced = line({
       text: 'GV WHOLE MILK',
       kind: ReceiptLineKind.Item,
-      product: 'GV WHOLE MILK',
+      productName: 'GV WHOLE MILK',
     });
     expect(outcomeOf(parsed({ lines: [unpriced] }))).not.toHaveProperty(
       'parsed.currency',
@@ -560,17 +575,22 @@ describe('outcomeOf', () => {
 
   it('keeps the time printed with the day', () => {
     expect(
-      outcomeOf(parsed({ purchasedOn: '2026-09-30', purchaseTime: '18:42' })),
+      outcomeOf(
+        parsed({ purchasedOn: '2026-09-30', purchaseTimeOfDay: '18:42' }),
+      ),
     ).toMatchObject({ purchasedOn: '2026-09-30', purchaseTime: '18:42' });
   });
 
   it.each([
-    ['without a day it can date', { purchaseTime: '18:42' }],
+    ['without a day it can date', { purchaseTimeOfDay: '18:42' }],
     [
       'with a day it drops',
-      { purchasedOn: '2026-12-29', purchaseTime: '18:42' },
+      { purchasedOn: '2026-12-29', purchaseTimeOfDay: '18:42' },
     ],
-    ['that is no time', { purchasedOn: '2026-09-30', purchaseTime: '25:61' }],
+    [
+      'that is no time',
+      { purchasedOn: '2026-09-30', purchaseTimeOfDay: '25:61' },
+    ],
   ])('drops a time %s', (_name, read) => {
     expect(outcomeOf(parsed(read))).not.toHaveProperty('purchaseTime');
   });

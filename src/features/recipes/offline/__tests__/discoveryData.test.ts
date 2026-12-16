@@ -41,7 +41,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
   const today = todayKey();
 
   const suggestion = (id: string) => ({
-    coverage: 50,
+    coveragePercent: 50,
     expiringStacks: [],
     usedIngredients: [],
     recipe: { id },
@@ -68,7 +68,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
         first: 20,
         today: addDaysToKey(today, -1),
         homeId,
-        excludeDietaryConflicts: true,
+        shouldExcludeDietaryConflicts: true,
       },
       data: { recipeSuggestions: [suggestion('r-yesterday')] },
     });
@@ -92,7 +92,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
 
     expect(ids(result.current)).toEqual(['r-today']);
     expect(todays.fired).toEqual([
-      { first: 20, today, excludeDietaryConflicts: true },
+      { first: 20, today, shouldExcludeDietaryConflicts: true },
     ]);
   });
 
@@ -153,7 +153,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
 });
 
 describe('useCatalogIdeas: the page the cache holds', () => {
-  const VARIABLES = { ingredients: ['tomato'], first: 25 };
+  const VARIABLES = { ingredientNames: ['tomato'], first: 25 };
 
   type Match =
     CatalogRecipesByIngredientsQuery['catalogRecipesByIngredients']['matches'][number];
@@ -176,32 +176,32 @@ describe('useCatalogIdeas: the page the cache holds', () => {
 
   const page = (
     count: number,
-    catalogAvailable = true,
+    isCatalogAvailable = true,
   ): CatalogRecipesByIngredientsQuery => ({
     __typename: 'Query',
     catalogRecipesByIngredients: {
       __typename: 'CatalogRecipeMatches',
-      catalogAvailable,
+      isCatalogAvailable,
       matches: Array.from({ length: count }, (_, index) => match(index + 1)),
     },
   });
 
-  const holding = (count: number, catalogAvailable = true) => {
+  const holding = (count: number, isCatalogAvailable = true) => {
     const cache = makeCache();
     seedQuery(cache, {
       query: CatalogRecipesByIngredientsDocument,
       variables: VARIABLES,
-      data: page(count, catalogAvailable),
+      data: page(count, isCatalogAvailable),
     });
     return cache;
   };
 
   const answering = (
     count: number,
-    { catalogAvailable = true, held = false, maxUsageCount = 1 } = {},
+    { isCatalogAvailable = true, held = false, maxUsageCount = 1 } = {},
   ) =>
     recordMock(CatalogRecipesByIngredientsDocument, {
-      data: page(count, catalogAvailable),
+      data: page(count, isCatalogAvailable),
       held,
       maxUsageCount,
     });
@@ -266,7 +266,7 @@ describe('useCatalogIdeas: the page the cache holds', () => {
       useTomatoIdeas,
       [
         answering(3).mock,
-        answering(0, { catalogAvailable: false, maxUsageCount: 1 }).mock,
+        answering(0, { isCatalogAvailable: false, maxUsageCount: 1 }).mock,
       ],
       cache,
     );

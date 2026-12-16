@@ -1,7 +1,7 @@
 'use no memo';
 import React from 'react';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { PantrySortOption } from '#store/slices/preferenceTypes';
+import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 
 /**
  * Changing the pantry filter must not re-render every mounted item cell.
@@ -108,13 +108,10 @@ describe('a pantry filter change keeps every mounted cell', () => {
     // test above while dropping a signal the list does want.
     //
     // Asserted on the composed value rather than by changing the sort, because
-    // `initialSortOption` only seeds internal state; the live value moves
+    // `sortOption` only seeds internal state; the live value moves
     // through the sort control, not through props.
     renderOnDevice(
-      <PantryContent
-        {...baseProps}
-        initialSortOption={PantrySortOption.NAME}
-      />,
+      <PantryContent {...baseProps} sortOption={PantrySortOption.NAME} />,
     );
 
     const extraData = String(lastProps()!.extraData);

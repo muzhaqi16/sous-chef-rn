@@ -47,7 +47,7 @@ const INVITED_SCOPES = new Set([
   'homeInviteByToken',
   'shoppingListInviteByToken',
   'pendingHomeInvitesConnection',
-  'pendingCollaborationInvitesConnection',
+  'pendingShoppingListInvitesConnection',
 ]);
 
 const SCHEMA = buildSchema(
@@ -268,17 +268,17 @@ describe('a document answered into the cache', () => {
 
   it("checks the viewer's row where a document reads it as `me`, and no other `User`", () => {
     const probe = parse(
-      'query ProbeViewer($id: ID!) { me { id emailVerified } recipe(id: $id) { id createdBy { id displayName } } }',
+      'query ProbeViewer($id: ID!) { me { id isEmailVerified } recipe(id: $id) { id createdBy { id displayName } } }',
     ).definitions[0] as OperationDefinitionNode;
 
     expect(rowFieldsSelected({ ...probe, file: 'probe.graphql' })).toBe(
-      'ProbeViewer (probe.graphql): User.emailVerified',
+      'ProbeViewer (probe.graphql): User.isEmailVerified',
     );
   });
 
   it('checks a partly held type at and under its roots, and nowhere else', () => {
     const probe = parse(
-      'query ProbeReach($text: String!) { me { id recipesConnection { edges { node { id name ingredientsConnection { edges { node { id name } } } } } } } searchRecipes(query: $text) { edges { node { ... on Recipe { id name ingredientsConnection { edges { node { id name } } } } } } } }',
+      'query ProbeReach($text: String!) { me { id recipesConnection { edges { node { id name ingredientsConnection { edges { node { id name } } } } } } } searchRecipesConnection(query: $text) { edges { node { ... on Recipe { id name ingredientsConnection { edges { node { id name } } } } } } } }',
     ).definitions[0] as OperationDefinitionNode;
 
     expect(rowFieldsSelected({ ...probe, file: 'probe.graphql' })).toBe(

@@ -7,7 +7,6 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { heldAccountRow } from '#entities/account/accountRow';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -18,7 +17,9 @@ import {
 import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { kitTestIDs } from '#components/testIDs';
 import { Screen } from '#components/templates/Screen';
+import { CachedImage } from '#components/atoms/CachedImage';
 import { ProfilePhotoUploadScreen } from '../ProfilePhotoUploadScreen';
+import { ProfileScreen } from '../ProfileScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -51,6 +52,29 @@ function openUpload(server = new EdgeServer()) {
   return server;
 }
 
+/** The photo screen over the profile it opened from, as the stack holds them. */
+async function openUploadOverProfile(server: EdgeServer) {
+  renderOnDevice(
+    <>
+      <ProfileScreen />
+      <ProfilePhotoUploadScreen />
+    </>,
+    {
+      seed: [anAccount({ id: 'user-1', profile: { avatar: null } })],
+      link: server.link,
+    },
+  );
+  // The device's biometrics answer a few promise turns after mount.
+  await act(async () => undefined);
+  return server;
+}
+
+/** The photo the profile's hero shows, or null when it shows none. */
+const heroPhoto = (): unknown =>
+  within(screen.getByLabelText(t('a11y.changePhoto')))
+    .UNSAFE_queryAllByType(CachedImage)
+    .at(0)?.props.uri ?? null;
+
 async function pick(user: ReturnType<typeof userEvent.setup>) {
   jest.mocked(launchImageLibrary).mockResolvedValue({ assets: [PICKED] });
   await user.press(screen.getByText(t('profile.selectPhoto')));
@@ -80,8 +104,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     pendingCroppedImage: null,
     isOnline: true,
@@ -127,7 +151,9 @@ describe('the profile photo screen', () => {
 
   it('takes back a cropped photo, offering no second crop, and uploads that one', async () => {
     const storage = new ObjectStorage();
-    const server = openUpload(uploading().holds(UpdateUserProfileDocument));
+    const server = openUpload(
+      uploading().holds(ConfirmProfileImageUploadDocument),
+    );
     const user = userEvent.setup();
     await pick(user);
 
@@ -144,7 +170,7 @@ describe('the profile photo screen', () => {
     expect(screen.queryByLabelText(t('a11y.cropPhoto'))).not.toBeOnTheScreen();
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await server.receives(UpdateUserProfileDocument);
+    await server.receives(ConfirmProfileImageUploadDocument);
     storage.restore();
 
     expect(server.requestsFor(CreateImageUploadUrlDocument)).toMatchObject([
@@ -153,8 +179,8 @@ describe('the profile photo screen', () => {
     expect(storage.posted.mock.calls).toEqual([
       ['https://store.example/upload'],
     ]);
-    expect(server.requestsFor(UpdateUserProfileDocument)).toMatchObject([
-      { input: { avatar: 'https://cdn.example/avatars/user-1.jpg' } },
+    expect(server.requestsFor(ConfirmProfileImageUploadDocument)).toEqual([
+      { input: { key: 'avatars/user-1.jpg' } },
     ]);
   });
 
@@ -195,30 +221,35 @@ describe('the profile photo screen', () => {
     expect(mockNav.goBack).not.toHaveBeenCalled();
   });
 
-  it("leaves once the avatar is set, showing it on the account's row", async () => {
+  // The confirm sets the avatar: the profile write takes none.
+  it('leaves once the upload is confirmed, writing no profile', async () => {
     const storage = new ObjectStorage();
-    const avatar = 'https://cdn.example/avatars/user-1.jpg';
-    const server = openUpload(
-      uploading().answers(UpdateUserProfileDocument, {
-        updateProfile: {
-          __typename: 'UpdateProfilePayload',
-          userProfile: {
-            avatar,
-            user: { id: 'user-1', profile: { avatar } },
-          },
-        },
-      }),
-    );
+    const server = openUpload(uploading());
     const user = userEvent.setup();
     await pick(user);
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await server.answered(UpdateUserProfileDocument);
+    await server.answered(ConfirmProfileImageUploadDocument);
     await act(async () => undefined);
     storage.restore();
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
-    expect(heldAccountRow('user-1')?.profile?.avatar).toBe(avatar);
+    expect(server.requestsFor(UpdateUserProfileDocument)).toEqual([]);
+  });
+
+  it('shows the new photo on the profile once the upload is confirmed, before any sync', async () => {
+    const storage = new ObjectStorage();
+    const server = await openUploadOverProfile(uploading());
+    const user = userEvent.setup();
+    expect(heroPhoto()).toBeNull();
+    await pick(user);
+
+    await user.press(screen.getByText(t('profile.uploadPhoto')));
+    await server.answered(ConfirmProfileImageUploadDocument);
+    await act(async () => undefined);
+    storage.restore();
+
+    expect(heroPhoto()).toBe('https://cdn.example/avatars/user-1.jpg');
   });
 
   it('says so when the upload fails, and stays', async () => {

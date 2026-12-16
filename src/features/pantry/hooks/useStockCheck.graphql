@@ -5,7 +5,7 @@ query StockToConfirm($pantryId: ID!, $today: LocalDate!) {
   pantry(id: $pantryId) {
     id
     version
-    stockToConfirm(limit: 5, today: $today) {
+    stockToConfirm(first: 5, today: $today) {
       id
       version
       stockConfidence(today: $today) {
@@ -47,11 +47,11 @@ mutation RecordPantryStockCheck(
         ...PantryReaders
         # What is left to check once these rows are answered: an emptied
         # stack leaves it, a confirmed one past its date may stay.
-        stockToConfirm(limit: 5, today: $today) {
+        stockToConfirm(first: 5, today: $today) {
           id
           ...PantryItemReaders
           itemName
-          unit {
+          trackingUnit {
             id
           }
           amountLeft {
@@ -60,42 +60,26 @@ mutation RecordPantryStockCheck(
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
           }
           packageSize {
             value
             unitId
+            unit {
+              id
+            }
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
-          }
-          netWeightUnit {
-            id
           }
           expiresOn
           expiryKind
@@ -111,7 +95,7 @@ mutation RecordPantryStockCheck(
       results {
         pantryItemId
         answer
-        success
+        didSucceed
         failure {
           code
           disposition

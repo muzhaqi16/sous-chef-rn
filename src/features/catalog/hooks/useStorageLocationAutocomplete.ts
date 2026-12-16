@@ -8,7 +8,7 @@ export interface StorageLocationOption {
   name: string;
   type: StorageType;
   isDefault: boolean;
-  temperature?: StorageState | null;
+  storageState?: StorageState | null;
   parentLocation?: { id: string } | null;
   parentName?: string | null;
 }

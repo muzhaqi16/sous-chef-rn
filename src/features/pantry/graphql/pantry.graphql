@@ -13,30 +13,28 @@
 # from the hook's direct reads (the rows render plain props, not useFragment).
 query GetPantryItemSuggestions(
   $pantryId: ID!
-  $limit: Int = 20
+  $first: Int = 20
   $today: LocalDate!
 ) {
   pantry(id: $pantryId) {
     version
     id
-    suggestions(limit: $limit, today: $today) {
+    suggestions(first: $first, today: $today) {
       lowStock {
         id
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
-        currentQuantity
+        currentAmount {
+          value
+          unitId
+        }
         defaultUnit {
           id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
       }
       expiringSoon {
@@ -44,7 +42,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -55,7 +53,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -65,7 +63,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -75,7 +73,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -92,27 +90,29 @@ query GetPantryUsageAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
     usageAnalytics(filters: $filter) {
       totalUsageCount
       averageUsageCountPerDay
-      periodStart
-      periodEnd
+      periodStartsAt
+      periodEndsAt
       usageByPurpose {
         purpose
         count
-        percentage
+        percent
       }
       usageBySource {
         source
         count
-        percentage
+        percent
       }
       topUsedItems {
         itemId
         itemName
         imageUrl
         count
-        unitName
+        unit {
+          id
+        }
       }
       usageTrend {
-        date
+        periodStartsAt
         count
       }
     }
@@ -130,28 +130,30 @@ query GetPantryWasteAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
         amount
       }
       wasteRate
-      composted
-      recycled
-      periodStart
-      periodEnd
+      compostedCount
+      recycledCount
+      periodStartsAt
+      periodEndsAt
       wasteByReason {
-        reason
+        wasteReason
         count
-        percentage
+        percent
       }
       topWastedItems {
         itemId
         itemName
         imageUrl
         count
-        unitName
+        unit {
+          id
+        }
         valueByCurrency {
           currencyCode
           amount
         }
       }
       wasteTrend {
-        date
+        periodStartsAt
         count
       }
     }
@@ -168,41 +170,52 @@ query GetPantryLedgerAnalytics(
     id
     ledgerAnalytics(filters: $filter, granularity: $granularity) {
       granularity
-      periodStart
-      periodEnd
+      periodStartsAt
+      periodEndsAt
       summary {
-        totalAdded
-        totalConsumed
-        totalWasted
-        netQuantity
+        totalAdded {
+          value
+          unitId
+        }
+        totalConsumed {
+          value
+          unitId
+        }
+        totalWasted {
+          value
+          unitId
+        }
+        netQuantity {
+          value
+          unitId
+        }
         additionCount
         consumptionCount
         wasteCount
-        unitName
         additionsByUnit {
-          unitId
-          unitName
-          unitSymbol
-          unit {
-            id
+          totalQuantity {
+            value
+            unitId
+            unit {
+              id
+            }
           }
-          totalQuantity
           count
         }
         consumptionByUnit {
-          unitId
-          unitName
-          unitSymbol
-          unit {
-            id
+          totalQuantity {
+            value
+            unitId
+            unit {
+              id
+            }
           }
-          totalQuantity
           count
         }
       }
       periodData {
-        periodStart
-        periodEnd
+        periodStartsAt
+        periodEndsAt
         periodLabel
         additionCount
         consumptionCount
@@ -214,37 +227,43 @@ query GetPantryLedgerAnalytics(
         }
       }
       costAnalytics {
-        totalSpent {
+        totalSpentByCurrency {
           amount
           currencyCode
         }
         # One average per currency AND unit: a kilogram and a piece do not average.
-        averageCostPerUnit {
-          cost {
+        averageUnitCosts {
+          money {
             amount
             currencyCode
           }
-          unitSymbol
-          unit {
-            id
+          per {
+            value
+            unitId
+            unit {
+              id
+            }
           }
         }
         costByStore {
           storeId
           storeName
-          totalSpent {
+          totalSpentByCurrency {
             amount
             currencyCode
           }
           itemCount
-          averageCostPerUnit {
-            cost {
+          averageUnitCosts {
+            money {
               amount
               currencyCode
             }
-            unitSymbol
-            unit {
-              id
+            per {
+              value
+              unitId
+              unit {
+                id
+              }
             }
           }
         }
@@ -253,7 +272,9 @@ query GetPantryLedgerAnalytics(
         itemId
         itemName
         imageUrl
-        unitName
+        unit {
+          id
+        }
         count
       }
     }
@@ -412,7 +433,10 @@ mutation CreatePantryItem($input: CreatePantryItemInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -464,7 +488,10 @@ mutation UpdatePantryItem(
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
     }
   }
 }
@@ -521,7 +548,6 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
       pantryItemUsage {
         id
         ...PantryItemUsageReaders
-        usageUnitId
         notes
         wasteReason
         isComposted
@@ -529,11 +555,15 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
         pantryItem {
           id
           ...PantryItemReaders
-          quantity
-          heldQuantity
+          quantity {
+            value
+          }
+          heldQuantity {
+            value
+            unitId
+          }
           displayAmount {
-            quantity
-            localizedSymbol
+            value
             fraction
             unit {
               id
@@ -564,14 +594,25 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
     ... on InsufficientQuantityError {
-      field
-      available
-      availableUnitSymbol
+      issues {
+        path
+        message
+      }
+      available {
+        value
+        unit {
+          id
+          symbol
+        }
+      }
     }
   }
 }
@@ -593,11 +634,17 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
       pantryItemUsage {
         id
         ...PantryItemUsageReaders
-        costPerUnit {
-          amount
-          currencyCode
+        unitPrice {
+          money {
+            amount
+            currencyCode
+          }
+          per {
+            value
+            unitId
+          }
         }
-        totalCost {
+        totalPrice {
           amount
           currencyCode
         }
@@ -622,7 +669,10 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -664,7 +714,10 @@ mutation UpdatePantryItemQuantity($input: UpdatePantryItemQuantityInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -706,7 +759,10 @@ mutation AdjustPantryItemQuantity($input: AdjustPantryItemQuantityInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -730,7 +786,7 @@ mutation CorrectPantryItemPackageSize(
         ...PantryItemReaders
         ...useCorrectPackageSize_pantryItem
       }
-      batch {
+      pantryItemBatch {
         id
         ...PantryItemBatchReaders
       }
@@ -756,13 +812,13 @@ mutation CorrectPantryItemPackageSize(
   }
 }
 
-mutation ConvertExpiredToWaste(
-  $input: ConvertExpiredToWasteInput!
+mutation ConvertExpiredPantryItemToWaste(
+  $input: ConvertExpiredPantryItemToWasteInput!
   $batchesFirst: Int = 100
 ) {
-  convertExpiredToWaste(input: $input) {
+  convertExpiredPantryItemToWaste(input: $input) {
     __typename
-    ... on ConvertExpiredToWastePayload {
+    ... on ConvertExpiredPantryItemToWastePayload {
       converged
       storageLocation {
         version
@@ -876,16 +932,19 @@ query GetPantryItemUsageHistory(
       edges {
         node {
           id
-          quantityUsed
-          usageUnit {
-            id
+          quantityUsed {
+            value
+            unitId
+            unit {
+              id
+            }
           }
           usedAt
           purpose
           adjustmentReason
           adjustmentKind
           # A purchase's price: null on every other row, and when unknown.
-          totalCost {
+          totalPrice {
             amount
             currencyCode
           }
@@ -896,18 +955,10 @@ query GetPantryItemUsageHistory(
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
           }
         }

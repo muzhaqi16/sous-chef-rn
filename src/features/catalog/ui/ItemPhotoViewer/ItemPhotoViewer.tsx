@@ -32,11 +32,12 @@ import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
 import { CachedImage } from '#components/atoms/CachedImage';
 import type { ItemPhoto } from '#domain/image';
-import { photoDisplayUrl, getPerspectiveLabel } from '#utils/imageUtils';
+import { photoDisplayUrl } from '#utils/imageUtils';
 import { useMarkPrimaryItemImage } from '#features/catalog/hooks/useMarkPrimaryItemImage';
 import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
+import { photoCaption } from '#features/catalog/ui/photoCaption';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { useOpening } from '#hooks/ui/useOpening';
 
@@ -386,9 +387,7 @@ const ZoomablePhoto: React.FC<{
             displaySize={width * (MAX_SCALE / 2)}
             resizeMode="contain"
             accessibilityLabel={
-              photo.perspective
-                ? getPerspectiveLabel(photo.perspective, t)
-                : t('itemPhotos.photo')
+              photoCaption(photo.perspective, t) ?? t('itemPhotos.photo')
             }
           />
         </Animated.View>
@@ -500,9 +499,7 @@ const UsePhotoAction: React.FC<{
 /** Perspective label + pending state for the photo currently on screen. */
 const PhotoCaption: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
   const { t } = useTranslation();
-  const label = photo.perspective
-    ? getPerspectiveLabel(photo.perspective, t)
-    : null;
+  const label = photoCaption(photo.perspective, t);
 
   if (!label && photo.status !== 'PENDING') return null;
 
@@ -527,8 +524,8 @@ const PhotoCaption: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
 
 /** The licence credit of the photo on screen; its links take taps. */
 const CurrentPhotoCredit: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
-  if (!photo.credit) return null;
-  return <PhotoCredit credit={photo.credit} overPhoto />;
+  if (!photo.imageCredit) return null;
+  return <PhotoCredit credit={photo.imageCredit} overPhoto />;
 };
 
 const styles = StyleSheet.create(theme => ({

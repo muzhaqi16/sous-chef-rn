@@ -15,8 +15,8 @@ export const EMPTY_MEAL_PLAN_FILTERS: MealPlanFilterState = {
 
 /** A plan's first and last day, as `LocalDate` keys; both are days of the plan. */
 interface PlanWindow {
-  startDate: string;
-  endDate: string;
+  startsOn: string;
+  endsOn: string;
 }
 
 interface FilterablePlan extends PlanWindow {
@@ -31,7 +31,7 @@ interface FilterablePlan extends PlanWindow {
  * would end at its own midnight and the plan would lapse a day early.
  */
 export function isPlanActiveOn(plan: PlanWindow, today: string): boolean {
-  return plan.startDate <= today && plan.endDate >= today;
+  return plan.startsOn <= today && plan.endsOn >= today;
 }
 
 export function hasMealPlanFilter(filters: MealPlanFilterState): boolean {
@@ -66,10 +66,10 @@ export function resolveCurrentMealPlan<T extends PlanWindow>(
   let active: T | null = null;
   let upcoming: T | null = null;
   for (const plan of plans) {
-    const start = plan.startDate;
+    const start = plan.startsOn;
     if (start > today) {
-      if (!upcoming || start < upcoming.startDate) upcoming = plan;
-    } else if (plan.endDate >= today && (!active || start > active.startDate)) {
+      if (!upcoming || start < upcoming.startsOn) upcoming = plan;
+    } else if (plan.endsOn >= today && (!active || start > active.startsOn)) {
       active = plan;
     }
   }

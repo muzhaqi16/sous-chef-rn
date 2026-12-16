@@ -22,7 +22,7 @@ export function useMealTemplates() {
   });
   const held = templates ?? NO_TEMPLATES;
   const inCategory = selectedCategory
-    ? held.filter(template => template.category === selectedCategory)
+    ? held.filter(template => template.templateCategory === selectedCategory)
     : held;
   const matching = useLocalSearch(inCategory, searchQuery, [
     'name',

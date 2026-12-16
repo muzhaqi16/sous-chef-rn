@@ -7,21 +7,26 @@ const LINE_COLUMNS = [
   { name: 'done', type: 'INTEGER' },
 ];
 
+const LIST_TABLE = {
+  name: 'list',
+  columns: [{ name: 'name', type: 'TEXT' }],
+  shape: 'list-1',
+  indexes: [],
+};
+
 const SCHEMA: RowSchema = {
   tables: [
-    { name: 'line', columns: LINE_COLUMNS, indexes: [] },
-    { name: 'list', columns: [{ name: 'name', type: 'TEXT' }], indexes: [] },
+    { name: 'line', columns: LINE_COLUMNS, shape: 'line-1', indexes: [] },
+    LIST_TABLE,
   ],
 };
 
-/** SCHEMA with the line table's columns replaced. */
-const withLineColumns = (
-  columns: { name: string; type: string }[],
+/** SCHEMA with the line table holding rows of another shape. */
+const withLineShape = (
+  shape: string,
+  columns: { name: string; type: string }[] = LINE_COLUMNS,
 ): RowSchema => ({
-  tables: [
-    { name: 'line', columns, indexes: [] },
-    { name: 'list', columns: [{ name: 'name', type: 'TEXT' }], indexes: [] },
-  ],
+  tables: [{ name: 'line', columns, shape, indexes: [] }, LIST_TABLE],
 });
 
 let opened = 0;
@@ -141,56 +146,53 @@ describe('RowStore', () => {
     first.close();
   };
 
-  it('adds a new column in place, keeping the rows, and reads every scope again', () => {
+  it('starts a table whose rows changed shape empty, and reads every scope again', () => {
     writtenEarlier();
     queueStore.setCurrentUserId('user-1');
     queueStore.addMutation(makeQueuedMutation({ id: 'queued-1' }));
 
     const next = RowStore.open(
       `row-store-test-${opened}`,
-      withLineColumns([...LINE_COLUMNS, { name: 'quantity', type: 'REAL' }]),
+      withLineShape('line-2', [
+        ...LINE_COLUMNS,
+        { name: 'quantity', type: 'REAL' },
+      ]),
     );
 
-    expect(next.read('SELECT id, name, quantity FROM line')).toEqual([
-      { id: 'a', name: 'Milk', quantity: null },
-    ]);
-    expect(next.read('SELECT id FROM row_shadow')).toEqual([{ id: 'a' }]);
+    expect(next.read('SELECT id, name, quantity FROM line')).toEqual([]);
+    // The queue's restore applies its writes again, over the server's rows.
+    expect(next.read('SELECT id FROM row_shadow')).toEqual([]);
     expect(next.read('SELECT * FROM sync_cursor')).toEqual([]);
+    expect(next.migrated).toBe(true);
     expect(queueStore.getMutation('queued-1')).toBeDefined();
     queueStore.clearQueueForUser('user-1');
   });
 
-  it('rebuilds a table whose column changed, each pending change back on the server copy', () => {
-    const first = openStore();
-    first.transaction(tx => {
-      // A pending rename of the server's line, and a line minted on the device.
-      tx.put('line', { id: 'a', name: 'Oat milk', done: 0 });
-      tx.read('INSERT INTO row_shadow (table_name, id, row) VALUES (?, ?, ?)', [
-        'line',
-        'a',
-        JSON.stringify({ id: 'a', name: 'Milk', done: 0 }),
-      ]);
-      tx.put('line', { id: 'b', name: 'Bread', done: 0 });
-      tx.read(
-        "INSERT INTO row_shadow (table_name, id, row) VALUES ('line', 'b', NULL)",
-      );
-    });
-    first.close();
+  // A JSON column keeps its name and SQL type when what it nests changes.
+  it('starts a table empty when only what a column nests changed', () => {
+    writtenEarlier();
 
     const next = RowStore.open(
       `row-store-test-${opened}`,
-      withLineColumns([
-        { name: 'name', type: 'TEXT' },
-        { name: 'done', type: 'TEXT' },
-      ]),
+      withLineShape('line-2'),
     );
 
-    // The queue's restore applies both writes again; a refusal then leaves the server's.
-    expect(next.read('SELECT id, name, done FROM line')).toEqual([
-      { id: 'a', name: 'Milk', done: null },
-    ]);
-    expect(next.read('SELECT * FROM row_shadow')).toEqual([]);
+    expect(names(next)).toEqual([]);
     expect(next.read('SELECT * FROM sync_cursor')).toEqual([]);
+  });
+
+  it('starts each table of a store that recorded no shapes empty, once', () => {
+    writtenEarlier();
+    const before = RowStore.open(`row-store-test-${opened}`, SCHEMA);
+    before.transaction(tx => tx.read('DELETE FROM row_table_shape'));
+    before.close();
+
+    const next = RowStore.open(`row-store-test-${opened}`, SCHEMA);
+    next.transaction(tx => tx.put('line', { id: 'b', name: 'Bread', done: 0 }));
+    next.close();
+    const again = RowStore.open(`row-store-test-${opened}`, SCHEMA);
+
+    expect(names(again)).toEqual(['Bread']);
   });
 
   it('makes a table new to a held store, keeping the rows, and reads every scope again', () => {
@@ -202,6 +204,7 @@ describe('RowStore', () => {
         {
           name: 'store',
           columns: [{ name: 'name', type: 'TEXT' }],
+          shape: 'store-1',
           indexes: [],
         },
       ],
@@ -213,10 +216,9 @@ describe('RowStore', () => {
     expect(next.migrated).toBe(true);
   });
 
-  it('reports a store made new as made, not migrated', () => {
+  it('reports a store made new as not migrated', () => {
     const fresh = openStore();
 
-    expect(fresh.created).toBe(true);
     expect(fresh.migrated).toBe(false);
   });
 

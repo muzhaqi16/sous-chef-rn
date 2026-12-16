@@ -16,7 +16,7 @@ function makeNotification(overrides: Partial<Notification> = {}): Notification {
     id: 'n-1',
     type: NotificationType.NewItemAdded,
     isAuthoredContent: false,
-    category: NotificationCategory.System,
+    notificationCategory: NotificationCategory.System,
     priority: Priority.Normal,
     data: {
       kind: 'pantryChange',

@@ -31,7 +31,6 @@ import {
   signedInUser,
   startSession,
   storeSessionTokens,
-  updateSignedInUser,
 } from '#store/sessionAccessors';
 import { logger } from '#utils/environment';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
@@ -60,17 +59,19 @@ import {
   landAccountAnswer,
   landRawAccountRow,
 } from '#entities/account/accountRow';
+import { mirroredFrom } from '#domain/serverSettings';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { isRecord } from '#utils/isRecord';
 import {
   deviceRegionCurrency,
   isUnchosenCurrency,
 } from '#domain/regionCurrency';
-import type { MirroredSettings } from '#domain/serverSettings';
 import type {
   NewAccount,
   SignInCredentials,
+  SignInRefusal,
 } from '#features/auth/domain/credentials';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   LoginUserFragmentDoc,
   type LoginUserFragment,
@@ -138,8 +139,6 @@ async function applyRegionCurrencyDefault(
       : null;
   if (landed) {
     recordAccountNavigationState(user.id, { currencyDefaultApplied: true });
-    // The persisted record follows, or the next launch restores the old one.
-    updateSignedInUser({ preferredCurrency: inferred });
     return;
   }
 
@@ -148,19 +147,25 @@ async function applyRegionCurrencyDefault(
 }
 
 // The masked AuthPayload resolved into a plain LoginUser via the Apollo cache.
-// Sign-in seeds the settings mirror from it, so it selects every mirrored
-// setting: a new device paints the account's values before any settings read.
 interface ResolvedAuthPayload {
   accessToken: string;
   refreshToken: string;
-  user: LoginUserFragment & {
-    settings: Pick<
-      NonNullable<LoginUserFragment['settings']>,
-      keyof MirroredSettings
-    > | null;
-  };
+  user: LoginUserFragment;
   account: Account_RowFragment | null;
 }
+
+/**
+ * The signed-in user as the store keeps it. Sign-in seeds the settings mirror
+ * from it, so it states every mirrored setting: a new device paints the
+ * account's values before any settings read.
+ */
+const authUserOf = ({ settings, ...user }: LoginUserFragment) => ({
+  ...user,
+  settings: settings && {
+    ...mirroredFrom(settings),
+    preferredCurrency: settings.preferredCurrency,
+  },
+});
 
 // Resolve the masked AuthPayload.user ref into a plain LoginUser by reading
 // from the Apollo cache. The mutation has already written the user entity to
@@ -214,20 +219,29 @@ function handleAuthError(error: unknown, operation = 'Authentication'): void {
 // A refusal member of LoginResult resolves 200 with no transport error, so it
 // toasts like handleAuthError and stays on sign-in, through the shared
 // friendly-message table so it reads as the same top-level error does.
+// The FALLBACK is the app's own copy: the payload's `message` is the server's
+// English, which a code missing from the table would display.
+const refusalCopy = (code: string) =>
+  errorService.getUserFriendlyMessage(code, t('errors.codes.genericRetry'));
+
 function handleRejectedAuthPayload(
   payload: { code: string; message: string },
   operation: string,
 ): void {
   logger.warn(`${operation} rejected by the server: ${payload.code}`);
-  // The FALLBACK is the app's own copy: `payload.message` is the server's
-  // English, which a code missing from the table would display.
-  toastService.error(
-    errorService.getUserFriendlyMessage(
-      payload.code,
-      t('errors.codes.genericRetry'),
-    ),
-  );
+  toastService.error(refusalCopy(payload.code));
   setSigningIn(false);
+}
+
+/** The sign-in refusals a screen acts on; any other stays a toast. */
+function signInRefusalOf(code: ErrorCode): SignInRefusal | null {
+  if (code === ErrorCode.AuthCredentialsInvalid) {
+    return { reason: 'credentialsInvalid', message: refusalCopy(code) };
+  }
+  if (code === ErrorCode.AuthEmailNotVerified) {
+    return { reason: 'emailNotVerified' };
+  }
+  return null;
 }
 
 /** False when the sign-in was discarded: a session end was still running. */
@@ -243,7 +257,7 @@ async function handleLogin(
   // `user`, so setting it first flashes main_app behind the gate. Deciding
   // first commits auth and the final navigation state together.
   let gate: PostSignInGate = null;
-  if (loginCredentials && user.emailVerified && user.onBoarded) {
+  if (loginCredentials && user.isEmailVerified && user.isOnboarded) {
     gate = await sessionHost().postSignInGate(
       user,
       loginCredentials.email,
@@ -252,7 +266,7 @@ async function handleLogin(
     );
   }
 
-  if (!startSession(user, accessToken, refreshToken)) return false;
+  if (!startSession(authUserOf(user), accessToken, refreshToken)) return false;
   if (account) landAccountAnswer(account);
   queueManager.onUserChange(user.id, previousUserId);
   bootstrapUserStore(user);
@@ -260,17 +274,17 @@ async function handleLogin(
 
   logger.info('Auth success: Login successful');
   sessionHost().afterSignIn();
-  recordSignIn(user.id, user.onBoarded);
+  recordSignIn(user.id);
 
   // Navigation flow control
-  if (!user.emailVerified) {
+  if (!user.isEmailVerified) {
     // A previous session's "skip for now" doesn't carry into a fresh login;
     // clearing it also keeps resolveNavTarget from routing past this screen.
     recordAccountNavigationState(user.id, { verificationSkipped: false });
     enterAppStage('verification');
     return true;
   }
-  if (!user.onBoarded) {
+  if (!user.isOnboarded) {
     enterAppStage('onboarding');
     return true;
   }
@@ -303,11 +317,10 @@ async function login(
   options?: {
     showRememberPrompt?: boolean;
     /**
-     * A refusal the CALLER can act on, carrying the union member's `code`: one
-     * with somewhere to go, such as `AUTH_EMAIL_NOT_VERIFIED`, which the emailed
-     * code clears. `true` means the caller shows it, so no toast fires.
+     * A refusal the CALLER can act on, such as an unproven mailbox, which the
+     * emailed code clears. `true` means the caller shows it, so no toast fires.
      */
-    onRefusal?: (code: string) => boolean;
+    onRefusal?: (refusal: SignInRefusal) => boolean;
     /** Logs a failure without telling the user, for a caller whose fallback does. */
     quiet?: boolean;
   },
@@ -364,7 +377,9 @@ async function login(
 
     const refusal = result.data?.login;
     if (refusal && 'code' in refusal) {
-      const shownByCaller = options?.onRefusal?.(refusal.code) ?? false;
+      const actionable = signInRefusalOf(refusal.code);
+      const shownByCaller =
+        actionable !== null && (options?.onRefusal?.(actionable) ?? false);
       if (quiet || shownByCaller) {
         logger.warn(`Login rejected by the server: ${refusal.code}`);
         setSigningIn(false);
@@ -407,10 +422,21 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
     async () => {
       // Bound to the device, as `login` explains.
       await ensureDeviceId();
-      const acquisition = registrationAcquisition();
+      const tags = registrationAcquisition();
       return requireApolloClient().mutate({
         mutation: RegisterDocument,
-        variables: { input: acquisition ? { ...input, acquisition } : input },
+        variables: {
+          input: tags
+            ? {
+                ...input,
+                acquisition: {
+                  utmSource: tags.source,
+                  utmMedium: tags.medium,
+                  utmCampaign: tags.campaign,
+                },
+              }
+            : input,
+        },
       });
     },
     {
@@ -444,7 +470,7 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
   // `register` answers alike for an address that already has an account, so
   // only an unverified account admitted here is a sign-up.
   const user = signedInUser();
-  if (user && !user.emailVerified) {
+  if (user && !user.isEmailVerified) {
     attributeInstallTo(user.id);
     trackFunnelStep('signup_completed', 'email_password');
   }

@@ -13,8 +13,8 @@ import { useStore } from '#store';
 import { Diet, ExternalSource } from '#graphql/generated/schemaTypes';
 import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
-  SearchRecipesDocument,
-  type SearchRecipesQuery,
+  SearchRecipesConnectionDocument,
+  type SearchRecipesConnectionQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
@@ -87,7 +87,8 @@ const SALAD: SaveSeed = {
   card: { name: 'Chicken Salad', servings: 2, totalTimeMinutes: 15 },
 };
 
-type FoundNode = SearchRecipesQuery['searchRecipes']['edges'][number]['node'];
+type FoundNode =
+  SearchRecipesConnectionQuery['searchRecipesConnection']['edges'][number]['node'];
 type FoundRecipe = Omit<
   Extract<FoundNode, { __typename: 'Recipe' }>,
   '__typename'
@@ -101,10 +102,10 @@ const searchNode = (node: FoundRecipe | FoundHit): FoundNode =>
 const searching = (
   found: ReadonlyArray<FoundRecipe> | ReadonlyArray<FoundHit> = [],
 ) =>
-  new EdgeServer().answers(SearchRecipesDocument, {
-    searchRecipes: {
+  new EdgeServer().answers(SearchRecipesConnectionDocument, {
+    searchRecipesConnection: {
       edges: found.map(node => ({ node: searchNode(node) })),
-      catalogAvailable: true,
+      isCatalogAvailable: true,
     },
   });
 
@@ -162,8 +163,8 @@ describe('AddMealSheet', () => {
         user: {
           id: 'user-1',
           email: null,
-          emailVerified: true,
-          onBoarded: true,
+          isEmailVerified: true,
+          isOnboarded: true,
         },
         isOnline: false,
         apiReachable: null,
@@ -322,7 +323,7 @@ describe('AddMealSheet', () => {
     fireEvent.press(screen.getByText('Search all recipes for "zzz"'));
 
     await drainTimers();
-    expect(server.requestsFor(SearchRecipesDocument)).toHaveLength(1);
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toHaveLength(1);
     expect(screen.getByText('No recipes match your search')).toBeTruthy();
   });
 
@@ -368,12 +369,12 @@ describe('AddMealSheet', () => {
     }
     await drainTimers();
     expect(screen.getByText('Search all recipes for "Lasagna"')).toBeTruthy();
-    expect(server.requestsFor(SearchRecipesDocument)).toEqual([]);
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([]);
 
     fireEvent(searchField(), 'submitEditing');
 
     await drainTimers();
-    expect(server.requestsFor(SearchRecipesDocument)).toEqual([
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([
       expect.objectContaining({ query: 'Lasagna' }),
     ]);
     expect(screen.queryByText('Search all recipes for "Lasagna"')).toBeNull();
@@ -480,7 +481,6 @@ describe('AddMealSheet', () => {
             source: ExternalSource.Spoonacular,
             externalId: '42',
             name: 'Lasagna',
-            imageUrl: lasagna.imageUrl,
           },
         }),
       ]);

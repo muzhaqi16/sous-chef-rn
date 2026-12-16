@@ -1,4 +1,4 @@
-/** Touch area added around a small control; a prop value, so it is imported, not read from the theme. */
+/** Touch area a small control's padding adds, given back by a matching negative margin; never a `hitSlop` prop. */
 export const hitSlop = {
   sm: 4,
   md: 8,

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import {
   DeleteAccountDocument,
-  CanDeleteAccountDocument,
+  AccountDeletionEligibilityDocument,
 } from '#operations/auth/user.generated';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
@@ -16,7 +16,7 @@ export function useDeleteAccount() {
     loading: checkingEligibility,
     error: eligibilityError,
     refetch,
-  } = useQuery(CanDeleteAccountDocument, {
+  } = useQuery(AccountDeletionEligibilityDocument, {
     fetchPolicy: 'network-only',
     refetchOn: false,
   });
@@ -33,8 +33,8 @@ export function useDeleteAccount() {
   };
 
   return {
-    canDelete: data?.canDeleteAccount.canDelete ?? false,
-    blockers: (data?.canDeleteAccount.blockers ?? []).map(
+    canDelete: data?.accountDeletionEligibility.canDelete ?? false,
+    blockers: (data?.accountDeletionEligibility.blockers ?? []).map(
       (blocker): DeletionBlocker => ({
         type: blocker.type,
         resourceId: blocker.resourceId,

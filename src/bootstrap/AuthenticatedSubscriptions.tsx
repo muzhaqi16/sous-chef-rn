@@ -2,7 +2,6 @@ import type React from 'react';
 import { useChangeFeed } from '#hooks/apollo/useChangeFeed';
 import { useDeviceTimezoneSync } from '#features/notifications/hooks/useDeviceTimezoneSync';
 import { useMarkPushOpenedRead } from '#features/notifications/hooks/useMarkPushOpenedRead';
-import { useAccountCurrencySync } from '#features/profile/hooks/useAccountCurrencySync';
 import { useReachAnnouncements } from '#features/profile/hooks/useReachAnnouncements';
 import { useScreenedAnswersFollowServer } from '#features/profile/hooks/useScreenedAnswersFollowServer';
 import { useServerFeatureFlagsRead } from '#hooks/settings/useFeatureFlag';
@@ -23,10 +22,8 @@ export const AuthenticatedSubscriptions: React.FC<
   useReachAnnouncements();
 
   // Not subscriptions, but they need the same app-wide authenticated mount: a
-  // traveller has no reason to open a settings screen, and a currency changed
-  // on another device reaches this one only through the resync's re-read.
+  // traveller has no reason to open a settings screen.
   useDeviceTimezoneSync();
-  useAccountCurrencySync();
   useServerFeatureFlagsRead();
   useScreenedAnswersFollowServer();
   // A push can be opened before this mounts; it is marked read once it does.

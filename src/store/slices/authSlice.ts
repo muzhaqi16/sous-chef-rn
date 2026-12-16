@@ -45,7 +45,7 @@ export const handleTokenRefreshOnResume = async (
 };
 
 /**
- * The signed-in user as persisted. `email` / `emailVerified` / `role` are
+ * The signed-in user as persisted. `email` / `isEmailVerified` / `role` are
  * API-gated, null unless the caller is that user or an admin: read them with a
  * fallback, never assert (`firstNonBlank` where a blank must fall through).
  */
@@ -55,8 +55,8 @@ type AccountRole = 'USER' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
 export interface User {
   id: string;
   email: string | null;
-  emailVerified: boolean | null;
-  onBoarded: boolean;
+  isEmailVerified: boolean | null;
+  isOnboarded: boolean;
   role?: AccountRole | null;
   canAccessDevTools?: boolean;
   firstName?: string;
@@ -69,8 +69,6 @@ export interface User {
    * can withhold. `name` above is the profile one, flattened for the greeting.
    */
   displayName?: string | null;
-  /** ISO code; null until the person states one. See `src/domain/money.ts`. */
-  preferredCurrency?: string | null;
   /**
    * When the account was made, from the sign-in payload; absent on a user
    * persisted before it was kept, an account older than anything reading it.
@@ -242,8 +240,7 @@ export const createAuthSlice: StateCreator<
         // Flatten profile fields from the login/register GraphQL response so the
         // greeting can render the user's name immediately without a separate query.
         const profile = user.profile;
-        const currency =
-          user.settings?.preferredCurrency ?? user.preferredCurrency;
+        const currency = user.settings?.preferredCurrency;
 
         // Normalize email to prevent validation issues (trim whitespace, lowercase)
         state.user = {
@@ -253,7 +250,6 @@ export const createAuthSlice: StateCreator<
           lastName: profile?.lastName ?? user.lastName,
           name: profile?.displayName ?? user.name,
           profilePicture: profile?.avatar ?? user.profilePicture,
-          preferredCurrency: currency,
         };
         adoptPair(state, { accessToken, refreshToken });
         // Mirrored out of the auth payload so every money surface can read it
@@ -323,7 +319,7 @@ export const createAuthSlice: StateCreator<
     setEmailVerified: verified => {
       set(state => {
         if (state.user) {
-          state.user.emailVerified = verified;
+          state.user.isEmailVerified = verified;
         }
       });
     },
@@ -331,7 +327,7 @@ export const createAuthSlice: StateCreator<
     setOnboarded: onboarded => {
       set(state => {
         if (state.user) {
-          state.user.onBoarded = onboarded;
+          state.user.isOnboarded = onboarded;
         }
       });
     },

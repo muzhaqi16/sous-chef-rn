@@ -9,7 +9,7 @@ fragment recipe_row on Recipe {
   imageUrl
   status
   publishedAt
-  category
+  recipeCategory
   cuisines
   diets
   difficulty
@@ -25,12 +25,12 @@ fragment recipe_row on Recipe {
   caloriesPerServing
   nutritionPerServing {
     calories
-    protein
-    totalCarbs
-    totalFat
-    dietaryFiber
-    totalSugars
-    sodium
+    proteinGrams
+    carbsGrams
+    fatGrams
+    dietaryFiberGrams
+    sugarsGrams
+    sodiumMg
   }
   instructions {
     number
@@ -41,7 +41,7 @@ fragment recipe_row on Recipe {
   tips
   tags
   videoUrl
-  source
+  sourceName
   sourceUrl
   originalAuthor
   dataAttributions {
@@ -88,7 +88,7 @@ fragment recipe_row on Recipe {
     version
     proposed {
       caloriesPerServing
-      category
+      recipeCategory
       cookTimeMinutes
       cuisines
       description
@@ -107,12 +107,14 @@ fragment recipe_row on Recipe {
         name
         notes
         preparation
-        quantity
+        quantity {
+          value
+          unit {
+            id
+          }
+        }
         section
         sortOrder
-        unit {
-          id
-        }
       }
       instructions {
         number
@@ -139,12 +141,17 @@ fragment recipeIngredient_row on RecipeIngredient {
   sortOrder
   section
   name
-  quantity
+  quantity {
+    value
+    unit {
+      id
+    }
+  }
   originalText
   preparation
   notes
   isOptional
-  image
+  imageUrl
   # Selected here as well: the online read is masked, the spread is for a new line.
   item {
     id
@@ -152,9 +159,6 @@ fragment recipeIngredient_row on RecipeIngredient {
     name
     imageUrl
     ...recipeIngredient_item
-  }
-  unit {
-    id
   }
 }
 
@@ -176,7 +180,7 @@ fragment recipeReview_row on RecipeReview {
   rating
   comment
   helpful
-  verified
+  isVerifiedCook
   createdAt
   updatedAt
   user {

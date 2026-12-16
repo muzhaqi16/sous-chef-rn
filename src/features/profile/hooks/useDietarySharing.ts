@@ -33,10 +33,10 @@ export function useDietarySharing() {
     // Each toggle is a write of its own: one resent on reconnect writes nothing
     // twice, and a late "off" never undoes a later "on".
     await updateSharing.send(
-      { input: { homeId, shared } },
+      { input: { homeId, isSharingDietaryNeeds: shared } },
       {
         entity: { __typename: 'Membership', id: entry.membership.id },
-        fields: { sharesDietaryNeeds: shared },
+        fields: { isSharingDietaryNeeds: shared },
       },
     );
   };
@@ -45,7 +45,7 @@ export function useDietarySharing() {
     ({ home, membership }) => ({
       id: home.id,
       name: home.name,
-      shared: membership.sharesDietaryNeeds,
+      shared: membership.isSharingDietaryNeeds,
     }),
   );
 

@@ -1,14 +1,11 @@
-import { useMutation } from '@apollo/client/react';
+import { useUpdateSettings } from '#entities/account/accountData';
 import {
   readCurrenciesAgain,
   useCurrencies,
 } from '#entities/currency/currencyData';
 import { useDataState } from '#hooks/app/useDataState';
-import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { useIsApiUnavailable, useUpdateUser } from '#store/useAppStore';
-import { setPreferredCurrency } from '#store/preferenceAccessors';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
-import { settleMutation } from '#apollo/utils/settleMutation';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import { useFeedStalled } from '#hooks/data/feedState';
@@ -20,8 +17,9 @@ export interface CurrencyOption {
 
 /**
  * The settings' own currency (`updateSettings { regional }`), which the server
- * denominates an unnamed cost from. The write is NOT `localFirst`: queued, the
- * money on screen would read in a currency the account does not hold.
+ * denominates an unnamed cost from. Written as every account setting is, but
+ * never queued (`sendsOnline`): queued, the money on screen would read in a
+ * currency the account does not hold.
  */
 export function useCurrencyPreference() {
   const { t } = useTranslation();
@@ -29,8 +27,7 @@ export function useCurrencyPreference() {
   const currencies = useCurrencies();
   const offline = useIsApiUnavailable();
   const stalled = useFeedStalled();
-  const updateUser = useUpdateUser();
-  const [updateSettings] = useMutation(UpdateUserPreferencesDocument);
+  const { updateSettings } = useUpdateSettings();
 
   // A retired currency is one nobody may choose any more.
   const offered = currencies?.filter(currency => currency.isActive) ?? [];
@@ -40,41 +37,18 @@ export function useCurrencyPreference() {
     isEmpty: !offered.length,
   });
   const options: CurrencyOption[] = offered.map(currency => ({
-    value: currency.code,
+    value: currency.currencyCode,
     // Deliberately unlocalized: a currency's name and symbol are its own, and
     // the code disambiguates the dollars and the kronor from each other.
-    label: `${currency.code} — ${currency.name} (${currency.symbol})`,
+    label: `${currency.currencyCode} — ${currency.name} (${currency.symbol})`,
   }));
 
   // The picker needs the full name to tell two dollars apart; a settings row
   // has one line beside its label, where the name only truncates.
-  const selected = currencies?.find(c => c.code === preferredCurrency);
+  const selected = currencies?.find(c => c.currencyCode === preferredCurrency);
   const currentLabel = selected
-    ? `${selected.code} (${selected.symbol})`
+    ? `${selected.currencyCode} (${selected.symbol})`
     : preferredCurrency;
-
-  const writeCurrency = async (code: string): Promise<boolean> => {
-    const previous = preferredCurrency;
-    // Ahead of the round trip so the money on screen re-denominates at once;
-    // reverted if the write fails.
-    setPreferredCurrency(code);
-
-    const settled = await settleMutation(
-      () =>
-        updateSettings({
-          variables: { input: { regional: { preferredCurrency: code } } },
-        }),
-      {
-        document: UpdateUserPreferencesDocument,
-        fallback: t('settings.updateFailed'),
-        onFailed: () => setPreferredCurrency(previous),
-      },
-    );
-    if (settled.status === 'failed') return false;
-    // The persisted record follows: at the next launch it wins over the mirror.
-    updateUser({ preferredCurrency: code });
-    return true;
-  };
 
   /**
    * Confirmed, because the change is not retroactive: recorded costs keep their
@@ -91,8 +65,8 @@ export function useCurrencyPreference() {
         {
           text: t('labels.confirm'),
           onPress: () => {
-            writeCurrency(code).catch(() => {
-              // writeCurrency reverts and alerts on its own; nothing to add.
+            updateSettings({ preferredCurrency: code }).catch(() => {
+              // The writer puts the pick back and alerts on its own.
             });
           },
         },

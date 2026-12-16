@@ -13,7 +13,7 @@ import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
 import {
   AdjustPantryItemQuantityDocument,
-  ConvertExpiredToWasteDocument,
+  ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
   CreatePantryDocument,
   CreatePantryItemDocument,
@@ -41,6 +41,7 @@ import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
 import { referenceRows } from '#/test-utils/builders/reference';
+import { todayKey } from '#utils/dateUtils';
 import { PANTRY_ROW_WRITES, type AddStockInputs } from '../localWrites';
 
 /**
@@ -121,6 +122,14 @@ const PACKAGE_UNITS = [
 ];
 /** A unit as a row names it. */
 const unit = (id: string) => ({ __typename: 'Unit', id });
+/** An amount as a row states it. */
+const amount = (value: number) => ({ __typename: 'Quantity', value });
+/** A net weight as a row states it, in `unitId`. */
+const weight = (value: number, unitId: string) => ({
+  __typename: 'Quantity',
+  value,
+  unitId,
+});
 
 const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
   __typename: 'PantryItem',
@@ -129,26 +138,25 @@ const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
   pantryId: 'pantry-1',
   itemId: 'item-milk',
   itemName: 'Milk',
-  quantity: 4,
-  heldQuantity: 4,
+  quantity: amount(4),
+  heldQuantity: amount(4),
   activeBatchCount: 1,
   condition: ItemCondition.Good,
-  unit: unit(PIECE.id),
+  trackingUnit: unit(PIECE.id),
   displayUnit: null,
   consumeUnit: null,
-  netWeightUnit: null,
+  packageSize: null,
   portionUnit: null,
-  remainingNetWeight: null,
+  remaining: null,
   remainingPortions: null,
   portionsPerTrackingUnit: null,
-  netWeight: null,
   expiresOn: '2026-12-05',
   expiryKind: ExpiryKind.Label,
   earliestBatchExpiresOn: '2026-12-05',
   stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 4 },
   displayAmount: {
     __typename: 'DisplayAmount',
-    quantity: 4,
+    value: 4,
     fraction: null,
     localizedSymbol: 'pcs',
     unit: unit(PIECE.id),
@@ -162,13 +170,13 @@ const serverBatch = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   version: 1,
   pantryItemId: 's-1',
-  quantity: 4,
+  quantity: amount(4),
   status: BatchStatus.Active,
   isOpened: false,
   openedAt: null,
   depletedAt: null,
   expiresOn: '2026-12-05',
-  expiresAtIsManual: true,
+  isExpiryManual: true,
   expiryKind: ExpiryKind.Label,
   ...over,
 });
@@ -229,8 +237,8 @@ describe('CreatePantryItem', () => {
       expect(stack('s-2')).toMatchObject({
         pantryId: 'pantry-1',
         itemName: 'Eggs',
-        quantity: 6,
-        heldQuantity: 6,
+        quantity: { value: 6 },
+        heldQuantity: amount(6),
       });
       expect(
         store.read('SELECT storageLocationId FROM pantry_item WHERE id = ?', [
@@ -246,7 +254,10 @@ describe('CreatePantryItem', () => {
 
     rows.confirm(write.id, {
       createPantryItem: {
-        pantryItem: serverStack('s-2', { itemName: 'Eggs', quantity: 6 }),
+        pantryItem: serverStack('s-2', {
+          itemName: 'Eggs',
+          quantity: amount(6),
+        }),
       },
     });
 
@@ -272,7 +283,7 @@ describe('UpdatePantryItem', () => {
         fields: {
           expiresOn: '2026-12-20',
           storageNotes: 'Door',
-          minQuantity: 5,
+          minQuantity: amount(5),
         },
       },
     );
@@ -288,7 +299,7 @@ describe('UpdatePantryItem', () => {
       });
       expect(batch('b-1')).toMatchObject({
         expiresOn: '2026-12-20',
-        expiresAtIsManual: true,
+        isExpiryManual: true,
       });
     });
   });
@@ -332,6 +343,43 @@ describe('UpdatePantryItem', () => {
     });
   });
 
+  it.each([
+    { edit: 'clears its date', expiresOn: null },
+    { edit: 'dates it today', expiresOn: todayKey() },
+  ])(
+    'reads an expired stack as good once the edit $edit, and after a reopen',
+    ({ expiresOn }) => {
+      rows.applyServer({
+        rows: [
+          {
+            table: 'pantry_item',
+            row: serverStack('s-1', {
+              version: 2,
+              condition: ItemCondition.Expired,
+              expiresOn: '2026-11-20',
+              earliestBatchExpiresOn: '2026-11-20',
+            }),
+          },
+        ],
+      });
+      const write = writeOf(
+        UpdatePantryItemDocument,
+        { input: { id: 's-1', expiresOn } },
+        {
+          entity: { __typename: 'PantryItem', id: 's-1' },
+          fields: { expiresOn },
+        },
+      );
+
+      showsAndHolds(write, () => {
+        expect(stack('s-1')).toMatchObject({
+          expiresOn,
+          condition: ItemCondition.Good,
+        });
+      });
+    },
+  );
+
   it("settles on the server's stack, and keeps what the person saw", () => {
     const write = redate();
     expect(write.inputs.baseline).toMatchObject({ expiresOn: '2026-12-05' });
@@ -361,9 +409,9 @@ describe.each([
   it('sets what the stack holds and how it shows at once, and after a reopen', () => {
     showsAndHolds(set(), () => {
       expect(stack('s-1')).toMatchObject({
-        quantity: 3,
-        heldQuantity: 3,
-        displayAmount: { quantity: 3 },
+        quantity: { value: 3 },
+        heldQuantity: amount(3),
+        displayAmount: { value: 3 },
         stockBreakdown: { fullPackages: 3 },
       });
     });
@@ -376,14 +424,14 @@ describe.each([
     rows.confirm(write.id, {
       [field.charAt(0).toLowerCase() + field.slice(1)]: {
         pantryItem: serverStack('s-1', {
-          quantity: 3,
-          heldQuantity: 3,
+          quantity: amount(3),
+          heldQuantity: amount(3),
           version: 2,
         }),
       },
     });
 
-    expect(stack('s-1')).toMatchObject({ quantity: 3, version: 2 });
+    expect(stack('s-1')).toMatchObject({ quantity: { value: 3 }, version: 2 });
     expect(shadowCount()).toBe(0);
   });
 });
@@ -414,13 +462,13 @@ describe('RecordPantryStockCheck', () => {
   it('sets each stack as found and moves its due batches at once, and after a reopen', () => {
     showsAndHolds(check(), () => {
       expect(stack('s-1')).toMatchObject({
-        heldQuantity: 2,
+        heldQuantity: amount(2),
         expiresOn: '2026-12-09',
         expiryKind: ExpiryKind.PerishableEstimate,
       });
       expect(batch('b-1')).toMatchObject({
         expiresOn: '2026-12-09',
-        expiresAtIsManual: false,
+        isExpiryManual: false,
       });
     });
   });
@@ -431,11 +479,13 @@ describe('RecordPantryStockCheck', () => {
 
     rows.confirm(write.id, {
       recordPantryStockCheck: {
-        pantryItems: [serverStack('s-1', { heldQuantity: 2, version: 2 })],
+        pantryItems: [
+          serverStack('s-1', { heldQuantity: amount(2), version: 2 }),
+        ],
       },
     });
 
-    expect(stack('s-1')).toMatchObject({ heldQuantity: 2, version: 2 });
+    expect(stack('s-1')).toMatchObject({ heldQuantity: amount(2), version: 2 });
   });
 });
 
@@ -477,12 +527,15 @@ describe('CreatePantryItemUsage', () => {
   it('draws the stack and its batch at once, and after a reopen', () => {
     showsAndHolds(use(), () => {
       expect(stack('s-1')).toMatchObject({
-        quantity: 3,
-        heldQuantity: 3,
+        quantity: { value: 3 },
+        heldQuantity: amount(3),
         lastUsedAt: NOW,
         consumeUnit: { id: 'unit-pc' },
       });
-      expect(batch('b-1')).toMatchObject({ quantity: 3, isOpened: true });
+      expect(batch('b-1')).toMatchObject({
+        quantity: { value: 3 },
+        isOpened: true,
+      });
     });
   });
 
@@ -493,14 +546,14 @@ describe('CreatePantryItemUsage', () => {
     rows.confirm(write.id, {
       createPantryItemUsage: {
         pantryItem: serverStack('s-1', {
-          quantity: 3,
-          heldQuantity: 3,
+          quantity: amount(3),
+          heldQuantity: amount(3),
           version: 2,
         }),
       },
     });
 
-    expect(stack('s-1')).toMatchObject({ heldQuantity: 3, version: 2 });
+    expect(stack('s-1')).toMatchObject({ heldQuantity: amount(3), version: 2 });
   });
 });
 
@@ -515,8 +568,8 @@ describe('RestockPantryItem', () => {
   it('adds the stock as a batch of its own at once, and after a reopen', () => {
     showsAndHolds(restock(), () => {
       expect(stack('s-1')).toMatchObject({
-        quantity: 6,
-        heldQuantity: 6,
+        quantity: { value: 6 },
+        heldQuantity: amount(6),
         activeBatchCount: 2,
       });
     });
@@ -529,17 +582,17 @@ describe('RestockPantryItem', () => {
     rows.confirm(write.id, {
       restockPantryItem: {
         pantryItem: serverStack('s-1', {
-          quantity: 6,
-          heldQuantity: 6,
+          quantity: amount(6),
+          heldQuantity: amount(6),
           activeBatchCount: 2,
           version: 2,
         }),
-        batch: serverBatch('b-2', { quantity: 2 }),
+        batch: serverBatch('b-2', { quantity: amount(2) }),
       },
     });
 
     expect(stack('s-1')).toMatchObject({ activeBatchCount: 2, version: 2 });
-    expect(batch('b-2')).toMatchObject({ quantity: 2 });
+    expect(batch('b-2')).toMatchObject({ quantity: { value: 2 } });
   });
 });
 
@@ -551,8 +604,8 @@ describe('what packages hold, as a write moves the stack', () => {
         {
           table: 'pantry_item',
           row: serverStack('s-pk', {
-            quantity: Math.ceil(count),
-            heldQuantity: count,
+            quantity: amount(Math.ceil(count)),
+            heldQuantity: amount(count),
             stockBreakdown: {
               __typename: 'StockBreakdown',
               fullPackages: Math.floor(count),
@@ -563,20 +616,18 @@ describe('what packages hold, as a write moves the stack', () => {
       ],
     });
   const CASE = {
-    unit: unit('case'),
+    trackingUnit: unit('case'),
     portionUnit: unit('can'),
     portionUnitId: 'can',
     portionsPerTrackingUnit: 10,
   };
   const BAG = {
-    unit: unit('bag'),
-    netWeightUnit: unit('lb'),
-    netWeight: 5,
+    trackingUnit: unit('bag'),
+    packageSize: { ...weight(5, 'lb'), unit: unit('lb') },
   };
   const JAR = {
-    unit: unit('jar'),
-    netWeightUnit: unit('oz'),
-    netWeight: 16,
+    trackingUnit: unit('jar'),
+    packageSize: { ...weight(16, 'oz'), unit: unit('oz') },
   };
   const restock = (contents?: AddStockInputs['contents']) =>
     rows.begin(
@@ -588,7 +639,7 @@ describe('what packages hold, as a write moves the stack', () => {
     );
 
   it('reads 19 cans after a case joins 9', () => {
-    packed(0.9, { ...CASE, remainingPortions: 9 });
+    packed(0.9, { ...CASE, remainingPortions: weight(9, 'can') });
 
     restock();
 
@@ -599,7 +650,7 @@ describe('what packages hold, as a write moves the stack', () => {
   });
 
   it('keeps a restocked bag whole beside a whole one', () => {
-    packed(1, { ...BAG, remainingNetWeight: 5 });
+    packed(1, { ...BAG, remaining: weight(5, 'lb') });
 
     restock();
 
@@ -611,32 +662,32 @@ describe('what packages hold, as a write moves the stack', () => {
 
   // IN-05: each batch keeps its own size; the stack's default restates none.
   it('adds a jar of another size beside the held jar, which keeps its size', () => {
-    packed(1, { ...JAR, remainingNetWeight: 16 });
+    packed(1, { ...JAR, remaining: weight(16, 'oz') });
 
     restock({ size: { netWeight: 24, netWeightUnitId: 'oz' } });
 
     // 16 + 24 = 40 oz, never 2 x 16; the default stays the held jar's 16.
     expect(stack('s-pk')).toMatchObject({
-      netWeight: 16,
-      remainingNetWeight: 40,
-      heldQuantity: 2,
+      packageSize: { value: 16, unitId: 'oz' },
+      remaining: { value: 40, unitId: 'oz' },
+      heldQuantity: amount(2),
       stockBreakdown: { fullPackages: 2 },
     });
   });
 
   it('leaves the contents unknown for a size in a unit the stack does not hold', () => {
-    packed(1, { ...JAR, remainingNetWeight: 16 });
+    packed(1, { ...JAR, remaining: weight(16, 'oz') });
 
     restock({ size: { netWeight: 700, netWeightUnitId: 'g' } });
 
     expect(stack('s-pk')).toMatchObject({
-      remainingNetWeight: null,
-      heldQuantity: 2,
+      remaining: null,
+      heldQuantity: amount(2),
     });
   });
 
   it('moves what the packages hold with the count a stock check found', () => {
-    packed(2, { ...BAG, remainingNetWeight: 10 });
+    packed(2, { ...BAG, remaining: weight(10, 'lb') });
 
     rows.begin(
       writeOf(
@@ -652,9 +703,9 @@ describe('what packages hold, as a write moves the stack', () => {
 
     // 1.5 of two 5 lb bags: 7.5 lb, never the 10 lb held before.
     expect(stack('s-pk')).toMatchObject({
-      quantity: 1.5,
-      heldQuantity: 1.5,
-      remainingNetWeight: 7.5,
+      quantity: { value: 1.5 },
+      heldQuantity: amount(1.5),
+      remaining: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
       amountLeft: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
     });
   });
@@ -663,7 +714,7 @@ describe('what packages hold, as a write moves the stack', () => {
 describe('ConvertExpiredToWaste', () => {
   const discard = () =>
     writeOf(
-      ConvertExpiredToWasteDocument,
+      ConvertExpiredPantryItemToWasteDocument,
       { input: { id: 's-1' } },
       { whole: true, now: NOW },
     );
@@ -671,8 +722,8 @@ describe('ConvertExpiredToWaste', () => {
   it('empties a batchless stack as spoiled at once, and after a reopen', () => {
     showsAndHolds(discard(), () => {
       expect(stack('s-1')).toMatchObject({
-        quantity: 0,
-        heldQuantity: 0,
+        quantity: { value: 0 },
+        heldQuantity: amount(0),
         condition: ItemCondition.Spoiled,
         isLowStock: true,
       });
@@ -684,17 +735,17 @@ describe('ConvertExpiredToWaste', () => {
     rows.begin(write);
 
     rows.confirm(write.id, {
-      convertExpiredToWaste: {
+      convertExpiredPantryItemToWaste: {
         pantryItem: serverStack('s-1', {
-          quantity: 0,
-          heldQuantity: 0,
+          quantity: amount(0),
+          heldQuantity: amount(0),
           version: 2,
           batchesConnection: {
             edges: [
               {
                 node: serverBatch('b-1', {
                   status: BatchStatus.Wasted,
-                  quantity: 0,
+                  quantity: amount(0),
                 }),
               },
             ],
@@ -712,14 +763,14 @@ describe.each([
   [
     'OpenPantryItemBatch',
     OpenPantryItemBatchDocument,
-    'id',
+    'batchId',
     { isOpened: true, openedAt: NOW },
   ],
   [
     'CorrectPantryItemPackageSize',
     CorrectPantryItemPackageSizeDocument,
     'batchId',
-    { netWeight: 400 },
+    { packageSize: weight(400, 'oz') },
   ],
 ])('%s', (field, document, idKey, fields) => {
   const edit = () =>
@@ -754,7 +805,7 @@ describe('WastePantryItemBatch', () => {
   const waste = () =>
     writeOf(
       WastePantryItemBatchDocument,
-      { input: { id: 'b-1' } },
+      { input: { batchId: 'b-1' } },
       { pantryItemId: 's-1', held: 4, now: NOW },
     );
 
@@ -762,10 +813,10 @@ describe('WastePantryItemBatch', () => {
     showsAndHolds(waste(), () => {
       expect(batch('b-1')).toMatchObject({
         status: BatchStatus.Wasted,
-        quantity: 0,
+        quantity: { value: 0 },
       });
       expect(stack('s-1')).toMatchObject({
-        heldQuantity: 0,
+        heldQuantity: amount(0),
         activeBatchCount: 0,
       });
     });
@@ -778,7 +829,7 @@ describe('WastePantryItemBatch', () => {
     rows.confirm(write.id, {
       wastePantryItemBatch: {
         pantryItem: serverStack('s-1', {
-          heldQuantity: 0,
+          heldQuantity: amount(0),
           activeBatchCount: 0,
           version: 2,
         }),

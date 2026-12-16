@@ -97,11 +97,13 @@ describe('recipeShoppingRows', () => {
     });
   });
 
-  it('states no unit for an ingredient that has none', () => {
+  // An amount states its unit; with none, the list takes the item's default.
+  it('states no amount or unit for an ingredient that has no unit', () => {
     const [row] = rowsFor([line({ unit: null })]);
 
     expect(row!.input).not.toHaveProperty('unit');
-    expect(row!.display.unitName).toBeNull();
+    expect(row!.input).not.toHaveProperty('quantity');
+    expect(row!.display).toMatchObject({ quantity: null, unitName: null });
   });
 
   it('shows the unit by its name when it has no symbol', () => {

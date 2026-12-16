@@ -114,7 +114,7 @@ export const listCollaborator = (
   canRemoveItems: false,
   canMarkPurchased: false,
   canInviteOthers: false,
-  invitedAt: null,
+  sentAt: null,
   collaborator: {
     __typename: 'User',
     id: userId,
@@ -160,8 +160,10 @@ export const listLine = (
   __typename: 'ShoppingListItem',
   id,
   itemName,
-  sortOrder: id,
-  ...(quantity !== undefined && { quantity }),
+  positionKey: id,
+  ...(quantity !== undefined && {
+    quantity: { __typename: 'Quantity', value: quantity },
+  }),
   ...(storeDepartment !== undefined && {
     storeDepartment,
     storeDepartmentOverride: null,
@@ -170,10 +172,10 @@ export const listLine = (
     __typename: 'ShoppingListItemPurchaseInfo',
     isPurchased: bought,
     movedToPantryAt,
-    purchaseDate: null,
+    purchasedAt: null,
     purchasedBy: null,
-    purchasedPrice: null,
     purchasedQuantity: null,
+    unitPrice: null,
   },
 });
 
@@ -231,9 +233,9 @@ export function landPurchaseRecord(
       __typename: 'ShoppingListItemPurchaseInfo',
       isPurchased: true,
       movedToPantryAt: null,
-      purchaseDate: null,
+      purchasedAt: null,
       purchasedPrice: null,
-      purchasedQuantity: null,
+      purchasedAmount: null,
       purchasedBy: null,
       ...record,
     },
@@ -264,7 +266,7 @@ export function heldList(id: string): ShoppingListRow | null {
 export const heldLineIds = (listId: string, isPurchased: boolean): string[] =>
   (
     heldReplica()?.read(
-      `SELECT id FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? AND isPurchased = ? ORDER BY sortOrder, id`,
+      `SELECT id FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? AND isPurchased = ? ORDER BY positionKey, id`,
       [listId, isPurchased ? 1 : 0],
     ) ?? []
   ).map(({ id }) => String(id));

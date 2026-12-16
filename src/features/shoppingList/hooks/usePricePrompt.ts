@@ -21,21 +21,27 @@ export function usePricePrompt(): void {
   const offered = useFeatureFlag('budgetAndPrices');
   const listId = useSelectedShoppingListId();
   // The account's own answer, not the mirror's default before it is read.
-  const unanswered = useAccount().account?.settings?.budgetAndPrices === null;
+  const unanswered =
+    useAccount().account?.settings?.isBudgetAndPricesEnabled === null;
   const readiness = useQuery(
     PricePromptReadinessDocument,
     offered && unanswered && listId ? { variables: { id: listId } } : skipToken,
   );
   // `skipToken` keeps the last list's answer, so it must be this list's.
   const shown = readiness.data?.shoppingList;
-  const enough = shown?.id === listId && shown.priceReadiness?.enough === true;
+  const enough =
+    shown?.id === listId && shown.priceReadiness?.hasEnoughData === true;
   const { updateSettings } = useUpdateSettings();
   const asked = useRef(false);
 
   const due = unanswered && enough;
   useEffect(() => {
     // A carry-over in this same commit may have answered already.
-    if (!due || asked.current || mirroredSettings().budgetAndPrices !== null) {
+    if (
+      !due ||
+      asked.current ||
+      mirroredSettings().isBudgetAndPricesEnabled !== null
+    ) {
       return;
     }
     asked.current = true;
@@ -47,13 +53,13 @@ export function usePricePrompt(): void {
           text: t('labels.notNow'),
           style: 'cancel',
           onPress: () => {
-            void updateSettings({ budgetAndPrices: false });
+            void updateSettings({ isBudgetAndPricesEnabled: false });
           },
         },
         {
           text: t('shoppingListScreens.pricePrompt.accept'),
           onPress: () => {
-            void updateSettings({ budgetAndPrices: true });
+            void updateSettings({ isBudgetAndPricesEnabled: true });
           },
         },
       ],

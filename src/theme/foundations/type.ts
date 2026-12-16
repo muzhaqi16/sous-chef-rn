@@ -67,8 +67,8 @@ interface RowTypeRoles {
 export const rowType: RowTypeRoles = { title: 'label', subtitle: 'footnote' };
 
 /**
- * The combined font-scale ceiling. The OS text size and the app's own
- * 0.9–1.3 preference multiply, so the cap is applied once, on the product,
- * in the `Text` atom — not per element.
+ * The combined font-scale ceiling: 200%, which WCAG 1.4.4 asks text to reach.
+ * The OS text size and the app's own 0.9–1.3 adjustment multiply, so the cap
+ * is applied once, on the product, in the `Text` atom — not per element.
  */
-export const MAX_FONT_SCALE = 1.6;
+export const MAX_FONT_SCALE = 2;

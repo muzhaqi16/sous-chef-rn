@@ -98,7 +98,7 @@ const refusing = (
 const unverified: Seed = {
   land() {
     const { user } = useStore.getState();
-    if (user) useStore.setState({ user: { ...user, emailVerified: false } });
+    if (user) useStore.setState({ user: { ...user, isEmailVerified: false } });
   },
 };
 

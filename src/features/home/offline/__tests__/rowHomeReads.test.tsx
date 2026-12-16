@@ -54,7 +54,7 @@ const member = (id: string, userId: string, role: MembershipRole) => ({
     canAddItems: true,
     canRemoveItems: true,
     canInviteOthers: role === MembershipRole.Owner,
-    sharesDietaryNeeds: true,
+    isSharingDietaryNeeds: true,
     user: {
       __typename: 'User',
       id: userId,
@@ -104,7 +104,7 @@ const inviteSurface = () =>
         __typename: 'Home',
         id: HOME,
         version: 1,
-        allowJoinCode: true,
+        isJoinLinkEnabled: true,
         joinCode: 'ABC123',
         joinLink: null,
         invitesConnection: {
@@ -134,8 +134,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'test@souschef.dev',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
   });
   openReplica(REPLICA_SCOPES, ROW_MUTATORS);
@@ -243,12 +243,12 @@ it("reads a home's detail with the viewer's membership, and its join code once r
     role: MembershipRole.Owner,
   });
   expect(result.current.inviteSurfaceHeld).toBe(false);
-  expect(result.current.home?.allowJoinCode).toBe(false);
+  expect(result.current.home?.isJoinLinkEnabled).toBe(false);
 
   await drainTimers();
 
   expect(result.current.inviteSurfaceHeld).toBe(true);
-  expect(result.current.home?.allowJoinCode).toBe(true);
+  expect(result.current.home?.isJoinLinkEnabled).toBe(true);
   expect(result.current.home?.joinCode).toBe('ABC123');
   expect(result.current.homeState).toBe('ready');
 });

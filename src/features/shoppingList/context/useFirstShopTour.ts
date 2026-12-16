@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useUserId } from '#store/useAppStore';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
@@ -75,7 +74,6 @@ export function useFirstShopTour({
   startDelay,
 }: FirstShopTourInput) {
   const { t } = useTranslation();
-  const userId = useUserId();
   const [rects, setRects] = useState<
     Partial<Record<FirstShopTarget, TargetRect | null>>
   >({});
@@ -90,9 +88,7 @@ export function useFirstShopTour({
   const [tabShown, setTabShown] = useState<ListTab>('shopping');
 
   const session = useTutorialSession();
-  const finishedEarlier = EARLIER_TUTORIAL.some(featureId =>
-    hasFeatureHintBeenShown(featureId, userId),
-  );
+  const finishedEarlier = EARLIER_TUTORIAL.some(hasFeatureHintBeenShown);
 
   // Started from Getting started, it runs whatever came before.
   const guideCanStart =

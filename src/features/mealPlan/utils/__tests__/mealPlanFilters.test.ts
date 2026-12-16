@@ -14,29 +14,29 @@ const plans = [
     name: 'Weekly Groceries',
     description: null,
     planType: MealPlanType.Weekly,
-    startDate: '2026-03-08',
-    endDate: '2026-03-14', // active (contains TODAY)
+    startsOn: '2026-03-08',
+    endsOn: '2026-03-14', // active (contains TODAY)
   },
   {
     id: 'march',
     name: 'March Monthly',
     description: 'Batch cooking',
     planType: MealPlanType.Monthly,
-    startDate: '2026-03-01',
-    endDate: '2026-03-31', // active
+    startsOn: '2026-03-01',
+    endsOn: '2026-03-31', // active
   },
   {
     id: 'old',
     name: 'Old Weekly',
     description: null,
     planType: MealPlanType.Weekly,
-    startDate: '2026-02-01',
-    endDate: '2026-02-07', // past (not active)
+    startsOn: '2026-02-01',
+    endsOn: '2026-02-07', // past (not active)
   },
 ];
 
 describe('isPlanActiveOn', () => {
-  const week = { startDate: '2026-03-08', endDate: '2026-03-14' };
+  const week = { startsOn: '2026-03-08', endsOn: '2026-03-14' };
 
   it('is active on a day inside the plan', () => {
     expect(isPlanActiveOn(week, '2026-03-10')).toBe(true);
@@ -53,7 +53,7 @@ describe('isPlanActiveOn', () => {
   });
 
   it('is active on the one day of a one-day plan, and on no other', () => {
-    const oneDay = { startDate: '2026-03-10', endDate: '2026-03-10' };
+    const oneDay = { startsOn: '2026-03-10', endsOn: '2026-03-10' };
 
     expect(isPlanActiveOn(oneDay, '2026-03-09')).toBe(false);
     expect(isPlanActiveOn(oneDay, '2026-03-10')).toBe(true);
@@ -61,7 +61,7 @@ describe('isPlanActiveOn', () => {
   });
 
   it('orders days across a month and a year boundary', () => {
-    const overNewYear = { startDate: '2026-12-28', endDate: '2027-01-03' };
+    const overNewYear = { startsOn: '2026-12-28', endsOn: '2027-01-03' };
 
     expect(isPlanActiveOn(overNewYear, '2026-12-31')).toBe(true);
     expect(isPlanActiveOn(overNewYear, '2027-01-03')).toBe(true);
@@ -140,13 +140,13 @@ describe('filterMealPlans', () => {
 describe('resolveCurrentMealPlan', () => {
   const upcomingSoon = {
     id: 'soon',
-    startDate: '2026-03-12',
-    endDate: '2026-03-18',
+    startsOn: '2026-03-12',
+    endsOn: '2026-03-18',
   };
   const upcomingLater = {
     id: 'later',
-    startDate: '2026-04-01',
-    endDate: '2026-04-07',
+    startsOn: '2026-04-01',
+    endsOn: '2026-04-07',
   };
 
   it('prefers the latest-starting active plan', () => {
@@ -179,8 +179,8 @@ describe('resolveCurrentMealPlan', () => {
     ],
   ])(
     'judges the current plan on %s, over one starting the day after',
-    (_day, startDate, endDate, today, current) => {
-      const ours = { id: 'ours', startDate, endDate };
+    (_day, startsOn, endsOn, today, current) => {
+      const ours = { id: 'ours', startsOn, endsOn };
 
       expect(resolveCurrentMealPlan([upcomingSoon, ours], today)?.id).toBe(
         current,

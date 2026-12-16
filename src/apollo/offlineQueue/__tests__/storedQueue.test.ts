@@ -53,7 +53,7 @@ describe('the stored queue', () => {
     }
 
     const blob = readBlob() as { v: number; entries: object[] };
-    expect(blob.v).toBe(5);
+    expect(blob.v).toBe(7);
     expect(blob.entries).toHaveLength(60);
     expect(blob.entries.every(entry => !('mutation' in entry))).toBe(true);
   });
@@ -125,6 +125,21 @@ describe('the stored queue', () => {
     expect(store.getMutationsForUser('user-1')).toEqual([]);
     expect(read).toHaveBeenCalledTimes(1);
     read.mockRestore();
+  });
+
+  // A breaking API release bumps the format: its writes are the old contract's.
+  it('clears, unsent, a queue an earlier format wrote', () => {
+    new QueueStore().addMutation(
+      makeQueuedMutation({
+        id: 'restock-1',
+        ...queuedMutationFor(RestockPantryItemDocument),
+      }),
+    );
+    const blob = readBlob() as { v: number };
+    storage.set(QUEUE_KEY, JSON.stringify({ ...blob, v: blob.v - 1 }));
+
+    expect(new QueueStore().getMutationsForUser('user-1')).toEqual([]);
+    expect(storage.getString(QUEUE_KEY)).toBeUndefined();
   });
 
   it('drops an entry under an operation this build does not declare', () => {

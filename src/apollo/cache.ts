@@ -4,6 +4,7 @@ import type { TypePolicies, TypePolicy } from '@apollo/client';
 import fragmentMatcherData from '#graphql/generated/fragmentMatcher.json';
 import { FEATURE_TYPE_POLICIES } from '#features/registry.cache';
 import { feedTypePolicies } from './feed/feedTypePolicies';
+import { valueTypePolicies } from './valueTypePolicies';
 
 /**
  * Assembles every feature's type policies; owns nothing domain-shaped itself.
@@ -17,6 +18,7 @@ export function makeCache(): InMemoryCache {
     typePolicies: mergeTypePolicies([
       ...FEATURE_TYPE_POLICIES,
       feedTypePolicies,
+      valueTypePolicies,
     ]),
   });
 }

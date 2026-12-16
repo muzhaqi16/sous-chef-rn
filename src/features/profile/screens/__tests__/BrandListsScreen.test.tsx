@@ -125,7 +125,7 @@ describe('BrandListsScreen', () => {
     );
     await server.receives(UpdateBrandListDocument);
     expect(server.requestsFor(UpdateBrandListDocument)).toMatchObject([
-      { input: { id: 'l-boycott', enabled: false } },
+      { input: { id: 'l-boycott', isEnabled: false, version: 1 } },
     ]);
 
     fireEvent.press(screen.getByText('Boycott'));
@@ -140,7 +140,12 @@ describe('BrandListsScreen', () => {
       new EdgeServer().answers(CreateBrandListDocument, {
         createBrandList: {
           __typename: 'CreateBrandListPayload',
-          brandList: { id: 'l-new', name: 'Snacks', enabled: true, version: 1 },
+          brandList: {
+            id: 'l-new',
+            name: 'Snacks',
+            isEnabled: true,
+            version: 1,
+          },
         },
       }),
     );
@@ -153,7 +158,7 @@ describe('BrandListsScreen', () => {
 
     await drainTimers();
     expect(server.requestsFor(CreateBrandListDocument)).toEqual([
-      { input: { id: 'l-new', name: 'Snacks', enabled: true } },
+      { input: { id: 'l-new', name: 'Snacks', isEnabled: true } },
     ]);
     expect(jest.mocked(useAppNavigation)().toBrandList).toHaveBeenCalledWith({
       listId: 'l-new',

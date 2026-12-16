@@ -1,42 +1,66 @@
 # What a unit change would do, without writing. `message` is not selected: the
 # refusal is shown from its `code` and `field`.
-query PreviewPantryItemUnitChange($input: PreviewPantryItemUnitChangeInput!) {
-  previewPantryItemUnitChange(input: $input) {
+query PantryItemUnitChangePreview($input: PantryItemUnitChangePreviewInput!) {
+  pantryItemUnitChangePreview(input: $input) {
     version
     method
-    exact
-    quantityIgnored
+    isExact
+    willIgnoreQuantity
     fromUnit {
       id
     }
     toUnit {
       id
     }
-    quantityBefore
-    heldQuantityBefore
-    quantityAfter
-    heldQuantityAfter
+    quantityBefore {
+      value
+      unitId
+    }
+    heldQuantityBefore {
+      value
+      unitId
+    }
+    quantityAfter {
+      value
+      unitId
+    }
+    heldQuantityAfter {
+      value
+      unitId
+    }
     batches {
       batchId
-      quantityBefore
-      quantityAfter
+      quantityBefore {
+        value
+        unitId
+      }
+      quantityAfter {
+        value
+        unitId
+      }
     }
-    minQuantityAfter
-    restockQuantityAfter
-    dropsNetWeight
-    dropsPortions
-    dropsThresholds
+    minQuantityAfter {
+      value
+      unitId
+    }
+    restockQuantityAfter {
+      value
+      unitId
+    }
+    willDropNetWeight
+    willDropPortions
+    willDropThresholds
     conflictingPantryItemId
     # What the stack will read as: "1 doz" for 12 pc shown in dozens. The
     # confirmation shows this, so no dozen is computed on the device.
     displayAmountAfter {
-      quantity
-      localizedSymbol
+      value
+      unitId
       fraction
     }
     refusal {
       code
-      field
+      fieldName
     }
   }
 }

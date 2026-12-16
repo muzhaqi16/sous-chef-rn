@@ -7,6 +7,7 @@ import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingR
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import type { ShoppingListItemInput } from './types';
+import type { LineRequest } from '#entities/shoppingList/domain/lineAdd';
 import {
   normalizeNumericTextForApi,
   parseDecimalInput,
@@ -51,12 +52,12 @@ export function useAddShoppingItem({ listId }: UseAddShoppingItemOptions) {
         : normalizeNumericTextForApi(input.quantityInput);
 
     // `shoppingListId` rides on the batch input, not on the line.
-    const line = {
+    const line: LineRequest = {
       item: typedItemRef(input.itemName),
       quantity: apiQuantityText ?? input.quantity ?? 1,
       ...lineUnitFields(input.unitId, input.unitName),
       ...(input.notes && { notes: input.notes }),
-      ...(input.category && { category: input.category }),
+      ...(input.category && { categoryName: input.category }),
       ...(input.estimatedPrice && {
         pricing: {
           estimatedPrice: {
@@ -86,8 +87,8 @@ export function useAddShoppingItem({ listId }: UseAddShoppingItemOptions) {
         itemName: input.itemName,
         quantity: optimisticQuantity,
         quantityInput: apiQuantityText,
-        unitName: input.unitName ?? null,
-        category: input.category ?? null,
+        unitLabel: input.unitName ?? null,
+        categoryName: input.category ?? null,
         unitId: input.unitId,
       },
       line,

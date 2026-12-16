@@ -46,7 +46,7 @@ export interface ListCollaborator {
   readonly canEditItems: boolean;
   readonly canMarkPurchased: boolean;
   readonly canInviteOthers: boolean;
-  readonly invitedAt: string;
+  readonly sentAt: string;
   readonly collaborator: CollaboratorPerson | null;
 }
 
