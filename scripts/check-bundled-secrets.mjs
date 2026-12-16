@@ -10,7 +10,7 @@
  *
  * Every credential-shaped build var must therefore be classified as
  * PUBLIC_BY_DESIGN or ACCEPTED_FINDINGS below, or this fails. Silence must not
- * read as approval. See docs/bundled-credentials-decision.md.
+ * read as approval. See docs/app-credentials.md.
  *
  * This checks the ARTIFACT, not the source, because that is where the question
  * is actually settled. A key can be absent from `src/` and still be inlined by
@@ -67,14 +67,12 @@ const PUBLIC_BY_DESIGN = {
  */
 const ACCEPTED_FINDINGS = {
   OTLP_METRICS_AUTH_PASSWORD:
-    'Basic-auth credential for the metrics store OTLP endpoint. Out of scope ' +
-    'as of 2026-08-17, to be planned properly later. Blast radius is write ' +
-    'access to the metrics store; no user data, no read access. Cheapest ' +
-    'mitigation is tenant ingestion/cardinality limits, not a client change ' +
-    '— see docs/bundled-credentials-decision.md.',
+    "Basic auth to the metrics store's OTLP endpoint: an infrastructure " +
+    'credential, so a holder writes straight into the store, unthrottled, ' +
+    'and only a release replaces it.',
   OTLP_LOGS_AUTH_PASSWORD:
-    'Basic-auth credential for the logs store OTLP endpoint. Same trade and ' +
-    'same decision as OTLP_METRICS_AUTH_PASSWORD above.',
+    "Basic auth to the logs store's OTLP endpoint, as " +
+    'OTLP_METRICS_AUTH_PASSWORD.',
 };
 
 /** A well-formed environment variable name. */

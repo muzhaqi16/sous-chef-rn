@@ -64,12 +64,12 @@ _does_, start at the [project README](../README.md).
 
 ## Operations
 
-| Document                                                                 | What's in it                                                                                                                         |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| [CI/CD](CI_CD.md)                                                        | Pipelines, triggers, and the release flow.                                                                                           |
-| [GitHub Actions environments](github-actions-environments.md)            | The `dev` / `stg` / `prod` environments and their secrets.                                                                           |
-| [Telemetry setup](telemetry-setup.md)                                    | OTLP metrics and logs, endpoints, and credentials.                                                                                   |
-| [Bundled credentials — decision record](bundled-credentials-decision.md) | Which credentials ship in the binary, why each is acceptable or accepted as a finding, and the test `check-bundled-secrets` applies. |
+| Document                                                      | What's in it                                                                                   |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [CI/CD](CI_CD.md)                                             | Pipelines, triggers, and the release flow.                                                     |
+| [GitHub Actions environments](github-actions-environments.md) | The `dev` / `stg` / `prod` environments and their secrets.                                     |
+| [Telemetry setup](telemetry-setup.md)                         | OTLP metrics and logs, endpoints, and credentials.                                             |
+| [Credentials in the app](app-credentials.md)                  | What a build may carry, the checks on the built artifact, and why the app pins no certificate. |
 
 ---
 
