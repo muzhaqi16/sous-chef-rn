@@ -4,11 +4,14 @@ import { useStore } from '#store';
 import { zustandStorage } from '#store/deviceStorage';
 import { STORAGE_KEY } from '#store/persistedKeys';
 
+/** The root store's version in the 4.x releases, which kept the pick in it. */
+const KEPT_THE_PICK = 16;
+
 /** A blob from the release that kept the person's language pick in the store. */
 async function storedBefore(state: Record<string, unknown>) {
   await zustandStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ version: useStore.persist.getOptions().version, state }),
+    JSON.stringify({ version: KEPT_THE_PICK, state }),
   );
 }
 
@@ -30,7 +33,8 @@ it("hands an earlier pick to Android's per-app language, and speaks it", async (
 
   expect(set).toHaveBeenCalledWith('sq');
   expect(getResolvedLanguage()).toBe('sq');
-  expect(useStore.getState().selectedHomeId).toBe('home-1');
+  // The rest of the earlier blob is discarded: the upgrade starts fresh.
+  expect(useStore.getState().selectedHomeId).toBeNull();
 });
 
 it("leaves iOS on the phone's language", async () => {

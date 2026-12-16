@@ -271,12 +271,15 @@ export const useStore = create<RootState>()(
         onRehydrateStorage: () => handleStoreRehydration,
         // Hydrated by `startPersistedStores()`: creating the store reads nothing.
         skipHydration: true,
+        // An earlier build's blob is discarded, the upgrade starting fresh,
+        // once the phone has taken over the language picked in it.
+        migrate: stored => {
+          handOffEarlierLanguagePick(stored);
+          return {};
+        },
         // zustand's default merge restores every stored key, a dropped one
         // included, until the next write leaves it out.
-        merge: (stored, current) => {
-          handOffEarlierLanguagePick(stored);
-          return { ...current, ...storedFields(stored) };
-        },
+        merge: (stored, current) => ({ ...current, ...storedFields(stored) }),
         partialize: state => {
           // Only PERSISTED_KEYS data fields enter the blob; actions and
           // unclassified keys cannot leak in.
