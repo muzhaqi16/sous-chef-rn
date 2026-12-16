@@ -17,11 +17,7 @@ type PantryItemScreenParams = {
  */
 const PantryItemScreenContent: React.FC<
   StaticScreenProps<PantryItemScreenParams>
-> = ({ route }) => {
-  const { goBack } = useAppNavigation();
-
-  return <PantryItemForm itemId={route.params.itemId} onSuccess={goBack} />;
-};
+> = ({ route }) => <PantryItemForm itemId={route.params.itemId} />;
 
 export const PantryItemScreen: typeof PantryItemScreenContent = props => {
   const { t } = useTranslation();

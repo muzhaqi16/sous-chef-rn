@@ -1,4 +1,3 @@
-import React from 'react';
 import type { DocumentNode } from 'graphql';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { OperationVariables } from '@apollo/client';
@@ -6,7 +5,7 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
@@ -23,9 +22,8 @@ import {
   UpdateUsualStoreDocument,
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { UsualStoresScreen } from '../UsualStoresScreen';
+import { catalogScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#hooks/performance/useScreenTransition');
 
 const BANKSVILLE: UsualStoreSeed = {
@@ -39,25 +37,23 @@ const MARKET_DISTRICT: UsualStoreSeed = {
   lastUsedAt: '2026-10-10T12:00:00.000Z',
 };
 
-const route = {
-  key: 'UsualStores',
-  name: 'UsualStores' as const,
-  params: { homeId: 'home-1' },
-};
-
 /** The screen over the household's usual stores, its scope read in full. */
 const renderScreen = (
   server = new EdgeServer(),
   held: UsualStoreSeed[] = [BANKSVILLE, MARKET_DISTRICT],
 ) =>
-  renderOnDevice(<UsualStoresScreen route={route} />, {
-    seed: [
-      anAccount({ id: 'user-1' }),
-      aHome({ id: 'home-1' }),
-      ...held.map(aUsualStore),
-    ],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    catalogScreens.UsualStores,
+    { name: 'UsualStores', params: { homeId: 'home-1' } },
+    {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aHome({ id: 'home-1' }),
+        ...held.map(aUsualStore),
+      ],
+      link: server.link,
+    },
+  );
 
 const pinnedIn = ({ input }: OperationVariables) =>
   isRecord(input) && input.isPinned === true;

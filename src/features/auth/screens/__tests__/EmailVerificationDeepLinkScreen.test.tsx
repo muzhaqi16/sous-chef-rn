@@ -1,20 +1,23 @@
 import React from 'react';
 import type { DocumentNode } from 'graphql';
-import { useRoute } from '@react-navigation/native';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { kitTestIDs } from '#components/testIDs';
 import { AccountRowDocument } from '#entities/account/account.generated';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { VerifyEmailDocument } from '#operations/auth/auth.generated';
 import { useStore } from '#store';
 import { authTestIDs } from '#features/auth/testIDs';
 import { EmailVerificationDeepLinkScreen } from '../EmailVerificationDeepLinkScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
 
 const TOKEN = 'abc123def456';
 const COOK = {
@@ -24,8 +27,6 @@ const COOK = {
   isOnboarded: true,
 };
 const REFUSED = 'Verification failed. The link may be expired or invalid.';
-
-const navigation = jest.mocked(useAppNavigation)();
 
 /** Verifies any link, for `userId`'s account. */
 const verifying = (userId = COOK.id) =>
@@ -54,18 +55,34 @@ const refusing = ({ verified = false, message = 'Code is invalid' } = {}) =>
       me: { __typename: 'User', id: COOK.id, isEmailVerified: verified },
     });
 
-const linkWith = (token: string | undefined) =>
-  jest.mocked(useRoute).mockReturnValue({
-    params: token === undefined ? {} : { token },
-    key: 'test-key',
-    name: 'EmailVerificationDeepLink',
+/** The token the link carries; none with `undefined`. */
+let linked: string | undefined;
+const linkWith = (token: string | undefined) => {
+  linked = token;
+};
+
+/** The link's screen, opened over the app's start screen; sign-in a stand-in. */
+const showLink = (server: EdgeServer) =>
+  renderOnDevice(<EmailVerificationDeepLinkScreen />, {
+    route: {
+      name: 'EmailVerificationDeepLink',
+      params: linked === undefined ? {} : { token: linked },
+    },
+    from: { name: 'Home' },
+    screens: { Auth: standIn },
+    link: server.link,
   });
+
+/** Sign-in, once the screen has handed off to it. */
+const signIn = () =>
+  screen.queryByText(standInText('Auth', { screen: 'Login' }));
+
+/** The screen the link was opened over, once the screen has stepped aside. */
+const opener = () => screen.queryByText(standInText('Home'));
 
 /** Opens the link over `server`, until it has ruled on the token and on `reread`. */
 async function open(server: EdgeServer, reread?: DocumentNode) {
-  const view = renderOnDevice(<EmailVerificationDeepLinkScreen />, {
-    link: server.link,
-  });
+  const view = showLink(server);
   await server.answered(VerifyEmailDocument);
   if (reread) await server.answered(reread);
   await act(async () => undefined);
@@ -87,7 +104,7 @@ afterEach(() => {
 describe('EmailVerificationDeepLinkScreen', () => {
   it('spends the link while it says it is verifying', async () => {
     const server = verifying().holds(VerifyEmailDocument);
-    renderOnDevice(<EmailVerificationDeepLinkScreen />, { link: server.link });
+    showLink(server);
     await server.receives(VerifyEmailDocument);
 
     expect(screen.getByLabelText('Verifying your email...')).toBeTruthy();
@@ -103,7 +120,7 @@ describe('EmailVerificationDeepLinkScreen', () => {
 
     await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
 
-    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(opener()).toBeVisible();
   });
 
   it('says the address is verified and marks the signed-in account so', async () => {
@@ -175,7 +192,7 @@ describe('EmailVerificationDeepLinkScreen', () => {
   it('fails a link that carries no token, asking nothing of the server', async () => {
     linkWith(undefined);
     const server = verifying();
-    renderOnDevice(<EmailVerificationDeepLinkScreen />, { link: server.link });
+    showLink(server);
     await act(async () => undefined);
 
     expect(screen.getByText('Verification Failed')).toBeTruthy();
@@ -195,9 +212,7 @@ describe('EmailVerificationDeepLinkScreen - the hand-off', () => {
 
   /** Opens the link and stops at its answer, before the hand-off. */
   async function verified() {
-    const view = renderOnDevice(<EmailVerificationDeepLinkScreen />, {
-      link: verifying().link,
-    });
+    const view = showLink(verifying());
     await act(() => jest.advanceTimersByTimeAsync(0));
     expect(screen.getByText('Email Verified!')).toBeTruthy();
     return view;
@@ -212,21 +227,25 @@ describe('EmailVerificationDeepLinkScreen - the hand-off', () => {
     expect(
       screen.queryByTestId(authTestIDs.emailVerifiedSignInButton),
     ).toBeNull();
-    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(opener()).toBeNull();
 
     await act(() => jest.advanceTimersByTimeAsync(1500));
 
-    expect(navigation.goBack).toHaveBeenCalledTimes(1);
-    expect(navigation.replaceWithLogin).not.toHaveBeenCalled();
+    expect(opener()).toBeVisible();
+    expect(signIn()).toBeNull();
   });
 
+  // Signed out, the hand-off resets the app to sign-in, which a closed screen's
+  // timer would still do.
   it('cancels the hand-off when the screen is closed first', async () => {
-    const view = await verified();
+    useStore.setState({ user: null });
+    await verified();
 
-    view.unmount();
+    fireEvent.press(screen.getByTestId(kitTestIDs.headerCloseButton));
     await act(() => jest.advanceTimersByTimeAsync(1500));
 
-    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(opener()).toBeVisible();
+    expect(signIn()).toBeNull();
   });
 
   it('hands a reader with no session off to sign-in, since verifying opens none', async () => {
@@ -246,7 +265,9 @@ describe('EmailVerificationDeepLinkScreen - the hand-off', () => {
     // `replace`, not `navigate`: the deep-link group has no `if`, so a screen
     // merely navigated away from outlives the Auth group that signing in
     // removes and resurfaces as the top route right after login.
-    expect(navigation.replaceWithLogin).toHaveBeenCalledTimes(1);
-    expect(navigation.toLogin).not.toHaveBeenCalled();
+    expect(signIn()).toBeVisible();
+    expect(
+      screen.queryByText('Email Verified!', { includeHiddenElements: true }),
+    ).toBeNull();
   });
 });

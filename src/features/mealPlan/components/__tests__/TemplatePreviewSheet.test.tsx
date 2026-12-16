@@ -1,4 +1,5 @@
 'use no memo';
+
 import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { format } from 'date-fns';
@@ -91,9 +92,12 @@ describe('TemplatePreviewSheet', () => {
   });
 
   it('shows nothing without a template', () => {
-    const { toJSON } = renderPreview({ template: null }, []);
+    renderPreview({ template: null }, []);
 
-    expect(toJSON()).toBeNull();
+    expect(
+      screen.queryByTestId(mealPlanTestIDs.templatePreviewConfirmButton),
+    ).toBeNull();
+    expect(screen.queryByText('Preview')).toBeNull();
   });
 
   it('says a template with no meals has none', () => {

@@ -1,5 +1,3 @@
-import React from 'react';
-import { CommonActions } from '@react-navigation/native';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { appConfig } from '#config/appConfig';
@@ -12,7 +10,8 @@ import {
 } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
@@ -33,9 +32,7 @@ import {
 } from '#features/onboarding/store/onboardingProgressStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
-import { ReceiptStepScreen } from '../ReceiptStepScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
+import { onboardingScreens } from '../registration';
 
 const USER = {
   id: 'user-1',
@@ -81,8 +78,18 @@ const kitchen = (held: readonly PantryItemSeed[] = []): Seed[] => [
   aPantry({ id: 'pantry-1', homeId: 'home-1', selected: true, items: held }),
 ];
 
+/** The step after the dietary one, over what `seed` holds. */
 async function arrive(seed: readonly Seed[] = kitchen(), server = answering()) {
-  renderOnDevice(<ReceiptStepScreen />, { seed, link: server.link });
+  renderScreenOnDevice(
+    onboardingScreens.Receipt,
+    { name: 'Receipt' },
+    {
+      from: { name: 'Dietary' },
+      screens: { OnboardingReceiptScan: standIn, OnboardingComplete: standIn },
+      seed,
+      link: server.link,
+    },
+  );
   await act(async () => undefined);
   return server;
 }
@@ -112,14 +119,13 @@ const skip = (user: ReturnType<typeof userEvent.setup>) =>
     ),
   );
 
-/** The summary follows, replacing the stack. */
-const movedOn = () =>
-  jest
-    .mocked(CommonActions.reset)
-    .mock.calls.some(
-      ([state]) => JSON.stringify(state) === JSON.stringify(TO_SUMMARY),
-    );
-const TO_SUMMARY = { index: 0, routes: [{ name: 'OnboardingComplete' }] };
+/** The summary follows, replacing the stack: no step is left behind it. */
+const expectSummary = () => {
+  expect(screen.getByText('OnboardingComplete')).toBeVisible();
+  expect(
+    screen.queryByText('Dietary', { includeHiddenElements: true }),
+  ).toBeNull();
+};
 
 const setupIs = (setup: OnboardingSetupStatus) =>
   useOnboardingSetupStore.setState({ setup });
@@ -151,10 +157,7 @@ describe('ReceiptStepScreen', () => {
 
     await user.press(screen.getByText(t('labels.scanReceipt')));
 
-    expect(CommonActions.navigate).toHaveBeenCalledWith(
-      'OnboardingReceiptScan',
-      undefined,
-    );
+    expect(screen.getByText('OnboardingReceiptScan')).toBeVisible();
   });
 
   it('adds the staples picked with a tap, then moves on', async () => {
@@ -174,7 +177,7 @@ describe('ReceiptStepScreen', () => {
         }),
       },
     ]);
-    expect(movedOn()).toBe(true);
+    expectSummary();
   });
 
   it('saves a change on a return, then moves on', async () => {
@@ -191,7 +194,7 @@ describe('ReceiptStepScreen', () => {
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
       { input: { id: 'row-milk' } },
     ]);
-    expect(movedOn()).toBe(true);
+    expectSummary();
   });
 
   it('continues with nothing picked, adding nothing', async () => {
@@ -201,7 +204,7 @@ describe('ReceiptStepScreen', () => {
     await press(user, t('labels.continue'));
 
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
-    expect(movedOn()).toBe(true);
+    expectSummary();
   });
 
   it('says how many a review added, and offers another scan', async () => {
@@ -253,7 +256,7 @@ describe('ReceiptStepScreen', () => {
     await press(user, t('labels.continue'));
 
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
-    expect(movedOn()).toBe(true);
+    expectSummary();
   });
 
   it('says offline that scanning and staples need a connection, and Skip continues', async () => {
@@ -266,7 +269,7 @@ describe('ReceiptStepScreen', () => {
     expect(screen.queryByText('Milk')).toBeNull();
     await skip(user);
 
-    expect(movedOn()).toBe(true);
+    expectSummary();
   });
 
   it('skips with nothing added', async () => {
@@ -276,7 +279,7 @@ describe('ReceiptStepScreen', () => {
     await press(user, 'Milk');
     await skip(user);
 
-    expect(movedOn()).toBe(true);
+    expectSummary();
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
@@ -302,7 +305,7 @@ describe('ReceiptStepScreen', () => {
       expect(screen.queryByText(t('labels.scanReceipt'))).toBeNull();
       await skip(user);
 
-      expect(movedOn()).toBe(true);
+      expectSummary();
     });
 
     it('shows why setup failed, and tries again from here', async () => {

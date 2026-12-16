@@ -4,10 +4,11 @@ import { anAccount, type BrandListSeed } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { profileTestIDs } from '#features/profile/testIDs';
 import {
   CreateBrandListDocument,
@@ -16,7 +17,6 @@ import {
 import { BrandListsScreen } from '../BrandListsScreen';
 import { drainTimers } from '#/test-utils/drainTimers';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#components/templates/SubScreen', () => {
   const { View, Pressable, Text } = require('react-native');
   return {
@@ -83,6 +83,7 @@ const openLists = (
   server = new EdgeServer(),
 ) => {
   renderOnDevice(<BrandListsScreen />, {
+    screens: { BrandList: standIn },
     seed: lists ? [anAccount({ id: 'user-1', brandLists: lists })] : [],
     link: server.link,
   });
@@ -129,9 +130,9 @@ describe('BrandListsScreen', () => {
     ]);
 
     fireEvent.press(screen.getByText('Boycott'));
-    expect(jest.mocked(useAppNavigation)().toBrandList).toHaveBeenCalledWith({
-      listId: 'l-boycott',
-    });
+    expect(
+      screen.getByText(standInText('BrandList', { listId: 'l-boycott' })),
+    ).toBeVisible();
   });
 
   it('makes a list from the name typed and opens it', async () => {
@@ -160,8 +161,8 @@ describe('BrandListsScreen', () => {
     expect(server.requestsFor(CreateBrandListDocument)).toEqual([
       { input: { id: 'l-new', name: 'Snacks', isEnabled: true } },
     ]);
-    expect(jest.mocked(useAppNavigation)().toBrandList).toHaveBeenCalledWith({
-      listId: 'l-new',
-    });
+    expect(
+      screen.getByText(standInText('BrandList', { listId: 'l-new' })),
+    ).toBeVisible();
   });
 });

@@ -4,6 +4,8 @@ import { anAccount, type ProfileSeed } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import {
   aRefusedWrite,
@@ -24,12 +26,6 @@ import { theReference } from '#/test-utils/builders/reference';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { ProfileScreen } from '../ProfileScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
-
 const ME = 'user-1';
 
 const PROFILE: ProfileSeed = { firstName: 'Ana', lastName: 'Lima' };
@@ -41,6 +37,16 @@ const CURRENCIES = theReference({
     { id: 'cur-eur', currencyCode: 'EUR', name: 'Euro', isActive: true },
   ],
 });
+
+/** The screens the profile opens that its cases follow it to. */
+const reached = {
+  ProfilePhotoUpload: standIn,
+  PersonalInformation: standIn,
+  DietaryProfile: standIn,
+  VerifyEmail: standIn,
+  ChangesNotSaved: standIn,
+  DeleteAccount: standIn,
+};
 
 /** The signed-in person's profile screen, over `server`. */
 async function openProfile({
@@ -55,6 +61,7 @@ async function openProfile({
   holdsCurrencies?: boolean;
 } = {}) {
   renderOnDevice(<ProfileScreen />, {
+    screens: reached,
     seed: [
       anAccount({ profile, canAccessDevTools }),
       ...(holdsCurrencies ? [CURRENCIES] : []),
@@ -156,20 +163,20 @@ describe('the profile screen', () => {
 
     await userEvent.setup().press(screen.getByLabelText(t('a11y.changePhoto')));
 
-    expect(mockNav.toProfilePhotoUpload).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('ProfilePhotoUpload'))).toBeVisible();
   });
 
   it.each([
-    ['personalInformation', 'toPersonalInformation'],
-    ['dietaryProfile', 'toDietaryProfile'],
-  ])('opens %s from its row', async (key, opened) => {
+    ['personalInformation', 'PersonalInformation'],
+    ['dietaryProfile', 'DietaryProfile'],
+  ] as const)('opens %s from its row', async (key, opened) => {
     await openProfile();
 
     await userEvent
       .setup()
       .press(screen.getByTestId(profileTestIDs.menuItem(key)));
 
-    expect(mockNav[opened]).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText(opened))).toBeVisible();
   });
 
   // The session records it on the account (`useRecordAppLanguage`).
@@ -216,7 +223,7 @@ describe('its banners', () => {
       .setup()
       .press(screen.getByTestId(profileTestIDs.verifyEmailBanner));
 
-    expect(mockNav.toVerifyEmail).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('VerifyEmail'))).toBeVisible();
   });
 
   it('show none for a verified address with every change saved', async () => {
@@ -239,7 +246,7 @@ describe('its banners', () => {
       .setup()
       .press(screen.getByTestId(profileTestIDs.changesNotSavedBanner));
 
-    expect(mockNav.toChangesNotSaved).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('ChangesNotSaved'))).toBeVisible();
   });
 });
 
@@ -295,7 +302,7 @@ describe('leaving', () => {
     await user.press(
       screen.getByRole('menuitem', { name: t('account.deleteTitle') }),
     );
-    expect(mockNav.toDeleteAccount).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('DeleteAccount'))).toBeVisible();
   });
 });
 

@@ -17,8 +17,6 @@ import { recordApiReachability } from '#store/networkAccessors';
 import { RecipeCaptureDocument } from '../useRecipeCapture.generated';
 import { useRecipeCapturePoll } from '../useRecipeCapturePoll';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 const entry = (createdAt = Date.now(), answered = true): CaptureEntry => ({
   id: 'capture-1',
   source: 'url',

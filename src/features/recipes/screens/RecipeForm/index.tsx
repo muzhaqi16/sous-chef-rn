@@ -6,6 +6,7 @@ import { FormScreen } from '#components/templates/FormScreen';
 import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import {
   useRecipeFormWrites,
   type RecipeWriteFailure,
@@ -101,13 +102,7 @@ export const RecipeFormScreen: React.FC<
   }, [captureId, captureDraft, captureLink, populateFromCapture]);
   const { settle: settleCapture } = useRecipeCaptureActions();
 
-  // A landed save leaves from an effect: by then the render has turned the
-  // discard guard off, which a `goBack` in the save handler would still meet.
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (saved) goBack();
-  }, [saved, goBack]);
-  const unsavedChanges = form.isDirty && !saved;
+  const { unsavedChanges, leave } = useFormScreenExit(form.isDirty);
 
   // A refusal naming a field the form renders a message for lands on it. An
   // edit made elsewhere since the form loaded offers to reload the form from it.
@@ -143,7 +138,7 @@ export const RecipeFormScreen: React.FC<
       if (isEditMode && recipeId) {
         const outcome = await updateRecipe(recipeId, form.buildRecipeEdit());
         if (outcome.status === 'ok') {
-          setSaved(true);
+          leave();
           return;
         }
         reportFailure(outcome.failure);
@@ -154,7 +149,7 @@ export const RecipeFormScreen: React.FC<
       if (outcome.status === 'ok') {
         // The capture it finished leaves the Recipes tab.
         if (captureId) settleCapture(captureId);
-        setSaved(true);
+        leave();
         return;
       }
       reportFailure(outcome.failure);

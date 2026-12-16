@@ -20,6 +20,7 @@ import { aReceipt, checkInAnswer } from '#/test-utils/builders/receipt';
 import {
   EdgeServer,
   renderOnDevice,
+  standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
@@ -47,13 +48,8 @@ import {
   type ReceiptFlowExits,
 } from '../receiptFlowExits';
 
-const mockToPantryMain = jest.fn();
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({
-    toPantryMain: mockToPantryMain,
-    goBack: jest.fn(),
-  }),
-}));
+/** The pantry tab, where a finished review leaves to. */
+const PANTRY = standInText('Home', { screen: 'Pantry' });
 
 type PrintedLine = Parameters<typeof parsedReceipt>[0][number];
 type Resolved = AnswerOf<typeof ReceiptResolutionDocument>;
@@ -185,6 +181,9 @@ async function openReview(
       review
     ),
     {
+      // Opened over the app's tabs, as the receipts flow is.
+      route: { name: 'Receipts' },
+      from: { name: 'Home' },
       seed: [
         anAccount({ id: 'user-1', settings: { preferredCurrency: 'USD' } }),
         aHome({ id: 'home-1', pantries: ['p1'] }),
@@ -420,7 +419,7 @@ describe('ReceiptReviewScreen Add', () => {
     expect(toastService.success).toHaveBeenCalledWith(
       'Added 2 items to Kitchen Pantry',
     );
-    expect(mockToPantryMain).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(PANTRY)).toBeVisible();
     await api.release(CreateReceiptCheckInDocument);
   });
 
@@ -477,17 +476,24 @@ describe('ReceiptReviewScreen Add', () => {
 
     expect(await act(() => reported)).toEqual([2]);
     expect(exits.finished).toHaveBeenCalledTimes(1);
-    expect(mockToPantryMain).not.toHaveBeenCalled();
+    expect(screen.queryByText(PANTRY)).toBeNull();
   });
 
   it('leaves the receipt once, when the review is gone, however often it changes while open', async () => {
     const api = anApi();
-    const view = await openReview(milkAndBread(), { api });
+    // A borrowing flow's exit leaves the review mounted, as a pop's transition
+    // does on a device.
+    const exits = anExit();
+    const view = await openReview(milkAndBread(), { api, exits });
 
     await pressAdd();
     // The check-in settling re-renders the closing review.
     await api.answered(CreateReceiptCheckInDocument);
-    view.rerender(<ReceiptReviewScreen />);
+    view.rerender(
+      <ReceiptFlowExitsProvider actions={exits}>
+        <ReceiptReviewScreen />
+      </ReceiptFlowExitsProvider>,
+    );
 
     expect(closed()).toBe(false);
     view.unmount();
@@ -508,7 +514,7 @@ describe('ReceiptReviewScreen Add', () => {
     await api.answered(CreateReceiptCheckInDocument);
 
     expect(toastService.success).toHaveBeenCalledTimes(1);
-    expect(mockToPantryMain).not.toHaveBeenCalled();
+    expect(screen.queryByText(PANTRY)).toBeNull();
   });
 
   it('stays on the review while a line has no product, keeping it for later', async () => {
@@ -524,7 +530,7 @@ describe('ReceiptReviewScreen Add', () => {
     await api.answered(CreateReceiptCheckInDocument);
 
     expect(screen.getByText('GV EYES')).toBeTruthy();
-    expect(mockToPantryMain).not.toHaveBeenCalled();
+    expect(screen.queryByText(PANTRY)).toBeNull();
     view.unmount();
     expect(closed()).toBe(false);
   });
@@ -620,7 +626,7 @@ describe('ReceiptReviewScreen Add', () => {
     await pressAdd();
     await api.answered(CreateReceiptCheckInDocument);
 
-    expect(mockToPantryMain).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(PANTRY)).toBeVisible();
   });
 
   it('finishes with the open lines left behind, once nothing is left to add', async () => {
@@ -639,7 +645,7 @@ describe('ReceiptReviewScreen Add', () => {
       .press(screen.getByTestId(receiptsTestIDs.reviewFinish));
 
     expect(api.requestsFor(CreateReceiptCheckInDocument)).toEqual([]);
-    expect(mockToPantryMain).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(PANTRY)).toBeVisible();
     view.unmount();
     expect(closed()).toBe(true);
   });
@@ -658,7 +664,7 @@ describe('ReceiptReviewScreen Add', () => {
       .setup()
       .press(screen.getByTestId(receiptsTestIDs.reviewFinish));
 
-    expect(mockToPantryMain).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(PANTRY)).toBeVisible();
     view.unmount();
     expect(closed()).toBe(true);
   });

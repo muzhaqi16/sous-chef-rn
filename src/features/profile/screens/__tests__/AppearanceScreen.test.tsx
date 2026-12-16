@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react-native';
+import { screen, within } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { colors } from '#theme/foundations/colors';
 import { useDisplayStore } from '#store/displayStore';
@@ -16,7 +17,7 @@ describe('each choice under its own heading', () => {
     'appearance.density',
     'appearance.fontScale',
   ] as const)('is a radio group a screen reader names "%s"', key => {
-    render(<AppearanceScreen />);
+    renderOnDevice(<AppearanceScreen />);
 
     const group = screen.getByLabelText(t(key));
     expect(group).toHaveProp('accessibilityRole', 'radiogroup');
@@ -29,7 +30,7 @@ describe('the brand colour swatches', () => {
     useDisplayStore.setState({
       primaryColorOverride: colors.accentSwatches.blue,
     });
-    render(<AppearanceScreen />);
+    renderOnDevice(<AppearanceScreen />);
 
     expect(swatch('storageLocationForm.colorBlue')).toBeChecked();
     expect(swatch('labels.default')).not.toBeChecked();
@@ -38,7 +39,7 @@ describe('the brand colour swatches', () => {
   it('check Default when the saved colour is no longer offered', () => {
     // Teal, removed because no content reads on it at AA.
     useDisplayStore.setState({ primaryColorOverride: '#0D9488' });
-    render(<AppearanceScreen />);
+    renderOnDevice(<AppearanceScreen />);
 
     expect(swatch('labels.default')).toBeChecked();
   });

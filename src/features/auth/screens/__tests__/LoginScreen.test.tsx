@@ -1,12 +1,10 @@
-import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
@@ -16,11 +14,15 @@ import { useStore } from '#store';
 import { authTestIDs } from '#features/auth/testIDs';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { LoginDocument } from '#operations/auth/auth.generated';
-import { LoginScreen } from '../LoginScreen';
+import { AuthStack } from '#navigation/stacks/AuthStack';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const navigation = jest.mocked(useAppNavigation)();
+/** The sign-in screen where the app shows it: `Login` in the auth stack. */
+const openLogin = (options: Parameters<typeof renderScreenOnDevice>[2] = {}) =>
+  renderScreenOnDevice(
+    AuthStack,
+    { name: 'Auth', params: { screen: 'Login' } },
+    options,
+  );
 const EMAIL = 'chef@example.com';
 const BIOMETRIC = /fingerprint|biometric|touch id|face id/i;
 
@@ -34,7 +36,7 @@ const openRefusing = (code: ErrorCode) => {
       message: 'Refused',
     },
   });
-  renderOnDevice(<LoginScreen />, { link: server.link, realLinks: true });
+  openLogin({ link: server.link, realLinks: true });
 };
 
 /** Types a well-formed sign-in and sends it. */
@@ -62,7 +64,7 @@ afterEach(() => {
 describe('LoginScreen', () => {
   it('says it needs a connection offline, sends nothing, and keeps what was typed', async () => {
     const server = new EdgeServer();
-    renderOnDevice(<LoginScreen />, { link: server.link, realLinks: true });
+    openLogin({ link: server.link, realLinks: true });
     act(() => {
       useStore.setState({ isOnline: false, apiReachable: null });
     });
@@ -81,8 +83,8 @@ describe('LoginScreen', () => {
     ).toHaveDisplayValue('Secret123');
   });
 
-  it('asks for a sign-in, with ways to a reset and to sign-up', () => {
-    renderOnDevice(<LoginScreen />);
+  it('asks for a sign-in', () => {
+    openLogin();
 
     expect(screen.getByText('Sign in to Sous Chef')).toBeTruthy();
     expect(screen.getByText('Access your pantry and more')).toBeTruthy();
@@ -90,11 +92,26 @@ describe('LoginScreen', () => {
     expect(screen.getByTestId(authTestIDs.loginSignUpLink)).toHaveTextContent(
       "Don't have an account? Create account",
     );
-    fireEvent.press(screen.getByText('Forgot password?'));
-    fireEvent.press(screen.getByTestId(authTestIDs.loginSignUpLink));
+  });
 
-    expect(navigation.toForgotPassword).toHaveBeenCalledTimes(1);
-    expect(navigation.toSignUp).toHaveBeenCalledTimes(1);
+  it.each([
+    [
+      'a reset',
+      () => screen.getByText('Forgot password?'),
+      authTestIDs.forgotPasswordScreen,
+    ],
+    [
+      'sign-up',
+      () => screen.getByTestId(authTestIDs.loginSignUpLink),
+      authTestIDs.signUpScreen,
+    ],
+  ])('offers a way to %s', (_way, link, opened) => {
+    openLogin();
+
+    fireEvent.press(link());
+
+    expect(screen.getByTestId(opened)).toBeVisible();
+    expect(screen.queryByTestId(authTestIDs.loginScreen)).toBeNull();
   });
 
   // The mount check cannot answer for a slot proven unusable AFTER it, and the
@@ -112,7 +129,7 @@ describe('LoginScreen', () => {
     });
     useStore.getState().setHasStoredCredentials(true);
 
-    renderOnDevice(<LoginScreen />);
+    openLogin();
     await drainTimers();
     expect(screen.getByLabelText(BIOMETRIC)).toBeTruthy();
 
@@ -170,7 +187,7 @@ describe('LoginScreen', () => {
 
   it('records the attempt and its success as activity, which ships at any log floor', async () => {
     jest.spyOn(authService, 'login').mockResolvedValue(true);
-    renderOnDevice(<LoginScreen />);
+    openLogin();
 
     await signIn();
 
@@ -188,7 +205,7 @@ describe('LoginScreen remembering the sign-in', () => {
       .getState()
       .setPostLoginCredentials({ email: EMAIL, offer: 'rememberSignIn' });
 
-    renderOnDevice(<LoginScreen />);
+    openLogin();
     await drainTimers();
 
     expect(alertService.alert).not.toHaveBeenCalled();

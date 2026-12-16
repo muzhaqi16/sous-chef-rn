@@ -1,6 +1,19 @@
-import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import React, { useState } from 'react';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { TagInput } from '#features/recipes/components/TagInput';
+
+/** The tags held by their owner, as a sheet holds them. */
+function HeldTags() {
+  const [tags, setTags] = useState<string[]>([]);
+  return (
+    <TagInput tags={tags} onTagsChange={setTags} placeholder="Add a tag..." />
+  );
+}
 
 describe('TagInput', () => {
   const defaultProps = {
@@ -18,8 +31,8 @@ describe('TagInput', () => {
     expect(screen.getByText('gluten-free')).toBeTruthy();
   });
 
-  it('renders remove button for each tag when editable', () => {
-    render(<TagInput {...defaultProps} editable />);
+  it('renders remove button for each tag', () => {
+    render(<TagInput {...defaultProps} />);
     // Each tag chip has a close icon pressable
     const tags = screen.getAllByText(/vegetarian|gluten-free/);
     expect(tags).toHaveLength(2);
@@ -46,12 +59,6 @@ describe('TagInput', () => {
       />,
     );
     expect(screen.getByText(/Maximum 2 tags reached/)).toBeTruthy();
-  });
-
-  it('does not show input or remove buttons when not editable', () => {
-    render(<TagInput {...defaultProps} editable={false} />);
-    expect(screen.getByText('vegetarian')).toBeTruthy();
-    // Should not have any close icons rendered (no remove buttons)
   });
 
   it('renders placeholder when tags are empty', () => {
@@ -81,6 +88,19 @@ describe('TagInput', () => {
     fireEvent(input, 'blur');
 
     expect(onTagsChange).toHaveBeenCalledWith(['pasta']);
+  });
+
+  it('takes one tag after another in the same field, emptied after each', async () => {
+    render(<HeldTags />);
+    const user = userEvent.setup();
+    const input = screen.getByPlaceholderText('Add a tag...');
+
+    await user.type(input, 'walk', { submitEditing: true });
+    await user.type(input, 'check', { submitEditing: true });
+
+    expect(screen.getByText('walk')).toBeTruthy();
+    expect(screen.getByText('check')).toBeTruthy();
+    expect(input).toHaveDisplayValue('');
   });
 
   it('adds a tapped suggestion alone, not the text typed toward it', () => {

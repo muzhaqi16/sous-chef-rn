@@ -5,17 +5,13 @@ import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { StockCheckOfStacksDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { Notification } from '#features/notifications/domain/notification';
 import { NotificationActionHandler } from '../NotificationActionHandler';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const reminder = (overrides: Partial<Notification>): Notification => ({
   id: 'n1',
@@ -92,6 +88,7 @@ const open = async (
           ],
         }),
       ],
+      screens: { PantryItemDetail: standIn, Home: standIn },
       link: server.link,
       buildFlags: { pantryTrackingFoundation: stockChecks },
     },
@@ -110,18 +107,22 @@ describe('with stock checks off', () => {
   it('opens the one stack a reminder names', async () => {
     await open(reminder({ pantryItemId: 'milk' }), { stockChecks: false });
 
-    expect(mockNav.toPantryItemDetail).toHaveBeenCalledWith({
-      itemId: 'milk',
-    });
     expect(
-      screen.queryByTestId(pantryTestIDs.stockCheckRow('milk')),
+      screen.getByText(standInText('PantryItemDetail', { itemId: 'milk' })),
+    ).toBeVisible();
+    expect(
+      screen.queryByTestId(pantryTestIDs.stockCheckRow('milk'), {
+        includeHiddenElements: true,
+      }),
     ).toBeNull();
   });
 
   it('opens the pantry for a reminder naming several', async () => {
     await open(chickenAndBeef, { stockChecks: false });
 
-    expect(mockNav.toPantryMain).toHaveBeenCalled();
+    expect(
+      screen.getByText(standInText('Home', { screen: 'Pantry' })),
+    ).toBeVisible();
   });
 });
 

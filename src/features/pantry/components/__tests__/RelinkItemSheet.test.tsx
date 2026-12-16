@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
@@ -13,11 +15,6 @@ import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
-
-const mockToPantryItemDetail = jest.fn();
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({ toPantryItemDetail: mockToPantryItemDetail }),
-}));
 
 /** Bananas, matched to the baby food they are not. */
 const STACK = { id: 'stack-1', itemId: 'baby-food', itemName: 'Bananas' };
@@ -57,6 +54,7 @@ async function openSheet(
 ) {
   server.answers(ItemSuggestionsDocument, { itemSuggestions: suggestions });
   renderOnDevice(<Relink />, {
+    screens: { PantryItemDetail: standIn },
     seed: [aPantry({ id: 'p1', items: [aPantryItem({ id: 'stack-1' })] })],
     link: server.link,
   });
@@ -173,10 +171,14 @@ describe('RelinkItemSheet', () => {
       t('duplicateItem.title'),
       t('relinkItem.duplicateBody', { name: 'Bananas' }),
     ]);
-    buttons
-      ?.find(({ text }) => text === t('relinkItem.openExisting'))
-      ?.onPress?.();
-    expect(mockToPantryItemDetail).toHaveBeenCalledWith({ itemId: 'stack-9' });
+    act(() => {
+      buttons
+        ?.find(({ text }) => text === t('relinkItem.openExisting'))
+        ?.onPress?.();
+    });
+    expect(
+      screen.getByText(standInText('PantryItemDetail', { itemId: 'stack-9' })),
+    ).toBeVisible();
   });
 
   it('stays open on any other refusal, and says the move failed', async () => {

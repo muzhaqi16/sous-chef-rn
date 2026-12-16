@@ -1,10 +1,12 @@
-import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  barTitle,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
@@ -42,13 +44,21 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 import { formatMonthDayYear } from '#utils/formatters/date';
-import { ListSettings } from '../ListSettings';
+import { shoppingListDetailScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The settings screen of list `listId`, or of a list to create. */
+const renderSettings = (
+  listId: string | undefined,
+  options: NonNullable<Parameters<typeof renderScreenOnDevice>[2]>,
+) =>
+  renderScreenOnDevice(
+    shoppingListDetailScreens.ListSettings,
+    {
+      name: 'ListSettings',
+      params: listId === undefined ? undefined : { listId },
+    },
+    { screens: { ShareList: standIn, HomeDetail: standIn }, ...options },
+  );
 
 const USER_ID = 'user-1';
 const ME = { id: USER_ID, name: 'Sam' };
@@ -85,7 +95,7 @@ function openSettings(
   list: Partial<ShoppingListSeed> = {},
   { server = new EdgeServer(), also = [] }: Device = {},
 ) {
-  renderOnDevice(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
+  renderSettings('sl1', {
     seed: [
       anAccount({ id: USER_ID }),
       ...also,
@@ -98,7 +108,7 @@ function openSettings(
 
 /** The create screen. */
 function openNewList({ server = new EdgeServer(), also = [] }: Device = {}) {
-  renderOnDevice(<ListSettings route={{ params: undefined }} />, {
+  renderSettings(undefined, {
     seed: [anAccount({ id: USER_ID }), ...also],
     link: server.link,
   });
@@ -143,9 +153,7 @@ describe('an owner’s list', () => {
   it('is filled in as it stands, with nothing to save until it changes', () => {
     openSettings({ isDefault: true });
 
-    expect(
-      screen.getByText(t('shoppingListScreens.listSettings')),
-    ).toBeTruthy();
+    expect(barTitle()).toBe(t('shoppingListScreens.listSettings'));
     expect(screen.getByDisplayValue('Weekly Groceries')).toBeTruthy();
     expect(
       screen.getByLabelText(t('shoppingListScreens.defaultList')).props.value,
@@ -248,7 +256,9 @@ describe('an owner’s list', () => {
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageMembers')));
 
-    expect(mockNav.toShareList).toHaveBeenCalledWith({ listId: 'sl1' });
+    expect(
+      screen.getByText(standInText('ShareList', { listId: 'sl1' })),
+    ).toBeVisible();
   });
 
   it('offers no way to leave its own list', () => {
@@ -485,7 +495,7 @@ describe('a list someone else owns', () => {
       collaborators: [{ personId: USER_ID }, { personId: 'u3' }],
     });
 
-    expect(screen.getByText(t('shoppingListScreens.listInfo'))).toBeTruthy();
+    expect(barTitle()).toBe(t('shoppingListScreens.listInfo'));
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
     expect(
       screen.queryByDisplayValue('Weekly Groceries'),
@@ -573,7 +583,9 @@ describe('a list someone else owns', () => {
     ).toBeTruthy();
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageHome')));
 
-    expect(mockNav.toHomeDetail).toHaveBeenCalledWith({ homeId: 'h1' });
+    expect(
+      screen.getByText(standInText('HomeDetail', { homeId: 'h1' })),
+    ).toBeVisible();
   });
 
   it('lets a home member edit it, but delete it only as an admin', () => {
@@ -614,7 +626,7 @@ describe('while the list is unknown', () => {
   /** Settings for a list the device does not hold; with `feed`, the person's feed runs. */
   const openUnknown = ({ feed = false } = {}) => {
     const server = new EdgeServer();
-    renderOnDevice(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
+    renderSettings('sl1', {
       seed: [anAccount({ id: USER_ID })],
       link: server.link,
       feed,
@@ -625,9 +637,7 @@ describe('while the list is unknown', () => {
   it('waits, rather than show the viewer screen', () => {
     openUnknown();
 
-    expect(
-      screen.queryByText(t('shoppingListScreens.listInfo')),
-    ).not.toBeOnTheScreen();
+    expect(barTitle()).not.toBe(t('shoppingListScreens.listInfo'));
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
   });
 
@@ -657,9 +667,7 @@ describe('a new list', () => {
   it('is created, offering a home and no sharing, leaving or deleting', () => {
     openNewList();
 
-    expect(
-      screen.getByText(t('shoppingListScreens.createNewList')),
-    ).toBeTruthy();
+    expect(barTitle()).toBe(t('shoppingListScreens.createNewList'));
     expect(screen.getByText(t('labels.create'))).toBeTruthy();
     expect(
       screen.getByText(t('shoppingListScreens.personalNoHome')),

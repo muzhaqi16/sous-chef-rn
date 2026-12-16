@@ -1,4 +1,3 @@
-import React, { useEffect } from 'react';
 import { RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import {
@@ -15,8 +14,14 @@ import { answerScope, reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
 import type { LaidOut } from '#/test-utils/builders/layout';
 import {
+  addMenuEntries,
+  pressAdd,
+  renderTabOnDevice,
+} from '#/test-utils/builders/homeTabs';
+import {
   EdgeServer,
-  renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import {
   aListLine,
@@ -40,12 +45,6 @@ import { kitTestIDs } from '#components/testIDs';
 import { Telemetry } from '#services/telemetry';
 import { FIRST_SHOP_STEP } from '#features/shoppingList/context/useFirstShopTour';
 import {
-  TabBarActionsProvider,
-  useTabBarSetters,
-  useTabBarState,
-  type TabBarAddAction,
-} from '#context/TabBarActionsContext';
-import {
   AddItemToShoppingListDocument,
   GetShoppingListSuggestionsDocument,
   RemoveItemFromShoppingListDocument,
@@ -60,27 +59,7 @@ import {
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { ShoppingListMain } from '../ShoppingListMain';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// Navigation is the boundary: there is no navigator, so the screen counts as
-// focused while mounted, on the route the test gives it.
-const mockRoute: { params: Record<string, unknown> } = { params: {} };
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-    useIsFocused: () => true,
-    useRoute: () => mockRoute,
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const USER_ID = 'user-1';
 
@@ -99,28 +78,16 @@ const WEEKEND: ShoppingListSeed = {
 /** Where the device lays out each view, so a tip measures its target. */
 const LAID_OUT: LaidOut = { x: 16, y: 120, width: 343, height: 44 };
 
-/** What the shell's tab bar reads from the screen. */
-const shell: {
-  addMenu?: readonly TabBarAddAction[];
-  menuOpen?: boolean;
-  scan?: () => void;
-} = {};
-
-/** Stands where FloatingTabBar does: marks the tab active, places +, reads it. */
-function TabBar() {
-  const { setActiveTab, setAddButtonRect } = useTabBarSetters();
-  const { addMenu, isAddMenuOpen, onScanPress } = useTabBarState();
-  useEffect(() => {
-    setActiveTab('ShoppingList');
-    setAddButtonRect({ x: 300, y: 760, width: 56, height: 56 });
-  }, [setActiveTab, setAddButtonRect]);
-  useEffect(() => {
-    shell.addMenu = addMenu;
-    shell.menuOpen = isAddMenuOpen;
-    shell.scan = onScanPress;
-  });
-  return null;
-}
+/** The routes the list tab opens. */
+const reached = {
+  ItemDetail: standIn,
+  EditItem: standIn,
+  StoreMode: standIn,
+  ListBudget: standIn,
+  ListSettings: standIn,
+  Barcode: standIn,
+  Receipts: standIn,
+};
 
 /** Runs a row's swipe action, as a screen reader offers it. */
 const rowAction = (lineId: string, actionName: string) =>
@@ -140,8 +107,18 @@ async function answerAlert(label: string) {
   });
 }
 
-const menuEntry = (key: string) =>
-  shell.addMenu?.find(action => action.key === key);
+/** Opens the + menu and presses its entry `label`. */
+const addFrom = async (label: string) => {
+  await pressAdd();
+  await userEvent.setup().press(screen.getByRole('menuitem', { name: label }));
+};
+
+/** The + menu's entries for a list someone may add to. */
+const ADDS = [
+  t('labels.searchToAdd'),
+  t('labels.scanBarcode'),
+  t('labels.addManually'),
+];
 
 const purchasedTab = () =>
   screen.getByTestId(
@@ -174,6 +151,8 @@ const stepViewed = (featureId: string) =>
   );
 
 interface Visit {
+  /** The list tab's route params, as a link gives them. */
+  params?: { listId?: string };
   lists?: readonly ShoppingListSeed[];
   /** The first list's lines. */
   lines?: readonly ShoppingListLineSeed[];
@@ -201,8 +180,9 @@ interface Visit {
 const seenBefore = (shown: readonly string[] = []) =>
   ['shopping_interactive_tutorial', ...shown].map(hintKey);
 
-/** The list tab as HomeTabs mounts it, over the lists the device holds. */
+/** The list tab in the app's tabs, over the lists the device holds. */
 async function openListTab({
+  params,
   lists = [GROCERIES, WEEKEND],
   lines = [],
   held = lists.map(({ id }) => id),
@@ -219,12 +199,11 @@ async function openListTab({
   // The server holds the rest, and the feed's reads of them stay in flight.
   for (const list of coming) answerScope(server, aShoppingList(list));
   server.holds(ListFeedSnapshotDocument);
-  renderOnDevice(
-    <TabBarActionsProvider>
-      <TabBar />
-      <ShoppingListMain />
-    </TabBarActionsProvider>,
+  renderTabOnDevice(
+    'ShoppingList',
+    { name: 'ShoppingListMain', params },
     {
+      screens: reached,
       seed: [
         anAccount({
           id: USER_ID,
@@ -264,10 +243,6 @@ const BOUGHT_RICE = aListLine({ id: 'line-10', name: 'Rice', bought: true });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockRoute.params = {};
-  shell.addMenu = undefined;
-  shell.menuOpen = undefined;
-  shell.scan = undefined;
   server = new EdgeServer()
     .holds(GetShoppingListSuggestionsDocument)
     .holds(MoveToPantryPurchaseInfoDocument);
@@ -278,12 +253,6 @@ beforeEach(() => {
     isStoreModeEnabled: false,
     isBudgetAndPricesEnabled: false,
     isTutorialsEnabled: true,
-  });
-  // The + menu belongs to the tab navigation says is focused.
-  mockNav.navigation.getState.mockReturnValue({
-    type: 'tab',
-    index: 0,
-    routes: [{ name: 'ShoppingList' }],
   });
   tutorialSession.endGuide(GUIDE_TOURS.shop);
   // A session shows one tip unasked; each test is a session of its own.
@@ -318,23 +287,28 @@ describe('a list', () => {
     expect(screen.getByLabelText('Milk')).toBeTruthy();
   });
 
-  it('acts on its lines while the lists are still coming', async () => {
+  it('opens a line while the lists are still coming', async () => {
     await openListTab({ lines: [MILK], holdLists: true });
 
     fireEvent.press(screen.getByTestId(shoppingListTestIDs.itemRow('line-1')));
-    act(() => menuEntry('search')?.onPress());
 
-    expect(mockNav.toShoppingListItemDetail).toHaveBeenCalledWith({
-      listId: 'list-1',
-      itemId: 'line-1',
-    });
+    expect(
+      screen.getByText(
+        standInText('ItemDetail', { listId: 'list-1', itemId: 'line-1' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('adds while the lists are still coming', async () => {
+    await openListTab({ lines: [MILK], holdLists: true });
+
+    await addFrom(t('labels.searchToAdd'));
+
     await expect(addSheetOpened()).resolves.toBeUndefined();
   });
 
   it('is opened on the list a link names', async () => {
-    mockRoute.params = { listId: 'list-2' };
-
-    await openListTab();
+    await openListTab({ params: { listId: 'list-2' } });
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
   });
@@ -408,10 +382,11 @@ describe('a line', () => {
 
     fireEvent.press(screen.getByTestId(shoppingListTestIDs.itemRow('line-1')));
 
-    expect(mockNav.toShoppingListItemDetail).toHaveBeenCalledWith({
-      listId: 'list-1',
-      itemId: 'line-1',
-    });
+    expect(
+      screen.getByText(
+        standInText('ItemDetail', { listId: 'list-1', itemId: 'line-1' }),
+      ),
+    ).toBeVisible();
   });
 
   it('opens its edit from its swipe', async () => {
@@ -419,10 +394,11 @@ describe('a line', () => {
 
     rowAction('line-1', 'edit');
 
-    expect(mockNav.toEditItem).toHaveBeenCalledWith({
-      listId: 'list-1',
-      itemId: 'line-1',
-    });
+    expect(
+      screen.getByText(
+        standInText('EditItem', { listId: 'list-1', itemId: 'line-1' }),
+      ),
+    ).toBeVisible();
   });
 
   it('is removed from its swipe', async () => {
@@ -607,12 +583,11 @@ describe('an empty list', () => {
     screen.queryByText(t('shoppingListScreen.emptyTitle'));
 
   it('says so, and asks the feed again on a pull', async () => {
-    renderOnDevice(
-      <TabBarActionsProvider>
-        <TabBar />
-        <ShoppingListMain />
-      </TabBarActionsProvider>,
+    renderTabOnDevice(
+      'ShoppingList',
+      { name: 'ShoppingListMain' },
       {
+        screens: reached,
         seed: [
           anAccount({
             id: USER_ID,
@@ -655,7 +630,7 @@ describe('an empty list', () => {
     ).toBeTruthy();
     await user.press(screen.getByText(t('labels.addItem')));
     await addSheetOpened();
-    expect(shell.menuOpen).toBeFalsy();
+    expect(screen.queryAllByRole('menuitem')).toEqual([]);
   });
 
   it('is not one whose lines are still coming', async () => {
@@ -696,16 +671,23 @@ describe('the header', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('opens store mode and budget & prices on the list on screen', async () => {
+  it.each([
+    [
+      'store mode',
+      shoppingListTestIDs.storeModeButton,
+      standInText('StoreMode', { listId: 'list-1' }),
+    ],
+    [
+      'budget & prices',
+      shoppingListTestIDs.budgetAndPricesButton,
+      standInText('ListBudget', { listId: 'list-1' }),
+    ],
+  ])('opens %s on the list on screen', async (_what, testID, opened) => {
     await openListTab({ storeMode: true, pricesOn: true });
 
-    fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeButton));
-    fireEvent.press(
-      screen.getByTestId(shoppingListTestIDs.budgetAndPricesButton),
-    );
+    fireEvent.press(screen.getByTestId(testID));
 
-    expect(mockNav.toStoreMode).toHaveBeenCalledWith({ listId: 'list-1' });
-    expect(mockNav.toListBudget).toHaveBeenCalledWith({ listId: 'list-1' });
+    expect(screen.getByText(opened)).toBeVisible();
   });
 });
 
@@ -713,22 +695,26 @@ describe('the + menu', () => {
   it('offers search, barcode and manual adds for the list on screen', async () => {
     await openListTab();
 
-    expect(shell.addMenu?.map(action => action.key)).toEqual([
-      'search',
-      'barcode',
-      'manual',
-    ]);
-    act(() => menuEntry('barcode')?.onPress());
-    expect(mockNav.toBarcode).toHaveBeenCalledWith({
-      source: 'shoppingList',
-      shoppingListId: 'list-1',
-    });
+    await pressAdd();
+    expect(addMenuEntries()).toEqual(ADDS);
+    await userEvent
+      .setup()
+      .press(screen.getByRole('menuitem', { name: t('labels.scanBarcode') }));
+
+    expect(
+      screen.getByText(
+        standInText('Barcode', {
+          screen: 'BarcodeScanner',
+          params: { source: 'shoppingList', shoppingListId: 'list-1' },
+        }),
+      ),
+    ).toBeVisible();
   });
 
   it('opens the search add', async () => {
     await openListTab();
 
-    act(() => menuEntry('search')?.onPress());
+    await addFrom(t('labels.searchToAdd'));
 
     await expect(addSheetOpened()).resolves.toBeUndefined();
   });
@@ -736,7 +722,7 @@ describe('the + menu', () => {
   it('opens the manual add on its form', async () => {
     await openListTab();
 
-    act(() => menuEntry('manual')?.onPress());
+    await addFrom(t('labels.addManually'));
     await addSheetOpened();
 
     expect(
@@ -762,7 +748,7 @@ describe('the + menu', () => {
     const search = screen.getByTestId(shoppingListTestIDs.searchInput);
     await userEvent.setup().type(search, 'Mil');
 
-    act(() => menuEntry('search')?.onPress());
+    await addFrom(t('labels.searchToAdd'));
     await addSheetOpened();
     await server.answered(ItemSuggestionsDocument);
     fireEvent.press(
@@ -776,12 +762,12 @@ describe('the + menu', () => {
     expect(search.props.value).toBe('');
   });
 
-  it('offers only a new list with no list to add to', async () => {
+  it('makes a new list with no list to add to', async () => {
     await openListTab({ lists: [] });
 
-    expect(shell.addMenu?.map(action => action.key)).toEqual(['createList']);
-    act(() => menuEntry('createList')?.onPress());
-    expect(mockNav.toListSettings).toHaveBeenCalled();
+    await pressAdd();
+
+    expect(screen.getByText(standInText('ListSettings'))).toBeVisible();
   });
 
   it('opens from an empty list’s Add item', async () => {
@@ -789,7 +775,7 @@ describe('the + menu', () => {
 
     fireEvent.press(screen.getByText(t('labels.addItem')));
 
-    expect(shell.menuOpen).toBe(true);
+    expect(addMenuEntries()).toEqual(ADDS);
   });
 
   it('opens from the Add item of a Shopping tab whose every line is bought', async () => {
@@ -797,27 +783,16 @@ describe('the + menu', () => {
 
     fireEvent.press(screen.getByText(t('labels.addItem')));
 
-    expect(shell.menuOpen).toBe(true);
+    expect(addMenuEntries()).toEqual(ADDS);
   });
 
   it('says why a guest may not add', async () => {
     await openListTab({ role: MembershipRole.Guest });
 
-    expect(menuEntry('search')).toMatchObject({
-      disabledReason: t('shoppingListScreen.noAddPermission'),
-      pending: false,
-    });
-  });
+    await pressAdd();
 
-  it('scans a barcode onto the list from the tab bar', async () => {
-    await openListTab();
-
-    act(() => shell.scan?.());
-
-    expect(mockNav.toBarcode).toHaveBeenCalledWith({
-      source: 'shoppingList',
-      shoppingListId: 'list-1',
-    });
+    const reason = t('shoppingListScreen.noAddPermission');
+    expect(addMenuEntries()).toEqual(ADDS.map(label => `${label}, ${reason}`));
   });
 });
 
@@ -827,7 +802,7 @@ describe('with no lists', () => {
 
     fireEvent.press(screen.getByText(t('shoppingListScreen.noListsAction')));
 
-    expect(mockNav.toListSettings).toHaveBeenCalled();
+    expect(screen.getByText(standInText('ListSettings'))).toBeVisible();
   });
 
   // Before the lists are read the app does not know whether any exist.
@@ -951,6 +926,8 @@ describe('the first-shop guide and the tips', () => {
 
     fireEvent.press(screen.getByTestId(kitTestIDs.spotlightTarget));
 
-    expect(mockNav.toReceiptScan).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(standInText('Receipts', { screen: 'ReceiptScan' })),
+    ).toBeVisible();
   });
 });

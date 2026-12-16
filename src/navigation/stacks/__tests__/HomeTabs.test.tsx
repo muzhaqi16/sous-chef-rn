@@ -1,7 +1,5 @@
 'use no memo';
 import type { ReactElement, ReactNode } from 'react';
-import { createStaticNavigation } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from '#components/atoms/Text';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
@@ -14,6 +12,7 @@ import {
   appForegrounded,
   EdgeServer,
   renderOnDevice,
+  renderScreenOnDevice,
   settled,
 } from '#/test-utils/builders/renderOnDevice';
 import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
@@ -21,14 +20,6 @@ import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRec
 import { navigationRef } from '#services/NavigationService';
 import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
-
-// The resync reads which tab is on screen from a real container, whose
-// navigators read a real safe-area context.
-jest.unmock('@react-navigation/native');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 // Capture the config `HomeTabs` hands to react-navigation, which still builds
 // the real navigator from it: the screen options below, the reason this
@@ -84,10 +75,6 @@ import { HomeTabs } from '../HomeTabs';
 import { TAB_APPEARANCE, TAB_FEATURES } from '#features/registry';
 import { STATIC_FEATURE_REGISTRY } from '#features/registry.static';
 
-const Navigation = createStaticNavigation(
-  createNativeStackNavigator({ screens: { Home: HomeTabs } }),
-);
-
 /** Stands in for the tab bar's add button, which opens the add menu. */
 function AddMenuButton() {
   const { setAddMenuOpen } = useTabBarSetters();
@@ -115,10 +102,9 @@ describe('HomeTabs', () => {
         recipe: { id, missingIngredientsConnection: { edges: [] } },
       }),
     );
-    renderOnDevice(
-      <TabBarActionsProvider>
-        <Navigation ref={navigationRef} />
-      </TabBarActionsProvider>,
+    renderScreenOnDevice(
+      HomeTabs,
+      { name: 'Home' },
       { seed: [anAccount({ id: 'user-1' })], link: server.link },
     );
     // A tab's screen renders, and asks, once its navigator has committed.
@@ -171,10 +157,10 @@ describe('HomeTabs', () => {
         server
           .requestsFor(RecipeMissingIngredientsDocument)
           .map(({ id }) => id);
-      renderOnDevice(
-        <TabBarActionsProvider>
-          <Navigation ref={navigationRef} />
-        </TabBarActionsProvider>,
+      // The resync reads which tab is on screen from the app's tabs.
+      renderScreenOnDevice(
+        HomeTabs,
+        { name: 'Home' },
         {
           seed: [anAccount({ id: 'user-1' })],
           link: server.link,

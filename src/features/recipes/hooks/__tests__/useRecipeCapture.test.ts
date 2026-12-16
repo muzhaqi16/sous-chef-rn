@@ -14,8 +14,6 @@ import { toastService } from '#services/toastService';
 import { CreateRecipeCaptureDocument } from '../useRecipeCapture.generated';
 import { useRecipeCapture, type CaptureStart } from '../useRecipeCapture';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 jest.mock('#utils/generateEntityId', () => ({
   generateEntityId: () => 'capture-1',
 }));

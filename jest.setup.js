@@ -26,7 +26,6 @@ require('./__tests__/setup/mocks/react-native-unistyles');
 require('./__tests__/setup/mocks/react-native-reanimated');
 require('./__tests__/setup/mocks/react-native-gesture-handler');
 require('./__tests__/setup/mocks/react-native-safe-area-context');
-require('./__tests__/setup/mocks/react-navigation-native');
 require('./__tests__/setup/mocks/gorhom-bottom-sheet');
 require('./__tests__/setup/mocks/react-native-mmkv');
 require('./__tests__/setup/mocks/react-native-device-info');

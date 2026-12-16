@@ -11,8 +11,6 @@ import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { PersonalInformationScreen } from '../PersonalInformationScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 const PROFILE = {
   firstName: 'Ana',
   lastName: 'Lima',

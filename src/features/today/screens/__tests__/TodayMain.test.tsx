@@ -33,6 +33,8 @@ import { aRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import {
   aListLine,
@@ -53,33 +55,25 @@ import { TodayMain } from '../TodayMain';
 import { Telemetry } from '#services/telemetry';
 import { startTodayClock } from '#services/telemetry/todayReady';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-// The shared stand-in runs a focus effect during render, which loops a hook
-// that sets state in one; here it runs after render, as React Navigation does.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: runAfterRender } =
-    jest.requireActual<typeof import('react')>('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => void | (() => void)) => {
-      runAfterRender(effect);
-    },
-    useIsFocused: () => true,
-    useNavigation: () => ({
-      getState: () => undefined,
-      getParent: () => undefined,
-      navigate: jest.fn(),
-      setOptions: jest.fn(),
-      addListener: () => () => undefined,
-    }),
-  };
-});
+/**
+ * The routes Today opens. Its adds and "See all"s open the other tabs, which
+ * the app's tabs would mount for real, so the tabs stand in as `Home`.
+ */
+const reached = {
+  Home: standIn,
+  HomeManagement: standIn,
+  Notifications: standIn,
+  Profile: standIn,
+  FilteredPantryItems: standIn,
+  RecipeDetail: standIn,
+};
+
+/** The app's tabs, showing `tab`. */
+const showingTab = (tab: 'Pantry' | 'ShoppingList' | 'Recipe' | 'MealPlan') =>
+  screen.getByText(standInText('Home', { screen: tab }));
+
 /** Where the device lays out Today's title. */
 const TITLE_RECT: LaidOut = { x: 16, y: 60, width: 140, height: 28 };
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const TODAY = todayKey();
 const ME = 'user-1';
@@ -218,7 +212,11 @@ function serving(
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
         coveragePercent: coverage,
         expiringStacks: [],
-        recipe: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
+        recipe: {
+          id: `s${index + 1}`,
+          name: `Recipe ${index + 1}`,
+          imageUrl: `https://img.test/s${index + 1}.jpg`,
+        },
       })),
     })
     .answers(MealTimesDocument, {
@@ -292,6 +290,7 @@ async function openToday({
       <TodayMain />
     </TabBarActionsProvider>,
     {
+      screens: reached,
       seed: [
         ...household[homes],
         lists === 'weekly' ? WEEKLY : noShoppingLists,
@@ -358,15 +357,15 @@ describe('header', () => {
   it('names the household and opens Home Management on it', async () => {
     await openToday();
 
+    expect(screen.getByText('Test Home')).toBeVisible();
     fireEvent.press(screen.getByTestId(todayTestIDs.householdTitle));
 
-    expect(screen.getByText('Test Home')).toBeTruthy();
-    expect(mockNav.toHomeManagement).toHaveBeenCalledWith({
-      selectedHomeId: 'h1',
-    });
+    expect(
+      screen.getByText(standInText('HomeManagement', { selectedHomeId: 'h1' })),
+    ).toBeVisible();
   });
 
-  it('offers notifications and Profile, marking unread ones on the bell', async () => {
+  it('marks unread notifications on the bell', async () => {
     await openToday({ unread: 3 });
 
     // The badge draws the count; the bell's own name speaks it.
@@ -380,11 +379,21 @@ describe('header', () => {
         value: t('today.unreadCount', { count: 3 }),
       }),
     );
-    fireEvent.press(screen.getByTestId(todayTestIDs.notificationsButton));
-    fireEvent.press(screen.getByTestId(kitTestIDs.tab('Profile')));
+  });
 
-    expect(mockNav.toNotifications).toHaveBeenCalled();
-    expect(mockNav.toProfile).toHaveBeenCalled();
+  it.each([
+    [
+      'notifications',
+      todayTestIDs.notificationsButton,
+      standInText('Notifications', { screen: 'NotificationList' }),
+    ],
+    ['Profile', kitTestIDs.tab('Profile'), standInText('Profile')],
+  ])('opens %s from its button', async (_what, testID, opened) => {
+    await openToday();
+
+    fireEvent.press(screen.getByTestId(testID));
+
+    expect(screen.getByText(opened)).toBeVisible();
   });
 
   it('names the bell plainly with nothing unread', async () => {
@@ -469,11 +478,12 @@ describe('status counts', () => {
     await everything();
 
     fireEvent.press(screen.getByTestId(todayTestIDs.statCard('lowStock')));
+    expect(screen.getByTestId(todayTestIDs.statCard('expired'))).toBeVisible();
     fireEvent.press(screen.getByTestId(todayTestIDs.statCard('expired')));
 
-    expect(mockNav.toFilteredPantryItems.mock.calls).toEqual([
-      [{ mode: 'expired' }],
-    ]);
+    expect(
+      screen.getByText(standInText('FilteredPantryItems', { mode: 'expired' })),
+    ).toBeVisible();
   });
 });
 
@@ -501,7 +511,7 @@ describe('Getting started', () => {
     fireEvent.press(screen.getByTestId(todayTestIDs.gettingStartedStart));
 
     expect(startGuide).toHaveBeenCalledWith(GUIDE_TOURS.shop);
-    expect(mockNav.toShoppingListMain).toHaveBeenCalledTimes(1);
+    expect(showingTab('ShoppingList')).toBeVisible();
   });
 });
 
@@ -520,7 +530,9 @@ describe("today's meals", () => {
       ),
     );
 
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({ recipeId: 'r1' });
+    expect(
+      screen.getByText(standInText('RecipeDetail', { recipeId: 'r1' })),
+    ).toBeVisible();
   });
 
   it('holds a meal row’s place until the plans answer, never "nothing planned"', async () => {
@@ -560,7 +572,7 @@ describe("today's meals", () => {
 
     fireEvent.press(screen.getByTestId(todayTestIDs.mealsSeeAll));
 
-    expect(mockNav.toMealPlanMain).toHaveBeenCalled();
+    expect(showingTab('MealPlan')).toBeVisible();
   });
 
   it('leaves out a meal marked done', async () => {
@@ -601,7 +613,7 @@ describe("today's meals", () => {
 
     fireEvent.press(screen.getByTestId(todayTestIDs.nothingLeft));
 
-    expect(mockNav.toMealPlanMain).toHaveBeenCalled();
+    expect(showingTab('MealPlan')).toBeVisible();
   });
 
   it('says nothing is planned, and opens Meal Plan from there', async () => {
@@ -610,12 +622,12 @@ describe("today's meals", () => {
 
     fireEvent.press(screen.getByTestId(todayTestIDs.nothingPlanned));
 
-    expect(mockNav.toMealPlanMain).toHaveBeenCalled();
+    expect(showingTab('MealPlan')).toBeVisible();
   });
 });
 
 describe('based on your pantry', () => {
-  it('previews the first three, opening one, and Recipes from "See all"', async () => {
+  it('previews the first three, opening one', async () => {
     await openToday();
     await everything();
 
@@ -623,12 +635,24 @@ describe('based on your pantry', () => {
     expect(screen.getByText('Recipe 3')).toBeTruthy();
     expect(screen.queryByText('Recipe 4')).not.toBeOnTheScreen();
     fireEvent.press(screen.getByText('Recipe 1'));
+
+    expect(
+      screen.getByText(
+        standInText('RecipeDetail', {
+          recipeId: 's1',
+          row: { name: 'Recipe 1', imageUrl: 'https://img.test/s1.jpg' },
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('opens Recipes from "See all"', async () => {
+    await openToday();
+    await everything();
+
     fireEvent.press(screen.getByTestId(todayTestIDs.suggestionsSeeAll));
 
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith(
-      expect.objectContaining({ recipeId: 's1' }),
-    );
-    expect(mockNav.toRecipeMain).toHaveBeenCalled();
+    expect(showingTab('Recipe')).toBeVisible();
   });
 
   it('is not shown with nothing to suggest', async () => {
@@ -680,12 +704,12 @@ describe('shopping', () => {
     await openToday();
     await everything();
 
-    fireEvent.press(screen.getByTestId(todayTestIDs.shoppingRow));
-
     expect(screen.getByText('Weekly')).toBeTruthy();
     expect(screen.getByText(t('today.itemsLeft', { count: 5 }))).toBeTruthy();
+    fireEvent.press(screen.getByTestId(todayTestIDs.shoppingRow));
+
     expect(useStore.getState().selectedShoppingListId).toBe('l1');
-    expect(mockNav.toShoppingListMain).toHaveBeenCalled();
+    expect(showingTab('ShoppingList')).toBeVisible();
   });
 
   it('is not shown with no list', async () => {
@@ -718,10 +742,10 @@ describe('first run', () => {
   it('starts by setting up a household when there is none', async () => {
     await openToday({ homes: 'none', lists: 'none' });
 
+    expect(screen.getByText(t('pantryScreen.noHomeTitle'))).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.getStarted')));
 
-    expect(screen.getByText(t('pantryScreen.noHomeTitle'))).toBeTruthy();
-    expect(mockNav.toHomeManagement).toHaveBeenCalled();
+    expect(screen.getByText(standInText('HomeManagement', {}))).toBeVisible();
   });
 });
 
@@ -751,16 +775,16 @@ describe("Today's +", () => {
       return handed[0];
     };
     expect(handOver('pantry')).toEqual({ tab: 'Pantry', actionKey: 'search' });
-    expect(mockNav.toPantryMain).toHaveBeenCalled();
+    expect(showingTab('Pantry')).toBeVisible();
     expect(handOver('list')).toEqual({
       tab: 'ShoppingList',
       actionKey: 'search',
     });
-    expect(mockNav.toShoppingListMain).toHaveBeenCalled();
+    expect(showingTab('ShoppingList')).toBeVisible();
     expect(handOver('meal')).toEqual({ tab: 'MealPlan', actionKey: 'meal' });
-    expect(mockNav.toMealPlanMain).toHaveBeenCalled();
+    expect(showingTab('MealPlan')).toBeVisible();
     expect(handOver('recipe')).toEqual({ tab: 'Recipe' });
-    expect(mockNav.toRecipeMain).toHaveBeenCalled();
+    expect(showingTab('Recipe')).toBeVisible();
   });
 });
 

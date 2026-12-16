@@ -1,8 +1,10 @@
-'use no memo';
-
-import React, { useEffect } from 'react';
-
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
@@ -11,7 +13,12 @@ import {
   type PantrySeed,
 } from '#/test-utils/builders/pantry';
 import type { LaidOut } from '#/test-utils/builders/layout';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import {
+  addMenuEntries,
+  pressAdd,
+  renderTabOnDevice,
+} from '#/test-utils/builders/homeTabs';
+import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import {
   answerReachAgain,
@@ -28,38 +35,12 @@ import { todayKey } from '#utils/dateUtils';
 import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import {
-  TabBarActionsProvider,
-  useTabBarSetters,
-  useTabBarState,
-  type TabBarAddAction,
-} from '#context/TabBarActionsContext';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { Telemetry } from '#services/telemetry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
-import { PantryMain } from '../PantryMain';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// Navigation is the boundary: there is no navigator, so the screen counts as
-// focused while mounted, on the route the test gives it.
-const mockRoute: { params: Record<string, unknown> } = { params: {} };
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-    useIsFocused: () => true,
-    useRoute: () => mockRoute,
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const kitchen: PantrySeed = {
   id: 'p1',
@@ -71,25 +52,17 @@ const kitchen: PantrySeed = {
   selected: true,
 };
 
-/** What the shell's tab bar reads from the screen. */
-const shell: { addMenu?: readonly TabBarAddAction[] } = {};
+/** The routes the pantry tab opens, each standing in for its screen. */
+const reached = {
+  PantryItemDetail: standIn,
+  Barcode: standIn,
+  Receipts: standIn,
+  HomeManagement: standIn,
+  PantrySettings: standIn,
+};
 
-/** Stands where FloatingTabBar does: marks the tab active, places +, reads its menu. */
-function TabBar() {
-  const { setActiveTab, setAddButtonRect } = useTabBarSetters();
-  const { addMenu } = useTabBarState();
-  useEffect(() => {
-    setActiveTab('Pantry');
-    setAddButtonRect({ x: 300, y: 760, width: 56, height: 56 });
-  }, [setActiveTab, setAddButtonRect]);
-  useEffect(() => {
-    shell.addMenu = addMenu;
-  });
-  return null;
-}
-
-const menuAction = (key: string) =>
-  shell.addMenu?.find(action => action.key === key);
+/** The pantry screen, apart from the tab bar beneath it. */
+const pantryScreen = () => within(screen.getByTestId(pantryTestIDs.screen));
 
 /** Resolves when the tour shows the step, the signal the spotlight is up. */
 const stepViewed = (featureId: string) =>
@@ -102,10 +75,11 @@ const stepViewed = (featureId: string) =>
   });
 
 /**
- * The pantry tab as HomeTabs mounts it, for the signed-in person, over the
- * Smith Home (unless there is `noHome`) and the pantries it holds.
+ * The pantry tab in the app's tabs, for the signed-in person, over the Smith
+ * Home (unless there is `noHome`) and the pantries it holds.
  */
 function renderPantryTab({
+  params,
   noHome = false,
   homesUnread = false,
   pantries = [kitchen],
@@ -117,6 +91,8 @@ function renderPantryTab({
   progress,
   tipsOn,
 }: {
+  /** What a link opened the tab with. */
+  params?: { homeId?: string };
   noHome?: boolean;
   /** The feed has not read the homes yet: none of them is held. */
   homesUnread?: boolean;
@@ -149,12 +125,11 @@ function renderPantryTab({
     role,
     pantries: pantries.map(({ id }) => id),
   });
-  renderOnDevice(
-    <TabBarActionsProvider>
-      <TabBar />
-      <PantryMain />
-    </TabBarActionsProvider>,
+  renderTabOnDevice(
+    'Pantry',
+    { name: 'PantryMain', params },
     {
+      screens: reached,
       seed: homesUnread
         ? [account]
         : [
@@ -181,8 +156,6 @@ function rowActions(itemName: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockRoute.params = {};
-  shell.addMenu = undefined;
   useStore.setState({
     selectedHomeId: 'h1',
     selectedPantryId: 'p1',
@@ -191,38 +164,53 @@ beforeEach(() => {
     apiReachable: true,
     pendingPantryScrollToTop: false,
   });
-  mockNav.navigation.getState.mockReturnValue({
-    type: 'tab',
-    index: 0,
-    routes: [{ name: 'Pantry' }],
-  });
 });
 
 describe('the + menu', () => {
   it('offers every way to add, in order', async () => {
     renderPantryTab();
 
-    expect(shell.addMenu?.map(action => action.key)).toEqual([
-      'search',
-      'barcode',
-      'receipt',
-      'manual',
+    await pressAdd();
+
+    expect(addMenuEntries()).toEqual([
+      t('labels.searchToAdd'),
+      t('labels.scanBarcode'),
+      t('labels.scanReceipt'),
+      t('labels.addManually'),
     ]);
   });
 
-  it('opens each way to add', async () => {
+  it.each([
+    [
+      t('labels.scanBarcode'),
+      standInText('Barcode', {
+        screen: 'BarcodeScanner',
+        params: { source: 'pantry', pantryId: 'p1' },
+      }),
+    ],
+    [
+      t('labels.scanReceipt'),
+      standInText('Receipts', { screen: 'ReceiptScan' }),
+    ],
+  ])('opens %s from the + menu', async (entry, opened) => {
     renderPantryTab();
 
-    act(() => menuAction('barcode')?.onPress());
-    expect(mockNav.toBarcode).toHaveBeenCalledWith({
-      source: 'pantry',
-      pantryId: 'p1',
-    });
+    await pressAdd();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('menuitem', { name: entry }));
 
-    act(() => menuAction('receipt')?.onPress());
-    expect(mockNav.toReceiptScan).toHaveBeenCalled();
+    expect(screen.getByText(opened)).toBeVisible();
+  });
 
-    act(() => menuAction('search')?.onPress());
+  it('counts a search to add opened from the + menu', async () => {
+    renderPantryTab();
+
+    await pressAdd();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('menuitem', { name: t('labels.searchToAdd') }));
+
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'add_pantry_item_clicked',
     );
@@ -232,53 +220,43 @@ describe('the + menu', () => {
     useStore.setState({ selectedHomeId: null, selectedPantryId: null });
     renderPantryTab({ noHome: true, pantries: [] });
 
-    expect(shell.addMenu).toEqual([
-      expect.objectContaining({
-        key: 'getStarted',
-        label: t('labels.getStarted'),
-      }),
-    ]);
-    act(() => shell.addMenu?.[0]?.onPress());
-    expect(mockNav.toHomeManagement).toHaveBeenCalled();
+    await pressAdd();
+
+    expect(screen.getByText(standInText('HomeManagement', {}))).toBeVisible();
   });
 
-  it('with homes but none chosen, asks to choose one', async () => {
+  it('with homes but none chosen, takes the one step to choose one', async () => {
     renderPantryTab({ pantries: [] });
     act(() => {
       useStore.setState({ selectedHomeId: null, selectedPantryId: null });
     });
 
-    expect(shell.addMenu).toEqual([
-      expect.objectContaining({
-        key: 'chooseHome',
-        label: t('pantryScreen.noHomeSelectedAction'),
-      }),
-    ]);
+    await pressAdd();
+
+    expect(screen.getByText(standInText('HomeManagement', {}))).toBeVisible();
   });
 
   it('with no pantry in the home, offers to make one, under the plain title', async () => {
     useStore.setState({ selectedPantryId: null });
     renderPantryTab({ pantries: [] });
+    expect(pantryScreen().getByText(t('labels.pantry'))).toBeVisible();
 
-    expect(shell.addMenu).toEqual([
-      expect.objectContaining({ key: 'createPantry' }),
-    ]);
-    act(() => shell.addMenu?.[0]?.onPress());
-    expect(mockNav.toPantrySettings).toHaveBeenCalled();
-    expect(screen.getByText(t('labels.pantry'))).toBeTruthy();
+    await pressAdd();
+
+    expect(screen.getByText(standInText('PantrySettings'))).toBeVisible();
   });
 
   it('tells a member who may not add why, naming the home', async () => {
     renderPantryTab({ role: 'GUEST' });
 
+    await pressAdd();
+
     const reason = t('moveToPantry.cannotAddBody', { home: 'Smith Home' });
-    expect(
-      shell.addMenu?.map(action => [action.key, action.disabledReason]),
-    ).toEqual([
-      ['search', reason],
-      ['barcode', reason],
-      ['receipt', reason],
-      ['manual', reason],
+    expect(addMenuEntries()).toEqual([
+      `${t('labels.searchToAdd')}, ${reason}`,
+      `${t('labels.scanBarcode')}, ${reason}`,
+      `${t('labels.scanReceipt')}, ${reason}`,
+      `${t('labels.addManually')}, ${reason}`,
     ]);
   });
 });
@@ -287,10 +265,12 @@ describe('the list', () => {
   it("shows the pantry's items under its name, and opens one when pressed", async () => {
     renderPantryTab();
 
-    expect(screen.getByText('Kitchen')).toBeTruthy();
+    expect(screen.getByText('Kitchen')).toBeVisible();
     fireEvent.press(screen.getByText('Rice'));
 
-    expect(mockNav.toPantryItemDetail).toHaveBeenCalledWith({ itemId: 'i1' });
+    expect(
+      screen.getByText(standInText('PantryItemDetail', { itemId: 'i1' })),
+    ).toBeVisible();
   });
 
   // A home switch closes the choice until the server confirms it, the
@@ -328,7 +308,7 @@ describe('the list', () => {
     useStore.setState({ selectedPantryId: null });
     renderPantryTab({ homesUnread: true });
 
-    expect(screen.getByText(t('labels.pantry'))).toBeTruthy();
+    expect(pantryScreen().getByText(t('labels.pantry'))).toBeVisible();
     expect(
       screen.queryByTestId(pantryTestIDs.emptyState),
     ).not.toBeOnTheScreen();
@@ -492,8 +472,7 @@ describe('the list', () => {
 
 describe('arriving on the tab', () => {
   it('switches to the home a link names', async () => {
-    mockRoute.params = { homeId: 'h2' };
-    renderPantryTab();
+    renderPantryTab({ params: { homeId: 'h2' } });
 
     expect(useStore.getState().selectedHomeId).toBe('h2');
   });
@@ -564,6 +543,8 @@ describe('its tours', () => {
 
     fireEvent.press(screen.getByLabelText(t('labels.scanReceipt')));
 
-    expect(mockNav.toReceiptScan).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(standInText('Receipts', { screen: 'ReceiptScan' })),
+    ).toBeNull();
   });
 });

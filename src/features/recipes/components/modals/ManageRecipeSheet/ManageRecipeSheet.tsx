@@ -187,7 +187,6 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
           }}
           suggestions={availableTags}
           placeholder={t('manageRecipe.tagsPlaceholder')}
-          editable={!updating}
         />
       </View>
 
@@ -205,7 +204,6 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
           multiline
           numberOfLines={3}
           textAlignVertical="top"
-          editable={!updating}
         />
       </View>
     </>

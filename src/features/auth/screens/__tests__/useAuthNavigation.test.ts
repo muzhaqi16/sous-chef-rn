@@ -1,51 +1,29 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
+import {
+  renderHookOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { useAuthNavigation } from '../useAuthNavigation';
-const mockToLogin = jest.fn();
-const mockToSignUp = jest.fn();
-const mockToForgotPassword = jest.fn();
-
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({
-    toLogin: mockToLogin,
-    toSignUp: mockToSignUp,
-    toForgotPassword: mockToForgotPassword,
-  }),
-}));
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 describe('useAuthNavigation', () => {
   describe('auth stack navigation', () => {
-    it('navigateToForgotPassword delegates to facade toForgotPassword', () => {
-      const { result } = renderHook(() => useAuthNavigation());
-
-      act(() => {
-        result.current.navigateToForgotPassword();
+    it.each([
+      ['navigateToForgotPassword', 'ForgotPassword'],
+      ['navigateToLogin', 'Login'],
+      ['navigateToSignUp', 'SignUp'],
+    ] as const)('%s opens the %s screen', (move, opened) => {
+      const { result } = renderHookOnDevice(() => useAuthNavigation(), {
+        screens: { Auth: standIn },
       });
 
-      expect(mockToForgotPassword).toHaveBeenCalledTimes(1);
-    });
-
-    it('navigateToLogin delegates to facade toLogin', () => {
-      const { result } = renderHook(() => useAuthNavigation());
-
       act(() => {
-        result.current.navigateToLogin();
+        result.current[move]();
       });
 
-      expect(mockToLogin).toHaveBeenCalledTimes(1);
-    });
-
-    it('navigateToSignUp delegates to facade toSignUp', () => {
-      const { result } = renderHook(() => useAuthNavigation());
-
-      act(() => {
-        result.current.navigateToSignUp();
-      });
-
-      expect(mockToSignUp).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByText(standInText('Auth', { screen: opened })),
+      ).toBeVisible();
     });
   });
 });

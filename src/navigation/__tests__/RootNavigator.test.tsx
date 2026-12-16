@@ -1,5 +1,8 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import { CommonActions } from '@react-navigation/native';
+import { act, screen } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { User } from '#store/slices/authSlice';
 import type {
   NavigationState,
@@ -9,60 +12,6 @@ import { useStore } from '#store';
 import { Telemetry } from '#services/telemetry';
 import NavigationService, { navigationRef } from '#services/NavigationService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
-
-interface ChildrenProps {
-  children?: React.ReactNode;
-}
-
-// Mock @react-navigation/native-stack
-jest.mock('@react-navigation/native-stack', () => ({
-  createNativeStackNavigator: jest.fn(() => ({
-    Navigator: ({ children }: ChildrenProps) => children,
-    Screen: ({ children }: ChildrenProps) => children,
-    Group: ({ children }: ChildrenProps) => children,
-  })),
-  createNativeStackScreen: jest.fn(<T,>(config: T): T => config),
-}));
-
-/** The props the navigator hands the static navigation container. */
-const mockStaticProps: { current: Record<string, unknown> } = { current: {} };
-// Mock createStaticNavigation
-jest.mock('@react-navigation/native', () => {
-  const actual = jest.requireActual('@react-navigation/native');
-  const ReactMock = require('react');
-  const { View } = require('react-native');
-  return {
-    ...actual,
-    createStaticNavigation: jest.fn(
-      () =>
-        // The real container ref stays unattached, as before a container mounts.
-        function StaticNavigation(props: Record<string, unknown>) {
-          mockStaticProps.current = props;
-          return ReactMock.createElement(View, { testID: 'static-navigation' });
-        },
-    ),
-    DefaultTheme: {
-      colors: {
-        primary: '#000',
-        background: '#fff',
-        card: '#fff',
-        text: '#000',
-        border: '#ccc',
-        notification: '#f00',
-      },
-    },
-    DarkTheme: {
-      colors: {
-        primary: '#fff',
-        background: '#000',
-        card: '#000',
-        text: '#fff',
-        border: '#333',
-        notification: '#f00',
-      },
-    },
-  };
-});
 
 // Mock all screen components
 jest.mock('#screens/SplashScreen', () => ({
@@ -77,7 +26,11 @@ jest.mock('#screens/SplashScreen', () => ({
   },
 }));
 jest.mock('#screens/NotFoundScreen', () => ({
-  NotFoundScreen: () => null,
+  NotFoundScreen: () => {
+    const ReactMock = require('react');
+    const { Text } = require('react-native');
+    return ReactMock.createElement(Text, null, 'Not found');
+  },
 }));
 
 // Mock all navigation stacks
@@ -123,6 +76,14 @@ const account = (isEmailVerified: boolean, isOnboarded: boolean): User => ({
 
 const routedTo = () => useStore.getState().navigationState;
 
+/** The app's navigation opens from no link, and settles on its first route. */
+async function launch() {
+  const handedOver = Promise.resolve(null);
+  jest.mocked(Linking.getInitialURL).mockReturnValue(handedOver);
+  renderOnDevice(<Navigation />, { ownNavigation: true });
+  await act(() => handedOver);
+}
+
 const LAUNCHES: Array<[string, User | null, boolean, NavigationState]> = [
   ['no one signed in', null, false, 'auth'],
   ['an unverified account', account(false, false), false, 'verification'],
@@ -146,48 +107,49 @@ describe('Navigation (RootNavigator)', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
-    mockStaticProps.current = {};
   });
 
-  it('shows the splash before the store hydrates, and decides nothing', () => {
+  it('shows the splash before the store hydrates, and decides nothing', async () => {
     given({ isHydrated: false, navigationState: 'main_app' });
 
-    render(<Navigation />);
+    await launch();
 
     expect(screen.getByTestId('splash-screen')).toBeTruthy();
     expect(routedTo()).toBe('main_app');
   });
 
-  it('opens the navigation, ready to replay what was asked before it', () => {
+  it('opens the navigation, and replays what was asked before it', async () => {
     given({ navigationState: 'auth' });
+    NavigationService.navigate('NotFound');
 
-    render(<Navigation />);
+    await launch();
 
-    expect(screen.getByTestId('static-navigation')).toBeTruthy();
-    expect(mockStaticProps.current.onReady).toBe(
-      NavigationService.flushPendingNavigation,
-    );
+    expect(screen.getByText('Not found')).toBeVisible();
   });
 
   it.each(LAUNCHES)(
     'routes a launch with %s',
-    (_, user, verificationSkipped, target) => {
+    async (_, user, verificationSkipped, target) => {
       given({ user, verificationSkipped, navigationState: 'auth' });
 
-      render(<Navigation />);
+      await launch();
 
       expect(routedTo()).toBe(target);
     },
   );
 
   describe('a sign-in that holds a gate', () => {
-    it('stays on biometric setup when the account reaches the app', () => {
+    it('stays on biometric setup when the account reaches the app', async () => {
       given({ navigationState: 'auth' });
-      render(<Navigation />);
+      await launch();
 
       act(() => {
         useStore.setState({
           navigationState: 'biometric_setup',
+          postLoginCredentials: {
+            email: 'test@example.com',
+            offer: 'biometrics',
+          },
           user: account(true, true),
         });
       });
@@ -195,9 +157,9 @@ describe('Navigation (RootNavigator)', () => {
       expect(routedTo()).toBe('biometric_setup');
     });
 
-    it('stays while a post-sign-in step is pending, before its stage commits', () => {
+    it('stays while a post-sign-in step is pending, before its stage commits', async () => {
       given({ navigationState: 'auth' });
-      render(<Navigation />);
+      await launch();
 
       act(() => {
         useStore.setState({
@@ -213,31 +175,25 @@ describe('Navigation (RootNavigator)', () => {
     });
   });
 
-  it('reports each screen once, however often the state changes', () => {
-    const listeners: Array<() => void> = [];
-    jest
-      .spyOn(navigationRef, 'addListener')
-      .mockImplementation((_event, listener) => {
-        listeners.push(() => {
-          listener({ type: 'state', data: { state: undefined } });
-        });
-        return () => undefined;
-      });
-    jest.spyOn(navigationRef, 'isReady').mockReturnValue(true);
-    const current = jest.spyOn(navigationRef, 'getCurrentRoute');
+  it('reports each screen once, however often the state changes', async () => {
     given({ navigationState: 'auth' });
-    render(<Navigation />);
-    const stateChanged = () => listeners.forEach(listener => listener());
+    await launch();
+    const changeParams = () => {
+      act(() => {
+        navigationRef.dispatch(CommonActions.setParams({ at: Math.random() }));
+      });
+    };
 
-    current.mockReturnValue({ key: 'a', name: 'PantryMain' });
-    stateChanged();
-    stateChanged();
-    current.mockReturnValue({ key: 'b', name: 'RecipeMain' });
-    stateChanged();
+    changeParams();
+    act(() => {
+      NavigationService.navigate('NotFound');
+    });
+    changeParams();
+    changeParams();
 
     expect(jest.mocked(Telemetry.trackScreen).mock.calls).toEqual([
-      ['PantryMain'],
-      ['RecipeMain'],
+      ['Auth'],
+      ['NotFound'],
     ]);
   });
 
@@ -247,31 +203,31 @@ describe('Navigation (RootNavigator)', () => {
 
     // `navigationState` is persisted: a launch straight into the app after a
     // session that ended on sign-in has no human wait to exclude.
-    it('does not suppress the metric when only the PERSISTED state was a gate', () => {
+    it('does not suppress the metric when only the PERSISTED state was a gate', async () => {
       const noted = gate();
       given({ navigationState: 'auth', user: account(true, true) });
 
-      render(<Navigation />);
+      await launch();
 
       expect(routedTo()).toBe('main_app');
       expect(noted).not.toHaveBeenCalled();
     });
 
-    it('suppresses the metric when THIS launch resolves to a gate', () => {
+    it('suppresses the metric when THIS launch resolves to a gate', async () => {
       const noted = gate();
       given({ navigationState: 'main_app' });
 
-      render(<Navigation />);
+      await launch();
 
       expect(routedTo()).toBe('auth');
       expect(noted).toHaveBeenCalledTimes(1);
     });
 
-    it('suppresses on a verification gate too, not just sign-in', () => {
+    it('suppresses on a verification gate too, not just sign-in', async () => {
       const noted = gate();
       given({ user: account(false, false) });
 
-      render(<Navigation />);
+      await launch();
 
       expect(routedTo()).toBe('verification');
       expect(noted).toHaveBeenCalledTimes(1);

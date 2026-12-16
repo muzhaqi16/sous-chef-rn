@@ -11,6 +11,8 @@ import {
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
@@ -35,21 +37,15 @@ import { addDaysToKey } from '#domain/dateKey';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { PantryItemDetail } from '../PantryItemDetail';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-// Navigation is the boundary: with no navigator, the screen is focused while
-// mounted.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/**
+ * The screens the detail opens. Its own route stands in too, so a survivor
+ * that takes its place shows which stack it is.
+ */
+const reached = {
+  PantryItemDetail: standIn,
+  PantryItem: standIn,
+  RecipeDetail: standIn,
+};
 
 const TODAY = todayKey();
 const day = (offset: number) => addDaysToKey(TODAY, offset);
@@ -139,6 +135,7 @@ function renderDetail({
     items: stack ? [aPantryItem({ id: 'pi1', ...stack, batches })] : [],
   });
   renderOnDevice(<PantryItemDetail route={{ params: { itemId } }} />, {
+    screens: reached,
     seed: [
       anAccount({ readsIn, pricesOn: true }),
       aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
@@ -389,15 +386,17 @@ describe('the states it can be in', () => {
   it('shows the survivor in place of a stack merged into it', async () => {
     await openDetail({ itemId: 'pi-merged' });
 
-    expect(mockNav.replaceWithPantryItemDetail).toHaveBeenCalledWith({
-      itemId: 'pi1',
-    });
+    expect(
+      screen.getByText(standInText('PantryItemDetail', { itemId: 'pi1' })),
+    ).toBeVisible();
   });
 
   it('stays put when the answer is the stack it asked for', async () => {
     await openDetail();
 
-    expect(mockNav.replaceWithPantryItemDetail).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(standInText('PantryItemDetail', { itemId: 'pi1' })),
+    ).toBeNull();
   });
 
   describe('offline', () => {
@@ -483,7 +482,9 @@ describe('what a member may do', () => {
     pressHeaderAction(pantryTestIDs.itemEditButton);
     await act(() => Promise.resolve());
 
-    expect(mockNav.toPantryItem).toHaveBeenCalledWith({ itemId: 'pi1' });
+    expect(
+      screen.getByText(standInText('PantryItem', { itemId: 'pi1' })),
+    ).toBeVisible();
   });
 });
 
@@ -714,14 +715,18 @@ describe('recipes to try', () => {
 
     fireEvent.press(screen.getByText('Tomato soup'));
 
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
-      catalog: {
-        provider: 'SPOONACULAR',
-        externalId: '42',
-        name: 'Tomato soup',
-        imageUrl: 'https://img.example.com/42.jpg',
-      },
-    });
+    expect(
+      screen.getByText(
+        standInText('RecipeDetail', {
+          catalog: {
+            provider: 'SPOONACULAR',
+            externalId: '42',
+            name: 'Tomato soup',
+            imageUrl: 'https://img.example.com/42.jpg',
+          },
+        }),
+      ),
+    ).toBeVisible();
   });
 
   it('says the suggestions could not be read, never that there are none', async () => {

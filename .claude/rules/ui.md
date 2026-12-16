@@ -120,7 +120,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A sheet opens fresh: its state lives in a content component keyed by `useOpening(visible)` (a payload rides `useOpening(visible, payload)`), so no `prevVisible` reset; what a sheet deliberately keeps lives in its parent.
 - What a sheet shows changing while open is read in its content component, a screen's context passed in as a prop: gorhom's portal re-commits the whole sheet when its owner hands it new children, and content sees only the providers above `BottomSheetModalProvider`. (@gorhom/portal 1.0.14; probe `gorhomPortal.library.test.tsx`)
 - One open sheet per screen, from `useActiveSheet`; a flow-owned sheet keeps the flow's state.
-- Typed input is never dropped without asking: a form in a sheet reports `useSheetUnsavedInput(formState.isDirty)`.
+- Typed input is never dropped without asking: a form in a sheet reports `useSheetUnsavedInput(formState.isDirty)`; a full-screen form takes `unsavedChanges` from `useFormScreenExit`, and a landed save leaves through its `leave`, never a `goBack`.
 - A text input is only ever `ThemedTextInput`, which resolves to gorhom's `BottomSheetTextInput` inside a sheet (`useInBottomSheet`); gorhom's throws outside one. (@gorhom/bottom-sheet 5.2.14)
 - A form sheet names no stops: without `snapPoints` it sizes to its content and gorhom's `interactive` lift raises it above the keyboard; its scroll view is plain, never keyboard-aware; a sheet set to `extend` has one stop. (@gorhom/bottom-sheet 5.2.14)
 - Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `theme.spacing.md`): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. (react-native-keyboard-controller 1.22.5)

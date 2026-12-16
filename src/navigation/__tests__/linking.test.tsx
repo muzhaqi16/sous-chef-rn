@@ -11,14 +11,6 @@ import {
 import { navigationRef } from '#services/NavigationService';
 import { Navigation } from '../RootNavigator';
 
-// The app's own container and linking; its navigators read a real safe-area
-// context.
-jest.unmock('@react-navigation/native');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
 let mockBuildAction: ((href: string) => object) | undefined;
 
 /** Stands in for the tabs, and resolves a link as the running app does. */
@@ -40,6 +32,7 @@ const openFrom = async (url?: string) => {
   renderOnDevice(<Navigation />, {
     seed: [anAccount({ id: 'user-1' }), aHome({ id: 'home-1' })],
     link: new EdgeServer().link,
+    ownNavigation: true,
   });
   await act(() => handedOver);
 };

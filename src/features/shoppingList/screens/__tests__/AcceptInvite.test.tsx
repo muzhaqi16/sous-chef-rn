@@ -1,8 +1,8 @@
-import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
@@ -32,17 +32,17 @@ import {
 } from '../AcceptInvite.generated';
 import { AcceptInvite } from '../AcceptInvite';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-// The deep link's route is the boundary: the screen reads its token there.
-const mockRoute: { params: { token?: string } } = { params: {} };
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useRoute: () => mockRoute,
-}));
+/** The app's tabs on Today, which the link opens the invite over. */
+const OVER = { name: 'Home', params: { screen: 'Today' } } as const;
+const HOME = standInText(OVER.name, OVER.params);
 
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The invite screen at the deep link's route, which carries `token`. */
+const renderInvite = (server: EdgeServer, token: string | undefined) =>
+  renderScreenOnDevice(
+    AcceptInvite,
+    { name: 'AcceptInvitation', params: { token } },
+    { from: OVER, link: server.link },
+  );
 
 const TOKEN = 'invite-token';
 
@@ -104,7 +104,6 @@ async function openLink(
   answer: Answer = server => server,
   token: string | undefined = TOKEN,
 ) {
-  mockRoute.params = { token };
   const server = answer(
     new EdgeServer()
       .answers(GetShoppingListInviteByTokenDocument, {
@@ -115,7 +114,7 @@ async function openLink(
         homeInviteByToken: linked && 'home' in linked ? linked.home : null,
       }),
   );
-  renderOnDevice(<AcceptInvite />, { link: server.link });
+  renderInvite(server, token);
   if (token) {
     await server.answered(GetShoppingListInviteByTokenDocument);
     await server.answered(GetHomeInviteByTokenDocument);
@@ -125,9 +124,8 @@ async function openLink(
 
 /** The screen over a token whose reads `answer` states. */
 function openReading(answer: Answer) {
-  mockRoute.params = { token: TOKEN };
   const server = answer(new EdgeServer());
-  renderOnDevice(<AcceptInvite />, { link: server.link });
+  renderInvite(server, TOKEN);
   return server;
 }
 
@@ -138,15 +136,14 @@ const declinesList: Answer = server =>
     },
   });
 
-/** Resolves once the screen leaves. */
-const leaves = () =>
-  withDeadline(
-    done => {
-      mockNav.goBack.mockImplementation(done);
-      return () => undefined;
-    },
-    () => 'the screen never left',
-  );
+/** Once `server` has answered the write `document`, the screen has left. */
+const leftOnceAnswered = async (
+  server: EdgeServer,
+  document: Parameters<EdgeServer['answered']>[0],
+) => {
+  await server.answered(document);
+  expect(screen.getByText(HOME)).toBeVisible();
+};
 
 /** Resolves once an alert is raised. */
 const alerted = () =>
@@ -235,10 +232,9 @@ describe('an invite to a list', () => {
         },
       }),
     );
-    const left = leaves();
 
     await press(t('labels.accept'));
-    await left;
+    await leftOnceAnswered(server, AcceptShoppingListInviteDocument);
 
     expect(server.requestsFor(AcceptShoppingListInviteDocument)).toEqual([
       { input: { token: TOKEN } },
@@ -264,10 +260,9 @@ describe('an invite to a list', () => {
 
   it('is declined once confirmed, and left', async () => {
     const server = await openLink({ list: listInvite() }, declinesList);
-    const left = leaves();
 
     await declineConfirmed();
-    await left;
+    await leftOnceAnswered(server, DeclineShoppingListInviteDocument);
 
     expect(alertService.alert).toHaveBeenCalledWith(
       t('confirmations.declineInvitationTitle'),
@@ -304,7 +299,7 @@ describe('an invite to a list', () => {
       const shown = jest.mocked(alertService.alert).mock.calls.flat();
       if (said) expect(shown).toContain(said);
       expect(toastService.success).not.toHaveBeenCalled();
-      expect(mockNav.goBack).not.toHaveBeenCalled();
+      expect(screen.queryByText(HOME)).toBeNull();
     },
   );
 
@@ -355,7 +350,7 @@ describe('an invite to a list', () => {
       t('labels.error'),
       said,
     );
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(screen.queryByText(HOME)).toBeNull();
   });
 });
 
@@ -416,10 +411,9 @@ describe('an invite to a home', () => {
         acceptHomeInvite: { __typename: 'AcceptHomeInvitePayload' },
       }),
     );
-    const left = leaves();
 
     await press(t('labels.accept'));
-    await left;
+    await leftOnceAnswered(server, AcceptHomeInviteDocument);
 
     expect(server.requestsFor(AcceptHomeInviteDocument)).toEqual([
       { input: { token: TOKEN } },
@@ -435,10 +429,9 @@ describe('an invite to a home', () => {
         declineHomeInvite: { __typename: 'DeclineHomeInvitePayload' },
       }),
     );
-    const left = leaves();
 
     await declineConfirmed();
-    await left;
+    await leftOnceAnswered(server, DeclineHomeInviteDocument);
 
     expect(server.requestsFor(DeclineHomeInviteDocument)).toEqual([
       { input: { token: TOKEN } },
@@ -479,18 +472,17 @@ describe('for an account that has not verified its email', () => {
         ]),
       );
       expect(server.requestsFor(accept)).toHaveLength(0);
-      expect(mockNav.goBack).not.toHaveBeenCalled();
+      expect(screen.queryByText(HOME)).toBeNull();
     },
   );
 
   // Declining shares nothing, and the API takes it from an unverified account.
   it('still declines', async () => {
-    await openLink({ list: listInvite() }, declinesList);
-    const left = leaves();
+    const server = await openLink({ list: listInvite() }, declinesList);
 
     await declineConfirmed();
 
-    await expect(left).resolves.toBeUndefined();
+    await leftOnceAnswered(server, DeclineShoppingListInviteDocument);
   });
 });
 
@@ -528,7 +520,7 @@ describe('a link that resolves to no invite', () => {
       expect(screen.getByText(t('invitationAcceptance.notFound'))).toBeTruthy();
       await press(t('labels.goBack'));
 
-      expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(HOME)).toBeVisible();
     },
   );
 
@@ -572,5 +564,5 @@ it('closes from its header', async () => {
     .setup()
     .press(screen.getByTestId(kitTestIDs.headerCloseButton));
 
-  expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(HOME)).toBeVisible();
 });

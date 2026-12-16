@@ -2,20 +2,19 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import {
+  barTitle,
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { AccountDeletionEligibilityDocument } from '#operations/auth/user.generated';
 import type { DeletionBlocker } from '#features/profile/domain/accountDeletion';
+import { kitTestIDs } from '#components/testIDs';
 import { DeleteAccountScreen } from '../DeleteAccountScreen';
 import type { BaseInputProps } from '#components/molecules/BaseInput/BaseInput';
 import type { LoadingProps } from '#components/molecules/Loading';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 jest.mock('#services/errorService');
 const { errorCopy } = jest.requireMock('#services/errorService');
@@ -23,22 +22,6 @@ const { errorCopy } = jest.requireMock('#services/errorService');
 jest.mock('#components/atoms/Icon', () => ({
   Icon: 'Icon',
 }));
-
-jest.mock('#components/organisms/Header', () => {
-  const { View, Text, Pressable } = require('react-native');
-  return {
-    Header: ({ title, onBack }: { title?: string; onBack?: () => void }) => (
-      <View testID="header">
-        <Text>{title}</Text>
-        {onBack ? (
-          <Pressable testID="header-back" onPress={onBack}>
-            <Text>Back</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    ),
-  };
-});
 
 jest.mock('#components/molecules/BaseInput/BaseInput', () => ({
   BaseInput: ({ label, ...props }: BaseInputProps) => {
@@ -70,8 +53,15 @@ const deciding = (blockers: DeletionBlocker[]) =>
     },
   });
 
-const openOn = (server: EdgeServer) =>
-  renderOnDevice(<DeleteAccountScreen />, { link: server.link });
+/**
+ * The screen as Profile opens it, Profile beneath it; or `alone`, as its link
+ * opens it, with only the screen the app starts on registered.
+ */
+const openOn = (server: EdgeServer, { alone = false } = {}) =>
+  renderOnDevice(<DeleteAccountScreen />, {
+    link: server.link,
+    ...(alone ? { screens: { Home: standIn } } : { from: { name: 'Profile' } }),
+  });
 
 // What the server's English says. The counts below are the same numbers, now
 // delivered as fields — so the copy can state them in the reader's language.
@@ -110,8 +100,8 @@ describe('DeleteAccountScreen - delete form', () => {
     jest.clearAllMocks();
   });
 
-  async function renderForm() {
-    const utils = openOn(deciding([]));
+  async function renderForm(placed?: { alone: boolean }) {
+    const utils = openOn(deciding([]), placed);
     await drainTimers();
     expect(screen.getByText('Warning: This is permanent!')).toBeTruthy();
     return utils;
@@ -119,7 +109,7 @@ describe('DeleteAccountScreen - delete form', () => {
 
   it('says what goes and asks for the word before deleting', async () => {
     await renderForm();
-    expect(screen.getByText('Delete Account')).toBeTruthy();
+    expect(barTitle()).toBe('Delete Account');
     expect(screen.getByText('What will be deleted:')).toBeTruthy();
     expect(
       screen.getByText('Your profile and account information'),
@@ -133,18 +123,20 @@ describe('DeleteAccountScreen - delete form', () => {
     expect(screen.getByText('Cancel')).toBeTruthy();
   });
 
-  it('calls goBack when header back is pressed', async () => {
+  // Over Profile the platform draws the back; opened alone by its link, the
+  // screen draws its own, which leaves for the screen the app starts on.
+  it('goes back from the header when its link opened it alone', async () => {
     const user = userEvent.setup();
-    await renderForm();
-    await user.press(screen.getByTestId('header-back'));
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    await renderForm({ alone: true });
+    await user.press(screen.getByTestId(kitTestIDs.headerBackButton));
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 
-  it('calls goBack when Cancel button is pressed', async () => {
+  it('goes back when Cancel button is pressed', async () => {
     const user = userEvent.setup();
     await renderForm();
     await user.press(screen.getByText('Cancel'));
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('Profile'))).toBeVisible();
   });
 });
 

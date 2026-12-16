@@ -14,8 +14,6 @@ import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { AddToShoppingListSheet } from '../AddToShoppingListSheet';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 const SUGGESTED = ['apples', 'bread', 'cheese'];
 
 /** A server suggesting `popular` for list-1, by item and name alike. */

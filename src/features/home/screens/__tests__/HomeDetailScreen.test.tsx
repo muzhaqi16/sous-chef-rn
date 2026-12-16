@@ -1,4 +1,3 @@
-import React from 'react';
 import { Share } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { act, screen, userEvent } from '@testing-library/react-native';
@@ -23,20 +22,16 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { EditableField } from '#features/home/components/EditableField';
 import { HomeMembersSection } from '#features/home/components/HomeMembersSection';
 import { DetailTemplate } from '#components/templates/DetailTemplate';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { homeTestIDs } from '#features/home/testIDs';
-import { HomeDetailScreen } from '../HomeDetailScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+import { homeManagementScreens } from '../registration';
 
 const HOME_ID = 'home-1';
 const LINK = 'https://souschef.example/join/ABC123';
@@ -98,11 +93,21 @@ async function openHome({
       },
     });
   }
-  renderOnDevice(<HomeDetailScreen route={{ params: { homeId: HOME_ID } }} />, {
-    seed: [anAccount({ id: 'user-1', isEmailVerified }), heldHome(home)],
-    link: server.link,
-    realLinks,
-  });
+  renderScreenOnDevice(
+    homeManagementScreens.HomeDetail,
+    { name: 'HomeDetail', params: { homeId: HOME_ID } },
+    {
+      from: { name: 'HomeManagement' },
+      screens: {
+        StorageLocations: standIn,
+        UsualStores: standIn,
+        HomeDietaryNeeds: standIn,
+      },
+      seed: [anAccount({ id: 'user-1', isEmailVerified }), heldHome(home)],
+      link: server.link,
+      realLinks,
+    },
+  );
   await server.answered(HomeInviteSurfaceDocument);
 }
 
@@ -180,17 +185,23 @@ describe('a home', () => {
     expect(screen.getByText(t('homeDetail.youLabel'))).toBeOnTheScreen();
   });
 
-  it('opens its storage and its usual stores', async () => {
+  it.each([
+    [
+      'StorageLocations' as const,
+      () => screen.getByText(t('labels.storageLocations')),
+    ],
+    [
+      'UsualStores' as const,
+      () => screen.getByTestId(homeTestIDs.usualStoresRow),
+    ],
+  ])('opens its %s', async (route, row) => {
     await openHome();
-    const user = userEvent.setup();
 
-    await user.press(screen.getByText(t('labels.storageLocations')));
-    await user.press(screen.getByTestId(homeTestIDs.usualStoresRow));
+    await userEvent.setup().press(row());
 
-    expect(mockNav.toStorageLocations).toHaveBeenCalledWith({
-      homeId: HOME_ID,
-    });
-    expect(mockNav.toUsualStores).toHaveBeenCalledWith({ homeId: HOME_ID });
+    expect(
+      screen.getByText(standInText(route, { homeId: HOME_ID })),
+    ).toBeVisible();
   });
 
   it('offers its dietary needs once someone else lives there', async () => {
@@ -200,9 +211,9 @@ describe('a home', () => {
       .setup()
       .press(screen.getByTestId(homeTestIDs.dietaryNeedsRow));
 
-    expect(mockNav.toHomeDietaryNeeds).toHaveBeenCalledWith({
-      homeId: HOME_ID,
-    });
+    expect(
+      screen.getByText(standInText('HomeDietaryNeeds', { homeId: HOME_ID })),
+    ).toBeVisible();
   });
 
   it('offers no dietary needs to a home of one', async () => {
@@ -422,7 +433,7 @@ describe('leaving', () => {
     await server.answered(LeaveHomeDocument);
     await act(async () => undefined);
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
   });
 
   it('says it needs a connection offline, sends nothing, and stays', async () => {
@@ -445,8 +456,7 @@ describe('leaving', () => {
       expect.any(String),
       t('errors.codes.needsConnection'),
     );
-    expect(mockNav.goBack).not.toHaveBeenCalled();
-    expect(screen.getByText(t('labels.leaveHome'))).toBeOnTheScreen();
+    expect(screen.getByText(t('labels.leaveHome'))).toBeVisible();
   });
 
   it('stays when it is refused', async () => {
@@ -465,7 +475,7 @@ describe('leaving', () => {
     await server.answered(LeaveHomeDocument);
     await act(async () => undefined);
 
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(screen.getByText(t('labels.leaveHome'))).toBeVisible();
   });
 });
 
@@ -495,7 +505,7 @@ describe('deleting', () => {
     expect(server.requestsFor(DeleteHomeDocument)).toEqual([
       { input: { id: HOME_ID } },
     ]);
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
   });
 
   it('stays when it is refused, saying so once', async () => {
@@ -514,7 +524,7 @@ describe('deleting', () => {
     await server.answered(DeleteHomeDocument);
     await act(async () => undefined);
 
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(screen.getByText(deleteHomeTitle())).toBeVisible();
     // The confirmation, then exactly one refusal.
     expect(alertService.alert).toHaveBeenCalledTimes(2);
   });
@@ -532,6 +542,6 @@ describe('deleting', () => {
     await act(async () => undefined);
 
     expect(useStore.getState().selectedHomeId).toBeNull();
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
   });
 });

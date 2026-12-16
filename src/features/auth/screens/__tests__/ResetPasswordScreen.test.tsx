@@ -1,12 +1,12 @@
 import React from 'react';
-import { useRoute } from '@react-navigation/native';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { kitTestIDs } from '#components/testIDs';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { t } from '#i18n';
 import {
   ResetPasswordDocument,
@@ -17,8 +17,6 @@ import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { authTestIDs } from '#features/auth/testIDs';
 import { ResetPasswordScreen } from '../ResetPasswordScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
 
 const TOKEN = 'valid-token-0123456789';
 
@@ -42,16 +40,36 @@ const resetAnswers = (status: Status) =>
     resetPassword: { __typename: 'ResetPasswordPayload', status },
   });
 
-const linkTo = (token: string | undefined) =>
-  jest.mocked(useRoute).mockReturnValue({
-    params: token === undefined ? {} : { token },
-    key: 'test-key',
-    name: 'ResetPassword',
+/** The token the link carries; none with `undefined`. */
+let linked: string | undefined;
+const linkTo = (token: string | undefined) => {
+  linked = token;
+};
+
+/** The link's screen, opened over the app's start screen; sign-in a stand-in. */
+const showLink = (
+  options: NonNullable<Parameters<typeof renderOnDevice>[1]> = {},
+) =>
+  renderOnDevice(<ResetPasswordScreen />, {
+    route: {
+      name: 'ResetPassword',
+      params: linked === undefined ? {} : { token: linked },
+    },
+    from: { name: 'Home' },
+    screens: { Auth: standIn },
+    ...options,
   });
+
+/** Sign-in, once the screen has left for it. */
+const signIn = () =>
+  screen.queryByText(standInText('Auth', { screen: 'Login' }));
+
+/** The screen the link was opened over, once the screen has gone back to it. */
+const opener = () => screen.queryByText(standInText('Home'));
 
 /** The screen over `server`, once it has ruled on the token. */
 async function open(server = ruling()) {
-  renderOnDevice(<ResetPasswordScreen />, { link: server.link });
+  showLink({ link: server.link });
   await server.answered(ValidatePasswordResetTokenDocument);
   await act(async () => undefined);
   return server;
@@ -99,7 +117,7 @@ describe('ResetPasswordScreen', () => {
   // one, genuine or not, leaves the session alone. Only a completed reset ends it.
   it('keeps the session while the token is checked, and once it is accepted', async () => {
     const server = ruling().holds(ValidatePasswordResetTokenDocument);
-    renderOnDevice(<ResetPasswordScreen />, { link: server.link });
+    showLink({ link: server.link });
     await server.receives(ValidatePasswordResetTokenDocument);
 
     expect(
@@ -152,7 +170,7 @@ describe('ResetPasswordScreen', () => {
   it('keeps the session and asks nothing of the server when the link carries no token', () => {
     linkTo(undefined);
     const server = ruling();
-    renderOnDevice(<ResetPasswordScreen />, { link: server.link });
+    showLink({ link: server.link });
 
     expect(screen.getByText('Invalid Reset Link')).toBeTruthy();
     expect(server.received).toEqual([]);
@@ -165,7 +183,7 @@ describe('ResetPasswordScreen', () => {
 
     await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
 
-    expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
+    expect(opener()).toBeVisible();
   });
 
   describe('the form', () => {
@@ -257,7 +275,7 @@ describe('ResetPasswordScreen', () => {
       await user.press(
         screen.getByTestId(authTestIDs.resetPasswordSignInButton),
       );
-      expect(useAppNavigation().replaceWithLogin).toHaveBeenCalledTimes(1);
+      expect(signIn()).toBeVisible();
     });
 
     it('signs nobody out after a reset when no session is held', async () => {
@@ -311,22 +329,22 @@ describe('ResetPasswordScreen - a token too short to be one', () => {
   it('takes a signed-out reader to sign-in', async () => {
     signedIn(false);
     const user = userEvent.setup();
-    renderOnDevice(<ResetPasswordScreen />);
+    showLink();
 
     expect(screen.getByText('Invalid Reset Link')).toBeTruthy();
     await user.press(screen.getByText('Back to sign in'));
 
-    expect(useAppNavigation().replaceWithLogin).toHaveBeenCalledTimes(1);
+    expect(signIn()).toBeVisible();
   });
 
   // Signed in, there is no sign-in screen to return to.
   it('takes a signed-in reader back to where the link was opened', async () => {
     const user = userEvent.setup();
-    renderOnDevice(<ResetPasswordScreen />);
+    showLink();
 
     await user.press(screen.getByText('Go Back'));
 
-    expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
-    expect(useAppNavigation().replaceWithLogin).not.toHaveBeenCalled();
+    expect(opener()).toBeVisible();
+    expect(signIn()).toBeNull();
   });
 });

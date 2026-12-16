@@ -7,8 +7,10 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
+  barTitle,
   EdgeServer,
   renderOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { isRecord } from '#utils/isRecord';
@@ -25,15 +27,13 @@ import { alertService } from '#services/alertService';
 import { Text as AppText } from '#components/atoms/Text';
 import { PantrySettings } from '../PantrySettings';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#services/errorService');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const editing = { params: { pantryId: 'p1' } };
 const creating = { params: undefined };
+
+/** The settings open over the tabs, which back returns to. */
+const overTheTabs = { name: 'Home' };
 
 /** The home's pantries by name, as the rest of the app reads them. */
 function HomePantries() {
@@ -65,6 +65,8 @@ function openSettings({
       <HomePantries />
     </>,
     {
+      route: { name: 'PantrySettings', ...editing },
+      from: overTheTabs,
       seed: [
         anAccount({ id: 'user-1' }),
         aHome({ id: 'h1', role }),
@@ -92,6 +94,8 @@ function openNewPantry({ server = new EdgeServer(), homeless = false } = {}) {
       <HomePantries />
     </>,
     {
+      route: { name: 'PantrySettings' },
+      from: overTheTabs,
       seed: [
         anAccount({ id: 'user-1' }),
         ...(homeless ? [] : [aHome({ id: 'h1' })]),
@@ -133,7 +137,7 @@ describe('editing a pantry', () => {
   it('shows its settings, item count and danger zone', () => {
     openSettings();
 
-    expect(screen.getByText('Pantry Settings')).toBeTruthy();
+    expect(barTitle()).toBe('Pantry Settings');
     expect(screen.getByDisplayValue('Kitchen Pantry')).toBeTruthy();
     expect(screen.getByDisplayValue('Main pantry')).toBeTruthy();
     expect(screen.getByText('Items in pantry:')).toBeTruthy();
@@ -274,7 +278,7 @@ describe('editing a pantry', () => {
       await server.answered(DeletePantryDocument);
 
       expect(useStore.getState().selectedPantryId).toBeNull();
-      expect(mockNav.goBack).toHaveBeenCalled();
+      expect(screen.getByText(standInText('Home'))).toBeVisible();
     });
   });
 });
@@ -283,7 +287,7 @@ describe('creating a pantry', () => {
   it('shows a create form without information or danger zone', () => {
     openNewPantry();
 
-    expect(screen.getByText('Create New Pantry')).toBeTruthy();
+    expect(barTitle()).toBe('Create New Pantry');
     expect(screen.getByText('Create')).toBeTruthy();
     expect(screen.queryByText('Information')).toBeNull();
     expect(screen.queryByText('Danger Zone')).toBeNull();
@@ -334,7 +338,7 @@ describe('creating a pantry', () => {
     });
 
     expect(created).toEqual([await selected]);
-    expect(mockNav.goBack).toHaveBeenCalled();
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 
   it('refuses with no home selected', async () => {

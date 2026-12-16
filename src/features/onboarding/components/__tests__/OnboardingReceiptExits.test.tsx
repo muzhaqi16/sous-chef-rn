@@ -1,19 +1,15 @@
-'use no memo';
 import React from 'react';
-import { CommonActions } from '@react-navigation/native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
-import { render, screen, userEvent } from '@testing-library/react-native';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { screen, userEvent } from '@testing-library/react-native';
 import { useStore } from '#store';
+import { renderOnDevice, standIn } from '#/test-utils/builders/renderOnDevice';
 import { useReceiptFlowExits } from '#features/receipts/screens/receiptFlowExits';
 import {
   initialOnboardingProgress,
   useOnboardingProgressStore,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { OnboardingReceiptExits } from '../OnboardingReceiptExits';
-
-jest.mock('#hooks/navigation/useAppNavigation');
 
 /** Stands in for the scan and review screens, which call these exits. */
 function Scanner() {
@@ -36,11 +32,20 @@ function Scanner() {
   );
 }
 
+/** The scan, opened from the receipt step, as onboarding's stack holds it. */
 const renderExits = () =>
-  render(
+  renderOnDevice(
     <OnboardingReceiptExits>
       <Scanner />
     </OnboardingReceiptExits>,
+    {
+      route: { name: 'OnboardingReceiptScan' },
+      from: { name: 'Receipt' },
+      screens: {
+        OnboardingReceiptReview: standIn,
+        OnboardingComplete: standIn,
+      },
+    },
   );
 
 beforeEach(() => {
@@ -59,10 +64,7 @@ describe('OnboardingReceiptExits', () => {
 
     await user.press(screen.getByText('review'));
 
-    expect(CommonActions.navigate).toHaveBeenCalledWith(
-      'OnboardingReceiptReview',
-      undefined,
-    );
+    expect(screen.getByText('OnboardingReceiptReview')).toBeVisible();
   });
 
   it('closes back to the receipt step', async () => {
@@ -71,7 +73,7 @@ describe('OnboardingReceiptExits', () => {
 
     await user.press(screen.getByText('close'));
 
-    expect(useAppNavigation().goBack).toHaveBeenCalled();
+    expect(screen.getByText('Receipt')).toBeVisible();
   });
 
   it('counts every round a review adds', async () => {
@@ -91,9 +93,12 @@ describe('OnboardingReceiptExits', () => {
     await user.press(screen.getByText('finish'));
 
     // The summary replaces the stack: there is no going back into the scan.
-    expect(CommonActions.reset).toHaveBeenCalledWith({
-      index: 0,
-      routes: [{ name: 'OnboardingComplete' }],
-    });
+    expect(screen.getByText('OnboardingComplete')).toBeVisible();
+    expect(
+      screen.queryByText('review', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(
+      screen.queryByText('Receipt', { includeHiddenElements: true }),
+    ).toBeNull();
   });
 });

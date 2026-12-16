@@ -16,6 +16,9 @@ import {
   withSpring,
   withDelay,
   cancelAnimation,
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
 } from 'react-native-reanimated';
 import {
   usePanGesture,
@@ -102,6 +105,12 @@ const holeAround = (rect: TargetRect, cornerRadius: number) => {
     radius: cornerRadius,
   };
 };
+
+/** A step's card comes in once the hole has reached its target. */
+const STEP_ENTERING = FadeIn.delay(HOLE_TIMING_CONFIG.duration).duration(
+  motion.timing.FAST,
+);
+const STEP_EXITING = FadeOut.duration(motion.timing.INSTANT);
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), Math.max(min, max));
@@ -222,8 +231,8 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   const animHoleHeight = useSharedValue(hole.height);
   const animHoleRadius = useSharedValue(hole.radius);
 
-  // A new step animates the hole and cross-fades the tooltip; a target that
-  // moved without one (a layout shift) snaps. Before paint, never in render.
+  // A new step animates the hole; a target that moved without one (a layout
+  // shift) snaps. Before paint, never in render.
   const shownStep = useRef(stepIndex);
   useLayoutEffect(() => {
     const stepChanged = shownStep.current !== stepIndex;
@@ -241,16 +250,6 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
     animHoleWidth.set(withTiming(hole.width, HOLE_TIMING_CONFIG));
     animHoleHeight.set(withTiming(hole.height, HOLE_TIMING_CONFIG));
     animHoleRadius.set(withTiming(hole.radius, HOLE_TIMING_CONFIG));
-    // Fade out, wait for the hole to settle, fade in.
-    tooltipOpacity.set(
-      withSequence(
-        withTiming(0, { duration: motion.timing.INSTANT }),
-        withDelay(
-          motion.timing.STANDARD,
-          withTiming(1, { duration: motion.timing.FAST }),
-        ),
-      ),
-    );
   }, [
     stepIndex,
     hole.top,
@@ -263,7 +262,6 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
     animHoleWidth,
     animHoleHeight,
     animHoleRadius,
-    tooltipOpacity,
   ]);
 
   useLayoutEffect(() => {
@@ -429,33 +427,42 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
           <GestureDemo key={stepIndex} kind={demo} rect={adjustedRect} />
         ) : null}
 
-        <SpotlightTooltip
-          containerStyle={[
-            { left: cardLeft, top: cardTop, width: cardWidth },
-            cardHeight === null && styles.unmeasured,
-          ]}
-          arrowStyle={
-            beside
-              ? {
-                  left: arrowLeft,
-                  ...(below
-                    ? { top: -ARROW_SIZE / 2 }
-                    : { bottom: -ARROW_SIZE / 2 }),
-                }
-              : null
-          }
-          animatedStyle={tooltipAnimatedStyle}
-          onLayout={handleCardLayout}
-          title={title}
-          subtitle={subtitle}
-          stepIndex={stepIndex}
-          totalSteps={totalSteps}
-          waitsForAction={waitsForAction}
-          announce={allowGesturePassthrough}
-          onDismiss={onDismiss}
-          onClose={onClose}
-          onNext={onNext}
-        />
+        {/* Each step gets its own card, so the leaving card keeps its text
+            and the next mounts hidden: a swapped text would paint before an
+            opacity set from JS reaches the UI thread. The first card enters
+            through `tooltipOpacity`. */}
+        <LayoutAnimationConfig skipEntering>
+          <SpotlightTooltip
+            key={stepIndex}
+            entering={STEP_ENTERING}
+            exiting={STEP_EXITING}
+            containerStyle={[
+              { left: cardLeft, top: cardTop, width: cardWidth },
+              cardHeight === null && styles.unmeasured,
+            ]}
+            arrowStyle={
+              beside
+                ? {
+                    left: arrowLeft,
+                    ...(below
+                      ? { top: -ARROW_SIZE / 2 }
+                      : { bottom: -ARROW_SIZE / 2 }),
+                  }
+                : null
+            }
+            animatedStyle={tooltipAnimatedStyle}
+            onLayout={handleCardLayout}
+            title={title}
+            subtitle={subtitle}
+            stepIndex={stepIndex}
+            totalSteps={totalSteps}
+            waitsForAction={waitsForAction}
+            announce={allowGesturePassthrough}
+            onDismiss={onDismiss}
+            onClose={onClose}
+            onNext={onNext}
+          />
+        </LayoutAnimationConfig>
       </View>
     </GestureDetector>
   );

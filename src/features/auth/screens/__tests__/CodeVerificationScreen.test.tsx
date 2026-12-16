@@ -1,4 +1,3 @@
-jest.mock('#hooks/navigation/useAppNavigation');
 // Whether a mail app opens is the device's to say.
 let mockMailAppOpens = false;
 const mockOpenMailApp = jest.fn(() => Promise.resolve(true));
@@ -16,7 +15,6 @@ import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { toastService } from '#services/toastService';
 import { kitTestIDs } from '#components/testIDs';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import {
   ResendVerificationEmailDocument,
   VerifyEmailDocument,
@@ -25,6 +23,8 @@ import { AccountRowDocument } from '#entities/account/account.generated';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { authTestIDs } from '#features/auth/testIDs';
 import {
@@ -77,6 +77,11 @@ interface Visit {
   email?: string;
   /** Who is signed in; sign-up has no one. */
   user?: typeof COOK | null;
+  /**
+   * Opened from inside the app with nothing beneath it, so the screen draws
+   * its own back; over Profile, the platform draws it.
+   */
+  alone?: boolean;
 }
 
 async function openCodeEntry(
@@ -85,12 +90,18 @@ async function openCodeEntry(
     server = answering(),
     email,
     user = context === 'signup' ? null : COOK,
+    alone = false,
   }: Visit = {},
 ) {
   useStore.setState({ user, accessToken: user ? 'at' : null });
   const view = renderOnDevice(
     <CodeVerificationScreen context={context} email={email} />,
-    { link: server.link },
+    {
+      // In the app, an in-app visit is pushed over Profile.
+      ...(context === 'inApp' && !alone && { from: { name: 'Profile' } }),
+      screens: { Home: standIn, Auth: standIn },
+      link: server.link,
+    },
   );
   // The question whether a mail app opens is answered.
   await act(async () => undefined);
@@ -122,7 +133,13 @@ const answerAlert = async (label: string) => {
   });
 };
 
-const navigation = jest.mocked(useAppNavigation)();
+/** The code entry, while it shows. */
+const codeEntry = () =>
+  screen.queryByTestId(authTestIDs.codeVerificationScreen);
+
+/** The auth screen it has left for, once it shows. */
+const authScreen = (opened: 'Login' | 'ForgotPassword') =>
+  screen.queryByText(standInText('Auth', { screen: opened }));
 
 /** The text of the next error toast, once it shows. */
 const nextErrorToast = () =>
@@ -170,7 +187,7 @@ describe('the sign-in gate', () => {
   });
 
   it('verifies the code once all six digits are in, and lets the user through', async () => {
-    const { view, server } = await openCodeEntry('gate');
+    const { server } = await openCodeEntry('gate');
 
     typeCode();
     await answered(server, VerifyEmailDocument);
@@ -180,7 +197,7 @@ describe('the sign-in gate', () => {
     ]);
     expect(useStore.getState().user?.isEmailVerified).toBe(true);
     // The root navigator swaps the gate away; it draws nothing meanwhile.
-    expect(view.toJSON()).toBeNull();
+    expect(codeEntry()).toBeNull();
   });
 
   it('says a refused code under the field, and clears it for the next', async () => {
@@ -296,18 +313,18 @@ describe('the sign-in gate', () => {
     const verified = await openCodeEntry('gate', {
       user: { ...COOK, isEmailVerified: true },
     });
-    expect(verified.view.toJSON()).toBeNull();
+    expect(codeEntry()).toBeNull();
     verified.view.unmount();
 
-    const signedOut = await openCodeEntry('gate', { user: null });
-    expect(signedOut.view.toJSON()).toBeNull();
+    await openCodeEntry('gate', { user: null });
+    expect(codeEntry()).toBeNull();
   });
 });
 
 describe('opened from inside the app', () => {
   it('goes back instead of signing out, with no skip: backing out is the skip', async () => {
     const logout = jest.spyOn(authService, 'logout').mockResolvedValue();
-    await openCodeEntry('inApp');
+    await openCodeEntry('inApp', { alone: true });
 
     expect(
       screen.queryByTestId(authTestIDs.codeVerificationSkipLink),
@@ -316,7 +333,8 @@ describe('opened from inside the app', () => {
 
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(logout).not.toHaveBeenCalled();
-    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    // Alone, back leaves for the screen the app starts on.
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 
   it('says the address is verified and returns where the user was', async () => {
@@ -329,7 +347,7 @@ describe('opened from inside the app', () => {
     expect(toastService.success).toHaveBeenCalledWith(
       t('auth.emailVerifiedToast'),
     );
-    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('Profile'))).toBeVisible();
   });
 
   it('resends to the signed-in address, never a stale one it was handed', async () => {
@@ -400,7 +418,7 @@ describe('rendered from sign-up, with no session', () => {
 
     fireEvent.press(screen.getByTestId(authTestIDs.codeVerificationSignInLink));
 
-    expect(navigation.toLogin).toHaveBeenCalledTimes(1);
+    expect(authScreen('Login')).toBeVisible();
   });
 
   // A deleted account comes back under its ORIGINAL password, so the one
@@ -414,12 +432,14 @@ describe('rendered from sign-up, with no session', () => {
     expect(server.requestsFor(VerifyEmailDocument)).toEqual([
       { input: { code: CODE, email: NEW_ADDRESS } },
     ]);
-    expect(navigation.toLogin).toHaveBeenCalledTimes(1);
+    expect(authScreen('Login')).toBeVisible();
     const [message, options] =
       jest.mocked(toastService.success).mock.lastCall ?? [];
     expect(message).toBe(t('auth.emailVerifiedToastSignIn'));
     expect(options?.action?.label).toBe(t('auth.forgotPassword'));
-    options?.action?.onPress();
-    expect(navigation.toForgotPassword).toHaveBeenCalledTimes(1);
+    act(() => {
+      options?.action?.onPress();
+    });
+    expect(authScreen('ForgotPassword')).toBeVisible();
   });
 });

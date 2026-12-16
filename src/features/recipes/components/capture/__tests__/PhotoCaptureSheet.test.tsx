@@ -16,7 +16,6 @@ import { useRecipeCapture } from '#features/recipes/hooks/useRecipeCapture';
 import { CreateRecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { PhotoCaptureSheet } from '../PhotoCaptureSheet';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#native/TextRecognition', () => ({
   TextRecognition: {
     preparePhotos: jest.fn(),

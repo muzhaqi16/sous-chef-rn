@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   fireEvent,
@@ -12,7 +11,7 @@ import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import {
   aStorageLocation,
@@ -29,9 +28,7 @@ import {
 import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
-import { StorageLocationsScreen } from '../StorageLocationsScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
+import { catalogScreens } from '../registration';
 
 const HOME_ID = 'h1';
 
@@ -72,8 +69,9 @@ function openLocations({
   /** Whether the person's change feed runs. */
   feed?: boolean;
 } = {}) {
-  renderOnDevice(
-    <StorageLocationsScreen route={{ params: { homeId: HOME_ID } }} />,
+  renderScreenOnDevice(
+    catalogScreens.StorageLocations,
+    { name: 'StorageLocations', params: { homeId: HOME_ID } },
     {
       seed: [
         anAccount(),

@@ -7,6 +7,8 @@ import { aMealTemplate } from '#/test-utils/builders/mealPlan';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
@@ -16,11 +18,6 @@ import {
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { alertService } from '#services/alertService';
 import { TemplateSheets } from '../TemplateSheets';
-
-const mockToBuilder = jest.fn();
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({ toMealTemplateBuilder: mockToBuilder }),
-}));
 
 /** A screen offering templates: its browser open until one is picked. */
 function Templates() {
@@ -51,6 +48,7 @@ const pick = async (
   renderOnDevice(<Templates />, {
     seed: [anAccount({ id: 'user-1' }), ...seed],
     link: server.link,
+    screens: { MealTemplateBuilder: standIn },
   });
   await user.press(screen.getByText('Weekly Healthy'));
   return user;
@@ -95,8 +93,17 @@ describe('TemplateSheets', () => {
       screen.getByTestId(mealPlanTestIDs.templatePreviewEditButton),
     );
 
-    expect(mockToBuilder).toHaveBeenCalledWith({ templateId: 'tmpl-1' });
-    expect(shown(mealPlanTestIDs.templatePreviewEditButton)).toBe(false);
+    expect(
+      screen.getByText(
+        standInText('MealTemplateBuilder', { templateId: 'tmpl-1' }),
+      ),
+    ).toBeVisible();
+    // Closed, not just hidden under the builder.
+    expect(
+      screen.queryByTestId(mealPlanTestIDs.templatePreviewEditButton, {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
   });
 
   it('deletes only once asked, closing the preview and sending the delete', async () => {

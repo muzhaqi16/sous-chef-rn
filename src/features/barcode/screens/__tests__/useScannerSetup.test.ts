@@ -1,4 +1,9 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
+import {
+  renderHookOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { alertService } from '#services/alertService';
 import { useScannerSetup, type ScannerContext } from '../useScannerSetup';
 
@@ -14,13 +19,28 @@ jest.mock('#context/TabBarActionsContext', () => ({
   useTabBarSetters: () => ({ setScannerProps: mockSetScannerProps }),
 }));
 
-const mockNav = {
-  toBarcode: jest.fn(),
-  toHomeManagement: jest.fn(),
+/** The scanner and the homes, as the hook's navigation reaches them. */
+const reached = { Barcode: standIn, HomeManagement: standIn };
+
+/** The hook on a screen that can open the scanner. */
+const renderScanner = (options: ScannerOptions) =>
+  renderHookOnDevice((props: ScannerOptions) => useScannerSetup(props), {
+    initialProps: options,
+    screens: reached,
+  });
+
+/** Scans, as the tab bar's scanner button does. */
+const scan = () => {
+  act(() => {
+    capturedHandler?.();
+  });
 };
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: jest.fn(() => mockNav),
-}));
+
+/** The scanner, opened for `context`. */
+const scannerFor = (context: ScannerContext) =>
+  screen.queryByText(
+    standInText('Barcode', { screen: 'BarcodeScanner', params: context }),
+  );
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -34,7 +54,7 @@ describe('useScannerSetup', () => {
   };
 
   it('calls setScannerProps with handler and true on mount', () => {
-    renderHook(() => useScannerSetup(defaultOptions));
+    renderScanner(defaultOptions);
 
     expect(mockSetScannerProps).toHaveBeenCalledWith(
       expect.any(Function),
@@ -43,7 +63,7 @@ describe('useScannerSetup', () => {
   });
 
   it('calls setScannerProps(undefined, false) on unmount', () => {
-    const { unmount } = renderHook(() => useScannerSetup(defaultOptions));
+    const { unmount } = renderScanner(defaultOptions);
 
     unmount();
 
@@ -51,94 +71,74 @@ describe('useScannerSetup', () => {
   });
 
   it('does not register scanner when enabled is false', () => {
-    renderHook(() => useScannerSetup({ ...defaultOptions, enabled: false }));
+    renderScanner({ ...defaultOptions, enabled: false });
 
     expect(mockSetScannerProps).not.toHaveBeenCalled();
   });
 
   it('navigates to barcode scanner with context when homeId is set', () => {
-    renderHook(() => useScannerSetup(defaultOptions));
+    renderScanner(defaultOptions);
 
-    capturedHandler?.();
+    scan();
 
-    expect(mockNav.toBarcode).toHaveBeenCalledWith(defaultOptions.context);
+    expect(scannerFor(defaultOptions.context)).toBeVisible();
   });
 
   it('shows alert when homeId is null and no onNoHome provided', () => {
-    renderHook(() =>
-      useScannerSetup({
-        ...defaultOptions,
-        homeId: null,
-      }),
-    );
+    renderScanner({ ...defaultOptions, homeId: null });
 
-    capturedHandler?.();
+    scan();
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'No Home Selected',
       expect.any(String),
       expect.any(Array),
     );
-    expect(mockNav.toBarcode).not.toHaveBeenCalled();
+    expect(scannerFor(defaultOptions.context)).toBeNull();
   });
 
   it('calls onNoHome callback when homeId is null', () => {
     const onNoHome = jest.fn();
 
-    renderHook(() =>
-      useScannerSetup({
-        ...defaultOptions,
-        homeId: null,
-        onNoHome,
-      }),
-    );
+    renderScanner({ ...defaultOptions, homeId: null, onNoHome });
 
-    capturedHandler?.();
+    scan();
 
     expect(onNoHome).toHaveBeenCalled();
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
   it('reads latest homeId from ref (not stale closure)', () => {
-    const { rerender } = renderHook(
-      (props: ScannerOptions) => useScannerSetup(props),
-      { initialProps: { ...defaultOptions, homeId: null as string | null } },
-    );
+    const { rerender } = renderScanner({ ...defaultOptions, homeId: null });
 
     // Initially homeId is null — scanner should show alert
-    capturedHandler?.();
+    scan();
     expect(alertService.alert).toHaveBeenCalled();
     jest.clearAllMocks();
 
     // Update homeId — effect should NOT re-run (ref pattern), but handler should read new value
     rerender({ ...defaultOptions, homeId: 'home-2' });
 
-    capturedHandler?.();
+    scan();
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(mockNav.toBarcode).toHaveBeenCalledWith(defaultOptions.context);
+    expect(scannerFor(defaultOptions.context)).toBeVisible();
   });
 
   it('reads latest context from ref on scan', () => {
     const context1: ScannerContext = { source: 'pantry', pantryId: 'p-1' };
     const context2: ScannerContext = { source: 'shoppingList', listId: 'l-1' };
 
-    const { rerender } = renderHook(
-      (props: ScannerOptions) => useScannerSetup(props),
-      { initialProps: { homeId: 'home-1', context: context1 } },
-    );
+    const { rerender } = renderScanner({ homeId: 'home-1', context: context1 });
 
     rerender({ homeId: 'home-1', context: context2 });
 
-    capturedHandler?.();
+    scan();
 
-    expect(mockNav.toBarcode).toHaveBeenCalledWith(context2);
+    expect(scannerFor(context2)).toBeVisible();
   });
 
   it('does not re-call setScannerProps when only homeId changes', () => {
-    const { rerender } = renderHook(
-      (props: ScannerOptions) => useScannerSetup(props),
-      { initialProps: defaultOptions },
-    );
+    const { rerender } = renderScanner(defaultOptions);
 
     mockSetScannerProps.mockClear();
 

@@ -1,15 +1,12 @@
-import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { formatCurrency } from '#utils/formatters/number';
 import { t } from '#i18n';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useStore } from '#store';
-import { ListBudget } from '../ListBudget';
-
-jest.mock('#hooks/navigation/useAppNavigation');
+import { shoppingListDetailScreens } from '../registration';
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
@@ -19,26 +16,30 @@ const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
  * Budget & prices on, so "Could you save?" shows.
  */
 const renderScreen = ({ signedIn = 'user-1', tracksPrices = true } = {}) =>
-  renderOnDevice(<ListBudget route={{ params: { listId: 'list-1' } }} />, {
-    seed: [
-      anAccount({ id: signedIn, pricesOn: true }),
-      aShoppingList({
-        id: 'list-1',
-        name: 'Groceries',
-        owner: { id: 'user-1', name: 'Owner' },
-        collaborators: signedIn === 'user-1' ? [] : [{ personId: signedIn }],
-        budget: usd(60),
-        totalCost: usd(18.4),
-        currency: 'USD',
-        tracksPrices,
-        store: { id: 'store-1', name: 'Giant Eagle' },
-        lines: [
-          aListLine({ id: 'priced', name: 'Milk', estimate: usd(4) }),
-          aListLine({ id: 'unpriced', name: 'Bread' }),
-        ],
-      }),
-    ],
-  });
+  renderScreenOnDevice(
+    shoppingListDetailScreens.ListBudget,
+    { name: 'ListBudget', params: { listId: 'list-1' } },
+    {
+      seed: [
+        anAccount({ id: signedIn, pricesOn: true }),
+        aShoppingList({
+          id: 'list-1',
+          name: 'Groceries',
+          owner: { id: 'user-1', name: 'Owner' },
+          collaborators: signedIn === 'user-1' ? [] : [{ personId: signedIn }],
+          budget: usd(60),
+          totalCost: usd(18.4),
+          currency: 'USD',
+          tracksPrices,
+          store: { id: 'store-1', name: 'Giant Eagle' },
+          lines: [
+            aListLine({ id: 'priced', name: 'Milk', estimate: usd(4) }),
+            aListLine({ id: 'unpriced', name: 'Bread' }),
+          ],
+        }),
+      ],
+    },
+  );
 
 describe('ListBudget', () => {
   beforeEach(() => {

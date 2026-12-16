@@ -22,11 +22,16 @@ jest.mock('#store/performanceStore', () => ({
   },
 }));
 
-import { renderHook } from '@testing-library/react-native';
+import { CommonActions } from '@react-navigation/native';
+import { act } from '@testing-library/react-native';
+import {
+  renderHookOnDevice,
+  standIn,
+} from '#/test-utils/builders/renderOnDevice';
+import { navigationRef } from '#services/NavigationService';
 import { useScreenTransition } from '../useScreenTransition';
 import performance from 'react-native-performance';
 import { Telemetry } from '#services/telemetry';
-import { useFocusEffect } from '@react-navigation/native';
 
 describe('useScreenTransition', () => {
   beforeEach(() => {
@@ -34,19 +39,21 @@ describe('useScreenTransition', () => {
   });
 
   it('creates a focus mark when enabled', () => {
-    renderHook(() => useScreenTransition('HomeScreen'));
+    renderHookOnDevice(() => useScreenTransition('HomeScreen'));
 
     expect(performance.mark).toHaveBeenCalledWith('screen:HomeScreen:focus');
   });
 
   it('does not create marks when enabled is false', () => {
-    renderHook(() => useScreenTransition('HomeScreen', { enabled: false }));
+    renderHookOnDevice(() =>
+      useScreenTransition('HomeScreen', { enabled: false }),
+    );
 
     expect(performance.mark).not.toHaveBeenCalled();
   });
 
   it('never marks a mount — the measure it fed was removed', () => {
-    renderHook(() => useScreenTransition('HomeScreen'));
+    renderHookOnDevice(() => useScreenTransition('HomeScreen'));
 
     // Focus mark is still created
     expect(performance.mark).toHaveBeenCalledWith('screen:HomeScreen:focus');
@@ -57,22 +64,15 @@ describe('useScreenTransition', () => {
     );
   });
 
-  it('cleans up marks on blur callback', () => {
-    // The useFocusEffect mock calls the callback and returns its cleanup
-    const mockUseFocusEffect = useFocusEffect as jest.Mock;
-
-    // Reset to capture the cleanup
-    let cleanupFn: (() => void) | undefined;
-    mockUseFocusEffect.mockImplementation((cb: () => (() => void) | void) => {
-      cleanupFn = cb() as (() => void) | undefined;
+  it('clears its marks when the screen loses focus', () => {
+    renderHookOnDevice(() => useScreenTransition('HomeScreen'), {
+      screens: { Profile: standIn },
     });
+    expect(performance.clearMarks).not.toHaveBeenCalled();
 
-    renderHook(() => useScreenTransition('HomeScreen'));
-
-    // Execute cleanup
-    if (cleanupFn) {
-      cleanupFn();
-    }
+    act(() => {
+      navigationRef.dispatch(CommonActions.navigate('Profile'));
+    });
 
     expect(performance.clearMarks).toHaveBeenCalledWith(
       'screen:HomeScreen:focus',
@@ -80,9 +80,6 @@ describe('useScreenTransition', () => {
     expect(performance.clearMarks).toHaveBeenCalledWith(
       'screen:HomeScreen:interactiveEnd',
     );
-
-    // Restore original mock
-    mockUseFocusEffect.mockImplementation((cb: Function) => cb());
   });
 
   it('reports a slow transition without putting duration in a label', () => {
@@ -91,7 +88,7 @@ describe('useScreenTransition', () => {
     (performance.measure as jest.Mock).mockReturnValue({ duration: 600 });
 
     try {
-      renderHook(() => useScreenTransition('SlowScreen'));
+      renderHookOnDevice(() => useScreenTransition('SlowScreen'));
       jest.runAllTimers();
 
       const call = (Telemetry.increment as jest.Mock).mock.calls.find(
@@ -110,7 +107,7 @@ describe('useScreenTransition', () => {
   });
 
   it('handles different screen names', () => {
-    renderHook(() => useScreenTransition('SettingsScreen'));
+    renderHookOnDevice(() => useScreenTransition('SettingsScreen'));
 
     expect(performance.mark).toHaveBeenCalledWith(
       'screen:SettingsScreen:focus',

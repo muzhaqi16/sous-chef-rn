@@ -7,6 +7,7 @@ import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
   renderOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
@@ -19,16 +20,15 @@ import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.gene
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { kitTestIDs } from '#components/testIDs';
 import { CreateMealPlanScreen } from '../CreateMealPlanScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The tabs the form was opened from, beneath it. */
+const tabs = () =>
+  screen.getByText(standInText('Home'), { includeHiddenElements: true });
 
 const ME = 'user-1';
-const HOME = aHome({ id: 'h1', name: 'Home' });
+const HOME = aHome({ id: 'h1', name: 'Our place' });
 
 /** The account's row, with the dietary profile the person cooks from. */
 const account = (cooksFor: number | null, profile: boolean): Seed =>
@@ -69,6 +69,7 @@ function openCreate({
   renderOnDevice(<CreateMealPlanScreen />, {
     seed: [...homes, ...(profileHeld ? [] : [held])],
     link: server.link,
+    from: { name: 'Home' },
   });
   return {
     server,
@@ -103,6 +104,10 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
 
 const save = (user: ReturnType<typeof userEvent.setup>) =>
   user.press(screen.getByLabelText(t('labels.save')));
+
+/** Each sheet renders inline in Jest, with its own close; the screen's comes first. */
+const close = (user: ReturnType<typeof userEvent.setup>) =>
+  user.press(screen.getAllByTestId(kitTestIDs.headerCloseButton)[0]!);
 
 /** The input of the plan the form sent. */
 const sentPlan = (server: EdgeServer): Record<string, unknown> => {
@@ -146,7 +151,23 @@ describe('a new meal plan', () => {
       homeId: 'h1',
     });
     expect(sent.description).toBeUndefined();
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(tabs()).toBeVisible();
+  });
+
+  it('asks before leaving what was typed', async () => {
+    openCreate();
+    const user = userEvent.setup();
+    await fill(user);
+
+    await close(user);
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('confirmations.discardChangesTitle'),
+      t('confirmations.discardChanges'),
+      expect.anything(),
+    );
+    expect(tabs()).not.toBeVisible();
   });
 
   it('runs a month to the day before the same day next month', async () => {
@@ -262,7 +283,7 @@ describe('a refused plan', () => {
         .accessibilityHint,
     ).toBe(t('a11y.fieldError', { error: t('mealPlan.failedToCreate') }));
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(tabs()).not.toBeVisible();
   });
 
   it('says why in an alert when it names no field', async () => {
@@ -284,7 +305,7 @@ describe('a refused plan', () => {
     await act(async () => undefined);
 
     expect(alertService.alert).toHaveBeenCalled();
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(tabs()).not.toBeVisible();
   });
 });
 

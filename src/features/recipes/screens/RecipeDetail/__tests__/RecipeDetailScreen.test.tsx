@@ -1,4 +1,3 @@
-import React from 'react';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { RefreshControl } from 'react-native';
 import {
@@ -18,7 +17,9 @@ import {
 } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
@@ -56,25 +57,7 @@ import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRec
 import { isRecord } from '#utils/isRecord';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { kitTestIDs } from '#components/testIDs';
-import { RecipeDetail } from '../index';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// The route is the boundary: the screen reads which recipe from it.
-const mockRoute: { params: Record<string, unknown> } = { params: {} };
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-    useIsFocused: () => true,
-    useRoute: () => mockRoute,
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+import { recipeDetailScreens } from '../../registration';
 
 const ME = 'user-1';
 
@@ -128,25 +111,32 @@ async function openRecipe(
   }: Visit = {},
   server = new EdgeServer(),
 ) {
-  mockRoute.params = params;
   if (readFails) {
     server.fails(GetRecipeDocument, new Error('Network request failed'));
   }
   server
     .answers(GetRecipeDocument, { recipe })
     .answers(MyFeatureFlagsDocument, { me: { id: ME, featureFlags: [] } });
-  renderOnDevice(<RecipeDetail route={{ params: mockRoute.params }} />, {
-    seed: [
-      aHome({ id: 'h1', pantries: ['p1'] }),
-      aShoppingList({ id: 'list-1', name: 'Groceries' }),
-      theSaves(
-        ...(saved ? [{ recipeId: 'recipe-1', folder: null, ...saved }] : []),
-      ),
-      ...seed,
-    ],
-    link: server.link,
-    realLinks,
-  });
+  renderScreenOnDevice(
+    recipeDetailScreens.RecipeDetail,
+    {
+      name: 'RecipeDetail',
+      params,
+    },
+    {
+      screens: { RecipeEdit: standIn },
+      seed: [
+        aHome({ id: 'h1', pantries: ['p1'] }),
+        aShoppingList({ id: 'list-1', name: 'Groceries' }),
+        theSaves(
+          ...(saved ? [{ recipeId: 'recipe-1', folder: null, ...saved }] : []),
+        ),
+        ...seed,
+      ],
+      link: server.link,
+      realLinks,
+    },
+  );
   if (awaitRead) await server.answered(GetRecipeDocument);
   return server;
 }
@@ -343,16 +333,18 @@ describe("one's own recipe", () => {
       ),
     });
 
-    await pressHeaderAction(recipesTestIDs.editButton);
-    expect(mockNav.toRecipeEdit).toHaveBeenCalledWith({ recipeId: 'recipe-1' });
     await pressHeaderAction(recipesTestIDs.publishButton);
     await server.requested(UpdateRecipeDocument);
-
     expect(server.requestsFor(UpdateRecipeDocument)[0]).toMatchObject({
       input: { status: 'PUBLISHED' },
     });
     expect(headerOffers(recipesTestIDs.forkButton)).toBe(false);
     expect(headerOffers(recipesTestIDs.reportButton)).toBe(false);
+
+    await pressHeaderAction(recipesTestIDs.editButton);
+    expect(
+      screen.getByText(standInText('RecipeEdit', { recipeId: 'recipe-1' })),
+    ).toBeVisible();
   });
 });
 
@@ -363,28 +355,30 @@ const inputOf = (variables: Record<string, unknown>) => {
 };
 
 describe("someone else's recipe", () => {
-  it('is forked into a recipe of ones own, which opens, and can be reported', async () => {
+  it('can be reported, and is forked into a recipe of ones own, which opens', async () => {
     const server = new EdgeServer().answersFrom(
       ForkRecipeDocument,
       variables => ({
         forkRecipe: {
           __typename: 'ForkRecipePayload',
-          recipe: { id: String(inputOf(variables).newRecipeId) },
+          recipe: {
+            id: String(inputOf(variables).newRecipeId),
+            createdBy: { id: ME, displayName: 'Sam', profile: null },
+          },
         },
       }),
     );
     await openRecipe({}, server);
+    expect(headerOffers(recipesTestIDs.editButton)).toBe(false);
+    expect(headerOffers(recipesTestIDs.reportButton)).toBe(true);
 
     await pressHeaderAction(recipesTestIDs.forkButton);
     await server.answered(ForkRecipeDocument);
 
     // The fork mints its id, so the copy opens before the server answers.
-    const [sent] = server.requestsFor(ForkRecipeDocument);
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
-      recipeId: sent && inputOf(sent).newRecipeId,
-    });
-    expect(headerOffers(recipesTestIDs.editButton)).toBe(false);
-    expect(headerOffers(recipesTestIDs.reportButton)).toBe(true);
+    expect(headerOffers(recipesTestIDs.editButton)).toBe(true);
+    expect(headerOffers(recipesTestIDs.forkButton)).toBe(false);
+    expect(headerOffers(recipesTestIDs.reportButton)).toBe(false);
   });
 });
 

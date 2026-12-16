@@ -1,4 +1,3 @@
-import React, { useEffect } from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
@@ -12,8 +11,10 @@ import {
 import { aRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
-  renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
 import type { Seed } from '#/test-utils/builders/seed';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
@@ -34,51 +35,13 @@ import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFig
 import { MealPlanSettingsSheet } from '#features/mealPlan/components/MealPlanSettingsSheet';
 import { SaveAsTemplateSheet } from '#features/mealPlan/components/SaveAsTemplateSheet';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';
-import {
-  TabBarActionsProvider,
-  useTabBarSetters,
-  useTabBarState,
-  type TabBarAddAction,
-} from '#context/TabBarActionsContext';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-import { MealPlanMain } from '../MealPlanMain';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// Navigation is the boundary: no navigator, so the tab counts as focused.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-    useIsFocused: () => true,
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const ME = 'user-1';
 const TODAY = new Date();
-
-/** What the shell's tab bar reads from the screen. */
-const shell: { addMenu?: readonly TabBarAddAction[] } = {};
-function TabBar() {
-  const { setActiveTab } = useTabBarSetters();
-  const { addMenu } = useTabBarState();
-  useEffect(() => {
-    setActiveTab('MealPlan');
-  }, [setActiveTab]);
-  useEffect(() => {
-    shell.addMenu = addMenu;
-  });
-  return null;
-}
-const mealAction = () => shell.addMenu?.find(action => action.key === 'meal');
 
 const WEEK = {
   startsOn: toDateKey(addDays(TODAY, -2)),
@@ -132,12 +95,11 @@ async function openPlans(
     feed = false,
   }: Visit = {},
 ) {
-  renderOnDevice(
-    <TabBarActionsProvider>
-      <TabBar />
-      <MealPlanMain />
-    </TabBarActionsProvider>,
+  renderTabOnDevice(
+    'MealPlan',
+    { name: 'MealPlanMain' },
     {
+      screens: { RecipeDetail: standIn },
       seed: [
         anAccount({ id: ME }),
         aRecipe({ id: 'recipe-1', name: 'Lasagna', servings: 4 }),
@@ -165,16 +127,10 @@ const mintedIdOf = ({ input }: { input?: unknown }) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  shell.addMenu = undefined;
   useStore.setState({
     selectedMealPlanId: null,
     isOnline: true,
     apiReachable: true,
-  });
-  mockNav.navigation.getState.mockReturnValue({
-    type: 'tab',
-    index: 0,
-    routes: [{ name: 'MealPlan' }],
   });
 });
 
@@ -184,16 +140,17 @@ describe('the meal plan tab', () => {
 
     await userEvent.setup().press(screen.getByText('Lasagna'));
 
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
-      recipeId: 'recipe-1',
-    });
+    expect(
+      screen.getByText(standInText('RecipeDetail', { recipeId: 'recipe-1' })),
+    ).toBeVisible();
   });
 
   it('points at starting a plan when there is none', async () => {
     await openPlans(new EdgeServer(), { plans: noMealPlans });
 
-    expect(screen.getByText(t('mealPlanEmpty.title'))).toBeTruthy();
-    expect(mealAction()?.disabledReason).toBe(t('mealPlan.addNeedsPlan'));
+    expect(screen.getByText(t('mealPlanEmpty.title'))).toBeVisible();
+    await pressAdd();
+    expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.addNeedsPlan'));
   });
 
   // Plans the feed has not brought are not "no plan yet".
@@ -201,8 +158,9 @@ describe('the meal plan tab', () => {
     useStore.setState({ apiReachable: false });
     await openPlans(new EdgeServer(), { plans: 'unread' });
 
-    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
-    expect(mealAction()?.disabledReason).toBe(t('mealPlan.needsThePlan'));
+    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeVisible();
+    await pressAdd();
+    expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
   });
 
   // The figures are the server's: offline they say so, never zeros.
@@ -237,11 +195,8 @@ describe('its + action', () => {
   it('adds to a plan the person can edit, opening the add sheet', async () => {
     await openPlans();
 
-    act(() => {
-      mealAction()?.onPress();
-    });
+    await pressAdd();
 
-    expect(mealAction()?.disabledReason).toBeUndefined();
     expect(screen.UNSAFE_getByType(AddMealSheet).props.visible).toBe(true);
   });
 
@@ -251,13 +206,19 @@ describe('its + action', () => {
       seed: [guestInHome],
     });
 
-    expect(mealAction()?.disabledReason).toBe(t('mealPlan.noAddPermission'));
+    await pressAdd();
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('mealPlan.noAddPermission'),
+    );
   });
 
-  it('waits while the plan it would add to is loading', async () => {
+  it('says it is loading the plan it would add to', async () => {
     await openPlans(new EdgeServer(), { plans: 'unread' });
 
-    expect(mealAction()?.pending).toBe(true);
+    await pressAdd();
+
+    expect(toastService.info).toHaveBeenCalledWith(t('labels.loading'));
   });
 });
 
@@ -287,9 +248,7 @@ describe('a meal', () => {
         },
       })),
     );
-    act(() => {
-      mealAction()?.onPress();
-    });
+    await pressAdd();
 
     await act(async () => {
       await screen

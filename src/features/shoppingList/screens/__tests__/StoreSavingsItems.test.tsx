@@ -1,9 +1,12 @@
-import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  barTitle,
   EdgeServer,
   renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
@@ -14,13 +17,11 @@ import {
   type ComparedStoreSeed,
 } from '#/test-utils/builders/storeSavings';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { formatMonthDay } from '#utils/formatters/date';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '#features/shoppingList/components/listBudget/ListSavingsSection';
-import { StoreSavingsItems } from '../StoreSavingsItems';
+import { shoppingListDetailScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#hooks/performance/useScreenTransition');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
@@ -77,27 +78,27 @@ const STORES: ComparedStoreSeed[] = [
 const comparing = () =>
   new EdgeServer().answers(ListSavingsDocument, storesCompared(STORES));
 
-const route = {
-  key: 'StoreSavingsItems',
-  name: 'StoreSavingsItems' as const,
-  params: { listId: 'list-1', storeKey: 'store:s-aldi' },
-};
-
-/** `ui` on a device holding list-1's lines, for someone reading imperial. */
-const renderAt = (server: EdgeServer, ui: React.ReactElement) =>
-  renderOnDevice(ui, {
-    seed: [
-      anAccount({ id: 'u1', readsIn: 'IMPERIAL', pricesOn: true }),
-      aShoppingList({ id: 'list-1', lines: [milk, bacon, oil, saffron] }),
-      theComparedReference(STORES),
-    ],
-    link: server.link,
-  });
+/** A device holding list-1's lines, for someone reading imperial. */
+const onDevice = (server: EdgeServer) => ({
+  seed: [
+    anAccount({ id: 'u1', readsIn: 'IMPERIAL', pricesOn: true }),
+    aShoppingList({ id: 'list-1', lines: [milk, bacon, oil, saffron] }),
+    theComparedReference(STORES),
+  ],
+  link: server.link,
+});
 
 /** The screen on ALDI, once the comparison it reads has answered. */
 const openScreen = async () => {
   const server = comparing();
-  renderAt(server, <StoreSavingsItems route={route} />);
+  renderScreenOnDevice(
+    shoppingListDetailScreens.StoreSavingsItems,
+    {
+      name: 'StoreSavingsItems',
+      params: { listId: 'list-1', storeKey: 'store:s-aldi' },
+    },
+    { ...onDevice(server), screens: { ItemDetail: standIn } },
+  );
   await server.answered(ListSavingsDocument);
 };
 
@@ -109,7 +110,7 @@ describe('StoreSavingsItems', () => {
   it("prices ALDI's lines against Giant Eagle's, each as the server judged it", async () => {
     await openScreen();
 
-    expect(screen.getByText('ALDI Banksville')).toBeTruthy();
+    expect(barTitle()).toBe('ALDI Banksville');
     expect(
       screen.getByText('Prices from ALDI Wilkinsburg, 4 mi away'),
     ).toBeTruthy();
@@ -137,15 +138,17 @@ describe('StoreSavingsItems', () => {
 
   it('opens on the answer the section was given, asking nothing more', async () => {
     const server = comparing();
-    const view = renderAt(
-      server,
-      <ListSavingsSection listId="list-1" homeId="home-1" />,
-    );
+    renderOnDevice(<ListSavingsSection listId="list-1" homeId="home-1" />, {
+      ...onDevice(server),
+      screens: {
+        StoreSavingsItems: shoppingListDetailScreens.StoreSavingsItems,
+      },
+    });
     await server.answered(ListSavingsDocument);
 
-    view.rerender(<StoreSavingsItems route={route} />);
+    fireEvent.press(screen.getByText('ALDI Banksville'));
 
-    expect(screen.getByText('Milk')).toBeTruthy();
+    expect(screen.getByText('Milk')).toBeVisible();
     expect(server.requestsFor(ListSavingsDocument)).toHaveLength(1);
   });
 
@@ -153,9 +156,11 @@ describe('StoreSavingsItems', () => {
     await openScreen();
 
     fireEvent.press(screen.getByText('Milk'));
-    expect(useAppNavigation().toShoppingListItemDetail).toHaveBeenCalledWith({
-      listId: 'list-1',
-      itemId: 'l-milk',
-    });
+
+    expect(
+      screen.getByText(
+        standInText('ItemDetail', { listId: 'list-1', itemId: 'l-milk' }),
+      ),
+    ).toBeVisible();
   });
 });

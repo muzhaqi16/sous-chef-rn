@@ -24,8 +24,6 @@ import { ConsentSource } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AppSettingsScreen } from '../AppSettingsScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 type ConsentAnswer = { id: string; isGranted: boolean };
 
 /**

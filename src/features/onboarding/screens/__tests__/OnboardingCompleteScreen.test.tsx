@@ -1,22 +1,21 @@
-import React from 'react';
 import {
   act,
   fireEvent,
   renderHook,
   screen,
 } from '@testing-library/react-native';
-import { CommonActions } from '@react-navigation/native';
 import { withTiming } from 'react-native-reanimated';
 import { t } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { useStore } from '#store';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import { aPantry } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aUsualStore, type UsualStoreSeed } from '#/test-utils/builders/store';
@@ -34,9 +33,8 @@ import {
   useTutorialSession,
 } from '#hooks/ui/tutorialSession';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import { OnboardingCompleteScreen } from '../OnboardingCompleteScreen';
+import { onboardingScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#native/share');
 jest.mock('#domain/regionCurrency', () => ({
   ...jest.requireActual('#domain/regionCurrency'),
@@ -145,7 +143,15 @@ async function arrive({
     );
   }
   seed.push(...stores.map(aUsualStore));
-  renderOnDevice(<OnboardingCompleteScreen />, { seed, link: server.link });
+  renderScreenOnDevice(
+    onboardingScreens.OnboardingComplete,
+    { name: 'OnboardingComplete' },
+    {
+      screens: { Dietary: standIn, OnboardingStores: standIn },
+      seed,
+      link: server.link,
+    },
+  );
   await act(async () => undefined);
   return server;
 }
@@ -169,7 +175,8 @@ const shared = () =>
     });
   });
 
-const navigatedTo = () => jest.mocked(CommonActions.navigate).mock.calls;
+/** The store picker, opened for the user's home. */
+const storePicker = () => screen.queryByText(/^OnboardingStores/);
 
 const usualStore = (
   id: string,
@@ -374,10 +381,11 @@ describe('changing an answer from the summary', () => {
       screen.getByTestId(onboardingTestIDs.summaryLine('dietary')),
     );
 
-    expect(useAppNavigation().navigation.dispatch).toHaveBeenCalled();
-    expect(navigatedTo()).toEqual([
-      ['Dietary', { returnTo: 'OnboardingComplete' }],
-    ]);
+    expect(
+      screen.getByText(
+        standInText('Dietary', { returnTo: 'OnboardingComplete' }),
+      ),
+    ).toBeVisible();
   });
 
   it('leaves the home and kitchen lines as they are', async () => {
@@ -465,7 +473,7 @@ describe('the store card', () => {
     await server.answered(CompleteOnboardingDocument);
 
     expect(useStore.getState().user?.isOnboarded).toBe(true);
-    expect(navigatedTo()).toEqual([]);
+    expect(storePicker()).toBeNull();
     expect(screen.queryByText(t('storePicker.zipLabel'))).toBeNull();
     expect(screen.queryByText(t('storePicker.nearMe'))).toBeNull();
     expect(screen.queryByText(t('storePicker.nearMeTitle'))).toBeNull();
@@ -479,7 +487,10 @@ describe('the store card', () => {
 
     fireEvent.press(screen.getByText(t('onBoarding.addStores')));
 
-    expect(navigatedTo()).toEqual([['OnboardingStores', { homeId: HOME }]]);
+    expect(storePicker()).toHaveTextContent(
+      `OnboardingStores {"homeId":"${HOME}"}`,
+    );
+    expect(storePicker()).toBeVisible();
     expect(access).not.toHaveBeenCalled();
     expect(requestAccess).not.toHaveBeenCalled();
   });

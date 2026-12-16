@@ -4,6 +4,8 @@ import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
@@ -15,12 +17,9 @@ import {
 } from '#/test-utils/builders/storeSavings';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '../ListSavingsSection';
 import { t } from '#i18n';
-
-jest.mock('#hooks/navigation/useAppNavigation');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
@@ -56,6 +55,7 @@ const renderSection = (server: EdgeServer, { pricesOn = true } = {}) => {
         aShoppingList({ id: 'list-1' }),
       ],
       link: server.link,
+      screens: { StoreSavingsItems: standIn, UsualStores: standIn },
     },
   );
   return {
@@ -157,19 +157,26 @@ describe('ListSavingsSection', () => {
     expect(server.requestsFor(ListSavingsDocument)).toEqual([]);
   });
 
-  it("opens a store's items, and the household's stores", async () => {
+  it.each([
+    [
+      "a store's items",
+      'ALDI Banksville',
+      standInText('StoreSavingsItems', {
+        listId: 'list-1',
+        storeKey: 'store:s-aldi',
+      }),
+    ],
+    [
+      "the household's stores",
+      'Your stores',
+      standInText('UsualStores', { homeId: 'home-1' }),
+    ],
+  ])('opens %s', async (_what, press, opened) => {
     renderSection(comparing());
 
     await drainTimers();
-    fireEvent.press(screen.getByText('ALDI Banksville'));
-    expect(useAppNavigation().toStoreSavingsItems).toHaveBeenCalledWith({
-      listId: 'list-1',
-      storeKey: 'store:s-aldi',
-    });
+    fireEvent.press(screen.getByText(press));
 
-    fireEvent.press(screen.getByText('Your stores'));
-    expect(useAppNavigation().toUsualStores).toHaveBeenCalledWith({
-      homeId: 'home-1',
-    });
+    expect(screen.getByText(opened)).toBeVisible();
   });
 });

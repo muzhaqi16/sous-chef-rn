@@ -1,18 +1,18 @@
 'use no memo';
-import React from 'react';
 import { act, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  barTitle,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Money } from '#domain/money';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { PurchaseHistoryScreen } from '../PurchaseHistoryScreen';
+import { shoppingListDetailScreens } from '../registration';
 
 // Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
 jest.mock('#hooks/performance/useFlashListPerformance', () => {
@@ -25,7 +25,6 @@ jest.mock('#hooks/performance/useFlashListPerformance', () => {
       actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
   };
 });
-jest.mock('#hooks/navigation/useAppNavigation');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
@@ -51,7 +50,13 @@ const purchase = {
   purchasedBy: purchaser('Sam'),
 } satisfies ItemPurchase;
 
-const route = { params: { itemId: '1', itemName: 'Milk' } };
+/** The history screen of the line Milk. */
+const renderHistory = (options: Parameters<typeof renderScreenOnDevice>[2]) =>
+  renderScreenOnDevice(
+    shoppingListDetailScreens.PurchaseHistory,
+    { name: 'PurchaseHistory', params: { itemId: '1', itemName: 'Milk' } },
+    options,
+  );
 
 /** The screen over a server whose history of the line is `purchases`. */
 function openHistory(
@@ -89,7 +94,7 @@ function openHistory(
       },
     },
   });
-  renderOnDevice(<PurchaseHistoryScreen route={route} />, {
+  renderHistory({
     seed: [anAccount({ id: 'user-1', pricesOn })],
     link: server.link,
   });
@@ -131,7 +136,7 @@ describe('PurchaseHistoryScreen', () => {
   it('names the item in its header before the history arrives', () => {
     openHistory([purchase]);
 
-    expect(screen.getByText('Purchase History')).toBeTruthy();
+    expect(barTitle()).toBe('Purchase History');
     expect(screen.getByText('Milk')).toBeTruthy();
   });
 
@@ -327,7 +332,7 @@ describe('PurchaseHistoryScreen', () => {
           'Cannot return null for non-nullable field Purchase.purchasedAt.',
       },
     ]);
-    renderOnDevice(<PurchaseHistoryScreen route={route} />, {
+    renderHistory({
       seed: [anAccount({ id: 'user-1', pricesOn: true })],
       link: server.link,
     });

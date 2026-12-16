@@ -1,22 +1,3 @@
-// React Navigation officially recommends testing navigation-dependent components
-// against a REAL navigator rather than fabricating `state` / `descriptors` /
-// `navigation` props (https://reactnavigation.org/docs/testing/). Doing so here
-// gives FloatingTabBar real, fully-typed props — no casts, no hand-rolled mocks.
-//
-// Two opt-outs from the global test setup are required:
-//  1. `jest.unmock('@react-navigation/native')` — the global mock stubs
-//     NavigationContainer to `({children}) => children`, which stops a real
-//     navigator from registering.
-//  2. Override the repo's `react-native-safe-area-context` mock with the
-//     library's official one. The repo mock exposes a fake `SafeAreaInsetsContext`
-//     (a plain object), but react-navigation v8's `SafeAreaProviderCompat` calls
-//     `React.use(SafeAreaInsetsContext)`, and `use()` only accepts a real Context.
-jest.unmock('@react-navigation/native');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
 import React from 'react';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
@@ -32,17 +13,16 @@ import { StyleSheet } from 'react-native-unistyles';
 import {
   act,
   fireEvent,
-  render,
   screen,
   userEvent,
   within,
 } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
-import { NavigationContainer } from '@react-navigation/native';
-import {
-  createBottomTabNavigator,
-  type BottomTabBarProps,
-} from '@react-navigation/bottom-tabs';
+import { CommonActions } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { navigationRef } from '#services/NavigationService';
+import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { FloatingTabBar } from '../FloatingTabBar';
 import type { TabAppearance } from '#features/types';
 import { setNavigationLabelsShown } from '#store/accessors';
@@ -89,18 +69,37 @@ const TAB_APPEARANCE: TabAppearance = {
   },
 };
 
-const Tab = createBottomTabNavigator();
-
 // Each screen renders identifiable text so navigation results are observable.
 const makeScreen = (name: string) => () => <Text>{`${name} screen`}</Text>;
 
-type ScreenListeners = React.ComponentProps<
-  typeof Tab.Navigator
->['screenListeners'];
+/**
+ * A tab as the app's are: a stack whose root is the tab's main screen, and a
+ * detail screen it can push. A tab with no main screen is the screen alone.
+ */
+const tabScreen = (name: string) => {
+  const main = TAB_APPEARANCE[name]?.mainScreen;
+  return main
+    ? createNativeStackNavigator({
+        screenOptions: { headerShown: false },
+        screens: {
+          [main]: makeScreen(name),
+          Detail: makeScreen(`${name} detail`),
+        },
+      })
+    : makeScreen(name);
+};
 
-// The real `navigation` object passed to the tab bar — captured so tests that
-// assert exact `navigate` call shapes can spy on it.
-let tabBarNavigation: BottomTabBarProps['navigation'];
+/** Opens `tab`'s detail screen, as a row in the tab would push it. */
+const openDetail = (tab: string) => {
+  act(() => {
+    navigationRef.dispatch(
+      CommonActions.navigate('Tabs', {
+        screen: tab,
+        params: { screen: 'Detail' },
+      }),
+    );
+  });
+};
 
 /** Puts a tab's add menu up, as the tab's screen does. */
 function AddMenuOf({
@@ -127,33 +126,34 @@ function renderTabBar(
   options: {
     routeNames?: string[];
     initialRouteName?: string;
-    screenListeners?: ScreenListeners;
+    /** Something listening prevents every tab press. */
+    pressPrevented?: boolean;
     menu?: readonly TabBarAddAction[];
   } = {},
 ) {
   const routeNames = options.routeNames ?? DEFAULT_ROUTES;
   const initial = options.initialRouteName ?? routeNames[0] ?? '';
-  return render(
-    <TabBarActionsProvider>
-      {options.menu ? <AddMenuOf tab={initial} actions={options.menu} /> : null}
-      <ActiveTab />
-      <NavigationContainer>
-        <Tab.Navigator
-          initialRouteName={options.initialRouteName}
-          screenOptions={{ headerShown: false }}
-          screenListeners={options.screenListeners}
-          tabBar={props => {
-            tabBarNavigation = props.navigation;
-            return <FloatingTabBar {...props} tabs={TAB_APPEARANCE} />;
-          }}
-        >
-          {routeNames.map(name => (
-            <Tab.Screen key={name} name={name} component={makeScreen(name)} />
-          ))}
-        </Tab.Navigator>
-      </NavigationContainer>
-    </TabBarActionsProvider>,
-  );
+  const menu = options.menu;
+  // The provider sits in the navigator's layout, as `HomeTabs` mounts it.
+  const Tabs = createBottomTabNavigator({
+    initialRouteName: initial,
+    screenOptions: { headerShown: false },
+    ...(options.pressPrevented && {
+      screenListeners: { tabPress: event => event.preventDefault() },
+    }),
+    layout: ({ children }) => (
+      <TabBarActionsProvider>
+        {menu ? <AddMenuOf tab={initial} actions={menu} /> : null}
+        <ActiveTab />
+        {children}
+      </TabBarActionsProvider>
+    ),
+    tabBar: props => <FloatingTabBar {...props} tabs={TAB_APPEARANCE} />,
+    screens: Object.fromEntries(
+      routeNames.map(name => [name, tabScreen(name)]),
+    ),
+  });
+  return renderScreenOnDevice(Tabs, { name: 'Tabs' });
 }
 
 const flat = (style: StyleProp<ViewStyle>): ViewStyle =>
@@ -284,43 +284,37 @@ describe('FloatingTabBar', () => {
     expect(screen.getByText('ShoppingList screen')).toBeTruthy();
   });
 
-  it('navigates without stack reset when switching to unfocused tab', async () => {
+  it('keeps the place in a tab switched back to', async () => {
     const user = userEvent.setup();
     renderTabBar();
-    const navigateSpy = jest.spyOn(tabBarNavigation, 'navigate');
+    openDetail('Recipe');
+    await user.press(screen.getByTestId(kitTestIDs.tab('Pantry')));
 
     await user.press(screen.getByTestId(kitTestIDs.tab('Recipe')));
 
-    // Switching tabs navigates by name only — no nested-screen reset payload.
-    expect(navigateSpy).toHaveBeenCalledWith('Recipe');
+    expect(screen.getByText('Recipe detail screen')).toBeVisible();
   });
 
-  it('resets stack to root when re-tapping focused tab', async () => {
+  it('takes the focused tab back to its main screen when tapped again', async () => {
     const user = userEvent.setup();
-    renderTabBar({ initialRouteName: 'Recipe' });
-    const navigateSpy = jest.spyOn(tabBarNavigation, 'navigate');
+    renderTabBar();
+    openDetail('Recipe');
 
     await user.press(screen.getByTestId(kitTestIDs.tab('Recipe')));
 
-    expect(navigateSpy).toHaveBeenCalledWith('Recipe', {
-      screen: 'RecipeMain',
-      initial: false,
-    });
+    expect(screen.getByText('Recipe screen')).toBeVisible();
+    expect(screen.queryByText('Recipe detail screen')).toBeNull();
   });
 
   it('does not navigate when the tabPress event is prevented', async () => {
     const user = userEvent.setup();
-    renderTabBar({
-      screenListeners: { tabPress: e => e.preventDefault() },
-    });
-    const navigateSpy = jest.spyOn(tabBarNavigation, 'navigate');
+    renderTabBar({ pressPrevented: true });
 
     await user.press(screen.getByTestId(kitTestIDs.tab('ShoppingList')));
 
     // Stays on the original screen; the prevented event blocks navigation.
-    expect(screen.getByText('Pantry screen')).toBeTruthy();
+    expect(screen.getByText('Pantry screen')).toBeVisible();
     expect(screen.queryByText('ShoppingList screen')).toBeNull();
-    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('records the active tab on mount', () => {
@@ -365,13 +359,11 @@ describe('FloatingTabBar', () => {
       routeNames: ['Pantry', 'ShoppingList', 'Recipe', 'Profile'],
       initialRouteName: 'Profile',
     });
-    const navigateSpy = jest.spyOn(tabBarNavigation, 'navigate');
-
     await user.press(screen.getByTestId(kitTestIDs.tab('Profile')));
 
-    // Profile is focused and not in the mainScreen map → no navigation.
+    // Profile is focused and not in the mainScreen map: it stays.
     expect(screen.getByTestId('active-tab')).toHaveTextContent('Profile');
-    expect(navigateSpy).not.toHaveBeenCalled();
+    expect(screen.getByText('Profile screen')).toBeVisible();
   });
 
   describe('height', () => {

@@ -1,15 +1,13 @@
-import React from 'react';
-import { StackActions } from '@react-navigation/native';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { anAccount } from '#/test-utils/builders/account';
 import { noHomes } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -21,9 +19,7 @@ import {
 } from '#features/onboarding/store/onboardingProgressStore';
 import { routesToResume } from '../useOnboardingNavigation';
 import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
-import { OnboardingSetupScreen } from '../OnboardingSetupScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
+import { onboardingScreens } from '../registration';
 
 /** A server holding one invitation, queueing every create setup sends. */
 const invited = () =>
@@ -51,16 +47,31 @@ const invited = () =>
 
 async function arrive() {
   const server = invited();
-  renderOnDevice(<OnboardingSetupScreen />, {
-    seed: [anAccount({ id: 'user-1' }), noHomes, noShoppingLists],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    onboardingScreens.OnboardingSetup,
+    { name: 'OnboardingSetup' },
+    {
+      screens: { Household: standIn },
+      seed: [anAccount({ id: 'user-1' }), noHomes, noShoppingLists],
+      link: server.link,
+    },
+  );
   await server.answered(GetMyPendingInvitesDocument);
   return server;
 }
 
 /** Waits for the stored progress read the move to the questions waits on. */
 const movedOn = () => act(() => routesToResume('Household'));
+
+/** The first question shows in setup's place: nothing is left to go back to. */
+const expectQuestions = () => {
+  expect(screen.getByText('Household')).toBeVisible();
+  expect(
+    screen.queryByTestId(onboardingTestIDs.setupCreateHome, {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -86,9 +97,7 @@ describe('OnboardingSetupScreen', () => {
     await server.receives(CreateHomeDocument);
     await movedOn();
 
-    expect(useAppNavigation().navigation.dispatch).toHaveBeenCalledWith(
-      StackActions.replace('Household'),
-    );
+    expectQuestions();
   });
 
   it('skips creating a home when the user chooses to', async () => {
@@ -100,8 +109,6 @@ describe('OnboardingSetupScreen', () => {
     await movedOn();
 
     expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
-    expect(useAppNavigation().navigation.dispatch).toHaveBeenCalledWith(
-      StackActions.replace('Household'),
-    );
+    expectQuestions();
   });
 });

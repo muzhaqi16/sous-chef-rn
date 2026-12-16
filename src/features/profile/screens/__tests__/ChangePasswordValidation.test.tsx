@@ -14,8 +14,6 @@ import { ChangePasswordScreen } from '../ChangePasswordScreen';
  * un-run is a message missing from the field it belongs to.
  */
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 jest.mock('#components/atoms/Icon', () => ({
   Icon: 'Icon',
 }));

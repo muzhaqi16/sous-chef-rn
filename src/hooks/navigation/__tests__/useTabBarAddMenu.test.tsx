@@ -1,4 +1,10 @@
-import { act, renderHook } from '@testing-library/react-native';
+import React, { createContext, useContext, type ReactNode } from 'react';
+import { CommonActions } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act } from '@testing-library/react-native';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { navigationRef } from '#services/NavigationService';
 import { toastService } from '#services/toastService';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { useStore } from '#store';
@@ -7,16 +13,6 @@ import { useTabBarAddMenu } from '../useTabBarAddMenu';
 const mockSetAddMenu = jest.fn();
 const mockSetAddMenuOpen = jest.fn();
 
-let focusEffect: (() => (() => void) | void) | null = null;
-let mockIsFocused = false;
-
-jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: (cb: () => (() => void) | void) => {
-    focusEffect = cb;
-  },
-  useIsFocused: () => mockIsFocused,
-}));
-
 jest.mock('#context/TabBarActionsContext', () => ({
   useTabBarSetters: () => ({
     setAddMenu: mockSetAddMenu,
@@ -24,28 +20,43 @@ jest.mock('#context/TabBarActionsContext', () => ({
   }),
 }));
 
-// RecipeMain's stack sits inside the tab navigator, whose focused route is
-// the Recipe tab.
-const tabs = {
-  getState: () => ({
-    type: 'tab',
-    index: 2,
-    routes: [{ name: 'Pantry' }, { name: 'ShoppingList' }, { name: 'Recipe' }],
-  }),
-  getParent: () => undefined,
+const HostContext = createContext<ReactNode>(null);
+const Host = () => useContext(HostContext);
+const Elsewhere = () => null;
+
+// RecipeMain's stack sits inside a tab navigator, on the Recipe tab, as the
+// app's tabs hold it.
+const Tabs = createBottomTabNavigator({
+  initialRouteName: 'Recipe',
+  tabBar: () => null,
+  screenOptions: { headerShown: false },
+  screens: {
+    Pantry: Elsewhere,
+    Recipe: createNativeStackNavigator({
+      screenOptions: { headerShown: false },
+      screens: { RecipeMain: Host },
+    }),
+  },
+}).getComponent();
+
+function InRecipeTab({ children }: { children: ReactNode }) {
+  return (
+    <HostContext.Provider value={children}>
+      <Tabs />
+    </HostContext.Provider>
+  );
+}
+
+/** The hook on the Recipe tab's main screen, the tab on screen. */
+const onRecipeTab = <T, P>(hook: (props: P) => T, initialProps?: P) =>
+  renderHookOnDevice(hook, { within: InRecipeTab, initialProps });
+
+/** The person switches to another tab. */
+const leaveTab = () => {
+  act(() => {
+    navigationRef.dispatch(CommonActions.navigate('Pantry'));
+  });
 };
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({
-    navigation: {
-      getState: () => ({
-        type: 'stack',
-        index: 0,
-        routes: [{ name: 'RecipeMain' }],
-      }),
-      getParent: () => tabs,
-    },
-  }),
-}));
 
 const action = (
   key: string,
@@ -64,25 +75,8 @@ const registeredFor = (tab: string): readonly TabBarAddAction[] => {
   return (call?.[1] ?? []) as readonly TabBarAddAction[];
 };
 
-/** The screen gains focus; returns what runs when it loses it. */
-function focus(): () => void {
-  mockIsFocused = true;
-  let cleanup: (() => void) | void;
-  act(() => {
-    cleanup = focusEffect?.();
-  });
-  return () => {
-    mockIsFocused = false;
-    act(() => {
-      if (typeof cleanup === 'function') cleanup();
-    });
-  };
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
-  focusEffect = null;
-  mockIsFocused = false;
 });
 
 afterEach(() => {
@@ -91,29 +85,26 @@ afterEach(() => {
 
 describe('useTabBarAddMenu', () => {
   it('registers the menu under the tab holding the focused screen', () => {
-    renderHook(() => useTabBarAddMenu([action('link'), action('manual')]));
-
-    focus();
+    onRecipeTab(() => useTabBarAddMenu([action('link'), action('manual')]));
 
     expect(registeredFor('Recipe').map(a => a.key)).toEqual(['link', 'manual']);
   });
 
   it('closes the menu on blur and keeps it registered', () => {
-    renderHook(() => useTabBarAddMenu([action('link'), action('manual')]));
-    const blur = focus();
+    const actions = [action('link'), action('manual')];
+    onRecipeTab(() => useTabBarAddMenu(actions));
     mockSetAddMenu.mockClear();
 
-    blur();
+    leaveTab();
 
     expect(mockSetAddMenuOpen).toHaveBeenCalledWith(false);
     expect(mockSetAddMenu).not.toHaveBeenCalled();
   });
 
   it('removes the menu when the screen unmounts', () => {
-    const { unmount } = renderHook(() =>
+    const { unmount } = onRecipeTab(() =>
       useTabBarAddMenu([action('link'), action('manual')]),
     );
-    focus();
 
     unmount();
 
@@ -123,12 +114,11 @@ describe('useTabBarAddMenu', () => {
   it('hands the bar the latest handler', () => {
     const first = jest.fn();
     const latest = jest.fn();
-    const { rerender } = renderHook(
+    const { rerender } = onRecipeTab(
       ({ onPress }: { onPress: () => void }) =>
         useTabBarAddMenu([action('link', { onPress }), action('manual')]),
-      { initialProps: { onPress: first } },
+      { onPress: first },
     );
-    focus();
 
     rerender({ onPress: latest });
     registeredFor('Recipe')[0]?.onPress();
@@ -138,15 +128,14 @@ describe('useTabBarAddMenu', () => {
   });
 
   it('registers again when what an entry shows changes', () => {
-    const { rerender } = renderHook(
+    const { rerender } = onRecipeTab(
       ({ reason }: { reason?: string }) =>
         useTabBarAddMenu([
           action('link', { disabledReason: reason }),
           action('manual'),
         ]),
-      { initialProps: { reason: undefined as string | undefined } },
+      { reason: undefined as string | undefined },
     );
-    focus();
 
     rerender({ reason: 'Needs a connection' });
 
@@ -165,9 +154,7 @@ describe('useTabBarAddMenu', () => {
       const link = action('link');
       const manual = action('manual');
       handOver('manual');
-      renderHook(() => useTabBarAddMenu([link, manual]));
-
-      focus();
+      onRecipeTab(() => useTabBarAddMenu([link, manual]));
 
       expect(manual.onPress).toHaveBeenCalledTimes(1);
       expect(link.onPress).not.toHaveBeenCalled();
@@ -177,9 +164,7 @@ describe('useTabBarAddMenu', () => {
     it('runs the only action when it names none', () => {
       const only = action('add');
       handOver();
-      renderHook(() => useTabBarAddMenu([only]));
-
-      focus();
+      onRecipeTab(() => useTabBarAddMenu([only]));
 
       expect(only.onPress).toHaveBeenCalledTimes(1);
     });
@@ -187,9 +172,7 @@ describe('useTabBarAddMenu', () => {
     it('opens the menu when it names none and there are several', () => {
       const link = action('link');
       handOver();
-      renderHook(() => useTabBarAddMenu([link, action('manual')]));
-
-      focus();
+      onRecipeTab(() => useTabBarAddMenu([link, action('manual')]));
 
       expect(mockSetAddMenuOpen).toHaveBeenCalledWith(true);
       expect(link.onPress).not.toHaveBeenCalled();
@@ -199,9 +182,7 @@ describe('useTabBarAddMenu', () => {
     it('opens the menu instead of running a disabled action', () => {
       const manual = action('manual', { disabledReason: 'Read-only list' });
       handOver('manual');
-      renderHook(() => useTabBarAddMenu([action('link'), manual]));
-
-      focus();
+      onRecipeTab(() => useTabBarAddMenu([action('link'), manual]));
 
       expect(manual.onPress).not.toHaveBeenCalled();
       expect(mockSetAddMenuOpen).toHaveBeenCalledWith(true);
@@ -213,9 +194,7 @@ describe('useTabBarAddMenu', () => {
         disabledReason: 'Create a meal plan first',
       });
       handOver('meal');
-      renderHook(() => useTabBarAddMenu([meal]));
-
-      focus();
+      onRecipeTab(() => useTabBarAddMenu([meal]));
 
       expect(meal.onPress).not.toHaveBeenCalled();
       expect(toastService.info).toHaveBeenCalledWith(
@@ -226,9 +205,7 @@ describe('useTabBarAddMenu', () => {
 
     it('opens no menu for a tab with no actions', () => {
       handOver('meal');
-      renderHook(() => useTabBarAddMenu([]));
-
-      focus();
+      onRecipeTab(() => useTabBarAddMenu([]));
 
       expect(mockSetAddMenuOpen).not.toHaveBeenCalledWith(true);
       expect(useStore.getState().pendingTabAdd).toBeNull();
@@ -237,9 +214,7 @@ describe('useTabBarAddMenu', () => {
     it("drops another tab's add without running anything", () => {
       const link = action('link');
       useStore.getState().setPendingTabAdd({ tab: 'Pantry' });
-      renderHook(() => useTabBarAddMenu([link]));
-
-      focus();
+      onRecipeTab(() => useTabBarAddMenu([link]));
 
       expect(link.onPress).not.toHaveBeenCalled();
       expect(mockSetAddMenuOpen).not.toHaveBeenCalledWith(true);
@@ -249,12 +224,11 @@ describe('useTabBarAddMenu', () => {
     it('starts it once, however often the actions change after', () => {
       const onPress = jest.fn();
       handOver('add');
-      const { rerender } = renderHook(
+      const { rerender } = onRecipeTab(
         ({ label }: { label: string }) =>
           useTabBarAddMenu([action('add', { label, onPress })]),
-        { initialProps: { label: 'Add' } },
+        { label: 'Add' },
       );
-      focus();
 
       rerender({ label: 'Add item' });
 
@@ -267,15 +241,14 @@ describe('useTabBarAddMenu', () => {
       it('runs it once it can, with no menu in between', () => {
         const onPress = jest.fn();
         handOver('search');
-        const { rerender } = renderHook(
+        const { rerender } = onRecipeTab(
           ({ ready }: { ready: boolean }) =>
             useTabBarAddMenu([
               action('search', { onPress, ...(!ready && loading) }),
               action('manual', ready ? {} : loading),
             ]),
-          { initialProps: { ready: false } },
+          { ready: false },
         );
-        focus();
         expect(onPress).not.toHaveBeenCalled();
         expect(mockSetAddMenuOpen).not.toHaveBeenCalledWith(true);
         expect(toastService.info).not.toHaveBeenCalled();
@@ -289,7 +262,7 @@ describe('useTabBarAddMenu', () => {
 
       it('says why once loading ends in a refusal', () => {
         handOver('search');
-        const { rerender } = renderHook(
+        const { rerender } = onRecipeTab(
           ({ ready }: { ready: boolean }) =>
             useTabBarAddMenu([
               action(
@@ -297,9 +270,8 @@ describe('useTabBarAddMenu', () => {
                 ready ? { disabledReason: 'No permission' } : loading,
               ),
             ]),
-          { initialProps: { ready: false } },
+          { ready: false },
         );
-        focus();
 
         rerender({ ready: true });
 
@@ -309,15 +281,14 @@ describe('useTabBarAddMenu', () => {
       it('drops it when the tab loses focus first', () => {
         const onPress = jest.fn();
         handOver('search');
-        const { rerender } = renderHook(
+        const { rerender } = onRecipeTab(
           ({ ready }: { ready: boolean }) =>
             useTabBarAddMenu([
               action('search', { onPress, ...(!ready && loading) }),
             ]),
-          { initialProps: { ready: false } },
+          { ready: false },
         );
-        const blur = focus();
-        blur();
+        leaveTab();
 
         rerender({ ready: true });
 

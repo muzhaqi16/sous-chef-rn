@@ -35,7 +35,7 @@ export const JoinHomeByCodeScreen: React.FC<
   StaticScreenProps<{ joinCode?: string; list?: string } | undefined>
 > = ({ route }) => {
   const { t } = useTranslation();
-  const { goBack, toPantryMain, toShoppingListMain } = useAppNavigation();
+  const { toPantryMain, toShoppingListMain } = useAppNavigation();
   const setSelectedHomeId = useSetSelectedHomeId();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
   const initialCode = route.params?.joinCode ?? '';
@@ -97,7 +97,6 @@ export const JoinHomeByCodeScreen: React.FC<
         if (outcome.homeKnown) {
           setSelectedHomeId(outcome.homeId);
         }
-        goBack();
         if (outcome.landingListId) {
           setSelectedShoppingListId(outcome.landingListId);
           toShoppingListMain();

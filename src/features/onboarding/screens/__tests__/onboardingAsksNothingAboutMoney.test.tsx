@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -7,8 +6,9 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry } from '#/test-utils/builders/pantry';
 import {
+  barTitle,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aUsualStore, type UsualStoreSeed } from '#/test-utils/builders/store';
@@ -19,13 +19,9 @@ import {
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { GetOnboardingItemsDocument } from '#features/onboarding/hooks/useOnboardingItems.generated';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
-import { OnboardingCompleteScreen } from '../OnboardingCompleteScreen';
-import { HouseholdStepScreen } from '../HouseholdStepScreen';
-import { DietaryStepScreen } from '../DietaryStepScreen';
-import { ReceiptStepScreen } from '../ReceiptStepScreen';
+import { onboardingScreens } from '../registration';
 
 jest.mock('#hooks/performance/useScreenTransition');
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#services/device/deviceRegistration', () => ({
   registerDeviceInBackground: jest.fn(),
 }));
@@ -85,12 +81,26 @@ function expectNoMoney() {
   expect(screen.queryAllByLabelText(MONEY)).toEqual([]);
 }
 
+/** Onboarding's step `name`, over the kitchen with `stores`. */
+const openStep = (
+  name: 'Household' | 'Dietary' | 'Receipt' | 'OnboardingComplete',
+  {
+    stores = [],
+    server = answering(),
+  }: {
+    stores?: readonly UsualStoreSeed[];
+    server?: EdgeServer;
+  } = {},
+) =>
+  renderScreenOnDevice(
+    onboardingScreens[name],
+    { name },
+    { seed: kitchen(stores), link: server.link },
+  );
+
 async function finishing(stores: readonly UsualStoreSeed[]) {
   const server = answering();
-  renderOnDevice(<OnboardingCompleteScreen />, {
-    seed: kitchen(stores),
-    link: server.link,
-  });
+  openStep('OnboardingComplete', { stores, server });
   await act(async () => undefined);
   return server;
 }
@@ -113,29 +123,28 @@ afterEach(() => {
 });
 
 describe('Onboarding asks nothing about money and needs no store', () => {
-  it.each([
-    ['household', HouseholdStepScreen, 'onBoarding.householdTitle'],
-    ['dietary', DietaryStepScreen, 'onBoarding.dietaryTitle'],
-  ] as const)(
-    'asks nothing about money on the %s step',
-    async (_step, Step, title) => {
-      renderOnDevice(<Step />, { seed: kitchen(), link: answering().link });
-      await act(async () => undefined);
+  it('asks nothing about money on the household step', async () => {
+    openStep('Household');
+    await act(async () => undefined);
 
-      expect(screen.getByText(t(title))).toBeTruthy();
-      expectNoMoney();
-    },
-  );
+    expect(screen.getByText(t('onBoarding.householdTitle'))).toBeTruthy();
+    expectNoMoney();
+  });
+
+  it('asks nothing about money on the dietary step', async () => {
+    openStep('Dietary');
+    await act(async () => undefined);
+
+    expect(barTitle()).toBe(t('onBoarding.dietaryTitle'));
+    expectNoMoney();
+  });
 
   it('asks nothing about money on the receipt step, its staples shown', async () => {
     const server = answering();
-    renderOnDevice(<ReceiptStepScreen />, {
-      seed: kitchen(),
-      link: server.link,
-    });
+    openStep('Receipt', { server });
     await server.answered(GetOnboardingItemsDocument);
 
-    expect(screen.getByText(t('onBoarding.receiptTitle'))).toBeTruthy();
+    expect(barTitle()).toBe(t('onBoarding.receiptTitle'));
     expect(screen.getByText('Milk')).toBeTruthy();
     expectNoMoney();
   });

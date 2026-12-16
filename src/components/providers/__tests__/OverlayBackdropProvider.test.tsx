@@ -1,10 +1,17 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
+import { CommonActions } from '@react-navigation/native';
 import { render, screen, userEvent, act } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
+import {
+  renderOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { kitTestIDs } from '#components/testIDs';
+import { navigationRef } from '#services/NavigationService';
 import {
   OverlayBackdropProvider,
   useOverlayBackdropOptional,
@@ -23,29 +30,6 @@ jest.mock('react-native-worklets', () => ({
 jest.mock('#constants/animations', () => ({
   SHEET: { BACKDROP_FADE_IN: 200, BACKDROP_FADE_OUT: 150 },
 }));
-
-const mockListeners: Record<string, Array<() => void>> = {};
-jest.mock('#services/NavigationService', () => ({
-  navigationRef: {
-    addListener: jest.fn((event: string, cb: () => void) => {
-      mockListeners[event] = mockListeners[event] || [];
-      mockListeners[event].push(cb);
-      return () => {
-        const arr = mockListeners[event] || [];
-        const idx = arr.indexOf(cb);
-        if (idx >= 0) arr.splice(idx, 1);
-      };
-    }),
-  },
-}));
-
-const fireNavState = () => {
-  (mockListeners.state || []).forEach(cb => cb());
-};
-
-beforeEach(() => {
-  Object.keys(mockListeners).forEach(k => delete mockListeners[k]);
-});
 
 const ImperativeConsumer: React.FC = () => {
   const { claim, release } = useOverlayBackdropOptional();
@@ -211,29 +195,26 @@ describe('OverlayBackdropProvider', () => {
     expect(screen.queryByTestId(kitTestIDs.overlayBackdrop)).toBeNull();
   });
 
-  it('does not subscribe to navigation state changes', () => {
-    // A `navigationRef` listener that force-cleared all slots on every
-    // navigation state change breaks the AddToPantrySheet → BarcodeStack →
-    // back flow: the slot is released on push into Barcode, the sheet stays
-    // at index 0, and on return the sheet is visible with no dim layer
-    // because the hook's slotIdRef is still held but no slot exists. The
-    // imperative onChange-driven claim/release model, plus the hook's
-    // defensive unmount cleanup, covers what such a listener would — so
-    // there must be none.
-    render(
+  it('keeps a held backdrop through a screen pushed over it and back', () => {
+    // A sheet over the screen (AddToPantrySheet → Barcode) still holds its
+    // claim when the person comes back, so its dim layer must still be there.
+    renderOnDevice(
       <OverlayBackdropProvider>
         <DeclarativeConsumer active={true} />
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
+      { screens: { Barcode: standIn } },
     );
 
-    expect(mockListeners.state?.length ?? 0).toBe(0);
-
-    // Firing the (non-existent) listener is a no-op; the backdrop stays
-    // active because the consumer is still mounted.
     act(() => {
-      fireNavState();
+      navigationRef.dispatch(CommonActions.navigate('Barcode'));
     });
+    expect(screen.getByText(standInText('Barcode'))).toBeVisible();
+    act(() => {
+      navigationRef.goBack();
+    });
+
+    expect(screen.queryByText(standInText('Barcode'))).toBeNull();
     expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
   });
 

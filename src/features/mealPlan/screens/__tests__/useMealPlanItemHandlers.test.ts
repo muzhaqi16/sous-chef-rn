@@ -6,8 +6,6 @@ import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useActiveMealPlan } from '../useActiveMealPlan';
 import { useMealPlanItemHandlers } from '../useMealPlanItemHandlers';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 /** A recipe meal that states no servings, on a plan for six. */
 const planWithPasta = () =>
   aMealPlan({

@@ -1,10 +1,11 @@
 import React from 'react';
-import { act } from '@testing-library/react-native';
-import { CommonActions } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act, screen } from '@testing-library/react-native';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
@@ -57,15 +58,30 @@ const SET_UP: readonly Seed[] = [
   aShoppingList({ id: 'list-1', isDefault: true }),
 ];
 
-const dispatch = jest.fn();
+/** Onboarding's stack as the app lays it out, the runner beside its steps. */
+const Onboarding = createNativeStackNavigator({
+  initialRouteName: 'Household',
+  layout: ({ children, navigation }) => (
+    <>
+      <OnboardingSetupRunner navigation={navigation} />
+      {children}
+    </>
+  ),
+  screens: { OnboardingSetup: standIn, Household: standIn, Dietary: standIn },
+});
 
 function runner(seed: readonly Seed[], server = answering()) {
-  const view = renderOnDevice(
-    <OnboardingSetupRunner navigation={{ dispatch }} />,
+  const view = renderScreenOnDevice(
+    Onboarding,
+    { name: 'Onboarding' },
     { seed, link: server.link },
   );
   return { ...view, server };
 }
+
+/** Whether `step` is in the stack at all, shown or behind. */
+const held = (step: string) =>
+  screen.queryByText(step, { includeHiddenElements: true });
 
 const status = () => useOnboardingSetupStore.getState().setup;
 
@@ -89,13 +105,6 @@ const decided = () =>
     });
     await routesToResume('Household');
   });
-
-const openedInvitations = () =>
-  jest
-    .mocked(CommonActions.reset)
-    .mock.calls.some(([state]) =>
-      JSON.stringify(state).includes('"OnboardingSetup"'),
-    );
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -127,7 +136,8 @@ describe('OnboardingSetupRunner', () => {
     expect(server.requestsFor(CreatePantryDocument)).toHaveLength(1);
     expect(server.requestsFor(CreateShoppingListDocument)).toHaveLength(1);
     expect(status()).toEqual({ kind: 'done' });
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(screen.getByText('Household')).toBeVisible();
+    expect(held('OnboardingSetup')).toBeNull();
   });
 
   it('says setup is running while it is', async () => {
@@ -151,7 +161,7 @@ describe('OnboardingSetupRunner', () => {
 
     await server.release(GetMyPendingInvitesDocument);
     await decided();
-    rerender(<OnboardingSetupRunner navigation={{ dispatch }} />);
+    rerender(<></>);
     await act(async () => undefined);
 
     expect(server.requestsFor(CreateHomeDocument)).toHaveLength(1);
@@ -185,8 +195,8 @@ describe('OnboardingSetupRunner', () => {
       );
       await decided();
 
-      expect(openedInvitations()).toBe(true);
-      expect(dispatch).toHaveBeenCalled();
+      expect(screen.getByText('OnboardingSetup')).toBeVisible();
+      expect(held('Household')).toBeNull();
       expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
       expect(status()).toEqual({ kind: 'invited' });
     });
@@ -198,7 +208,7 @@ describe('OnboardingSetupRunner', () => {
       );
       await decided();
 
-      expect(openedInvitations()).toBe(false);
+      expect(held('OnboardingSetup')).toBeNull();
       expect(status()).toEqual({ kind: 'done' });
     });
 
@@ -244,10 +254,7 @@ describe('OnboardingSetupRunner', () => {
     runner(NEW_ACCOUNT);
     await decided();
 
-    expect(CommonActions.reset).toHaveBeenCalledWith({
-      index: 1,
-      routes: [{ name: 'Household' }, { name: 'Dietary' }],
-    });
-    expect(dispatch).toHaveBeenCalled();
+    expect(screen.getByText('Dietary')).toBeVisible();
+    expect(held('Household')).not.toBeVisible();
   });
 });

@@ -1,4 +1,3 @@
-import React, { useEffect } from 'react';
 import { RefreshControl } from 'react-native';
 import {
   act,
@@ -15,9 +14,11 @@ import type { LaidOut } from '#/test-utils/builders/layout';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
-  renderOnDevice,
+  standIn,
+  standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
@@ -48,52 +49,22 @@ import {
   tutorialSession,
 } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
-import {
-  TabBarActionsProvider,
-  useTabBarSetters,
-  useTabBarState,
-  type TabBarAddAction,
-} from '#context/TabBarActionsContext';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { kitTestIDs } from '#components/testIDs';
-import { RecipeMain } from '../RecipeMain';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// Navigation is the boundary: no navigator, so the tab counts as focused.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-    useIsFocused: () => true,
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const ME = 'user-1';
 
 /** Where a spotlight finds its target. */
 const TARGET: LaidOut = { x: 16, y: 120, width: 343, height: 44 };
 
-/** What the shell's tab bar reads from the screen. */
-const shell: { addMenu?: readonly TabBarAddAction[] } = {};
-function TabBar() {
-  const { setActiveTab, setAddButtonRect } = useTabBarSetters();
-  const { addMenu } = useTabBarState();
-  useEffect(() => {
-    setActiveTab('Recipe');
-    setAddButtonRect({ x: 300, y: 760, width: 56, height: 56 });
-  }, [setActiveTab, setAddButtonRect]);
-  useEffect(() => {
-    shell.addMenu = addMenu;
-  });
-  return null;
-}
+/** The screens the tab opens, each standing in for its own feature's. */
+const reached = {
+  RecipeDetail: standIn,
+  RecipeCreate: standIn,
+  SavedRecipes: standIn,
+  MyRecipes: standIn,
+};
 
 /** A catalog recipe, as discovery lists it. */
 const hit = (id: string, name: string) => ({
@@ -185,12 +156,11 @@ async function openRecipes(
       })),
     ],
   });
-  renderOnDevice(
-    <TabBarActionsProvider>
-      <TabBar />
-      <RecipeMain />
-    </TabBarActionsProvider>,
+  renderTabOnDevice(
+    'Recipe',
+    { name: 'RecipeMain' },
     {
+      screens: reached,
       seed: [
         ...(accountLate ? [] : [account]),
         aHome({ id: 'h1', pantries: ['p1'] }),
@@ -293,7 +263,6 @@ const searchAnswer = (
 
 beforeEach(() => {
   jest.clearAllMocks();
-  shell.addMenu = undefined;
   useStore.setState({
     user: {
       id: ME,
@@ -304,12 +273,6 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
     isTutorialsEnabled: true,
-  });
-  // The + menu belongs to the tab navigation says is focused.
-  mockNav.navigation.getState.mockReturnValue({
-    type: 'tab',
-    index: 0,
-    routes: [{ name: 'Recipe' }],
   });
   tutorialSession.endGuide(GUIDE_TOURS.cook);
   startTutorialSession();
@@ -343,35 +306,37 @@ describe('the recipes tab', () => {
 
     fireEvent.press(screen.getByText('Tomato soup'));
 
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
-      catalog: {
-        provider: ExternalSource.Spoonacular,
-        externalId: '101',
-        name: 'Tomato soup',
-        imageUrl: 'https://img.example.com/101.jpg',
-      },
-    });
+    expect(
+      screen.getByText(
+        standInText('RecipeDetail', {
+          catalog: {
+            provider: ExternalSource.Spoonacular,
+            externalId: '101',
+            name: 'Tomato soup',
+            imageUrl: 'https://img.example.com/101.jpg',
+          },
+        }),
+      ),
+    ).toBeVisible();
   });
 
-  it('opens Saved and My recipes from its header', async () => {
+  it.each([
+    { label: 'recipes.savedRecipes', opens: 'SavedRecipes' },
+    { label: 'recipes.myRecipes', opens: 'MyRecipes' },
+  ] as const)('opens $opens from its header', async ({ label, opens }) => {
     await openRecipes();
-    const user = userEvent.setup();
 
-    await user.press(screen.getByLabelText(t('recipes.savedRecipes')));
-    await user.press(screen.getByLabelText(t('recipes.myRecipes')));
+    await userEvent.setup().press(screen.getByLabelText(t(label)));
 
-    expect(mockNav.toSavedRecipes).toHaveBeenCalledTimes(1);
-    expect(mockNav.toMyRecipes).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText(opens))).toBeVisible();
   });
 
-  it('writes a recipe from the + menu', async () => {
+  it('writes a recipe from the +', async () => {
     await openRecipes();
 
-    act(() => {
-      shell.addMenu?.find(action => action.key === 'manual')?.onPress();
-    });
+    await pressAdd();
 
-    expect(mockNav.toRecipeCreate).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('RecipeCreate'))).toBeVisible();
   });
 
   it('says so when there is nothing to suggest', async () => {
@@ -423,10 +388,14 @@ describe('a search by name', () => {
     fireEvent.press(screen.getByText('Lasagna'));
 
     // Its own title shows while the recipe is read.
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
-      recipeId: 'recipe-0',
-      row: { name: 'Lasagna', imageUrl: undefined },
-    });
+    expect(
+      screen.getByText(
+        standInText('RecipeDetail', {
+          recipeId: 'recipe-0',
+          row: { name: 'Lasagna', imageUrl: undefined },
+        }),
+      ),
+    ).toBeVisible();
   });
 
   it('lists a hit whose image is not stored without one, like a recipe with none', async () => {
@@ -674,7 +643,7 @@ describe('the tips', () => {
 
     pressTarget();
 
-    expect(mockNav.toSavedRecipes).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('SavedRecipes'))).toBeVisible();
   });
 
   it('point at My recipes once one is imported or written, and open it from there', async () => {
@@ -686,7 +655,7 @@ describe('the tips', () => {
 
     pressTarget();
 
-    expect(mockNav.toMyRecipes).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('MyRecipes'))).toBeVisible();
   });
 
   it('point at the pantry search, and open its picker from there', async () => {
