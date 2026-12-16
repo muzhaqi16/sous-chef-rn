@@ -62,26 +62,31 @@ describe('judgeDeduction', () => {
     expect(
       validateDeductionQuantity('1/3', shared(0.3338), 'waste', onError),
     ).toBe(0.3338);
-    expect(onError).not.toHaveBeenCalled();
-  });
-
-  it('reads a value that displays as the whole stock as the whole stock', () => {
-    expect(
-      validateDeductionQuantity('1 1/3', shared(1.32), 'consume', onError),
-    ).toBe(1.32);
-    expect(onError).not.toHaveBeenCalled();
-  });
-
-  it('reads the whole-stock seed as the whole stock where the display rounds the stock differently', () => {
-    // 0.2695 displays as "1/4" but seeds as "0.27".
     expect(
       validateDeductionQuantity('0.27', shared(0.2695), 'waste', onError),
     ).toBe(0.2695);
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it('records an amount below the stock as typed, even where both display alike', () => {
-    // 0.315 and 0.34 both display as "1/3".
+  it('reads a value that displays as the whole stock as the whole stock', () => {
+    // 1.3332 displays as "1 1/3".
+    expect(
+      validateDeductionQuantity('1 1/3', shared(1.3332), 'consume', onError),
+    ).toBe(1.3332);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('refuses a fraction near a stock that displays as a decimal', () => {
+    // 1.32 displays as "1.32", so "1 1/3" is more than is shown.
+    expect(
+      validateDeductionQuantity('1 1/3', shared(1.32), 'consume', onError),
+    ).toBeNull();
+    expect(onError).toHaveBeenCalledWith(
+      'Cannot consume more than available quantity (1.32 cups)',
+    );
+  });
+
+  it('records an amount below the stock as typed', () => {
     expect(
       validateDeductionQuantity('0.315', shared(0.34), 'consume', onError),
     ).toBe(0.315);

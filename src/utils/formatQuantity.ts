@@ -13,9 +13,9 @@ const MAX_DECIMALS = 3;
 // list reads "7/10 cup".
 const COOKING_DENOMINATORS = new Set([2, 3, 4, 6, 8]);
 
-// Wide enough to catch a float32 round trip: the API stores 1/3 and echoes back
-// 0.33333334, which is 3e-9 off the nearest third.
-const TOLERANCE = 0.02;
+// Two quantities equal to `MAX_DECIMALS` places are the same quantity, so a
+// float32 round trip (the API echoes 1/3 as 0.33333334) still reads 1/3.
+const SAME_QUANTITY_TOLERANCE = 0.5 * 10 ** -MAX_DECIMALS;
 
 // Seeds the fraction as an integer PAIR: fraction.js's float constructor
 // searches for an exact rational, and that search costs 273 ms for 0.33333334
@@ -63,12 +63,14 @@ export function formatQuantityAsFraction(
     : formatQuantity(qty);
 }
 
-/** The nearest cooking fraction within `TOLERANCE`, or null when none fits. */
+/** The cooking fraction equal to the value to three places, or null when none is. */
 function cookingFraction(qty: number): Fraction | null {
   const scaled = Math.round(qty * SCALE);
   // A quantity this large has no cooking fraction to find anyway.
   if (!Number.isSafeInteger(scaled)) return null;
-  const simplified = new Fraction(scaled, SCALE).simplify(TOLERANCE);
+  const simplified = new Fraction(scaled, SCALE).simplify(
+    SAME_QUANTITY_TOLERANCE,
+  );
   return COOKING_DENOMINATORS.has(Number(simplified.d)) ? simplified : null;
 }
 
@@ -240,12 +242,9 @@ export function formatPackageSize(
   return formatQuantityWithUnit(quantity, unit).replaceAll(' ', NO_BREAK_SPACE);
 }
 
-// Two quantities equal to `MAX_DECIMALS` places are the same quantity.
-const INPUT_ROUND_TRIP_TOLERANCE = 0.5 * 10 ** -MAX_DECIMALS;
-
 /** Whether an edited quantity is the one that seeded it, as far as the field can show. */
 export function isUnchangedQuantity(edited: number, stored: number): boolean {
-  return Math.abs(edited - stored) <= INPUT_ROUND_TRIP_TOLERANCE;
+  return Math.abs(edited - stored) <= SAME_QUANTITY_TOLERANCE;
 }
 
 /**
@@ -264,12 +263,7 @@ export function formatQuantityForInput(
     quantityKeypadTypesFractions()
   ) {
     const fraction = cookingFraction(quantity);
-    if (
-      fraction &&
-      Math.abs(fraction.valueOf() - quantity) <= INPUT_ROUND_TRIP_TOLERANCE
-    ) {
-      return fraction.toFraction(notation === 'mixed');
-    }
+    if (fraction) return fraction.toFraction(notation === 'mixed');
   }
   return formatNumberForInput(Number(quantity.toFixed(MAX_DECIMALS)));
 }

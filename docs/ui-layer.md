@@ -757,8 +757,9 @@ The rules are in `ui.md` § Forms; the mechanisms:
 The rules are in `ui.md` § Quantities and money; the mechanisms:
 
 - **`formatQuantityForDisplay`** (`src/utils/formatQuantity.ts`) renders a cooking
-  fraction where one fits (`1/2`, `1/3`, `1/8`, `1 1/4`) and at most three
-  decimals otherwise, since 1/8 is 0.125: 177.4412 reads `177.441`.
+  fraction (`1/2`, `1/3`, `1/8`, `1 1/4`) only where it equals the value to
+  three places, as the input does, and at most three decimals otherwise, since
+  1/8 is 0.125: 177.4412 reads `177.441`, and a weighed 1.82 lb reads `1.82`.
 - **`QuantityTextInput`** is the field a quantity is typed in (`FractionInput`,
   `EditableCounter`, the list's quantity sheet). It opens iOS's
   numbers-and-punctuation pad, which has `/` and a space, and Android's decimal

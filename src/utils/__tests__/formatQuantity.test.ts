@@ -90,6 +90,11 @@ describe('formatQuantityDisplay', () => {
     );
   });
 
+  it('writes a weighed amount near a fraction as weighed, as its edit field does', () => {
+    expect(formatQuantityDisplay(1.82, { symbol: 'lb' })).toBe('1.82 lb');
+    expect(formatQuantityForInput(1.82)).toBe('1.82');
+  });
+
   it('formats integers cleanly', () => {
     expect(formatQuantityDisplay(5, { symbol: 'lb' })).toBe('5 lb');
   });
@@ -309,10 +314,13 @@ describe('formatQuantityAsFraction', () => {
     expect(formatQuantityAsFraction(0.07)).toBe('0.07');
   });
 
-  it('handles tolerance-based matching for floating point', () => {
-    // 0.5 + small floating-point error should still match 1/2
-    expect(formatQuantityAsFraction(0.501)).toBe('1/2');
-    expect(formatQuantityAsFraction(0.499)).toBe('1/2');
+  it('writes a fraction only where it equals the value to three places', () => {
+    // What the API echoes for a stored 1/3, a float32.
+    expect(formatQuantityAsFraction(0.33333334)).toBe('1/3');
+    expect(formatQuantityAsFraction(0.333)).toBe('1/3');
+    expect(formatQuantityAsFraction(0.33)).toBe('0.33');
+    expect(formatQuantityAsFraction(0.501)).toBe('0.501');
+    expect(formatQuantityAsFraction(1.82)).toBe('1.82');
   });
 
   it('formats sixths', () => {
