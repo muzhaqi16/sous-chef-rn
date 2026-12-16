@@ -14,8 +14,6 @@ import { heldReplica } from '#replica/heldReplica';
 export interface ReplayContext {
   /** Whether this attempt follows a refusal naming a retired unit. */
   unitsRefreshed: boolean;
-  /** The id the server now gives a unit symbol. */
-  unitIdForSymbol: (symbol: string) => Promise<string | undefined>;
 }
 
 export type ReplayPreparer = (
@@ -24,17 +22,40 @@ export type ReplayPreparer = (
 ) => Promise<OperationVariables>;
 
 type Input = Record<string, unknown>;
+export type UnitRef = Record<string, unknown>;
 
-/** The unit ids a queued input names: `unit.id`, a flat `unitId`, and per line. */
-function unitIdsOf(input: Input): string[] {
-  const own = [isRecord(input.unit) ? input.unit.id : undefined, input.unitId];
-  const lines = Array.isArray(input.items) ? (input.items as unknown[]) : [];
-  const perLine = lines.map(line =>
-    isRecord(line) && isRecord(line.unit) ? line.unit.id : undefined,
+/** Every input field that takes a `UnitRefInput` is `unit` or `…Unit`. */
+const takesUnitRef = (field: string) =>
+  field === 'unit' || field.endsWith('Unit');
+
+/** The unit references `value` holds, however deep. */
+function unitRefsIn(value: unknown): UnitRef[] {
+  if (Array.isArray(value)) return value.flatMap(unitRefsIn);
+  if (!isRecord(value)) return [];
+  return Object.entries(value).flatMap(([field, held]) =>
+    takesUnitRef(field) && isRecord(held) ? [held] : unitRefsIn(held),
   );
-  return [...own, ...perLine].filter(
-    (id): id is string => typeof id === 'string' && id !== '',
+}
+
+type Restate = (ref: UnitRef) => UnitRef;
+
+/** `record` with each unit reference in it, however deep, put through `restate`. */
+const restatingFields = (record: Input, restate: Restate): Input =>
+  Object.fromEntries(
+    Object.entries(record).map(([field, held]) => [
+      field,
+      takesUnitRef(field) && isRecord(held)
+        ? restate(held)
+        : restatingUnits(held, restate),
+    ]),
   );
+
+/** `value` with each unit reference in it, however deep, put through `restate`. */
+export function restatingUnits(value: unknown, restate: Restate): unknown {
+  if (Array.isArray(value)) {
+    return value.map((each: unknown) => restatingUnits(each, restate));
+  }
+  return isRecord(value) ? restatingFields(value, restate) : value;
 }
 
 const capturedSymbolKey = (unitId: string) => `unit:${unitId}`;
@@ -48,9 +69,8 @@ const unitSymbolOf = (unitId: string): string | undefined =>
  * vocabulary repair may retire the id before the replay runs.
  */
 export function captureUnitSymbols(mutation: QueuedMutation): ReplayInputs {
-  const input: unknown = mutation.variables.input;
-  if (!isRecord(input)) return {};
-  const entries = unitIdsOf(input).flatMap(id => {
+  const entries = unitRefsIn(mutation.variables.input).flatMap(({ id }) => {
+    if (typeof id !== 'string' || id === '') return [];
     const symbol = unitSymbolOf(id);
     return symbol ? [[capturedSymbolKey(id), symbol]] : [];
   });
@@ -68,26 +88,24 @@ const symbolFor = (
  * vocabulary repair retired cannot be re-resolved, a symbol can. `@oneOf`, so
  * the symbol replaces the id.
  */
-function bySymbol(mutation: QueuedMutation, ref: unknown): unknown {
-  if (!isRecord(ref) || typeof ref.id !== 'string') return ref;
+function bySymbol(mutation: QueuedMutation, ref: UnitRef): UnitRef {
+  if (typeof ref.id !== 'string') return ref;
   const symbol = symbolFor(mutation, ref.id);
   return symbol ? { symbol } : ref;
 }
 
 /**
  * A single row's unit keeps the id it captured a symbol for until a refusal
- * names that id retired: the service creates a counting unit for a symbol it
- * does not know, so sending the symbol first can turn a renamed unit into a
- * stray one.
+ * names that id retired: the id names a unit renamed since, where its
+ * captured symbol names another unit, or none.
  */
 function rowUnitRef(
   mutation: QueuedMutation,
   { unitsRefreshed }: ReplayContext,
-  ref: unknown,
-): unknown {
+  ref: UnitRef,
+): UnitRef {
   const holdsId =
     !unitsRefreshed &&
-    isRecord(ref) &&
     typeof ref.id === 'string' &&
     mutation.replayInputs?.[capturedSymbolKey(ref.id)] !== undefined;
   return holdsId ? ref : bySymbol(mutation, ref);
@@ -95,36 +113,28 @@ function rowUnitRef(
 
 /**
  * The input with each unit restated for the server as it stands. A batch
- * line goes by symbol on every attempt: its refusal does not say which
- * reference failed, so waiting for one would lose the line. A flat `unitId`
- * (which takes no symbol) is re-resolved to the unit's current id once a
- * refusal has named it retired.
+ * line's units go by symbol on every attempt: its refusal does not say which
+ * reference failed, so waiting for one would lose the line.
  */
-export async function withCurrentUnits(
-  mutation: QueuedMutation,
-  context: ReplayContext,
-): Promise<OperationVariables> {
-  const { unitsRefreshed, unitIdForSymbol } = context;
+export const withCurrentUnits: ReplayPreparer = (mutation, context) => {
   const { variables } = mutation;
   const input: unknown = variables.input;
-  if (!isRecord(input)) return variables;
-
-  const next: Input = { ...input };
-  if ('unit' in input) next.unit = rowUnitRef(mutation, context, input.unit);
-  if (Array.isArray(input.items)) {
-    next.items = (input.items as unknown[]).map(line =>
-      isRecord(line) && 'unit' in line
-        ? { ...line, unit: bySymbol(mutation, line.unit) }
-        : line,
-    );
-  }
-  if (unitsRefreshed && typeof input.unitId === 'string') {
-    const symbol = symbolFor(mutation, input.unitId);
-    const current = symbol ? await unitIdForSymbol(symbol) : undefined;
-    if (current) next.unitId = current;
-  }
-  return { ...variables, input: next };
-}
+  if (!isRecord(input)) return Promise.resolve(variables);
+  const { items, ...row } = input;
+  const restated = restatingFields(row, ref =>
+    rowUnitRef(mutation, context, ref),
+  );
+  return Promise.resolve({
+    ...variables,
+    input:
+      items === undefined
+        ? restated
+        : {
+            ...restated,
+            items: restatingUnits(items, ref => bySymbol(mutation, ref)),
+          },
+  });
+};
 
 /** Replays the write exactly as queued. */
 export const asQueued: ReplayPreparer = mutation =>

@@ -639,12 +639,18 @@ What a replay restates is only what the device knows better by then. `prepareRep
 (`preparationRegistry.ts`), which also names the writes `queueLink` takes offline without the caller's
 `localFirst` opt-in:
 
-- **Units** (`withCurrentUnits`, `replayPreparation.ts`): the unit's symbol is captured when the write
-  is queued (`replayInputs['unit:<id>']`, else read from the cache), since an id the vocabulary repair
-  retired cannot be re-resolved and a symbol can. A batch line always sends its unit by symbol. A single
-  row whose symbol was captured keeps its id until a refusal names it retired, since the service creates
-  a counting unit for a symbol it does not know. A flat `unitId` takes no
-  symbol, so after such a refusal the retry looks up the unit's current id by symbol (`unitBySymbol`).
+- **Units** (`withCurrentUnits`, `replayPreparation.ts`): every `UnitRefInput` the input holds, however
+  deep (each sits under a field named `unit` or `…Unit`), has its symbol captured when the write is
+  queued (`replayInputs['unit:<id>']`, else read from the held units), since an id the vocabulary repair
+  retired cannot be re-resolved and a symbol can. A batch line always sends its units by symbol. A single
+  row whose symbol was captured keeps its ids until a refusal names one retired, since an id still names
+  a unit renamed since, which its captured symbol no longer does.
+- **A shopping line's unit** (`inTheLineUnit`, `features/shoppingList/offline/`): an add with no
+  amount leaves the line's unit to the server (its item's unit, else a piece), so until the add is
+  answered the line names none, and an update made meanwhile states the line's amounts in pieces,
+  marked `inLineUnit`. It queues behind the add (§ 5), and its replay states them in the unit the
+  add's answer landed on the line. Online, an update made while the add is on the wire is sent at
+  once (§ 5's open gap).
 - **A pantry create** (`preparePantryItemCreate`, `features/pantry/offline/`) replays with
   `shouldForceAdd: true`, so a stack for the same item and unit another member added meanwhile absorbs it
   (`outcome: MERGED`) instead of refusing it (§ 7).

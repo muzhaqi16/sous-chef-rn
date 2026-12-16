@@ -64,6 +64,15 @@ function createAmountInputOf(amount: NewStackAmount): StockAmountInput {
     : { measured: { value: quantity, unit: PIECE_REF } };
 }
 
+/**
+ * Packages naming no unit counted in pieces: beside a threshold or a cost,
+ * stated per a piece, a unit the server picked might not convert to them.
+ */
+const countedInPieces = (amount: StockAmountInput): StockAmountInput =>
+  amount.packages && !amount.packages.unit
+    ? { packages: { ...amount.packages, unit: PIECE_REF } }
+    : amount;
+
 /** The create a stack's add sends, forced: a held stack of the product joins it. */
 const createInputOf = ({
   item,
@@ -76,7 +85,12 @@ const createInputOf = ({
   netWeight,
   measurementProfile,
 }: NewPantryItem): Omit<CreatePantryItemInput, 'id' | 'pantryId' | 'today'> => {
-  const quantity = createAmountInputOf(amount);
+  const stated = createAmountInputOf(amount);
+  const statesPerUnit =
+    thresholds?.minQuantity != null ||
+    thresholds?.restockQuantity != null ||
+    purchase?.costPerUnit != null;
+  const quantity = statesPerUnit ? countedInPieces(stated) : stated;
   // A cost and the thresholds are in the unit the amount lands in.
   const unit = unitNamedBy(quantity) ?? PIECE_REF;
   const inUnit = (value: number | null | undefined) =>

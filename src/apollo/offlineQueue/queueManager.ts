@@ -46,7 +46,6 @@ import {
   subjectTypeOf,
   withoutSubjects,
 } from './queuedSubject';
-import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { proactiveTokenRefresh } from '../links/refreshToken';
 import { LogoutCleanup } from '../logoutCleanup';
 import { refreshUnitVocabulary } from './refreshUnitVocabulary';
@@ -459,14 +458,6 @@ export class QueueManager {
     try {
       variables = await prepareReplay(mutation, {
         unitsRefreshed: this.staleReferenceRetried.has(mutation.id),
-        unitIdForSymbol: async symbol => {
-          const { data } = await client.query({
-            query: GetUnitBySymbolDocument,
-            variables: { symbol },
-            fetchPolicy: 'network-only',
-          });
-          return data?.unitBySymbol?.id;
-        },
       });
     } catch (error) {
       throw new ReplayNotPreparedError(mutation.operationName, error);

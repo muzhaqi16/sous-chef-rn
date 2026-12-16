@@ -13,12 +13,18 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import {
+  AddItemToShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAddShoppingItem';
+import { queueManager } from '#apollo/offlineQueue/queueManager';
+import { useStore } from '#store';
+import { anAccount } from '#/test-utils/builders/account';
+import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
@@ -289,6 +295,96 @@ describe('a recorded purchase', () => {
       purchasedQuantity: 2,
       purchasedPrice: { amount: 4.5 },
     });
+  });
+
+  it('is in the unit the server picks for a line added with no amount, bought before the add is sent', async () => {
+    // The server's add default counts milk by the gallon.
+    const server = new EdgeServer()
+      .answersFrom(AddItemToShoppingListDocument, ({ input }) => {
+        const [line] =
+          isRecord(input) && Array.isArray(input.items) ? input.items : [];
+        return {
+          addItemsToShoppingList: {
+            __typename: 'AddItemsToShoppingListPayload',
+            results: [
+              {
+                didSucceed: true,
+                item: {
+                  __typename: 'ShoppingListItem',
+                  id: isRecord(line) ? String(line.id) : '',
+                  version: 1,
+                  shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+                  quantity: { value: 1, unitId: GALLON.id, unit: GALLON },
+                  purchaseInfo: { isPurchased: false, movedToPantryAt: null },
+                },
+              },
+            ],
+          },
+        };
+      })
+      .answersFrom(UpdateShoppingListItemDocument, ({ input }) => ({
+        updateShoppingListItem: {
+          __typename: 'UpdateShoppingListItemPayload',
+          shoppingListItem: {
+            __typename: 'ShoppingListItem',
+            id: isRecord(input) ? String(input.id) : '',
+            version: 2,
+            shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+            purchaseInfo: { isPurchased: true, movedToPantryAt: null },
+          },
+          shoppingList: { id: 'list-1' },
+        },
+      }));
+    const { result } = renderHookOnDevice(
+      () => ({
+        add: useAddShoppingItem({ listId: 'list-1' }),
+        toBuy: usePaginatedShoppingItems({ listId: 'list-1' }).state.unpurchased
+          .items,
+        write: usePurchaseListLine(),
+      }),
+      {
+        seed: [
+          anAccount({ id: 'user-1' }),
+          aShoppingList({ id: 'list-1', currency: 'EUR' }),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    await act(async () => {
+      await result.current.add.addItem({ itemName: 'Milk' });
+    });
+    const [added] = result.current.toBuy;
+    await act(async () => {
+      await result.current.write.recordPurchase(String(added?.id), {
+        purchasedQuantity: 2,
+        purchasedPrice: 4.5,
+      });
+    });
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+      void queueManager.processQueue();
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    // A replay names the unit by its symbol, as it captured none for it.
+    const gallons = { symbol: 'gal' };
+    expect(sent(server)).toEqual([
+      expect.objectContaining({
+        purchaseTracking: {
+          isPurchased: true,
+          purchasedQuantity: { value: 2, unit: gallons },
+          unitPrice: {
+            money: { amount: '4.5', currencyCode: 'EUR' },
+            per: { value: 1, unit: gallons },
+          },
+        },
+      }),
+    ]);
   });
 
   it('sends no price when none was paid, and drops a refused record, saying why', async () => {

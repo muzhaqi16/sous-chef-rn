@@ -3,8 +3,8 @@ import { requirePlatform } from '#platform/install';
 import { logger } from '#utils/environment';
 
 /**
- * A blob written before the phone kept the app's language may still hold the
- * person's pick, until the next write leaves it out. Android takes it as the
+ * A blob written before the phone kept the app's language may hold the
+ * person's pick, read as the upgrade discards that blob. Android takes it as the
  * per-app language, as its guide advises for an app moving its own picker
  * over; iOS lets no app set its language, so there the phone's applies.
  */

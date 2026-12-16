@@ -15,7 +15,7 @@ describe('isNetworkError', () => {
     expect(isNetworkError(error)).toBe(true);
   });
 
-  it('does not read a TypeError from a bug as a network failure', () => {
+  it('does not read a TypeError the code throws as a network failure', () => {
     // Only the HTTP link's fetch boundary turns a TypeError into the network.
     expect(
       isNetworkError(new TypeError("Cannot read property 'id' of undefined")),

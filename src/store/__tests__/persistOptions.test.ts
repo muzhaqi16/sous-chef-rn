@@ -84,7 +84,7 @@ describe('store persist options', () => {
       expect(functionKeys).toEqual([]);
     });
 
-    it('regression: previously-leaked derived/session state stays transient', () => {
+    it('keeps derived and session state out of the blob', () => {
       const keys = partializedKeys();
       // v11 — circuit-breaker output
       expect(keys).not.toContain('apiReachable');

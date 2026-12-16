@@ -51,10 +51,7 @@ kinds of rule test stay:
   config, a type, a behaviour test or a platform setting replaces it, and is
   never moved to review.
 
-Any other rule test is removed once its rule has its new home. A bug fix gets a
-regression test, seen failing before the fix: a case in the owning module's
-behaviour test where that test exercises the real behaviour, else a new test at
-the lowest level that reproduces the bug, for a bug found along the way too.
+Any other rule test is removed once its rule has its new home.
 
 | Rule                                                                                      | Enforces                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -184,6 +181,11 @@ The GraphQL set's `require-selections` also requires `converged` and
 `pageInfo` wherever a type has them (`requireAllFields`): a write reads
 whether its answer converged, and a connection page states whether more
 follows.
+
+The Jest set's `valid-title` also refuses a title naming a bug, a regression
+or a repro (`disallowedWords`): a test is named for the behaviour it checks,
+and a fix's case is a row or step of that behaviour's (`CLAUDE.md` § How rules
+are held).
 
 The testing-library set is the one RNTL's docs recommend. Only RNTL's `render`,
 `renderOnDevice` and `renderWithApollo` count as renders

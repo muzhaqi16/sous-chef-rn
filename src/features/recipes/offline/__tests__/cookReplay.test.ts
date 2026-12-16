@@ -23,7 +23,6 @@ const queuedCook = (input: Record<string, unknown>) =>
 
 const context: ReplayContext = {
   unitsRefreshed: false,
-  unitIdForSymbol: () => Promise.resolve(undefined),
 };
 
 const holdMealAt = (version: number) =>

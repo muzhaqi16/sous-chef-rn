@@ -29,7 +29,6 @@ const queued = (overwrites: boolean) =>
 const context = {
   cache: makeCache(),
   unitsRefreshed: false,
-  unitIdForSymbol: () => Promise.resolve(undefined),
 };
 
 /** Another member's change has moved the eggs on to version 7. */

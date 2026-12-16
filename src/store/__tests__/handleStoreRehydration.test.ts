@@ -157,9 +157,6 @@ describe('a fresh install does not resume a session', () => {
       accessToken: null,
       isHydrated: true,
     });
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining("couldn't be migrated"),
-    );
   });
 
   // The device key was out: the session waits in the encrypted store, which

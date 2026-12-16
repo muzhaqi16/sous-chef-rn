@@ -3,8 +3,8 @@ import {
   heldReceiptPhotoConsent,
   useReceiptPhotoConsentAnswer,
   useRecordReceiptPhotoConsent,
-  useRereadAccount,
 } from '#entities/account/consentData';
+import { useRereadAccount } from '#entities/account/accountData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { RECEIPT_PHOTO_NOTICE_VERSION } from '../domain/photoConsent';
 
@@ -30,6 +30,7 @@ export const receiptPhotoConsentNow = (): ReceiptPhotoConsent =>
 export function useReceiptPhotoConsent() {
   const consent = consentOf(useReceiptPhotoConsentAnswer());
   const record = useRecordReceiptPhotoConsent();
+  const reread = useRereadAccount();
   return {
     consent,
     /** An answer is recorded online only: the server orders them. */
@@ -42,6 +43,8 @@ export function useReceiptPhotoConsent() {
         noticeVersion: RECEIPT_PHOTO_NOTICE_VERSION,
       }),
     /** A refused photo upload: the account's answer may have changed. */
-    readAgain: useRereadAccount(),
+    readAgain: () => {
+      void reread();
+    },
   };
 }

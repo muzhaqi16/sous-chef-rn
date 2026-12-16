@@ -43,10 +43,12 @@ the device's rows immediately and replay through an offline queue.
 - **A test checks behaviour**, the app's or an installed library's (a probe).
   The only rule tests are the lint config's specs and the guards of data loss,
   launch, release or security (`docs/rules/README.md` § Kept rule tests).
-- **A bug fix gets a regression test, seen failing before the fix**: a case in
-  the owning module's behaviour test where that test exercises the real
-  behaviour, else a new test at the lowest level that reproduces the bug. A
-  bug fixed along the way gets one too.
+- **A test is written for a behaviour, never for a bug.** A fix, one made
+  along the way too, leaves the behaviour it restores covered in the test of
+  the module or feature that owns it: by a case that already holds it, else a
+  row or step added to the case for that behaviour, named for what the code
+  does. No case, `describe` or file is built around one failure or named for
+  a bug (`jest/valid-title`); a new step is seen failing with the fix undone.
 
 ## Commands
 
