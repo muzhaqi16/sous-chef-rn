@@ -91,14 +91,3 @@ export function useRecordReceiptPhotoConsent(): (
   const client = useApolloClient();
   return given => recordReceiptPhotoConsent(client, given);
 }
-
-/**
- * Reads the account again: a refused photo upload can mean another device
- * withdrew the answer this one holds.
- */
-export function useRereadAccount(): () => void {
-  const client = useApolloClient();
-  return () => {
-    void rereadAccountRow(client);
-  };
-}
