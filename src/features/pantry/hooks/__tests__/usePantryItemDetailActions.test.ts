@@ -121,7 +121,7 @@ describe('deleting the stack', () => {
   });
 
   // A deep link or a notification can open a stack outside the selected pantry.
-  it('takes the stack alone away and goes back at once, whichever pantry is selected, before the server answers', async () => {
+  it('takes the stack alone away, whichever pantry is selected, before the server answers', async () => {
     const { result, server } = renderActions({
       selectedPantryId: 'pantry-other',
     });
@@ -135,10 +135,9 @@ describe('deleting the stack', () => {
     ]);
     expect(result.current.milk).toBeNull();
     expect(result.current.jam).not.toBeNull();
-    expect(goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('deletes with no pantry selected, from the stack’s own, and goes back once', async () => {
+  it('deletes with no pantry selected, from the stack’s own', async () => {
     const { result, server } = renderActions(
       { selectedPantryId: null },
       {
@@ -155,7 +154,10 @@ describe('deleting the stack', () => {
     confirm();
     await server.answered(DeletePantryItemDocument);
 
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
+      { input: { id: 'item-1' } },
+    ]);
+    expect(result.current.milk).toBeNull();
   });
 
   it('does not pretend to delete when no pantry can be found at all', () => {
@@ -169,10 +171,9 @@ describe('deleting the stack', () => {
 
     expect(lastAlert().title).toBe(t('labels.error'));
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
-    expect(goBack).not.toHaveBeenCalled();
   });
 
-  it('returns to the list when another member deleted it first', async () => {
+  it('takes the stack as gone, with no error, when another member deleted it first', async () => {
     const { result, server } = renderActions(
       {},
       {
@@ -190,7 +191,8 @@ describe('deleting the stack', () => {
     confirm();
     await server.answered(DeletePantryItemDocument);
 
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(result.current.milk).toBeNull();
+    expect(lastAlert().title).toBe(t('labels.deleteNamed', { name: 'Milk' }));
   });
 
   it('says so, and puts the stack back, when the server refuses', async () => {

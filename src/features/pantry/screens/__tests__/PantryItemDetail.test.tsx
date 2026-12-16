@@ -25,6 +25,7 @@ import type { ReadingSystem } from '#domain/measure';
 import type { Money } from '#domain/money';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -95,6 +96,8 @@ interface Open {
   stockChecks?: boolean;
   /** The pantry lands before the reference data, so its units are not held. */
   aheadOfReference?: boolean;
+  /** Opened from the tabs, which stand beneath it; else it is the only screen. */
+  fromTabs?: boolean;
 }
 
 /**
@@ -127,6 +130,7 @@ function renderDetail({
   server = holdingIt(),
   stockChecks = true,
   aheadOfReference = false,
+  fromTabs = false,
 }: Open = {}) {
   const pantry = aPantry({
     id: 'p1',
@@ -136,6 +140,7 @@ function renderDetail({
   });
   renderOnDevice(<PantryItemDetail route={{ params: { itemId } }} />, {
     screens: reached,
+    ...(fromTabs && { from: { name: 'Home' } }),
     seed: [
       anAccount({ readsIn, pricesOn: true }),
       aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
@@ -485,6 +490,22 @@ describe('what a member may do', () => {
     expect(
       screen.getByText(standInText('PantryItem', { itemId: 'pi1' })),
     ).toBeVisible();
+  });
+});
+
+describe('deleting the stack', () => {
+  it('goes back to where it was opened once confirmed, before the server answers', async () => {
+    const server = await openDetail({ fromTabs: true });
+
+    pressHeaderAction(pantryTestIDs.itemDeleteButton);
+    const [, , buttons] =
+      jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
+    const confirm = buttons?.find(button => button.style === 'destructive');
+    if (!confirm?.onPress) throw new Error('no confirm button');
+    act(() => confirm.onPress?.());
+    await server.receives(DeletePantryItemDocument);
+
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 });
 
