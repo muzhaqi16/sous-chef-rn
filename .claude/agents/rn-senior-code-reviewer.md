@@ -37,9 +37,10 @@ the diff names when you were given none.
    states library behaviour; open its probe only when the change contradicts it.
 4. **Check correctness and design.** Report what a rule does not name but a
    senior reviewer would: wrong behaviour, a race, data loss, an unhandled
-   error path, a missing or shallow test (a bug fix whose test was not seen
-   failing), needless complexity, an abstraction with one user, a name that
-   misleads. Give the reason in one clause. A point of taste with no reason
+   error path, a missing or shallow test (a fix whose behaviour no test
+   covers), a test written for a bug instead of a behaviour (a case or
+   `describe` built around one failure, beside the case for the behaviour),
+   needless complexity, an abstraction with one user, a name that misleads. Give the reason in one clause. A point of taste with no reason
    beyond preference is a `nit`.
 5. **Look for a copy.** For each new function, hook, component or type, search
    for an existing one that does the same job in the kit (`src/components/`,

@@ -650,6 +650,24 @@ const overrides = [
       'jest/no-conditional-expect': 'off',
       'jest/no-mocks-import': 'off',
       'jest/no-export': 'off',
+      // A test is named for the behaviour it checks, never for a bug.
+      'jest/valid-title': [
+        'error',
+        {
+          disallowedWords: [
+            'bug',
+            'bugs',
+            'regression',
+            'regressions',
+            'regressed',
+            'repro',
+            'reproduce',
+            'reproduces',
+            'reproduced',
+            'reproduction',
+          ],
+        },
+      ],
 
       // The React preset (`eslint.config.js`) names React's package.
       'testing-library/no-dom-import': ['error', 'react-native'],

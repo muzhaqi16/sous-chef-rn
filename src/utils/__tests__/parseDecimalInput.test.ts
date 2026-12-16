@@ -19,17 +19,16 @@ beforeEach(() => {
 });
 
 describe('parseDecimalInput', () => {
-  describe('the bug it exists for', () => {
+  describe('comma decimals', () => {
     it.each([
       ['4,99', 4.99],
       ['0,5', 0.5],
       ['14,5', 14.5],
       ['3,4', 3.4],
     ])(
-      'reads comma-decimal %s as %p (parseFloat silently gave the integer part)',
+      'reads %s as %p, where parseFloat stops at the comma',
       (input, expected) => {
         expect(parseDecimalInput(input)).toBe(expected);
-        // The regression being fixed: parseFloat truncates at the comma.
         expect(parseFloat(input)).not.toBe(expected);
       },
     );
