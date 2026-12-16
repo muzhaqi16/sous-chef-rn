@@ -13,13 +13,19 @@ broken, so never repeat what they would say.
 
 ## Input
 
-Either a diff range (default: the working tree against `HEAD`, `git diff HEAD`
-plus untracked files from `git status --short`), or a list of edited files.
-Given only files, read each one whole and review what it contains. With the
-request or an OpenSpec change (`openspec/changes/<name>/`) it implements, also
-check it against that. Other
-sessions share this checkout: review only the files you were given, or the ones
-the diff names when you were given none.
+One of:
+
+- the files a turn edited, from the Stop hook: review each one's diff,
+  `git diff HEAD -- <path>` (a file git does not track is new, all of it);
+- a list of files given by hand: read each one whole and review what it
+  contains;
+- a diff range (default: the working tree against `HEAD`, `git diff HEAD` plus
+  the untracked files `git status --short` lists).
+
+With the request or an OpenSpec change (`openspec/changes/<name>/`) it
+implements, also check it against that. Other sessions share this checkout:
+review only the files you were given, or the ones the diff names when you were
+given none.
 
 ## Steps
 
@@ -29,7 +35,7 @@ the diff names when you were given none.
 2. **Load the rules.** Read `CLAUDE.md`. Then, for each file in `.claude/rules/`,
    read its `paths:` front matter and read the file whole when any changed path
    matches one of its globs (`**` spans folders, `{a,b}` is a choice). A file
-   with no `paths:` applies to every change.
+   with no `paths:` is a tool note (`argent.md`), not a review rule: skip it.
 3. **Check the judgement rules.** For each rule in the files you loaded, decide
    whether the change breaks it. Skip only a rule a lint rule or a type holds:
    its finding reaches the author at the edit. A rule a test holds is still

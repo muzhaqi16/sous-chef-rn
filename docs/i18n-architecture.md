@@ -24,14 +24,13 @@ in JSX unambiguously the hook's.
 Both are `TranslateFn` (`src/i18n/types.ts`) when passed across a function
 boundary. Both take i18next's full options — `t('key', { count })`,
 `t('key', 'English fallback')` — so nothing needs `getI18n().t(...)`; a
-`no-restricted-imports` entry bans `getI18n` outside `src/i18n` and the modules
-that read or change the language.
+`no-restricted-imports` entry bans `getI18n` outside `src/i18n`.
 
 ### Where copy lives
 
 A feature owns its copy: `src/features/<name>/locales/{en,es,it,sq}.json` holds
 its namespaces, and `src/i18n/locales/` holds only what is shared (`errors`,
-`labels`, `empty`, `auth`, `navigation`, …). `src/i18n/featureLocales.ts` merges
+`labels`, `empty`, `navigation`, …). `src/i18n/featureLocales.ts` merges
 them at init, reading each feature's `locales` from its `manifest.static.ts`
 through `STATIC_FEATURE_REGISTRY` — never the screen-bearing `FEATURE_REGISTRY`,
 which would pull every screen onto the launch path, since `i18n/config` is

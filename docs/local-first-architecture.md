@@ -8,8 +8,8 @@ round-trip and while fully offline**. The API is for **syncing across collaborat
 prerequisite for the action. Online-only features (smart search, barcode lookup, recipe
 discovery/AI, invites/sharing, auth, image upload) degrade rather than block.
 
-This document describes how the system actually works today. It supersedes the original planning
-notes; where the implementation diverged from the plan, the divergence is called out.
+This document describes how the system works today. Where the build left the original planning
+notes, and when: [`local-first-decision.md`](local-first-decision.md).
 
 ---
 
@@ -411,10 +411,11 @@ A nested online-only entity (`unit`, `item`) is read from Apollo's cache by
 `cachedRecord`, through the named fragment the feed spreads for it: a field the
 cache holds whole is taken, one it holds in part keeps its default.
 
-An edit that names a nested record holds to the same rule: `localBrand` and
-`localUnit` (`features/catalog/cache/localRefs.ts`) return it complete, as held
-or from what the form shows, and a typed name shows under an id of its own. Both
-live in the write's rows, so the answer replaces them.
+An edit that names a nested record holds to the same rule: `localBrand`
+(`src/entities/brand/localBrand.ts`) returns it complete, as held or from what
+the form shows, and a typed name shows under an id of its own. It lives in the
+write's rows, so the answer replaces it. A unit is never minted: a write names
+one by `{ id }` or a canonical `{ symbol }`.
 
 The shopping add path is shared rather than copied:
 
@@ -962,20 +963,7 @@ replay only after their parent has landed — the drain reads the parent referen
   keeps a newer copy over an older answer (`src/replica/__tests__/rowWrites.test.ts`); the link judges
   what Apollo stores (`normalizedRowMerge.library.test.ts`).
 
-## 13. Divergences from the original plan (for the record)
-
-- **No `useLocalFirstMutation` primitive** (planned §3.1). Replaced by `useLocalWrite` over
-  `pendingWrites.send`, one `defineRowWrite` per operation (§2), the shared row writers (§4) and
-  `settleMutation`.
-- **Identity is client-generated cuid2** (planned §8), not temp-id + reconciliation. This removed the
-  largest planned subsystem — the `idMapping` / `resolveIds` / temp-id machinery has been fully deleted
-  (no references remain in the codebase).
-- **Offline-UX shipped** (planned Phase 4): the offline indicator (`OfflineStatusPill` + `OfflineTransitionAnnouncer`) covers device-offline and API-down,
-  with a live pending-changes count (§9).
-- **Replay through `Sync*` twins retired** (2026-09): every queued write replays as its canonical
-  mutation (§ 5), after the API made each safe to re-send and deprecated the twins.
-
-## 14. Key files
+## 13. Key files
 
 | Area                                               | File                                                                                                                                                                                                             |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

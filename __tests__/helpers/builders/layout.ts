@@ -4,7 +4,7 @@
  * (a `View`, a `TextInput`) answers `getBoundingClientRect`, `measure`,
  * `measureInWindow` and `measureLayout` with the rect `measuresAt` states;
  * after `laysOut`, each `View` also reports it as it mounts (`onLayout`). Both
- * end with the test. Probe: the harness's layout cases (`renderOnDevice.test.tsx`).
+ * end with the test. Tested by: the harness's layout cases (`renderOnDevice.test.tsx`).
  */
 import type { ViewInstance } from 'react-native';
 

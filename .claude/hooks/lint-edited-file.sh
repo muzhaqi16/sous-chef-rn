@@ -15,23 +15,28 @@ case "$file" in
   "$root"/*) ;;
   *) exit 0 ;;
 esac
+[ -f "$file" ] || exit 0
+cd "$root" || exit 0
+
+# The review takes every file the turn edits, whatever its type; one git
+# ignores (a generated file, local notes) is no part of a change.
+state="$root/node_modules/.cache/claude-hooks"
+mkdir -p "$state"
+find "$state" -maxdepth 1 -name "$session.*.review" ! -name "$session.$prompt.review" -delete
+if ! git check-ignore -q "$file"; then
+  grep -qxF "$file" "$state/$session.$prompt.review" 2>/dev/null ||
+    echo "$file" >>"$state/$session.$prompt.review"
+fi
+
 case "$file" in
   *.generated.ts) exit 0 ;;
   *.ts | *.tsx | *.js | *.mjs | *.graphql) ;;
   *) exit 0 ;;
 esac
-[ -f "$file" ] || exit 0
-
-state="$root/node_modules/.cache/claude-hooks"
-mkdir -p "$state"
 case "$file" in
   *.ts | *.tsx) echo "$file" >>"$state/$session.edited" ;;
 esac
-find "$state" -maxdepth 1 -name "$session.*.review" ! -name "$session.$prompt.review" -delete
-grep -qxF "$file" "$state/$session.$prompt.review" 2>/dev/null ||
-  echo "$file" >>"$state/$session.$prompt.review"
 
-cd "$root" || exit 0
 report=$(node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js \
   --cache --format json "$file" 2>/dev/null)
 
@@ -49,7 +54,7 @@ findings=$(node -e '
 
 if [ -n "$findings" ]; then
   {
-    echo "ESLint findings in the file just edited (every rule blocks; fix them, never disable):"
+    echo "ESLint findings in the file just edited (every rule blocks; fix each at its defect, and disable a rule only as docs/rules/README.md allows):"
     echo "$findings"
   } >&2
   exit 2

@@ -1,7 +1,8 @@
 ---
 paths:
   - 'src/navigation/**'
-  - 'src/features/*/screens/registration.ts'
+  - 'src/features/*/screens/**'
+  - 'src/hooks/apollo/usePreservedConnection.ts'
 ---
 
 # Navigation

@@ -12,6 +12,14 @@ A pull-to-refresh control matches its scrollable host: RNGH's or React Native's.
 
 An RNGH host is a FlashList rendering `SwipeAwareScrollComponent`, an import of RNGH's `ScrollView`, or a rendered `<SwipeAwareScrollComponent>`.
 
+## Use instead
+
+From `#components/atoms/themedComponents`:
+
+- Under an RNGH host: `refreshControl={<ThemedRefreshControl refreshing={…} onRefresh={…} />}`, passed explicitly.
+- Under React Native's `ScrollView` or a plain FlashList: `PlainScrollRefreshControl`.
+- An RNGH scroller that refreshes: render `SwipeAwareScrollComponent` (a FlashList's `renderScrollComponent`), never RNGH's `ScrollView` directly.
+
 ## Why
 
 RNGH's ScrollView hands its scroll gesture to the refresh control as `cloneElement(refreshControl, { block: scrollGesture })`, and `block` is in `NativeWrapperProps` — so only a control built by RNGH's `createNativeWrapper` routes it into `useNativeGesture`. Handed RN's plain control the prop is inert: no error, no warning, no arbitration on the pull.

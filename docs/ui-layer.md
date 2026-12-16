@@ -165,8 +165,9 @@ because no check can tell them apart:
     `setValue` counts only with `shouldDirty: true`.
 - **`Dialog`** (`src/components/templates/Dialog.tsx`) is a centred card over a
   scrim, for a short decision or a small form. The scrim and card fade
-  together; a `slide` would carry the scrim up with the card. The Modal is
-  `statusBarTranslucent`, so the dialog clears the safe area itself, and
+  together; a `slide` would carry the scrim up with the card. The app runs
+  edge-to-edge (`edgeToEdgeEnabled`), so the Modal draws under the status bar
+  and the dialog clears the safe area itself (`rt.insets`), and
   react-native-keyboard-controller's `KeyboardAvoidingView` (which also reaches
   an Android `Modal`) keeps it above the keyboard. `DialogBody` scrolls when
   the keyboard or a large text size leaves too little room; `DialogFooter`
@@ -644,8 +645,7 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   commits once. That commit lands while the skeletons are still up, and the
   placeholder guard discards it — so a list waiting on a commit, with no rows
   to reveal, waits forever; `rowCount: 0` releases it.
-- **`InteractionManager` is gone from React Native** (reading it throws in a
-  development build). Defer non-urgent work with `requestIdleCallback`.
+- **Deferring non-urgent work**: `.claude/rules/react.md` (`InteractionManager`).
 
 ## Autocomplete & dropdowns
 

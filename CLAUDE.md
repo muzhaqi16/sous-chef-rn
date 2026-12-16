@@ -9,24 +9,21 @@ the device's rows immediately and replay through an offline queue.
 
 - **Lint and typecheck carry most rules, and report them where you break them.**
   A hook in `.claude/hooks/` lints every `.ts`, `.tsx`, `.js`, `.mjs` or
-  `.graphql` file an agent edits once the edit lands and hands back the findings
-  (`.claude/` tracks its `rules/`, `agents/`, `hooks/` and `settings.json`; the
-  rest stays local). At commit, lint-staged lints every staged file
-  `npm run lint` covers and runs the tests related to staged app TypeScript;
-  `typecheck` runs before each push and in CI. `docs/rules/README.md` indexes
-  every `sous-chef/*` rule and `docs/rules/restricted-syntax.md` every
-  `no-restricted-syntax` entry, each message naming the replacement. What no
-  gate catches is a review rule (§ Area rules).
+  `.graphql` file an agent edits and hands back the findings (`.claude/` tracks
+  its `rules/`, `agents/`, `hooks/` and `settings.json`; the rest stays local).
+  At commit, lint-staged lints every staged file `npm run lint` covers and runs
+  the tests related to staged app TypeScript; `typecheck` runs before each push
+  and in CI. `docs/rules/README.md` indexes every `sous-chef/*` rule and
+  `restricted-syntax.md` every `no-restricted-syntax` entry, each message naming
+  the replacement. What no gate catches is a review rule (§ Area rules).
 - **Loosening a gate is the user's decision.** Edits to `eslint/`,
   `eslint.config.js`, the three tsconfigs, `knip.json`, `.madgerc`,
-  `commitlint.config.js`, `lint-staged.config.js`, `.husky/`, workflows and
-  `.claude/` settings and hooks are `ask`-gated; a command that skips git hooks
-  (`--no-verify`, `commit -n` or `am -n`, `HUSKY=0`, `core.hooksPath`) is
-  refused. A disable comment names its rules and says why (`-- reason`),
-  never a `react-hooks` rule; a set of files is exempted in `eslint/project.js`.
-  A new rule's findings too many for one change are recorded with
-  `eslint --suppress-rule`, and `eslint-suppressions.json` only shrinks
-  (`eslintSuppressions.library.test.ts`).
+  `commitlint.config.js`, `lint-staged.config.js`, `.husky/`, `package.json`,
+  `jest.config.js`, workflows, `.github/actions/`, `scripts/check-*.mjs`,
+  `scripts/lib/tooling.mjs`, `fastlane/` and `.claude/` settings and hooks are
+  `ask`-gated; a command that skips git hooks (`--no-verify`, `commit -n` or
+  `am -n`, `HUSKY=0`, `core.hooksPath`) is refused. Disable comments, exempted
+  file sets and bulk suppressions: `docs/rules/README.md`.
 - **A rule resting on a library's behaviour names its probe**: a test that runs
   the installed package, so an upgrade that changes the behaviour fails CI.
   What only a device shows is stated at the code it shapes. An exact version
@@ -42,7 +39,10 @@ the device's rows immediately and replay through an offline queue.
   only what no lint rule can see — `docs/rules/README.md` § Which gate.
 - **A test checks behaviour**, the app's or an installed library's (a probe).
   The only rule tests are the lint config's specs and the guards of data loss,
-  launch, release or security (`docs/rules/README.md` § Kept rule tests).
+  launch, release or security. A guard stays until config, a type, a behaviour
+  test or a platform setting replaces it, and is never moved to review; any
+  other rule test goes once its rule has its new home (`docs/rules/README.md`
+  § Kept rule tests).
 - **A test is written for a behaviour, never for a bug.** A fix, one made
   along the way too, leaves the behaviour it restores covered in the test of
   the module or feature that owns it: by a case that already holds it, else a
@@ -54,15 +54,14 @@ the device's rows immediately and replay through an offline queue.
 
 ```bash
 npm start / npm run ios / npm run android    # dev loop
-npm run codegen      # schema (local API; else, and in CI, @muzhaqi16/api-schema) + types; after any .graphql change
+npm run codegen      # schema + types, after any .graphql change (docs/development.md § GraphQL codegen)
 npm run typecheck    # app (tests included), core AND e2e tsconfigs
 npm run lint         # ESLint incl. every .graphql vs the checked-in schema; --max-warnings 0
 npm test             # full suite, unfiltered (~1,170 test files)
 
 # after a change, before pushing
 npm run typecheck && npm run lint && npm test
-npm run check:compiler-bailouts
-npm run check:dead-modules && npm run check:import-cycles
+npm run check:compiler-bailouts && npm run check:dead-modules && npm run check:import-cycles
 ```
 
 Every other whole-tree gate and which hook or workflow runs it:
@@ -77,15 +76,14 @@ Every other whole-tree gate and which hook or workflow runs it:
 - **The API deploys to production before the client ships**, so a client change
   on new API behaviour needs no release-order gate; never infer production's
   state from the local API repo's tags.
-- **After every codegen, diff `src/graphql/generated/schema.graphql`** and commit
-  it with the change it came with, whichever source codegen took (it prints
-  which). Never start the API for it. Its doc comments record BEHAVIOUR
-  changes, so a doc-only diff can be a contract change; the package's
-  `offline-classes.json` and the API's `docs/api/client-*.md` record the rest.
+- **The committed `schema.graphql` is the pinned package's print**
+  (`CI=1 npm run codegen`; CI checks it). Never commit a local-API codegen or
+  start the API for one. Diff it after every codegen: its doc comments record
+  BEHAVIOUR, so a doc-only diff can be a contract change; `offline-classes.json`
+  and the API's `docs/api/client-*.md` record the rest.
 - Conventional Commits (commitlint); PR guidance in `CONTRIBUTING.md`.
-- **Measurement decides what to change.** Numbers from a release build, acted on
-  from a device (an emulator and an iOS simulator both run faster than a
-  phone), with a control run first. The full protocol:
+- **Measurement decides what to change**: release-build numbers from a device
+  (an emulator or iOS simulator runs faster than a phone), a control run first;
   `docs/performance-monitoring.md` § Measurement protocol.
 - **A turn that edits code is reviewed as it stops**: a Stop hook runs
   `.claude/agents/rn-senior-code-reviewer.md` on the files the turn edited and
@@ -113,6 +111,7 @@ probe" where none exists yet.
 | `testing.md`    | tests and probes                                                              |
 | `platform.md`   | hosts, ports, start-up, the feature registries                                |
 | `tooling.md`    | build, CI, lint config, docs                                                  |
+| `argent.md`     | a tool note, no `paths:`: loads every session, holds no review rule           |
 
 ## Architecture
 

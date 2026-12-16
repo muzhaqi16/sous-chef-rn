@@ -6,6 +6,10 @@
  * holds that. A module of the app's own that only named files may import is a
  * one-door policy in `boundaries.js`.
  */
+const MEMOIZERS = ['useMemo', 'useCallback', 'memo'];
+const MEMOIZATION_MESSAGE =
+  "The React Compiler memoizes. React's docs keep useMemo and useCallback as an escape hatch (react.dev/learn/react-compiler/introduction); here useMemo, useCallback or memo is used only after a profile shows a re-render on unchanged props, or for a value an effect depends on and must not re-fire, with a disable comment saying which (`-- <reason>`). A stable reference for a dependency array is a module-scope function. .claude/rules/react.md.";
+
 const RESTRICTED_IMPORT_PATHS = [
   {
     name: 'react-native',
@@ -26,9 +30,8 @@ const RESTRICTED_IMPORT_PATHS = [
   },
   {
     name: 'react',
-    importNames: ['useMemo', 'useCallback'],
-    message:
-      'useMemo/useCallback are unnecessary — the React Compiler handles memoization automatically.',
+    importNames: MEMOIZERS,
+    message: MEMOIZATION_MESSAGE,
   },
   {
     name: 'yup',
@@ -97,7 +100,7 @@ const RESTRICTED_IMPORT_PATHS = [
     name: '#i18n/config',
     importNames: ['getI18n'],
     message:
-      "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), or `useTranslation()` in a component. The module-scope `t` IS `getI18n().t` with the fallback and options overloads in front of it, so reaching the instance loses the fallback form and bypasses the entry point that pins the namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n or the store, which are exempt.",
+      "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), or `useTranslation()` in a component. The module-scope `t` IS `getI18n().t` with the fallback and options overloads in front of it, so reaching the instance loses the fallback form and bypasses the entry point that pins the namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n, which is exempt.",
   },
   {
     name: 'zustand/middleware',
@@ -179,4 +182,15 @@ const restrictedImports = ({ allow = {}, add = [] } = {}) => [
   },
 ];
 
-module.exports = { restrictedImports };
+// `no-restricted-imports` sees a named import only, so `React.useMemo` on the
+// default import passes it; `no-restricted-properties` holds that form.
+const restrictedProperties = () => [
+  'error',
+  ...MEMOIZERS.map(property => ({
+    object: 'React',
+    property,
+    message: MEMOIZATION_MESSAGE,
+  })),
+];
+
+module.exports = { restrictedImports, restrictedProperties };

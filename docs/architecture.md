@@ -909,16 +909,17 @@ HomeDetail`) pauses the tabs from the second push down.
 
 `babel-plugin-react-compiler` handles memoization. Consequences:
 
-- **No `useMemo` / `useCallback` / `React.memo`.** The compiler memoizes, and
-  `React.memo` on list cells is redundant — FlashList v2's `ViewHolder` already
-  does reference equality on `item`. There is no escape hatch: a
-  `react-hooks` rule cannot be disabled (`eslint-comments/no-restricted-disable`;
-  the compiler skips any function that disables one), and
-  `check-compiler-bailouts` holds zero bailouts as an invariant — a file that
-  bails is a regression to fix, not a
-  licence to memoize. Where a stable
-  reference is genuinely needed for a **dependency array**, hoist the function
-  to module scope and pass what it needs as arguments.
+- **`useMemo`, `useCallback` and `React.memo` are an escape hatch.** The
+  compiler memoizes, and `React.memo` on list cells is redundant: FlashList
+  v2's `ViewHolder` already does reference equality on `item`. React's docs
+  keep `useMemo` and `useCallback` for control over what is memoized, such as
+  a value an effect depends on
+  ([React Compiler](https://react.dev/learn/react-compiler/introduction#what-should-i-do-about-usememo-usecallback-and-reactmemo)).
+  The lint ban (`no-restricted-imports` and `no-restricted-properties`) is
+  lifted by a disable comment only for the two cases `.claude/rules/react.md`
+  names. A bailout `check-compiler-bailouts` reports is a regression to fix,
+  not a licence to memoize. A stable reference for a **dependency array** is
+  a function hoisted to module scope that takes what it needs as arguments.
 - **Two `try` shapes bail the compiler out of the whole function** (silently
   losing all its auto-memoization): a **finalizer** (`finally` with or without
   `catch`, and a catch-less `try`), and a **value block inside the `try` body**

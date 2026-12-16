@@ -1,16 +1,14 @@
 // Kept rule test (release): docs/rules/README.md § Kept rule tests.
 import { spawnSync } from 'child_process';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
-import { runInNewContext } from 'vm';
+import {
+  conditionOf,
+  evaluate,
+  jobOf,
+  readRepoFile as read,
+} from '#/test-utils/workflows';
 
 /**
  * A store build waits on `release-check`, and a failed check stops it. The
@@ -20,24 +18,10 @@ import { runInNewContext } from 'vm';
  */
 
 const ROOT = path.join(__dirname, '..', '..');
-const read = (...parts: string[]): string =>
-  readFileSync(path.join(ROOT, ...parts), 'utf8');
 
 const android = read('.github', 'workflows', 'build-android.yml');
 const ios = read('.github', 'workflows', 'build-ios.yml');
 const action = read('.github', 'actions', 'release-check', 'action.yml');
-
-const jobOf = (workflow: string, name: string): string => {
-  const [, rest = ''] = workflow.split(new RegExp(`^ {2}${name}:$`, 'm'));
-  const [job = ''] = rest.split(/^ {2}[a-zA-Z_-]+:$/m);
-  return job;
-};
-
-const conditionOf = (job: string): string => {
-  const [, block = ''] = job.split(/^ {4}if: \|\n/m);
-  const [condition = ''] = block.split(/^ {4}\S/m);
-  return condition;
-};
 
 interface Run {
   event: string;
@@ -46,17 +30,15 @@ interface Run {
   buildType?: string;
 }
 
-/** GitHub's expression over these operands reads the same as JavaScript. */
 const checkRunsOn = ({
   event,
   tag = 'main',
   environment,
   buildType,
 }: Run): unknown =>
-  runInNewContext(conditionOf(jobOf(android, 'release-check')), {
+  evaluate(conditionOf(jobOf(android, 'release-check')), {
     github: { event_name: event, ref_name: tag },
     inputs: { environment, build_type: buildType },
-    startsWith: (text: string, prefix: string) => text.startsWith(prefix),
   });
 
 /** Any version: what reads a tag judges its shape, never its number. */

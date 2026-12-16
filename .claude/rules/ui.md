@@ -86,7 +86,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Never wrap a `Pressable`, RN's or RNGH's, with `withUnistyles`: it replaces a function `style` with `{}`. `fact` (react-native-unistyles 3.9.1; no probe)
 - `useUnistyles()` only for runtime metadata (`rt.*`): a `theme.*` read re-renders on every theme change; the exceptions are listed in § Unistyles. `fact` (react-native-unistyles 3.9.1; no probe)
 - A `ScopedTheme` pins a fixed theme; never use it to follow the current one. `fact` (react-native-unistyles 3.9.1; no probe)
-- `role` on `Text` is the typography role and shadows RN's ARIA `role`: the accessibility role is `accessibilityRole`. `fact` (react-native 0.88.2)
+- `role` on `Text` is the typography role and shadows RN's ARIA `role`: the accessibility role is `accessibilityRole`. `fact` (react-native 0.88.2; no probe)
 - `size`, `weight` and `lineHeight` on `Text` are kit-only escape hatches; a stylesheet sets type properties itself only for a responsive map, a badge or a Skia call. `choice`
 - A brand-coloured foreground reads `primaryText`, never `primary`; a tint reads `primaryLight`, never `primary + 'NN'`. `choice`
 - A caller never overrides a shared `commonStyles` fill under that fill's `on*` foreground, and an `on*` foreground sits only on the fill it is named for, never on a ground a sibling style file paints from a palette ramp; a variant-branched component renders an `On<Fill>ActivityIndicator` for each fill. `choice`
@@ -123,7 +123,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A form sheet names no stops: without `snapPoints` it sizes to its content and gorhom's `interactive` lift raises it above the keyboard; its scroll view is plain, never keyboard-aware; a sheet set to `extend` has one stop. `fact` (@gorhom/bottom-sheet 5.2.14; no probe)
 - Never hardcode `bottomOffset` or pass it `undefined` (it defaults to `theme.spacing.md`): it is the gap kept between the keyboard and the caret, the input's bottom edge until a selection arrives. `fact` (react-native-keyboard-controller 1.22.5; no probe)
 - A `Dialog` stays mounted and is driven by `visible`, so on iOS its content stays live through the fade-out and `onDismiss` fires; content goes in `DialogBody`, actions in `DialogFooter`. `fact` (react-native 0.88.2 `Modal`; no probe)
-- A dialog's content mounts on open, so a form inside starts fresh with no `reset`. `fact` (react-native 0.88.2 `Modal`)
+- A dialog's content mounts on open, so a form inside starts fresh with no `reset`. `fact` (react-native 0.88.2 `Modal`; no probe)
 - A dialog button whose action presents native UI sets `afterClose`: iOS would present it from the dialog's modal, which stops responding. `fact` (iOS; no probe)
 
 ## Lists (§ Lists (FlashList v2); `docs/flashlist-layout-index-race.md`)
@@ -136,7 +136,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Validation is a yup schema in a `*FormConfig.ts` beside the form, via `yupResolver`, `Controller` and `handleSubmit(onValid, reportValidationErrors)`; messages resolve lazily (`key => () => t(key)`). `choice`
 - The submit hook takes the values it saves, never holds the fields, and does not validate. `choice`
 - A field the user can fix is reported on the field, a server refusal of one row on that row's field, and a message that belongs to no field is a `root.*` error; alerts are for submission failures. `choice`
-- A cross-field rule needs an explicit `trigger()`, or `rules={{ deps }}` where a `Controller` owns the write; a field a rule reads lives in the form; a paged form maps field → page (`FIELD_PAGE`) and navigates before reporting. `fact` (react-hook-form 7.86.0)
+- A cross-field rule needs an explicit `trigger()`, or `rules={{ deps }}` where a `Controller` owns the write; a field a rule reads lives in the form; a paged form maps field → page (`FIELD_PAGE`) and navigates before reporting. `fact` (react-hook-form 7.86.0; no probe)
 - Save is disabled only while saving, never for invalid input. `choice`
 - A cap a field is held to goes in the resolver's `context`, never a schema built per render; `trigger` after the cap moves. `choice`
 - A form over data it reads seeds `defaultValues` and `values` from the cached copy, with `keepDirtyValues`. `choice`
@@ -155,6 +155,6 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## API facts the UI shows (`@muzhaqi16/api-schema` 5.0.0-b7d020b)
 
-- A shopping list is linked to a home only at creation (`UpdateShoppingListInput` takes no `homeId`); a home-linked list takes no collaborators. `fact`
-- An owner deletes a list and never leaves it: there is no transfer mutation. `fact`
-- A usage row is a correction when `adjustmentKind` is set, never by its `purpose` (a found-stock correction is `RESTOCK`). `fact`
+- A shopping list is linked to a home only at creation (`UpdateShoppingListInput` takes no `homeId`); a home-linked list takes no collaborators. `fact` (no probe)
+- An owner deletes a list and never leaves it: there is no transfer mutation. `fact` (no probe)
+- A usage row is a correction when `adjustmentKind` is set, never by its `purpose` (a found-stock correction is `RESTOCK`). `fact` (no probe)
