@@ -15,10 +15,10 @@ import {
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { UpdatePantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
 import type { QueueStore } from '../queueStore';
 import { theReference } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { heldReplica } from '#replica/heldReplica';
 
 /**
  * A replay the device could not BUILD is not a refusal. The server never saw
@@ -69,22 +69,7 @@ jest.mock('../queueStore', () => ({
   },
 }));
 
-/** A quantity edit naming its unit by a flat id, which only a lookup can re-resolve. */
-const flatUnitEntry = () =>
-  makeQueuedMutation({
-    id: 'quantity-1',
-    ...queuedMutationFor(UpdatePantryItemQuantityDocument),
-    variables: {
-      input: {
-        id: 'pi-1',
-        quantity: '2',
-        unitId: 'unit-old',
-        version: 3,
-      },
-    },
-  });
-
-/** A shopping quantity edit: its unit is a reference, which takes a symbol. */
+/** A shopping quantity edit, its unit named by id. */
 const shoppingQuantityEntry = () =>
   makeQueuedMutation({
     id: 'quantity-2',
@@ -92,8 +77,7 @@ const shoppingQuantityEntry = () =>
     variables: {
       input: {
         id: 'sli-1',
-        quantity: '2',
-        unit: { id: 'unit-old' },
+        quantity: { value: '2', unit: { id: 'unit-old' } },
         version: 3,
       },
     },
@@ -133,11 +117,10 @@ describe('a replay that cannot be prepared on the device', () => {
   });
 
   it('is raised as a prepared-failure, not as a bare Error', async () => {
-    // A refusal named the unit retired, and the lookup for its current id
-    // fails on the device's side.
+    // The device's units cannot be read while the replay is prepared.
     holdRetiredUnit();
-    mockClient.query.mockRejectedValue(new Error('Network request failed'));
-    const entry = flatUnitEntry();
+    heldReplica()?.close();
+    const entry = shoppingQuantityEntry();
     manager['staleReferenceRetried'].add(entry.id);
     const executeMutation = manager['executeMutation'].bind(manager);
 
@@ -147,26 +130,21 @@ describe('a replay that cannot be prepared on the device', () => {
     expect(mockClient.mutate).not.toHaveBeenCalled();
   });
 
-  it('restates a shopping quantity edit by its unit symbol, which needs no lookup', async () => {
-    // The same retired unit, on the update door: a unit reference takes the
-    // symbol, so a lookup that would fail is never made.
+  it('restates a quantity edit by its unit symbol once a refusal named the unit retired', async () => {
     holdRetiredUnit();
-    mockClient.query.mockRejectedValue(new Error('Network request failed'));
     mockClient.mutate.mockResolvedValue({ data: {} });
     const entry = shoppingQuantityEntry();
     manager['staleReferenceRetried'].add(entry.id);
 
     await manager['executeMutation'](entry);
 
-    expect(mockClient.query).not.toHaveBeenCalled();
     expect(mockClient.mutate).toHaveBeenCalledWith(
       expect.objectContaining({
         mutation: UpdateShoppingListItemDocument,
         variables: {
           input: {
             id: 'sli-1',
-            quantity: '2',
-            unit: { symbol: 'tbsp' },
+            quantity: { value: '2', unit: { symbol: 'tbsp' } },
             version: 3,
           },
         },

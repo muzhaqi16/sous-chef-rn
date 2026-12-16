@@ -4,6 +4,7 @@
  * vocabulary repair retired, a create that may land on a held stack, and the
  * day totals are counted on.
  */
+import type { TypedDocumentNode } from '@apollo/client';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   makeQueuedMutation,
@@ -22,7 +23,6 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { todayKey } from '#utils/dateUtils';
-import type { DocumentNode } from 'graphql';
 import type { QueuedMutation } from '#apollo/offlineQueue/types';
 import {
   captureReplayInputs,
@@ -37,32 +37,30 @@ const holdingUnit = (id: string, symbol: string) => {
   seedDevice(theReference({ units: [{ id, symbol }] }));
 };
 
-const queued = (
-  document: DocumentNode,
-  variables: QueuedMutation['variables'],
-  overrides: Partial<QueuedMutation> = {},
+/** A write queued as its document takes it: its variables are the API's. */
+const queued = <TVariables extends QueuedMutation['variables']>(
+  document: TypedDocumentNode<unknown, TVariables>,
+  variables: TVariables,
 ) =>
   makeQueuedMutation({
     ...queuedMutationFor(document),
     variables,
-    ...overrides,
   });
 
 const prepare = (
   mutation: QueuedMutation,
-  {
-    unitsRefreshed = false,
-    unitIdForSymbol = jest.fn(async () => undefined),
-  }: {
-    unitsRefreshed?: boolean;
-    unitIdForSymbol?: (symbol: string) => Promise<string | undefined>;
-  } = {},
-) => prepareReplay(mutation, { unitsRefreshed, unitIdForSymbol });
+  { unitsRefreshed = false }: { unitsRefreshed?: boolean } = {},
+) => prepareReplay(mutation, { unitsRefreshed });
 
 describe('prepareReplay', () => {
   it('replays an unregistered write exactly as queued', async () => {
     const variables = {
-      input: { pantryItemId: 'row-1', delta: 2 },
+      input: {
+        id: 'row-1',
+        quantity: { value: 2, unit: { id: 'unit-1' } },
+        reason: 'counted',
+        version: 2,
+      },
     };
 
     await expect(
@@ -90,7 +88,7 @@ describe('prepareReplay', () => {
         input: {
           id: 'line-1',
           pantryId: 'pantry-1',
-          amount: { measured: { quantity: 1 } },
+          stockAmount: { measured: { value: 1, unit: { symbol: 'pc' } } },
           today: '2026-01-01',
         },
       }),
@@ -109,8 +107,12 @@ describe('prepareReplay', () => {
 
   describe('units', () => {
     it('names a single row’s unit by its id until a refusal names the id retired', async () => {
-      const mutation = queued(UpdatePantryItemDocument, {
-        input: { id: 'row-1', unit: { id: 'unit-1' }, version: 2 },
+      const mutation = queued(UpdatePantryItemQuantityDocument, {
+        input: {
+          id: 'row-1',
+          quantity: { value: '2', unit: { id: 'unit-1' } },
+          version: 2,
+        },
       });
       holdingUnit('unit-1', 'tbsp');
       mutation.replayInputs = captureReplayInputs(mutation);
@@ -121,34 +123,54 @@ describe('prepareReplay', () => {
       const retry = await prepare(mutation, { unitsRefreshed: true });
 
       expect(mutation.replayInputs).toEqual({ 'unit:unit-1': 'tbsp' });
-      expect(first.input).toEqual(
-        expect.objectContaining({ unit: { id: 'unit-1' } }),
-      );
-      expect(retry.input).toEqual(
-        expect.objectContaining({ unit: { symbol: 'tbsp' } }),
-      );
+      expect(first.input).toMatchObject({
+        quantity: { value: '2', unit: { id: 'unit-1' } },
+      });
+      expect(retry.input).toEqual({
+        id: 'row-1',
+        quantity: { value: '2', unit: { symbol: 'tbsp' } },
+        version: 2,
+      });
     });
 
     it('names by its held symbol a single row that captured none', async () => {
       holdingUnit('unit-1', 'tbsp');
       const replayed = await prepare(
-        queued(UpdatePantryItemDocument, {
-          input: { id: 'row-1', unit: { id: 'unit-1' }, version: 2 },
+        queued(UpdatePantryItemQuantityDocument, {
+          input: {
+            id: 'row-1',
+            quantity: { value: 2, unit: { id: 'unit-1' } },
+            version: 2,
+          },
         }),
       );
 
-      expect(replayed.input).toEqual(
-        expect.objectContaining({ unit: { symbol: 'tbsp' } }),
-      );
+      expect(replayed.input).toMatchObject({
+        quantity: { unit: { symbol: 'tbsp' } },
+      });
     });
 
-    it('names every line of a batch add by symbol, its id captured or not', async () => {
+    it('names every unit of a batch add by symbol, its id captured or not', async () => {
       const mutation = queued(AddItemToShoppingListDocument, {
         input: {
           shoppingListId: 'list-1',
           items: [
-            { id: 'row-1', unit: { id: 'unit-1' } },
-            { id: 'row-2', unit: { name: 'handful' } },
+            {
+              id: 'row-1',
+              item: { itemId: 'item-1' },
+              quantity: { value: 2, unit: { id: 'unit-1' } },
+              pricing: {
+                unitPrice: {
+                  money: { amount: '3.00', currencyCode: 'USD' },
+                  per: { value: 1, unit: { id: 'unit-1' } },
+                },
+              },
+            },
+            {
+              id: 'row-2',
+              item: { itemId: 'item-2' },
+              quantity: { value: 1, unit: { symbol: 'pc' } },
+            },
           ],
         },
       });
@@ -158,49 +180,54 @@ describe('prepareReplay', () => {
       const replayed = await prepare(mutation);
 
       expect(mutation.replayInputs).toEqual({ 'unit:unit-1': 'tbsp' });
-      expect(replayed.input).toEqual(
-        expect.objectContaining({
-          items: [
-            { id: 'row-1', unit: { symbol: 'tbsp' } },
-            { id: 'row-2', unit: { name: 'handful' } },
-          ],
-        }),
-      );
+      expect(replayed.input).toEqual({
+        shoppingListId: 'list-1',
+        items: [
+          {
+            id: 'row-1',
+            item: { itemId: 'item-1' },
+            quantity: { value: 2, unit: { symbol: 'tbsp' } },
+            pricing: {
+              unitPrice: {
+                money: { amount: '3.00', currencyCode: 'USD' },
+                per: { value: 1, unit: { symbol: 'tbsp' } },
+              },
+            },
+          },
+          {
+            id: 'row-2',
+            item: { itemId: 'item-2' },
+            quantity: { value: 1, unit: { symbol: 'pc' } },
+          },
+        ],
+      });
     });
 
     it('keeps the id when no symbol is known', async () => {
       const replayed = await prepare(
-        queued(UpdatePantryItemDocument, {
-          input: { id: 'row-1', unit: { id: 'unit-1' }, version: 2 },
+        queued(UpdatePantryItemQuantityDocument, {
+          input: {
+            id: 'row-1',
+            quantity: { value: 2, unit: { id: 'unit-1' } },
+            version: 2,
+          },
         }),
+        { unitsRefreshed: true },
       );
 
-      expect(replayed.input).toMatchObject({ unit: { id: 'unit-1' } });
-    });
-
-    it('re-resolves a flat unit id only after a refusal named it retired', async () => {
-      const mutation = queued(UpdatePantryItemQuantityDocument, {
-        input: { id: 'row-1', quantity: '2', unitId: 'unit-old' },
+      expect(replayed.input).toMatchObject({
+        quantity: { unit: { id: 'unit-1' } },
       });
-      holdingUnit('unit-old', 'tbsp');
-      const unitIdForSymbol = jest.fn(async (symbol: string) =>
-        symbol === 'tbsp' ? 'unit-new' : undefined,
-      );
-
-      const first = await prepare(mutation, { unitIdForSymbol });
-      const retry = await prepare(mutation, {
-        unitsRefreshed: true,
-        unitIdForSymbol,
-      });
-
-      expect(first.input).toMatchObject({ unitId: 'unit-old' });
-      expect(retry.input).toMatchObject({ unitId: 'unit-new' });
-      expect(unitIdForSymbol).toHaveBeenCalledTimes(1);
     });
 
     it('captures nothing for a write the queue replays without preparing', () => {
       const mutation = queued(AdjustPantryItemQuantityDocument, {
-        input: { pantryItemId: 'row-1', unitId: 'unit-1' },
+        input: {
+          id: 'row-1',
+          quantity: { value: 2, unit: { id: 'unit-1' } },
+          reason: 'counted',
+          version: 2,
+        },
       });
 
       holdingUnit('unit-1', 'tbsp');
@@ -217,7 +244,7 @@ describe('prepareReplay', () => {
             id: 'row-1',
             pantryId: 'pantry-1',
             item: { inline: { name: 'Milk' } },
-            quantity: 1,
+            stockAmount: { packages: { count: 1 } },
           },
         }),
       );
