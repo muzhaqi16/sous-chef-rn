@@ -26,7 +26,7 @@ export const isEditMode = (mode: AddItemFormMode): boolean =>
 
 /**
  * Only the review path needs, or can send, a note:
- * `CreateItemSuggestionInput.note` is `String!` and the admin's sole context for
+ * `CreateItemEditSuggestionInput.note` is `String!` and the admin's sole context for
  * the diff, while a direct edit's `UpdateItemInput` takes none.
  */
 export const requiresEditNote = (mode: AddItemFormMode): boolean =>

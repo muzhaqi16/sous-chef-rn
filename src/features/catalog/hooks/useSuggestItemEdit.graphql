@@ -14,12 +14,12 @@
 # in useSuggestItemEdit.ts, and docs/api/errors.md, which uses this very
 # operation as its example.
 #
-# ForbiddenError is in the union but createItemSuggestion never returns it; it
+# ForbiddenError is in the union but createItemEditSuggestion never returns it; it
 # falls through to the generic branch.
-mutation CreateItemSuggestion($input: CreateItemSuggestionInput!) {
-  createItemSuggestion(input: $input) {
+mutation CreateItemEditSuggestion($input: CreateItemEditSuggestionInput!) {
+  createItemEditSuggestion(input: $input) {
     __typename
-    ... on CreateItemSuggestionPayload {
+    ... on CreateItemEditSuggestionPayload {
       converged
       itemEditSuggestion {
         id

@@ -7,7 +7,7 @@ const RATE_LIMIT_CODES: string[] = [
   // The global budget, refused before execution: its code and `retryAfter`
   // arrive in the body of a 429, read through `refusalEnvelopeOf`.
   TopLevelErrorCode.RateLimitExceeded,
-  // A single operation's own budget (createItemSuggestion: 10/hour), which
+  // A single operation's own budget (createItemEditSuggestion: 10/hour), which
   // fires while well under the global one.
   TopLevelErrorCode.OperationRateLimited,
 ];

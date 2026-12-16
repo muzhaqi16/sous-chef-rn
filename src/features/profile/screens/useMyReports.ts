@@ -45,7 +45,7 @@ function submissionOf(
         subject: node.item.name,
         photoUrl: node.photo ? photoDisplayUrl(node.photo, 'small') : null,
       };
-    case 'ItemSuggestionSubmission':
+    case 'ItemEditSuggestionSubmission':
       return {
         ...sent,
         kind: 'suggestion',

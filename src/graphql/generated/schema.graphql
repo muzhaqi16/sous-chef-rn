@@ -2303,6 +2303,47 @@ the variant can be discriminated.
 union CreateImageUploadUrlResult = AlreadyApplied | ConflictError | CreateImageUploadUrlPayload | ForbiddenError | NotFoundError | ValidationError
 
 """
+Propose an edit to a PUBLIC catalog item. `note` is a required justification
+shown to the reviewer.
+"""
+input CreateItemEditSuggestionInput {
+  """
+  The proposed changes: at least one, and not only values the item already holds
+  """
+  changes: SuggestibleItemChangesInput!
+  """
+  The live PUBLIC catalog item to improve; a private item is refused, as its owner edits it directly
+  """
+  itemId: ID!
+  """
+  Why the change is right, shown to the reviewer: required, at most 1000 characters after trimming
+  """
+  note: String!
+}
+
+"""What the createItemEditSuggestion mutation returns when it succeeds"""
+type CreateItemEditSuggestionPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """
+  The PENDING suggestion; the caller's identical pending one is returned rather than a duplicate
+  """
+  itemEditSuggestion: ItemEditSuggestion!
+}
+
+"""
+Result of CreateItemEditSuggestion. CreateItemEditSuggestionPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union CreateItemEditSuggestionResult = AlreadyApplied | ConflictError | CreateItemEditSuggestionPayload | ForbiddenError | NotFoundError | ValidationError
+
+"""
 An item to add to the catalog. An item the caller can see that holds one of
 its barcodes is returned instead of creating one; with no barcode, one with
 its name is. A created item is PRIVATE to its creator until an admin
@@ -2426,47 +2467,6 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union CreateItemResult = AlreadyApplied | ConflictError | CreateItemPayload | ForbiddenError | NotFoundError | ValidationError
-
-"""
-Propose an edit to a PUBLIC catalog item. `note` is a required justification
-shown to the reviewer.
-"""
-input CreateItemSuggestionInput {
-  """
-  The proposed changes: at least one, and not only values the item already holds
-  """
-  changes: SuggestibleItemChangesInput!
-  """
-  The live PUBLIC catalog item to improve; a private item is refused, as its owner edits it directly
-  """
-  itemId: ID!
-  """
-  Why the change is right, shown to the reviewer: required, at most 1000 characters after trimming
-  """
-  note: String!
-}
-
-"""What the createItemSuggestion mutation returns when it succeeds"""
-type CreateItemSuggestionPayload implements MutationPayload {
-  """
-  True when this call wrote nothing: a resend of a write that already applied,
-  answered as the rows stand now, or a write whose target already held what it
-  asked.
-  """
-  converged: Boolean!
-  """
-  The PENDING suggestion; the caller's identical pending one is returned rather than a duplicate
-  """
-  itemEditSuggestion: ItemEditSuggestion!
-}
-
-"""
-Result of CreateItemSuggestion. CreateItemSuggestionPayload and AlreadyApplied are
-success: the write applied. Every other member is a business error carrying
-a message, and means the write did not apply. Always include a __typename so
-the variant can be discriminated.
-"""
-union CreateItemSuggestionResult = AlreadyApplied | ConflictError | CreateItemSuggestionPayload | ForbiddenError | NotFoundError | ValidationError
 
 """
 A new meal plan. A personal plan whose dates overlap another plan of the
@@ -6807,17 +6807,17 @@ type Item {
   picked wrongly:
   
       item.canEdit    -> updateItem(...)
-      item.canSuggest -> createItemSuggestion(...)
+      item.canSuggest -> createItemEditSuggestion(...)
       neither         -> read-only, offer no edit affordance
   
   canEdit=false does NOT imply you may suggest: you can legitimately receive a
   PRIVATE item you do not own (a housemate's pantry entry, a shared list's
-  item, a recipe ingredient), and those are read-only to you — createItemSuggestion
+  item, a recipe ingredient), and those are read-only to you — createItemEditSuggestion
   accepts PUBLIC items only. Check canSuggest; do not assume the fallback.
   """
   canEdit: Boolean!
   """
-  Whether createItemSuggestion accepts this item as a target — true for
+  Whether createItemEditSuggestion accepts this item as a target — true for
   active PUBLIC catalog items. Resolved against the same predicate that
   mutation enforces.
   
@@ -7342,9 +7342,41 @@ type ItemEditSuggestion {
   """The admin who reviewed it (once reviewed)."""
   reviewedBy: User
   """PENDING until an admin reviews it, then APPROVED or REJECTED"""
-  status: ItemSuggestionStatus!
+  status: ItemEditSuggestionStatus!
   """The contributor who proposed the change."""
   suggestedBy: User
+}
+
+"""
+Lifecycle of a community edit suggestion against a public catalog item.
+"""
+enum ItemEditSuggestionStatus {
+  """An admin approved it and applied its changes to the item"""
+  APPROVED
+  """Awaiting an admin's review; the item is unchanged"""
+  PENDING
+  """An admin rejected it; the item is unchanged"""
+  REJECTED
+}
+
+"""A suggested edit to a catalog item."""
+type ItemEditSuggestionSubmission implements ReviewSubmission {
+  """The suggestion's id"""
+  id: ID!
+  """The item the edit was suggested for, served even once it is deleted"""
+  item: Item!
+  """The reviewer's note to the caller; null when none was left"""
+  reviewNote: String
+  """
+  The caller's note with the suggestion, as sent; null when none was given
+  """
+  senderNote: String
+  """When the caller sent the suggestion"""
+  sentAt: DateTime!
+  """
+  PENDING until a reviewer decides, then ACCEPTED when approved or DECLINED when rejected; never IN_REVIEW
+  """
+  status: ReviewSubmissionStatus!
 }
 
 """
@@ -7651,9 +7683,9 @@ runs if zero or two are provided.
 """
 input ItemRefInput @oneOf {
   """
-  An item typed for the line: it reads the inline item's name and
-  client-minted id. Matched by name, else created under the id, as
-  InlineItemInput describes.
+  An item typed for the line: matched by name, else created under its
+  client-minted id with the packaging InlineItemInput describes. Its upc is
+  not read here: a scanned product is named by variationId.
   """
   inline: InlineItemInput
   """A catalog item, by id"""
@@ -7786,38 +7818,6 @@ type ItemSuggestion {
   packageSize: Quantity
   """The item's general kind, such as FOOD, DRINK or HOUSEHOLD"""
   type: ItemType!
-}
-
-"""
-Lifecycle of a community edit suggestion against a public catalog item.
-"""
-enum ItemSuggestionStatus {
-  """An admin approved it and applied its changes to the item"""
-  APPROVED
-  """Awaiting an admin's review; the item is unchanged"""
-  PENDING
-  """An admin rejected it; the item is unchanged"""
-  REJECTED
-}
-
-"""A suggested edit to a catalog item."""
-type ItemSuggestionSubmission implements ReviewSubmission {
-  """The suggestion's id"""
-  id: ID!
-  """The item the edit was suggested for, served even once it is deleted"""
-  item: Item!
-  """The reviewer's note to the caller; null when none was left"""
-  reviewNote: String
-  """
-  The caller's note with the suggestion, as sent; null when none was given
-  """
-  senderNote: String
-  """When the caller sent the suggestion"""
-  sentAt: DateTime!
-  """
-  PENDING until a reviewer decides, then ACCEPTED when approved or DECLINED when rejected; never IN_REVIEW
-  """
-  status: ReviewSubmissionStatus!
 }
 
 """What itemSuggestions looks up."""
@@ -10098,6 +10098,15 @@ type Mutation {
     input: CreateItemInput!
   ): CreateItemResult!
   """
+  Propose an edit to a PUBLIC catalog item. Creates a PENDING suggestion for
+  admin review — the live item is NOT changed. Non-owners use this instead of
+  updateItem (which is owner/admin-only). Rate-limited and capped per user.
+  """
+  createItemEditSuggestion(
+    """The item, the proposed changes and the note for the reviewer"""
+    input: CreateItemEditSuggestionInput!
+  ): CreateItemEditSuggestionResult!
+  """
   Report an item, or one of its photos, as wrong. The report is recorded for
   admins with the reason, the photo, the reporter and the time, and the item
   is flagged for review. A repeat by the same person on the same item and
@@ -10108,15 +10117,6 @@ type Mutation {
     """The item or photo reported, and why"""
     input: CreateItemReportInput!
   ): CreateItemReportResult!
-  """
-  Propose an edit to a PUBLIC catalog item. Creates a PENDING suggestion for
-  admin review — the live item is NOT changed. Non-owners use this instead of
-  updateItem (which is owner/admin-only). Rate-limited and capped per user.
-  """
-  createItemSuggestion(
-    """The item, the proposed changes and the note for the reviewer"""
-    input: CreateItemSuggestionInput!
-  ): CreateItemSuggestionResult!
   """Create a new meal plan."""
   createMealPlan(
     """The plan to create"""
@@ -12357,15 +12357,13 @@ type PantryItem {
   """
   purchase: Purchase
   """
-  Current amount in trackingUnit, derived from the item's ACTIVE batches,
-  read in both unit systems. Every path that adds or removes stock writes a
-  batch and recomputes this; it is never set directly.
+  Current amount in trackingUnit, read in both unit systems: the sum of the
+  stack's ACTIVE batches, which every path that adds or removes stock
+  recomputes. A stack with no batches holds it on the stack itself.
   
-  Historical data comes from PantryItemUsage records:
-  - Initial quantity: first RESTOCK record
-  - Consumed: the sum of each use's amount in the stack's tracking unit, over
-    uses whose purpose is not RESTOCK
-  - Wasted: the same sum over uses whose purpose is WASTE
+  What was bought, used and wasted is totalled by Pantry.ledgerAnalytics and
+  Pantry.usageAnalytics. A correction, a ledger row carrying an
+  adjustmentKind, counts as none of them.
   """
   quantity: Quantity!
   """
@@ -19711,7 +19709,7 @@ enum TopLevelErrorCode {
   """
   AUTH_DEVICE_CREDENTIAL_INVALID
   """
-  Credentials are valid and the session is live; the account's email address is unverified. A 403, not a 401 — clients must not sign the user out.
+  Credentials are valid and the session is live; the account's email address is unverified. Clients must not sign the user out.
   """
   AUTH_EMAIL_NOT_VERIFIED
   """
@@ -19745,7 +19743,7 @@ enum TopLevelErrorCode {
   """A write named a related record that does not exist"""
   DB_CONSTRAINT_VIOLATION
   """
-  A feature the operation needs is OFF for the caller. Carries feature, the FeatureFlagName. Retrying cannot fix it: re-read myFeatureFlags and hide the feature. A 403 — clients must not sign the user out.
+  A feature the operation needs is OFF for the caller. Carries feature, the FeatureFlagName. Retrying cannot fix it: re-read myFeatureFlags and hide the feature. Clients must not sign the user out.
   """
   FEATURE_DISABLED
   """
@@ -19805,7 +19803,7 @@ enum TopLevelErrorCode {
   """
   PAYLOAD_TOO_LARGE
   """
-  A feature the operation needs is released but requires a plan the caller does not hold. Carries feature, the FeatureFlagName, and plan, the Plan it needs. Retrying cannot fix it: show an upgrade prompt. A 403 — clients must not sign the user out.
+  A feature the operation needs is released but requires a plan the caller does not hold. Carries feature, the FeatureFlagName, and plan, the Plan it needs. Retrying cannot fix it: show an upgrade prompt. Clients must not sign the user out.
   """
   PREMIUM_REQUIRED
   """Global rate limit. Carries retryAfter in seconds."""

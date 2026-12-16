@@ -24,7 +24,7 @@ export interface EditableItemSnapshot {
    */
   canEdit: boolean;
   /**
-   * Does `createItemSuggestion` accept this item? Not viewer-scoped, and
+   * Does `createItemEditSuggestion` accept this item? Not viewer-scoped, and
    * STRUCTURAL only: the 5-pending cap and 10/hour limit come back as errors on
    * submit, not from here.
    */

@@ -61,7 +61,7 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 /**
- * `edit` proposes changes for admin review (createItemSuggestion); `directEdit`
+ * `edit` proposes changes for admin review (createItemEditSuggestion); `directEdit`
  * writes them straight through (updateItem). They render identically — the
  * caller picks with `writesItemDirectly`, and only the wording differs.
  */

@@ -1,7 +1,7 @@
 import { useTranslation } from '#i18n';
 import { useMutation } from '@apollo/client/react';
 import {
-  CreateItemSuggestionDocument,
+  CreateItemEditSuggestionDocument,
   UpdateItemDocument,
 } from '#features/catalog/hooks/useSuggestItemEdit.generated';
 import { useImageUpload } from '#hooks/data/useImageUpload';
@@ -95,7 +95,7 @@ export function useSuggestItemEdit() {
   const { uploadItemImages, uploading } = useImageUpload();
 
   const [suggestEdit, { loading: suggesting }] = useMutation(
-    CreateItemSuggestionDocument,
+    CreateItemEditSuggestionDocument,
   );
   const [updateItem, { loading: updating }] = useMutation(UpdateItemDocument);
 
@@ -187,7 +187,7 @@ export function useSuggestItemEdit() {
       }
     }
 
-    // Last line of defence: `createItemSuggestion` takes PUBLIC items only, and
+    // Last line of defence: `createItemEditSuggestion` takes PUBLIC items only, and
     // a rejected attempt still costs one of the 10 per hour. A PRIVATE item
     // this user doesn't own arrives with both flags false.
     if (!original.canSuggest) {
@@ -209,7 +209,7 @@ export function useSuggestItemEdit() {
             },
           },
         }),
-      { document: CreateItemSuggestionDocument, ...failureCopy },
+      { document: CreateItemEditSuggestionDocument, ...failureCopy },
     );
     const payload = appliedPayload(settled.data);
     if (settled.status === 'failed' || !payload) return FAILED;

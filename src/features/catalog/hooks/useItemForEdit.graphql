@@ -35,7 +35,7 @@ fragment useItemForEdit_item on Item {
   # The two write paths, which are mutually exclusive and each hard-fail when
   # picked wrongly:
   #
-  #     canSuggest            -> createItemSuggestion  (proposed for review)
+  #     canSuggest            -> createItemEditSuggestion  (proposed for review)
   #     canEdit, not canSuggest -> updateItem          (direct write)
   #     neither               -> read-only
   #
@@ -45,7 +45,7 @@ fragment useItemForEdit_item on Item {
   #
   # Both are needed: canEdit=false does NOT imply "suggest". A PRIVATE item you
   # do not own — a housemate's pantry entry, a shared list's item, a recipe
-  # ingredient — reaches this sheet with both false, and createItemSuggestion
+  # ingredient — reaches this sheet with both false, and createItemEditSuggestion
   # takes PUBLIC items only. Neither can be inferred from visibility.
   #
   # canEdit is viewer-scoped (creator + admins). canSuggest is not — it is

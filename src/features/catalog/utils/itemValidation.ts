@@ -242,7 +242,7 @@ export const createItemSchema = object({
 export type CreateItemFormData = InferType<typeof createItemSchema>;
 
 /**
- * Create, plus a MANDATORY note: `CreateItemSuggestionInput.note` is `String!`
+ * Create, plus a MANDATORY note: `CreateItemEditSuggestionInput.note` is `String!`
  * and the reviewer's only context. A direct edit (the viewer's own private
  * item) has no reviewer, so it keeps `createItemSchema`.
  */
