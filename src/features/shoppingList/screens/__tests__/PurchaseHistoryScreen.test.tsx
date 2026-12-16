@@ -9,6 +9,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import type { Money } from '#domain/money';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { PurchaseHistoryScreen } from '../PurchaseHistoryScreen';
@@ -28,6 +29,8 @@ jest.mock('#hooks/navigation/useAppNavigation');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
+/** `money` as the API states it, its amount a decimal string. */
+const stated = (money: Money) => ({ ...money, amount: String(money.amount) });
 
 // Distinct ids matter: two purchasers sharing one id are the SAME normalized
 // User, so a display name or email on either would be read for both.
@@ -40,11 +43,11 @@ const purchaser = (
 /** Two kilograms of Milk for $5.00, recorded by Sam. */
 const purchase = {
   id: 'p1',
-  purchaseDate: '2026-01-15T10:00:00Z',
+  purchasedAt: '2026-01-15T10:00:00Z',
   quantity: 2,
   unitPrice: usd(2.5),
   totalPrice: usd(5),
-  unitSymbol: 'kg',
+  unitLabel: 'kg',
   purchasedBy: purchaser('Sam'),
 } satisfies ItemPurchase;
 
@@ -59,7 +62,25 @@ function openHistory(
     shoppingListItem: {
       id: '1',
       purchasesConnection: {
-        edges: purchases.map(node => ({ node })),
+        edges: purchases.map(
+          ({
+            purchasedAt,
+            quantity,
+            unitLabel: unitSymbol,
+            unitPrice,
+            totalPrice,
+            ...node
+          }) => ({
+            node: {
+              ...node,
+              purchasedAt,
+              quantity: { value: quantity },
+              unitPrice: unitPrice && { money: stated(unitPrice) },
+              totalPrice: totalPrice && stated(totalPrice),
+              unitLabel: unitSymbol,
+            },
+          }),
+        ),
         pageInfo: {
           hasNextPage,
           endCursor: hasNextPage ? 'cursor-1' : null,
@@ -123,7 +144,7 @@ describe('PurchaseHistoryScreen', () => {
   // UTC midnight with no time of day; local time reads it as the day before
   // west of UTC.
   it("dates a receipt's purchase by its printed day alone", async () => {
-    await showHistory([{ ...purchase, purchaseDate: '2026-10-17T00:00:00Z' }]);
+    await showHistory([{ ...purchase, purchasedAt: '2026-10-17T00:00:00Z' }]);
 
     expect(screen.getByText('Oct 17, 2026')).toBeTruthy();
   });
@@ -303,7 +324,7 @@ describe('PurchaseHistoryScreen', () => {
     const server = new EdgeServer().fails(GetItemPurchaseHistoryDocument, [
       {
         message:
-          'Cannot return null for non-nullable field Purchase.purchaseDate.',
+          'Cannot return null for non-nullable field Purchase.purchasedAt.',
       },
     ]);
     renderOnDevice(<PurchaseHistoryScreen route={route} />, {

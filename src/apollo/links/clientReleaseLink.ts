@@ -3,7 +3,7 @@ import { tap } from 'rxjs';
 import { clearClientUpgradeRequired } from '#store/networkAccessors';
 import { announceClientReleaseAvailable } from '../clientUpgradeNotice';
 
-// The version gate refuses before Apollo runs, with a 426; a 2xx passed it. A
+// The version gate refuses before Apollo runs, with a 403; a 2xx passed it. A
 // result errorLink answers from the cache after a network failure carries none.
 const passedVersionGate = (response: unknown): boolean =>
   typeof response === 'object' &&

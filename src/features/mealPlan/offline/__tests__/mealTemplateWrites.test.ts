@@ -46,6 +46,7 @@ function onTemplate(server: EdgeServer, seed: readonly Seed[] = [weekA()]) {
   return renderHookOnDevice(
     () => ({
       name: useHeldMealTemplate('tpl-1').template?.name,
+      category: useHeldMealTemplate('tpl-1').template?.templateCategory,
       meals: useTemplateMeals('tpl-1'),
       ...useUpdateMealTemplate(),
       ...useTemplateMealWrites(),
@@ -86,7 +87,11 @@ beforeEach(() => {
 });
 
 describe("a template's own fields", () => {
-  const rename: MealTemplateChanges = { name: 'Week B', servings: 3 };
+  const rename: MealTemplateChanges = {
+    name: 'Week B',
+    templateCategory: 'HOLIDAY',
+    servings: 3,
+  };
 
   it('show at once, sent with only what changed at the version the device holds as it sends', async () => {
     const server = queuingEdits();
@@ -106,9 +111,18 @@ describe("a template's own fields", () => {
     });
 
     expect(stands).toBe(true);
-    expect(template.current.name).toBe('Week B');
+    expect(template.current).toMatchObject({
+      name: 'Week B',
+      category: 'HOLIDAY',
+    });
     expect(sent(server, UpdateMealTemplateDocument)).toEqual([
-      { id: 'tpl-1', version: 2, name: 'Week B', defaultServings: 3 },
+      {
+        id: 'tpl-1',
+        version: 2,
+        name: 'Week B',
+        templateCategory: 'HOLIDAY',
+        defaultServings: 3,
+      },
     ]);
   });
 

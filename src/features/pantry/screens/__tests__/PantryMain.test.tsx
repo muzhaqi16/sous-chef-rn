@@ -19,13 +19,15 @@ import {
   refuseReach,
 } from '#/test-utils/builders/feed';
 import { useStore } from '#store';
-import { hasTipFact } from '#store/tipAccessors';
+import {
+  ACTIVATION_REACHED,
+  RECIPE_OPENED,
+} from '#entities/account/domain/tutorialProgress';
 import { addDaysToKey } from '#domain/dateKey';
 import { todayKey } from '#utils/dateUtils';
-import {
-  PantrySortDirection,
-  PantrySortOption,
-} from '#store/slices/preferenceTypes';
+import { PantrySortOption } from '#features/pantry/domain/pantrySort';
+import type { PantryItemOrder } from '#entities/account/domain/account';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   TabBarActionsProvider,
   useTabBarSetters,
@@ -110,6 +112,10 @@ function renderPantryTab({
   role = 'OWNER',
   layout,
   server,
+  writesTo,
+  sort,
+  progress,
+  tipsOn,
 }: {
   noHome?: boolean;
   /** The feed has not read the homes yet: none of them is held. */
@@ -120,7 +126,23 @@ function renderPantryTab({
   layout?: LaidOut;
   /** The person's change feed runs against this server. */
   server?: EdgeServer;
+  /** Writes go to this server; no feed runs. */
+  writesTo?: EdgeServer;
+  /** The account's pantry order; unstated, the server's default. */
+  sort?: PantryItemOrder;
+  /** The tutorial keys of an account signed up today; none unless said. */
+  progress?: string[];
+  /** The account's Show tips switch; on unless said. */
+  tipsOn?: boolean;
 } = {}) {
+  const account = anAccount({
+    settings: {
+      ...(sort && { pantryItemOrder: sort }),
+      ...(progress && { tutorialProgressKeys: progress }),
+      ...(tipsOn === false && { isTutorialsEnabled: false }),
+    },
+    ...(progress && { createdAt: new Date().toISOString() }),
+  });
   const home = aHome({
     id: 'h1',
     name: 'Smith Home',
@@ -134,14 +156,15 @@ function renderPantryTab({
     </TabBarActionsProvider>,
     {
       seed: homesUnread
-        ? [anAccount()]
+        ? [account]
         : [
-            anAccount(),
+            account,
             noHome ? noHomes : home,
             ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'h1' })),
           ],
       layout,
       ...(server && { link: server.link, feed: true }),
+      ...(writesTo && { link: writesTo.link }),
     },
   );
 }
@@ -167,9 +190,6 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
     pendingPantryScrollToTop: false,
-    pantrySortOption: PantrySortOption.RECENT,
-    pantrySortDirection: PantrySortDirection.DESC,
-    tipFacts: {},
   });
   mockNav.navigation.getState.mockReturnValue({
     type: 'tab',
@@ -367,12 +387,8 @@ describe('the list', () => {
     expect(screen.queryByText(t('labels.addItems'))).toBeNull();
   });
 
-  it('orders the stacks by the sort kept on the device', async () => {
-    useStore.setState({
-      pantrySortOption: PantrySortOption.NAME,
-      pantrySortDirection: PantrySortDirection.ASC,
-    });
-    renderPantryTab();
+  it("orders the stacks by the account's sort", async () => {
+    renderPantryTab({ sort: { field: 'ITEM_NAME', direction: 'ASC' } });
 
     const names = screen
       .getAllByText(/^(Rice|Beans)$/)
@@ -380,24 +396,58 @@ describe('the list', () => {
     expect(names).toEqual(['Beans', 'Rice']);
   });
 
-  it('keeps a sort picked on the screen for the next visit', async () => {
+  it("reorders the stacks when the account's sort changes on another device", async () => {
     renderPantryTab();
+    const shownNames = () =>
+      screen.getAllByText(/^(Rice|Beans)$/).map(node => node.props.children);
+    const before = shownNames();
+
+    act(() => {
+      anAccount({
+        settings: {
+          pantryItemOrder: { field: 'ITEM_NAME', direction: 'ASC' },
+        },
+      }).land();
+    });
+
+    expect(before).toEqual(['Rice', 'Beans']);
+    expect(shownNames()).toEqual(['Beans', 'Rice']);
+  });
+
+  it('shows a sort picked on the screen at once, and saves it to the account', async () => {
+    const server = new EdgeServer().holds(UpdateUserPreferencesDocument);
+    renderPantryTab({ writesTo: server });
     fireEvent.press(screen.getByTestId(pantryTestIDs.sortButton));
     fireEvent.press(
       screen.getByTestId(pantryTestIDs.sortOption(PantrySortOption.NAME)),
     );
-    screen.unmount();
-
-    renderPantryTab();
+    await act(async () => undefined);
 
     const names = screen
       .getAllByText(/^(Rice|Beans)$/)
       .map(node => node.props.children);
     expect(names).toEqual(['Beans', 'Rice']);
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
+      {
+        input: {
+          pantry: { pantryItemOrder: { field: 'ITEM_NAME', direction: 'ASC' } },
+        },
+      },
+    ]);
   });
 
-  it("notes the account's first dated food", () => {
+  it('a new account that opened a recipe reaches activation once its pantry holds dated food', async () => {
+    const writesTo = new EdgeServer().answers(UpdateUserPreferencesDocument, {
+      updateSettings: {
+        __typename: 'UpdateSettingsPayload',
+        userSettings: { __typename: 'UserSettings', id: 'settings-1' },
+      },
+    });
+    // Tips off: the tab's first tip, shown unasked, notes when it showed.
     renderPantryTab({
+      progress: [RECIPE_OPENED],
+      tipsOn: false,
+      writesTo,
       pantries: [
         {
           ...kitchen,
@@ -412,7 +462,19 @@ describe('the list', () => {
       ],
     });
 
-    expect(hasTipFact('datedItem', useStore.getState().user?.id)).toBe(true);
+    await writesTo.answered(UpdateUserPreferencesDocument);
+
+    expect(writesTo.requestsFor(UpdateUserPreferencesDocument)).toEqual([
+      {
+        input: {
+          tutorialProgress: { addTutorialProgressKeys: [ACTIVATION_REACHED] },
+        },
+      },
+    ]);
+    expect(Telemetry.trackEvent).toHaveBeenCalledWith(
+      'activation_reached',
+      expect.anything(),
+    );
   });
 
   it('narrows the held stacks to a search as it is typed', async () => {

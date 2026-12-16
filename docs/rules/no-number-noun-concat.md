@@ -21,6 +21,9 @@ Conditionals and `??` / `||` on the string side are followed branch by branch, s
 ```tsx
 <Text>{t('recipes.ingredientCount', { count })}</Text>
 // en.json: "ingredientCount_one": "{{count}} ingredient", "ingredientCount_other": "{{count}} ingredients"
+
+<Text>{formatQuantityWithUnit(purchase.quantity, { symbol: purchase.unitText })}</Text>
+// a quantity and its unit: "1 1/4 cup", from #utils/formatQuantity
 ```
 
 ## Why
@@ -29,7 +32,7 @@ Conditionals and `??` / `||` on the string side are followed branch by branch, s
 
 ## Exempt
 
-- A unit beside a quantity ("1 1/4 cup", "250g", "(5s)"): a string named `unit`, `symbol`, `unitSymbol`, `abbreviation` or `*Unit` / `*Symbol` / `*Abbreviation`; a property of a `unit` / `*Unit` holder (`item.displayUnit.name`); a call named with `Unit` or `Symbol` (`getUnitDisplayText(unit)`) or whose arguments are all unit references; literal text whose touching word is an SI or measurement symbol (`g`, `kg`, `mL`, `L`, `oz`, `lb`, `kcal`, `ms`, `s`, `min`, `h`, `MB`, `x`, …).
+- Literal text whose touching word is an SI or measurement symbol (`g`, `kg`, `mL`, `L`, `oz`, `lb`, `kcal`, `ms`, `s`, `min`, `h`, `MB`, `x`, …): "250g", "(5s)". A unit held in a string is reported whatever its name; `formatQuantityWithUnit` joins it.
 - A date, time or money string: a name matching `date|time|month|weekday` or `currency`, or `money` / `formatMoney` / `formatCurrency` / `formatPrice`.
 - Separators and symbols: text whose touching character is not a letter (`·`, `/`, `:`, `%`, `×`, `•`).
 - A translated prefix before a number (`{t('restockItem.newQuantityPrefix')}{n}`): its key carries its own punctuation, which types cannot see.

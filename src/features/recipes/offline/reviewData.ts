@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import {
   readVersion,
@@ -35,7 +34,7 @@ import { GetRecipeReviewsDocument } from '#features/recipes/graphql/recipe.gener
 import { UpdateRecipeReviewDocument } from '#features/recipes/graphql/recipeReview.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
 import { scopesReadOf } from '#replica/localReplica';
@@ -64,7 +63,7 @@ const toRecipeReview = (row: RecipeReviewFields): RecipeReview => ({
   rating: row.rating,
   comment: row.comment,
   helpfulCount: row.helpful,
-  isVerified: row.verified,
+  isVerified: row.isVerifiedCook,
   createdAt: row.createdAt,
   author: row.user
     ? {
@@ -133,7 +132,7 @@ export function useRecipeReviewData(recipeId: string) {
     GetRecipeReviewsDocument,
     recipeId && online ? { variables: { id: recipeId } } : skipToken,
   );
-  const answered = usePreservedQueryData(query.data, undefined, recipeId);
+  const answered = usePreservedValue(query.data, undefined, recipeId);
   const answeredReviews = useFragmentList({
     fragment: RecipeReview_RowFragmentDoc,
     fragmentName: 'recipeReview_row',
@@ -229,7 +228,7 @@ export function useRecipeReviewData(recipeId: string) {
   ): Promise<boolean> => {
     if (!userId) return false;
     const settled = await voteWrite.send(
-      { input: { id: reviewId, isHelpful } },
+      { input: { reviewId, isHelpful } },
       { voteId: helpfulVoteId(userId, reviewId) },
     );
     return stands(settled.status);
@@ -241,10 +240,9 @@ export function useRecipeReviewData(recipeId: string) {
     hasVotedHelpful: (reviewId: string) => voted.has(reviewId),
     loading: query.loading,
     error: online ? query.error : undefined,
-    /** A held recipe's reviews come with its scope: the feed reads it again. */
+    /** Only the online read can fail: a held recipe's reviews are its rows. */
     retry: () => {
       if (online) void query.refetch();
-      else if (recipeId) feedEngine.refresh(SyncScopeKind.Recipe, recipeId);
     },
     sending: createWrite.sending || updateWrite.sending || deleteWrite.sending,
     writeReview,

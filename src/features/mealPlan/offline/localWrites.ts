@@ -91,8 +91,8 @@ const planRow = ({
     name: plan.name,
     description: plan.description ?? null,
     planType: plan.planType,
-    startDate: plan.startDate,
-    endDate: plan.endDate,
+    startsOn: plan.startsOn,
+    endsOn: plan.endsOn,
     planServings: plan.servings ?? 2,
     budgetAmount: plan.budgetAmount
       ? { __typename: 'CurrencyAmount', ...plan.budgetAmount }
@@ -125,7 +125,7 @@ const planItemRow = (
   id: item.id,
   version: NEW_ROW_VERSION,
   mealPlanId: item.mealPlanId,
-  date: item.date,
+  plannedOn: item.plannedOn,
   mealType: item.mealType,
   customMealName: item.meal.customMealName ?? null,
   recipe: recipeOf(item.meal),
@@ -178,7 +178,7 @@ const templateRow = ({
   version: NEW_ROW_VERSION,
   name: template.name,
   description: template.description ?? null,
-  category: template.category ?? TemplateCategory.Custom,
+  templateCategory: template.templateCategory ?? TemplateCategory.Custom,
   durationDays: template.durationDays ?? 7,
   defaultServings: template.defaultServings ?? 4,
   tags: template.tags ?? [],

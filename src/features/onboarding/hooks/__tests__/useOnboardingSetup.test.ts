@@ -24,8 +24,8 @@ const USER = {
   id: 'user-1',
   email: 'maya@example.com',
   firstName: 'Maya',
-  emailVerified: true,
-  onBoarded: false,
+  isEmailVerified: true,
+  isOnboarded: false,
 };
 
 // Each local-first create is queued: the queue answers with no payload.
@@ -119,7 +119,7 @@ describe('useOnboardingSetup', () => {
       {
         input: expect.objectContaining({
           name: "Maya's home",
-          allowJoinCode: true,
+          isJoinLinkEnabled: true,
         }),
       },
     ]);
@@ -200,13 +200,13 @@ describe('useOnboardingSetup', () => {
   });
 
   it('asks for no join code while the email is unverified', async () => {
-    useStore.setState({ user: { ...USER, emailVerified: false } });
+    useStore.setState({ user: { ...USER, isEmailVerified: false } });
     const { result, server } = setup([noHomes, noShoppingLists]);
 
     await run(result);
 
     expect(server.requestsFor(CreateHomeDocument)).toEqual([
-      { input: expect.objectContaining({ allowJoinCode: false }) },
+      { input: expect.objectContaining({ isJoinLinkEnabled: false }) },
     ]);
   });
 

@@ -35,7 +35,7 @@ query UserFeedChanges($input: SyncChangesInput!) {
         id
         version
         name
-        enabled
+        isEnabled
       }
       ... on BrandListEntry {
         id
@@ -113,7 +113,7 @@ query UserFeedSnapshot($input: SyncSnapshotsInput!) {
           id
           version
           name
-          enabled
+          isEnabled
         }
         ... on BrandListEntry {
           id

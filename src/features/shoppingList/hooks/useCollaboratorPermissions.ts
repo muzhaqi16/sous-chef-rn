@@ -50,7 +50,13 @@ export function useCollaboratorPermissions(shoppingListId: string) {
     const settled = await settleMutation(
       () =>
         updatePermissionsMutation({
-          variables: { input: { shoppingListId, collaboratorId, permissions } },
+          variables: {
+            input: {
+              shoppingListId,
+              collaboratorId,
+              permissionFlags: permissions,
+            },
+          },
         }),
       {
         document: UpdateCollaboratorPermissionsDocument,

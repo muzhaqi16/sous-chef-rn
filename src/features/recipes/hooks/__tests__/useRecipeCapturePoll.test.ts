@@ -39,7 +39,7 @@ const answering = (
 ): AnswerOf<typeof RecipeCaptureDocument> => ({
   recipeCapture: capture && {
     id: 'capture-1',
-    alreadySaved: false,
+    wasAlreadySaved: false,
     ...capture,
   },
 });

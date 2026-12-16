@@ -66,7 +66,7 @@ describe('useUsualStores', () => {
         distanceKm: null,
         added: true,
         hasPrices: false,
-        pinned: false,
+        isPinned: false,
         compared: true,
         addedVia: 'RECEIPT',
         lastUsedAt: expect.any(String),
@@ -93,7 +93,7 @@ describe('useUsualStores', () => {
       giantEagle('s1', 'Giant Eagle Banksville', { lastUsedAt: daysAgo(180) }),
       anyAldi,
       giantEagle('s2', 'Kroger Banksville', {
-        pinned: true,
+        isPinned: true,
         lastUsedAt: daysAgo(210),
       }),
       giantEagle('s3', 'Giant Eagle Market District', {

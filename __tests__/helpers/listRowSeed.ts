@@ -333,14 +333,10 @@ export const referenceRowTables = () => [
   ).STORE_CHAIN_ROW_TABLES,
 ];
 
-const formsOf = (key: string, label: unknown) =>
-  typeof label === 'string' ? { [key]: { one: label, other: label } } : {};
-
 /**
- * A reference row as a test states it: a unit reads by its own symbol and
- * name unless it states its forms, is shown in decimals and is no count of
- * another unless it says, and a category's type is held under the feed's
- * alias.
+ * A reference row as a test states it: a unit is shown in decimals and is no
+ * count of another unless it says, and a category's type is held under the
+ * feed's alias.
  */
 export const statedReference = (
   stated: Record<string, unknown>,
@@ -353,11 +349,9 @@ export const statedReference = (
   );
   if (stated.__typename === UNIT_TABLE.typename) {
     return {
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       hasStandardCountFactor: false,
       baseUnitId: null,
-      ...formsOf('localizedSymbolForms', stated.symbol),
-      ...formsOf('localizedNameForms', stated.name ?? stated.symbol),
       ...stated,
     };
   }
@@ -400,12 +394,29 @@ export function landNamedReference(data: unknown): void {
     string,
     { table: string; id: string; entity: Record<string, unknown> }
   >();
+  const unitTable = tables.get('Unit');
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
       value.forEach(visit);
       return;
     }
     if (!isRecord(value)) return;
+    // A figure or reading names its unit by id alone: a test's unit goes by
+    // its symbol's id (`unitIdOf`), and a unit stated in full wins.
+    const { unitId } = value;
+    if (unitTable && typeof unitId === 'string' && unitId.startsWith('unit-')) {
+      const key = `${unitTable.name}:${unitId}`;
+      named.set(key, {
+        table: unitTable.name,
+        id: unitId,
+        entity: {
+          __typename: 'Unit',
+          symbol: unitId.slice('unit-'.length),
+          name: unitId.slice('unit-'.length),
+          ...named.get(key)?.entity,
+        },
+      });
+    }
     const { __typename: typename, id } = value;
     const table = typeof typename === 'string' ? tables.get(typename) : null;
     if (table && typeof id === 'string') {

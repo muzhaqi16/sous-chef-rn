@@ -7,6 +7,7 @@ import { Icon, type IconName, type IconTone } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
+import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
 import { useReceiptMoney } from '../hooks/useReceiptCurrency';
 import type {
   ReceiptReviewRow,
@@ -58,6 +59,7 @@ export function useReceiptReviewItems(
 ) {
   const { t } = useTranslation();
   const money = useReceiptMoney();
+  const { unitNamedBy } = useHeldUnitResolver();
 
   return REVIEW_SECTION_ORDER.flatMap(section => {
     const inSection = rows.filter(row => reviewSectionOf(row) === section);
@@ -65,7 +67,7 @@ export function useReceiptReviewItems(
       const price = row.choice ? row.choice.price : row.price;
       const { icon, tone, badge } = STATUS_LOOK[row.status];
       const title = row.choice?.itemName ?? row.printed;
-      const subtitle = reviewRowSubtitle(row, matchFailed, t);
+      const subtitle = reviewRowSubtitle(row, matchFailed, t, unitNamedBy);
       // A line to add is badged only when it ticks a list line off.
       const badgeLabel =
         section === 'recorded' && row.status !== 'queued'

@@ -33,18 +33,18 @@ export function useMealPlanItemActions() {
     mealPlanId,
     meal,
     mealType,
-    date,
+    plannedOn: date,
   }: Pick<
     NewPlannedMeal,
-    'mealPlanId' | 'meal' | 'mealType' | 'date'
+    'mealPlanId' | 'meal' | 'mealType' | 'plannedOn'
   >): Promise<boolean> => {
-    const bounds = heldMealPlan(mealPlanId);
+    const plan = heldMealPlan(mealPlanId);
     const failure = await createMeal(
       {
         mealPlanId,
         meal,
         mealType,
-        date: keepDayInsidePlan(date, bounds ?? undefined),
+        plannedOn: keepDayInsidePlan(date, plan),
       },
       'toast',
     );

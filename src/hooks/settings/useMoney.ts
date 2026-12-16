@@ -25,7 +25,10 @@ export type DecimalsOf = (code: string) => number | undefined;
 export function useCurrencyDecimals(): DecimalsOf {
   const currencies = useCurrencies();
   const decimals = new Map(
-    currencies?.map(({ code, decimalPlaces }) => [code, decimalPlaces]),
+    currencies?.map(({ currencyCode: code, decimalPlaces }) => [
+      code,
+      decimalPlaces,
+    ]),
   );
   return code => decimals.get(code);
 }

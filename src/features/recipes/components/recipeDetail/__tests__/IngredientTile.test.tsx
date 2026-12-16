@@ -1,4 +1,5 @@
 import React from 'react';
+import { Dimensions } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import {
@@ -9,12 +10,10 @@ import type { HouseholdAlert } from '#domain/dietary';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { IngredientTile } from '../IngredientTile';
 
-/** A unit labelled by its symbol, whatever the count. */
 const unitOf = (symbol: string) => ({
   id: `unit-${symbol}`,
   name: symbol,
   symbol,
-  localizedSymbolForms: { one: symbol, other: symbol },
 });
 
 const PRICE = { amount: 1.5, currencyCode: 'USD' };
@@ -75,7 +74,7 @@ describe('IngredientTile', () => {
 
   it('shows a cooking fraction where one fits', () => {
     renderRow(ingredient(1.25, 'cup'));
-    expect(screen.getByText('1 1/4 cup')).toBeTruthy();
+    expect(screen.getByText('1 1/4 cups')).toBeTruthy();
   });
 
   it('shows only the name for an unmeasured ingredient', () => {
@@ -210,5 +209,22 @@ describe('IngredientTile', () => {
     );
 
     expect(screen.getByTestId('tile')).not.toBeDisabled();
+  });
+
+  // At the phone's 200% text, "Missing" broke inside the word in a fixed tile.
+  it('grows with the text, so a word never breaks inside the tile', () => {
+    const renderAt = (fontScale: number) => {
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      return renderRow(ingredient(1, 'cup'));
+    };
+
+    const { unmount } = renderAt(1);
+    expect(screen.getByTestId('tile')).toHaveStyle({ width: 112 });
+    unmount();
+
+    renderAt(2);
+    expect(screen.getByTestId('tile')).toHaveStyle({ width: 224 });
   });
 });

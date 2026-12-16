@@ -22,11 +22,11 @@ const VARIABLES = { diets: [], intolerances: [], first: 25 };
 const KEY = catalogFetchKey('randomCatalogRecipes', VARIABLES);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const page = (catalogAvailable: boolean): RandomCatalogRecipesQuery => ({
+const page = (isCatalogAvailable: boolean): RandomCatalogRecipesQuery => ({
   __typename: 'Query',
   randomCatalogRecipes: {
     __typename: 'CatalogRecipeDraw',
-    catalogAvailable,
+    isCatalogAvailable,
     recipes: [],
   },
 });

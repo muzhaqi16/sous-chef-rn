@@ -19,7 +19,7 @@ mutation CreateReceiptCheckIn($input: CreateReceiptCheckInInput!) {
       }
       results {
         index
-        success
+        didSucceed
         # `code` decides what the user is told, `field` which fact it is told
         # on; `errorId` goes to diagnostics. `reason` is a server string never shown.
         failure {
@@ -54,7 +54,7 @@ mutation CreateReceiptCheckIn($input: CreateReceiptCheckInInput!) {
         }
       }
       summary {
-        total
+        totalCount
         succeeded
         failed
         skipped

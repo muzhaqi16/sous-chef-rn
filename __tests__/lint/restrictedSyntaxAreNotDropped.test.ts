@@ -51,6 +51,7 @@ const ALLOWED_DROPS: Record<string, string[]> = {
   'src/replica/**': ['sqlString'],
   'src/native/storage/rowDatabase.ts': ['sqlString'],
   'src/utils/parseDecimalInput.ts': ['parseFloat'],
+  'src/components/atoms/QuantityTextInput.tsx': ['quantityKeypad'],
   'src/hooks/ui/useStandardBottomSheet.tsx': ['imperativeSheet'],
   '**/*.{js,mjs,cjs}': ['moduleLevelProse', 'fetchMore', 'handRolledSafeArea'],
   'e2e/**/*.ts': ['moduleLevelProse'],

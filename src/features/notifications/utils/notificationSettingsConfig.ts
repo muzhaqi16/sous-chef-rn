@@ -15,12 +15,12 @@ export interface SettingDef {
 
 export const CHANNEL_SETTINGS: SettingDef[] = [
   {
-    key: 'pushEnabled',
+    key: 'isPushEnabled',
     titleKey: 'notifications.pushNotifications',
     descriptionKey: 'notifications.pushNotificationsDesc',
   },
   {
-    key: 'emailEnabled',
+    key: 'isEmailEnabled',
     titleKey: 'notifications.emailNotifications',
     descriptionKey: 'notifications.emailNotificationsDesc',
   },
@@ -28,12 +28,12 @@ export const CHANNEL_SETTINGS: SettingDef[] = [
 
 export const PANTRY_SETTINGS: SettingDef[] = [
   {
-    key: 'lowStockAlerts',
+    key: 'isLowStockAlertsEnabled',
     titleKey: 'notifications.lowStockAlerts',
     descriptionKey: 'notifications.lowStockAlertsDesc',
   },
   {
-    key: 'pantryChanges',
+    key: 'isPantryChangesEnabled',
     titleKey: 'notifications.pantryUpdates',
     descriptionKey: 'notifications.pantryUpdatesDesc',
   },
@@ -41,12 +41,12 @@ export const PANTRY_SETTINGS: SettingDef[] = [
 
 export const SHOPPING_SETTINGS: SettingDef[] = [
   {
-    key: 'shoppingListUpdates',
+    key: 'isShoppingListUpdatesEnabled',
     titleKey: 'notifications.listUpdates',
     descriptionKey: 'notifications.listUpdatesDesc',
   },
   {
-    key: 'sharedListUpdates',
+    key: 'isSharedListUpdatesEnabled',
     titleKey: 'notifications.sharedListUpdates',
     descriptionKey: 'notifications.sharedListUpdatesDesc',
   },
@@ -54,12 +54,12 @@ export const SHOPPING_SETTINGS: SettingDef[] = [
 
 export const SOCIAL_SETTINGS: SettingDef[] = [
   {
-    key: 'collaborationInvites',
+    key: 'isCollaborationInvitesEnabled',
     titleKey: 'notifications.collaborationInvites',
     descriptionKey: 'notifications.collaborationInvitesDesc',
   },
   {
-    key: 'homeInvites',
+    key: 'isHomeInvitesEnabled',
     titleKey: 'notifications.homeInvitations',
     descriptionKey: 'notifications.homeInvitationsDesc',
   },
@@ -67,17 +67,17 @@ export const SOCIAL_SETTINGS: SettingDef[] = [
 
 export const RECIPE_SETTINGS: SettingDef[] = [
   {
-    key: 'recipeRecommendations',
+    key: 'isRecipeRecommendationsEnabled',
     titleKey: 'notifications.recipeRecommendations',
     descriptionKey: 'notifications.recipeRecommendationsDesc',
   },
   {
-    key: 'mealPlanReminders',
+    key: 'isMealPlanRemindersEnabled',
     titleKey: 'notifications.mealPlanReminders',
     descriptionKey: 'notifications.mealPlanRemindersDesc',
   },
   {
-    key: 'cookingReminders',
+    key: 'isCookingRemindersEnabled',
     titleKey: 'notifications.cookingReminders',
     descriptionKey: 'notifications.cookingRemindersDesc',
   },
@@ -85,12 +85,12 @@ export const RECIPE_SETTINGS: SettingDef[] = [
 
 export const DIGEST_SETTINGS: SettingDef[] = [
   {
-    key: 'weeklyDigest',
+    key: 'isWeeklyDigestEnabled',
     titleKey: 'labels.weeklyDigest',
     descriptionKey: 'notifications.weeklyDigestDesc',
   },
   {
-    key: 'monthlyReport',
+    key: 'isMonthlyReportEnabled',
     titleKey: 'notifications.monthlyReport',
     descriptionKey: 'notifications.monthlyReportDesc',
   },
@@ -98,7 +98,7 @@ export const DIGEST_SETTINGS: SettingDef[] = [
 
 export const QUIET_HOURS_SETTINGS: SettingDef[] = [
   {
-    key: 'quietHoursEnabled',
+    key: 'isQuietHoursEnabled',
     titleKey: 'notifications.enableQuietHours',
     descriptionKey: 'notifications.enableQuietHoursDesc',
   },

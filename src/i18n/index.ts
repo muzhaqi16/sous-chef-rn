@@ -3,6 +3,7 @@
  * or hook, the module-scope `t` everywhere else. Everything is DEFINED here
  * rather than re-exported — `no-barrel-files` bans the re-export form.
  */
+import { useSyncExternalStore } from 'react';
 import { useTranslation as useI18nextTranslation } from 'react-i18next';
 import type { UseTranslationOptions } from 'react-i18next';
 import type { ParseKeys, TOptions } from 'i18next';
@@ -103,4 +104,9 @@ export function onLanguageChanged(listener: () => void): () => void {
   const i18n = getI18n();
   i18n.on('languageChanged', listener);
   return () => i18n.off('languageChanged', listener);
+}
+
+/** `getResolvedLanguage()` in a component or hook, re-rendering on a change. */
+export function useResolvedLanguage(): string {
+  return useSyncExternalStore(onLanguageChanged, getResolvedLanguage);
 }

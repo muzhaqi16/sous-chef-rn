@@ -14,11 +14,13 @@ import {
 import { Pressable } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet as UnistylesStyleSheet } from 'react-native-unistyles';
-import { hitSlopFor } from '#theme/touchTarget';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
 import { createHostScrim } from '#components/atoms/HostScrim';
-import { BarActions } from '#components/molecules/BarActions';
+import {
+  BarActions,
+  gutterTargetGeometry,
+} from '#components/molecules/BarActions';
 import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
 import { useBottomSheetBackHandler } from '#hooks/ui/useBottomSheetBackHandler';
 import {
@@ -28,6 +30,7 @@ import {
 import { useSheetBackdropOpacity } from '#hooks/ui/useSheetBackdropOpacity';
 import { ActionTrayScrollContext } from './ActionTrayScrollContext';
 import type { ActionTrayProps } from './types';
+import type { Theme } from '#theme/themes';
 import { useTranslation } from '#i18n';
 
 // Detached sheets float this far above the screen bottom. The pinned footer takes
@@ -38,8 +41,21 @@ const BOTTOM_INSET = 30;
 // GlobalBackdrop paints the dim instead; a `push` tray adds only its host's.
 const NullBackdrop = () => null;
 
-/** The 32 dp close button, padded to the platform's touch floor. */
-const CLOSE_SLOP = hitSlopFor(32, 32);
+/** The close chip's drawn size; its target is the platform floor. */
+const CLOSE_CHIP = 32;
+
+/**
+ * How far the close's target reaches past its chip: the start takes what the
+ * last action's pulled target leaves of the header gap, the page gutter the rest.
+ */
+const closeTargetPull = (theme: Theme) => {
+  const slack = theme.sizes.touchTarget.min - CLOSE_CHIP;
+  const start = Math.min(
+    theme.spacing.md - gutterTargetGeometry(theme).pull,
+    slack,
+  );
+  return { start, end: slack - start, vertical: slack / 2 };
+};
 
 export const ActionTray: React.FC<ActionTrayProps> = ({
   visible,
@@ -167,7 +183,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
           // drag surface, which wins a touch from RN's on Android.
           <Pressable
             onPress={handleDismiss}
-            hitSlop={CLOSE_SLOP}
+            style={styles.closeTarget}
             accessibilityRole="button"
             accessibilityLabel={t('labels.close')}
           >
@@ -268,7 +284,7 @@ const styles = UnistylesStyleSheet.create(theme => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    // Clears the close chip of the last action's hit slop.
+    // Holds the last action's pulled target and the close's, side by side.
     gap: theme.spacing.md,
     paddingTop: theme.spacing.lg,
     paddingHorizontal: theme.layout.pageGutter,
@@ -280,9 +296,19 @@ const styles = UnistylesStyleSheet.create(theme => ({
   pressed: {
     opacity: theme.opacity.pressed,
   },
+  // Laid out at the chip's size, so the header spaces what is drawn.
+  closeTarget: {
+    minWidth: theme.sizes.touchTarget.min,
+    minHeight: theme.sizes.touchTarget.min,
+    justifyContent: 'center',
+    paddingStart: closeTargetPull(theme).start,
+    marginStart: -closeTargetPull(theme).start,
+    marginEnd: -closeTargetPull(theme).end,
+    marginVertical: -closeTargetPull(theme).vertical,
+  },
   closeButton: {
-    width: 32,
-    height: 32,
+    width: CLOSE_CHIP,
+    height: CLOSE_CHIP,
     borderRadius: theme.radii.full,
     backgroundColor: theme.colors.surface,
     justifyContent: 'center',

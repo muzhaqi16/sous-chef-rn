@@ -65,6 +65,7 @@ jest.mock('../queueStore', () => ({
     handBack: jest.fn(),
     getUndeliveredIds: jest.fn(() => new Set<string>()),
     getQueuedWriteIds: jest.fn(() => new Set<string>()),
+    narrowEarlier: jest.fn(() => []),
   },
 }));
 

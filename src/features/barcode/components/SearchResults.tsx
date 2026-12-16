@@ -48,22 +48,31 @@ import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import { AddToBrandListSheet } from '#features/profile/ui/AddToBrandListSheet';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
-/** The amount field a refusal names, so it is shown there and not alerted. */
+const SIZE_FIELDS = [
+  'packageSize',
+  'stockAmountPackagesSize',
+  'measurementProfile',
+];
+const UNIT_FIELDS = [
+  'trackingUnit',
+  'stockAmountMeasuredUnit',
+  'stockAmountPackagesUnit',
+];
+const COUNT_FIELDS = ['stockAmountMeasuredValue', 'stockAmountPackagesCount'];
+
+/**
+ * The amount field a refusal names, by its path key (`stockAmountMeasuredUnit`),
+ * so it is shown there and not alerted; the whole `stockAmount` is alerted.
+ */
 const amountFieldOf = (
   field: string | undefined,
 ): 'quantityInput' | 'unitId' | 'sizeInput' | null => {
   if (!field) return null;
-  if (
-    field === 'netWeight' ||
-    field.endsWith('.size') ||
-    field.startsWith('measurementProfile')
-  ) {
-    return 'sizeInput';
-  }
-  if (field.endsWith('unitId')) return 'unitId';
-  if (field.endsWith('.count') || field.endsWith('.quantity')) {
-    return 'quantityInput';
-  }
+  const startsAny = (keys: readonly string[]) =>
+    keys.some(key => field.startsWith(key));
+  if (startsAny(SIZE_FIELDS)) return 'sizeInput';
+  if (startsAny(UNIT_FIELDS)) return 'unitId';
+  if (startsAny(COUNT_FIELDS)) return 'quantityInput';
   return null;
 };
 

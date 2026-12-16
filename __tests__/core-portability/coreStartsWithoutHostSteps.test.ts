@@ -82,8 +82,8 @@ it('starts, asks for the rows and opens subscriptions on sign-in, and closes the
       {
         id: 'user-1',
         email: 'chef@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
       },
       ACCESS_TOKEN,
       'refresh-token',

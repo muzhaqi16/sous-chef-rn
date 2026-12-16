@@ -45,7 +45,7 @@ const PLAN_TYPES: readonly MealPlanType[] = ['WEEKLY', 'MONTHLY'];
 /** The fields that render their own validation message. */
 const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof CreateMealPlanFormValues> = [
   'name',
-  'startDate',
+  'startsOn',
 ];
 
 function getPlanTypeFormatter(t: Translate) {
@@ -105,7 +105,7 @@ export const CreateMealPlanScreen: React.FC = () => {
 
   const handleCreateFromTemplate = async (config: {
     templateId: string;
-    startDate: string;
+    startsOn: string;
     name?: string;
     servings?: number;
   }) => {
@@ -207,7 +207,7 @@ export const CreateMealPlanScreen: React.FC = () => {
 
       <Controller
         control={control}
-        name="startDate"
+        name="startsOn"
         render={({ field, fieldState }) => (
           <DatePickerField
             label={t('labels.startDate')}

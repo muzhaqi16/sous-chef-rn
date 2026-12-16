@@ -28,6 +28,7 @@ export function useHomeDetailManagement(homeId: string) {
     deleteHome,
     deleting,
     enableJoinLink,
+    disableJoinLink,
     rotateJoinCode,
     rotatingJoinCode,
     transferOwnership,
@@ -66,16 +67,7 @@ export function useHomeDetailManagement(homeId: string) {
     // unverified account can always close off a home it already opened.
     if (enabled && !requireVerifiedEmail()) return;
 
-    if (enabled) {
-      await enableJoinLink();
-      return;
-    }
-    // No disableHomeJoinLink mutation — the flag is cleared via updateHome.
-    if (!home) return;
-    await updateHomeFields(
-      { allowJoinCode: false },
-      t('errors.updateHomeFailed'),
-    );
+    await (enabled ? enableJoinLink() : disableJoinLink());
   };
 
   return {

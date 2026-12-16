@@ -3,8 +3,7 @@ import type { SortOption, SortDirection } from '../pantryDisplay/types';
 import {
   PantrySortOption,
   PantrySortDirection,
-  PREFERENCE_DEFAULTS,
-} from '#store/slices/preferenceTypes';
+} from '#features/pantry/domain/pantrySort';
 import { compareExpiry } from '#domain/expiry';
 
 interface SortableItem {
@@ -72,15 +71,14 @@ function cachedSort<T extends SortableItem>(
 }
 
 interface UsePantrySortingOptions {
-  initialSortOption?: SortOption;
-  initialSortDirection?: SortDirection;
-  /** Persists the change to the preferences store. */
+  /** The sort shown: the account's, so a change from another device shows. */
+  sortOption: SortOption;
+  sortDirection: SortDirection;
+  /** Saves a picked sort; the list shows it once it comes back as props. */
   onSortChange?: (option: SortOption, direction: SortDirection) => void;
 }
 
 interface UsePantrySortingResult<T extends SortableItem> {
-  sortOption: SortOption;
-  sortDirection: SortDirection;
   sortModalVisible: boolean;
   openSortModal: () => void;
   closeSortModal: () => void;
@@ -89,17 +87,10 @@ interface UsePantrySortingResult<T extends SortableItem> {
 }
 
 export function usePantrySorting<T extends SortableItem>(
-  options: UsePantrySortingOptions = {},
+  options: UsePantrySortingOptions,
 ): UsePantrySortingResult<T> {
-  const {
-    initialSortOption = PREFERENCE_DEFAULTS.pantrySortOption,
-    initialSortDirection = PREFERENCE_DEFAULTS.pantrySortDirection,
-    onSortChange,
-  } = options;
+  const { sortOption, sortDirection, onSortChange } = options;
 
-  const [sortOption, setSortOption] = useState<SortOption>(initialSortOption);
-  const [sortDirection, setSortDirection] =
-    useState<SortDirection>(initialSortDirection);
   const [sortModalVisible, setSortModalVisible] = useState(false);
 
   const openSortModal = () => {
@@ -111,26 +102,20 @@ export function usePantrySorting<T extends SortableItem>(
   };
 
   const handleSortSelect = (option: SortOption) => {
-    let newOption = sortOption;
-    let newDirection = sortDirection;
-
+    let newDirection: SortDirection;
     if (sortOption === option) {
       newDirection =
         sortDirection === PantrySortDirection.ASC
           ? PantrySortDirection.DESC
           : PantrySortDirection.ASC;
-      setSortDirection(newDirection);
     } else {
-      newOption = option;
       newDirection =
         option === PantrySortOption.RECENT
           ? PantrySortDirection.DESC
           : PantrySortDirection.ASC;
-      setSortOption(newOption);
-      setSortDirection(newDirection);
     }
 
-    onSortChange?.(newOption, newDirection);
+    onSortChange?.(option, newDirection);
     setSortModalVisible(false);
   };
 
@@ -138,8 +123,6 @@ export function usePantrySorting<T extends SortableItem>(
     cachedSort(items, sortOption, sortDirection);
 
   return {
-    sortOption,
-    sortDirection,
     sortModalVisible,
     openSortModal,
     closeSortModal,

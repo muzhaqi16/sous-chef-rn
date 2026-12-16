@@ -8,11 +8,15 @@ import {
 import { toastService } from '#services/toastService';
 import { useAddToShoppingList } from '#features/shoppingList/hooks/useAddToShoppingList';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
-import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
+import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
+import type { UseTutorialSequenceReturn } from '#hooks/ui/useTutorialSequence';
 import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { AddItemSheet } from '#features/catalog/ui/AddItemSheet/AddItemSheet';
+import {
+  AddItemSheet,
+  AddItemSheetContent,
+} from '#features/catalog/ui/AddItemSheet/AddItemSheet';
 import { useDeferredSheetFetch } from '#features/catalog/ui/AddItemSheet/useDeferredSheetFetch';
 import { shoppingListSheetConfig } from '#features/shoppingList/components/AddToShoppingListSheet/shoppingListSheetConfig';
 import { ShoppingListDetailsStep } from './ShoppingListDetailsStep';
@@ -29,46 +33,45 @@ interface AddToShoppingListSheetProps {
   onItemAdded?: () => void;
 }
 
-export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
-  visible,
+interface ShoppingListAddContentProps
+  extends Omit<AddToShoppingListSheetProps, 'visible'> {
+  /** Read by the owner: the sheet renders outside the List's providers. */
+  guide: UseTutorialSequenceReturn | undefined;
+}
+
+/**
+ * One opening. The list's suggestions and adds are read here, under the
+ * sheet's portal, so an add re-renders this content in place.
+ */
+function ShoppingListAddContent({
   startStep,
   shoppingListId,
   onClose,
   initialSearchQuery = '',
   onItemAdded,
-}) => {
+  guide,
+}: ShoppingListAddContentProps) {
   const { t } = useTranslation();
   const { addItem } = useAddToShoppingList({ shoppingListId });
   const showImages = useShowShoppingListImages();
-  const guide = useFirstShopTourContext()?.guide;
 
-  // Shared state management for sheet visibility and deferred data fetching
   const shouldFetch = useDeferredSheetFetch({
-    open: visible && !!shoppingListId,
+    open: !!shoppingListId,
     contextId: shoppingListId,
     deferFetch: shoppingListSheetConfig.deferFetch,
   });
-
-  // Fetch shopping list suggestions (deferred until sheet animation completes)
   const suggestionsResult = useShoppingListSuggestions({
     shoppingListId,
     limit: SHOPPING_SUGGESTIONS_LIMIT,
-    skip: !visible || !shouldFetch,
+    skip: !shouldFetch,
   });
 
-  // Dismiss a junk/unwanted suggestion from the SHOPPING surface.
   const { dismissSuggestion } = useSuggestionDismissal('SHOPPING');
 
   // Items whose add is in flight: a second tap on the same one is dropped, a
   // tap on another goes ahead.
   const pendingItemIds = useRef(new Set<string>());
 
-  // Keep the sheet "open" across the barcode navigation so the user lands
-  // back on it if they cancel. useStandardBottomSheet dismisses the underlying
-  // BottomSheetModal when the screen blurs but preserves `visible`, so its
-  // focus effect re-presents the sheet on return. Calling onClose() here would
-  // flip `visible` to false before the blur, so the sheet would stay closed on
-  // return instead of restoring.
   // Item created from the details form — refresh suggestions and close the sheet.
   const handleAddDetailsSuccess = () => {
     suggestionsResult.refetch();
@@ -137,9 +140,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
     ) : undefined;
 
   return (
-    <AddItemSheet
-      visible={visible}
-      contextId={shoppingListId}
+    <AddItemSheetContent
       onClose={onClose}
       config={shoppingListSheetConfig}
       suggestions={suggestionsResult}
@@ -165,5 +166,32 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
         />
       )}
     />
+  );
+}
+
+export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
+  visible,
+  startStep,
+  shoppingListId,
+  onClose,
+  initialSearchQuery,
+  onItemAdded,
+}) => {
+  const guide = useFirstShopTourContext()?.guide;
+  return (
+    <AddItemSheet
+      visible={visible}
+      contextId={shoppingListId}
+      onClose={onClose}
+    >
+      <ShoppingListAddContent
+        startStep={startStep}
+        shoppingListId={shoppingListId}
+        onClose={onClose}
+        initialSearchQuery={initialSearchQuery}
+        onItemAdded={onItemAdded}
+        guide={guide}
+      />
+    </AddItemSheet>
   );
 };

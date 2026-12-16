@@ -46,6 +46,7 @@ import {
 import { markLineBought } from '#entities/shoppingList/listRowEdits';
 import type { RowMutator } from '#replica/rowWrites';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+import { moneyOf } from '#entities/currency/moneyData';
 
 /** A store new to a household, which a receipt's check-in adds on the server. */
 export interface NewUsualStore {
@@ -101,7 +102,7 @@ export const newUsualStoreOf = (
       id: usualStoreIdOf(each, choice),
       ...each,
       addedVia: UsualStoreSource.Receipt,
-      pinned: false,
+      isPinned: false,
       lastUsedAt: usedAt,
       store: named,
       chain: named.chain,
@@ -147,7 +148,7 @@ export const localCheckInLines = (
   lines: readonly CheckInLineToSend[],
 ): LocalCheckInLine[] => {
   const firstRows = new Map<string, { row: LocalPantryItem }>();
-  return lines.map(({ input, itemName, listLine }) => {
+  return lines.map(({ input, amount, itemName, listLine }) => {
     const listLineId = listLine?.id;
     const { pantryItemId } = input;
     if (!pantryItemId) return { listLineId };
@@ -155,13 +156,13 @@ export const localCheckInLines = (
       ? localMoveRow({
           item: listLine,
           pantryId,
-          amount: input.amount,
+          amount,
           // An unread price stays unknown on the row, never zero.
-          totalCost: input.totalPaid ?? undefined,
+          totalCost: input.totalPrice ? moneyOf(input.totalPrice) : undefined,
         })
       : localIntakeRow(pantryId, itemName, {
           item: input.item,
-          amount: input.amount,
+          stockAmount: input.stockAmount,
           purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
         });
     const stack = { id: pantryItemId, row };

@@ -36,7 +36,7 @@ describe('summarizeBatchPricing', () => {
   });
 
   it('flags a rate diluted by stock that cost nothing on record', () => {
-    // The server's totalCost covers only the priced batch, but its costPerUnit
+    // The server's totalCost covers only the priced batch, but its unitCost
     // spreads that over all 8 units — below anything actually paid.
     const summary = summarizeBatchPricing([
       batch({ id: 'paid', quantity: 5, costPerUnit: money(0.59) }),
@@ -111,7 +111,7 @@ describe('summarizeBatchPricing', () => {
 });
 
 describe('a batch recorded at zero cost', () => {
-  // `costPerUnit` is a nullable Float, so 0.00 is a recordable price — a gift or
+  // A batch's `costPerUnit` is nullable, so 0.00 is a recordable price — a gift or
   // a sample. Treating it as UNPRICED makes a fully-known set look partial.
   it('counts as priced, not as unknown', () => {
     const summary = summarizeBatchPricing([

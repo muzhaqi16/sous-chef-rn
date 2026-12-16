@@ -19,7 +19,7 @@ import { resolveImageUrl } from '#utils/imageUtils';
 import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
+import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { CachedImage } from '#components/atoms/CachedImage';
 import {
   hasShelfPrices,
@@ -201,7 +201,7 @@ const ShoppingListItemDetailContent: React.FC<
     });
   };
 
-  const purchaseHistoryItems = purchaseHistory.previouslyPurchased
+  const purchaseHistoryItems = purchaseHistory.wasPreviouslyPurchased
     ? [
         {
           label: t('shoppingListScreens.timesPurchased'),
@@ -209,15 +209,15 @@ const ShoppingListItemDetailContent: React.FC<
         },
         {
           label: t('shoppingListScreens.mostRecentPurchase'),
-          value: purchaseHistory.lastPurchaseDate
-            ? formatMonthDayYear(purchaseDay(purchaseHistory.lastPurchaseDate))
+          value: purchaseHistory.lastPurchasedAt
+            ? formatMonthDayYear(purchaseDay(purchaseHistory.lastPurchasedAt))
             : 'N/A',
         },
       ]
     : [];
 
   // The line's own label first: a counted line reads "3 cans" of pieces.
-  const lineLabel = firstNonBlank(item.unitName);
+  const lineLabel = firstNonBlank(item.unitLabel);
   const lineUnit = lineLabel ? { symbol: lineLabel } : item.item?.displayUnit;
 
   // Priority is stored as an Int (0 low, 1 medium, 2 high); map it back to the
@@ -308,9 +308,9 @@ const ShoppingListItemDetailContent: React.FC<
               unit={lineUnit}
             />
           </DetailRow>
-          {!!item.category && (
+          {!!item.categoryName && (
             <DetailRow label={t('labels.category')}>
-              <Text role="label">{item.category}</Text>
+              <Text role="label">{item.categoryName}</Text>
             </DetailRow>
           )}
           {!!item.brand?.name && (

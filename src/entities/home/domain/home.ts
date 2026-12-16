@@ -22,14 +22,13 @@ export interface NewHome {
   readonly type?: HomeType;
   readonly isPublic?: boolean;
   /** Opens its join code at once, which needs a verified email. */
-  readonly allowJoinCode?: boolean;
+  readonly isJoinLinkEnabled?: boolean;
   readonly tags?: readonly string[];
 }
 
-/** What a home's settings change: its name, and whether its join code admits anyone. */
+/** What a home's settings change: its name. Its join link opens and closes on its own. */
 export type HomeChanges = {
   readonly name?: string;
-  readonly allowJoinCode?: boolean;
 };
 
 /** A member's standing in a home, from its owner down to a guest. */
@@ -66,7 +65,7 @@ export interface HomeMember
   /** The name the home shows for them; null when none is set anywhere. */
   readonly displayName: string | null;
   /** Whether the home sees their dietary restrictions. */
-  readonly sharesDietaryNeeds: boolean;
+  readonly isSharingDietaryNeeds: boolean;
   readonly user: {
     readonly id: string;
     /** Readable by anyone sharing a home with them. */
@@ -114,7 +113,7 @@ export interface HomeInvite {
 
 /** What a home's settings read online: its join code and link, and its invites. */
 export interface HomeInviteSurface {
-  readonly allowJoinCode: boolean;
+  readonly isJoinLinkEnabled: boolean;
   readonly joinCode: string | null;
   /** The link to share; null until the server mints one. */
   readonly joinLink: string | null;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 
 // RNGH's Pressable (not the themed RN re-export). The action button sits in
 // RNGH Swipeable's underlay; RN's Pressable doesn't register with RNGH's
@@ -12,11 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { withUnistyles } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import {
-  CIRCULAR_ACTION_SIZE,
-  styles,
-} from '#components/organisms/SwipeableItem/styles';
-import { hitSlopFor } from '#theme/touchTarget';
+import { styles } from '#components/organisms/SwipeableItem/styles';
 import type { ActionButtonProps } from '#components/organisms/SwipeableItem/types';
 import { Text } from '#components/atoms/Text';
 
@@ -26,10 +23,6 @@ import { Text } from '#components/atoms/Text';
 const ThemedIcon = withUnistyles(Icon, theme => ({
   color: theme.colors.onScrim,
 }));
-
-// A circle is drawn under the floor; the tray's height and the circles'
-// margins hold the slop that brings its touch up to it.
-const CIRCLE_SLOP = hitSlopFor(CIRCULAR_ACTION_SIZE, CIRCULAR_ACTION_SIZE);
 
 interface SwipeActionButtonProps extends ActionButtonProps {
   progress?: SharedValue<number>;
@@ -49,7 +42,7 @@ const SwipeActionButtonComponent: React.FC<SwipeActionButtonProps> = ({
   index = 0,
 }) => {
   const buttonStyle = circular
-    ? styles.circularActionButton
+    ? styles.circularActionTarget
     : styles.actionButton;
 
   // Calculate stagger thresholds - buttons reveal sequentially as swipe progresses
@@ -92,25 +85,32 @@ const SwipeActionButtonComponent: React.FC<SwipeActionButtonProps> = ({
     onPress();
   };
 
+  const content = (
+    <Animated.View style={animatedStyle}>
+      <ThemedIcon name={icon} library={library} size="sm" />
+      {label ? (
+        <Text role="label" style={styles.deleteText}>
+          {label}
+        </Text>
+      ) : null}
+    </Animated.View>
+  );
+
   // RNGH Pressable (see import comment) instead of GestureDetector + Gesture.Tap()
   // — lighter weight and sufficient for simple tap actions on a Swipeable underlay.
   return (
     <Pressable
       onPress={handlePress}
       style={buttonStyle}
-      hitSlop={circular ? CIRCLE_SLOP : undefined}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <Animated.View style={animatedStyle}>
-        <ThemedIcon name={icon} library={library} size="sm" />
-        {label ? (
-          <Text role="label" style={styles.deleteText}>
-            {label}
-          </Text>
-        ) : null}
-      </Animated.View>
+      {circular ? (
+        <View style={styles.circularAction}>{content}</View>
+      ) : (
+        content
+      )}
     </Pressable>
   );
 };

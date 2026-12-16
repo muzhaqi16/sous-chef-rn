@@ -526,6 +526,15 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   into `modalProps.onChange`, and supplies the `animatedIndex` the backdrop's
   opacity follows. `dismiss()` on a modal that was never presented wedges it
   closed for the session; the hook guards that and a raw ref does not.
+- **What changes while a sheet is open is read under its portal.**
+  `BottomSheetModal` sends its content through gorhom's portal, which hands
+  the host new children in an effect, so a re-render of the owner that gives
+  the sheet new children is a second commit of the whole sheet. A sheet whose
+  rows change while it is open, such as `AddItemSheet`, reads that data in its
+  per-opening content component, where a change re-renders the content in
+  place. Content there sees only the providers above `BottomSheetModalProvider`
+  in `App.tsx`: a screen's context, such as the List's tour, is read by the
+  owner and passed in as a prop.
 - **One global backdrop, claimed per overlay.** The dim behind every sheet is one
   `GlobalBackdrop` fed by `OverlayBackdropProvider`, not gorhom's per-sheet
   `BottomSheetBackdrop`, because the floating tab bar hides on the same opacity
@@ -671,20 +680,27 @@ The rules are in `ui.md` § Rows; the mechanisms:
 - **Universal and domain verbs.** Edit and delete are the only universal verbs,
   with builders in `SwipeableItem/commonActions.ts`. A domain-flavoured action
   belongs to its feature (`src/features/pantry/components/pantrySwipeActions.ts`).
-- **`removesRow: true`** tells the row renderer (`ItemCard`, `SortableItem`) to
-  slide the row out, then hands the action to the list (`onRemoveRow`), which
-  runs it through `useRowReflow` so the rows below slide up into the gap.
-  `SwipeableItem` ignores it, since the swipe organism has no opinion about the
-  list around it.
-- **`useRowReflow`** (`src/hooks/animations/useRowReflow.ts`):
-  `removeRow(commit)` for the removal,
-  `RowReflowContext.Provider value={reflowing}` around the list, and the
-  hook's `onScrollBeginDrag` (it wraps the list's own) on the FlashList. The cell renderer then animates each
-  cell's `top` with a CSS transition — attached one commit BEFORE the removal
-  (in the same commit it animates nothing) and detached on drag (while
-  attached, every recycled cell animates across the viewport). FlashList's
+- **`removesRow: true`** hands the action to the list with its row
+  (`resolveRowActions` → `onRemoveRow(id, commit)`), which runs it at the tap
+  and slides the row out (`SortableList`). `SwipeableItem` ignores it, since the
+  swipe organism has no opinion about the list around it.
+- **A row a tap removes** leaves through `useRowPresence` over `useRowReflow`
+  (`src/hooks/animations/`): the list's `data` is the hook's `rows`, each cell is
+  a `PresenceRow` under `RowPresenceContext`, the tap calls `slideOut(key)` and
+  writes at once, and the FlashList takes the hook's `onScrollBeginDrag`. The
+  write drops the row from the device before its slide ends, so a cell that
+  reads its row by id reads the entity's preserved read
+  (`usePreservedPantryItem`, `usePreservedListedLine`: the last row held for
+  that id, through `usePreservedValue`). The rows keep their own objects, so
+  FlashList redraws only the cells that change.
+  A change no tap waits on (a sort, a filter, a sync) lands at once.
+- **`useRowReflow`** glides the rows below into the gap: the cell renderer animates
+  each cell's `top` with a CSS transition, attached one commit BEFORE the removal
+  (in the same commit it animates nothing) and detached on drag (while attached,
+  every recycled cell animates across the viewport). FlashList's
   `prepareForLayoutAnimationRender()` only turns recycling off for one commit;
-  it animates nothing on its own.
+  it animates nothing on its own. FlashList's own removal recipe, React Native's
+  `LayoutAnimation`, does nothing on Android (`docs/reanimated.md`).
 
 ## Dynamic forms
 
@@ -750,19 +766,30 @@ The rules are in `ui.md` § Forms; the mechanisms:
 The rules are in `ui.md` § Quantities and money; the mechanisms:
 
 - **`formatQuantityForDisplay`** (`src/utils/formatQuantity.ts`) renders a cooking
-  fraction where one fits (`1/2`, `1/3`, `1/8`, `1 1/4`) and at most three
-  decimals otherwise, since 1/8 is 0.125: 177.4412 reads `177.441`.
+  fraction (`1/2`, `1/3`, `1/8`, `1 1/4`) only where it equals the value to
+  three places, as the input does, and at most three decimals otherwise, since
+  1/8 is 0.125: 177.4412 reads `177.441`, and a weighed 1.82 lb reads `1.82`.
+- **`QuantityTextInput`** is the field a quantity is typed in (`FractionInput`,
+  `EditableCounter`, the list's quantity sheet). It opens iOS's
+  numbers-and-punctuation pad, which has `/` and a space, and Android's decimal
+  pad, since Android has no keypad with `/` (React Native maps
+  `numbers-and-punctuation` on iOS only; Android would open the full
+  keyboard). A keystroke no quantity starts with is dropped, and
+  `FractionInput`'s placeholder and hint name only what the keypad types.
 - **`formatQuantityForInput`** writes a cooking fraction only where the
   fraction equals the value to three places (`0.33333334` → `1/3`, but `0.33`
-  stays `0.33`), so a badge and its edit sheet cannot disagree. A
-  `decimal-pad` keypad has no `/`, so its field passes `notation: 'decimal'`
+  stays `0.33`), so a badge and its edit sheet cannot disagree, and only where
+  the device's quantity keypad can type one (`quantityKeypadTypesFractions`):
+  Android seeds decimals. A `decimal-pad` field passes `notation: 'decimal'`
   (`PurchaseAmountSheet`).
 - **`snapDeductionToCap`.** A waste field seeded with 2.4566 shows `2.457`,
   which parses above the stock; it matches the stock in the seed's decimal or
   fraction form, or in the displayed form, so "use all of it" is never refused.
-- **`QuantityDisplay`** maps the unit's `displayAsFraction` onto its
-  `notation`. Only an explicit `displayAsFraction: false` — a unit nobody
-  halves — opts out of fractions.
+- **`QuantityDisplay`** maps the unit's `isDisplayedAsFraction` onto its
+  `notation`, and `formatQuantityDisplay` reads it off the unit it is handed:
+  the API marks a pound decimal, so 1.5 lb reads `1.5 lb` and 1.5 cups
+  `1 1/2 cups`. Only an explicit `isDisplayedAsFraction: false` — a unit nobody
+  halves — opts out of fractions; a unit given by its label alone keeps them.
 - **`quantityInput`** holds the user's own text ("1 1/4"), but the API echoes
   it back as a stringified float, so a 1/3-cup recipe line comes back carrying
   `"0.33333334"`. Text no parser can read ("a pinch") is kept as written.

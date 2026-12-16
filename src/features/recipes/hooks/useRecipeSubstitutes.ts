@@ -18,7 +18,7 @@ import { heldEntry } from '#utils/heldEntry';
 export interface SubstituteOption {
   id: string;
   /** Each part in the amount the recipe needs, and whether the pantry holds it. */
-  parts: { key: string; text: string; inPantry: boolean }[];
+  parts: { key: string; text: string; isInPantry: boolean }[];
   /** How much of the pantry holds the parts. */
   stock: 'all' | 'some' | 'none';
   /** The amount of the ingredient the parts are for, when not the recipe's. */
@@ -67,27 +67,27 @@ export function useRecipeSubstitutes(
     if (node.substitutes.length === 0) continue;
     byIngredient.set(
       node.id,
-      node.substitutes.map(({ substitute, scaled, parts, alerts }) => {
-        const held = parts.filter(part => part.inPantry).length;
+      node.substitutes.map(({ substitute, isScaled, parts, alerts }) => {
+        const held = parts.filter(part => part.isInPantry).length;
         return {
           id: substitute.id,
           parts: parts.map(part => ({
             key: part.item.id,
             text: t('recipes.substitutes.part', {
               amount: formatQuantityWithUnit(
-                part.quantity,
-                heldEntry(units, part.unit),
+                part.quantity.value,
+                heldEntry(units, part.quantity.unit),
               ),
               name: part.item.name,
             }),
-            inPantry: part.inPantry,
+            isInPantry: part.isInPantry,
           })),
           stock: held === parts.length ? 'all' : held > 0 ? 'some' : 'none',
-          per: scaled
+          per: isScaled
             ? null
             : formatQuantityWithUnit(
-                substitute.forQuantity,
-                heldEntry(units, substitute.forUnit),
+                substitute.forQuantity.value,
+                heldEntry(units, substitute.forQuantity.unit),
               ),
           note: substitute.note,
           alerts: alerts.map(alert =>

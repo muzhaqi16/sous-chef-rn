@@ -4,7 +4,7 @@ query HomeInviteSurface($homeId: ID!) {
   home(id: $homeId) {
     version
     id
-    allowJoinCode
+    isJoinLinkEnabled
     joinCode
     joinLink {
       universal

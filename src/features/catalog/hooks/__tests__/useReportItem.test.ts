@@ -5,7 +5,7 @@ import {
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { CreateOutcome, ErrorCode } from '#graphql/generated/schemaTypes';
 import { useReportItem } from '#features/catalog/hooks/useReportItem';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -13,11 +13,11 @@ import { errorService } from '#services/errorService';
 
 const REASON = 'The photo shows a completely different product.';
 
-const answering = (alreadyReported = false) =>
+const answering = (outcome: CreateOutcome = CreateOutcome.Created) =>
   new EdgeServer().answers(CreateItemReportDocument, {
     createItemReport: {
       __typename: 'CreateItemReportPayload',
-      alreadyReported,
+      outcome,
       item: { id: 'item-1' },
     },
   });
@@ -74,7 +74,7 @@ describe('useReportItem', () => {
   // The caller's own report is still open, so the server recorded nothing new.
   // A retry can't improve on it, so this counts as sent.
   it('says a repeat was already reported, and counts it as sent', async () => {
-    const succeeded = await report(answering(true), REASON);
+    const succeeded = await report(answering(CreateOutcome.Merged), REASON);
 
     expect(succeeded).toBe(true);
     expect(toastService.info).toHaveBeenCalledWith(
@@ -83,7 +83,7 @@ describe('useReportItem', () => {
     expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  // A server without `alreadyReported` answers a repeat with a Conflict.
+  // A server that predates `outcome` answers a repeat with a Conflict.
   it('treats an already-flagged item as sent rather than failed', async () => {
     const succeeded = await report(
       refusing({

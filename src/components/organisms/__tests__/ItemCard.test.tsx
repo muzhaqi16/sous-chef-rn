@@ -1,13 +1,8 @@
 import React from 'react';
 import { useSharedValue } from 'react-native-reanimated';
-import { StyleSheet } from 'react-native-unistyles';
 import { render, screen } from '@testing-library/react-native';
 import type { SwipeableItemProps } from '#components/organisms/SwipeableItem/types';
 import { ItemCard } from '../ItemCard';
-
-const { useAnimatedStyle } = jest.requireMock<{
-  useAnimatedStyle: jest.Mock<object, []>;
-}>('react-native-reanimated');
 
 type MockListItemProps = {
   title?: string;
@@ -115,35 +110,6 @@ describe('ItemCard', () => {
     expect(screen.getByTestId('item-swipeable')).toBeTruthy();
   });
 
-  // A card left outside the slide stays on screen, empty, as its row leaves.
-  it('slides the whole card', () => {
-    const slide = { transform: [{ translateX: 7 }] };
-    useAnimatedStyle.mockReturnValueOnce(slide);
-    render(
-      <ItemCard
-        {...defaultProps}
-        rightActions={[
-          {
-            key: 'delete',
-            icon: 'trash-outline',
-            labelKey: 'labels.delete',
-            onPress: jest.fn(),
-          },
-        ]}
-        testID="item"
-      />,
-    );
-
-    let node = screen.getByTestId('item').parent;
-    while (
-      node &&
-      StyleSheet.flatten(node.props.style)?.transform !== slide.transform
-    ) {
-      node = node.parent;
-    }
-    expect(node).not.toBeNull();
-  });
-
   it('renders without SwipeableItem when no swipe actions provided', () => {
     render(<ItemCard {...defaultProps} testID="item" />);
     expect(screen.queryByTestId('item-swipeable')).toBeNull();
@@ -151,7 +117,7 @@ describe('ItemCard', () => {
 
   it('spins up no reanimated values on the lightweight (no-action) path', () => {
     // Non-interactive rows (e.g. recipe discovery) must NOT spin up per-row
-    // reanimated shared values: only a swipeable row slides.
+    // reanimated shared values: only a swipeable row needs them.
     render(<ItemCard {...defaultProps} testID="item" />);
     expect(useSharedValue).not.toHaveBeenCalled();
   });

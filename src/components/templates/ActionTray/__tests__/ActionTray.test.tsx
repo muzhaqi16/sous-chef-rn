@@ -8,6 +8,8 @@ import {
   type ParamListBase,
 } from '@react-navigation/native';
 import { Text } from '#components/atoms/Text';
+import { t } from '#i18n';
+import { lightTheme } from '#theme/themes';
 import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
 import { ActionTray } from '../ActionTray';
 import type { ActionTrayProps } from '../types';
@@ -81,6 +83,19 @@ describe('ActionTray', () => {
     view.rerender(tray(true, { title: 'Actions' }));
     expect(screen.getByText('Content')).toBeTruthy();
     expect(screen.getByText('Actions')).toBeTruthy();
+  });
+
+  // A touch never reaches past the parent's bounds on Android, so the target
+  // is laid out at the floor rather than extended by a slop.
+  it('takes a close at the platform floor around its 32 dp chip', () => {
+    openTray();
+
+    expect(screen.getByRole('button', { name: t('labels.close') })).toHaveStyle(
+      {
+        minWidth: lightTheme.sizes.touchTarget.min,
+        minHeight: lightTheme.sizes.touchTarget.min,
+      },
+    );
   });
 
   it('takes the Android back press only while the tray is open', () => {

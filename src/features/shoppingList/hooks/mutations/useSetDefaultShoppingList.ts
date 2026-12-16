@@ -6,25 +6,13 @@
  */
 
 import { useTranslation } from '#i18n';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { markShoppingListAsDefaultWrite } from '#features/shoppingList/offline/localWrites';
+import { useMarkListDefault } from '#features/shoppingList/offline/listStateWrites';
 
 export function useSetDefaultShoppingList() {
   const { t } = useTranslation();
-  const markDefault = useLocalWrite(markShoppingListAsDefaultWrite, {
+  const setAsDefault = useMarkListDefault({
     fallback: t('shoppingListScreens.failedToSetDefault'),
   });
-
-  const setAsDefault = async (id: string): Promise<boolean> => {
-    const settled = await markDefault.send(
-      { input: { id } },
-      {
-        entity: { __typename: 'ShoppingList', id },
-        fields: { isDefault: true },
-      },
-    );
-    return settled.status !== 'failed';
-  };
 
   return { setAsDefault };
 }

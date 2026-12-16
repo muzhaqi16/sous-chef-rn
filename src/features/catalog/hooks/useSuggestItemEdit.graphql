@@ -4,9 +4,8 @@
 # the server rejects `{}` with ValidationError, so the hook blocks a no-op
 # submit before it reaches the wire (the 10/hour budget is too tight to burn).
 #
-# `media` is never present in `changes`: media.images is a set-replace that drops
-# every row it omits. Photos go live immediately via uploadItemImage instead
-# (any authed user, additive, no review), which is what this flow wants.
+# `media` is never present in `changes`: photos go through confirmItemImageUpload,
+# one at a time, rather than with the suggestion (`media.photoUploads`).
 #
 # The 10-per-3600s rate limit is deliberately NOT handled as a union member — it
 # arrives as a TOP-LEVEL GraphQL error with extensions.code OPERATION_RATE_LIMITED
@@ -15,14 +14,14 @@
 # in useSuggestItemEdit.ts, and docs/api/errors.md, which uses this very
 # operation as its example.
 #
-# ForbiddenError is in the union but createItemSuggestion never returns it; it
+# ForbiddenError is in the union but createItemEditSuggestion never returns it; it
 # falls through to the generic branch.
-mutation CreateItemSuggestion($input: CreateItemSuggestionInput!) {
-  createItemSuggestion(input: $input) {
+mutation CreateItemEditSuggestion($input: CreateItemEditSuggestionInput!) {
+  createItemEditSuggestion(input: $input) {
     __typename
-    ... on CreateItemSuggestionPayload {
+    ... on CreateItemEditSuggestionPayload {
       converged
-      suggestion {
+      itemEditSuggestion {
         id
         status
         # Echoed so the hook can detect the server's idempotent collapse of a

@@ -49,21 +49,21 @@ const answering = () =>
           __typename: 'User',
           id: 'user-1',
           email: SIGN_IN.email,
-          emailVerified: true,
-          onBoarded: true,
+          isEmailVerified: true,
+          isOnboarded: true,
           settings: { preferredCurrency: 'USD' },
         },
       },
     });
 
-/** Signed in, with a change of theme the transport lost waiting to be sent. */
+/** Signed in, with a settings change the transport lost waiting to be sent. */
 async function signedInWithWaitingWrite(): Promise<EdgeServer> {
   const server = answering();
   const client = deviceClient({ server });
   await authService.login(SIGN_IN);
   await applyAccountSettings(
     client,
-    { theme: 'DARK' },
+    { isTutorialsEnabled: false },
     { fallback: '', present: 'none' },
   );
   return server;

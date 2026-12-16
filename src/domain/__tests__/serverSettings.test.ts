@@ -2,6 +2,7 @@ import {
   MIRRORED_SETTINGS,
   mirroredFrom,
   refusedMirror,
+  sendsOnline,
   settingsInput,
 } from '#domain/serverSettings';
 
@@ -9,52 +10,79 @@ describe('settingsInput', () => {
   it('puts each setting in the group updateSettings takes it in', () => {
     expect(
       settingsInput({
-        theme: 'DARK',
-        showTutorials: false,
+        isTutorialsEnabled: false,
         preferredUnitSystem: 'METRIC',
-        storeMode: false,
-        budgetAndPrices: true,
+        isStoreModeEnabled: false,
+        isBudgetAndPricesEnabled: true,
       }),
     ).toEqual({
-      ui: { theme: 'DARK', showTutorials: false },
+      ui: { isTutorialsEnabled: false },
       regional: { preferredUnitSystem: 'METRIC' },
-      shopping: { storeMode: false, budgetAndPrices: true },
+      shopping: { isStoreModeEnabled: false, isBudgetAndPricesEnabled: true },
     });
   });
 
-  it('sends the language and the zone as regional settings', () => {
-    expect(settingsInput({ language: 'fr', timezone: 'Europe/Paris' })).toEqual(
-      { regional: { language: 'fr', timezone: 'Europe/Paris' } },
-    );
+  it('sends the locale, the zone and the currency as regional settings', () => {
+    expect(
+      settingsInput({
+        locale: 'fr',
+        timezone: 'Europe/Paris',
+        preferredCurrency: 'EUR',
+      }),
+    ).toEqual({
+      regional: {
+        locale: 'fr',
+        timezone: 'Europe/Paris',
+        preferredCurrency: 'EUR',
+      },
+    });
   });
 
   it('sends no group a change leaves alone', () => {
-    expect(settingsInput({ storeMode: true })).toEqual({
-      shopping: { storeMode: true },
+    expect(settingsInput({ isStoreModeEnabled: true })).toEqual({
+      shopping: { isStoreModeEnabled: true },
     });
   });
 });
 
+describe('a change sent only online', () => {
+  it('is one that changes the currency', () => {
+    expect(sendsOnline({ preferredCurrency: 'EUR' })).toBe(true);
+  });
+
+  it('is no other change', () => {
+    expect(
+      sendsOnline({ isStoreModeEnabled: false, timezone: 'Europe/Paris' }),
+    ).toBe(false);
+  });
+});
+
 describe('the mirrored settings', () => {
-  // Store mode on, prices hidden and not yet answered.
+  // Store mode on, prices hidden and not yet answered, money in dollars.
   it('start a signed-out device at the account defaults', () => {
     expect(MIRRORED_SETTINGS).toEqual({
-      showTutorials: true,
-      storeMode: true,
-      budgetAndPrices: null,
+      isTutorialsEnabled: true,
+      isStoreModeEnabled: true,
+      isBudgetAndPricesEnabled: null,
+      preferredCurrency: 'USD',
     });
   });
 
   it('take what a source states, a null answer included', () => {
-    expect(mirroredFrom({ storeMode: false, budgetAndPrices: null })).toEqual({
-      storeMode: false,
-      budgetAndPrices: null,
+    expect(
+      mirroredFrom({
+        isStoreModeEnabled: false,
+        isBudgetAndPricesEnabled: null,
+      }),
+    ).toEqual({
+      isStoreModeEnabled: false,
+      isBudgetAndPricesEnabled: null,
     });
   });
 
   it('leave out what a source does not state', () => {
-    expect(mirroredFrom({ showTutorials: false })).toEqual({
-      showTutorials: false,
+    expect(mirroredFrom({ isTutorialsEnabled: false })).toEqual({
+      isTutorialsEnabled: false,
     });
     expect(mirroredFrom(null)).toEqual({});
   });
@@ -64,10 +92,10 @@ describe('a refused change', () => {
   it('puts back what it replaced, where no later change replaced it', () => {
     expect(
       refusedMirror(
-        { storeMode: true, budgetAndPrices: null },
-        { storeMode: false, budgetAndPrices: true },
-        { storeMode: false, budgetAndPrices: false },
+        { isStoreModeEnabled: true, isBudgetAndPricesEnabled: null },
+        { isStoreModeEnabled: false, isBudgetAndPricesEnabled: true },
+        { isStoreModeEnabled: false, isBudgetAndPricesEnabled: false },
       ),
-    ).toEqual({ storeMode: true });
+    ).toEqual({ isStoreModeEnabled: true });
   });
 });

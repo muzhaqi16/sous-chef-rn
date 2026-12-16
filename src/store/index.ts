@@ -42,6 +42,7 @@ import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { setTelemetryStateSource } from '#services/telemetry/telemetryState';
 import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
+import { handOffEarlierLanguagePick } from '#store/earlierLanguagePick';
 
 const secureStore = () => requirePlatform('secureStore');
 
@@ -53,12 +54,12 @@ const secureStore = () => requirePlatform('secureStore');
 const hydrateSessionTokensThenFinish = async (
   state: RootState | undefined,
 ): Promise<void> => {
-  // A keychain item outlives the app on iOS. With the encrypted store empty
-  // there is no local state behind those tokens — a reinstall, or cleared app
-  // data — so the session is not resumed and the credentials are dropped. Its
-  // lineage is still live server-side and still a push target, so it is parked
-  // for `POST /revoke` rather than only forgotten.
-  if (storage.openedWithEmptyStore()) {
+  // Tokens with no user stored behind them resume nothing: a keychain item
+  // outlives a reinstall on iOS, and an upgrade discards an earlier build's
+  // store. Their lineage is still live server-side and still a push target, so
+  // it is parked for `POST /revoke` rather than only forgotten. Not on a launch
+  // quarantined in recovery storage: its user waits in the encrypted store.
+  if (!state?.user && !storage.isRecovery()) {
     const orphaned = await secureStore().loadSessionTokens();
     if (orphaned.status === 'ok') {
       await secureStore().addPendingRevocation(orphaned.tokens);
@@ -114,32 +115,6 @@ export const handleStoreRehydration = (
 
   // Each launch derives the telemetry flags, before `isHydrated` flips.
   useStore.getState().applyTelemetryDefaults();
-
-  // Before `isHydrated`, so no hook needs a side-effect to catch up.
-  if (state?.theme) {
-    requirePlatform('appearance').applyTheme(state.theme);
-  }
-
-  // The account record wins over the mirror. Both are restored from the same
-  // blob, so a mirror that drifted — the currency changed on another device
-  // since this one last ran `setAuth` — would otherwise denominate every
-  // figure on screen in a currency the account does not hold.
-  const recordCurrency = state?.user?.preferredCurrency;
-  if (recordCurrency && recordCurrency !== state.preferredCurrency) {
-    state.preferredCurrency = recordCurrency;
-  }
-
-  // Before `isHydrated`, so the first paint is in the user's language: their
-  // pick, else the device's. The device's is never stored, so it is followed
-  // until the user picks. Applied even when it is `en`, the starting language:
-  // the cache may hold answers from a launch in another. Lazy — `i18n/config`
-  // has load-time side effects.
-  const picked = state?.language;
-  void import('#i18n')
-    .then(({ changeLanguage, deviceAppLanguage }) =>
-      changeLanguage(picked ?? deviceAppLanguage()),
-    )
-    .catch(error => logger.warn('Applying the app language failed', error));
 
   void hydrateSessionTokensThenFinish(state);
 
@@ -207,23 +182,10 @@ const PERSISTED_KEYS = classifyKeys(
   'biometricRetryAt',
   'biometricAttempts',
 
-  // User preferences
-  'theme',
-  'language',
-  'primaryColorOverride',
-  'densityPreference',
-  'fontScalePreference',
-  'highContrast',
-  'hapticFeedbackEnabled',
-  'showNavigationLabels',
+  // User preferences; how the app looks is the display store's, the language
+  // the phone's.
   ...MIRRORED_SETTING_KEYS,
-  'pantrySortOption',
-  'pantrySortDirection',
   'userPreferences',
-  // Mirrored off the account record for every money surface to read. Persisted
-  // WITH `user`: restoring the session without it renders a EUR account's costs
-  // under the USD default until something re-reads the account.
-  'preferredCurrency',
 
   // Entity selections + navigation memory
   'selectedHomeId',
@@ -233,16 +195,9 @@ const PERSISTED_KEYS = classifyKeys(
   'navigationState',
   'userNavigationStates',
 
-  // Tutorials, per account: hints seen, login count, the Getting started
-  // card, the unasked-tip clock, the push ask, tours met on another device and
-  // what tips wait for.
-  'featureHintsShown',
+  // Per account on this install: its sign-ins and the push ask's answer.
   'loginCounts',
-  'gettingStarted',
-  'lastUnpromptedTipAt',
   'pushAskAnswered',
-  'toursMetElsewhere',
-  'tipFacts',
 
   // Telemetry: the one real user choice (the feature flags are env-derived)
   'userConsent',
@@ -311,14 +266,17 @@ export const useStore = create<RootState>()(
       ),
       {
         name: STORAGE_KEY,
-        version: 16,
+        version: 17,
         storage: createJSONStorage(() => zustandStorage),
         onRehydrateStorage: () => handleStoreRehydration,
         // Hydrated by `startPersistedStores()`: creating the store reads nothing.
         skipHydration: true,
         // zustand's default merge restores every stored key, a dropped one
         // included, until the next write leaves it out.
-        merge: (stored, current) => ({ ...current, ...storedFields(stored) }),
+        merge: (stored, current) => {
+          handOffEarlierLanguagePick(stored);
+          return { ...current, ...storedFields(stored) };
+        },
         partialize: state => {
           // Only PERSISTED_KEYS data fields enter the blob; actions and
           // unclassified keys cannot leak in.

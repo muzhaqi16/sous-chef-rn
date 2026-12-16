@@ -313,7 +313,7 @@ In GitHub, create the environments `play-internal` (deployment branch `main`) an
 Once a build on the internal track is tested, run **Actions → Promote Android** on `main` with its version code (in the build run's summary and on Play's internal track). The `play-production` environment waits for the release owner's approval, then `fastlane android promote`:
 
 1. Finds the build's commit from `play-build/<code>`. A code with no such tag is no build from `main`.
-2. Reads the version name at that commit. If `playstore-v<name>` already names another commit, it stops: one version name ships from one commit, because the cache purge and the minimum-version gate key on it. Bump `versionName`, and promote a build of the new version.
+2. Reads the version name at that commit. If `playstore-v<name>` already names another commit, it stops: one version name ships from one commit, because the minimum-version gate keys on it. Bump `versionName`, and promote a build of the new version.
 3. Writes the release notes from `scripts/store-listing/listing.json` as it is on `main` (`play-release-notes.mjs`), so notes written after the build need no rebuild. `_playReleaseNotesFor` must equal the version name, and every language Play lists needs `play.releaseNotes` of at most 500 characters (`playReleaseNotes.test.ts` holds the limit at merge). Have es, it and sq reviewed as `_review` asks before setting the stamp.
 4. Tags the commit `playstore-v<name>`, then promotes that exact build at full rollout. Managed publishing is off, so it goes live when Google approves it.
 

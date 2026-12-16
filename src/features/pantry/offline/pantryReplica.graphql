@@ -111,18 +111,10 @@ fragment pantryReplica_pantryItem on PantryItem {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
   }
   brand {
@@ -138,14 +130,19 @@ fragment pantryReplica_pantryItem on PantryItem {
   consumeUnit {
     id
   }
-  costPerUnit {
-    amount
-    currencyCode
+  unitCost {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      value
+      unitId
+    }
   }
   createdAt
   displayAmount {
-    quantity
-    localizedSymbol
+    value
     fraction
     unit {
       id
@@ -159,7 +156,10 @@ fragment pantryReplica_pantryItem on PantryItem {
   # Whether that date was stated (typed, or read from a label or receipt) or is
   # a shelf-life estimate; null with no date.
   expiryKind
-  heldQuantity
+  heldQuantity {
+    value
+    unitId
+  }
   # The photo this entry shows: the household's choice, the catalog's, else the
   # viewer's pending one. `catalogImageId` names the item photo it is.
   image {
@@ -175,82 +175,61 @@ fragment pantryReplica_pantryItem on PantryItem {
   itemId
   itemName
   lastUsedAt
-  lowStockAlert
-  minQuantity
-  netWeight
-  netWeightUnit {
-    id
+  isLowStockAlertEnabled
+  minQuantity {
+    value
+    unitId
   }
   packageBreakdown {
-    count
-    contentUnit {
-      id
+    contents {
+      value
+      unitId
+      unit {
+        id
+      }
     }
-    perUnitNetWeight
-    perUnitNetWeightUnit {
-      id
-    }
-    totalNetWeight
     perUnit {
       value
       unitId
+      unit {
+        id
+      }
       metric {
         value
         unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
       }
       imperial {
         value
         unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
       }
     }
-    total {
+    totalQuantity {
       value
       unitId
       metric {
         value
         unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
       }
       imperial {
         value
         unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
       }
     }
   }
-  # netWeight read in each unit system, with the label's figure where it has one.
+  # Read in each unit system, with the label's figure where it has one.
   packageSize {
     value
     unitId
+    unit {
+      id
+    }
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
   }
   pantryId
@@ -262,42 +241,48 @@ fragment pantryReplica_pantryItem on PantryItem {
   purchase {
     version
     id
-    purchaseDate
-    quantity
+    purchasedAt
+    quantity {
+      value
+    }
     unitPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+      }
     }
     totalPrice {
       amount
       currencyCode
     }
   }
-  quantity
-  # remainingNetWeight read in each unit system.
+  quantity {
+    value
+  }
   remaining {
     value
     unitId
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
   }
-  remainingNetWeight
-  remainingPortions
-  restockQuantity
+  remainingPortions {
+    value
+    unitId
+  }
+  restockQuantity {
+    value
+    unitId
+  }
   # Where Still good moves the date once it has come.
   stillGoodKind
   stillGoodStepDays
@@ -324,7 +309,7 @@ fragment pantryReplica_pantryItem on PantryItem {
     amount
     currencyCode
   }
-  unit {
+  trackingUnit {
     id
   }
   updatedAt
@@ -336,17 +321,25 @@ fragment pantryReplica_batch on PantryItemBatch {
   version
   id
   batchNumber
-  quantity
+  quantity {
+    value
+  }
   status
   expiresOn
-  expiresAtIsManual
+  isExpiryManual
   # A stated date or a shelf-life estimate; null with no date.
   expiryKind
-  costPerUnit {
-    amount
-    currencyCode
+  unitPrice {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      value
+      unitId
+    }
   }
-  totalCost {
+  totalPrice {
     amount
     currencyCode
   }
@@ -358,50 +351,30 @@ fragment pantryReplica_batch on PantryItemBatch {
   isOpened
   openedAt
   depletedAt
-  # This package's own size, in the stack's net-weight unit; the stack's
-  # netWeight is only the default new stock inherits.
-  netWeight
-  remainingNetWeight
-  # netWeight read in each unit system, with the label's figure where it has one.
+  # This package's own size, read in each unit system with the label's figure
+  # where it has one; the stack's packageSize is only the default new stock inherits.
   packageSize {
     value
     unitId
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
   }
-  # remainingNetWeight read in each unit system.
   remaining {
     value
     unitId
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
   }
   portionsPerTrackingUnit
@@ -410,7 +383,7 @@ fragment pantryReplica_batch on PantryItemBatch {
   purchase {
     version
     id
-    purchaseDate
+    purchasedAt
   }
   createdAt
   updatedAt
@@ -424,7 +397,10 @@ fragment pantryReplica_rankedUnit on RankedUnit {
   }
   rank
   source
-  defaultIncrement
+  defaultIncrement {
+    value
+    unitId
+  }
   commonFractions
   isWholeContainer
 }

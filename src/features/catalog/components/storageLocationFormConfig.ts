@@ -29,7 +29,7 @@ export interface StorageLocationFields {
   color: string | null;
   isClimateControlled: boolean;
   capacity: string;
-  capacityUnit: string;
+  capacityUnitText: string;
   isDefault: boolean;
 }
 
@@ -50,7 +50,7 @@ export const storageLocationSchema: ObjectSchema<StorageLocationFields> =
         lazyMessage('errors.invalidQuantity'),
         value => value.trim() === '' || parseDecimalInput(value) > 0,
       ),
-    capacityUnit: string().defined(),
+    capacityUnitText: string().defined(),
     isDefault: boolean().defined(),
   });
 

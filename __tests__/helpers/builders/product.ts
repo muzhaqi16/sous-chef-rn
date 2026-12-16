@@ -8,12 +8,11 @@
  */
 import type { Unmasked } from '@apollo/client/masking';
 import type { NetWeightKind } from '#domain/items/createItemMapping';
-import type { UnitType } from '#domain/measure';
 import type { ItemByLookupQuery } from '#features/barcode/hooks/useSearchResults.generated';
+import { ExternalSource } from '#graphql/generated/schemaTypes';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';
-import { readingAsAbbreviation } from '../fixtures/unitLabels';
-import { namedUnit, theReference } from './reference';
+import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 import type { FigureSeed, MeasureSeed, UnitSeed } from './pantry';
 
@@ -36,7 +35,7 @@ export interface ProductSeed {
   /** The concepts above it, nearest first. */
   conceptIds?: readonly string[];
   /** The scanned barcode's own record, and where its facts came from. */
-  record?: { id: string; upc?: string; source?: string };
+  record?: { id: string; upc?: string; source?: ExternalSource };
   /** The scanned barcode's brand, and the company it is part of. */
   brand?: { id: string; name: string; partOf?: string };
   /** Its only image, which its photos' thumbnail replaces. */
@@ -54,6 +53,8 @@ export interface ProductSeed {
   packs?: { count: number; each: MeasureSeed; container?: string };
   /** The unit an add naming none counts it in; a piece unless said. */
   countsIn?: UnitSeed;
+  /** The unit it is counted in by preference; none unless said. */
+  preferredUnit?: string;
   /** Its current price at each store, which a store-mode lookup carries. */
   shelfPrices?: readonly ShelfPriceSeed[];
 }
@@ -61,34 +62,30 @@ export interface ProductSeed {
 type LookupAnswer = MockPart<Unmasked<ItemByLookupQuery>>;
 
 type LookupNode = NonNullable<
-  NonNullable<NonNullable<LookupAnswer['items']>['edges']>[number]
+  NonNullable<NonNullable<LookupAnswer['itemsConnection']>['edges']>[number]
 >['node'];
 
 type MeasureRow = NonNullable<NonNullable<LookupNode>['packageSize']>;
 
 const unitId = (symbol: string) => `unit-${symbol}`;
 
-const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
-  readingAsAbbreviation({
-    __typename: 'MeasureReading',
-    value,
-    unitId: unitId(unit),
-    symbol: unit,
-    displayAsFraction: false,
-    type,
-  });
+// A reading names its unit by id; the device holds the rest.
+const readingRow = ({ value, unit }: FigureSeed): MeasureRow['metric'] => ({
+  __typename: 'QuantityReading',
+  value,
+  unitId: unitId(unit),
+});
 
 const measureRow = ({
   metric,
   imperial,
-  type = 'WEIGHT',
   ...stored
 }: MeasureSeed): MeasureRow => ({
-  __typename: 'Measure',
+  __typename: 'Quantity',
   value: stored.value,
   unitId: unitId(stored.unit),
-  metric: readingRow(metric ?? stored, type),
-  imperial: readingRow(imperial ?? stored, type),
+  metric: readingRow(metric ?? stored),
+  imperial: readingRow(imperial ?? stored),
 });
 
 const creditRow = (
@@ -111,6 +108,7 @@ const nodeOf = ({
   packageSize,
   packs,
   countsIn = { symbol: 'pc' },
+  preferredUnit,
   shelfPrices,
 }: ProductSeed): LookupNode => ({
   __typename: 'Item',
@@ -125,7 +123,7 @@ const nodeOf = ({
         __typename: 'ProductVariation',
         id: record.id,
         upc: record.upc ?? null,
-        source: record.source ?? 'CATALOG',
+        source: record.source ?? ExternalSource.Openfoodfacts,
       }
     : null,
   variationBrand: brand
@@ -148,13 +146,12 @@ const nodeOf = ({
     __typename: 'ItemPhoto',
     id: `photo-${id}-${index}`,
     url: photo.url,
-    credit: creditRow(photo.credit),
+    imageCredit: creditRow(photo.credit),
   })),
   canEdit,
   canSuggest,
-  netWeight: netWeight?.value ?? null,
+  netWeight: netWeight ? measureRow(netWeight) : null,
   netWeightKind: netWeight?.kind ?? null,
-  displayUnit: netWeight ? namedUnit(netWeight.unit) : null,
   packageSize: packageSize ? measureRow(packageSize) : null,
   packs: packs
     ? {
@@ -165,16 +162,29 @@ const nodeOf = ({
       }
     : null,
   trackingUnit: namedUnit(countsIn.symbol),
+  preferredTrackingUnit: preferredUnit ? namedUnit(preferredUnit) : null,
   suggestedPackageUnit: null,
   shownNutrition: null,
   ...(shelfPrices && {
     storePrices: shelfPrices.map(({ store, price, currencyCode = 'USD' }) => ({
       store: { __typename: 'Store', ...store },
-      price: { __typename: 'CurrencyAmount', amount: price, currencyCode },
-      onPromotion: false,
+      price: {
+        __typename: 'UnitPrice',
+        money: {
+          __typename: 'CurrencyAmount',
+          amount: String(price),
+          currencyCode,
+        },
+        per: {
+          __typename: 'Quantity',
+          value: 1,
+          unitId: unitIdOf(countsIn.symbol),
+          unit: namedUnit(countsIn.symbol),
+        },
+      },
+      isOnPromotion: false,
       isCurrent: true,
       normalizedPrice: null,
-      normalizedBasis: null,
       aisle: null,
     })),
     similarStorePrices: [],
@@ -183,7 +193,12 @@ const nodeOf = ({
 
 /** The units a lookup of `product` names, as the device's reference data holds them. */
 export const productUnits = (
-  { netWeight, packs, countsIn = { symbol: 'pc' } }: ProductSeed = {
+  {
+    netWeight,
+    packs,
+    preferredUnit,
+    countsIn = { symbol: 'pc' },
+  }: ProductSeed = {
     id: 'none',
   },
 ): Seed =>
@@ -194,9 +209,9 @@ export const productUnits = (
         name: countsIn.symbol,
         symbol: countsIn.symbol,
         type: countsIn.type ?? 'COUNT',
-        displayAsFraction: countsIn.displayAsFraction ?? false,
+        isDisplayedAsFraction: countsIn.isDisplayedAsFraction ?? false,
       },
-      ...[netWeight?.unit, packs?.container].flatMap(symbol =>
+      ...[netWeight?.unit, packs?.container, preferredUnit].flatMap(symbol =>
         symbol ? [{ id: unitId(symbol), name: symbol, symbol }] : [],
       ),
     ],
@@ -204,7 +219,7 @@ export const productUnits = (
 
 /** The server's answer to a lookup: the product it found, or none. */
 export const aLookupAnswer = (product?: ProductSeed): LookupAnswer => ({
-  items: {
+  itemsConnection: {
     totalCount: product ? 1 : 0,
     pageInfo: { hasNextPage: false, endCursor: null },
     edges: product ? [{ cursor: product.id, node: nodeOf(product) }] : [],

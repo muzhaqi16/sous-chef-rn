@@ -9,7 +9,7 @@ import {
 } from '../replayReconcilers';
 
 const merged = (id: string, version?: number) => ({
-  success: true,
+  didSucceed: true,
   item: { id, version },
 });
 
@@ -45,8 +45,8 @@ describe('a replayed batch add', () => {
       adoptionsOf(
         [{ id: 'minted-a' }, { id: 'minted-b' }],
         [
-          { success: false, item: null },
-          { success: false, item: { id: 'held' } },
+          { didSucceed: false, item: null },
+          { didSucceed: false, item: { id: 'held' } },
         ],
       ),
     ).toEqual([]);

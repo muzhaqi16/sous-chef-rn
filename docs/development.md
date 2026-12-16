@@ -181,7 +181,10 @@ Two steps run in order:
    - the installed package, with a warning. Never start the API to get a live
      schema.
 
-   Commit the `schema.graphql` it writes, whichever source it took.
+   Commit the `schema.graphql` it writes, whichever source it took. Both print
+   it the same: the API's own directives (`@auth`, `@requireFeature`), which
+   the live API lists and the package leaves out, are dropped
+   (`scripts/lib/clientSchemaPlugin.js`).
 
    The offline classes always come from the installed package's
    `offline-classes.json`, which the generated `OfflineClassOf` holds the writes

@@ -35,8 +35,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'test@souschef.dev',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: false,
     apiReachable: false,

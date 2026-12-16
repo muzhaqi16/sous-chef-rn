@@ -21,8 +21,8 @@ import type {
 } from '#features/pantry/domain/unitChange';
 import {
   ChangePantryItemUnitDocument,
-  PreviewPantryItemUnitChangeDocument,
-  type PreviewPantryItemUnitChangeQuery,
+  PantryItemUnitChangePreviewDocument,
+  type PantryItemUnitChangePreviewQuery,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useIsApiUnavailable } from '#store/useAppStore';
@@ -36,7 +36,33 @@ import {
 } from './localWrites';
 
 type PreviewAnswer =
-  PreviewPantryItemUnitChangeQuery['previewPantryItemUnitChange'];
+  PantryItemUnitChangePreviewQuery['pantryItemUnitChangePreview'];
+
+/**
+ * A request as the API takes it: the amount in the new tracking unit, and one
+ * package's size in the unit it was stated in.
+ */
+const inputOf = ({
+  unitId,
+  resolution,
+  quantity,
+  packageSize,
+}: UnitChangeRequest) => {
+  const trackingUnit = { id: unitId };
+  return {
+    trackingUnit,
+    ...(resolution && { resolution }),
+    ...(quantity !== undefined && {
+      quantity: { value: quantity, unit: trackingUnit },
+    }),
+    ...(packageSize && {
+      packageSize: {
+        value: packageSize.netWeight,
+        unit: { id: packageSize.netWeightUnitId },
+      },
+    }),
+  };
+};
 
 /** The preview as the app reads it; null where the device holds neither unit. */
 const toUnitChangePreview = (
@@ -45,37 +71,49 @@ const toUnitChangePreview = (
 ): UnitChangePreview | null => {
   const fromUnit = units.get(answer.fromUnit.id);
   const toUnit = units.get(answer.toUnit.id);
-  return fromUnit && toUnit ? previewOf(answer, fromUnit, toUnit) : null;
+  return fromUnit && toUnit
+    ? previewOf(answer, { fromUnit, toUnit }, units)
+    : null;
+};
+
+/** What the stack will read as, its figure under the app's name; null where its unit is not held. */
+const shownAfter = (
+  { value, unitId, fraction }: NonNullable<PreviewAnswer['displayAmountAfter']>,
+  units: UnitIndex,
+): UnitChangePreview['displayAmountAfter'] => {
+  const unit = units.get(unitId);
+  return unit ? { quantity: value, unit, fraction } : null;
 };
 
 const previewOf = (
   answer: PreviewAnswer,
-  fromUnit: UnitChangePreview['fromUnit'],
-  toUnit: UnitChangePreview['toUnit'],
+  { fromUnit, toUnit }: Pick<UnitChangePreview, 'fromUnit' | 'toUnit'>,
+  units: UnitIndex,
 ): UnitChangePreview => ({
   method: answer.method,
-  exact: answer.exact,
-  quantityIgnored: answer.quantityIgnored,
+  isExact: answer.isExact,
+  willIgnoreQuantity: answer.willIgnoreQuantity,
   fromUnit,
   toUnit,
-  quantityBefore: answer.quantityBefore,
-  quantityAfter: answer.quantityAfter,
-  heldQuantityAfter: answer.heldQuantityAfter,
+  quantityBefore: answer.quantityBefore.value,
+  quantityAfter: answer.quantityAfter?.value ?? null,
+  heldQuantityAfter: answer.heldQuantityAfter?.value ?? null,
   batches: answer.batches.map(({ batchId, quantityBefore, quantityAfter }) => ({
     batchId,
-    quantityBefore,
-    quantityAfter,
+    quantityBefore: quantityBefore.value,
+    quantityAfter: quantityAfter.value,
   })),
-  minQuantityAfter: answer.minQuantityAfter,
-  restockQuantityAfter: answer.restockQuantityAfter,
-  dropsNetWeight: answer.dropsNetWeight,
-  dropsPortions: answer.dropsPortions,
-  dropsThresholds: answer.dropsThresholds,
+  minQuantityAfter: answer.minQuantityAfter?.value ?? null,
+  restockQuantityAfter: answer.restockQuantityAfter?.value ?? null,
+  willDropNetWeight: answer.willDropNetWeight,
+  willDropPortions: answer.willDropPortions,
+  willDropThresholds: answer.willDropThresholds,
   conflictingPantryItemId: answer.conflictingPantryItemId,
-  displayAmountAfter: answer.displayAmountAfter,
+  displayAmountAfter:
+    answer.displayAmountAfter && shownAfter(answer.displayAmountAfter, units),
   refusal: answer.refusal && {
     code: answer.refusal.code,
-    field: answer.refusal.field,
+    field: answer.refusal.fieldName,
     needsResolution:
       answer.refusal.code === ErrorCode.UnitChangeNeedsResolution,
   },
@@ -88,12 +126,16 @@ const shownAsPreviewed = (preview: UnitChangePreview): UnitChangeInputs => ({
   heldQuantity: preview.heldQuantityAfter,
   minQuantity: preview.minQuantityAfter,
   restockQuantity: preview.restockQuantityAfter,
-  shown: preview.displayAmountAfter,
+  shown: preview.displayAmountAfter && {
+    quantity: preview.displayAmountAfter.quantity,
+    unitId: preview.displayAmountAfter.unit.id,
+    fraction: preview.displayAmountAfter.fraction,
+  },
   batches: preview.batches.flatMap(({ batchId, quantityAfter }) =>
     batchId ? [{ batchId, quantity: quantityAfter }] : [],
   ),
-  dropsNetWeight: preview.dropsNetWeight,
-  dropsPortions: preview.dropsPortions,
+  willDropNetWeight: preview.willDropNetWeight,
+  willDropPortions: preview.willDropPortions,
 });
 
 export function usePantryUnitChange() {
@@ -117,7 +159,7 @@ export function usePantryUnitChange() {
     const lock = openSeen(seen, id);
     const settled = lock
       ? await unitChange.send(
-          { input: { id, ...request, version: lock.version } },
+          { input: { id, ...inputOf(request), version: lock.version } },
           shownAsPreviewed(preview),
           { seen: lock },
         )
@@ -146,8 +188,8 @@ export function usePantryUnitChange() {
     // Under `errorPolicy: 'all'` a failed read resolves with its error.
     const result = await client
       .query({
-        query: PreviewPantryItemUnitChangeDocument,
-        variables: { input: { id, ...request } },
+        query: PantryItemUnitChangePreviewDocument,
+        variables: { input: { id, ...inputOf(request) } },
         fetchPolicy: 'no-cache',
       })
       .catch((error: unknown) => ({ data: undefined, error }));
@@ -157,7 +199,7 @@ export function usePantryUnitChange() {
       });
       return { status: 'failed' };
     }
-    const answer = result.data?.previewPantryItemUnitChange;
+    const answer = result.data?.pantryItemUnitChangePreview;
     const shown = answer && toUnitChangePreview(answer, units);
     if (!answer || !shown) return { status: 'failed' };
     return {

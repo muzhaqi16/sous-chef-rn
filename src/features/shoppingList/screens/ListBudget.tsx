@@ -41,10 +41,10 @@ const ListBudgetContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
           />
           <ListSavingsSection listId={listId} homeId={list.homeId ?? null} />
           <ListPriceSettings
-            currency={list.budget?.currencyCode ?? list.currency}
+            currency={list.budget?.currencyCode ?? list.currencyCode}
             budgetAmount={list.budget?.amount ?? null}
             store={list.targetStore}
-            priceTracking={list.tracksPrices}
+            isPriceTrackingEnabled={list.tracksPrices}
             canEdit={budget.canEdit}
             onBudgetDone={budget.saveBudget}
             onPickStore={budget.pickStore}

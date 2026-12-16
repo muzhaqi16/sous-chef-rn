@@ -32,11 +32,11 @@ const preferencesOf = (
   overrides: NotificationPreferencesSeed = {},
 ): NotificationPreferencesSeed => ({
   id: 'prefs-1',
-  pushEnabled: false,
-  expirationNotifications: true,
+  isPushEnabled: false,
+  isExpirationNotificationsEnabled: true,
   expirationNotificationFrequency: 'DAILY_MORNING',
   expirationDaysThreshold: 3,
-  quietHoursEnabled: false,
+  isQuietHoursEnabled: false,
   quietHoursStart: '22:00',
   quietHoursEnd: '08:00',
   quietHoursTimezone: null,
@@ -50,7 +50,15 @@ const ANSWERS = {
       __typename: 'UpdateNotificationPreferencesPayload',
       notificationPreferences: {
         __typename: 'NotificationPreferences',
-        ...preferencesOf(),
+        id: 'prefs-1',
+        isPushEnabled: false,
+        isExpirationNotificationsEnabled: true,
+        expirationNotificationFrequency: 'DAILY_MORNING',
+        expirationDaysThreshold: 3,
+        isQuietHoursEnabled: false,
+        quietHoursStart: '22:00',
+        quietHoursEnd: '08:00',
+        quietHoursTimezone: null,
       },
     },
   },
@@ -148,8 +156,8 @@ beforeEach(() => {
     user: {
       id: ME,
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: true,
     apiReachable: null,
@@ -168,20 +176,23 @@ describe('reading the preferences', () => {
 
     expect(screen.getByTestId(notificationsTestIDs.settingsState)).toBeTruthy();
     expect(
-      screen.queryByTestId(notificationsTestIDs.settingSwitch('pushEnabled')),
+      screen.queryByTestId(notificationsTestIDs.settingSwitch('isPushEnabled')),
     ).toBeNull();
 
     read.release();
-    expect(switchFor('pushEnabled')).toBeTruthy();
+    expect(switchFor('isPushEnabled')).toBeTruthy();
   });
 
   it('shows each switch as stored', async () => {
     await openSettings({
-      preferences: { pushEnabled: false, expirationNotifications: true },
+      preferences: {
+        isPushEnabled: false,
+        isExpirationNotificationsEnabled: true,
+      },
     });
 
-    expect(switchFor('expirationNotifications')).toBeChecked();
-    expect(switchFor('pushEnabled')).not.toBeChecked();
+    expect(switchFor('isExpirationNotificationsEnabled')).toBeChecked();
+    expect(switchFor('isPushEnabled')).not.toBeChecked();
   });
 });
 
@@ -189,12 +200,12 @@ describe('push', () => {
   it('asks the OS before saving push on, then registers the device', async () => {
     const visit = await openSettings();
 
-    toggle('pushEnabled', true);
+    toggle('isPushEnabled', true);
     await visit.answered();
 
     expect(PermissionService.request).toHaveBeenCalledWith('notifications');
     expect(visit.sent()).toEqual([
-      { input: { channels: { pushEnabled: true } } },
+      { input: { channels: { isPushEnabled: true } } },
     ]);
     expect(registerDeviceInBackground).toHaveBeenCalled();
   });
@@ -202,7 +213,7 @@ describe('push', () => {
   it('offers the system settings while push is on but the OS blocks it', async () => {
     jest.mocked(PermissionService.check).mockResolvedValue('denied');
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await openSettings({ preferences: { pushEnabled: true } });
+    await openSettings({ preferences: { isPushEnabled: true } });
     await focus();
 
     fireEvent.press(screen.getByText(t('notifications.disabledTitle')));
@@ -213,7 +224,7 @@ describe('push', () => {
 
   it('shows no blocked-push banner while push is off', async () => {
     jest.mocked(PermissionService.check).mockResolvedValue('denied');
-    await openSettings({ preferences: { pushEnabled: false } });
+    await openSettings({ preferences: { isPushEnabled: false } });
     await focus();
 
     expect(screen.queryByText(t('notifications.disabledTitle'))).toBeNull();
@@ -224,7 +235,7 @@ describe('a setting', () => {
   it('says so when the server refuses it', async () => {
     const visit = await openSettings({ answer: 'refused' });
 
-    toggle('lowStockAlerts', false);
+    toggle('isLowStockAlertsEnabled', false);
     await visit.answered();
 
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -236,7 +247,9 @@ describe('a setting', () => {
 
 describe('expiry alerts', () => {
   it('offer no frequency while they are off', async () => {
-    await openSettings({ preferences: { expirationNotifications: false } });
+    await openSettings({
+      preferences: { isExpirationNotificationsEnabled: false },
+    });
 
     expect(
       screen.queryByText(t('notifications.notificationFrequency')),
@@ -314,7 +327,7 @@ describe('quiet hours', () => {
   it('say so while they are on and the window holds now', async () => {
     await openSettings({
       preferences: {
-        quietHoursEnabled: true,
+        isQuietHoursEnabled: true,
         quietHoursStart: '00:00',
         quietHoursEnd: '23:59',
       },
@@ -326,7 +339,7 @@ describe('quiet hours', () => {
   it('show neither the banner nor the window while off', async () => {
     await openSettings({
       preferences: {
-        quietHoursEnabled: false,
+        isQuietHoursEnabled: false,
         quietHoursStart: '00:00',
         quietHoursEnd: '23:59',
       },

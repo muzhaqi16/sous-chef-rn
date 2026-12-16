@@ -70,7 +70,7 @@ export const StorePriceSection: React.FC<StorePriceSectionProps> = ({
                   date: lastPaid.paidOn,
                 })
               : lastPaid.paidOn,
-            ...(lastPaid.onSale ? [t('barcode.price.onSale')] : []),
+            ...(lastPaid.isOnSale ? [t('barcode.price.onSale')] : []),
           ]}
         />
       )}

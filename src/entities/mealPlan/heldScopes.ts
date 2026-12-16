@@ -91,7 +91,7 @@ export const readPlanMeals = (
     .from(mealPlanItemRows)
     .where(eq(mealPlanItemRows.mealPlanId, planId))
     .orderBy(
-      asc(mealPlanItemRows.date),
+      asc(mealPlanItemRows.plannedOn),
       asc(mealPlanItemRows.mealType),
       asc(mealPlanItemRows.id),
     )

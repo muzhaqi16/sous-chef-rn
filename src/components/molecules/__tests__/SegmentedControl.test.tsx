@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { lightTheme } from '#theme/themes';
 import { SegmentedControl } from '../SegmentedControl';
 
@@ -11,13 +16,15 @@ describe('SegmentedControl', () => {
     value: 'daily',
     onChange: jest.fn(),
   };
+  /** Under a heading the caller draws: named for a screen reader only. */
+  const named = { ...defaultProps, accessibilityLabel: 'Frequency' };
 
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   it('renders all option labels', () => {
-    render(<SegmentedControl {...defaultProps} />);
+    render(<SegmentedControl {...named} />);
     expect(screen.getByText('daily')).toBeTruthy();
     expect(screen.getByText('weekly')).toBeTruthy();
     expect(screen.getByText('monthly')).toBeTruthy();
@@ -28,9 +35,13 @@ describe('SegmentedControl', () => {
     expect(screen.getByText('Frequency')).toBeTruthy();
   });
 
-  it('does not render label when not provided', () => {
-    render(<SegmentedControl {...defaultProps} />);
+  it('draws no label when only a screen reader names the group', () => {
+    render(<SegmentedControl {...named} />);
     expect(screen.queryByText('Frequency')).toBeNull();
+    expect(screen.getByLabelText('Frequency')).toHaveProp(
+      'accessibilityRole',
+      'radiogroup',
+    );
   });
 
   it('announces each option as a radio, the value checked', () => {
@@ -46,7 +57,7 @@ describe('SegmentedControl', () => {
 
   it('calls onChange with selected option when pressed', async () => {
     const user = userEvent.setup();
-    render(<SegmentedControl {...defaultProps} />);
+    render(<SegmentedControl {...named} />);
     await user.press(screen.getByText('weekly'));
     expect(defaultProps.onChange).toHaveBeenCalledWith('weekly');
   });
@@ -54,20 +65,20 @@ describe('SegmentedControl', () => {
   it('uses formatLabel to display option text', () => {
     const formatLabel = (val: string) =>
       val.charAt(0).toUpperCase() + val.slice(1);
-    render(<SegmentedControl {...defaultProps} formatLabel={formatLabel} />);
+    render(<SegmentedControl {...named} formatLabel={formatLabel} />);
     expect(screen.getByText('Daily')).toBeTruthy();
     expect(screen.getByText('Weekly')).toBeTruthy();
     expect(screen.getByText('Monthly')).toBeTruthy();
   });
 
   it('applies testID to container', () => {
-    render(<SegmentedControl {...defaultProps} testID="seg-control" />);
+    render(<SegmentedControl {...named} testID="seg-control" />);
     expect(screen.getByTestId('seg-control')).toBeTruthy();
   });
 
   it('names each option after the control and its value', async () => {
     const user = userEvent.setup();
-    render(<SegmentedControl {...defaultProps} testID="seg-control" />);
+    render(<SegmentedControl {...named} testID="seg-control" />);
 
     const weekly = screen.getByTestId('seg-control-weekly');
     expect(weekly).toBe(
@@ -87,12 +98,41 @@ describe('SegmentedControl', () => {
   // The control clips its segments, so even a compact one is drawn at the
   // platform floor rather than leaning on a slop that could not reach.
   it('takes a touch at the platform floor when compact', () => {
-    render(<SegmentedControl {...defaultProps} size="compact" />);
+    render(<SegmentedControl {...named} size="compact" />);
 
     for (const segment of screen.getAllByRole('radio')) {
       expect(segment).toHaveStyle({
         minHeight: lightTheme.sizes.touchTarget.min,
       });
     }
+  });
+
+  /** Lays out `option`'s label in these lines, as the platform reports them. */
+  const layOut = (option: string, lines: string[]) =>
+    fireEvent(screen.getByText(option), 'textLayout', {
+      nativeEvent: { lines: lines.map(text => ({ text })) },
+    });
+
+  // At the phone's 200% text, "Comfortable" broke inside the word in a third
+  // of the row.
+  it('stacks its options once a label breaks inside a word', () => {
+    render(<SegmentedControl {...named} />);
+
+    layOut('monthly', ['month', 'ly']);
+
+    expect(screen.getByLabelText('Frequency')).toHaveStyle({
+      flexDirection: 'column',
+    });
+  });
+
+  it('keeps its options in a row while labels wrap between words', () => {
+    render(<SegmentedControl {...named} />);
+
+    layOut('monthly', ['every ', 'month']);
+    layOut('weekly', ['week-', 'long']);
+
+    expect(screen.getByLabelText('Frequency')).toHaveStyle({
+      flexDirection: 'row',
+    });
   });
 });

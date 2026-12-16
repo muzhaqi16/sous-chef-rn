@@ -22,7 +22,7 @@ describe('HomeDietaryNeedsScreen', () => {
         anAccount({ id: 'user-1' }),
         aHome({
           id: 'home-1',
-          sharesDietaryNeeds: true,
+          isSharingDietaryNeeds: true,
           restrictions: [
             { id: 'r-3', healthGoal: 'LOW_CARB', severity: 'GOAL' },
           ],

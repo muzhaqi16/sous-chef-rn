@@ -1,5 +1,5 @@
 import { extractNodes, getConnectionTotalCount } from '#utils/connectionUtils';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import type {
   ConnectionResult,
   NodeOfConnection,
@@ -25,7 +25,7 @@ export function usePreservedConnection<C extends ConnectionResult>(
   connection: C | null | undefined,
   key: string,
 ): PreservedConnection<NodeOfConnection<C>> {
-  const preserved = usePreservedQueryData<C | undefined>(
+  const preserved = usePreservedValue<C | undefined>(
     connection ?? undefined,
     undefined,
     key,

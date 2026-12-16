@@ -44,7 +44,17 @@ const open = (
 
 /** The profile as the server answers a write of it, stating the account's row. */
 const profileAnswered = (fields: Partial<typeof PROFILE>) => {
-  const written = { ...PROFILE, religiousDiet: null, ...fields };
+  const { proteinTarget, carbsTarget, fatTarget, ...rest } = {
+    ...PROFILE,
+    ...fields,
+  };
+  const written = {
+    ...rest,
+    proteinTargetGrams: proteinTarget,
+    carbsTargetGrams: carbsTarget,
+    fatTargetGrams: fatTarget,
+    religiousDiet: null,
+  };
   return new EdgeServer().answers(UpdateDietaryProfileDocument, {
     updateDietaryProfile: {
       __typename: 'UpdateDietaryProfilePayload',
@@ -70,8 +80,8 @@ const acceptingAdds = (server: EdgeServer) =>
       __typename: 'AddRestrictionPayload',
       dietaryRestriction: {
         id: String(variables.input.id),
-        diet: variables.input.kind.diet ?? null,
-        intolerance: variables.input.kind.intolerance ?? null,
+        diet: variables.input.restrictionKind.diet ?? null,
+        intolerance: variables.input.restrictionKind.intolerance ?? null,
         healthGoal: null,
         religiousDiet: null,
         item: null,
@@ -98,6 +108,7 @@ describe('useDietaryProfile', () => {
     expect(result.current.loading).toBe(false);
     expect(result.current.profile).toMatchObject({
       id: 'dp-1',
+      proteinTarget: 50,
       maxCookTimeMinutes: 60,
       restrictions: [
         { id: 'r1', diet: 'VEGAN', severity: 'ALLERGY', notes: 'test' },
@@ -163,6 +174,32 @@ describe('useDietaryProfile', () => {
     expect(success).toBe(true);
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
       { input: { cooksFor: 4, calorieTarget: null, maxCookTimeMinutes: null } },
+    ]);
+  });
+
+  // The API names each macro target with its unit; a target sent under the
+  // app's name would be refused as an unknown field.
+  it('updateDietaryProfile sends each macro target in grams', async () => {
+    const server = profileAnswered({ proteinTarget: 120, carbsTarget: 300 });
+    const result = open(server);
+
+    const success = await drained(() =>
+      result.current.updateDietaryProfile({
+        proteinTarget: 120,
+        carbsTarget: 300,
+        fatTarget: null,
+      }),
+    );
+
+    expect(success).toBe(true);
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
+      {
+        input: {
+          proteinTargetGrams: 120,
+          carbsTargetGrams: 300,
+          fatTargetGrams: null,
+        },
+      },
     ]);
   });
 
@@ -240,7 +277,7 @@ describe('useDietaryProfile', () => {
       {
         input: {
           id: expect.any(String),
-          kind: { intolerance: 'PEANUT' },
+          restrictionKind: { intolerance: 'PEANUT' },
           severity: 'ALLERGY',
           notes: 'No nuts',
         },
@@ -281,7 +318,7 @@ describe('useDietaryProfile', () => {
     expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([
       {
         input: expect.objectContaining({
-          kind: { item: 'product-smoked-bacon-16oz' },
+          restrictionKind: { itemId: 'product-smoked-bacon-16oz' },
         }),
       },
     ]);

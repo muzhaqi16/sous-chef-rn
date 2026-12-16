@@ -109,11 +109,11 @@ export const resultsOf = (data: unknown): CheckInLineResult[] => {
   return payload.results.flatMap((result: unknown) =>
     isRecord(result) &&
     typeof result.index === 'number' &&
-    typeof result.success === 'boolean'
+    typeof result.didSucceed === 'boolean'
       ? [
           {
             index: result.index,
-            success: result.success,
+            didSucceed: result.didSucceed,
             failure:
               isRecord(result.failure) &&
               typeof result.failure.code === 'string'
@@ -143,7 +143,7 @@ export const reconcileReceiptCheckInReplay: ReplayReconcilerTable[string] = (
   const input = checkInSentOf(variables);
   if (!input) return;
   const results = resultsOf(data);
-  for (const { index, success, pantryItem } of results) {
+  for (const { index, didSucceed: success, pantryItem } of results) {
     const mintedId = input.lines[index]?.pantryItemId;
     if (success && mintedId && pantryItem && pantryItem.id !== mintedId) {
       adopt?.({ mintedId, survivingId: pantryItem.id, version: undefined });
@@ -162,7 +162,10 @@ export const settleConvergedReceiptCheckIn: ReplayReconcilerTable[string] = (
 ) => {
   const input = checkInSentOf(variables);
   if (!input) return;
-  const landed = input.lines.map((_line, index) => ({ index, success: true }));
+  const landed = input.lines.map((_line, index) => ({
+    index,
+    didSucceed: true,
+  }));
   settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, landed));
 };
 
@@ -175,7 +178,7 @@ export function refuseReceiptCheckIn(variables: OperationVariables): void {
   if (!input) return;
   const refused = input.lines.map((_line, index) => ({
     index,
-    success: false,
+    didSucceed: false,
   }));
   settleSavedCheckIn(input.id, receiptLineOutcomes(input, refused));
 }

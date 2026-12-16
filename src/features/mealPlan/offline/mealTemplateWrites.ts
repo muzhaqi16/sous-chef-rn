@@ -39,7 +39,12 @@ export function useUpdateMealTemplate() {
    */
   const updateTemplate = async (
     id: string,
-    { servings, tags, ...same }: MealTemplateChanges,
+    {
+      templateCategory: category,
+      servings,
+      tags,
+      ...same
+    }: MealTemplateChanges,
     onLatestShown: () => void,
   ): Promise<boolean> => {
     const template = heldMealTemplate(id);
@@ -52,6 +57,7 @@ export function useUpdateMealTemplate() {
     }
     const changed = {
       ...same,
+      templateCategory: category,
       defaultServings: servings,
       tags: tags && [...tags],
     };

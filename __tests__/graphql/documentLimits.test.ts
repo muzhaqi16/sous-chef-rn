@@ -482,7 +482,7 @@ describe('alias limit', () => {
         throw new Error(
           `${name} (${file}) sends ${aliases} aliases; the server allows ` +
             `${MAX_ALIASES}. An alias counts at every spread of the fragment ` +
-            `it sits in; a unit's plural is \`localizedSymbolForms\`, no alias.`,
+            `it sits in.`,
         );
       }
     },

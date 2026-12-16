@@ -141,11 +141,11 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
 
     void executeWithLoadingState(
       async () => {
-        const unitData = buildUnitInput();
+        const unitData = await buildUnitInput();
 
         if (isEdit) {
           // Only send changed fields - sends raw quantityInput string
-          const input = buildDirtyInput(currency);
+          const input = await buildDirtyInput(currency);
           // A version conflict offers Refresh: leaving lets the list refetch.
           const updated = await updateItem(
             itemId,
@@ -167,8 +167,8 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
             itemName,
             quantity: parseQuantityInput() ?? 1,
             quantityInput: apiQuantityText,
-            unitName: unit || null,
-            category: category || null,
+            unitLabel: unit || null,
+            categoryName: category || null,
             unitId: unitData.unit?.id ?? undefined,
           },
           {
@@ -177,7 +177,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
             quantity: apiQuantityText,
             ...unitData,
             notes,
-            category,
+            categoryName: category,
             ...(showPrices &&
               estimatedPrice && {
                 pricing: {

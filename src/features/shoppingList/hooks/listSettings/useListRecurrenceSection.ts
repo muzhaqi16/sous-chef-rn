@@ -23,8 +23,12 @@ export function useListRecurrenceSection({
 }: ListRecurrenceOptions) {
   const { t } = useTranslation();
   const [showPatternPicker, setShowPatternPicker] = useState(false);
-  const { setRecurring, cancelRecurring, generateNext, generating } =
-    useRecurringShoppingList();
+  const {
+    setRecurring,
+    cancelShoppingListRecurrence,
+    generateNext,
+    generating,
+  } = useRecurringShoppingList();
 
   const patternLabel = (pattern: RepeatPattern | null): string => {
     switch (pattern) {
@@ -57,7 +61,7 @@ export function useListRecurrenceSection({
       if (listId) void setRecurring(listId, pattern, 1);
     },
     handleStopRecurring: () => {
-      if (listId) void cancelRecurring(listId);
+      if (listId) void cancelShoppingListRecurrence(listId);
     },
     handleGenerateNext: () => {
       if (!listId) return;

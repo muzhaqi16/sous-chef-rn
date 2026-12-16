@@ -15,6 +15,7 @@ import {
 import { statedContents } from '#utils/packageContents';
 import type { ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
+import { pieceUnitIn } from '#features/barcode/domain/pieceUnit';
 import { readingOf, type ReadingSystem, type UnitType } from '#domain/measure';
 import {
   isPickedWhenSized,
@@ -36,9 +37,6 @@ interface UnitChoice {
   symbol: string;
   type?: UnitType | null;
 }
-
-// The API's own fallback for a count it has no unit for.
-const PIECE_SYMBOL = 'pc';
 
 const AS_DECIMAL: QuantityDisplayOptions = { notation: 'decimal' };
 
@@ -111,10 +109,7 @@ export function packageUnitOf(
   if (trackingUnit?.type === 'COUNT') return trackingUnit;
   const learned = item.suggestedPackageUnit;
   if (learned) return { ...learned, type: 'COUNT' };
-  return (
-    units.find(unit => unit.type === 'COUNT' && unit.symbol === PIECE_SYMBOL) ??
-    null
-  );
+  return pieceUnitIn(units) ?? null;
 }
 
 /** The scanned pack's size as the user's unit system reads it, with its unit's id for the size field. */

@@ -12,7 +12,7 @@ import type {
 export type SourceMeal = Pick<
   PlannedMeal,
   | 'id'
-  | 'date'
+  | 'plannedOn'
   | 'mealType'
   | 'servings'
   | 'notes'
@@ -29,8 +29,8 @@ export interface SourcePlan {
     | 'servings'
     | 'budget'
     | 'homeId'
-    | 'startDate'
-    | 'endDate'
+    | 'startsOn'
+    | 'endsOn'
   >;
   readonly meals: readonly SourceMeal[];
 }
@@ -63,21 +63,21 @@ export function duplicatePlan(
   options: DuplicateOptions,
 ): DerivedPlan | DuplicateRefusal {
   // Days are `LocalDate` keys: counted as calendar days, never as instants.
-  const originalSpan = daysBetweenKeys(source.startDate, source.endDate);
+  const originalSpan = daysBetweenKeys(source.startsOn, source.endsOn);
   const newSpan = daysBetweenKeys(options.newStartDate, options.newEndDate);
   // The server refuses a range of a different length, so the same range that
   // fails online must fail here rather than queueing a write bound to fail.
   if (originalSpan !== newSpan) return 'duration-differs';
 
   const mint = options.mintId ?? generateEntityId;
-  const shift = daysBetweenKeys(source.startDate, options.newStartDate);
+  const shift = daysBetweenKeys(source.startsOn, options.newStartDate);
   const planId = mint();
 
   const plan = {
     id: planId,
     name: options.newName,
-    startDate: options.newStartDate,
-    endDate: options.newEndDate,
+    startsOn: options.newStartDate,
+    endsOn: options.newEndDate,
     planType: source.planType,
     servings: source.servings,
     ...(source.description != null && { description: source.description }),
@@ -101,7 +101,7 @@ export function duplicatePlan(
     copies.push({
       id: mint(),
       mealPlanId: planId,
-      date: addDaysToKey(meal.date, shift),
+      plannedOn: addDaysToKey(meal.plannedOn, shift),
       mealType: meal.mealType,
       meal: reference,
       ...(meal.servings != null && { servings: meal.servings }),

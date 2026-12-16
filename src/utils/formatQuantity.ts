@@ -3,7 +3,8 @@ import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { parseStoredQuantityText } from '#domain/quantityText';
 import type { MeasureReadingShape } from '#domain/measure';
-import { getResolvedLanguage } from '#i18n';
+import { getResolvedLanguage, isTranslationKey, t } from '#i18n';
+import { quantityKeypadTypesFractions } from '#utils/quantityKeypad';
 
 /** Every quantity the app renders or seeds is at most this precise: 1/8 is 0.125. */
 const MAX_DECIMALS = 3;
@@ -12,9 +13,9 @@ const MAX_DECIMALS = 3;
 // list reads "7/10 cup".
 const COOKING_DENOMINATORS = new Set([2, 3, 4, 6, 8]);
 
-// Wide enough to catch a float32 round trip: the API stores 1/3 and echoes back
-// 0.33333334, which is 3e-9 off the nearest third.
-const TOLERANCE = 0.02;
+// Two quantities equal to `MAX_DECIMALS` places are the same quantity, so a
+// float32 round trip (the API echoes 1/3 as 0.33333334) still reads 1/3.
+const SAME_QUANTITY_TOLERANCE = 0.5 * 10 ** -MAX_DECIMALS;
 
 // Seeds the fraction as an integer PAIR: fraction.js's float constructor
 // searches for an exact rational, and that search costs 273 ms for 0.33333334
@@ -35,13 +36,13 @@ export function formatQuantity(value: number): string {
 export type QuantityNotation = 'mixed' | 'fraction' | 'decimal';
 
 /**
- * The unit's `displayAsFraction` decides; absent it, a cooking fraction wins over
+ * The unit's `isDisplayedAsFraction` decides; absent it, a cooking fraction wins over
  * a decimal. Only an explicit `false` (a unit nobody halves) opts out.
  */
 export function resolveQuantityNotation(
-  displayAsFraction: boolean | null | undefined,
+  isDisplayedAsFraction: boolean | null | undefined,
 ): QuantityNotation {
-  return displayAsFraction === false ? 'decimal' : 'mixed';
+  return isDisplayedAsFraction === false ? 'decimal' : 'mixed';
 }
 
 /**
@@ -62,12 +63,14 @@ export function formatQuantityAsFraction(
     : formatQuantity(qty);
 }
 
-/** The nearest cooking fraction within `TOLERANCE`, or null when none fits. */
+/** The cooking fraction equal to the value to three places, or null when none is. */
 function cookingFraction(qty: number): Fraction | null {
   const scaled = Math.round(qty * SCALE);
   // A quantity this large has no cooking fraction to find anyway.
   if (!Number.isSafeInteger(scaled)) return null;
-  const simplified = new Fraction(scaled, SCALE).simplify(TOLERANCE);
+  const simplified = new Fraction(scaled, SCALE).simplify(
+    SAME_QUANTITY_TOLERANCE,
+  );
   return COOKING_DENOMINATORS.has(Number(simplified.d)) ? simplified : null;
 }
 
@@ -100,23 +103,18 @@ export function formatQuantityForDisplay(
 }
 
 /**
- * A unit as a document selects it to be shown: its forms, singular and plural
- * (`localizedSymbolForms`, `localizedNameForms`); a reading's or an item
- * suggestion's own `localizedSymbol`. A unit known only as text is
- * `{ symbol: text }`.
+ * A unit as it is shown: its canonical symbol and name, which the app's copy
+ * translates (`units.<symbol>`). A unit known only as text is `{ symbol: text }`.
  */
 export interface UnitLabelSource {
   symbol?: string | null;
   name?: string | null;
-  localizedSymbol?: string | null;
-  localizedSymbolForms?: LabelForms | null;
-  localizedNameForms?: LabelForms | null;
 }
 
-/** A unit's label by plural category, as the API states it. */
-interface LabelForms {
-  one?: string;
-  other?: string;
+/** A unit an amount is shown in: its label, and its own notation where known. */
+export interface ShownUnit extends UnitLabelSource {
+  /** Absent, a cooking fraction wins over a decimal (`resolveQuantityNotation`). */
+  isDisplayedAsFraction?: boolean | null;
 }
 
 export interface UnitLabelOptions {
@@ -160,45 +158,53 @@ function readsAsOne(
   return rules ? rules.select(size) === 'one' : size === 1;
 }
 
-/** A unit's symbol labels alone, without what the answer carrying them adds. */
-export const symbolLabels = ({
-  localizedSymbol,
-  localizedSymbolForms: { one, other },
-}: {
-  readonly localizedSymbol: string;
-  readonly localizedSymbolForms: {
-    readonly one: string;
-    readonly other: string;
-  };
-}) => ({ localizedSymbol, localizedSymbolForms: { one, other } });
+/**
+ * A unit's forms in the app's language, from its copy by canonical symbol;
+ * null for text no unit's copy names (a line's own word).
+ */
+function copiedForms(
+  symbol: string,
+  form: 'symbol' | 'name',
+  lng?: string,
+): { one: string; other: string } | null {
+  const one = `units.${symbol}.${form}.one`;
+  const other = `units.${symbol}.${form}.other`;
+  return isTranslationKey(one) && isTranslationKey(other)
+    ? { one: t(one, { lng }), other: t(other, { lng }) }
+    : null;
+}
 
 /**
- * How a unit reads on screen, in the app's language. A blank localized field
- * (an optimistic unit filled with the SDL neutral) falls back to the canonical
- * one. Display only: a comparison reads `symbol`, `name` or the id.
+ * The words a person may type for a unit: its symbol and name, and its copy's
+ * forms and other spellings, in the app's language and in English.
+ */
+export function unitWords(unit: { symbol: string; name: string }): string[] {
+  const spellings = `units.${unit.symbol}.spellings`;
+  const words = [getResolvedLanguage(), 'en'].flatMap(lng => [
+    ...Object.values(copiedForms(unit.symbol, 'symbol', lng) ?? {}),
+    ...Object.values(copiedForms(unit.symbol, 'name', lng) ?? {}),
+    ...(isTranslationKey(spellings) ? t(spellings, { lng }).split(',') : []),
+  ]);
+  return [
+    ...new Set([unit.symbol, unit.name, ...words].map(word => word.trim())),
+  ].filter(Boolean);
+}
+
+/**
+ * How a unit reads on screen, in the app's language: its copy, else its
+ * canonical text. Display only: a comparison reads `symbol`, `name` or the id.
  */
 export function unitLabel(
   unit: UnitLabelSource | null | undefined,
   { form = 'symbol', quantity, notation = 'mixed' }: UnitLabelOptions = {},
 ): string {
   if (!unit) return '';
-  // A blank plural reads as the localized singular before the canonical one.
-  const plural = !readsAsOne(quantity, notation);
+  const forms = unit.symbol ? copiedForms(unit.symbol, form) : null;
+  if (forms) return readsAsOne(quantity, notation) ? forms.one : forms.other;
   const label =
     form === 'name'
-      ? firstNonBlank(
-          plural ? unit.localizedNameForms?.other : null,
-          unit.localizedNameForms?.one,
-          unit.name,
-          unit.symbol,
-        )
-      : firstNonBlank(
-          plural ? unit.localizedSymbolForms?.other : null,
-          unit.localizedSymbolForms?.one,
-          unit.localizedSymbol,
-          unit.symbol,
-          unit.name,
-        );
+      ? firstNonBlank(unit.name, unit.symbol)
+      : firstNonBlank(unit.symbol, unit.name);
   return label ?? '';
 }
 
@@ -214,15 +220,19 @@ export function formatQuantityWithUnit(
 
 /** A reading's unit's own notation; a count as every count reads. */
 export function readingNotation(
-  reading: Pick<MeasureReadingShape, 'displayAsFraction' | 'type'>,
+  reading: Pick<MeasureReadingShape, 'isDisplayedAsFraction' | 'type'>,
 ): QuantityNotation {
   return reading.type === 'COUNT'
     ? 'mixed'
-    : resolveQuantityNotation(reading.displayAsFraction);
+    : resolveQuantityNotation(reading.isDisplayedAsFraction);
 }
 
-/** "3 lb", "1 1/2 cup", "1 1/2 can": a measure in its unit's own notation. */
-export function formatReading(reading: MeasureReadingShape): string {
+/**
+ * "3 lb", "1 1/2 cups", "1 1/2 cans": a measure in its unit's own notation.
+ * Null before the device holds the unit, as a bare figure reads as a count.
+ */
+export function formatReading(reading: MeasureReadingShape): string | null {
+  if (!reading.symbol) return null;
   return formatQuantityWithUnit(reading.value, reading, {
     notation: readingNotation(reading),
   });
@@ -238,32 +248,28 @@ export function formatPackageSize(
   return formatQuantityWithUnit(quantity, unit).replaceAll(' ', NO_BREAK_SPACE);
 }
 
-// Two quantities equal to `MAX_DECIMALS` places are the same quantity.
-const INPUT_ROUND_TRIP_TOLERANCE = 0.5 * 10 ** -MAX_DECIMALS;
-
 /** Whether an edited quantity is the one that seeded it, as far as the field can show. */
 export function isUnchangedQuantity(edited: number, stored: number): boolean {
-  return Math.abs(edited - stored) <= INPUT_ROUND_TRIP_TOLERANCE;
+  return Math.abs(edited - stored) <= SAME_QUANTITY_TOLERANCE;
 }
 
 /**
  * Seeds a text field the user edits: a cooking fraction only where it equals the
- * value to `MAX_DECIMALS` places, else the number rounded there, written with
- * the device's decimal separator.
+ * value to `MAX_DECIMALS` places and the device's quantity keypad can type one,
+ * else the number rounded there, written with the device's decimal separator.
  */
 export function formatQuantityForInput(
   quantity: number | null | undefined,
   { notation = 'mixed' }: Pick<QuantityDisplayOptions, 'notation'> = {},
 ): string {
   if (quantity == null || !Number.isFinite(quantity)) return '';
-  if (notation !== 'decimal' && !Number.isInteger(quantity)) {
+  if (
+    notation !== 'decimal' &&
+    !Number.isInteger(quantity) &&
+    quantityKeypadTypesFractions()
+  ) {
     const fraction = cookingFraction(quantity);
-    if (
-      fraction &&
-      Math.abs(fraction.valueOf() - quantity) <= INPUT_ROUND_TRIP_TOLERANCE
-    ) {
-      return fraction.toFraction(notation === 'mixed');
-    }
+    if (fraction) return fraction.toFraction(notation === 'mixed');
   }
   return formatNumberForInput(Number(quantity.toFixed(MAX_DECIMALS)));
 }
@@ -276,19 +282,25 @@ export function formatQuantityForInput(
 const isMillilitre = (symbol: string): boolean => symbol.toLowerCase() === 'ml';
 
 /**
- * Primary display, with g→kg / mL→L upscaling: 1500 g → "1.5 kg". Upscales by
- * the canonical symbol; kg and L read the same in every language.
+ * Primary display, in the unit's own notation, with g→kg / mL→L upscaling:
+ * 1500 g → "1.5 kg". Upscales by the canonical symbol; kg and L read the same
+ * in every language.
  */
 export function formatQuantityDisplay(
   quantity: number,
-  unit?: UnitLabelSource | null,
+  unit?: ShownUnit | null,
 ): string {
-  return displayPhrase(quantity, unit?.symbol, unitLabel(unit, { quantity }));
+  const notation = resolveQuantityNotation(unit?.isDisplayedAsFraction);
+  return displayPhrase(
+    quantity,
+    unit?.symbol,
+    unitLabel(unit, { quantity, notation }),
+    notation,
+  );
 }
 
 interface HeldAmount {
   quantity: number;
-  localizedSymbol?: string | null;
   /** The server's: null where it shows the amount as a number. */
   fraction?: string | null;
   unit?: UnitLabelSource | null;
@@ -302,35 +314,27 @@ export function formatAmountWithUnit(amount: HeldAmount): string {
 }
 
 /**
- * A held amount as the server states it, for a write before it answers: its
- * fraction where its unit shows one, and the short form agreeing with that.
+ * The fraction a held amount shows, as the server states it, for a write
+ * before it answers: null where its unit shows the amount as a number.
  */
-export function statedAmount(
+export function statedFraction(
   quantity: number,
-  unit: UnitLabelSource,
-  displayAsFraction: boolean | null | undefined,
-): { fraction: string | null; localizedSymbol: string } {
-  const notation = resolveQuantityNotation(displayAsFraction);
+  isDisplayedAsFraction: boolean | null | undefined,
+): string | null {
+  const notation = resolveQuantityNotation(isDisplayedAsFraction);
   const figure = formatQuantityAsFraction(Math.abs(quantity), notation);
-  const fraction = figure.includes('/') ? figure.split(' ').pop() : null;
-  return {
-    fraction: fraction ?? null,
-    localizedSymbol: unitLabel(unit, { quantity, notation }),
-  };
+  return (figure.includes('/') ? figure.split(' ').pop() : null) ?? null;
 }
 
 // Unknown (no `fraction` read) keeps the cooking form every quantity takes.
 const heldNotation = (amount: HeldAmount): QuantityNotation =>
   amount.fraction === null ? 'decimal' : 'mixed';
 
-/** The short form a held amount shows: the server's, else its unit's. */
-function amountLabel(amount: HeldAmount, notation: QuantityNotation): string {
-  const { quantity, unit } = amount;
-  return (
-    firstNonBlank(amount.localizedSymbol) ??
-    unitLabel(unit, { quantity, notation })
-  );
-}
+/** The short form a held amount shows, agreeing with it. */
+const amountLabel = (
+  { quantity, unit }: HeldAmount,
+  notation: QuantityNotation,
+): string => unitLabel(unit, { quantity, notation });
 
 function displayPhrase(
   quantity: number,
@@ -347,7 +351,7 @@ function displayPhrase(
 /** A package size, as `formatQuantityDisplay` shows it; null when none is stated. */
 export function formatNetWeightDisplay(
   netWeight?: number | null,
-  netWeightUnit?: UnitLabelSource | null,
+  netWeightUnit?: ShownUnit | null,
 ): string | null {
   if (!netWeight) return null;
   return formatQuantityDisplay(netWeight, netWeightUnit);

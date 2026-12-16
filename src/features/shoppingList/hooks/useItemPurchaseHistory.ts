@@ -4,6 +4,7 @@ import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/s
 import { usePagination } from '#hooks/utils/usePagination';
 import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
+import { moneyOf } from '#entities/currency/moneyData';
 
 const PAGE_SIZE = 30;
 
@@ -26,7 +27,14 @@ export function useItemPurchaseHistory(itemId: string) {
 
   const connection = data?.shoppingListItem?.purchasesConnection;
   const purchases: ItemPurchase[] =
-    connection?.edges.map(edge => edge.node) ?? [];
+    connection?.edges.map(
+      ({ node: { quantity, unitPrice, totalPrice, ...purchase } }) => ({
+        ...purchase,
+        quantity: quantity.value,
+        unitPrice: unitPrice && moneyOf(unitPrice.money),
+        totalPrice: totalPrice && moneyOf(totalPrice),
+      }),
+    ) ?? [];
 
   const totalCount = connection?.totalCount ?? purchases.length;
   const {

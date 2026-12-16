@@ -4,6 +4,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
+import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -14,7 +15,7 @@ const takesReports = () =>
   new EdgeServer().answers(CreateItemReportDocument, {
     createItemReport: {
       __typename: 'CreateItemReportPayload',
-      alreadyReported: false,
+      outcome: CreateOutcome.Created,
       item: { id: 'item-1' },
     },
   });

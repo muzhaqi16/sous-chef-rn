@@ -10,7 +10,7 @@ import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
 import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
-import { PREFERENCE_DEFAULTS } from '#store/slices/preferenceTypes';
+import { DEFAULT_PANTRY_SORT } from '#features/pantry/domain/pantrySort';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { IconButton } from '#components/atoms/IconButton';
@@ -27,6 +27,10 @@ import { useOverlayBackdropPresence } from '#components/providers/OverlayBackdro
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { RowReflowContext, useRowReflow } from '#hooks/animations/useRowReflow';
+import {
+  RowPresenceContext,
+  useRowPresence,
+} from '#hooks/animations/useRowPresence';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 
 import {
@@ -63,8 +67,8 @@ export const PantryContent = React.forwardRef<
       onAddLocation,
       searchQuery,
       onSearchChange,
-      initialSortOption = PREFERENCE_DEFAULTS.pantrySortOption,
-      initialSortDirection = PREFERENCE_DEFAULTS.pantrySortDirection,
+      sortOption = DEFAULT_PANTRY_SORT.option,
+      sortDirection = DEFAULT_PANTRY_SORT.direction,
       onSortChange,
       onItemPress,
       onItemEdit,
@@ -106,31 +110,16 @@ export const PantryContent = React.forwardRef<
     }));
 
     const {
-      sortOption,
-      sortDirection,
       sortModalVisible,
       openSortModal,
       closeSortModal,
       handleSortSelect,
       sortItems,
     } = usePantrySorting<PantryListNode>({
-      initialSortOption,
-      initialSortDirection,
+      sortOption,
+      sortDirection,
       onSortChange,
     });
-
-    const itemActions: PantryItemActions = {
-      onItemPress,
-      onItemEdit,
-      onItemDelete: onItemDelete
-        ? (id: string) => {
-            reflow.removeRow(() => onItemDelete(id));
-          }
-        : undefined,
-      onItemConsume,
-      onItemWaste,
-      onItemRestock,
-    };
 
     // Whole to FlashList, never via `useDeferredValue`: an interruptible render
     // throws "not enough layouts" (docs/flashlist-layout-index-race.md).
@@ -171,6 +160,22 @@ export const PantryContent = React.forwardRef<
       setHeldListData(bodyItems);
     }
     const listData = overlayCoversRows ? heldListData : bodyItems;
+    const presence = useRowPresence(listData, pantryListKeyExtractor, reflow);
+
+    const itemActions: PantryItemActions = {
+      onItemPress,
+      onItemEdit,
+      // Saved at the tap; the row slides out in its place.
+      onItemDelete: onItemDelete
+        ? (id: string) => {
+            presence.slideOut(id);
+            onItemDelete(id);
+          }
+        : undefined,
+      onItemConsume,
+      onItemWaste,
+      onItemRestock,
+    };
 
     // `hasRealContent` latches `app_fully_drawn_ms` and reads raw
     // `initialSkeletons`: a presentation flag would floor the metric and
@@ -290,68 +295,72 @@ export const PantryContent = React.forwardRef<
                 <PantryListSkeletonOverlay style={styles.overlayInset} />
               ) : null}
               <RowReflowContext.Provider value={reflow.reflowing}>
-                <FlashList<PantryListNode>
-                  renderScrollComponent={SwipeAwareScrollComponent}
-                  ref={flashListRef}
-                  CellRendererComponent={perfCallbacks.CellRendererComponent}
-                  testID={pantryTestIDs.list}
-                  data={listData}
-                  renderItem={renderItem}
-                  keyExtractor={pantryListKeyExtractor}
-                  drawDistance={DRAW_DISTANCE}
-                  maxItemsInRecyclePool={15}
-                  extraData={extraData}
-                  contentContainerStyle={listContentStyle}
-                  showsVerticalScrollIndicator={false}
-                  onScroll={scrollHandler}
-                  onScrollBeginDrag={reflow.onScrollBeginDrag}
-                  onScrollEndDrag={onScrollEndDrag}
-                  onMomentumScrollEnd={onMomentumScrollEnd}
-                  scrollEventThrottle={16}
-                  refreshControl={
-                    onRefresh ? (
-                      <ThemedRefreshControl
-                        testID={pantryTestIDs.refreshControl}
-                        refreshing={refreshing}
-                        onRefresh={onRefresh}
-                      />
-                    ) : undefined
-                  }
-                  ListHeaderComponentStyle={styles.listHeader}
-                  ListHeaderComponent={
-                    stockCheckShown ? (
-                      <StockCheckEntry
-                        count={stockCheck.count}
-                        onPress={stockCheck.openSheet}
-                        onNotNow={stockCheck.notNow}
-                      />
-                    ) : null
-                  }
-                  ListFooterComponent={
-                    !footerVisible ? null : isEmpty ? (
-                      <PantryEmptyState
-                        showSkeletons={showSkeletons}
-                        searchQuery={searchQuery}
-                        itemCount={items.length}
-                        locationFilter={locationFilter}
-                        tabs={resolvedTabs}
-                        onAddItem={onAddItem}
-                        noHomeSelected={noHomeSelected}
-                        noHomes={noHomes}
-                        noPantries={noPantries}
-                        pantriesHidden={pantriesHidden}
-                        onSelectHome={onSelectHome}
-                        onCreatePantry={onCreatePantry}
-                        overallItemCount={locationCounts.all ?? 0}
-                        failure={itemsFailure}
-                      />
-                    ) : null
-                  }
-                  onLoad={perfCallbacks.onLoad}
-                  onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-                  onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-                  maintainVisibleContentPosition={MVCP_DISABLED}
-                />
+                <RowPresenceContext.Provider value={presence.presence}>
+                  <FlashList<PantryListNode>
+                    renderScrollComponent={SwipeAwareScrollComponent}
+                    ref={flashListRef}
+                    CellRendererComponent={perfCallbacks.CellRendererComponent}
+                    testID={pantryTestIDs.list}
+                    data={presence.rows}
+                    renderItem={renderItem}
+                    keyExtractor={pantryListKeyExtractor}
+                    drawDistance={DRAW_DISTANCE}
+                    maxItemsInRecyclePool={15}
+                    extraData={extraData}
+                    contentContainerStyle={listContentStyle}
+                    showsVerticalScrollIndicator={false}
+                    onScroll={scrollHandler}
+                    onScrollBeginDrag={presence.onScrollBeginDrag}
+                    onScrollEndDrag={onScrollEndDrag}
+                    onMomentumScrollEnd={onMomentumScrollEnd}
+                    scrollEventThrottle={16}
+                    refreshControl={
+                      onRefresh ? (
+                        <ThemedRefreshControl
+                          testID={pantryTestIDs.refreshControl}
+                          refreshing={refreshing}
+                          onRefresh={onRefresh}
+                        />
+                      ) : undefined
+                    }
+                    ListHeaderComponentStyle={styles.listHeader}
+                    ListHeaderComponent={
+                      stockCheckShown ? (
+                        <StockCheckEntry
+                          count={stockCheck.count}
+                          onPress={stockCheck.openSheet}
+                          onNotNow={stockCheck.notNow}
+                        />
+                      ) : null
+                    }
+                    ListFooterComponent={
+                      !footerVisible ? null : isEmpty ? (
+                        <PantryEmptyState
+                          showSkeletons={showSkeletons}
+                          searchQuery={searchQuery}
+                          itemCount={items.length}
+                          locationFilter={locationFilter}
+                          tabs={resolvedTabs}
+                          onAddItem={onAddItem}
+                          noHomeSelected={noHomeSelected}
+                          noHomes={noHomes}
+                          noPantries={noPantries}
+                          pantriesHidden={pantriesHidden}
+                          onSelectHome={onSelectHome}
+                          onCreatePantry={onCreatePantry}
+                          overallItemCount={locationCounts.all ?? 0}
+                          failure={itemsFailure}
+                        />
+                      ) : null
+                    }
+                    onLoad={perfCallbacks.onLoad}
+                    onViewableItemsChanged={
+                      perfCallbacks.onViewableItemsChanged
+                    }
+                    onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
+                    maintainVisibleContentPosition={MVCP_DISABLED}
+                  />
+                </RowPresenceContext.Provider>
               </RowReflowContext.Provider>
             </View>
           </ListWithControls>

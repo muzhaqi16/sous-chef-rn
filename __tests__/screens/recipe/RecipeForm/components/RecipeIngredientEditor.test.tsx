@@ -2,11 +2,17 @@ import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
+import { theReference } from '#/test-utils/builders/reference';
+import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
+import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
 
 type EditorProps = React.ComponentProps<typeof RecipeIngredientEditor>;
 
 const onSave = jest.fn();
+
+let server = new EdgeServer();
 
 const renderEditor = (props: Partial<EditorProps> = {}) =>
   renderOnDevice(
@@ -16,6 +22,21 @@ const renderEditor = (props: Partial<EditorProps> = {}) =>
       onSave={onSave}
       {...props}
     />,
+    {
+      seed: [
+        theReference({
+          units: [{ id: 'unit-cup', name: 'cup', symbol: 'cup' }],
+        }),
+      ],
+      link: server.link,
+    },
+  );
+const typeUnit = (text: string) =>
+  fireEvent.changeText(screen.getByPlaceholderText(t('labels.pcsKgEtc')), text);
+const typeName = (text: string) =>
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('recipes.ingredientNamePlaceholder')),
+    text,
   );
 const quantity = () =>
   screen.getByLabelText(t('a11y.valueSuffix', { label: t('labels.quantity') }));
@@ -24,6 +45,7 @@ const save = () =>
 
 beforeEach(() => {
   onSave.mockClear();
+  server = new EdgeServer();
 });
 
 describe('RecipeIngredientEditor', () => {
@@ -112,6 +134,60 @@ describe('RecipeIngredientEditor', () => {
         itemId: 'item-green-onion',
         originalText: '2 scallions',
       }),
+    );
+  });
+
+  it('saves a unit typed as a held one names it, by id', async () => {
+    renderEditor();
+    typeName('Milk');
+    typeUnit('cups');
+
+    await save();
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Milk', unitId: 'unit-cup' }),
+    );
+  });
+
+  // The API refuses a unit by a word no unit has, so the line is never saved with one.
+  it('says a unit typed that nobody can name is not one it knows, and saves nothing', async () => {
+    server.answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+    renderEditor();
+    typeName('Garlic');
+    typeUnit('flagon');
+
+    await save();
+    await server.answered(GetUnitBySymbolDocument);
+
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('takes the unit of an item picked after a refused one, and saves it', async () => {
+    server
+      .answers(GetUnitBySymbolDocument, { unitBySymbol: null })
+      .answers(ItemSuggestionsDocument, {
+        itemSuggestions: [
+          {
+            id: 'item-milk',
+            name: 'Whole milk',
+            defaultUnit: { id: 'unit-cup' },
+          },
+        ],
+      });
+    renderEditor();
+    typeName('Whole');
+    await server.answered(ItemSuggestionsDocument);
+    typeUnit('flagon');
+    await save();
+    await server.answered(GetUnitBySymbolDocument);
+
+    await userEvent.setup().press(screen.getByText('Whole milk'));
+
+    expect(screen.queryByText(t('errors.unknownUnit'))).toBeNull();
+    await save();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 'item-milk', unitId: 'unit-cup' }),
     );
   });
 });

@@ -12,7 +12,7 @@ interface QuantityDisplayProps {
   quantity: number | null | undefined;
   quantityInput?: string | null;
   unit?: UnitLabelSource | null;
-  displayAsFraction?: boolean | null;
+  isDisplayedAsFraction?: boolean | null;
   style?: StyleProp<TextStyle>;
   showUnit?: boolean;
 }
@@ -25,11 +25,11 @@ export const QuantityDisplay: React.FC<QuantityDisplayProps> = ({
   quantity,
   quantityInput,
   unit,
-  displayAsFraction,
+  isDisplayedAsFraction,
   style,
   showUnit = true,
 }) => {
-  const notation = resolveQuantityNotation(displayAsFraction);
+  const notation = resolveQuantityNotation(isDisplayedAsFraction);
   const text = formatQuantityForDisplay(quantity, { quantityInput, notation });
 
   if (!text) return <Text style={style}>-</Text>;

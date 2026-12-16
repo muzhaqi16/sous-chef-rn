@@ -51,7 +51,7 @@ export function useStoreModeCart(
         id: open.id,
         itemName: firstNonBlank(open.itemName) ?? t('labels.item'),
         requestedQuantity: open.quantity ?? 1,
-        unitName: firstNonBlank(unitLabel(open.unit), open.unitName) ?? null,
+        unitName: firstNonBlank(unitLabel(open.unit), open.unitLabel) ?? null,
         // The price sheet's hint only: a typed estimate, else the suggestion.
         estimatedPrice: open.priceEstimate.estimated?.amount ?? suggested,
       }

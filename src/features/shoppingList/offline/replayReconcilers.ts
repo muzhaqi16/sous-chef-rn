@@ -29,7 +29,7 @@ function adoptMergedLines(
     const line: unknown = items[index];
     const item = serverRow(result.item);
     if (!isRecord(line) || typeof line.id !== 'string' || !item) return;
-    if (result.success === false || item.id === line.id) return;
+    if (result.didSucceed === false || item.id === line.id) return;
     adopt?.({ mintedId: line.id, survivingId: item.id, version: item.version });
   });
 }

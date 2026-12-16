@@ -27,16 +27,15 @@ import {
   type TutorialStep,
 } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
-import { noteTipFact } from '#hooks/settings/useFeatureHint';
+import {
+  useActivationReached,
+  useNoteActivationStep,
+} from '#hooks/settings/useFeatureHint';
 import { GUIDE_TOURS } from '#domain/guides';
 import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
 import { takePantryScrollToTop } from '#store/accessors';
-import {
-  useIsApiUnavailable,
-  useSetSelectedHomeId,
-  useTipFactNoted,
-} from '#store/useAppStore';
+import { useIsApiUnavailable, useSetSelectedHomeId } from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -62,7 +61,7 @@ import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { sortOptionLabelKey } from '#features/pantry/components/PantrySortModal';
 import { IconButton } from '#components/atoms/IconButton';
-import { usePantrySort } from '#store/useAppStore';
+import { usePantrySort } from '#features/pantry/hooks/usePantrySort';
 
 // Switching pantries is taught once there are two to switch between.
 function buildPantryTutorialSteps(
@@ -298,18 +297,19 @@ function PantryMainContent({
     GUIDE_TOURS.stock,
   );
   const offline = useIsApiUnavailable();
-  // Dated food is the other half of a new account's activation, noted once.
-  const datedItemNoted = useTipFactNoted('datedItem');
+  // Dated food is the other half of a new account's activation.
+  const activationReached = useActivationReached();
+  const noteActivationStep = useNoteActivationStep();
   // The first dated food here, onboarding's staples or a receipt's, brings the
   // one ask to turn notifications on.
   const datedItemName = useExpiryPushAsk({
     pantryId: screen.pantry?.id,
     isFocused: isPantryFocused,
-    nameWanted: !datedItemNoted,
+    nameWanted: !activationReached,
   });
   useEffect(() => {
-    if (datedItemName) noteTipFact('datedItem');
-  }, [datedItemName]);
+    if (datedItemName) noteActivationStep('datedFood');
+  }, [datedItemName, noteActivationStep]);
 
   const tutorial = useTutorialSequence({
     steps: buildPantryTutorialSteps(t, screen.pantries.length),
@@ -465,8 +465,8 @@ function PantryMainContent({
         onAddLocation={handleAddLocationPress}
         searchQuery={screen.searchQuery}
         onSearchChange={screen.setSearchQuery}
-        initialSortOption={screen.pantrySortOption}
-        initialSortDirection={screen.pantrySortDirection}
+        sortOption={screen.pantrySortOption}
+        sortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}
         onItemPress={onItemPress}
         onItemEdit={permissions.canEditItems ? handleEditItem : undefined}
@@ -536,7 +536,7 @@ const noop = () => {};
 const PantryMainFallback: React.FC = () => {
   const { t } = useTranslation();
   const { pantry } = useCurrentPantry();
-  const { pantrySortOption } = usePantrySort();
+  const { option: pantrySortOption } = usePantrySort();
   return (
     // The loaded screen's header, controls and list inset, with the same
     // title, so nothing moves when it mounts.

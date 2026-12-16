@@ -28,7 +28,7 @@ export interface ShownQuantity {
   quantity: number;
   unit: UnitLabelSource;
   /** The unit's own notation; null where a fraction wins. */
-  displayAsFraction: boolean | null;
+  isDisplayedAsFraction: boolean | null;
 }
 
 export interface PantryActionSharedState {

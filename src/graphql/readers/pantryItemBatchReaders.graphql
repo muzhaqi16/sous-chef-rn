@@ -2,42 +2,66 @@
 fragment PantryItemBatchReaders on PantryItemBatch {
   id
   batchNumber
-  costPerUnit {
-    amount
-    currencyCode
-  }
   createdAt
   depletedAt
-  expiresAtIsManual
   expiresOn
   expiryKind
+  isExpiryManual
   isOpened
-  netWeight
   notes
   openedAt
   packageSize {
-    ...MeasureReaders
+    imperial {
+      unitId
+      value
+    }
+    metric {
+      unitId
+      value
+    }
+    unitId
+    value
   }
   pantryItemId
   portionsPerTrackingUnit
   purchase {
     id
-    purchaseDate
+    purchasedAt
     version
   }
-  quantity
-  remaining {
-    ...MeasureReaders
+  quantity {
+    value
   }
-  remainingNetWeight
+  remaining {
+    imperial {
+      unitId
+      value
+    }
+    metric {
+      unitId
+      value
+    }
+    unitId
+    value
+  }
   status
   store {
     id
     name
   }
-  totalCost {
+  totalPrice {
     amount
     currencyCode
+  }
+  unitPrice {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      unitId
+      value
+    }
   }
   updatedAt
   version

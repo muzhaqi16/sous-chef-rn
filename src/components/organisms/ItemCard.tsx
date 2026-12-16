@@ -1,6 +1,4 @@
 import React from 'react';
-import { useWindowDimensions } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
 import type {
   SwipeAction,
@@ -9,23 +7,20 @@ import type {
 import { ListItem } from '../molecules/ListItem';
 import type { BadgeContent } from '#components/atoms/Badge';
 import { RowCard } from '#components/atoms/RowCard';
-import { useSlideAnimation } from '#hooks/animations/useSlideAnimation';
-import { SLIDE_PRESETS } from '#constants/animations';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 /**
- * The standard title/subtitle/badge row, with the slide-off-screen exit handled
- * for you. {@link BaseItemCard} is the slot-flexible one whose caller owns any
- * exit animation.
+ * The standard title/subtitle/badge row. {@link BaseItemCard} is the
+ * slot-flexible one.
  */
 interface ItemCardProps {
   id: string;
   title: string;
   subtitle: string | React.ReactNode;
   onPress: () => void;
-  /** Revealed by swiping right. Actions flagged `removesRow` slide the row out. */
+  /** Revealed by swiping right. */
   leftActions?: SwipeAction[];
-  /** Revealed by swiping left. Actions flagged `removesRow` slide the row out. */
+  /** Revealed by swiping left. */
   rightActions?: SwipeAction[];
   onSwipeableWillOpen?: (ref: SwipeableRef) => void;
   badge?: BadgeContent;
@@ -55,55 +50,36 @@ const SwipeableItemCard: React.FC<ItemCardProps> = ({
   accessibilityLabel,
   testID,
 }) => {
-  const { width: screenWidth } = useWindowDimensions();
-
-  const { animatedSlideStyle, triggerSlide } = useSlideAnimation({
-    itemId: id,
-    slideDistance: screenWidth,
-    duration: SLIDE_PRESETS.exitWithFade.duration,
-    withOpacity: SLIDE_PRESETS.exitWithFade.withOpacity,
-    opacityTarget: SLIDE_PRESETS.exitWithFade.opacityTarget,
-  });
-
-  // Each action declares whether it removes the row; a removing one slides out first.
-  const withSlideOut = (actions?: SwipeAction[]) =>
-    actions?.map(action =>
-      action.removesRow
-        ? { ...action, onPress: () => triggerSlide(1, action.onPress) }
-        : action,
-    );
-
   return (
-    <Animated.View style={animatedSlideStyle}>
-      <RowCard testID={testID}>
-        <SwipeableItem
-          accessibilityLabel={
-            accessibilityLabel ??
-            accessibilityLabelOf(
-              title,
-              typeof subtitle === 'string' ? subtitle : undefined,
-              badge?.text,
-            )
-          }
-          onPress={onPress}
-          leftActions={withSlideOut(leftActions)}
-          rightActions={withSlideOut(rightActions)}
-          onSwipeableWillOpen={onSwipeableWillOpen}
-          testIDPrefix={testID}
-        >
-          {press => (
-            <ListItem
-              swipe={press}
-              title={title}
-              subtitle={subtitle}
-              badge={badge}
-              rightElement={rightElement}
-              leftElement={leftElement}
-            />
-          )}
-        </SwipeableItem>
-      </RowCard>
-    </Animated.View>
+    <RowCard testID={testID}>
+      <SwipeableItem
+        itemId={id}
+        accessibilityLabel={
+          accessibilityLabel ??
+          accessibilityLabelOf(
+            title,
+            typeof subtitle === 'string' ? subtitle : undefined,
+            badge?.text,
+          )
+        }
+        onPress={onPress}
+        leftActions={leftActions}
+        rightActions={rightActions}
+        onSwipeableWillOpen={onSwipeableWillOpen}
+        testIDPrefix={testID}
+      >
+        {press => (
+          <ListItem
+            swipe={press}
+            title={title}
+            subtitle={subtitle}
+            badge={badge}
+            rightElement={rightElement}
+            leftElement={leftElement}
+          />
+        )}
+      </SwipeableItem>
+    </RowCard>
   );
 };
 

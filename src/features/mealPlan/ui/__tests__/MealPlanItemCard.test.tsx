@@ -14,7 +14,7 @@ import { seedDevice } from '#/test-utils/builders/seed';
 import { Icon } from '#components/atoms/Icon';
 import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
-import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
+import { SearchRecipesConnectionDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { useRecipeTextSearch } from '#features/recipes/hooks/useRecipeTextSearch';
 import { t } from '#i18n';
 import { useStore } from '#store';
@@ -128,7 +128,7 @@ function PlannedFromSearch() {
 /** `r-1` found as "Pizza from search" and picked, before the feed reads it. */
 async function pickedFromSearch() {
   const server = new EdgeServer().answers(
-    SearchRecipesDocument,
+    SearchRecipesConnectionDocument,
     aSearchAnswer([
       {
         recipe: {
@@ -142,7 +142,7 @@ async function pickedFromSearch() {
   );
   const view = renderOnDevice(<PlannedFromSearch />, { link: server.link });
   act(() => picker.current?.search('pizza'));
-  await server.answered(SearchRecipesDocument);
+  await server.answered(SearchRecipesConnectionDocument);
   act(() => {
     const [found] = picker.current?.results ?? [];
     if (found) picker.current?.pick(found);

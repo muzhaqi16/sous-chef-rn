@@ -141,7 +141,7 @@ describe('reconcileReplaySuccess — the shopping adds', () => {
       results: [
         {
           index: 0,
-          success: true,
+          didSucceed: true,
           item: { id: 'row-held', version: 3 },
         },
       ],
@@ -188,13 +188,13 @@ describe('reconcileReplaySuccess — the shopping adds', () => {
 });
 
 /**
- * A queued pantry create replays with `forceAdd`, so a stack another member
+ * A queued pantry create replays with `shouldForceAdd`, so a stack another member
  * added meanwhile absorbs it and comes back under ITS id. The minted row is
  * then a second row for the same stack.
  */
 describe('reconcileReplaySuccess — a queued pantry create joining a held stack', () => {
   const replayed = {
-    input: { id: 'minted-1', pantryId: 'pantry-1', forceAdd: true },
+    input: { id: 'minted-1', pantryId: 'pantry-1', shouldForceAdd: true },
   };
   const answer = (id: string) => ({
     createPantryItem: {

@@ -274,6 +274,19 @@ describe('MoveToPantryModal', () => {
     expect(screen.getByText(t('moveToPantry.selectUnitError'))).toBeTruthy();
   });
 
+  // The API refuses a unit by a word no unit has.
+  it('says a unit typed that nobody can name is not one it knows', async () => {
+    useStore.setState({ isOnline: false });
+    renderSheet();
+
+    fireEvent.changeText(lineUnitField(), 'flagon');
+    confirm();
+
+    await drainTimers();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
+    expect(defaultProps.onConfirm).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['the Move to Pantry title', ['Move to Pantry']],
     ['the item name', ['Milk']],
@@ -299,9 +312,13 @@ describe('MoveToPantryModal', () => {
     expect(screen.queryByText('Milk')).toBeNull();
   });
 
-  it('uses unitName when unit.symbol is missing', () => {
-    renderSheet({}, milk({ unit: undefined, unitName: 'gallons' }));
-    expect(screen.getByText(/Shopping list quantity: 2 gallons/)).toBeTruthy();
+  // A line with an amount always has a unit; one with none keeps its typed name.
+  it('names the unit typed on a line holding no amount', () => {
+    renderSheet(
+      {},
+      milk({ quantity: null, unit: undefined, unitName: 'gallons' }),
+    );
+    expect(screen.getByText(/Shopping list quantity: 1 gallons/)).toBeTruthy();
   });
 
   it('shows quantity as 1 when no quantity is set', () => {
@@ -324,8 +341,8 @@ describe('MoveToPantryModal', () => {
               node: {
                 id: 'pu1',
                 version: 1,
-                unitSymbol: unit.symbol,
-                unit: { id: 'u-purchase', type: unit.type },
+                unitLabel: unit.symbol,
+                quantity: { unit: { id: 'u-purchase', type: unit.type } },
               },
             },
           ],
@@ -336,7 +353,8 @@ describe('MoveToPantryModal', () => {
     const NEEDS_COUNT =
       'A package size goes with a whole number of packages in a counted unit, like 2 jars. Leave it empty for an amount like 500 g.';
     const JAR_LINE = { unit: 'jar', unitType: UnitType.Count, unitName: 'jar' };
-    const NO_UNIT_LINE = { unit: undefined };
+    // A line with an amount always has a unit; only one with none lacks it.
+    const NO_UNIT_LINE = { quantity: null, unit: undefined };
 
     interface OpenWithPurchase {
       /** Overrides on the line being moved. */
@@ -708,11 +726,7 @@ describe('MoveToPantryModal', () => {
         confirm();
 
         await drainTimers();
-        expect(
-          screen.getByText(
-            "That isn't a unit we know. Pick one from the list, like carton or jar.",
-          ),
-        ).toBeTruthy();
+        expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
         expect(onConfirm).not.toHaveBeenCalled();
       });
     });

@@ -25,7 +25,20 @@ import { SHOPPING_LIST_ITEM_DEFAULTS } from '#entities/shoppingList/listRows.gen
 
 const LIST = 'list-1';
 
-const item = (id: string) => ({ __typename: 'Item', id, version: 1, name: id });
+const item = (id: string) => ({
+  ...SHOPPING_LIST_ITEM_DEFAULTS.records.item,
+  id,
+  version: 1,
+  name: id,
+});
+
+/** One piece, as the server reads it in each system. */
+const ONE_PIECE = {
+  ...SHOPPING_LIST_ITEM_DEFAULTS.records.quantity,
+  value: 1,
+  unitId: 'unit-pc',
+  unit: { __typename: 'Unit', id: 'unit-pc' },
+};
 
 const line = (
   id: string,
@@ -40,11 +53,10 @@ const line = (
     id,
     version: 1,
     itemName: itemId,
-    quantity: 1,
-    sortOrder: id,
+    quantity: ONE_PIECE,
+    positionKey: id,
     shoppingList: { __typename: 'ShoppingList', id: LIST },
     item: item(itemId),
-    unit: null,
     priceEstimate: { __typename: 'PriceEstimate', estimated: null },
     suggestedPrice: null,
     purchaseInfo: {

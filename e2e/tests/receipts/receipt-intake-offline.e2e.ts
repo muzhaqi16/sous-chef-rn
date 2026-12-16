@@ -60,6 +60,7 @@ describe('Receipt intake when delivery goes wrong', () => {
     execFileSync('xcrun', ['simctl', 'addmedia', device.id, RECEIPT]);
     await bootstrapAuthenticatedSession({
       photoLibrary: true,
+      receiptPhotos: true,
       apiUrl: proxy.url,
     });
     await selectHome(home.homeId, WAIT);

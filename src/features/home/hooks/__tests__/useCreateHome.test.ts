@@ -73,7 +73,7 @@ describe('creating a home with the API unreachable', () => {
     ]);
     expect(server.requestsFor(CreateHomeDocument)).toEqual([
       // A server-minted pantry id is one no offline pantry write could name.
-      { input: { id, name: 'Offline Home', createDefaultPantry: false } },
+      { input: { id, name: 'Offline Home', shouldCreateDefaultPantry: false } },
     ]);
   });
 

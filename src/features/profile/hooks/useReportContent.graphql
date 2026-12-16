@@ -4,7 +4,7 @@ mutation CreateUserReport($input: CreateUserReportInput!) {
     ... on CreateUserReportPayload {
       converged
       outcome
-      userReport {
+      myUserReport {
         id
         ...MyUserReportReaders
       }

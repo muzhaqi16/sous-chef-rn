@@ -3,20 +3,12 @@ fragment unit_row on Unit {
   id
   name
   symbol
-  localizedSymbolForms {
-    one
-    other
-  }
-  localizedNameForms {
-    one
-    other
-  }
   type
   unitRole
   isMetric
   isCommon
   sortOrder
-  displayAsFraction
+  isDisplayedAsFraction
   commonFractions
   minPrecision
   conversionFactor

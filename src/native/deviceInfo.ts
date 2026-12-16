@@ -40,8 +40,8 @@ export interface DeviceInformation {
   instanceId?: string;
   isEmulator?: boolean;
   isTablet?: boolean;
-  firstInstallTime?: string;
-  lastUpdateTime?: string;
+  firstInstalledAt?: string;
+  lastUpdatedAt?: string;
   serialNumber?: string;
   deviceFingerprint?: string;
   securityPatch?: string;
@@ -137,10 +137,10 @@ const collectSecurityInfo = async () => {
       () => undefined,
     );
     securityInfo.isTablet = DeviceInfo.isTablet();
-    securityInfo.firstInstallTime = await DeviceInfo.getFirstInstallTime()
+    securityInfo.firstInstalledAt = await DeviceInfo.getFirstInstallTime()
       .then(time => new Date(time).toISOString())
       .catch(() => undefined);
-    securityInfo.lastUpdateTime = await DeviceInfo.getLastUpdateTime()
+    securityInfo.lastUpdatedAt = await DeviceInfo.getLastUpdateTime()
       .then(time => new Date(time).toISOString())
       .catch(() => undefined);
 

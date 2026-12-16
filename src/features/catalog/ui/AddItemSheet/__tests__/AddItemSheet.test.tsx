@@ -12,7 +12,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import { AutocompleteItemsDocument } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { Text } from '#components/atoms/Text';
@@ -22,8 +22,7 @@ import type {
   SuggestionsHookResult,
 } from '#features/catalog/types';
 import type { AddItemSheetConfig } from '../types';
-import { AddItemSheet } from '../AddItemSheet';
-import { SuggestionDrilldown } from '../SuggestionDrilldown';
+import { AddItemSheet, AddItemSheetContent } from '../AddItemSheet';
 
 const PREFIX = pantrySheetConfig.testIDPrefix;
 
@@ -64,23 +63,18 @@ const suggestionsOf = (
 
 /** A server whose item search finds `names`; the semantic search stays unanswered. */
 const finding = (...names: string[]) => {
-  const found: AnswerOf<typeof AutocompleteItemsDocument> = {
-    autocompleteItems: {
-      __typename: 'AutocompleteResult',
-      suggestions: names.map(name => ({
-        __typename: 'ItemSuggestion',
-        id: `found-${name}`,
-        name,
-        brands: [],
-      })),
-    },
+  const found: AnswerOf<typeof ItemSuggestionsDocument> = {
+    itemSuggestions: names.map(name => ({
+      __typename: 'ItemSuggestion',
+      id: `found-${name}`,
+      name,
+      brands: [],
+    })),
   };
-  return new EdgeServer().answers(AutocompleteItemsDocument, found);
+  return new EdgeServer().answers(ItemSuggestionsDocument, found);
 };
 
 const props = {
-  visible: true,
-  contextId: 'pantry-1',
   onClose: jest.fn(),
   onQuickAddSearchSuggestion: jest.fn(),
   onQuickAddSuggestion: jest.fn(),
@@ -89,16 +83,18 @@ const props = {
 };
 
 async function openSheet(
-  over: Partial<React.ComponentProps<typeof AddItemSheet>> = {},
+  over: Partial<React.ComponentProps<typeof AddItemSheetContent>> = {},
   server = new EdgeServer(),
 ) {
   renderOnDevice(
-    <AddItemSheet
-      {...props}
-      config={CONFIG}
-      suggestions={suggestionsOf()}
-      {...over}
-    />,
+    <AddItemSheet visible contextId="pantry-1" onClose={props.onClose}>
+      <AddItemSheetContent
+        {...props}
+        config={CONFIG}
+        suggestions={suggestionsOf()}
+        {...over}
+      />
+    </AddItemSheet>,
     { link: server.link },
   );
   // The suggestions paint once the sheet's opening has gone idle.
@@ -120,8 +116,8 @@ async function search(server: EdgeServer, text: string) {
     screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
     text,
   );
-  await server.requested(AutocompleteItemsDocument);
-  await server.answered(AutocompleteItemsDocument);
+  await server.requested(ItemSuggestionsDocument);
+  await server.answered(ItemSuggestionsDocument);
 }
 
 beforeEach(() => {
@@ -161,12 +157,7 @@ describe('the add-item sheet', () => {
           `${t('labels.more')} ${t('addItemSheet.sections.lowStock')}`,
         ),
       );
-    // The stand-in's sheet list paints no rows, so the list it is handed tells.
-    expect(
-      screen
-        .UNSAFE_getByType(SuggestionDrilldown)
-        .props.items.map((each: BaseSuggestionItem) => each.name),
-    ).toContain('Kefir');
+    expect(screen.getByText('Kefir')).toBeOnTheScreen();
   });
 
   it('shows no heading for a source with nothing in it', async () => {
@@ -262,8 +253,8 @@ describe('its search', () => {
 
     await search(server, 'mi');
 
-    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
-      { input: { query: 'mi', limit: 10 } },
+    expect(server.requestsFor(ItemSuggestionsDocument)).toEqual([
+      { input: { query: 'mi', first: 10 } },
     ]);
     expect(
       screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
@@ -273,7 +264,7 @@ describe('its search', () => {
   // The query goes out a timer after the term lands; read as "nothing found"
   // in between, the overview unmounts and remounts, and every row exits.
   it('keeps the suggestions standing until the search answers', async () => {
-    const server = finding('Milk').holds(AutocompleteItemsDocument);
+    const server = finding('Milk').holds(ItemSuggestionsDocument);
     await openSheet(
       {
         suggestions: suggestionsOf({
@@ -289,7 +280,7 @@ describe('its search', () => {
       screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
       'mi',
     );
-    await server.requested(AutocompleteItemsDocument);
+    await server.requested(ItemSuggestionsDocument);
 
     expect(screen.getByText('Eggs')).toBe(row);
     expect(

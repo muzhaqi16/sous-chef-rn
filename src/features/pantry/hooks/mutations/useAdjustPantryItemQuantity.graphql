@@ -1,27 +1,31 @@
 # Narrow fragment for the AdjustPantryItemQuantity mutation response.
-# The mutation changes quantity, remainingNetWeight, version, and
-# lastUsedAt; Apollo auto-normalization writes these to the cached
-# PantryItem entity. The explicit writeFragment in the hook was
-# redundant — removed in this migration.
+# The mutation changes quantity, remaining, version and lastUsedAt;
+# Apollo's normalization writes these to the cached PantryItem entity.
 fragment useAdjustPantryItemQuantity_pantryItem on PantryItem {
   id
   version
   updatedAt
-  quantity
-  heldQuantity
+  quantity {
+    value
+  }
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
   displayAmount {
-    quantity
-    localizedSymbol
+    value
     fraction
     unit {
       id
     }
   }
   isLowStock
-  remainingNetWeight
+  remaining {
+    value
+  }
   lastUsedAt
   activeBatchCount
 }

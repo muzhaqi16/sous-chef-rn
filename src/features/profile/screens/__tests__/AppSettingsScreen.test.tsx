@@ -12,26 +12,43 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
+import { useDisplayStore } from '#store/displayStore';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { useReceiptPhotoConsentStore } from '#features/receipts/store/receiptPhotoConsentStore';
+import { RecordConsentDocument } from '#operations/user/user.generated';
+import { AccountRowDocument } from '#entities/account/account.generated';
+import { ConsentSource } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AppSettingsScreen } from '../AppSettingsScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-/** The screen over an account reading in imperial, prices on, tips off. */
-async function openSettings(server = new EdgeServer()) {
+type ConsentAnswer = { id: string; isGranted: boolean };
+
+/**
+ * The screen over an account reading in imperial, prices on, tips off, and
+ * the receipt-photo answer given (none unless stated).
+ */
+async function openSettings(
+  server = new EdgeServer(),
+  receiptPhotoConsent: ConsentAnswer | null = null,
+) {
   renderOnDevice(<AppSettingsScreen />, {
     seed: [
       anAccount({
         id: 'user-1',
         readsIn: 'IMPERIAL',
         pricesOn: true,
-        settings: { showTutorials: false, storeMode: false, language: 'en' },
+        settings: {
+          isTutorialsEnabled: false,
+          isStoreModeEnabled: false,
+          isShoppingListItemImagesEnabled: false,
+          locale: 'en',
+        },
+        receiptPhotoConsent,
       }),
     ],
     link: server.link,
@@ -69,10 +86,11 @@ async function answerAlert(text: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useReceiptPhotoConsentStore.setState({ consent: null });
-  useStore.setState({
+  useDisplayStore.setState({
     hapticFeedbackEnabled: true,
     showNavigationLabels: true,
+  });
+  useStore.setState({
     userConsent: null,
     isOnline: true,
     apiReachable: true,
@@ -126,16 +144,22 @@ describe('app settings', () => {
 
     fireEvent.press(screen.getByText(t('settings.navigationLabels')));
 
-    expect(useStore.getState().showNavigationLabels).toBe(false);
     expect(row).not.toBeChecked();
   });
 
   it.each([
     [
       profileTestIDs.settingsShowTutorialsSwitch,
-      { ui: { showTutorials: true } },
+      { ui: { isTutorialsEnabled: true } },
     ],
-    [profileTestIDs.settingsStoreModeSwitch, { shopping: { storeMode: true } }],
+    [
+      profileTestIDs.settingsStoreModeSwitch,
+      { shopping: { isStoreModeEnabled: true } },
+    ],
+    [
+      profileTestIDs.settingsShowShoppingListImagesSwitch,
+      { shopping: { isShoppingListItemImagesEnabled: true } },
+    ],
   ])('saves the switch %s', async (testID, input) => {
     const server = await openSettings(saving());
 
@@ -146,11 +170,9 @@ describe('app settings', () => {
   });
 
   it('shows the device switches as the device keeps them', async () => {
-    useReceiptPhotoConsentStore.setState({ consent: 'granted' });
-    useStore.setState({ hapticFeedbackEnabled: false });
+    useDisplayStore.setState({ hapticFeedbackEnabled: false });
     await openSettings();
 
-    expect(shown(profileTestIDs.settingsReceiptPhotosSwitch)).toBe(true);
     expect(shown(profileTestIDs.settingsHapticFeedbackSwitch)).toBe(false);
   });
 
@@ -159,21 +181,100 @@ describe('app settings', () => {
 
     flip(profileTestIDs.settingsHapticFeedbackSwitch, false);
     flip(profileTestIDs.settingsNavigationLabelsSwitch, false);
-    flip(profileTestIDs.settingsShowShoppingListImagesSwitch, false);
     flip(profileTestIDs.settingsShareUsageDataSwitch, false);
-    flip(profileTestIDs.settingsReceiptPhotosSwitch, true);
 
-    const state = useStore.getState();
-    expect(state.hapticFeedbackEnabled).toBe(false);
-    expect(state.showNavigationLabels).toBe(false);
-    expect(state.userConsent).toBe(false);
+    expect(useDisplayStore.getState()).toMatchObject({
+      hapticFeedbackEnabled: false,
+      showNavigationLabels: false,
+    });
+    expect(useStore.getState().userConsent).toBe(false);
     expect(Telemetry.updateConfig).toHaveBeenLastCalledWith(
       expect.objectContaining({ enabled: false }),
     );
-    expect(useReceiptPhotoConsentStore.getState().consent).toBe('granted');
-    expect(shown(profileTestIDs.settingsShowShoppingListImagesSwitch)).toBe(
-      false,
-    );
+  });
+
+  describe('receipt photos', () => {
+    const SAID_YES: ConsentAnswer = { id: 'consent-phone', isGranted: true };
+
+    /** The API, recording each answer and reading the account back with it. */
+    const recording = () => {
+      let recorded: ConsentAnswer | null = null;
+      return new EdgeServer()
+        .answersFrom(RecordConsentDocument, ({ input }) => {
+          recorded = { id: input.id, isGranted: input.isGranted };
+          return {
+            recordConsent: {
+              __typename: 'RecordConsentPayload',
+              consentRecord: { __typename: 'ConsentRecord', ...recorded },
+            },
+          };
+        })
+        .answersFrom(AccountRowDocument, () => ({
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            receiptPhotoReadingConsent: recorded && {
+              __typename: 'ConsentRecord',
+              ...recorded,
+            },
+          },
+        }));
+    };
+
+    // The answer given on another device, which this one never recorded.
+    it("shows the account's answer", async () => {
+      await openSettings(new EdgeServer(), SAID_YES);
+
+      expect(shown(profileTestIDs.settingsReceiptPhotosSwitch)).toBe(true);
+    });
+
+    it('records a withdrawal for every device, over the answer shown', async () => {
+      const server = await openSettings(recording(), SAID_YES);
+
+      flip(profileTestIDs.settingsReceiptPhotosSwitch, false);
+      await server.answered(AccountRowDocument);
+
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            isGranted: false,
+            source: ConsentSource.Settings,
+            replacesConsentId: SAID_YES.id,
+          }),
+        },
+      ]);
+      expect(shown(profileTestIDs.settingsReceiptPhotosSwitch)).toBe(false);
+    });
+
+    it('springs back and says so when the answer is not recorded', async () => {
+      const server = await openSettings(
+        new EdgeServer().fails(RecordConsentDocument, new Error('offline')),
+        SAID_YES,
+      );
+
+      flip(profileTestIDs.settingsReceiptPhotosSwitch, false);
+      await server.receives(RecordConsentDocument);
+      await act(async () => undefined);
+
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('settings.updateFailed'),
+      );
+      expect(shown(profileTestIDs.settingsReceiptPhotosSwitch)).toBe(true);
+    });
+
+    it('takes no answer offline, and says why', async () => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+      const server = await openSettings(recording(), SAID_YES);
+      const row = screen.getByTestId(
+        profileTestIDs.settingsReceiptPhotosSwitch,
+      );
+
+      fireEvent.press(row);
+
+      expect(row).toBeDisabled();
+      expect(screen.getByText(t('errors.notAvailableOffline'))).toBeTruthy();
+      expect(server.requestsFor(RecordConsentDocument)).toEqual([]);
+    });
   });
 
   it('reads usage sharing as on before it is chosen', async () => {
@@ -191,7 +292,7 @@ describe('app settings', () => {
     await server.receives(UpdateUserPreferencesDocument);
 
     expect(sent(server)).toMatchObject({
-      ui: { showTutorials: true },
+      ui: { isTutorialsEnabled: true },
     });
     expect(toastService.success).toHaveBeenCalledWith(
       t('settings.replayTipsDone'),
@@ -216,6 +317,11 @@ describe('app settings', () => {
     await server.answered(UpdateUserPreferencesDocument);
 
     expect(server.requestsFor(UpdateUserPreferencesDocument)).toHaveLength(1);
+    expect(sent(server)).toEqual({
+      ui: { isTutorialsEnabled: true },
+      regional: { preferredUnitSystem: 'SYSTEM' },
+      shopping: { isShoppingListItemImagesEnabled: true },
+    });
     expect(toastService.success).toHaveBeenCalledWith(
       t('settings.resetSuccess'),
     );

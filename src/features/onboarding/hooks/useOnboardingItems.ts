@@ -23,7 +23,7 @@ export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
       ? {
           variables: {
             filters: {
-              curation: { showInOnboarding: true },
+              curation: { isShownInOnboarding: true },
               level: 'CONCEPT',
               types: ['FOOD', 'FOUNDATION'],
             },
@@ -38,17 +38,18 @@ export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
 
   // `skipToken` keeps the last run's data: it may be another home's.
   const read = homeId && variables.homeId === homeId ? data : undefined;
-  const items: Staple[] = (read?.items.edges ?? []).flatMap(({ node }) =>
-    node.dietaryAlerts.some(alert => alert.membership.id === ownMembershipId)
-      ? []
-      : [
-          {
-            id: node.id,
-            name: node.name,
-            imageUrl: node.imageUrl,
-            storageState: node.storageState,
-          },
-        ],
+  const items: Staple[] = (read?.itemsConnection.edges ?? []).flatMap(
+    ({ node }) =>
+      node.dietaryAlerts.some(alert => alert.membership.id === ownMembershipId)
+        ? []
+        : [
+            {
+              id: node.id,
+              name: node.name,
+              imageUrl: node.imageUrl,
+              storageState: node.storageState,
+            },
+          ],
   );
 
   return {

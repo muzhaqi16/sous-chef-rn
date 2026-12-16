@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { TextInputProps } from 'react-native';
 import type { BaseInputProps } from '#components/molecules/BaseInput/BaseInput';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
-import { useTranslation } from '#i18n';
+import { useTranslation, type TranslationKey } from '#i18n';
 import { NEW_PASSWORD_RULES } from '#utils/validation/common';
 
 /** Which password a field takes, so autofill offers the saved one or a new one. */
@@ -21,6 +21,12 @@ const AUTOFILL: Record<
     textContentType: 'newPassword',
     passwordRules: NEW_PASSWORD_RULES,
   },
+};
+
+/** A caller's own `placeholder` replaces it. */
+const PLACEHOLDER: Record<PasswordPurpose, TranslationKey> = {
+  current: 'auth.passwordPlaceholder',
+  new: 'auth.createPasswordPlaceholder',
 };
 
 export interface PasswordInputProps
@@ -47,6 +53,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
         secureTextEntry={true}
         autoCapitalize="none"
         {...AUTOFILL[purpose]}
+        placeholder={t(PLACEHOLDER[purpose])}
         {...props}
       />
     );
@@ -57,6 +64,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
       autoCorrect={false}
       autoCapitalize="none"
       {...AUTOFILL[purpose]}
+      placeholder={t(PLACEHOLDER[purpose])}
       rightIcon={
         <IconButton
           name={visible ? 'eye-outline' : 'eye-off-outline'}

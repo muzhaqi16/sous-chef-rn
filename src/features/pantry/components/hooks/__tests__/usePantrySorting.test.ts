@@ -1,11 +1,14 @@
 'use no memo';
 
+import { useState } from 'react';
 import { renderHook, act } from '@testing-library/react-native';
 import { usePantrySorting } from '../usePantrySorting';
 import {
+  DEFAULT_PANTRY_SORT,
   PantrySortOption,
   PantrySortDirection,
-} from '#store/slices/preferenceTypes';
+  type PantrySort,
+} from '#features/pantry/domain/pantrySort';
 
 interface TestItem {
   id: string;
@@ -24,27 +27,33 @@ const makeItem = (
   ...overrides,
 });
 
+const onSortChange = jest.fn();
+
+/** The hook under an owner that keeps each sort it saves, as the account does. */
+function renderSorting<T extends TestItem>(
+  initial: PantrySort = DEFAULT_PANTRY_SORT,
+) {
+  return renderHook(() => {
+    const [sort, setSort] = useState(initial);
+    const sorting = usePantrySorting<T>({
+      sortOption: sort.option,
+      sortDirection: sort.direction,
+      onSortChange: (option, direction) => {
+        onSortChange(option, direction);
+        setSort({ option, direction });
+      },
+    });
+    return { ...sorting, ...sort };
+  });
+}
+
+beforeEach(() => {
+  onSortChange.mockReset();
+});
+
 describe('usePantrySorting', () => {
-  it('returns default sort option and direction', () => {
-    const { result } = renderHook(() => usePantrySorting());
-    expect(result.current.sortOption).toBe('recent');
-    expect(result.current.sortDirection).toBe('desc');
-    expect(result.current.sortModalVisible).toBe(false);
-  });
-
-  it('respects initial sort options', () => {
-    const { result } = renderHook(() =>
-      usePantrySorting({
-        initialSortOption: PantrySortOption.NAME,
-        initialSortDirection: PantrySortDirection.ASC,
-      }),
-    );
-    expect(result.current.sortOption).toBe('name');
-    expect(result.current.sortDirection).toBe('asc');
-  });
-
   it('opens and closes the sort modal', () => {
-    const { result } = renderHook(() => usePantrySorting());
+    const { result } = renderSorting();
 
     act(() => {
       result.current.openSortModal();
@@ -58,48 +67,38 @@ describe('usePantrySorting', () => {
   });
 
   it('toggles direction when selecting the same sort option', () => {
-    const onSortChange = jest.fn();
-    const { result } = renderHook(() =>
-      usePantrySorting({
-        initialSortOption: PantrySortOption.NAME,
-        initialSortDirection: PantrySortDirection.ASC,
-        onSortChange,
-      }),
-    );
+    const { result } = renderSorting({
+      option: PantrySortOption.NAME,
+      direction: PantrySortDirection.ASC,
+    });
 
     act(() => {
       result.current.handleSortSelect(PantrySortOption.NAME);
     });
-    expect(result.current.sortDirection).toBe('desc');
+    expect(result.current.direction).toBe('desc');
     expect(onSortChange).toHaveBeenCalledWith('name', 'desc');
     expect(result.current.sortModalVisible).toBe(false);
   });
 
   it('resets direction to asc when selecting a different sort option', () => {
-    const onSortChange = jest.fn();
-    const { result } = renderHook(() =>
-      usePantrySorting({
-        initialSortOption: PantrySortOption.NAME,
-        initialSortDirection: PantrySortDirection.DESC,
-        onSortChange,
-      }),
-    );
+    const { result } = renderSorting({
+      option: PantrySortOption.NAME,
+      direction: PantrySortDirection.DESC,
+    });
 
     act(() => {
       result.current.handleSortSelect(PantrySortOption.QUANTITY);
     });
-    expect(result.current.sortOption).toBe('quantity');
-    expect(result.current.sortDirection).toBe('asc');
+    expect(result.current.option).toBe('quantity');
+    expect(result.current.direction).toBe('asc');
     expect(onSortChange).toHaveBeenCalledWith('quantity', 'asc');
   });
 
   it('sorts items by name ascending', () => {
-    const { result } = renderHook(() =>
-      usePantrySorting<TestItem>({
-        initialSortOption: PantrySortOption.NAME,
-        initialSortDirection: PantrySortDirection.ASC,
-      }),
-    );
+    const { result } = renderSorting<TestItem>({
+      option: PantrySortOption.NAME,
+      direction: PantrySortDirection.ASC,
+    });
 
     const items: TestItem[] = [
       makeItem({ id: '1', name: 'Cheese', quantity: 1 }),
@@ -112,12 +111,10 @@ describe('usePantrySorting', () => {
   });
 
   it('sorts items by quantity descending', () => {
-    const { result } = renderHook(() =>
-      usePantrySorting<TestItem>({
-        initialSortOption: PantrySortOption.QUANTITY,
-        initialSortDirection: PantrySortDirection.DESC,
-      }),
-    );
+    const { result } = renderSorting<TestItem>({
+      option: PantrySortOption.QUANTITY,
+      direction: PantrySortDirection.DESC,
+    });
 
     const items: TestItem[] = [
       makeItem({ id: '1', quantity: 5 }),
@@ -130,12 +127,10 @@ describe('usePantrySorting', () => {
   });
 
   it('sorts items by expiry with missing dates pushed to end', () => {
-    const { result } = renderHook(() =>
-      usePantrySorting<TestItem>({
-        initialSortOption: PantrySortOption.EXPIRY,
-        initialSortDirection: PantrySortDirection.ASC,
-      }),
-    );
+    const { result } = renderSorting<TestItem>({
+      option: PantrySortOption.EXPIRY,
+      direction: PantrySortDirection.ASC,
+    });
 
     const items: TestItem[] = [
       makeItem({ id: '1', expiresOn: null, quantity: 1 }),
@@ -148,7 +143,7 @@ describe('usePantrySorting', () => {
   });
 
   it('lists the most recent first by default, as the server does', () => {
-    const { result } = renderHook(() => usePantrySorting<TestItem>());
+    const { result } = renderSorting<TestItem>();
 
     const items: TestItem[] = [
       makeItem({ id: '1', createdAt: '2024-01-01', quantity: 1 }),
@@ -164,12 +159,10 @@ describe('usePantrySorting', () => {
   });
 
   it('lists the oldest first when Recently Added is ascending', () => {
-    const { result } = renderHook(() =>
-      usePantrySorting<TestItem>({
-        initialSortOption: PantrySortOption.RECENT,
-        initialSortDirection: PantrySortDirection.ASC,
-      }),
-    );
+    const { result } = renderSorting<TestItem>({
+      option: PantrySortOption.RECENT,
+      direction: PantrySortDirection.ASC,
+    });
 
     const items: TestItem[] = [
       makeItem({ id: '1', createdAt: '2024-01-01', quantity: 1 }),
@@ -182,25 +175,21 @@ describe('usePantrySorting', () => {
   });
 
   it('starts Recently Added newest first when picked, and reverses it when picked again', () => {
-    const onSortChange = jest.fn();
-    const { result } = renderHook(() =>
-      usePantrySorting({
-        initialSortOption: PantrySortOption.NAME,
-        initialSortDirection: PantrySortDirection.ASC,
-        onSortChange,
-      }),
-    );
+    const { result } = renderSorting({
+      option: PantrySortOption.NAME,
+      direction: PantrySortDirection.ASC,
+    });
 
     act(() => {
       result.current.handleSortSelect(PantrySortOption.RECENT);
     });
-    expect(result.current.sortDirection).toBe(PantrySortDirection.DESC);
+    expect(result.current.direction).toBe(PantrySortDirection.DESC);
     expect(onSortChange).toHaveBeenLastCalledWith('recent', 'desc');
 
     act(() => {
       result.current.handleSortSelect(PantrySortOption.RECENT);
     });
-    expect(result.current.sortDirection).toBe(PantrySortDirection.ASC);
+    expect(result.current.direction).toBe(PantrySortDirection.ASC);
     expect(onSortChange).toHaveBeenLastCalledWith('recent', 'asc');
   });
 
@@ -237,12 +226,10 @@ describe('usePantrySorting', () => {
     it.each([PantrySortDirection.ASC, PantrySortDirection.DESC])(
       '%s',
       direction => {
-        const { result } = renderHook(() =>
-          usePantrySorting<TestItem>({
-            initialSortOption: option,
-            initialSortDirection: direction,
-          }),
-        );
+        const { result } = renderSorting<TestItem>({
+          option: option,
+          direction: direction,
+        });
 
         expect(result.current.sortItems([...items]).map(i => i.id)).toEqual(
           direction === PantrySortDirection.ASC

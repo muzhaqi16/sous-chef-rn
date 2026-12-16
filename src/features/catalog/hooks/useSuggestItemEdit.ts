@@ -1,7 +1,7 @@
 import { useTranslation } from '#i18n';
 import { useMutation } from '@apollo/client/react';
 import {
-  CreateItemSuggestionDocument,
+  CreateItemEditSuggestionDocument,
   UpdateItemDocument,
 } from '#features/catalog/hooks/useSuggestItemEdit.generated';
 import { useImageUpload } from '#hooks/data/useImageUpload';
@@ -54,7 +54,6 @@ function changesInput({
   shelfLifeDays,
   shelfLifeOpenedDays,
   netWeight,
-  displayUnit,
   baseDimension,
   replacesBrandId,
   ...item
@@ -71,8 +70,10 @@ function changesInput({
   const packageInfo: PackageInfoInput = {
     ...(netWeight === undefined
       ? {}
-      : { netWeight: netWeight.value, netWeightKind: netWeight.kind }),
-    ...(displayUnit === undefined ? {} : { displayUnit }),
+      : {
+          netWeight: { value: netWeight.value, unit: netWeight.unit },
+          netWeightKind: netWeight.kind,
+        }),
     ...(baseDimension === undefined ? {} : { baseDimension }),
   };
   return {
@@ -94,7 +95,7 @@ export function useSuggestItemEdit() {
   const { uploadItemImages, uploading } = useImageUpload();
 
   const [suggestEdit, { loading: suggesting }] = useMutation(
-    CreateItemSuggestionDocument,
+    CreateItemEditSuggestionDocument,
   );
   const [updateItem, { loading: updating }] = useMutation(UpdateItemDocument);
 
@@ -186,7 +187,7 @@ export function useSuggestItemEdit() {
       }
     }
 
-    // Last line of defence: `createItemSuggestion` takes PUBLIC items only, and
+    // Last line of defence: `createItemEditSuggestion` takes PUBLIC items only, and
     // a rejected attempt still costs one of the 10 per hour. A PRIVATE item
     // this user doesn't own arrives with both flags false.
     if (!original.canSuggest) {
@@ -208,14 +209,14 @@ export function useSuggestItemEdit() {
             },
           },
         }),
-      { document: CreateItemSuggestionDocument, ...failureCopy },
+      { document: CreateItemEditSuggestionDocument, ...failureCopy },
     );
     const payload = appliedPayload(settled.data);
     if (settled.status === 'failed' || !payload) return FAILED;
     // The server collapses a byte-identical pending suggestion onto the
     // existing one and silently drops the new note, so a note that differs
     // from what we sent is the only signal that nothing new was recorded.
-    const collapsed = payload.suggestion.note.trim() !== note;
+    const collapsed = payload.itemEditSuggestion.note.trim() !== note;
 
     await uploadImages(uploadItemImages, images, original.id);
     if (collapsed) toastService.info(t('suggestItemEdit.duplicateBody'));

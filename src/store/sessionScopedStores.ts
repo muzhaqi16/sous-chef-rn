@@ -24,8 +24,9 @@ const SESSION_SCOPED_PERSISTED = {
     'features/recipes/store/openedCatalogRecipes.ts: the catalog recipes opened',
   'sous-chef-receipt-draft':
     'features/receipts/store/receiptDraftStore.ts: the shop and what was bought',
+  // No store reads it: the account records the answer.
   'sous-chef-receipt-photo-consent':
-    "features/receipts/store/receiptPhotoConsentStore.ts: this user's consent",
+    "a removed store's: this user's receipt-photo answer, until a session end",
   'sous-chef-store-picker':
     'features/catalog/store/storePickerStore.ts: the zip stores were found near',
   'sous-chef-seen-items':

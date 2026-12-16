@@ -3,6 +3,7 @@ import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { Text } from '#components/atoms/Text';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderOnDevice,
@@ -14,7 +15,7 @@ import {
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import {
-  AutocompleteItemsDocument,
+  ItemSuggestionsDocument,
   UpdateSuggestionDismissalDocument,
 } from '#operations/item/item.generated';
 import {
@@ -145,6 +146,8 @@ interface Setup {
   stocked?: UnitType;
   searchFinds?: Found[];
   signedIn?: boolean;
+  /** Units the device holds, beyond those its rows name. */
+  units?: readonly { id: string; type: UnitType }[];
 }
 
 /** What the device holds of the stack of milk, as the pantry shows it. */
@@ -172,6 +175,7 @@ async function openSheet({
   stocked,
   searchFinds = [],
   signedIn = false,
+  units = [],
 }: Setup = {}) {
   server
     .answers(GetPantryItemSuggestionsDocument, {
@@ -187,9 +191,7 @@ async function openSheet({
         },
       },
     })
-    .answers(AutocompleteItemsDocument, {
-      autocompleteItems: { suggestions: searchFinds },
-    });
+    .answers(ItemSuggestionsDocument, { itemSuggestions: searchFinds });
   renderOnDevice(
     <>
       <AddToPantrySheet
@@ -205,6 +207,7 @@ async function openSheet({
     {
       seed: [
         ...(signedIn ? [anAccount()] : []),
+        theReference({ units }),
         aPantry({
           id: PANTRY_ID,
           locations: [{ id: 'loc-1', name: 'Chest freezer' }],
@@ -253,8 +256,8 @@ async function search(server: EdgeServer, text: string) {
     text,
   );
   // Outside `act`: the debounced term sends its search once `act` lets go.
-  await server.requested(AutocompleteItemsDocument, searches);
-  await server.answered(AutocompleteItemsDocument, searches);
+  await server.requested(ItemSuggestionsDocument, searches);
+  await server.answered(ItemSuggestionsDocument, searches);
 }
 const result = (name: string) =>
   screen.getByLabelText(t('a11y.quickAdd', { name }));
@@ -285,8 +288,8 @@ describe('opening', () => {
       props: { initialSearchQuery: 'Oats' },
       searchFinds: [found('item-oats', 'Oats', null)],
     });
-    await server.requested(AutocompleteItemsDocument);
-    await server.answered(AutocompleteItemsDocument);
+    await server.requested(ItemSuggestionsDocument);
+    await server.answered(ItemSuggestionsDocument);
 
     expect(result('Oats')).toBeTruthy();
   });
@@ -306,9 +309,13 @@ describe('a suggestion', () => {
       t('addItemSheet.added', { name: 'Bread' }),
     );
     await server.answered(CreatePantryItemDocument);
+    // Bread names no unit: one package, counted as its stack counts.
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
       expect.objectContaining({
-        input: expect.objectContaining({ item: { id: 'item-b' } }),
+        input: expect.objectContaining({
+          item: { id: 'item-b' },
+          stockAmount: { packages: { count: 1 } },
+        }),
       }),
     ]);
     expect(onItemAdded).toHaveBeenCalledTimes(1);
@@ -391,7 +398,7 @@ describe('a suggestion', () => {
         updateSuggestionDismissal: {
           __typename: 'UpdateSuggestionDismissalPayload',
           itemId: 'item-b',
-          dismissed: true,
+          isDismissed: true,
         },
       }),
     });
@@ -433,9 +440,7 @@ describe('a row that names its stack', () => {
         expect.objectContaining({
           input: expect.objectContaining({
             id: 'pi-held',
-            amount: expect.objectContaining({
-              packages: expect.objectContaining({ count: 1 }),
-            }),
+            stockAmount: { packages: { count: 1 } },
           }),
         }),
       ]);
@@ -471,7 +476,7 @@ describe('a row that names its stack', () => {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
           message: 'state how much one package holds',
-          issues: [{ path: 'amount.packages.size' }],
+          issues: [{ path: 'stockAmount.packages.size' }],
         },
       });
     const expiring = {
@@ -496,7 +501,7 @@ describe('a row that names its stack', () => {
 
       expect(onRestockNeedsAmount).toHaveBeenCalledWith(
         'pi-held',
-        t('errors.field.amountPackagesSize'),
+        t('errors.field.stockAmountPackagesSize'),
       );
       expect(toastService.success).not.toHaveBeenCalled();
       expect(toastService.error).not.toHaveBeenCalled();
@@ -515,7 +520,7 @@ describe('a row that names its stack', () => {
       await server.answered(RestockPantryItemDocument);
 
       expect(toastService.error).toHaveBeenCalledWith(
-        t('errors.field.amountPackagesSize'),
+        t('errors.field.stockAmountPackagesSize'),
       );
       expect(shown('Milk')).toBe(true);
     });
@@ -588,6 +593,55 @@ describe('a search result', () => {
     expect(heldStacks()).toBe(added);
   });
 
+  it('adds one of a counted item in the unit it is counted in', async () => {
+    const server = await openSheet({
+      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
+      searchFinds: [found('item-e', 'Eggs', 'unit-pc')],
+      units: [{ id: 'unit-pc', type: 'COUNT' }],
+    });
+    await search(server, 'Eg');
+
+    fireEvent.press(result('Eggs'));
+    await server.requested(CreatePantryItemDocument);
+
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          item: { id: 'item-e' },
+          stockAmount: { measured: { value: 1, unit: { id: 'unit-pc' } } },
+        }),
+      }),
+    ]);
+  });
+
+  it.each([
+    ['counted by weight', 'unit-g', [{ id: 'unit-g', type: 'WEIGHT' }]],
+    ['counted by volume', 'unit-ml', [{ id: 'unit-ml', type: 'VOLUME' }]],
+    ['in a unit the device does not hold', 'unit-tub', []],
+    ['naming no unit', null, []],
+  ] as const)(
+    'adds one package of an item %s',
+    async (_case, unitId, units) => {
+      const server = await openSheet({
+        server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
+        searchFinds: [found('item-f', 'Feta', unitId)],
+        units,
+      });
+      await search(server, 'Fe');
+
+      fireEvent.press(result('Feta'));
+      await server.requested(CreatePantryItemDocument);
+
+      expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+        expect.objectContaining({
+          input: expect.objectContaining({
+            stockAmount: { packages: { count: 1 } },
+          }),
+        }),
+      ]);
+    },
+  );
+
   it('restocks a stack the pantry holds in the unit it would be added in', async () => {
     const server = await openSheet({
       stocked: 'COUNT',
@@ -627,9 +681,7 @@ describe('a search result', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           id: 'pi-1',
-          amount: expect.objectContaining({
-            packages: expect.objectContaining({ count: 1 }),
-          }),
+          stockAmount: { packages: { count: 1 } },
         }),
       }),
     ]);
@@ -681,9 +733,7 @@ describe('a search result', () => {
       expect.objectContaining({
         input: expect.objectContaining({
           id: 'pi-1',
-          amount: expect.objectContaining({
-            packages: expect.objectContaining({ count: 1 }),
-          }),
+          stockAmount: { packages: { count: 1 } },
         }),
       }),
     ]);

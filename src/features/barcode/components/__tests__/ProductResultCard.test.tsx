@@ -79,7 +79,7 @@ describe('ProductResultCard', () => {
     const reading = (value: number, symbol: string) => ({
       value,
       symbol,
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       type: UnitType.Weight,
     });
     render(

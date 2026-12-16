@@ -9,6 +9,7 @@
  * the server's.
  */
 import type { Money } from '#domain/money';
+import { statedMoney } from '../fixtures/money';
 import type {
   MealPlanType,
   PlannedMeal,
@@ -45,8 +46,8 @@ export interface MealPlanSeed {
   description?: string | null;
   planType?: MealPlanType;
   /** Its first and last day, as `LocalDate` keys. */
-  startDate?: string;
-  endDate?: string;
+  startsOn?: string;
+  endsOn?: string;
   /** The home it is shared in. */
   homeId?: string | null;
   /** How many a meal serves when it does not say. */
@@ -82,8 +83,8 @@ export const aMealPlan = ({
   name = 'This week',
   description = null,
   planType = 'WEEKLY',
-  startDate = '2026-01-05',
-  endDate = '2026-01-11',
+  startsOn = '2026-01-05',
+  endsOn = '2026-01-11',
   homeId = null,
   servings = 4,
   ownerId = 'user-1',
@@ -102,13 +103,13 @@ export const aMealPlan = ({
           name,
           description,
           planType,
-          startDate,
-          endDate,
+          startsOn,
+          endsOn,
           homeId,
           planServings: servings,
           user: { __typename: 'User', id: ownerId },
           createdBy: creatorId ? { __typename: 'User', id: creatorId } : null,
-          budgetAmount: budget && { __typename: 'CurrencyAmount', ...budget },
+          budgetAmount: statedMoney(budget),
           dietaryProfile: dietaryProfileId
             ? { __typename: 'DietaryProfile', id: dietaryProfileId }
             : null,
@@ -142,7 +143,7 @@ export const noMealPlans: Seed = {
 export const aPlannedMeal = (
   meal: Pick<PlannedMeal, 'id'> & Partial<PlannedMeal>,
 ): PlannedMeal => ({
-  date: '2026-01-05',
+  plannedOn: '2026-01-05',
   mealType: 'DINNER',
   recipe: null,
   customMealName: 'Leftovers',
@@ -195,7 +196,7 @@ export const aMealTemplate = ({
           version: nextVersion(MEAL_TEMPLATE_TABLE, id),
           name,
           description,
-          category,
+          templateCategory: category,
           durationDays,
           defaultServings: servings,
           homeId,

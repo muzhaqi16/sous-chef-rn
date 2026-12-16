@@ -15,6 +15,7 @@ import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 import { useCreateShoppingList } from '../useCreateShoppingList';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 
 const FALLBACK = 'Failed to create list';
 // The server's id validator: cuid2, or a legacy cuid v1 / 24-char hex.
@@ -31,8 +32,8 @@ function useCreating() {
       name: line.itemName,
       itemId: line.item?.id,
       amount: line.quantityInput,
-      unit: line.unitName,
-      category: line.category,
+      unit: line.unitLabel,
+      category: line.categoryName,
     })),
   };
 }
@@ -125,7 +126,7 @@ describe('useCreateShoppingList', () => {
         isDefault: false,
         homeId: 'home-1',
         tags: ['staples'],
-        budgetAmount: { amount: 40, currencyCode: 'USD' },
+        budgetAmount: { amount: '40', currencyCode: 'USD' },
         mealPlanId: 'plan-1',
       },
     ],
@@ -207,12 +208,12 @@ describe('a list made with its lines', () => {
         name: 'Tomatoes',
         itemId: 'item-1',
         unitId: 'unit-1',
-        unitName: 'pc',
+        unitLabel: 'pc',
         quantity: 2,
         quantityInput: '2',
-        category: 'Produce',
+        categoryName: 'Produce',
         notes: 'ripe',
-        sortOrder: 'a0',
+        positionKey: 'a0',
       },
     ]);
 
@@ -220,12 +221,11 @@ describe('a list made with its lines', () => {
       {
         id: 'line-1',
         item: { itemId: 'item-1' },
-        unit: { id: 'unit-1' },
+        quantity: { value: 2, unit: { id: 'unit-1' } },
         unitLabel: 'pc',
-        quantity: 2,
         notes: 'ripe',
-        category: 'Produce',
-        sortOrder: 'a0',
+        categoryName: 'Produce',
+        positionKey: 'a0',
       },
     ]);
     expect(result.current.lines).toEqual([
@@ -244,7 +244,7 @@ describe('a list made with its lines', () => {
     const result = signedIn(server);
 
     await makeWith(result, [
-      { id: 'line-1', name: 'Tomatoes', unitName: 'pc' },
+      { id: 'line-1', name: 'Tomatoes', unitLabel: 'pc' },
     ]);
 
     const [shown] = result.current.lines;
@@ -256,7 +256,8 @@ describe('a list made with its lines', () => {
       {
         id: 'line-1',
         item: { inline: { id: shown?.itemId, name: 'Tomatoes' } },
-        unit: { name: 'pc' },
+        // A unit word with no id goes as one piece, under the word.
+        quantity: { value: 1, unit: PIECE_REF },
         unitLabel: 'pc',
       },
     ]);
@@ -280,14 +281,14 @@ describe('a list made with its lines', () => {
             __typename: 'CreateShoppingListPayload',
             shoppingList: { ...shoppingList, name: 'Weekly', version: 1 },
             itemResults: [
-              { index: 0, success: true, item: line('line-1', 'Chips') },
+              { index: 0, didSucceed: true, item: line('line-1', 'Chips') },
               {
                 index: 1,
-                success: false,
+                didSucceed: false,
                 item: null,
                 failure: { code: 'NOT_FOUND', disposition: 'FAIL' },
               },
-              { index: 2, success: true, item: line('line-3', 'Dip') },
+              { index: 2, didSucceed: true, item: line('line-3', 'Dip') },
             ],
           },
         };

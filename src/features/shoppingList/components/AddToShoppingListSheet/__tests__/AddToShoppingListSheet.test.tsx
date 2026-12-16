@@ -48,24 +48,57 @@ const takesAdds = (server: EdgeServer) =>
   server.answers(AddItemToShoppingListDocument, {
     addItemsToShoppingList: {
       __typename: 'AddItemsToShoppingListPayload',
-      results: [{ index: 0, success: true, item: { id: 'srv-line' } }],
+      results: [{ index: 0, didSucceed: true, item: { id: 'srv-line' } }],
     },
   });
 
+/** Takes an add of `itemId` as the server does: a line of list-1 holding it. */
+const takesAddOf = (server: EdgeServer, itemId: string) =>
+  server.answers(AddItemToShoppingListDocument, {
+    addItemsToShoppingList: {
+      __typename: 'AddItemsToShoppingListPayload',
+      results: [
+        {
+          index: 0,
+          didSucceed: true,
+          item: {
+            id: 'srv-line',
+            shoppingList: { id: 'list-1' },
+            item: { id: itemId },
+          },
+        },
+      ],
+    },
+  });
+
+const onClose = jest.fn();
+
+/** The sheet over list-1, open or closed. */
+const sheet = (visible: boolean) => (
+  <AddToShoppingListSheet
+    visible={visible}
+    shoppingListId="list-1"
+    onClose={onClose}
+  />
+);
+
 /** The sheet open on list-1, once its suggestions have come. */
 async function openSheet(server: EdgeServer) {
-  renderOnDevice(
-    <AddToShoppingListSheet
-      visible
-      shoppingListId="list-1"
-      onClose={jest.fn()}
-    />,
-    { seed: [aShoppingList({ id: 'list-1', version: 1 })], link: server.link },
-  );
+  const view = renderOnDevice(sheet(true), {
+    seed: [aShoppingList({ id: 'list-1', version: 1 })],
+    link: server.link,
+  });
   // Outside act: the sheet asks only from the frame after it opens.
   await server.requested(GetShoppingListSuggestionsDocument);
   await server.answered(GetShoppingListSuggestionsDocument);
+  return view;
 }
+
+/** Closes the sheet and opens it again. */
+const reopen = (view: Awaited<ReturnType<typeof openSheet>>) => {
+  view.rerender(sheet(false));
+  view.rerender(sheet(true));
+};
 
 /** The suggestions the sheet shows, in its order. */
 const shown = () =>
@@ -152,5 +185,29 @@ describe('AddToShoppingListSheet quick add under fast taps', () => {
     await server.answered(AddItemToShoppingListDocument);
     expect(shown()).toEqual(['apples', 'bread']);
     expect(toastService.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AddToShoppingListSheet suggestions', () => {
+  it('suggests nothing the list holds, from the tap through every later opening', async () => {
+    const server = takesAddOf(suggesting(SUGGESTED), 'apples').holds(
+      AddItemToShoppingListDocument,
+    );
+    const view = await openSheet(server);
+
+    fireEvent.press(addOf('apples'));
+    expect(shown()).toEqual(['bread', 'cheese']);
+
+    reopen(view);
+    await server.requested(GetShoppingListSuggestionsDocument, 2);
+    expect(shown()).toEqual(['bread', 'cheese']);
+
+    await server.release();
+    await server.answered(AddItemToShoppingListDocument);
+    reopen(view);
+    await server.requested(GetShoppingListSuggestionsDocument, 3);
+    expect(shown()).toEqual(['bread', 'cheese']);
+    await server.answered(GetShoppingListSuggestionsDocument, 3);
+    expect(shown()).toEqual(['bread', 'cheese']);
   });
 });

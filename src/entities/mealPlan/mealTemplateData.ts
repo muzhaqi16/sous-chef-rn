@@ -22,7 +22,7 @@ const toMealTemplate = (row: MealTemplateRow): MealTemplate => ({
   id: row.id,
   name: row.name,
   description: row.description,
-  category: row.category,
+  templateCategory: row.templateCategory,
   durationDays: row.durationDays,
   servings: row.defaultServings,
   homeId: row.homeId,

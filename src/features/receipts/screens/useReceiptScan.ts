@@ -33,15 +33,16 @@ import { todayKey } from '#utils/dateUtils';
 import { parseReceiptOnDevice } from './onDeviceReceiptParser';
 import { forgetReceipt } from '../offline/forgetReceipt';
 import {
-  storedReceiptPhotoConsent,
-  useSetReceiptPhotoConsent,
-} from '../store/receiptPhotoConsentStore';
+  receiptPhotoConsentNow as consentNow,
+  useReceiptPhotoConsent,
+} from '../hooks/useReceiptPhotoConsent';
 import {
   useReceiptDraft,
   useReceiptDraftActions,
   type ReceiptDraft,
 } from '../store/receiptDraftStore';
 import { uploadTogether } from '#utils/uploadTogether';
+import { isUploadForbidden } from '#utils/imageValidation';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import type { PhotoMask, PreparedPhoto } from '#types/textRecognition';
 
@@ -117,7 +118,8 @@ interface UseReceiptScanOptions {
 /**
  * Scan → recognise, redact and read on the phone (server rules, plus its model
  * under `deviceReceiptModel`). A reading that adds up stands; else the server
- * reads photos if consented and online, or the text. The phone keeps no photo.
+ * reads photos with the account's yes and online, or the text. The phone keeps
+ * no photo.
  */
 export function useReceiptScan({
   onCancel,
@@ -127,7 +129,8 @@ export function useReceiptScan({
   const { t } = useTranslation();
   const draft = useReceiptDraft();
   const { saveDraft, clearDraft, recordPhotoKeys } = useReceiptDraftActions();
-  const keepConsent = useSetReceiptPhotoConsent();
+  const { answer: answerConsent, readAgain: readConsentAgain } =
+    useReceiptPhotoConsent();
   const client = useApolloClient();
   const deviceModel = useFeatureFlag('deviceReceiptModel');
   // A new scan or a discard ends the saved receipt, and its lookups with it.
@@ -254,7 +257,7 @@ export function useReceiptScan({
     saveDraft({
       pages: [],
       photoKeys: keys,
-      ...(masked ? { photosMasked: true } : {}),
+      ...(masked ? { hasMaskedPhotos: true } : {}),
       scannedAt: new Date().toISOString(),
     });
     showSaved(library);
@@ -264,10 +267,19 @@ export function useReceiptScan({
   // so the first failure, or the time limit, stops the rest.
   const uploadAll = async (photos: readonly PreparedPhoto[]) => {
     if (!open.current) return null;
-    return uploadTogether(
+    // Refused when the account holds no yes: another device's answer, which
+    // the phone reads now. It is no failure to report.
+    const seen = { refused: false };
+    const keys = await uploadTogether(
       photos.map(toUpload),
       (file, signal) =>
-        uploadUnconfirmed(file, ImageUploadPurpose.ReceiptPhoto, { signal }),
+        uploadUnconfirmed(file, ImageUploadPurpose.ReceiptPhoto, {
+          signal,
+        }).catch((error: unknown) => {
+          if (!isUploadForbidden(error)) throw error;
+          seen.refused = true;
+          return null;
+        }),
       {
         limitMs: PHOTO_SEND_LIMIT_MS,
         operation: 'Upload receipt photo',
@@ -275,6 +287,8 @@ export function useReceiptScan({
           Telemetry.increment('receipt_photo_send_timeouts_total'),
       },
     );
+    if (seen.refused) readConsentAgain();
+    return keys;
   };
 
   // The prepared files go whatever the outcome.
@@ -285,20 +299,20 @@ export function useReceiptScan({
     return keys;
   };
 
-  // A user who agreed, online: the scan's photos go to the server to be read.
-  const readsPhotosFirst = async () =>
-    serverParsing &&
-    !isOffline &&
-    (await storedReceiptPhotoConsent()) === 'granted';
+  // An account that said yes, online: the scan's photos go to the server to
+  // be read.
+  const readsPhotosFirst = () =>
+    serverParsing && !isOffline && consentNow() === 'granted';
 
-  // Reading deletes the pages, and a user who agreed has the server read what
-  // the phone could not, once it can be reached: a copy waits for that.
+  // Reading deletes the pages, and an account that said yes has the server
+  // read what the phone could not, once it can be reached: a copy waits for
+  // that.
   const copyForServer = async (imageUris: string[]) => {
     const waits =
       serverParsing &&
       isOffline &&
       imageUris.length <= MAX_PHOTOS &&
-      (await storedReceiptPhotoConsent()) === 'granted';
+      consentNow() === 'granted';
     if (!waits) return null;
     const copies = await preparePhotos(imageUris, { keepPages: true });
     return copies?.map(photo => photo.uri) ?? null;
@@ -310,8 +324,12 @@ export function useReceiptScan({
     if (!recognized) {
       dropPhotos(copies ?? []);
       // Only iOS's scanner takes this many, and a receipt is not sent in part;
-      // nor is one the server does not read.
-      if (imageUris.length > MAX_PHOTOS || !serverParsing) {
+      // nor is one the server does not read, or one the account said no to.
+      if (
+        imageUris.length > MAX_PHOTOS ||
+        !serverParsing ||
+        consentNow() === 'declined'
+      ) {
         dropPhotos(imageUris);
         setStatus('failed');
         return;
@@ -407,7 +425,7 @@ export function useReceiptScan({
     scanStarted.current = scanStart(imageUris.length);
     // More pages than go as photos, which iOS's scanner takes, are read from
     // their text.
-    if (imageUris.length <= MAX_PHOTOS && (await readsPhotosFirst())) {
+    if (imageUris.length <= MAX_PHOTOS && readsPhotosFirst()) {
       await readPhotosFirst(imageUris, library);
       return;
     }
@@ -466,15 +484,21 @@ export function useReceiptScan({
       errorService.reportError(error, { operation: 'Start receipt scan' });
     });
 
-  // Asked once, online, before the first scan. The answer is kept for later
-  // scans (App Settings changes it), then what it was asked for runs, once the
-  // dialog has gone: the scanner and pickers present over the app.
+  // Asked online while the account has not answered. The answer is recorded
+  // for every device (App Settings changes it), then what it was asked for
+  // runs, once the dialog has gone: the scanner and pickers present over the
+  // app. A yes refused for an answer given meanwhile asks again.
   const askConsent = (start: () => Promise<void>) => {
-    const answer = (consent: 'granted' | 'declined') => () => {
-      // The screen closed first (a sign-out): the answer is nobody's.
+    const record = async (isGranted: boolean) => {
+      const outcome = await answerConsent(isGranted, 'prompt');
+      // Closed meanwhile (a sign-out): nothing it asked for runs.
       if (!open.current) return;
-      keepConsent(consent);
-      void run(start);
+      if (outcome === 'conflict') askConsent(start);
+      else await run(start);
+    };
+    const answer = (isGranted: boolean) => () => {
+      // The screen closed first (a sign-out): the answer is nobody's.
+      if (open.current) void record(isGranted);
     };
     alertService.alert(
       t('receipts.photoConsent.title'),
@@ -488,12 +512,12 @@ export function useReceiptScan({
         {
           text: t('receipts.photoConsent.textOnly'),
           style: 'cancel',
-          onPress: answer('declined'),
+          onPress: answer(false),
           afterClose: true,
         },
         {
           text: t('receipts.photoConsent.send'),
-          onPress: answer('granted'),
+          onPress: answer(true),
           afterClose: true,
         },
       ],
@@ -502,20 +526,26 @@ export function useReceiptScan({
   const begin = async (start: () => Promise<void>) => {
     if (starting.current) return;
     starting.current = true;
-    if (
-      serverParsing &&
-      !isOffline &&
-      (await storedReceiptPhotoConsent()) === null
-    ) {
+    if (serverParsing && !isOffline && consentNow() === null) {
       askConsent(start);
       return;
     }
     await run(start);
   };
 
-  /** Sends the pages the phone could not read for the server to read them. */
-  const sendPhotos = async () => {
-    if (isOffline) return;
+  /** Deletes the pages the phone could not read, sending nothing. */
+  const declinePhotos = () => {
+    dropPhotos(unread.current);
+    unread.current = [];
+    setStatus('idle');
+  };
+
+  // The pages go only with the account's yes; with a no they are dropped.
+  const sendWithConsent = async () => {
+    if (consentNow() !== 'granted') {
+      declinePhotos();
+      return;
+    }
     const pages = unread.current;
     // A second tap finds them taken: it must not save a receipt of no photos.
     if (pages.length === 0) return;
@@ -532,27 +562,29 @@ export function useReceiptScan({
     else setStatus('failed');
   };
 
+  /** Sends the pages the phone could not read for the server to read them. */
+  const sendPhotos = async () => {
+    if (isOffline) return;
+    if (consentNow() !== null) {
+      await sendWithConsent();
+      return;
+    }
+    if (starting.current) return;
+    starting.current = true;
+    askConsent(sendWithConsent);
+  };
+
   // Through a ref, so the effect keys on the pages waiting alone.
   const sendRef = useRef(sendPhotos);
   useEffect(() => {
     sendRef.current = sendPhotos;
   });
 
-  // Pages held offline for a user who already agreed go when the API is back.
+  // Pages held offline for an account that said yes go when the API is back.
   const pagesWaiting = status === 'readFailed' && !isOffline;
   useEffect(() => {
-    if (!pagesWaiting) return;
-    void storedReceiptPhotoConsent().then(consent => {
-      if (consent === 'granted') void sendRef.current();
-    });
+    if (pagesWaiting && consentNow() === 'granted') void sendRef.current();
   }, [pagesWaiting]);
-
-  /** Deletes the pages the phone could not read, sending nothing. */
-  const declinePhotos = () => {
-    dropPhotos(unread.current);
-    unread.current = [];
-    setStatus('idle');
-  };
 
   const discard = () => {
     endSaved();

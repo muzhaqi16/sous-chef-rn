@@ -40,12 +40,12 @@ export function useExpiryPushAsk({
 
   // Push on in the app and allowed by the device: there is nothing to ask.
   // Unknown until both have been read.
-  const pushOn = hasPermission === true && settings.pushEnabled;
+  const pushOn = hasPermission === true && settings.isPushEnabled;
   const known = hasPreferences && hasPermission !== null;
   // Detox runs keep the dialog out of the way, as they do tips.
   const mayAsk =
     !featureHintsSuppressed() &&
-    !!user?.onBoarded &&
+    !!user?.isOnboarded &&
     !!userId &&
     !answered &&
     known &&
@@ -72,7 +72,7 @@ export function useExpiryPushAsk({
           text: t('notifications.expiryAsk.turnOn'),
           onPress: () => {
             answer();
-            void turnOnPush({ expirationNotifications: true });
+            void turnOnPush({ isExpirationNotificationsEnabled: true });
           },
         },
       ],

@@ -43,7 +43,7 @@ const inTab = (listId: string, bought: boolean) =>
   );
 
 const IN_ORDER = [
-  asc(shoppingListItemRows.sortOrder),
+  asc(shoppingListItemRows.positionKey),
   asc(shoppingListItemRows.id),
 ];
 

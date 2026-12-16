@@ -4,7 +4,7 @@ import { t, type TranslationKey } from '#i18n';
 import {
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
-  ResolveShareLinkDocument,
+  ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import type { MembershipRole } from '#entities/home/domain/home';
 import { alertService } from '#services/alertService';
@@ -158,9 +158,9 @@ describe('previewing a code', () => {
 
   it("previews the home a trimmed code names, and no list's", async () => {
     const server = new EdgeServer().answersFrom(
-      ResolveShareLinkDocument,
+      ShareLinkPreviewDocument,
       ({ code }) => ({
-        resolveShareLink:
+        shareLinkPreview:
           code === 'XYZ789'
             ? { targetType: 'HOME_JOIN', name: 'Test Home', memberCount: 2 }
             : { targetType: 'LIST_JOIN', name: 'Groceries' },
@@ -182,7 +182,7 @@ describe('previewing a code', () => {
 
   it('says a failed lookup, and previews nothing', async () => {
     const server = new EdgeServer().fails(
-      ResolveShareLinkDocument,
+      ShareLinkPreviewDocument,
       new Error('network down'),
     );
     const { run } = invitations(server);

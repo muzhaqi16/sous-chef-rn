@@ -40,12 +40,12 @@ interface ReadingBanner extends BannerCopy {
 // masked or as they were; else its text, sent only where the server reads
 // receipts.
 function savedBodyOf(
-  { parsedBy, photoKeys, photosMasked }: ReceiptDraft,
+  { parsedBy, photoKeys, hasMaskedPhotos }: ReceiptDraft,
   serverParsing: boolean,
 ): TranslationKey {
   if (parsedBy === 'device') return 'receipts.saved.bodyDevice';
   if (photoKeys) {
-    return photosMasked
+    return hasMaskedPhotos
       ? 'receipts.saved.bodyPhotoMasked'
       : 'receipts.saved.bodyPhoto';
   }

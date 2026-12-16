@@ -6,6 +6,7 @@ import {
 } from '@apollo/client/react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { recipeNutrientsOf } from '#domain/nutrition';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import type {
   Recipe,
@@ -62,7 +63,7 @@ import {
   SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
@@ -72,18 +73,19 @@ import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 import { extractNodes } from '#utils/connectionUtils';
 import { generateEntityId } from '#utils/generateEntityId';
+import { moneyOf } from '#entities/currency/moneyData';
 
 /** What only the server works out for a line: none until it answers. */
 type LineFigures = Pick<
   UseRecipeData_RecipeIngredientFragment,
-  'estimatedPrice' | 'convertedQuantity'
+  'estimatedTotal' | 'convertedQuantity'
 >;
 
 /** A recipe's line as its screens show it: the row, with the server's figures. */
 type FiguredLine = RecipeIngredientFields & LineFigures;
 
 const NO_FIGURES: LineFigures = {
-  estimatedPrice: null,
+  estimatedTotal: null,
   convertedQuantity: null,
 };
 
@@ -119,12 +121,12 @@ export function useRecipeRows(recipeId: string | undefined) {
   // another recipe is not this one's.
   const current = !!recipeId && query.variables.id === recipeId;
   // A read again that fails keeps the last answer on screen.
-  const data = usePreservedQueryData(
+  const data = usePreservedValue(
     current ? query.data : undefined,
     undefined,
     recipeId ?? '',
   );
-  const figuresData = usePreservedQueryData(
+  const figuresData = usePreservedValue(
     recipeId && figuresQuery.variables.id === recipeId
       ? figuresQuery.data
       : undefined,
@@ -175,8 +177,8 @@ export function useRecipeRows(recipeId: string | undefined) {
   figuredNodes.forEach(({ id }, index) => {
     const line = lineFigures[index];
     if (!line) return;
-    const { estimatedPrice, convertedQuantity } = line;
-    figures.set(id, { estimatedPrice, convertedQuantity });
+    const { estimatedTotal, convertedQuantity } = line;
+    figures.set(id, { estimatedTotal, convertedQuantity });
   });
   const rowLines: readonly RecipeIngredientFields[] = onDevice
     ? held.lines
@@ -232,7 +234,8 @@ const toRecipe = (row: RecipeFields): Recipe => ({
   totalTimeMinutes: row.totalTimeMinutes,
   healthScore: row.healthScore,
   caloriesPerServing: row.caloriesPerServing,
-  nutritionPerServing: row.nutritionPerServing,
+  nutritionPerServing:
+    row.nutritionPerServing && recipeNutrientsOf(row.nutritionPerServing),
   instructions: row.instructions.map(({ number, text }) => ({ number, text })),
   tips: row.tips,
   tags: row.tags,
@@ -241,7 +244,7 @@ const toRecipe = (row: RecipeFields): Recipe => ({
   isVegan: row.diets.includes(Diet.Vegan),
   isGlutenFree: row.diets.includes(Diet.GlutenFree),
   isDairyFree: row.freeOf.includes(Intolerance.Dairy),
-  source: row.source,
+  sourceName: row.sourceName,
   sourceUrl: row.sourceUrl,
   originalAuthor: row.originalAuthor,
   dataAttributions: row.dataAttributions,
@@ -273,14 +276,13 @@ const toRecipeIngredient = (
 ): RecipeIngredient => ({
   id: line.id,
   name: line.name,
-  quantity: line.quantity,
-  unit: heldEntry(units, line.unit),
+  quantity: line.quantity?.value ?? null,
+  unit: heldEntry(units, line.quantity?.unit),
   isOptional: line.isOptional,
   originalText: line.originalText,
   item: line.item ? { id: line.item.id } : null,
-  // The API resolves `image` to an absolute address, a catalog item's first.
-  imageUrl: line.image ?? line.item?.imageUrl ?? null,
-  estimatedPrice: line.estimatedPrice,
+  imageUrl: line.imageUrl ?? line.item?.imageUrl ?? null,
+  estimatedPrice: line.estimatedTotal && moneyOf(line.estimatedTotal),
   convertedQuantity: convertedIn(line.convertedQuantity, units),
 });
 

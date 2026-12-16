@@ -9,7 +9,6 @@ import {
   type SessionHost,
   type StoredSignInRenewal,
 } from '#services/auth/sessionHost';
-import type { LoginUserFragment } from '#operations/auth/userFragments.generated';
 import { useStore } from '#store';
 import { useChangePassword } from '#features/profile/hooks/useChangePassword';
 
@@ -70,7 +69,7 @@ beforeEach(() => {
   useStore
     .getState()
     .setAuth(
-      { id: 'user-1', email: EMAIL } as unknown as LoginUserFragment,
+      { id: 'user-1', email: EMAIL, isEmailVerified: true, isOnboarded: true },
       OLD_ACCESS,
       'old-refresh',
     );
@@ -141,7 +140,9 @@ describe('useChangePassword', () => {
       {
         id: 'user-2',
         email: 'sam@example.com',
-      } as unknown as LoginUserFragment,
+        isEmailVerified: true,
+        isOnboarded: true,
+      },
       other,
       'other-refresh',
     );

@@ -114,7 +114,7 @@ describe('renderOnDevice', () => {
 
     expect(screen.getByText('Opened')).toBeTruthy();
     expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([
-      { input: expect.objectContaining({ id: 'b1' }) },
+      { input: expect.objectContaining({ batchId: 'b1' }) },
     ]);
   });
 
@@ -284,7 +284,7 @@ describe('EdgeServer', () => {
 
     expect(names(result)).toEqual(['pound']);
     expect(server.failed.map(request => request.variables)).toEqual([
-      { query: 'po', limit: 10 },
+      { query: 'po', first: 10 },
     ]);
   });
 
@@ -312,7 +312,7 @@ describe('EdgeServer', () => {
 
     expect(names(result)).toEqual(['pound']);
     expect(server.failed.map(request => request.variables)).toEqual([
-      { query: 'po', limit: 10 },
+      { query: 'po', first: 10 },
     ]);
   });
 });
@@ -520,8 +520,8 @@ describe("on the app's links", () => {
     await server.receives(OpenPantryItemBatchDocument, 3);
 
     expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual(
-      ['b1', 'b2', 'b1'].map(id => ({
-        input: expect.objectContaining({ id }),
+      ['b1', 'b2', 'b1'].map(batchId => ({
+        input: expect.objectContaining({ batchId }),
       })),
     );
     expect(server.failed).toHaveLength(1);

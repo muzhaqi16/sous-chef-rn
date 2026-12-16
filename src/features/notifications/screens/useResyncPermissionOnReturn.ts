@@ -11,17 +11,17 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 const syncPermissionChange = async (
   checkPermissions: () => Promise<boolean>,
   wasGranted: boolean | null,
-  pushEnabled: boolean,
+  isPushEnabled: boolean,
 ): Promise<void> => {
   const granted = await checkPermissions();
-  if (wasGranted === null || granted === wasGranted || !pushEnabled) return;
+  if (wasGranted === null || granted === wasGranted || !isPushEnabled) return;
   registerDeviceInBackground();
 };
 
 interface ResyncOptions {
   checkPermissions: () => Promise<boolean>;
   hasPermission: boolean | null;
-  pushEnabled: boolean;
+  isPushEnabled: boolean;
 }
 
 /**
@@ -32,7 +32,7 @@ interface ResyncOptions {
 export const useResyncPermissionOnReturn = ({
   checkPermissions,
   hasPermission,
-  pushEnabled,
+  isPushEnabled,
 }: ResyncOptions) => {
   const { navigation } = useAppNavigation();
   const { addListener } = navigation;
@@ -41,11 +41,11 @@ export const useResyncPermissionOnReturn = ({
   // Check permission status when screen comes into focus
   useEffect(() => {
     const checkPermsOnFocus = addListener('focus', () => {
-      void syncPermissionChange(checkPermissions, hasPermission, pushEnabled);
+      void syncPermissionChange(checkPermissions, hasPermission, isPushEnabled);
     });
 
     return checkPermsOnFocus;
-  }, [addListener, checkPermissions, hasPermission, pushEnabled]);
+  }, [addListener, checkPermissions, hasPermission, isPushEnabled]);
 
   // Re-check permissions when returning from device settings (background -> active)
   useEffect(() => {
@@ -56,7 +56,11 @@ export const useResyncPermissionOnReturn = ({
         /inactive|background/.test(String(appState.current)) &&
         nextAppState === 'active'
       ) {
-        void syncPermissionChange(checkPermissions, hasPermission, pushEnabled);
+        void syncPermissionChange(
+          checkPermissions,
+          hasPermission,
+          isPushEnabled,
+        );
       }
       appState.current = nextAppState;
     });
@@ -64,5 +68,5 @@ export const useResyncPermissionOnReturn = ({
     return () => {
       subscription.remove();
     };
-  }, [checkPermissions, hasPermission, pushEnabled]);
+  }, [checkPermissions, hasPermission, isPushEnabled]);
 };

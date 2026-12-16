@@ -22,9 +22,13 @@ import { useTranslation } from '#i18n';
 import {
   addDietaryRestrictionWrite,
   removeDietaryRestrictionWrite,
+  dietaryProfileInputOf,
   updateDietaryProfileWrite,
 } from '#features/profile/offline/localWrites';
-import { newRestrictionRow } from '#features/profile/offline/restrictionRow';
+import {
+  newRestrictionRow,
+  restrictionKindInputOf,
+} from '#features/profile/offline/restrictionRow';
 import { useFeedStalled } from '#hooks/data/feedState';
 
 /** The person's dietary profile with their own restrictions, oldest first. */
@@ -93,9 +97,10 @@ export const useDietaryProfile = () => {
 
   const updateDietaryProfile = async (updates: DietaryProfileChanges) => {
     // Null clears a field, as the API reads it; a field left out is kept.
+    const input = dietaryProfileInputOf(updates);
     const settled = await updateProfile.send(
-      { input: updates },
-      { userId: user?.id, fields: updates },
+      { input },
+      { userId: user?.id, fields: input },
     );
     return settled.status !== 'failed';
   };
@@ -122,7 +127,14 @@ export const useDietaryProfile = () => {
   ) => {
     if (!(await ensureProfileExists())) return false;
     const settled = await addRestriction.send(
-      { input: { id, kind: restriction, severity, notes } },
+      {
+        input: {
+          id,
+          restrictionKind: restrictionKindInputOf(restriction),
+          severity,
+          notes,
+        },
+      },
       {
         row: newRestrictionRow(client.cache, id, restriction, severity, notes),
       },

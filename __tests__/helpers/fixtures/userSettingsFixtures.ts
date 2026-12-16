@@ -1,5 +1,9 @@
 import type { AccountFields } from '#entities/account/accountRows.generated';
-import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
+import {
+  PantryItemOrderField,
+  SortOrder,
+  UnitSystem,
+} from '#graphql/generated/schemaTypes';
 import { seedAccount } from '#/test-utils/scopeRowSeed';
 import { useStore } from '#store';
 
@@ -10,6 +14,14 @@ export type DietaryProfileRowSeed = Partial<
 >;
 /** What a seed states of the person's profile; the rest from the SDL. */
 export type ProfileRowSeed = Partial<NonNullable<AccountFields['profile']>>;
+/** The person's pantry order, as the row holds it. */
+export type PantryItemOrderRow = NonNullable<
+  AccountFields['settings']
+>['pantryItemOrder'];
+/** The account's receipt-photo answer, as the row holds it. */
+export type ConsentRowSeed = NonNullable<
+  AccountFields['receiptPhotoReadingConsent']
+>;
 /** The person's notification choices, as the row holds them. */
 export type NotificationPreferencesRowSeed = NonNullable<
   AccountFields['notificationPreferences']
@@ -19,8 +31,8 @@ export type NotificationPreferencesRowSeed = NonNullable<
 const SETTINGS_OWNER = {
   id: 'user-1',
   email: 'cook@example.com',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
 /**
@@ -38,16 +50,18 @@ export function writeUserSettings(
     profile,
     notificationPreferences,
     canAccessDevTools,
-    emailVerified,
+    isEmailVerified,
     defaultHomeId = null,
+    receiptPhotoReadingConsent = null,
     held = true,
   }: {
     dietaryProfile?: DietaryProfileRowSeed | null;
     profile?: ProfileRowSeed | null;
     notificationPreferences?: NotificationPreferencesRowSeed | null;
     canAccessDevTools?: boolean;
-    emailVerified?: boolean;
+    isEmailVerified?: boolean;
     defaultHomeId?: string | null;
+    receiptPhotoReadingConsent?: ConsentRowSeed | null;
     held?: boolean;
   } = {},
 ) {
@@ -57,29 +71,35 @@ export function writeUserSettings(
     {
       id: userId,
       defaultHomeId,
+      receiptPhotoReadingConsent,
       ...(dietaryProfile === undefined ? {} : { dietaryProfile }),
       ...(profile === undefined ? {} : { profile }),
       ...(notificationPreferences === undefined
         ? {}
         : { notificationPreferences }),
       ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
-      ...(emailVerified === undefined ? {} : { emailVerified }),
+      ...(isEmailVerified === undefined ? {} : { isEmailVerified }),
       settings: overrides && {
         __typename: 'UserSettings',
         id: 'settings-1',
-        theme: AppTheme.System,
-        compactMode: false,
-        showTutorials: true,
-        shareUsageData: false,
-        shareWithPartners: false,
-        personalizedAds: false,
+        isTutorialsEnabled: true,
+        isPartnerSharingEnabled: false,
+        isPersonalizedAdsEnabled: false,
         preferredUnitSystem: UnitSystem.System,
         deviceUnitSystem: UnitSystem.Metric,
         language: 'en-US',
         timezone: 'America/New_York',
         preferredCurrency: 'USD',
-        storeMode: true,
-        budgetAndPrices: null,
+        isStoreModeEnabled: true,
+        isBudgetAndPricesEnabled: null,
+        isShoppingListItemImagesEnabled: true,
+        pantryItemOrder: {
+          __typename: 'PantryItemOrderPreference',
+          field: PantryItemOrderField.AddedAt,
+          direction: SortOrder.Desc,
+        },
+        tutorialProgressKeys: [],
+        lastUnpromptedTutorialAt: null,
         ...overrides,
       },
     },

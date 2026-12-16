@@ -13,7 +13,6 @@ import {
   type ShoppingListLineSeed,
 } from '#/test-utils/builders/shoppingList';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { ShoppingListItemDetail } from '../ItemDetail';
@@ -21,7 +20,11 @@ import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfP
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { t } from '#i18n';
-import { AddedContext, ItemImageStatus } from '#graphql/generated/schemaTypes';
+import {
+  AddedContext,
+  ItemImageStatus,
+  Priority,
+} from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -40,7 +43,7 @@ const bread = (line: Omit<ShoppingListLineSeed, 'id'> = {}) =>
     quantity: 2,
     unitName: 'loaves',
     category: 'Bakery',
-    priority: 2,
+    priority: Priority.High,
     notes: 'Get whole wheat',
     estimate: usd(4.59),
     store: { id: 'store-1', name: 'Costco' },
@@ -63,11 +66,15 @@ describe('ShoppingListItemDetail', () => {
    */
   function openDetail(
     line: ShoppingListLineSeed,
-    { server = new EdgeServer(), pricesOn = true } = {},
+    { server = new EdgeServer(), pricesOn = true, imagesOn = true } = {},
   ) {
     renderOnDevice(<ShoppingListItemDetail route={route} />, {
       seed: [
-        anAccount({ id: ME, pricesOn }),
+        anAccount({
+          id: ME,
+          pricesOn,
+          settings: { isShoppingListItemImagesEnabled: imagesOn },
+        }),
         // The units shelf prices name, as the device's reference data holds them.
         theReference({
           units: [
@@ -202,20 +209,23 @@ describe('ShoppingListItemDetail', () => {
     type ShelfAnswer = AnswerOf<typeof StoreShelfPricesDocument>;
     // A catalog item stores may have priced, with no photo of its own.
     const onTheShelf = bread({ itemId: 'cat-1', catalogItem: {} });
+    /** `amount` US dollars for one of the unit `unitId` names, as the API states a price. */
+    const usdPer = (amount: number, unitId: string) => ({
+      money: { amount: String(amount), currencyCode: 'USD' },
+      per: { value: 1, unitId, unit: { id: unitId } },
+    });
     const priceAt = (id: string, name: string, amount: number) => ({
       store: { id, name },
-      price: usd(amount),
-      regularPrice: usd(amount),
-      onPromotion: false,
-      typicalPrice: usd(amount),
-      lowestPrice: usd(amount),
+      price: usdPer(amount, 'u-lb'),
+      regularPrice: usdPer(amount, 'u-lb'),
+      isOnPromotion: false,
+      typicalPrice: usdPer(amount, 'u-lb'),
+      lowestPrice: usdPer(amount, 'u-lb'),
       coveredDays: 90,
       normalizedPrice: null,
-      normalizedBasis: null,
       isCurrent: true,
       confirmedAt: '2026-10-26T12:00:00.000Z',
       aisle: null,
-      unit: { id: 'u-lb' },
     });
     const shelf = (
       storePrices: ReturnType<typeof priceAt>[],
@@ -263,12 +273,9 @@ describe('ShoppingListItemDetail', () => {
             {
               store: { id: 's-kroger', name: 'Kroger' },
               product: { id: 'cat-2', name: 'Kroger Whole Milk' },
-              price: usd(3.29),
-              unit: { id: 'u-gal' },
-              packageNetWeight: null,
-              packageNetWeightUnit: null,
-              normalizedPrice: usd(0.87),
-              basis: 'PER_L',
+              price: usdPer(3.29, 'u-gal'),
+              packageSize: null,
+              normalizedPrice: usdPer(0.87, 'u-l'),
             },
           ],
         ),
@@ -461,14 +468,12 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('omits the hero when the user has disabled images', () => {
-    useStore
-      .getState()
-      .setUserPreference(ME, { showShoppingListImages: false });
     openDetail(
       bread({
         itemId: 'i1',
         catalogItem: { photo: 'https://cdn.example.com/bread.jpg' },
       }),
+      { imagesOn: false },
     );
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();

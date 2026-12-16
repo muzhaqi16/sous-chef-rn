@@ -50,7 +50,7 @@ const TOKEN = 'invite-token';
 interface ListInviteSeed {
   status?: CollaboratorStatus;
   inviterName?: string;
-  invitedBy?: null;
+  inviter?: null;
   shoppingList?: { name: string; description: string | null };
 }
 
@@ -72,7 +72,7 @@ const listInvite = (invite: ListInviteSeed = {}) => ({
   role: CollaboratorRole.Editor,
   status: CollaboratorStatus.Pending,
   inviterName: null,
-  invitedBy: { email: 'host@test.com', displayName: null, profile: null },
+  inviter: { email: 'host@test.com', displayName: null, profile: null },
   shoppingList: { name: 'My List', description: null },
   ...invite,
 });
@@ -184,8 +184,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'invitee@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
   });
 });
@@ -216,7 +216,7 @@ describe('an invite to a list', () => {
 
   it.each([
     ['the name the invite gives', { inviterName: 'Sam' }, 'Sam'],
-    ['someone, with no inviter', { invitedBy: null }, t('labels.someone')],
+    ['someone, with no inviter', { inviter: null }, t('labels.someone')],
   ])('names its inviter as %s', async (_, invite, named) => {
     await openLink({ list: listInvite(invite) });
 
@@ -453,8 +453,8 @@ describe('for an account that has not verified its email', () => {
       user: {
         id: 'user-1',
         email: 'invitee@example.com',
-        emailVerified: false,
-        onBoarded: true,
+        isEmailVerified: false,
+        isOnboarded: true,
       },
     });
   });

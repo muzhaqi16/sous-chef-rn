@@ -130,6 +130,29 @@ describe('a list made from a template', () => {
     expect(result.current.lines).toEqual(['Tomatoes', 'Milk', 'Bread']);
   });
 
+  it('keeps each line’s category and unit label', async () => {
+    const { result, server } = holding([
+      aShoppingList({
+        ...STAPLES,
+        lines: [
+          aListLine({
+            id: 'src-1',
+            name: 'Basil',
+            itemId: 'item-1',
+            category: 'Herbs',
+            unitName: 'bunch',
+          }),
+        ],
+      }),
+    ]);
+
+    await copy(result, 'Groceries');
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      { input: { items: [{ categoryName: 'Herbs', unitLabel: 'bunch' }] } },
+    ]);
+  });
+
   it('is named after the template when given no name, in the home picked', async () => {
     const { result, server } = holding([aShoppingList(STAPLES)]);
 

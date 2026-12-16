@@ -4,6 +4,10 @@ import type {
   DateRange,
   LedgerAnalytics,
   PeriodGranularity,
+  RankedFood,
+  TrendPoint,
+  UnitCost,
+  UnitTotal,
   UsageAnalytics,
   WasteAnalytics,
 } from '#features/pantry/domain/analytics';
@@ -12,6 +16,8 @@ import {
   GetPantryWasteAnalyticsDocument,
   GetPantryLedgerAnalyticsDocument,
   type GetPantryLedgerAnalyticsQuery,
+  type GetPantryUsageAnalyticsQuery,
+  type GetPantryWasteAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
 import type { AnalyticsFilters } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
@@ -20,39 +26,158 @@ import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { moneyOf } from '#entities/currency/moneyData';
 
+type UsageAnswer = NonNullable<
+  GetPantryUsageAnalyticsQuery['pantry']
+>['usageAnalytics'];
+type WasteAnswer = NonNullable<
+  GetPantryWasteAnalyticsQuery['pantry']
+>['wasteAnalytics'];
 type LedgerAnswer = NonNullable<
-  NonNullable<GetPantryLedgerAnalyticsQuery['pantry']>['ledgerAnalytics']
->;
+  GetPantryLedgerAnalyticsQuery['pantry']
+>['ledgerAnalytics'];
+type UnitTotalAnswer = LedgerAnswer['summary']['additionsByUnit'][number];
+type UnitCostAnswer = NonNullable<
+  LedgerAnswer['costAnalytics']
+>['averageUnitCosts'][number];
 
-/** Each figure's unit as the reference data holds it. */
-const withUnit = <T extends { unit: { id: string } | null }>(
-  entries: readonly T[],
-  units: UnitIndex,
-) => entries.map(entry => ({ ...entry, unit: heldEntry(units, entry.unit) }));
+const trendOf = (
+  points: readonly { periodStartsAt: string; count: number }[],
+): TrendPoint[] =>
+  points.map(({ periodStartsAt, count }) => ({ date: periodStartsAt, count }));
 
-const ledgerWithUnits = (
-  answer: LedgerAnswer,
-  units: UnitIndex,
-): LedgerAnalytics => ({
-  ...answer,
-  summary: {
-    ...answer.summary,
-    additionsByUnit: withUnit(answer.summary.additionsByUnit, units),
-    consumptionByUnit: withUnit(answer.summary.consumptionByUnit, units),
-  },
-  costAnalytics: answer.costAnalytics && {
-    ...answer.costAnalytics,
-    averageCostPerUnit: withUnit(
-      answer.costAnalytics.averageCostPerUnit,
-      units,
-    ),
-    costByStore: answer.costAnalytics.costByStore.map(store => ({
-      ...store,
-      averageCostPerUnit: withUnit(store.averageCostPerUnit, units),
-    })),
-  },
+// Each figure's unit is the one the reference data holds; none until it lands.
+const rankedFoodOf =
+  (units: UnitIndex) =>
+  (entry: {
+    itemId: string;
+    itemName: string;
+    imageUrl: string | null;
+    count: number;
+    unit: { id: string } | null;
+  }): RankedFood => ({
+    itemId: entry.itemId,
+    itemName: entry.itemName,
+    imageUrl: entry.imageUrl,
+    count: entry.count,
+    unitName: heldEntry(units, entry.unit)?.name ?? null,
+  });
+
+const unitTotalOf =
+  (units: UnitIndex) =>
+  (entry: UnitTotalAnswer): UnitTotal => {
+    const unit = heldEntry(units, entry.totalQuantity.unit);
+    return {
+      unitId: entry.totalQuantity.unitId,
+      unitName: unit?.name ?? null,
+      unitSymbol: unit?.symbol ?? null,
+      totalQuantity: entry.totalQuantity.value,
+      count: entry.count,
+      unit,
+    };
+  };
+
+const unitCostOf =
+  (units: UnitIndex) =>
+  (entry: UnitCostAnswer): UnitCost => {
+    const unit = heldEntry(units, entry.per.unit);
+    return {
+      cost: moneyOf(entry.money),
+      unitSymbol: unit?.symbol ?? null,
+      unit,
+    };
+  };
+
+const usageOf = (answer: UsageAnswer, units: UnitIndex): UsageAnalytics => ({
+  totalUsageCount: answer.totalUsageCount,
+  averageUsageCountPerDay: answer.averageUsageCountPerDay,
+  periodStartsAt: answer.periodStartsAt,
+  periodEndsAt: answer.periodEndsAt,
+  usageByPurpose: answer.usageByPurpose.map(({ purpose, count, percent }) => ({
+    purpose,
+    count,
+    percentage: percent,
+  })),
+  usageBySource: answer.usageBySource.map(({ source, count, percent }) => ({
+    source,
+    count,
+    percentage: percent,
+  })),
+  topUsedItems: answer.topUsedItems.map(rankedFoodOf(units)),
+  usageTrend: trendOf(answer.usageTrend),
 });
+
+const wasteOf = (answer: WasteAnswer, units: UnitIndex): WasteAnalytics => ({
+  totalWasteCount: answer.totalWasteCount,
+  wasteRate: answer.wasteRate,
+  composted: answer.compostedCount,
+  recycled: answer.recycledCount,
+  periodStartsAt: answer.periodStartsAt,
+  periodEndsAt: answer.periodEndsAt,
+  valueByCurrency: answer.valueByCurrency.map(moneyOf),
+  wasteByReason: answer.wasteByReason.map(
+    ({ wasteReason, count, percent }) => ({
+      wasteReason,
+      count,
+      percentage: percent,
+    }),
+  ),
+  topWastedItems: answer.topWastedItems.map(entry => ({
+    ...rankedFoodOf(units)(entry),
+    valueByCurrency: entry.valueByCurrency.map(moneyOf),
+  })),
+  wasteTrend: trendOf(answer.wasteTrend),
+});
+
+const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
+  const { summary, costAnalytics } = answer;
+  // The totals share one tracking unit, or are all null.
+  const totalsUnitId = (
+    summary.totalAdded ??
+    summary.totalConsumed ??
+    summary.totalWasted ??
+    summary.netQuantity
+  )?.unitId;
+  return {
+    granularity: answer.granularity,
+    periodStartsAt: answer.periodStartsAt,
+    periodEndsAt: answer.periodEndsAt,
+    summary: {
+      totalAdded: summary.totalAdded?.value ?? null,
+      totalConsumed: summary.totalConsumed?.value ?? null,
+      totalWasted: summary.totalWasted?.value ?? null,
+      netQuantity: summary.netQuantity?.value ?? null,
+      additionCount: summary.additionCount,
+      consumptionCount: summary.consumptionCount,
+      wasteCount: summary.wasteCount,
+      unitName: (totalsUnitId && units.get(totalsUnitId)?.name) ?? null,
+      additionsByUnit: summary.additionsByUnit.map(unitTotalOf(units)),
+      consumptionByUnit: summary.consumptionByUnit.map(unitTotalOf(units)),
+    },
+    periodData: answer.periodData.map(period => ({
+      periodStartsAt: period.periodStartsAt,
+      periodEndsAt: period.periodEndsAt,
+      periodLabel: period.periodLabel,
+      additionCount: period.additionCount,
+      consumptionCount: period.consumptionCount,
+      wasteCount: period.wasteCount,
+      additionCost: period.additionCost.map(moneyOf),
+    })),
+    costAnalytics: costAnalytics && {
+      totalSpentByCurrency: costAnalytics.totalSpentByCurrency.map(moneyOf),
+      averageCostPerUnit: costAnalytics.averageUnitCosts.map(unitCostOf(units)),
+      costByStore: costAnalytics.costByStore.map(store => ({
+        storeId: store.storeId,
+        storeName: store.storeName,
+        itemCount: store.itemCount,
+        totalSpentByCurrency: store.totalSpentByCurrency.map(moneyOf),
+        averageCostPerUnit: store.averageUnitCosts.map(unitCostOf(units)),
+      })),
+    },
+    topRestockedItems: answer.topRestockedItems.map(rankedFoodOf(units)),
+  };
+};
 
 interface UsePantryAnalyticsOptions {
   pantryId: string | undefined;
@@ -97,7 +222,7 @@ export function usePantryAnalytics({
   const validPantryId = pantryId?.trim() ? pantryId : null;
 
   const filter: AnalyticsFilters = {
-    dateRange,
+    dateRangePreset: dateRange,
     topItemsLimit: 10,
   };
 
@@ -157,14 +282,12 @@ export function usePantryAnalytics({
     await Promise.allSettled([refetchUsage(), refetchWaste(), refetchLedger()]);
   };
 
-  const usageAnalytics: UsageAnalytics | null =
-    usageQueryData?.pantry?.usageAnalytics ?? null;
-  const wasteAnalytics: WasteAnalytics | null =
-    wasteQueryData?.pantry?.wasteAnalytics ?? null;
+  const usageAnswer = usageQueryData?.pantry?.usageAnalytics;
+  const usageAnalytics = usageAnswer ? usageOf(usageAnswer, units) : null;
+  const wasteAnswer = wasteQueryData?.pantry?.wasteAnalytics;
+  const wasteAnalytics = wasteAnswer ? wasteOf(wasteAnswer, units) : null;
   const ledgerAnswer = ledgerQueryData?.pantry?.ledgerAnalytics;
-  const ledgerAnalytics: LedgerAnalytics | null = ledgerAnswer
-    ? ledgerWithUnits(ledgerAnswer, units)
-    : null;
+  const ledgerAnalytics = ledgerAnswer ? ledgerOf(ledgerAnswer, units) : null;
 
   const toCopy = (error: unknown) =>
     error ? errorCopy(error, t, t('errors.codes.genericRetry')) : undefined;

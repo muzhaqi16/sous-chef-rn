@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
+import { useSelectedHomeId, useUser } from '#store/useAppStore';
 import {
-  hideGettingStarted,
-  markGettingStartedDone,
-  retireGettingStarted,
-} from '#store/accessors';
+  GETTING_STARTED_HIDDEN,
+  GETTING_STARTED_RETIRED,
+  stepKey,
+} from '#entities/account/domain/tutorialProgress';
 import {
-  useGettingStartedRecord,
-  useSelectedHomeId,
-  useUser,
-} from '#store/useAppStore';
+  useChangeTutorialProgress,
+  useTutorialProgress,
+} from '#entities/account/tutorialProgressData';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
@@ -40,10 +40,10 @@ const GETTING_STARTED_SINCE = '2026-11-10T00:00:00Z';
 
 /**
  * Today's Getting started card for a new account. Each item is done from the
- * account's own activity, however it was done, and stays done on this device:
- * the pantry holds something, a bought item was moved to the pantry (seen on
- * this device), a recipe was cooked, a meal is planned. Null while the card is
- * not shown.
+ * account's own activity, however it was done, and stays done on the account:
+ * the pantry holds something, a bought item was moved to the pantry (seen on a
+ * device), a recipe was cooked, a meal is planned. Null while the card is not
+ * shown.
  */
 export function useGettingStarted({
   pantryItemCount,
@@ -54,7 +54,10 @@ export function useGettingStarted({
   const user = useUser();
   const userId = user?.id;
   const flagOn = useFeatureFlag('gettingStarted');
-  const record = useGettingStartedRecord(userId);
+  const { keys } = useTutorialProgress();
+  const changeProgress = useChangeTutorialProgress();
+  const hidden = keys.has(GETTING_STARTED_HIDDEN);
+  const retired = keys.has(GETTING_STARTED_RETIRED);
   const homeId = useSelectedHomeId();
   const isFocused = useIsScreenFocused();
   const { canAddItems } = usePantryPermissions();
@@ -66,8 +69,7 @@ export function useGettingStarted({
     Date.parse(user.createdAt) >= Date.parse(GETTING_STARTED_SINCE);
   // Once every item is done the card says so this visit, then retires.
   const [acknowledging, setAcknowledging] = useState(false);
-  const showing =
-    acknowledging || (eligible && !record?.hidden && !record?.retired);
+  const showing = acknowledging || (eligible && !hidden && !retired);
 
   // Asked again each time Today shows, so what was done elsewhere ticks. A
   // failed read leaves each item as the device holds it, never undone.
@@ -82,7 +84,6 @@ export function useGettingStarted({
   );
   useApolloErrorLogger(GettingStartedDocument, error);
 
-  const seen = new Set(record?.done ?? []);
   const plannedMeal = useHomeHasPlannedMeal(showing ? homeId : null);
   const doneNow: Record<GettingStartedItem, boolean> = {
     stock: (pantryItemCount ?? 0) > 0,
@@ -91,32 +92,32 @@ export function useGettingStarted({
     plan: plannedMeal,
   };
   const items = ITEMS.filter(id => canAddItems || !ADDS_TO_PANTRY.has(id)).map(
-    id => ({ id, done: seen.has(id) || doneNow[id] }),
+    id => ({ id, done: keys.has(stepKey(id)) || doneNow[id] }),
   );
 
-  // Kept on the device, so a done item never reads as undone offline.
+  // Kept on the account, so a done item never reads as undone offline.
   const newlyDone = items
-    .filter(item => item.done && !seen.has(item.id))
+    .filter(item => item.done && !keys.has(stepKey(item.id)))
     .map(item => item.id)
     .join(',');
   useEffect(() => {
     if (!userId || newlyDone === '') return;
     const done = newlyDone.split(',');
-    markGettingStartedDone(userId, done);
+    changeProgress({ add: done.map(stepKey) });
     for (const item of done) {
       Telemetry.trackEvent('getting_started_item_done', { item });
     }
-  }, [userId, newlyDone]);
+  }, [userId, newlyDone, changeProgress]);
 
   // No server record says an item was put away, so the device notes it.
   useEffect(() => {
     if (!userId || !eligible) return;
     return onTutorialEvent(event => {
       if (event === 'list.movedToPantry') {
-        markGettingStartedDone(userId, ['shop']);
+        changeProgress({ add: [stepKey('shop')] });
       }
     });
-  }, [userId, eligible]);
+  }, [userId, eligible, changeProgress]);
 
   // Said once, while Today shows; the next visit finds the card gone.
   const allDone = items.length > 0 && items.every(item => item.done);
@@ -126,9 +127,9 @@ export function useGettingStarted({
   if (acknowledging && !isFocused) setAcknowledging(false);
   useEffect(() => {
     if (acknowledging && userId) {
-      retireGettingStarted(userId);
+      changeProgress({ add: [GETTING_STARTED_RETIRED] });
     }
-  }, [acknowledging, userId]);
+  }, [acknowledging, userId, changeProgress]);
 
   return {
     card: showing
@@ -138,9 +139,9 @@ export function useGettingStarted({
           allDone,
         }
       : null,
-    /** Hidden on this device until Replay tips. */
+    /** Hidden on every device until Replay tips. */
     hide: () => {
-      if (userId) hideGettingStarted(userId);
+      changeProgress({ add: [GETTING_STARTED_HIDDEN] });
     },
   };
 }

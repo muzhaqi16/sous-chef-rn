@@ -60,7 +60,7 @@ export const CreateHomeForm: React.FC<CreateHomeFormProps> = ({
       />
       <Controller
         control={control}
-        name="allowJoinCode"
+        name="isJoinLinkEnabled"
         render={({ field }) => {
           const checked = field.value && joinCodeAvailable;
           return (

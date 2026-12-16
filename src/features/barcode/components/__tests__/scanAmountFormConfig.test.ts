@@ -25,7 +25,6 @@ const cup = {
 const container = (id: string, symbol: string) => ({
   id,
   symbol,
-  localizedSymbolForms: { one: symbol, other: symbol },
 });
 
 const reading = (
@@ -37,8 +36,7 @@ const reading = (
   value,
   unitId,
   symbol,
-  localizedSymbol: symbol,
-  displayAsFraction: false,
+  isDisplayedAsFraction: false,
   type,
 });
 

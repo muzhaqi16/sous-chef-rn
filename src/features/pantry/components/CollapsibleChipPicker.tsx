@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { Reveal } from '#components/atoms/Reveal';
 import { StyleSheet } from 'react-native-unistyles';
 import { commonStyles } from '#styles/commonStyles';
 
 import { Text } from '#components/atoms/Text';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
-import { motion } from '#theme/motion';
 import { Chip } from '#components/molecules/Chip';
 
 interface CollapsibleChipPickerProps<T extends string> {
@@ -56,24 +55,18 @@ export const CollapsibleChipPicker = <T extends string>({
         </View>
       </AppPressable>
       {/* Expanded chip grid */}
-      {!!expanded && (
-        <Animated.View
-          entering={FadeIn.duration(motion.timing.STANDARD)}
-          exiting={FadeOut.duration(motion.timing.FAST)}
-          style={styles.expandedContainer}
-        >
-          <View style={commonStyles.chipGrid}>
-            {options.map(option => (
-              <Chip
-                key={option.value}
-                label={option.label}
-                selected={option.value === selectedValue}
-                onPress={() => handleSelect(option.value)}
-              />
-            ))}
-          </View>
-        </Animated.View>
-      )}
+      <Reveal open={expanded}>
+        <View style={[commonStyles.chipGrid, styles.expandedContainer]}>
+          {options.map(option => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              selected={option.value === selectedValue}
+              onPress={() => handleSelect(option.value)}
+            />
+          ))}
+        </View>
+      </Reveal>
     </View>
   );
 };
@@ -90,7 +83,8 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.xs,
   },
+  // Inside the Reveal, so the space slides with the chips.
   expandedContainer: {
-    marginTop: theme.spacing.sm,
+    paddingTop: theme.spacing.sm,
   },
 }));

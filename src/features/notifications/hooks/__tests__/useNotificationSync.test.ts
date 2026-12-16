@@ -183,7 +183,7 @@ describe('useNotificationSync', () => {
       .answers(MarkAllNotificationsAsReadDocument, {
         markAllNotificationsAsRead: {
           __typename: 'MarkAllNotificationsAsReadPayload',
-          summary: { total: 2 },
+          summary: { totalCount: 2 },
         },
       })
       .holds(MarkAllNotificationsAsReadDocument);
@@ -222,7 +222,7 @@ describe('useNotificationSync', () => {
     const server = new EdgeServer().answers(BulkDeleteNotificationsDocument, {
       bulkDeleteNotifications: {
         __typename: 'BulkDeleteNotificationsPayload',
-        summary: { total: 2 },
+        summary: { totalCount: 2 },
       },
     });
     const { result } = openNotifications(

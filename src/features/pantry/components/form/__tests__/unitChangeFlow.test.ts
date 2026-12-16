@@ -19,12 +19,11 @@ const mockAlert = jest.mocked(alertService.alert);
 const unit = (
   id: string,
   symbol: string,
-  displayAsFraction = true,
+  isDisplayedAsFraction = true,
 ): PreviewUnit => ({
   id,
   symbol,
-  displayAsFraction,
-  localizedSymbolForms: { one: symbol, other: symbol },
+  isDisplayedAsFraction,
 });
 
 const PC = unit('u-pc', 'pc');
@@ -36,8 +35,8 @@ const converted = (
   over: Partial<UnitChangePreview> = {},
 ): UnitChangePreview => ({
   method: 'CONVERSION',
-  exact: true,
-  quantityIgnored: false,
+  isExact: true,
+  willIgnoreQuantity: false,
   fromUnit: PC,
   toUnit: DOZ,
   quantityBefore: 1,
@@ -46,9 +45,9 @@ const converted = (
   batches: [],
   minQuantityAfter: null,
   restockQuantityAfter: null,
-  dropsNetWeight: false,
-  dropsPortions: false,
-  dropsThresholds: false,
+  willDropNetWeight: false,
+  willDropPortions: false,
+  willDropThresholds: false,
   conflictingPantryItemId: null,
   displayAmountAfter: null,
   refusal: null,
@@ -62,7 +61,7 @@ const setTo = (
 ): UnitChangePreview =>
   converted({
     method: 'RECOUNT',
-    exact: null,
+    isExact: null,
     quantityAfter: quantity,
     ...over,
   });
@@ -193,7 +192,7 @@ describe('runUnitChange', () => {
 
     it('lists what each choice leaves behind where they differ', async () => {
       const d = deps(
-        ready(converted({ dropsThresholds: true })),
+        ready(converted({ willDropThresholds: true })),
         ready(setTo(1, { minQuantityAfter: 6 })),
       );
       pressNext('Cancel');
@@ -213,8 +212,8 @@ describe('runUnitChange', () => {
 
     it('lists it once where they agree', async () => {
       const d = deps(
-        ready(converted({ dropsNetWeight: true })),
-        ready(setTo(1, { dropsNetWeight: true })),
+        ready(converted({ willDropNetWeight: true })),
+        ready(setTo(1, { willDropNetWeight: true })),
       );
       pressNext('Cancel');
 
@@ -260,7 +259,9 @@ describe('runUnitChange', () => {
     it('converts where setting would leave something else behind', async () => {
       const d = deps(
         ready(noisy),
-        ready(setTo(12, { fromUnit: DOZ, toUnit: PC, dropsNetWeight: true })),
+        ready(
+          setTo(12, { fromUnit: DOZ, toUnit: PC, willDropNetWeight: true }),
+        ),
       );
       pressNext('Change unit');
 
@@ -277,10 +278,10 @@ describe('runUnitChange', () => {
   describe('a dozen on a stack of pieces, which only changes how it reads', () => {
     const reads = (
       quantity: number,
-      localizedSymbol: string,
+      shownIn: PreviewUnit,
     ): UnitChangePreview['displayAmountAfter'] => ({
       quantity,
-      localizedSymbol,
+      unit: shownIn,
       fraction: null,
     });
     const shownIn = (
@@ -298,7 +299,7 @@ describe('runUnitChange', () => {
         setTo(12, {
           toUnit: PC,
           quantityBefore: 11,
-          displayAmountAfter: reads(1, 'doz'),
+          displayAmountAfter: reads(1, DOZ),
         }),
       );
     const ONE_DOZEN: UnitChangeTarget = {
@@ -308,7 +309,7 @@ describe('runUnitChange', () => {
     };
 
     it('asks whether it is a dozen now, or keeps the count', async () => {
-      const d = deps(ready(shownIn(11, reads(11, 'pc'))), setToDozen());
+      const d = deps(ready(shownIn(11, reads(11, PC))), setToDozen());
       pressNext('Set to');
 
       await runUnitChange(d, ONE_DOZEN);
@@ -324,7 +325,7 @@ describe('runUnitChange', () => {
     });
 
     it('keeps the count and only changes how it reads', async () => {
-      const d = deps(ready(shownIn(11, reads(11, 'pc'))), setToDozen());
+      const d = deps(ready(shownIn(11, reads(11, PC))), setToDozen());
       pressNext('Keep');
 
       await runUnitChange(d, ONE_DOZEN);
@@ -337,7 +338,7 @@ describe('runUnitChange', () => {
     });
 
     it('confirms once where both read the same', async () => {
-      const d = deps(ready(shownIn(12, reads(1, 'doz'))), setToDozen());
+      const d = deps(ready(shownIn(12, reads(1, DOZ))), setToDozen());
       pressNext('Change unit');
 
       await runUnitChange(d, { ...ONE_DOZEN, shownBefore: '12 pc' });
@@ -353,7 +354,7 @@ describe('runUnitChange', () => {
     it('shows a fraction where the server does, written as every quantity is', async () => {
       const quarter: UnitChangePreview['displayAmountAfter'] = {
         quantity: 0.25,
-        localizedSymbol: 'dz',
+        unit: DOZ,
         fraction: '¼',
       };
       const d = deps(
@@ -370,14 +371,14 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, { ...ONE_DOZEN, shownBefore: '3 pc' });
 
-      expect(alertMessage()).toBe('3 pc → 1/4 dz\nExact conversion.');
+      expect(alertMessage()).toBe('3 pc → 1/4 doz\nExact conversion.');
     });
   });
 
   it('only converts an empty stack, which takes no amount', async () => {
     const d = deps(
       ready(converted({ quantityBefore: 0, quantityAfter: 0 })),
-      ready(setTo(0, { quantityIgnored: true })),
+      ready(setTo(0, { willIgnoreQuantity: true })),
     );
     pressNext('Change unit');
 
@@ -396,7 +397,7 @@ describe('runUnitChange', () => {
       toUnit: LB,
       quantityBefore: 2,
       method: null,
-      exact: null,
+      isExact: null,
       quantityAfter: null,
       refusal: refusal('quantity'),
     });
@@ -446,7 +447,7 @@ describe('runUnitChange', () => {
     const estimate = converted({
       toUnit: LB,
       quantityBefore: 2,
-      exact: false,
+      isExact: false,
       quantityAfter: 1.5,
       refusal: refusal('resolution', true),
     });
@@ -490,7 +491,7 @@ describe('runUnitChange', () => {
       fromUnit: LB,
       toUnit: STICK,
       method: null,
-      exact: null,
+      isExact: null,
       quantityAfter: null,
       refusal: refusal('packageSize'),
     });
@@ -548,7 +549,7 @@ describe('runUnitChange', () => {
         unitId: 'u-stick',
         packageSize,
       });
-      expect(alertLabels()).toContain('Convert to 4 stick');
+      expect(alertLabels()).toContain('Convert to 4 sticks');
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-stick', packageSize },
         seenAt(3),

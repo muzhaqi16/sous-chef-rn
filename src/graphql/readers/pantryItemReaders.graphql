@@ -4,7 +4,16 @@ fragment PantryItemReaders on PantryItem {
   acquisitionMethod
   activeBatchCount
   amountLeft {
-    ...MeasureReaders
+    imperial {
+      unitId
+      value
+    }
+    metric {
+      unitId
+      value
+    }
+    unitId
+    value
   }
   brand {
     id
@@ -17,7 +26,10 @@ fragment PantryItemReaders on PantryItem {
   }
   consumptionUnits {
     commonFractions
-    defaultIncrement
+    defaultIncrement {
+      unitId
+      value
+    }
     isWholeContainer
     rank
     source
@@ -25,18 +37,13 @@ fragment PantryItemReaders on PantryItem {
       id
     }
   }
-  costPerUnit {
-    amount
-    currencyCode
-  }
   createdAt
   displayAmount {
     fraction
-    localizedSymbol
-    quantity
     unit {
       id
     }
+    value
   }
   displayUnit {
     id
@@ -44,13 +51,17 @@ fragment PantryItemReaders on PantryItem {
   earliestBatchExpiresOn
   expiresOn
   expiryKind
-  heldQuantity
+  heldQuantity {
+    unitId
+    value
+  }
   image {
     catalogImageId
     source
     url
   }
   isLowStock
+  isLowStockAlertEnabled
   item {
     id
     canEdit
@@ -84,31 +95,60 @@ fragment PantryItemReaders on PantryItem {
   itemId
   itemName
   lastUsedAt
-  lowStockAlert
-  minQuantity
-  netWeight
-  netWeightUnit {
-    id
+  minQuantity {
+    unitId
+    value
   }
   packageBreakdown {
-    contentUnit {
-      id
+    contents {
+      unit {
+        id
+      }
+      unitId
+      value
     }
-    count
     perUnit {
-      ...MeasureReaders
+      imperial {
+        unitId
+        value
+      }
+      metric {
+        unitId
+        value
+      }
+      unit {
+        id
+      }
+      unitId
+      value
     }
-    perUnitNetWeight
-    perUnitNetWeightUnit {
-      id
+    totalQuantity {
+      imperial {
+        unitId
+        value
+      }
+      metric {
+        unitId
+        value
+      }
+      unitId
+      value
     }
-    total {
-      ...MeasureReaders
-    }
-    totalNetWeight
   }
   packageSize {
-    ...MeasureReaders
+    imperial {
+      unitId
+      value
+    }
+    metric {
+      unitId
+      value
+    }
+    unit {
+      id
+    }
+    unitId
+    value
   }
   pantryId
   portionsPerTrackingUnit
@@ -118,28 +158,55 @@ fragment PantryItemReaders on PantryItem {
   portionUnitId
   purchase {
     id
-    purchaseDate
-    quantity
+    purchasedAt
+    quantity {
+      value
+    }
     totalPrice {
       amount
       currencyCode
     }
     unitPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        unitId
+        value
+      }
     }
     version
   }
-  quantity
-  remaining {
-    ...MeasureReaders
+  quantity {
+    value
   }
-  remainingNetWeight
-  remainingPortions
-  restockQuantity
+  remaining {
+    imperial {
+      unitId
+      value
+    }
+    metric {
+      unitId
+      value
+    }
+    unitId
+    value
+  }
+  remainingPortions {
+    unitId
+    value
+  }
+  restockQuantity {
+    unitId
+    value
+  }
   restockUnits {
     commonFractions
-    defaultIncrement
+    defaultIncrement {
+      unitId
+      value
+    }
     isWholeContainer
     rank
     source
@@ -169,8 +236,18 @@ fragment PantryItemReaders on PantryItem {
     amount
     currencyCode
   }
-  unit {
+  trackingUnit {
     id
+  }
+  unitCost {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      unitId
+      value
+    }
   }
   updatedAt
   version

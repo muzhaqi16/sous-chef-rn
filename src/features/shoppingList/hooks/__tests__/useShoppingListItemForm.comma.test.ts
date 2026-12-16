@@ -2,7 +2,8 @@
  * The form on a comma-decimal device, against the real parsers — the sibling
  * suite stubs `parseFractionalInput` with a period-only reader.
  */
-import { renderHook, act } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import type { EditedLine } from '#entities/shoppingList/domain/listLine';
 import { useShoppingListItemForm } from '../useShoppingListItemForm';
@@ -18,9 +19,9 @@ function storedItem(overrides: Partial<EditedLine> = {}): EditedLine {
     itemName: 'Flour',
     quantity: 1,
     quantityInput: '1',
-    unitName: 'kg',
+    unitLabel: 'kg',
     notes: '',
-    category: '',
+    categoryName: '',
     unitId: null,
     estimatedPrice: null,
     priority: 0,
@@ -38,7 +39,7 @@ describe('useShoppingListItemForm on a comma-decimal device', () => {
   });
 
   it('seeds stored API text as the same quantity', () => {
-    const { result } = renderHook(() => useShoppingListItemForm());
+    const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
     act(() => {
       result.current.setFromItem(
@@ -50,7 +51,7 @@ describe('useShoppingListItemForm on a comma-decimal device', () => {
   });
 
   it('seeds a stored cooking fraction as that fraction', () => {
-    const { result } = renderHook(() => useShoppingListItemForm());
+    const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
     act(() => {
       result.current.setFromItem(
@@ -61,8 +62,8 @@ describe('useShoppingListItemForm on a comma-decimal device', () => {
     expect(result.current.values.quantityInput).toBe('1 1/4');
   });
 
-  it('sends an edited quantity as API text', () => {
-    const { result } = renderHook(() => useShoppingListItemForm());
+  it('sends an edited quantity as API text', async () => {
+    const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
     act(() => {
       result.current.setFromItem(storedItem());
@@ -71,6 +72,6 @@ describe('useShoppingListItemForm on a comma-decimal device', () => {
       result.current.setFieldValue('quantityInput', '2,2');
     });
 
-    expect(result.current.buildDirtyInput('USD').quantity).toBe('2.2');
+    expect((await result.current.buildDirtyInput('USD')).quantity).toBe('2.2');
   });
 });

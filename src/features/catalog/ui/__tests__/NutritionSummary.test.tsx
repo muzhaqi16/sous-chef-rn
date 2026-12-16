@@ -16,7 +16,7 @@ const facts: NutritionSummaryFacts = {
   iron: null,
   potassium: null,
   servingSize: 100,
-  servingUnit: 'g',
+  servingUnitText: 'g',
 };
 
 describe('NutritionSummary', () => {

@@ -20,8 +20,8 @@ const TOKEN = 'abc123def456';
 const COOK = {
   id: 'user-1',
   email: 'cook@example.com',
-  emailVerified: false,
-  onBoarded: true,
+  isEmailVerified: false,
+  isOnboarded: true,
 };
 const REFUSED = 'Verification failed. The link may be expired or invalid.';
 
@@ -32,7 +32,7 @@ const verifying = (userId = COOK.id) =>
   new EdgeServer().answers(VerifyEmailDocument, {
     verifyEmail: {
       __typename: 'VerifyEmailPayload',
-      user: { __typename: 'User', id: userId, emailVerified: true },
+      user: { __typename: 'User', id: userId, isEmailVerified: true },
     },
   });
 
@@ -51,7 +51,7 @@ const refusing = ({ verified = false, message = 'Code is invalid' } = {}) =>
       },
     })
     .answers(AccountRowDocument, {
-      me: { __typename: 'User', id: COOK.id, emailVerified: verified },
+      me: { __typename: 'User', id: COOK.id, isEmailVerified: verified },
     });
 
 const linkWith = (token: string | undefined) =>
@@ -72,7 +72,7 @@ async function open(server: EdgeServer, reread?: DocumentNode) {
   return view;
 }
 
-const signedInVerified = () => useStore.getState().user?.emailVerified;
+const signedInVerified = () => useStore.getState().user?.isEmailVerified;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -114,7 +114,7 @@ describe('EmailVerificationDeepLinkScreen', () => {
   });
 
   it('spends the token exactly once even as the stored user changes identity', async () => {
-    // Verifying writes `emailVerified` back to the store, which republishes
+    // Verifying writes `isEmailVerified` back to the store, which republishes
     // the user; were the effect to run again, it would spend another of the
     // 10 hourly `verifyEmail` requests until the API rate-limited it.
     const server = verifying();
@@ -204,7 +204,7 @@ describe('EmailVerificationDeepLinkScreen - the hand-off', () => {
   }
 
   it('steps aside once a signed-in user is verified', async () => {
-    // The root navigator re-derives its target from `emailVerified`, but this
+    // The root navigator re-derives its target from `isEmailVerified`, but this
     // screen lives in the always-mounted deep-link group and would otherwise
     // stay on top of the destination it just unlocked.
     await verified();

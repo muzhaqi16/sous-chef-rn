@@ -1,4 +1,5 @@
 import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
+import { PIECE_ID, piecesOf } from '#/test-utils/builders/quantity';
 import { gql } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
@@ -11,9 +12,9 @@ import { RowWrites } from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   AddItemToShoppingListDocument,
-  CancelRecurringDocument,
+  CancelShoppingListRecurrenceDocument,
   CompleteShoppingListDocument,
-  CreateRecurringShoppingListDocument,
+  UpdateShoppingListRecurrenceDocument,
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
@@ -46,6 +47,7 @@ import { money } from '#/test-utils/fixtures/money';
  */
 
 const NOW = '2026-11-29T12:00:00.000Z';
+const TODAY = '2026-11-29';
 let opened = 0;
 let name = '';
 let store: RowStore;
@@ -108,8 +110,8 @@ const serverLine = (
   id,
   version: 1,
   itemName: 'Milk',
-  quantity: 1,
-  sortOrder: 'a1',
+  quantity: piecesOf(1),
+  positionKey: 'a1',
   shoppingList: { id: 'list-1' },
   purchaseInfo: { isPurchased: false, movedToPantryAt: null },
   ...over,
@@ -390,11 +392,38 @@ describe('UpdateShoppingListItem', () => {
     expect(line('line-1')).toMatchObject({ isPurchased: true });
   });
 
+  it('states the share of the list bought as a percentage, as the API does', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'shopping_list',
+          row: {
+            __typename: 'ShoppingList',
+            id: 'list-1',
+            version: 2,
+            totalItems: 4,
+            completedItems: 1,
+          },
+        },
+      ],
+    });
+
+    rows.begin(tick());
+
+    expect(list()).toMatchObject({ completedItems: 2, completionPercent: 50 });
+  });
+
   it('edits fields, and captures the line as the person saw it', () => {
     const write = writeOf(
       UpdateShoppingListItemDocument,
-      { input: { id: 'line-1', version: 1, quantity: '3' } },
-      { fields: { quantity: 3, quantityInput: '3' } },
+      {
+        input: {
+          id: 'line-1',
+          version: 1,
+          quantity: { value: '3', unit: { id: PIECE_ID } },
+        },
+      },
+      { fields: { quantity: piecesOf(3), quantityInput: '3' } },
     );
     const captured = rows.capture(write.operationName, write.variables, {
       given: write.inputs,
@@ -403,8 +432,11 @@ describe('UpdateShoppingListItem', () => {
 
     rows.begin(write);
 
-    expect(line('line-1')).toMatchObject({ quantity: 3 });
-    expect(captured).toMatchObject({ baseline: { quantity: 1 } });
+    expect(line('line-1')).toMatchObject({
+      quantity: { value: 3 },
+      quantityInput: '3',
+    });
+    expect(captured).toMatchObject({ baseline: { quantity: { value: 1 } } });
   });
 });
 
@@ -521,18 +553,18 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
     document: CompleteShoppingListDocument,
     fields: {
       status: ListStatus.Completed,
-      completedShopDate: NOW,
+      completedAt: NOW,
     },
   },
   MarkShoppingListAsActive: {
     document: MarkShoppingListAsActiveDocument,
     before: {
       status: ListStatus.Completed,
-      completedShopDate: NOW,
+      completedAt: NOW,
     },
     fields: {
       status: ListStatus.Active,
-      completedShopDate: null,
+      completedAt: null,
     },
   },
   MarkShoppingListAsDefault: {
@@ -544,7 +576,7 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
     fields: { status: ListStatus.Template, templateName: 'Weekly shop' },
   },
   CreateRecurringShoppingList: {
-    document: CreateRecurringShoppingListDocument,
+    document: UpdateShoppingListRecurrenceDocument,
     fields: {
       isRecurring: true,
       recurringPattern: RecurringPattern.Weekly,
@@ -552,7 +584,7 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
     },
   },
   CancelRecurring: {
-    document: CancelRecurringDocument,
+    document: CancelShoppingListRecurrenceDocument,
     before: {
       isRecurring: true,
       recurringPattern: RecurringPattern.Weekly,
@@ -562,12 +594,12 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
   },
   UpdateShoppingListReminder: {
     document: UpdateShoppingListReminderDocument,
-    fields: { reminderEnabled: true, reminderDate: NOW },
+    fields: { isReminderEnabled: true, reminderOn: TODAY },
   },
   DeleteShoppingListReminder: {
     document: DeleteShoppingListReminderDocument,
-    before: { reminderEnabled: true, reminderDate: NOW },
-    fields: { reminderEnabled: false, reminderDate: null },
+    before: { isReminderEnabled: true, reminderOn: TODAY },
+    fields: { isReminderEnabled: false, reminderOn: null },
   },
 };
 
@@ -670,7 +702,7 @@ describe('a catalog merge', () => {
         results: [
           {
             outcome: 'MERGED',
-            item: serverLine('line-1', { version: 2, quantity: 2 }),
+            item: serverLine('line-1', { version: 2, quantity: piecesOf(2) }),
           },
         ],
       },
@@ -681,7 +713,10 @@ describe('a catalog merge', () => {
     ]);
 
     expect(line('minted')).toBeNull();
-    expect(line('line-1')).toMatchObject({ quantity: 2, isPurchased: true });
+    expect(line('line-1')).toMatchObject({
+      quantity: { value: 2 },
+      isPurchased: true,
+    });
   });
 });
 

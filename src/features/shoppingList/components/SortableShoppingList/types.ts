@@ -25,7 +25,7 @@ export interface ShoppingListRowItem {
   /** Forced to match the active tab, so the cell is correct before the toggle
    * propagates through the cache. */
   isPurchased: boolean;
-  sortOrder: string | null;
+  positionKey: string | null;
   /** The aisle Store mode groups it under, as the server names it. */
   storeDepartment: string;
 }
@@ -86,5 +86,5 @@ export interface SortableShoppingListProps
 
 export interface SortOrderUpdate {
   id: string;
-  sortOrder: string; // fractional index
+  positionKey: string; // fractional index
 }

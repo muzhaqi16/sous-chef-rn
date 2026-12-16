@@ -15,8 +15,8 @@ type Created = Parameters<typeof classifyCaptureCreate>[0];
 
 const capture = (overrides: Partial<Capture> = {}): Capture => ({
   status: RecipeCaptureStatus.Pending,
-  alreadySaved: false,
-  failure: null,
+  wasAlreadySaved: false,
+  failureReason: null,
   recipe: null,
   draft: null,
   ...overrides,
@@ -50,7 +50,7 @@ describe('captureOutcomeOf', () => {
       name: 'opens the recipe a saved capture made or found',
       read: capture({
         status: RecipeCaptureStatus.Saved,
-        alreadySaved: true,
+        wasAlreadySaved: true,
         recipe: MISO_SALMON,
         draft: { name: 'Miso salmon' },
       }),
@@ -58,7 +58,7 @@ describe('captureOutcomeOf', () => {
         kind: 'saved',
         recipe: MISO_SALMON,
         draftName: 'Miso salmon',
-        alreadySaved: true,
+        wasAlreadySaved: true,
       },
     },
     {
@@ -70,7 +70,7 @@ describe('captureOutcomeOf', () => {
       name: 'reads a failure code this build does not know as unavailable',
       read: capture({
         status: RecipeCaptureStatus.Unavailable,
-        failure: 'A_CODE_FROM_A_NEWER_SERVER' as RecipeCaptureFailure,
+        failureReason: 'A_CODE_FROM_A_NEWER_SERVER' as RecipeCaptureFailure,
       }),
       outcome: { kind: 'failed', copy: 'recipes.captureFailedUnavailable' },
     },
@@ -86,7 +86,7 @@ describe('captureOutcomeOf', () => {
   ])('says why %s failed in its own words', (failure, copy) => {
     expect(
       captureOutcomeOf(
-        capture({ status: RecipeCaptureStatus.Failed, failure }),
+        capture({ status: RecipeCaptureStatus.Failed, failureReason: failure }),
       ),
     ).toEqual({ kind: 'failed', copy });
   });

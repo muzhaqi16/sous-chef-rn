@@ -4,11 +4,11 @@ import type { ChipOption } from '#components/molecules/ChipScrollRow';
 import type {
   PantrySortOption,
   PantrySortDirection,
-} from '#store/slices/preferenceTypes';
+} from '#features/pantry/domain/pantrySort';
 import type { DataState } from '#hooks/app/useDataState';
 import type { PantryListNode } from './renderItem';
 
-// Aliases of the store preference enums, so display and persisted preference
+// Aliases of the pantry's sort enums, so the display and the account's order
 // share one source of truth.
 export type SortOption = PantrySortOption;
 export type SortDirection = PantrySortDirection;
@@ -39,8 +39,8 @@ export interface PantryContentProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
 
-  initialSortOption?: SortOption;
-  initialSortDirection?: SortDirection;
+  sortOption?: SortOption;
+  sortDirection?: SortDirection;
   onSortChange?: (option: SortOption, direction: SortDirection) => void;
 
   onItemPress: (id: string) => void;

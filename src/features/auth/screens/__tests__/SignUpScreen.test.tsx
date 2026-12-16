@@ -66,8 +66,8 @@ const answering = () =>
           __typename: 'User',
           id: 'u1',
           email: NEW_COOK.email,
-          emailVerified: false,
-          onBoarded: false,
+          isEmailVerified: false,
+          isOnboarded: false,
         },
       },
     })

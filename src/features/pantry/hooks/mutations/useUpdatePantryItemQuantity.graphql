@@ -3,14 +3,18 @@
 fragment useUpdatePantryItemQuantity_pantryItem on PantryItem {
   id
   version
-  quantity
-  heldQuantity
+  quantity {
+    value
+  }
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
   displayAmount {
-    quantity
-    localizedSymbol
+    value
     fraction
     unit {
       id

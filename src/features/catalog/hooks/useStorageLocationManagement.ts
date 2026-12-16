@@ -6,14 +6,15 @@ import type {
 } from '#entities/storageLocation/domain/storageLocation';
 import { useStorageLocationsRead } from './useStorageLocationsRead';
 import type { LocationFieldsInputs } from '#features/catalog/offline/localWrites';
-import { useUpdateStorageLocation } from '#features/catalog/offline/storageLocationData';
+import {
+  locationFieldEdits,
+  useMarkStorageLocationAsDefault,
+  useUpdateStorageLocation,
+} from '#features/catalog/offline/storageLocationData';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { useTranslation } from '#i18n';
-import {
-  deleteStorageLocationWrite,
-  markStorageLocationAsDefaultWrite,
-} from '#features/catalog/offline/localWrites';
+import { deleteStorageLocationWrite } from '#features/catalog/offline/localWrites';
 
 /** Flat storage-location node, as the replica holds it. */
 type FlatStorageLocation = StorageLocation;
@@ -105,7 +106,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
   });
 
   // SetDefault returns the updated location; Apollo auto-normalizes by id.
-  const markDefault = useLocalWrite(markStorageLocationAsDefaultWrite, {
+  const { markDefault } = useMarkStorageLocationAsDefault({
     fallback: t('errors.codes.genericRetry'),
     present: 'toast',
   });
@@ -114,9 +115,8 @@ export function useStorageLocationManagement(homeId: string | undefined) {
     id: string,
     changes: StorageLocationChanges,
   ) => {
-    // Change names ARE the location's field names except `parentLocationId`:
-    // the tree builder and delete guard read the nested `parentLocation`, so
-    // writing the flat field alone moves nothing.
+    // The row names its parent as the nested `parentLocation`, which the tree
+    // builder and delete guard read, so the flat id alone moves nothing.
     const { parentLocationId, ...directFields } = changes;
     const nextParent =
       parentLocationId === undefined
@@ -126,7 +126,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
     // Identity only: the child names its parent, whose own row holds its
     // label, so a rename of the parent reaches every child.
     const fields = {
-      ...directFields,
+      ...locationFieldEdits(directFields),
       ...(nextParent !== undefined && {
         parentLocation: nextParent
           ? { __typename: 'StorageLocation', id: nextParent.id }
@@ -172,7 +172,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
       fields: { isDefault: true },
       displacedId: displaced?.id,
     };
-    const settled = await markDefault.send({ input: { id } }, inputs);
+    const settled = await markDefault(id, inputs);
     return !settled.failure;
   };
 

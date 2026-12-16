@@ -5,46 +5,26 @@
  */
 
 import { useTranslation } from '#i18n';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import {
-  deleteShoppingListReminderWrite,
-  updateShoppingListReminderWrite,
-} from '#features/shoppingList/offline/localWrites';
+  useClearListReminder,
+  useSetListReminder,
+} from '#features/shoppingList/offline/listStateWrites';
 
 export function useShoppingListReminder() {
   const { t } = useTranslation();
-  const set = useLocalWrite(updateShoppingListReminderWrite, {
+  const set = useSetListReminder({
     fallback: t('shoppingListScreens.failedToSetReminder'),
   });
-  const clear = useLocalWrite(deleteShoppingListReminderWrite, {
+  const clearReminder = useClearListReminder({
     fallback: t('shoppingListScreens.failedToClearReminder'),
   });
 
-  const setReminder = async (
+  /** On `reminderOn`, a day as `YYYY-MM-DD`. */
+  const setReminder = (
     id: string,
-    reminderDate: string,
-    reminderEnabled = true,
-  ): Promise<boolean> => {
-    const settled = await set.send(
-      { input: { id, reminderDate, reminderEnabled } },
-      {
-        entity: { __typename: 'ShoppingList', id },
-        fields: { reminderEnabled, reminderDate },
-      },
-    );
-    return settled.status !== 'failed';
-  };
-
-  const clearReminder = async (id: string): Promise<boolean> => {
-    const settled = await clear.send(
-      { input: { id } },
-      {
-        entity: { __typename: 'ShoppingList', id },
-        fields: { reminderEnabled: false, reminderDate: null },
-      },
-    );
-    return settled.status !== 'failed';
-  };
+    reminderOn: string,
+    isReminderEnabled = true,
+  ): Promise<boolean> => set(id, reminderOn, isReminderEnabled);
 
   return { setReminder, clearReminder };
 }

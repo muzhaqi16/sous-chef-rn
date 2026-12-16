@@ -10,6 +10,11 @@ import {
   moveShoppingItemToPantryWrite,
   moveToPantryInputs,
 } from '#features/shoppingList/offline/localWrites';
+import {
+  movedAmountInput,
+  movedPriceInput,
+  movedProfileInput,
+} from '#features/shoppingList/offline/lineInputs';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
@@ -54,13 +59,13 @@ export function useMoveToPantry({
           id: item.id,
           pantryId: input.pantryId,
           pantryItemId,
-          amount: input.amount,
-          measurementProfile: input.measurementProfile,
+          stockAmount: movedAmountInput(input),
+          measurementProfile: movedProfileInput(input),
           storageState: input.storageState,
           expiresOn: input.expiresOn,
           today,
-          removeFromList: input.removeFromList,
-          totalCost,
+          shouldRemoveFromList: input.shouldRemoveFromList,
+          totalPrice: movedPriceInput(totalCost),
           notes: input.notes,
         },
       },
@@ -73,7 +78,7 @@ export function useMoveToPantry({
     Telemetry.trackEvent('shopping_item_moved_to_pantry', {
       shopping_list_id: currentListId,
       pantry_id: input.pantryId,
-      remove_from_list: input.removeFromList,
+      remove_from_list: input.shouldRemoveFromList,
     });
     emitTutorialEvent('list.movedToPantry');
 

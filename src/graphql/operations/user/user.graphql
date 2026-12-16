@@ -12,23 +12,23 @@ mutation UpdateNotificationPreferences(
       notificationPreferences {
         id
         userId
-        emailEnabled
-        pushEnabled
-        expirationNotifications
+        isEmailEnabled
+        isPushEnabled
+        isExpirationNotificationsEnabled
         expirationNotificationFrequency
         expirationDaysThreshold
-        lowStockAlerts
-        shoppingListUpdates
-        pantryChanges
-        recipeRecommendations
-        mealPlanReminders
-        cookingReminders
-        collaborationInvites
-        homeInvites
-        sharedListUpdates
-        weeklyDigest
-        monthlyReport
-        quietHoursEnabled
+        isLowStockAlertsEnabled
+        isShoppingListUpdatesEnabled
+        isPantryChangesEnabled
+        isRecipeRecommendationsEnabled
+        isMealPlanRemindersEnabled
+        isCookingRemindersEnabled
+        isCollaborationInvitesEnabled
+        isHomeInvitesEnabled
+        isSharedListUpdatesEnabled
+        isWeeklyDigestEnabled
+        isMonthlyReportEnabled
+        isQuietHoursEnabled
         quietHoursStart
         quietHoursEnd
         quietHoursTimezone
@@ -37,6 +37,36 @@ mutation UpdateNotificationPreferences(
           id
           ...account_row
         }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
+# A consent answer, for every device of the account. A yes over an answer
+# that is no longer the latest is refused CONFLICT and records nothing.
+mutation RecordConsent($input: RecordConsentInput!) {
+  recordConsent(input: $input) {
+    __typename
+    ... on RecordConsentPayload {
+      converged
+      consentRecord {
+        id
+        purpose
+        isGranted
       }
     }
     ... on Error {
@@ -70,9 +100,9 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
           ...account_row
         }
         calorieTarget
-        proteinTarget
-        carbsTarget
-        fatTarget
+        proteinTargetGrams
+        carbsTargetGrams
+        fatTargetGrams
         cooksFor
         religiousDiet
         maxCookTimeMinutes

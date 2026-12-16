@@ -140,4 +140,10 @@ describe('EditableCounter', () => {
     fireEvent.changeText(input, '10');
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('10');
   });
+
+  it('drops a keystroke no quantity starts with', () => {
+    render(<EditableCounter {...defaultProps} />);
+    fireEvent.changeText(screen.getByDisplayValue('5'), '5a');
+    expect(defaultProps.onChangeText).not.toHaveBeenCalled();
+  });
 });

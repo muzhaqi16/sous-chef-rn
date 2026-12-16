@@ -50,7 +50,6 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
               label={t('itemForm.quantityCurrent')}
               value={value ?? ''}
               onChangeText={onChange}
-              placeholder={t('labels.eG1114')}
               error={fieldState.error?.message}
               testID={testID}
             />

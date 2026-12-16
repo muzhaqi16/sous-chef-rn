@@ -107,7 +107,7 @@ async function openSwitcher(
       me: {
         __typename: 'User',
         id: ME,
-        pendingCollaborationInvitesConnection: {
+        pendingShoppingListInvitesConnection: {
           edges: invites.map(node => ({ node })),
         },
       },
@@ -151,8 +151,8 @@ beforeEach(() => {
     user: {
       id: ME,
       email: 'sam@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     selectedShoppingListId: 'list-1',
     isOnline: true,

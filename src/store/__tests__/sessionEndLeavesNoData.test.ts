@@ -54,8 +54,6 @@ import {
 import { act, renderHook } from '@testing-library/react-native';
 import { registeredSessionScopedStores } from '#store/sessionScopedStores';
 import { useStore, PERSISTED_KEYS } from '#store';
-import { featureHintKey } from '#store/slices/tutorialSlice';
-import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
 
 /**
  * Persisted keys a session end deliberately keeps, each with the reason.
@@ -66,20 +64,6 @@ import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
  * too, and is kept (`localReplica.test.ts`).
  */
 const KEPT_ON_PURPOSE: Record<string, string> = {
-  // Device-level appearance and input choices. They describe the device, not
-  // the account, and resetting a family tablet's theme and language at every
-  // sign-out would be a worse experience for no privacy gain.
-  theme: 'device appearance choice, reveals nothing about the account',
-  language: 'device language choice, reveals nothing about the account',
-  primaryColorOverride: 'device appearance choice',
-  densityPreference: 'device appearance choice',
-  fontScalePreference: 'device accessibility choice',
-  highContrast: 'device accessibility choice',
-  hapticFeedbackEnabled: 'device input choice',
-  showNavigationLabels: 'device appearance choice',
-  pantrySortOption: 'sort order, carries no content',
-  pantrySortDirection: 'sort order, carries no content',
-
   // Sign-in affordances, scoped per account by design.
   hasStoredCredentials:
     'whether ANY account has biometric credentials enrolled; the credentials ' +
@@ -98,20 +82,9 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
   // per-account UI flags — no names, items, or messages.
   userPreferences: 'Record keyed by user id; per-account UI flags only',
   userNavigationStates: 'Record keyed by user id; per-account UI flags only',
-  featureHintsShown:
-    'Record keyed by `feature_hint_shown_<user id>_<feature id>`; the same ' +
-    'account signing back in should not be shown every coach mark again',
   loginCounts: 'Record keyed by user id; a count, and nothing else',
-  gettingStarted:
-    'Record keyed by user id; which Getting started items are done, by id',
-  lastUnpromptedTipAt:
-    'Record keyed by user id; a timestamp, so tips stay rationed per account',
   pushAskAnswered:
     'Record keyed by user id; whether the reminder ask was answered, not how',
-  toursMetElsewhere:
-    'Record keyed by user id; a flag that the account was set up elsewhere',
-  tipFacts:
-    'Record keyed by user id; which first steps happened (a saved recipe), no content',
 
   // The route-level state machine. Set to 'auth' by the sign-out itself, so it
   // never carries a signed-in route forward.
@@ -276,19 +249,11 @@ describe('a session end leaves no data belonging to the previous person', () => 
     expect(registeredSessionScopedStores()).toContain('openedCatalogRecipes');
   });
 
-  it('Signing out and back in: a finished guide does not show again', async () => {
-    useStore.setState({
-      featureHintsShown: { [featureHintKey('u1', 'first_shop_add')]: true },
-      gettingStarted: {
-        u1: { hidden: true, done: ['addItem'], retired: false },
-      },
-      pushAskAnswered: { u1: true },
-    });
+  it('Signing out and back in: the reminder ask stays answered', async () => {
+    useStore.setState({ pushAskAnswered: { u1: true } });
 
     await useStore.getState().endSession('signed_out');
 
-    expect(hasFeatureHintBeenShown('first_shop_add', 'u1')).toBe(true);
-    expect(useStore.getState().gettingStarted.u1?.done).toEqual(['addItem']);
     expect(useStore.getState().pushAskAnswered.u1).toBe(true);
   });
 

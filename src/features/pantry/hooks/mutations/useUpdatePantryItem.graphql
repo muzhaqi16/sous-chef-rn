@@ -4,14 +4,18 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
   pantryId
   itemId
   itemName
-  quantity
-  heldQuantity
+  quantity {
+    value
+  }
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
   displayAmount {
-    quantity
-    localizedSymbol
+    value
     fraction
     unit {
       id
@@ -22,15 +26,28 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
   storageState
   condition
   expiresOn
-  lowStockAlert
+  isLowStockAlertEnabled
   isLowStock
-  minQuantity
+  minQuantity {
+    value
+    unitId
+  }
   lastUsedAt
-  netWeight
-  remainingNetWeight
+  packageSize {
+    value
+    unit {
+      id
+    }
+  }
+  remaining {
+    value
+  }
   activeBatchCount
   earliestBatchExpiresOn
-  restockQuantity
+  restockQuantity {
+    value
+    unitId
+  }
   storageNotes
   tags
   item {
@@ -43,10 +60,7 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
       kind
     }
   }
-  unit {
-    id
-  }
-  netWeightUnit {
+  trackingUnit {
     id
   }
   storageLocation {
@@ -61,14 +75,21 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
     name
   }
   packageBreakdown {
-    count
-    contentUnit {
-      id
+    contents {
+      value
+      unitId
+      unit {
+        id
+      }
     }
-    perUnitNetWeight
-    perUnitNetWeightUnit {
-      id
+    perUnit {
+      value
+      unit {
+        id
+      }
     }
-    totalNetWeight
+    totalQuantity {
+      value
+    }
   }
 }

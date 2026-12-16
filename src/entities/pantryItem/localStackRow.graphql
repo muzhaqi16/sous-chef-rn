@@ -27,7 +27,7 @@ fragment localStackRow_item on Item {
     perspective
     isPrimary
     status
-    credit {
+    imageCredit {
       text
       license
       licenseUrl
@@ -46,22 +46,24 @@ fragment localStackRow_item on Item {
     facts {
       id
       calories
-      totalFat
-      saturatedFat
-      transFat
-      cholesterol
-      sodium
-      totalCarbs
-      dietaryFiber
-      totalSugars
-      addedSugars
-      protein
-      vitaminD
-      calcium
-      iron
-      potassium
-      servingSize
-      servingUnit
+      fatGrams
+      saturatedFatGrams
+      transFatGrams
+      cholesterolMg
+      sodiumMg
+      carbsGrams
+      dietaryFiberGrams
+      sugarsGrams
+      addedSugarsGrams
+      proteinGrams
+      vitaminDMcg
+      calciumMg
+      ironMg
+      potassiumMg
+      servingSize {
+        value
+        unitText
+      }
     }
     typicalOf {
       version

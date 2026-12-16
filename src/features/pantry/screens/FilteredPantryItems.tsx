@@ -92,7 +92,7 @@ function buildModeConfig(
       emptyIcon: 'cube-outline',
       // `lowStock` is what `PantryStats.lowStockCount` counts and
       // `PantryItem.isLowStock` reports, so badge and list cannot disagree. NOT
-      // the `lowStockAlert` opt-in, which is only a notification preference.
+      // the `isLowStockAlertEnabled` opt-in, which is only a notification preference.
       serverFilters: { lowStock: true },
       filter: item => item.isLowStock,
       tutorialSteps: [

@@ -27,9 +27,9 @@ import {
   RecurringPattern,
 } from '#graphql/generated/schemaTypes';
 import {
-  CancelRecurringDocument,
+  CancelShoppingListRecurrenceDocument,
   CompleteShoppingListDocument,
-  CreateRecurringShoppingListDocument,
+  UpdateShoppingListRecurrenceDocument,
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
@@ -54,7 +54,7 @@ const USER_ID = 'user-1';
 const ME = { id: USER_ID, name: 'Sam' };
 const ALEX = { id: 'u2', name: 'Alex' };
 const FAMILY = { id: 'h1', name: 'Family' };
-const IN_JUNE = new Date(2099, 5, 10, 12).toISOString();
+const IN_JUNE = '2099-06-10';
 
 /** The person's own list. */
 const WEEKLY: ShoppingListSeed = {
@@ -337,11 +337,11 @@ describe('its status, repeats, reminder and template', () => {
       'stops repeating',
       { repeats: { pattern: RecurringPattern.Weekly } },
       'shoppingListScreens.stopRecurring',
-      CancelRecurringDocument,
+      CancelShoppingListRecurrenceDocument,
     ],
     [
       'clears its reminder',
-      { remindsAt: IN_JUNE },
+      { remindsOn: IN_JUNE },
       'shoppingListScreens.clearReminder',
       DeleteShoppingListReminderDocument,
     ],
@@ -385,10 +385,10 @@ describe('its status, repeats, reminder and template', () => {
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.makeRecurring')));
     fireEvent.press(screen.getByText(t('shoppingListScreens.patternWeekly')));
-    await server.receives(CreateRecurringShoppingListDocument);
+    await server.receives(UpdateShoppingListRecurrenceDocument);
 
     expect(
-      server.requestsFor(CreateRecurringShoppingListDocument),
+      server.requestsFor(UpdateShoppingListRecurrenceDocument),
     ).toMatchObject([
       {
         input: {
@@ -401,8 +401,8 @@ describe('its status, repeats, reminder and template', () => {
   });
 
   // The reminder already set opens the calendar on its month.
-  it('reminds on the day picked, at its noon', async () => {
-    const server = openSettings({ remindsAt: IN_JUNE });
+  it('reminds on the day picked', async () => {
+    const server = openSettings({ remindsOn: IN_JUNE });
 
     fireEvent.press(
       screen.getByText(formatMonthDayYear(new Date(2099, 5, 10))),
@@ -412,9 +412,7 @@ describe('its status, repeats, reminder and template', () => {
 
     expect(
       server.requestsFor(UpdateShoppingListReminderDocument),
-    ).toMatchObject([
-      { input: { reminderDate: new Date(2099, 5, 20, 12).toISOString() } },
-    ]);
+    ).toMatchObject([{ input: { reminderOn: '2099-06-20' } }]);
   });
   it('is saved as a template under its name', async () => {
     const server = openSettings();
@@ -460,9 +458,9 @@ describe('a list made from it', () => {
         },
       },
       {
-        server: creating().answers(CreateRecurringShoppingListDocument, {
-          createRecurringShoppingList: {
-            __typename: 'CreateRecurringShoppingListPayload',
+        server: creating().answers(UpdateShoppingListRecurrenceDocument, {
+          updateShoppingListRecurrence: {
+            __typename: 'UpdateShoppingListRecurrencePayload',
           },
         }),
       },
@@ -471,7 +469,7 @@ describe('a list made from it', () => {
     fireEvent.press(
       screen.getByText(t('shoppingListScreens.generateNextList')),
     );
-    await server.answered(CreateRecurringShoppingListDocument);
+    await server.answered(UpdateShoppingListRecurrenceDocument);
 
     expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
       { input: { id: opened() } },

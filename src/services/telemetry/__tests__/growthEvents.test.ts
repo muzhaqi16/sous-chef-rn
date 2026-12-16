@@ -9,7 +9,12 @@ import {
 
 const signedInAs = (id: string) =>
   useStore.setState({
-    user: { id, email: `${id}@b.c`, emailVerified: false, onBoarded: false },
+    user: {
+      id,
+      email: `${id}@b.c`,
+      isEmailVerified: false,
+      isOnboarded: false,
+    },
     accessToken: 'token',
   });
 

@@ -157,8 +157,10 @@ export interface PantryItemBatch {
   readonly isOpened: boolean;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
-  readonly expiresAtIsManual: boolean;
+  readonly isExpiryManual: boolean;
   readonly netWeight: number | null;
+  /** The unit its own package size is in; null until the device holds it. */
+  readonly netWeightUnit: Unit | null;
   readonly packageSize: Measure | null;
   readonly remaining: Measure | null;
   readonly remainingNetWeight: number | null;

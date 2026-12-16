@@ -7,6 +7,7 @@ import {
 } from '#features/recipes/store/recipeCaptureStore';
 import {
   captureOutcomeOf,
+  captureSummaryOf,
   UNANSWERED_CAPTURE,
 } from '#features/recipes/utils/recipeCaptureOutcome';
 import { RecipeCaptureDocument } from './useRecipeCapture.generated';
@@ -99,7 +100,7 @@ export function useRecipeCapturePoll(entry: CaptureEntry): void {
       reportRef.current(entry.id, UNANSWERED_CAPTURE);
       return;
     }
-    const outcome = captureOutcomeOf(capture);
+    const outcome = captureOutcomeOf(captureSummaryOf(capture));
     if (outcome) reportRef.current(entry.id, outcome);
   }, [polled, data, entry.id]);
 }

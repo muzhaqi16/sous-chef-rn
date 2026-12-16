@@ -5,7 +5,7 @@ import {
 } from '#features/notifications/utils/quietHours';
 
 const base = {
-  quietHoursEnabled: true,
+  isQuietHoursEnabled: true,
   quietHoursStart: '22:00',
   quietHoursEnd: '08:00',
   quietHoursTimezone: 'America/New_York',
@@ -49,7 +49,7 @@ describe('getDeviceTimezone', () => {
 
 describe('computeIsQuietTime', () => {
   it('returns false when quiet hours are disabled or incomplete', () => {
-    expect(computeIsQuietTime({ ...base, quietHoursEnabled: false })).toBe(
+    expect(computeIsQuietTime({ ...base, isQuietHoursEnabled: false })).toBe(
       false,
     );
     expect(computeIsQuietTime({ ...base, quietHoursStart: null })).toBe(false);

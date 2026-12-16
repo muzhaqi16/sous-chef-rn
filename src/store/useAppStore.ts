@@ -5,8 +5,12 @@ import { storeApi } from './index';
 import { holdsSessionTokens, isSignedIn } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
 import { isApiUnavailable } from './slices/networkSlice';
-import type { TipFact } from './slices/tutorialSlice';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
+import {
+  useDisplayStore,
+  type DisplayActions,
+  type DisplaySettings,
+} from './displayStore';
 
 /** Core store hook. Prefer the named hooks below; use this for one-offs. */
 export function useAppStore<T>(
@@ -51,8 +55,6 @@ const selectOfflineBannerCause = (state: RootState) => state.offlineBannerCause;
 const selectTutorialResetGeneration = (state: RootState) =>
   state.tutorialResetGeneration;
 const selectSetUserPreference = (state: RootState) => state.setUserPreference;
-const selectResetUserPreferences = (state: RootState) =>
-  state.resetUserPreferences;
 const selectClientUpgradeRequired = (state: RootState) =>
   state.clientUpgradeRequired;
 const selectPreferredCurrency = (state: RootState) => state.preferredCurrency;
@@ -75,12 +77,9 @@ const selectVerificationSkipped = (state: RootState) => {
 };
 
 const selectHasUnverifiedEmail = (state: RootState) =>
-  state.user != null && !state.user.emailVerified;
+  state.user != null && !state.user.isEmailVerified;
 
-const selectTheme = (state: RootState) => state.theme;
-const selectShowNavigationLabels = (state: RootState) =>
-  state.showNavigationLabels;
-const selectShowTutorials = (state: RootState) => state.showTutorials;
+const selectShowTutorials = (state: RootState) => state.isTutorialsEnabled;
 
 // Grouped selectors return fresh object literals — always via useShallow.
 
@@ -103,21 +102,9 @@ const selectShoppingListState = (state: RootState) => ({
   setSelectedShoppingListId: state.setSelectedShoppingListId,
 });
 
-const selectPantrySort = (state: RootState) => ({
-  pantrySortOption: state.pantrySortOption,
-  pantrySortDirection: state.pantrySortDirection,
-});
-
 const selectHomeState = (state: RootState) => ({
   selectedHomeId: state.selectedHomeId,
   setSelectedHomeId: state.setSelectedHomeId,
-});
-
-const selectPreferences = (state: RootState) => ({
-  theme: state.theme,
-  language: state.language,
-  setTheme: state.setTheme,
-  setLanguage: state.setLanguage,
 });
 
 const selectNavigationUtils = (state: RootState) => ({
@@ -126,7 +113,9 @@ const selectNavigationUtils = (state: RootState) => ({
   setOnboarded: state.setOnboarded,
 });
 
-const selectThemePreferences = (state: RootState) => ({
+const selectThemePreferences = (state: DisplaySettings & DisplayActions) => ({
+  theme: state.theme,
+  setTheme: state.setTheme,
   primaryColorOverride: state.primaryColorOverride,
   densityPreference: state.densityPreference,
   fontScalePreference: state.fontScalePreference,
@@ -181,9 +170,9 @@ export const useVerificationSkipped = () =>
   useAppStore(selectVerificationSkipped);
 export const useHasUnverifiedEmail = () =>
   useAppStore(selectHasUnverifiedEmail);
-export const useTheme = () => useAppStore(selectTheme);
+export const useTheme = () => useDisplayStore(state => state.theme);
 export const useShowNavigationLabels = () =>
-  useAppStore(selectShowNavigationLabels);
+  useDisplayStore(state => state.showNavigationLabels);
 export const useShowTutorials = () => useAppStore(selectShowTutorials);
 /** The account's currency as mirrored; empty until the account says. */
 export const useStoredCurrency = () => useAppStore(selectPreferredCurrency);
@@ -200,13 +189,10 @@ export const usePantryState = () => useAppStore(useShallow(selectPantryState));
 export const useShoppingListState = () =>
   useAppStore(useShallow(selectShoppingListState));
 export const useHomeState = () => useAppStore(useShallow(selectHomeState));
-/** How the pantry's rows are ordered. */
-export const usePantrySort = () => useAppStore(useShallow(selectPantrySort));
-export const usePreferences = () => useAppStore(useShallow(selectPreferences));
 export const useNavigationUtils = () =>
   useAppStore(useShallow(selectNavigationUtils));
 export const useThemePreferences = () =>
-  useAppStore(useShallow(selectThemePreferences));
+  useDisplayStore(useShallow(selectThemePreferences));
 
 /** The device holds a session's tokens, whether or not its user is known yet. */
 export const useHoldsSessionTokens = () => useAppStore(holdsSessionTokens);
@@ -218,19 +204,6 @@ export const useOfflineBannerCause = () =>
 /** Moves on each "Replay tips". */
 export const useTutorialResetGeneration = () =>
   useAppStore(selectTutorialResetGeneration);
-/** The account met its tours on another device before its first sign-in here. */
-export const useToursMetElsewhere = (userId: string | undefined) =>
-  useAppStore(state =>
-    userId ? state.toursMetElsewhere[userId] === true : false,
-  );
-/** When the account's last unasked prompt showed, on any session. */
-export const useLastUnpromptedTipAt = (userId: string | undefined) =>
-  useAppStore(state =>
-    userId ? state.lastUnpromptedTipAt[userId] : undefined,
-  );
-/** The account's own preferences; undefined until it sets one. */
-export const useStoredUserPreferences = (userId: string | undefined) =>
-  useAppStore(state => (userId ? state.userPreferences[userId] : undefined));
 /** One of the account's preferences, re-rendering only when it changes. */
 export const useStoredUserPreference = <K extends keyof UserPreferences>(
   userId: string | undefined,
@@ -240,8 +213,6 @@ export const useStoredUserPreference = <K extends keyof UserPreferences>(
     userId ? state.userPreferences[userId]?.[key] : undefined,
   );
 export const useSetUserPreference = () => useAppStore(selectSetUserPreference);
-export const useResetUserPreferences = () =>
-  useAppStore(selectResetUserPreferences);
 
 /** The account answered the ask to turn on expiry pushes, either way. */
 export const usePushAskAnswered = (userId: string | undefined) =>
@@ -252,9 +223,6 @@ export const useSelectedMealPlanId = () =>
   useAppStore(state => state.selectedMealPlanId);
 export const useSetSelectedMealPlanId = () =>
   useAppStore(state => state.setSelectedMealPlanId);
-/** What the account's Getting started card holds on this device. */
-export const useGettingStartedRecord = (userId: string | undefined) =>
-  useAppStore(state => (userId ? state.gettingStarted[userId] : undefined));
 
 /** Shows a home; its pantry, list and plan are picked apart. */
 export const useSetSelectedHomeId = () =>
@@ -295,16 +263,13 @@ export const usePendingDeepLinkAction = () =>
 export const useClearPendingDeepLinkAction = () =>
   useAppStore(state => state.clearPendingDeepLinkAction);
 
-/** The signed-in account has done `fact`. */
-export const useTipFactNoted = (fact: TipFact) =>
-  useAppStore(state => {
-    const userId = state.user?.id;
-    return !!userId && (state.tipFacts[userId] ?? []).includes(fact);
-  });
-
 /** The person keeps haptic feedback on. */
 export const useHapticFeedbackOn = () =>
-  useAppStore(state => state.hapticFeedbackEnabled);
+  useDisplayStore(state => state.hapticFeedbackEnabled);
+
+/** Records whether the phone asks for higher contrast. */
+export const useSetPhoneAsksHighContrast = () =>
+  useDisplayStore(state => state.setPhoneAsksHighContrast);
 
 /** Whether the person shares usage data; null until asked. */
 export const useUsageDataConsent = () =>

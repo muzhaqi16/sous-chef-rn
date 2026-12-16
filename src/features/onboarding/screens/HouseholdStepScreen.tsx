@@ -11,7 +11,6 @@ import { RadioRow } from '#components/molecules/RadioRow';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { COOKS_FOR_MAX, FAMILY_DEFAULT, FAMILY_MIN } from '#domain/servings';
-import { hitSlop } from '#theme/foundations/sizes';
 import { OnboardingStepScaffold } from '#features/onboarding/components/OnboardingStepScaffold';
 import { useHouseholdAnswer } from '#features/onboarding/hooks/useHouseholdAnswer';
 import { useHouseholdGreeting } from '#features/onboarding/hooks/useHouseholdGreeting';
@@ -60,6 +59,9 @@ export const HouseholdStepScreen = () => {
     navigateToNextStep('Household');
   };
 
+  const renamable = greeting.canRename && !!greeting.homeName;
+  const variantStyles = styles.useVariants({ renamable });
+
   return (
     <OnboardingStepScaffold
       onSkip={() => navigateToNextStep('Household')}
@@ -77,7 +79,7 @@ export const HouseholdStepScreen = () => {
       testID={onboardingTestIDs.householdScreen}
     >
       <View
-        style={styles.greeting}
+        style={variantStyles.greeting}
         testID={onboardingTestIDs.householdGreeting}
       >
         <Text role="heading" align="center">
@@ -87,13 +89,12 @@ export const HouseholdStepScreen = () => {
         </Text>
         {/* The line keeps its height while the home loads, so the choices
             below never move under a finger. */}
-        {greeting.canRename && greeting.homeName ? (
+        {renamable ? (
           <AppPressable
             onPress={() => setRenaming(true)}
             accessibilityRole="button"
             accessibilityHint={t('onBoarding.homeNameHint')}
-            hitSlop={hitSlop.md}
-            style={styles.homeName}
+            style={variantStyles.homeName}
             testID={onboardingTestIDs.householdHomeName}
           >
             <Text role="bodyStrong" tone="accent">
@@ -106,7 +107,7 @@ export const HouseholdStepScreen = () => {
             role="bodyStrong"
             tone="secondary"
             align="center"
-            style={styles.homeName}
+            style={variantStyles.homeName}
             testID={onboardingTestIDs.householdHomeName}
           >
             {greeting.homeName ?? ' '}
@@ -116,7 +117,7 @@ export const HouseholdStepScreen = () => {
           role="title"
           accessibilityRole="header"
           align="center"
-          style={styles.question}
+          style={variantStyles.question}
         >
           {t('onBoarding.householdTitle')}
         </Text>
@@ -140,7 +141,7 @@ export const HouseholdStepScreen = () => {
             onPress={() => {
               void answer(1);
             }}
-            style={styles.choice}
+            style={variantStyles.choice}
             testID={onboardingTestIDs.householdChoice('one')}
           >
             <Text role="body">{t('onBoarding.householdJustMe')}</Text>
@@ -153,7 +154,7 @@ export const HouseholdStepScreen = () => {
             onPress={() => {
               void answer(2);
             }}
-            style={styles.choice}
+            style={variantStyles.choice}
             testID={onboardingTestIDs.householdChoice('two')}
           >
             <Text role="body">{t('onBoarding.householdTwo')}</Text>
@@ -164,7 +165,7 @@ export const HouseholdStepScreen = () => {
             selected={family}
             disabled={saving !== null}
             onPress={() => setFamily(true)}
-            style={styles.choice}
+            style={variantStyles.choice}
             testID={onboardingTestIDs.householdChoice('family')}
           >
             <Text role="body">{t('onBoarding.householdFamily')}</Text>
@@ -195,6 +196,19 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.xs,
     minHeight: theme.sizes.button.sm,
+    variants: {
+      // The floor, pulled to the line's height so the greeting keeps its
+      // spacing.
+      renamable: {
+        true: {
+          justifyContent: 'center',
+          minWidth: theme.sizes.touchTarget.min,
+          minHeight: theme.sizes.touchTarget.min,
+          marginVertical:
+            (theme.sizes.button.sm - theme.sizes.touchTarget.min) / 2,
+        },
+      },
+    },
   },
   question: {
     marginTop: theme.spacing.md,

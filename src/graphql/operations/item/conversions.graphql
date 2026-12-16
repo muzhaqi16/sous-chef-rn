@@ -2,21 +2,17 @@
 # UNIT CONVERSION QUERIES
 # ============================================
 
-query ConvertQuantity(
+query QuantityConversion(
   $pantryItemId: ID
-  $quantity: Float!
-  $fromUnitId: ID!
-  $toUnitId: ID!
+  $quantity: QuantityInput!
+  $toUnit: UnitRefInput!
 ) {
-  convertQuantity(
+  quantityConversion(
     pantryItemId: $pantryItemId
     quantity: $quantity
-    fromUnitId: $fromUnitId
-    toUnitId: $toUnitId
+    toUnit: $toUnit
   ) {
-    # Only `value` is read. The unit block carried `minPrecision` and
-    # `autoConvertThreshold` — rebased by the vocabulary repair and never read,
-    # the retained-field class the rest of this change removes.
+    # Only `value` is read.
     value
   }
 }
@@ -24,19 +20,19 @@ query ConvertQuantity(
 # Whether a conversion is possible AND how sure the server is of it. Below 1
 # means an assumption was made — a volume↔weight conversion at assumed water
 # density comes back at 0.5, which the preview marks as approximate.
-query CanConvert(
+query ConversionAvailability(
   $pantryItemId: ID
   $itemId: ID
-  $fromUnitId: ID!
-  $toUnitId: ID!
+  $fromUnit: UnitRefInput!
+  $toUnit: UnitRefInput!
 ) {
-  canConvert(
+  conversionAvailability(
     pantryItemId: $pantryItemId
     itemId: $itemId
-    fromUnitId: $fromUnitId
-    toUnitId: $toUnitId
+    fromUnit: $fromUnit
+    toUnit: $toUnit
   ) {
-    available
+    isAvailable
     confidence
     conversionType
   }

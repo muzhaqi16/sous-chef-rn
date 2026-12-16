@@ -103,7 +103,7 @@ export const checkInAnswer =
         if (refuses(line)) {
           return {
             index,
-            success: false,
+            didSucceed: false,
             failure,
             item: null,
             purchase: null,
@@ -116,7 +116,7 @@ export const checkInAnswer =
         const itemName = line.item.inline?.name ?? ITEM_NAMES[itemId];
         return {
           index,
-          success: true,
+          didSucceed: true,
           failure: null,
           item: { id: itemId },
           pantryItem: line.pantryItemId

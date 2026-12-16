@@ -23,6 +23,6 @@ fragment useProductBrandListings_item on Item {
       version
       id
     }
-    viaParent
+    isMatchedViaParent
   }
 }

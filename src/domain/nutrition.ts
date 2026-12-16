@@ -36,7 +36,7 @@ export type NutritionSummaryFacts = Pick<
   | 'iron'
   | 'potassium'
   | 'servingSize'
-  | 'servingUnit'
+  | 'servingUnitText'
 >;
 
 type NutrientField =
@@ -59,7 +59,7 @@ type NutrientField =
 /** Every nutrient column of `NutritionFacts`, plus its serving. */
 export type NutritionFactsValues = Record<NutrientField, number | null> & {
   servingSize: number | null;
-  servingUnit: string | null;
+  servingUnitText: string | null;
 };
 
 /** Nutrition to show for an item, and whose: a null `typicalOf` is the item's own. */
@@ -69,19 +69,80 @@ export interface ShownNutritionValues {
   typicalOf: string | null;
 }
 
+/** A recipe's figures per serving as the API names them, each in its unit. */
+export interface StatedRecipeNutrients {
+  calories: number | null;
+  proteinGrams: number | null;
+  carbsGrams: number | null;
+  fatGrams: number | null;
+  dietaryFiberGrams: number | null;
+  sugarsGrams: number | null;
+  sodiumMg: number | null;
+}
+
+/** Every nutrient of `NutritionFacts` as the API names it, each in its unit. */
+export interface StatedNutrients extends StatedRecipeNutrients {
+  saturatedFatGrams: number | null;
+  transFatGrams: number | null;
+  cholesterolMg: number | null;
+  addedSugarsGrams: number | null;
+  vitaminDMcg: number | null;
+  calciumMg: number | null;
+  ironMg: number | null;
+  potassiumMg: number | null;
+}
+
+export const recipeNutrientsOf = (
+  stated: StatedRecipeNutrients,
+): RecipeNutritionFacts => ({
+  calories: stated.calories,
+  protein: stated.proteinGrams,
+  totalCarbs: stated.carbsGrams,
+  totalFat: stated.fatGrams,
+  dietaryFiber: stated.dietaryFiberGrams,
+  totalSugars: stated.sugarsGrams,
+  sodium: stated.sodiumMg,
+});
+
+const nutrientsOf = (
+  stated: StatedNutrients,
+): Record<NutrientField, number | null> => ({
+  ...recipeNutrientsOf(stated),
+  saturatedFat: stated.saturatedFatGrams,
+  transFat: stated.transFatGrams,
+  cholesterol: stated.cholesterolMg,
+  addedSugars: stated.addedSugarsGrams,
+  vitaminD: stated.vitaminDMcg,
+  calcium: stated.calciumMg,
+  iron: stated.ironMg,
+  potassium: stated.potassiumMg,
+});
+
 /**
  * The API's `shownNutrition` as the screens read it. Typical values are the
  * concept's, never the product's: no total, allergen or health claim reads them.
  */
 export function toShownNutrition(
   shown:
-    | { facts: NutritionFactsValues; typicalOf?: { name: string } | null }
+    | {
+        facts: StatedNutrients & {
+          servingSize: { value: number; unitText: string | null } | null;
+        };
+        typicalOf?: { name: string } | null;
+      }
     | null
     | undefined,
 ): ShownNutritionValues | null {
-  return shown
-    ? { facts: shown.facts, typicalOf: shown.typicalOf?.name ?? null }
-    : null;
+  if (!shown) return null;
+  const { servingSize } = shown.facts;
+  return {
+    facts: {
+      ...nutrientsOf(shown.facts),
+      servingSize: servingSize?.value ?? null,
+      servingUnitText: servingSize?.unitText ?? null,
+    },
+    typicalOf: shown.typicalOf?.name ?? null,
+  };
 }
 
 // =============================================================================

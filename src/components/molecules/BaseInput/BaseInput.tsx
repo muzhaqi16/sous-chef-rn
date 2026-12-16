@@ -10,7 +10,6 @@ import { Text } from '#components/atoms/Text';
 type TextInputFocusEvent = Parameters<
   NonNullable<TextInputProps['onFocus']>
 >[0];
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import styles from '#components/molecules/BaseInput/BaseInput.styles';
 import {
@@ -18,7 +17,7 @@ import {
   ThemedTextInput,
   type ThemedTextInputRef,
 } from '#components/atoms/themedComponents';
-import { motion } from '#theme/motion';
+import { Reveal } from '#components/atoms/Reveal';
 import { kitTestIDs } from '#components/testIDs';
 import { useFieldAccessibility } from '#hooks/ui/useFieldAccessibility';
 
@@ -78,6 +77,9 @@ export const BaseInput: React.FC<BaseInputProps> = ({
     accessibilityHint,
   });
   const [isFocused, setIsFocused] = useState(false);
+  // The last message stays through the close, so it shrinks away with it.
+  const [shownError, setShownError] = useState(errorMessage);
+  if (errorMessage && errorMessage !== shownError) setShownError(errorMessage);
   const showClear = showClearIcon && (value === undefined || value.length > 0);
 
   const variantStyles = styles.useVariants({
@@ -99,70 +101,71 @@ export const BaseInput: React.FC<BaseInputProps> = ({
   return (
     <View style={[variantStyles.container, containerStyle]}>
       {label != null && <Text style={variantStyles.label}>{label}</Text>}
-      <View style={variantStyles.inputContainer}>
-        {leftIcon != null && (
-          <View style={variantStyles.leftIconWrapper}>{leftIcon}</View>
-        )}
-        <ThemedTextInput
-          ref={ref}
-          style={[
-            variantStyles.input,
-            multiline && variantStyles.inputMultiline,
-            rightIcon != null && variantStyles.inputWithRightIcon,
-            style,
-          ]}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          value={value}
-          multiline={multiline}
-          {...fieldAccessibility}
-          {...textInputProps}
-        />
-        {!!isLoading && (
-          <ThemedActivityIndicator
-            size="small"
-            style={variantStyles.leftIconWrapper}
-            accessible
-            accessibilityRole="progressbar"
-            accessibilityLabel={t('labels.loading')}
+      {/* The error carries its own spacing, out of the container's gap: a
+          gap would pop in as it opens. */}
+      <View>
+        <View style={variantStyles.inputContainer}>
+          {leftIcon != null && (
+            <View style={variantStyles.leftIconWrapper}>{leftIcon}</View>
+          )}
+          <ThemedTextInput
+            ref={ref}
+            style={[
+              variantStyles.input,
+              multiline && variantStyles.inputMultiline,
+              rightIcon != null && variantStyles.inputWithRightIcon,
+              style,
+            ]}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            value={value}
+            multiline={multiline}
+            {...fieldAccessibility}
+            {...textInputProps}
           />
-        )}
-        {!isLoading && !!showClear && (
-          <IconButton
-            name="close"
-            size="xsPlus"
-            tone="textSecondary"
-            onPress={() => onClear?.()}
-            accessibilityLabel={t('labels.clearInput')}
-            accessibilityRole="button"
-            // Over the text's end padding, so the glyph sits the text's inset
-            // from it; the target's slack insets it from the border.
-            pulled="start"
-          />
-        )}
-        {rightIcon != null && (
-          <View style={variantStyles.rightIconWrapper}>{rightIcon}</View>
-        )}
+          {!!isLoading && (
+            <ThemedActivityIndicator
+              size="small"
+              style={variantStyles.leftIconWrapper}
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={t('labels.loading')}
+            />
+          )}
+          {!isLoading && !!showClear && (
+            <IconButton
+              name="close"
+              size="xsPlus"
+              tone="textSecondary"
+              onPress={() => onClear?.()}
+              accessibilityLabel={t('labels.clearInput')}
+              accessibilityRole="button"
+              // Over the text's end padding, so the glyph sits the text's inset
+              // from it; the target's slack insets it from the border.
+              pulled="start"
+            />
+          )}
+          {rightIcon != null && (
+            <View style={variantStyles.rightIconWrapper}>{rightIcon}</View>
+          )}
+        </View>
+        <Reveal open={!!errorMessage}>
+          {shownError ? (
+            <Text
+              role="error"
+              tone="error"
+              testID={
+                textInputProps.testID
+                  ? kitTestIDs.inputError(textInputProps.testID)
+                  : undefined
+              }
+              style={variantStyles.errorText}
+            >
+              {shownError}
+            </Text>
+          ) : null}
+        </Reveal>
       </View>
-      {!!errorMessage && (
-        <Animated.View
-          entering={FadeIn.duration(motion.timing.FAST)}
-          exiting={FadeOut.duration(motion.timing.FAST)}
-        >
-          <Text
-            role="error"
-            tone="error"
-            testID={
-              textInputProps.testID
-                ? kitTestIDs.inputError(textInputProps.testID)
-                : undefined
-            }
-            style={variantStyles.errorText}
-          >
-            {errorMessage}
-          </Text>
-        </Animated.View>
-      )}
     </View>
   );
 };

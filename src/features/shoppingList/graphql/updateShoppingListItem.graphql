@@ -5,20 +5,22 @@
 fragment UpdateShoppingListItem_item on ShoppingListItem {
   id
   itemName
-  quantity
+  quantity {
+    value
+    unit {
+      id
+    }
+  }
   quantityInput
   purchaseInfo {
     isPurchased
   }
   version
   updatedAt
-  category
+  categoryName
   notes
-  unitName
-  unit {
-    id
-  }
-  sortOrder
+  unitLabel
+  positionKey
   item {
     version
     id

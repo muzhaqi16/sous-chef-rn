@@ -11,23 +11,33 @@ fragment ShoppingListItemConflict_shoppingListItem on ShoppingListItem {
   version
   id
   itemName
-  quantity
+  quantity {
+    value
+    unit {
+      id
+    }
+  }
+  packageSize {
+    value
+    unit {
+      id
+    }
+  }
   notes
-  category
+  categoryName
   priority
-  sortOrder
-  unitName
-  unit {
-    id
-  }
-  netWeight
-  netWeightUnit {
-    id
-  }
+  positionKey
+  unitLabel
   priceEstimate {
-    estimated {
-      amount
-      currencyCode
+    unitPrice {
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+      }
     }
   }
   storeInfo {

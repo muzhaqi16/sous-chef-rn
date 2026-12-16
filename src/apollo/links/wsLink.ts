@@ -118,9 +118,13 @@ let dialStage: DialStage = 'dialing';
 // THAT token, so it is stored only while that token still is.
 let dialRefreshToken: string | undefined;
 
-// The dial under way had its pair rotated over HTTP, so its params present no
-// refresh token: one rotation per pair, and HTTP's is the one. Read once.
-let dialRotatedOverHttp = false;
+// Lets go of the rotation gate the current dial's handshake holds.
+let releaseHandshake: (() => void) | null = null;
+
+const endHandshake = () => {
+  releaseHandshake?.();
+  releaseHandshake = null;
+};
 
 // One record per streak, then one per interval; the counter still counts every
 // dial. The backoff is capped, so an unattended failure would otherwise write
@@ -147,6 +151,11 @@ let shouldAutoReconnect = true;
 // radio for nothing, so the wait is gated rather than timed.
 let onlineWaiters: Array<() => void> = [];
 
+// A handshake holds the rotation gate until its ack or close, so one left
+// unanswered closes 4504 and re-dials (`wsCloseCodes.library.test.ts`). Half the
+// API's 10 s replay window, so a token a lost ack spent still ends no session.
+const HANDSHAKE_ACK_TIMEOUT_MS = 5_000;
+
 // Over its concurrent-subscription cap the server closes the socket (1000)
 // right after the handshake, so resetting the backoff on `connected` would
 // loop connect→close→reconnect at the base delay forever.
@@ -167,12 +176,22 @@ export const registerTokenRefresh = (
   refreshAccessToken = refresh;
 };
 
-// Same hand-off, one question: is the HTTP half mid-rotation right now?
-let isHttpRefreshInFlight: (() => boolean) | null = null;
-export const registerRefreshInFlightCheck = (
-  isInFlight: () => boolean,
-): void => {
-  isHttpRefreshInFlight = isInFlight;
+/** The socket's side of the one gate rotation passes (`refreshToken.ts`). */
+export interface RotationGate {
+  /** Resolves once an HTTP refresh in flight has settled. */
+  settled: () => Promise<unknown> | undefined;
+  /** Takes the gate for a handshake presenting a refresh token; null if held. */
+  holdForHandshake: (refreshToken: string) => (() => void) | null;
+}
+
+// Same hand-off. Until the HTTP half registers, nothing else presents the
+// refresh token, so a handshake always may.
+let rotationGate: RotationGate = {
+  settled: () => undefined,
+  holdForHandshake: () => () => undefined,
+};
+export const registerRotationGate = (gate: RotationGate): void => {
+  rotationGate = gate;
 };
 
 let connectionStableTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -343,28 +362,30 @@ const persistRotatedTokensFromAck = (payload: unknown): void => {
 };
 
 /**
- * A dial holding an expired access token has HTTP rotate the pair first, so it
- * dials on the new token. Awaited in `url()`, before the socket opens: the API
- * closes a socket whose init has not come within 3 s, and a refresh may not.
+ * A dial waits out an HTTP refresh in flight, so its handshake presents the
+ * pair that refresh stores, and one holding an expired access token has HTTP
+ * rotate it first. In `url()`, before the socket opens: the API closes a socket
+ * whose init has not come within 3 s, and a refresh may not.
  */
-const rotateExpiredTokenBeforeDial = async (): Promise<boolean> => {
+const rotateBeforeDial = async (): Promise<void> => {
+  await rotationGate.settled();
   const token = sessionAccessToken();
-  if (!token || !isTokenExpired(token) || !refreshAccessToken) return false;
-  const rotated = await refreshAccessToken().catch(() => null);
-  return rotated !== null;
+  if (!token || !isTokenExpired(token) || !refreshAccessToken) return;
+  await refreshAccessToken().catch(() => null);
 };
 
 const createWsClient = () => {
   return createClient({
     url: async () => {
       await awaitDialPermission();
-      dialRotatedOverHttp = await rotateExpiredTokenBeforeDial();
+      await rotateBeforeDial();
       dialledGeneration = redialGeneration;
       return wsUrl();
     },
     webSocketImpl: transport.webSocketImpl,
     lazy: true, // only connect on first subscribe
     keepAlive: transport.keepAliveMs ?? DEFAULT_KEEP_ALIVE_MS,
+    connectionAckWaitTimeout: HANDSHAKE_ACK_TIMEOUT_MS,
     // Unbounded: `awaitDialPermission` paces every dial, and a cap would end
     // real-time delivery for good after an outage longer than it.
     retryAttempts: Infinity,
@@ -403,12 +424,13 @@ const createWsClient = () => {
       }
 
       // Lets the handshake rotate an access token that expires mid-dial rather
-      // than refuse 4403. Withheld while the HTTP half presents it, as rotation
-      // is single-use; a dial then is refused 4403 and the next carries the pair.
-      const rotatedOverHttp = dialRotatedOverHttp;
-      dialRotatedOverHttp = false;
-      if (refreshToken && !rotatedOverHttp && !isHttpRefreshInFlight?.()) {
-        params.refreshToken = refreshToken;
+      // than refuse 4403, holding the rotation gate until its ack or close.
+      // Withheld while an HTTP refresh holds it, as rotation is single-use; a
+      // dial then is refused 4403 and the next carries the pair.
+      endHandshake();
+      if (refreshToken) {
+        releaseHandshake = rotationGate.holdForHandshake(refreshToken);
+        if (releaseHandshake) params.refreshToken = refreshToken;
       }
       dialRefreshToken = params.refreshToken;
 
@@ -433,8 +455,10 @@ const createWsClient = () => {
     },
     on: {
       connected: (_socket: unknown, payload: unknown) => {
-        // An ack's rotated tokens are kept even on a socket about to go.
+        // An ack's rotated tokens are kept even on a socket about to go, and
+        // stored before HTTP, waiting at the gate, reads them.
         persistRotatedTokensFromAck(payload);
+        endHandshake();
         // Asked to re-dial since this dial read its token and language: the
         // socket is closed again so the next dial reads the new ones.
         if (dialledGeneration !== redialGeneration) {
@@ -476,6 +500,7 @@ const createWsClient = () => {
         }
       },
       closed: (event: unknown) => {
+        endHandshake();
         setChannelOpen(false);
         // A close before the stability window must NOT reset the backoff
         // counter — clear the pending reset so rapid connect→close cycles

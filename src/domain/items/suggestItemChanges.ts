@@ -24,7 +24,7 @@ export interface EditableItemSnapshot {
    */
   canEdit: boolean;
   /**
-   * Does `createItemSuggestion` accept this item? Not viewer-scoped, and
+   * Does `createItemEditSuggestion` accept this item? Not viewer-scoped, and
    * STRUCTURAL only: the 5-pending cap and 10/hour limit come back as errors on
    * submit, not from here.
    */
@@ -47,7 +47,7 @@ export interface EditableItemSnapshot {
   imageUrl?: string;
 }
 
-/** A unit or brand as the item takes it: a picked one's id, or a typed name. */
+/** A brand as the item takes it: a picked one's id, or a typed name. */
 export type PickedOrTyped = { readonly id: string } | { readonly name: string };
 
 /** What a person proposes to change on an item: each field only where it changed. */
@@ -61,8 +61,12 @@ export interface SuggestedItemChanges {
   readonly primaryUpc?: string;
   readonly shelfLifeDays?: number;
   readonly shelfLifeOpenedDays?: number;
-  readonly netWeight?: { readonly value: number; readonly kind: NetWeightKind };
-  readonly displayUnit?: PickedOrTyped;
+  /** The figure travels with its unit: changing either states both. */
+  readonly netWeight?: {
+    readonly value: number;
+    readonly unit: { readonly id: string };
+    readonly kind: NetWeightKind;
+  };
   readonly baseDimension?: BaseDimension;
   /** The brand it takes, found or made by name; it never drops one by itself. */
   readonly brand?: PickedOrTyped;
@@ -154,19 +158,16 @@ export function buildSuggestibleItemChanges(
   const netWeight = formData.netWeights?.[0];
   // The form's size is a package size, so a size sent says so: a product whose
   // figure was a serving would otherwise keep reading the new one as a serving.
-  if (netWeight?.value != null && netWeight.value !== original.netWeight) {
-    changes.netWeight = { value: netWeight.value, kind: 'PACKAGE' };
-  }
-  // A free-typed unit leaves `unitId` undefined, so the name goes instead (the
-  // server finds-or-creates it); an explicit id wins. Diffing only the id would
-  // drop a free-typed unit change silently.
-  const unitName = norm(netWeight?.unitName);
-  if (netWeight?.unitId) {
-    if (netWeight.unitId !== original.displayUnitId) {
-      changes.displayUnit = { id: netWeight.unitId };
-    }
-  } else if (unitName && unitName !== norm(original.displayUnitName)) {
-    changes.displayUnit = { name: unitName };
+  if (
+    netWeight &&
+    (netWeight.value !== original.netWeight ||
+      netWeight.unitId !== original.displayUnitId)
+  ) {
+    changes.netWeight = {
+      value: netWeight.value,
+      unit: { id: netWeight.unitId },
+      kind: 'PACKAGE',
+    };
   }
   if (
     formData.baseDimension &&

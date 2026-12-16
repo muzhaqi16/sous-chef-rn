@@ -36,8 +36,10 @@ import { createHash } from 'crypto';
 // shipped since. Recipes' and usual stores' list policies went with their
 // queries: a stranded key, no purge. The cache stores every answer it is
 // handed now that no pending write's answer is marked: no purge. A full read
-// is batched (`syncSnapshots`), and no feed answer is cached: no purge.
-const REVIEWED_CACHE_POLICY_HASH = '04871467e1503f08';
+// is batched (`syncSnapshots`), and no feed answer is cached: no purge. A
+// Quantity keeps the readings a narrower answer leaves out (`valueTypePolicies`),
+// which shape-12's purge covers.
+const REVIEWED_CACHE_POLICY_HASH = 'f5d6741069923dd2';
 
 const FEATURES = join('src', 'features');
 
@@ -51,6 +53,7 @@ const shapeFiles = (): string[] => {
   return [
     join('src', 'apollo', 'cache.ts'),
     join('src', 'apollo', 'cacheFieldPolicies.ts'),
+    join('src', 'apollo', 'valueTypePolicies.ts'),
     join('src', 'apollo', 'feed', 'feedTypePolicies.ts'),
     // The assembly, not just the parts: dropping a feature from
     // `FEATURE_TYPE_POLICIES` uninstalls every policy it declares while the
@@ -65,6 +68,15 @@ const shapeFiles = (): string[] => {
  * redefinition are different reasons to purge, and only the first moves the
  * hash above. Without this, a bump made for the second reason is invisible.
  */
+// shape-14: the API's 5.0.0-d712610 renames the edit suggestion's types under
+// a field the client still reads (`ItemSuggestionSubmission` then,
+// `ItemEditSuggestionSubmission` now), which an old blob would hand My Reports
+// as a kind it does not know.
+// shape-13: the API's units release gives every figure its unit
+// (`PantryItem.heldQuantity` a number then, a Quantity now).
+// shape-12: the API's vocabulary release keeps field names with a new shape
+// (`ShoppingListItem.quantity` a number then, a Quantity now), which an old
+// blob would hand a reader as the old value.
 // shape-11: local writes hold no layer in Apollo's cache any more, so a blob
 // holding one is not restored.
 // shape-10: the API's group 10 contract (money as CurrencyAmount, typed
@@ -73,7 +85,26 @@ const shapeFiles = (): string[] => {
 // shape-9: `StorageLocation` gained a `version` and every read selects it, so a
 // location cached without one reads as incomplete offline. Purges those rows,
 // which no local write may stand in for (a version is never invented).
-const REVIEWED_CACHE_VERSION = 'shape-11';
+const REVIEWED_CACHE_VERSION = 'shape-14';
+
+/**
+ * The API contract the persisted cache and the stored queue were last reviewed
+ * against. A new contract can reshape what either holds, and moves no client
+ * file the hash covers. A breaking one bumps `CURRENT_CACHE_VERSION` and
+ * `QUEUE_FORMAT` (`src/apollo/offlineQueue/queueStore.ts`); then record the
+ * package here.
+ */
+const REVIEWED_API_SCHEMA = '5.0.0-d712610-s2352acc6aa2cba25';
+
+it('the stored shapes were reviewed against the installed API contract', () => {
+  const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
+    devDependencies: Record<string, string>;
+  };
+
+  expect(manifest.devDependencies['@muzhaqi16/api-schema']).toBe(
+    REVIEWED_API_SCHEMA,
+  );
+});
 
 it('the persisted cache version matches the decision recorded here', () => {
   const source = readFileSync(

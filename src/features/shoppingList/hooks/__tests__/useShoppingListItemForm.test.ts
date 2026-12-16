@@ -1,4 +1,9 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
+import { PIECE_REF } from '#entities/unit/domain/unit';
+import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import type { EditedLine } from '#entities/shoppingList/domain/listLine';
 import { useShoppingListItemForm } from '../useShoppingListItemForm';
 import { drainTimers } from '#/test-utils/drainTimers';
@@ -26,7 +31,7 @@ afterEach(() => {
 describe('useShoppingListItemForm', () => {
   describe('initial state', () => {
     it('returns default form state', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       expect(result.current.values).toEqual({
         itemName: '',
@@ -48,7 +53,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('accepts initial state overrides', () => {
-      const { result } = renderHook(() =>
+      const { result } = renderHookOnDevice(() =>
         useShoppingListItemForm({
           itemName: 'Milk',
           quantityInput: '2',
@@ -63,7 +68,7 @@ describe('useShoppingListItemForm', () => {
 
   describe('updateField', () => {
     it('updates a single field', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFieldValue('itemName', 'Eggs');
@@ -73,7 +78,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('preserves other fields when updating one', () => {
-      const { result } = renderHook(() =>
+      const { result } = renderHookOnDevice(() =>
         useShoppingListItemForm({ itemName: 'Milk', quantityInput: '2' }),
       );
 
@@ -94,9 +99,9 @@ describe('useShoppingListItemForm', () => {
         itemName: 'Butter',
         quantity: 2,
         quantityInput: '2',
-        unitName: 'lb',
+        unitLabel: 'lb',
         notes: 'Unsalted',
-        category: 'Dairy',
+        categoryName: 'Dairy',
         unitId: 'unit-1',
         estimatedPrice: { amount: 5.99, currencyCode: 'USD' },
         priority: 0,
@@ -109,7 +114,7 @@ describe('useShoppingListItemForm', () => {
     }
 
     it('populates form state from the edited line', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(editedLine());
@@ -125,7 +130,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('falls back to quantity string when quantityInput is missing', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(editedLine({ quantityInput: null }));
@@ -135,7 +140,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('re-formats the float the API echoes back as quantityInput', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(
@@ -147,7 +152,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('seeds a quantity no fraction fits rounded to three decimals', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(
@@ -159,7 +164,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('keeps text no parser can read as the user wrote it', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(
@@ -171,7 +176,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('defaults to "1" when both quantityInput and quantity are missing', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(
@@ -183,7 +188,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('handles missing unit', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(editedLine({ unitId: null }));
@@ -193,7 +198,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('populates brand and net weight from the item', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(
@@ -204,7 +209,6 @@ describe('useShoppingListItemForm', () => {
               id: 'unit-g',
               name: 'gram',
               symbol: 'g',
-              localizedSymbolForms: { one: 'g', other: 'g' },
             },
           }),
         );
@@ -222,7 +226,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('handles missing priceEstimate', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem(
@@ -237,15 +241,15 @@ describe('useShoppingListItemForm', () => {
   });
 
   describe('dirty tracking', () => {
-    it('reports nothing dirty when no initial state saved', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('reports nothing dirty when no initial state saved', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       expect(result.current.hasDirtyFields).toBe(false);
-      expect(result.current.buildDirtyInput('USD')).toEqual({});
+      expect(await result.current.buildDirtyInput('USD')).toEqual({});
     });
 
-    it('detects dirty fields after setFromItem + change', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('detects dirty fields after setFromItem + change', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem({
@@ -253,9 +257,9 @@ describe('useShoppingListItemForm', () => {
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
-          unitName: '',
+          unitLabel: '',
           notes: '',
-          category: '',
+          categoryName: '',
           unitId: null,
           estimatedPrice: null,
           priority: 0,
@@ -275,7 +279,7 @@ describe('useShoppingListItemForm', () => {
       });
 
       expect(result.current.hasDirtyFields).toBe(true);
-      expect(result.current.buildDirtyInput('USD')).toEqual({
+      expect(await result.current.buildDirtyInput('USD')).toEqual({
         itemName: 'Whole Milk',
       });
     });
@@ -283,8 +287,8 @@ describe('useShoppingListItemForm', () => {
     // `storeName` is the display label for `storeId` and no submit path sends
     // it. On react-hook-form's whole-form `isDirty` an edit to it alone fired
     // `updateShoppingListItem` with an empty input.
-    it('does not count storeName, which no submit path sends', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('does not count storeName, which no submit path sends', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFieldValue('storeName', 'Corner Shop');
@@ -293,11 +297,11 @@ describe('useShoppingListItemForm', () => {
       // Never marked dirty at all — excluded in `setFieldValue`, not
       // subtracted afterwards.
       expect(result.current.hasDirtyFields).toBe(false);
-      expect(result.current.buildDirtyInput('USD')).toEqual({});
+      expect(await result.current.buildDirtyInput('USD')).toEqual({});
     });
 
     it('counts storeId, which is sent', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFieldValue('storeId', 'store-1');
@@ -308,41 +312,65 @@ describe('useShoppingListItemForm', () => {
   });
 
   describe('buildUnitInput', () => {
-    it('returns nested unit object from form state', () => {
-      const { result } = renderHook(() =>
-        useShoppingListItemForm({ unit: 'gallon' }),
+    it('sends a unit the device holds by id, labelled as typed', async () => {
+      const { result } = renderHookOnDevice(
+        () => useShoppingListItemForm({ unit: 'gallons' }),
+        {
+          seed: [
+            theReference({
+              units: [{ id: 'unit-gal', name: 'gallon', symbol: 'gal' }],
+            }),
+          ],
+        },
       );
 
-      expect(result.current.buildUnitInput()).toEqual({
-        unit: { name: 'gallon' },
-        unitLabel: 'gallon',
+      expect(await result.current.buildUnitInput()).toEqual({
+        unit: { id: 'unit-gal' },
+        unitLabel: 'gallons',
       });
     });
 
-    it('refers to a picked unit by id, labelled as typed', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    // The API refuses a unit by a word no unit has; the line keeps the word.
+    it('sends a word no unit has as a piece, labelled as typed', async () => {
+      const { result } = renderHookOnDevice(
+        () => useShoppingListItemForm({ unit: 'bunch' }),
+        {
+          link: new EdgeServer().answers(GetUnitBySymbolDocument, {
+            unitBySymbol: null,
+          }).link,
+        },
+      );
+
+      expect(await result.current.buildUnitInput()).toEqual({
+        unit: PIECE_REF,
+        unitLabel: 'bunch',
+      });
+    });
+
+    it('refers to a picked unit by id, labelled as typed', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFieldValue('unit', 'gallon');
         result.current.setFieldValue('selectedUnitId', 'unit-123');
       });
 
-      expect(result.current.buildUnitInput()).toEqual({
+      expect(await result.current.buildUnitInput()).toEqual({
         unit: { id: 'unit-123' },
         unitLabel: 'gallon',
       });
     });
 
-    it('returns empty object when no unit data', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('returns empty object when no unit data', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
-      expect(result.current.buildUnitInput()).toEqual({});
+      expect(await result.current.buildUnitInput()).toEqual({});
     });
   });
 
   describe('buildDirtyInput', () => {
-    it('returns empty object when nothing is dirty', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('returns empty object when nothing is dirty', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem({
@@ -350,9 +378,9 @@ describe('useShoppingListItemForm', () => {
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
-          unitName: '',
+          unitLabel: '',
           notes: '',
-          category: '',
+          categoryName: '',
           unitId: null,
           estimatedPrice: null,
           priority: 0,
@@ -363,11 +391,11 @@ describe('useShoppingListItemForm', () => {
         });
       });
 
-      expect(result.current.buildDirtyInput('USD')).toEqual({});
+      expect(await result.current.buildDirtyInput('USD')).toEqual({});
     });
 
-    it('includes only changed fields', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('includes only changed fields', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem({
@@ -375,9 +403,9 @@ describe('useShoppingListItemForm', () => {
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
-          unitName: '',
+          unitLabel: '',
           notes: '',
-          category: 'Dairy',
+          categoryName: 'Dairy',
           unitId: null,
           estimatedPrice: null,
           priority: 0,
@@ -393,14 +421,14 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('category', 'Beverages');
       });
 
-      const dirty = result.current.buildDirtyInput('USD');
+      const dirty = await result.current.buildDirtyInput('USD');
       expect(dirty.itemName).toBe('Whole Milk');
-      expect(dirty.category).toBe('Beverages');
+      expect(dirty.categoryName).toBe('Beverages');
       expect(dirty).not.toHaveProperty('notes');
     });
 
-    it('sends quantityInput as raw string under "quantity" key', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('sends quantityInput as raw string under "quantity" key', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem({
@@ -408,9 +436,9 @@ describe('useShoppingListItemForm', () => {
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
-          unitName: '',
+          unitLabel: '',
           notes: '',
-          category: '',
+          categoryName: '',
           unitId: null,
           estimatedPrice: null,
           priority: 0,
@@ -425,12 +453,12 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('quantityInput', '1/2');
       });
 
-      const dirty = result.current.buildDirtyInput('USD');
+      const dirty = await result.current.buildDirtyInput('USD');
       expect(dirty.quantity).toBe('1/2');
     });
 
-    it('includes estimatedPrice as an amount in the list currency when dirty', () => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+    it('includes estimatedPrice as an amount in the list currency when dirty', async () => {
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem({
@@ -438,9 +466,9 @@ describe('useShoppingListItemForm', () => {
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
-          unitName: '',
+          unitLabel: '',
           notes: '',
-          category: '',
+          categoryName: '',
           unitId: null,
           estimatedPrice: null,
           priority: 0,
@@ -455,7 +483,7 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('estimatedPrice', '4.99');
       });
 
-      const dirty = result.current.buildDirtyInput('USD');
+      const dirty = await result.current.buildDirtyInput('USD');
       expect(dirty.pricing).toEqual({
         estimatedPrice: { amount: 4.99, currencyCode: 'USD' },
       });
@@ -464,16 +492,16 @@ describe('useShoppingListItemForm', () => {
 
   describe('buildDirtyInput — brand and net weight', () => {
     const seed = (overrides: Partial<EditedLine> = {}) => {
-      const { result } = renderHook(() => useShoppingListItemForm());
+      const { result } = renderHookOnDevice(() => useShoppingListItemForm());
       act(() => {
         result.current.setFromItem({
           id: 'line-1',
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
-          unitName: '',
+          unitLabel: '',
           notes: '',
-          category: '',
+          categoryName: '',
           unitId: null,
           estimatedPrice: null,
           priority: 0,
@@ -484,7 +512,6 @@ describe('useShoppingListItemForm', () => {
             id: 'unit-g',
             name: 'gram',
             symbol: 'g',
-            localizedSymbolForms: { one: 'g', other: 'g' },
           },
           ...overrides,
         });
@@ -492,39 +519,39 @@ describe('useShoppingListItemForm', () => {
       return result;
     };
 
-    it('sends a picked brand by id', () => {
+    it('sends a picked brand by id', async () => {
       const result = seed();
       act(() => {
         result.current.setFieldValue('brandId', 'brand-2');
         result.current.setFieldValue('brand', 'Chobani');
       });
-      expect(result.current.buildDirtyInput('USD').brand).toEqual({
+      expect((await result.current.buildDirtyInput('USD')).brand).toEqual({
         id: 'brand-2',
       });
     });
 
-    it('sends a typed brand by name so the server can find-or-create it', () => {
+    it('sends a typed brand by name so the server can find-or-create it', async () => {
       const result = seed();
       act(() => {
         // Free typing clears the picked id, as BrandAutocompleteField does.
         result.current.setFieldValue('brandId', null);
         result.current.setFieldValue('brand', 'Chobani');
       });
-      expect(result.current.buildDirtyInput('USD').brand).toEqual({
+      expect((await result.current.buildDirtyInput('USD')).brand).toEqual({
         name: 'Chobani',
       });
     });
 
-    it('removes the brand with an explicit null when cleared', () => {
+    it('removes the brand with an explicit null when cleared', async () => {
       const result = seed();
       act(() => {
         result.current.setFieldValue('brandId', null);
         result.current.setFieldValue('brand', '');
       });
-      expect(result.current.buildDirtyInput('USD').brand).toBeNull();
+      expect((await result.current.buildDirtyInput('USD')).brand).toBeNull();
     });
 
-    it('clears the estimated price when the field is emptied', () => {
+    it('clears the estimated price when the field is emptied', async () => {
       // `PricingEstimatesInput.estimatedPrice` is nullable: an emptied field is
       // a clear, and leaving `pricing` out would keep the old price on the server.
       const result = seed({
@@ -533,50 +560,50 @@ describe('useShoppingListItemForm', () => {
       act(() => {
         result.current.setFieldValue('estimatedPrice', '');
       });
-      expect(result.current.buildDirtyInput('USD').pricing).toEqual({
+      expect((await result.current.buildDirtyInput('USD')).pricing).toEqual({
         estimatedPrice: null,
       });
     });
 
-    it('leaves the price out of the input when it is not touched', () => {
+    it('leaves the price out of the input when it is not touched', async () => {
       const result = seed({
         estimatedPrice: { amount: 5.99, currencyCode: 'USD' },
       });
       act(() => {
         result.current.setFieldValue('notes', 'organic');
       });
-      expect(result.current.buildDirtyInput('USD')).not.toHaveProperty(
+      expect(await result.current.buildDirtyInput('USD')).not.toHaveProperty(
         'pricing',
       );
     });
 
-    it('leaves brand and net weight out when they did not change', () => {
+    it('leaves brand and net weight out when they did not change', async () => {
       const result = seed();
       act(() => {
         result.current.setFieldValue('notes', 'changed');
       });
-      const dirty = result.current.buildDirtyInput('USD');
+      const dirty = await result.current.buildDirtyInput('USD');
       expect(dirty).not.toHaveProperty('brand');
       expect(dirty).not.toHaveProperty('netWeight');
     });
 
-    it('sends the net weight with its unit when either changes', () => {
+    it('sends the net weight with its unit when either changes', async () => {
       const result = seed();
       act(() => {
         result.current.setFieldValue('netWeight', '750');
       });
-      expect(result.current.buildDirtyInput('USD').netWeight).toEqual({
+      expect((await result.current.buildDirtyInput('USD')).netWeight).toEqual({
         netWeight: 750,
         netWeightUnitId: 'unit-g',
       });
     });
 
-    it('clears the net weight with an explicit null when emptied', () => {
+    it('clears the net weight with an explicit null when emptied', async () => {
       const result = seed();
       act(() => {
         result.current.setFieldValue('netWeight', '');
       });
-      expect(result.current.buildDirtyInput('USD').netWeight).toEqual({
+      expect((await result.current.buildDirtyInput('USD')).netWeight).toEqual({
         netWeight: null,
       });
     });
@@ -616,7 +643,7 @@ describe('useShoppingListItemForm', () => {
 
   describe('parseQuantityInput', () => {
     it('parses integer input', () => {
-      const { result } = renderHook(() =>
+      const { result } = renderHookOnDevice(() =>
         useShoppingListItemForm({ quantityInput: '3' }),
       );
 
@@ -624,7 +651,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('parses fractional input', () => {
-      const { result } = renderHook(() =>
+      const { result } = renderHookOnDevice(() =>
         useShoppingListItemForm({ quantityInput: '1/2' }),
       );
 
@@ -632,7 +659,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('returns null for invalid input', () => {
-      const { result } = renderHook(() =>
+      const { result } = renderHookOnDevice(() =>
         useShoppingListItemForm({ quantityInput: 'abc' }),
       );
 
@@ -640,7 +667,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('returns null for zero quantity', () => {
-      const { result } = renderHook(() =>
+      const { result } = renderHookOnDevice(() =>
         useShoppingListItemForm({ quantityInput: '0' }),
       );
 
@@ -648,7 +675,7 @@ describe('useShoppingListItemForm', () => {
     });
 
     it('returns null for negative quantity', () => {
-      const { result } = renderHook(() =>
+      const { result } = renderHookOnDevice(() =>
         useShoppingListItemForm({ quantityInput: '-1' }),
       );
 

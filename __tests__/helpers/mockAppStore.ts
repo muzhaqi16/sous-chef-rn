@@ -80,12 +80,6 @@ export function mockAppStore(state: Partial<RootState>) {
       selectedHomeId: state.selectedHomeId,
       setSelectedHomeId: state.setSelectedHomeId,
     })),
-    usePreferences: jest.fn(() => ({
-      theme: state.theme,
-      language: state.language,
-      setTheme: state.setTheme,
-      setLanguage: state.setLanguage,
-    })),
     useNavigationUtils: jest.fn(() => ({
       getUserNavigationState: state.getUserNavigationState,
       setUserNavigationState: state.setUserNavigationState,

@@ -10,7 +10,7 @@ import {
   type ActionVariant,
   type HeaderAction,
 } from '#components/molecules/HeaderActionIcon';
-import { hitSlop, sizes } from '#theme/foundations/sizes';
+import { sizes } from '#theme/foundations/sizes';
 import type { Theme } from '#theme/themes';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { commonStyles } from '#styles/commonStyles';
@@ -114,7 +114,6 @@ const BarActionButton: React.FC<{
       disabled={!!action.disabled || (!isText && !!action.loading)}
       testID={action.testID}
       accessibilityLabel={action.accessibilityLabel}
-      hitSlop={placement === 'bar' ? hitSlop.lg : undefined}
     >
       {content}
     </ActionTarget>
@@ -167,6 +166,8 @@ export const gutterTargetGeometry = (theme: Theme) => {
 
 const styles = StyleSheet.create(theme => {
   const { box, pull } = gutterTargetGeometry(theme);
+  const barPull =
+    (theme.sizes.touchTarget.md - theme.sizes.touchTarget.min) / 2;
   return {
     group: (pulled: boolean) => ({
       flexDirection: 'row',
@@ -180,9 +181,14 @@ const styles = StyleSheet.create(theme => {
     target: (placement: Placement, isText: boolean) =>
       placement === 'bar'
         ? {
-            minWidth: theme.sizes.touchTarget.md,
-            minHeight: theme.sizes.touchTarget.md,
-            ...(isText && { paddingHorizontal: GLYPH_SLACK }),
+            // The bar's inset reserves the 44 pt box; a floor past it is
+            // pulled, so the glyphs stay where the inset puts them.
+            minWidth: theme.sizes.touchTarget.min,
+            minHeight: theme.sizes.touchTarget.min,
+            marginVertical: barPull,
+            ...(isText
+              ? { paddingHorizontal: GLYPH_SLACK }
+              : { marginHorizontal: barPull }),
             justifyContent: 'center',
             alignItems: 'center',
           }

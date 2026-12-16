@@ -15,6 +15,7 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { expiryFromDays, expiryLabel } from '#domain/expiry';
 import { formatQuantityDisplay } from '#utils/formatQuantity';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
 import type {
@@ -36,17 +37,18 @@ type Sections = NonNullable<
 >['suggestions'];
 type SuggestionRow = Sections['popular'][number];
 
-/** How much a low-stock stack holds, when the row can name its unit. */
-const amountLeft = (row: Sections['lowStock'][number], t: Translate) => {
-  const { currentQuantity, defaultUnit } = row;
-  // On a held-stack row the API's `defaultUnit` is the item's default, which
-  // need not be the stack's own unit (`defaultUnitId`).
-  if (currentQuantity === null || defaultUnit?.id !== row.defaultUnitId) {
-    return null;
-  }
+/** How much a low-stock stack holds, when the device holds the unit it names. */
+const amountLeft = (
+  row: Sections['lowStock'][number],
+  units: UnitIndex,
+  t: Translate,
+) => {
+  const held = row.currentAmount;
+  const unit = held && units.get(held.unitId);
+  if (!held || !unit) return null;
   return t('addToPantry.amountLeft', {
-    count: currentQuantity,
-    amount: formatQuantityDisplay(currentQuantity, defaultUnit),
+    count: held.value,
+    amount: formatQuantityDisplay(held.value, unit),
   });
 };
 
@@ -64,13 +66,14 @@ export function usePantryItemSuggestions({
   SuggestionActions {
   const { t } = useTranslation();
   const today = useToday();
+  const units = useUnitIndex();
   const skipped = skip || !pantryId;
 
   // Not skipped offline: `offlineReadLink` serves a cached read and answers a
   // miss with an error, which `useDataState` classifies as offline.
   const { data, loading, error, refetch } = useQuery(
     GetPantryItemSuggestionsDocument,
-    skipped ? skipToken : { variables: { pantryId, limit, today } },
+    skipped ? skipToken : { variables: { pantryId, first: limit, today } },
   );
 
   useApolloErrorLogger(GetPantryItemSuggestionsDocument, error);
@@ -91,7 +94,7 @@ export function usePantryItemSuggestions({
     itemId: row.itemId,
     name: row.name,
     source: row.source,
-    category: row.category,
+    categoryName: row.categoryName,
     imageUrl: resolveImageUrl(row),
     defaultUnitId: row.defaultUnitId,
     pantryItemId: row.pantryItemId,
@@ -108,7 +111,7 @@ export function usePantryItemSuggestions({
   );
   const grouped = {
     lowStock: visibleInAlert(sections?.lowStock ?? [], leftOut).map(row =>
-      toRow(row, amountLeft(row, t)),
+      toRow(row, amountLeft(row, units, t)),
     ),
     expiringSoon: visibleInAlert(sections?.expiringSoon ?? [], leftOut).map(
       row =>

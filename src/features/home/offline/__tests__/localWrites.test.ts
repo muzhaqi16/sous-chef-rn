@@ -114,7 +114,11 @@ describe('creating a home', () => {
     );
     const operationName = operationNameOf(CreateHomeDocument);
     const variables = {
-      input: { id: 'home-new', name: 'Cabin', createDefaultPantry: false },
+      input: {
+        id: 'home-new',
+        name: 'Cabin',
+        shouldCreateDefaultPantry: false,
+      },
     };
     const given = {
       home: variables.input,

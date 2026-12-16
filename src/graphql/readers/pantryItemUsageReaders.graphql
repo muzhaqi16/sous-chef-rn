@@ -8,16 +8,28 @@ fragment PantryItemUsageReaders on PantryItemUsage {
     version
   }
   purpose
-  quantityUsed
-  statedAmount {
-    ...MeasureReaders
+  quantityUsed {
+    unit {
+      id
+    }
+    unitId
+    value
   }
-  totalCost {
+  statedAmount {
+    imperial {
+      unitId
+      value
+    }
+    metric {
+      unitId
+      value
+    }
+    unitId
+    value
+  }
+  totalPrice {
     amount
     currencyCode
-  }
-  usageUnit {
-    id
   }
   usedAt
 }

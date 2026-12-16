@@ -13,6 +13,7 @@ import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import { useStore } from '#store';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
+import { lightTheme } from '#theme/themes';
 import {
   initialOnboardingProgress,
   useOnboardingProgressStore,
@@ -43,8 +44,8 @@ async function arrive({
     user: {
       id: 'user-1',
       email: 'maya@example.com',
-      emailVerified: true,
-      onBoarded: false,
+      isEmailVerified: true,
+      isOnboarded: false,
       ...(firstName ? { firstName } : {}),
     },
   });
@@ -95,6 +96,17 @@ describe('HouseholdStepScreen — the greeting', () => {
     expect(screen.getByText(t('onBoarding.householdTitle'))).toBeTruthy();
     await user.press(screen.getByTestId(onboardingTestIDs.householdHomeName));
     expect(screen.getByText(t('onBoarding.renameHomeTitle'))).toBeTruthy();
+  });
+
+  it('takes a rename at the platform floor', async () => {
+    await arrive();
+
+    expect(screen.getByTestId(onboardingTestIDs.householdHomeName)).toHaveStyle(
+      {
+        minWidth: lightTheme.sizes.touchTarget.min,
+        minHeight: lightTheme.sizes.touchTarget.min,
+      },
+    );
   });
 
   it('greets without a name when the account has none', async () => {

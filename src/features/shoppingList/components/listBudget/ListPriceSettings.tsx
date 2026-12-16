@@ -25,7 +25,7 @@ interface ListPriceSettingsProps {
   budgetAmount: number | null;
   /** The store being shopped, as the list holds it. */
   store: Store | null;
-  priceTracking: boolean;
+  isPriceTrackingEnabled: boolean;
   /** Who may change them; others read the values. */
   canEdit: boolean;
   /** Saves the finished field, once it reads as a budget. */
@@ -40,7 +40,7 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
   currency,
   budgetAmount,
   store,
-  priceTracking,
+  isPriceTrackingEnabled,
   canEdit,
   onBudgetDone,
   onPickStore,
@@ -152,13 +152,13 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
         {canEdit ? (
           <BaseSwitch
             accessibilityLabel={t('shoppingListScreens.priceTrackingLabel')}
-            value={priceTracking}
+            value={isPriceTrackingEnabled}
             onValueChange={onPriceTrackingChange}
             testID={shoppingListTestIDs.priceTrackingSwitch}
           />
         ) : (
           <Text role="bodyStrong" tone="secondary">
-            {priceTracking ? t('labels.yes') : t('labels.no')}
+            {isPriceTrackingEnabled ? t('labels.yes') : t('labels.no')}
           </Text>
         )}
       </View>

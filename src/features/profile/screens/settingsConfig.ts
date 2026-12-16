@@ -96,7 +96,7 @@ export const PERSONAL_INFO_CONFIG: SettingSectionConfig<PersonalInfoItemConfig>[
           keyboardType: 'phone-pad',
         },
         {
-          key: 'dateOfBirth',
+          key: 'bornOn',
           labelKey: 'personalInformation.dateOfBirth',
           type: 'text',
           placeholderKey: 'personalInformation.dateOfBirthPlaceholder',

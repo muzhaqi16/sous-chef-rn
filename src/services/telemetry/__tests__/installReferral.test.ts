@@ -141,8 +141,8 @@ describe('startInstallReferral', () => {
         user: {
           id: 'u1',
           email: 'a@b.c',
-          emailVerified: false,
-          onBoarded: false,
+          isEmailVerified: false,
+          isOnboarded: false,
         },
         accessToken: 'token',
       });

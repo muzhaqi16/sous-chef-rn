@@ -11,7 +11,6 @@ import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
-import { localizeNumericHint } from '#utils/formatters/number';
 import {
   formatNetWeightDisplay,
   formatQuantityForInput,
@@ -129,7 +128,7 @@ const AdjustQuantityForm: React.FC<
             })
           : formatQuantityForInput(pantryItem.quantity, {
               notation: resolveQuantityNotation(
-                pantryItem.unit.displayAsFraction,
+                pantryItem.unit.isDisplayedAsFraction,
               ),
             }),
         reason: '',
@@ -210,7 +209,7 @@ const AdjustQuantityForm: React.FC<
               ) : (
                 <FormattedItemSubtitle
                   quantity={pantryItem.quantity}
-                  displayAsFraction={pantryItem.unit.displayAsFraction}
+                  isDisplayedAsFraction={pantryItem.unit.isDisplayedAsFraction}
                   unit={pantryItem.unit}
                 />
               )}
@@ -247,7 +246,6 @@ const AdjustQuantityForm: React.FC<
                 value={field.value}
                 onChangeText={field.onChange}
                 error={fieldState.error?.message}
-                placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
               />
             )}
           />

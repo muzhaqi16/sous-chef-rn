@@ -49,7 +49,7 @@ export const TemplateSheets: React.FC<TemplateSheetsProps> = ({
 
   const handleCreateFromTemplate = async (config: {
     templateId: string;
-    startDate: string;
+    startsOn: string;
     name?: string;
     servings?: number;
   }) => {

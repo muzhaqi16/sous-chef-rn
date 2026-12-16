@@ -34,12 +34,12 @@ async function turnOn(
 
 describe('useTurnOnPush', () => {
   it('asks the OS, writes push with what goes beside it, then delivers the token', async () => {
-    const on = await turnOn({ expirationNotifications: true });
+    const on = await turnOn({ isExpirationNotificationsEnabled: true });
 
     expect(on).toBe(true);
     expect(PermissionService.request).toHaveBeenCalledWith('notifications');
     expect(write.mock.calls).toEqual([
-      [{ expirationNotifications: true, pushEnabled: true }],
+      [{ isExpirationNotificationsEnabled: true, isPushEnabled: true }],
     ]);
     expect(registerDeviceInBackground).toHaveBeenCalled();
   });
@@ -47,7 +47,7 @@ describe('useTurnOnPush', () => {
   it('offers the system settings when the prompt is refused, writing nothing', async () => {
     jest.mocked(PermissionService.request).mockResolvedValue('denied');
 
-    const on = await turnOn({ expirationNotifications: true });
+    const on = await turnOn({ isExpirationNotificationsEnabled: true });
 
     expect(on).toBe(false);
     expect(write).not.toHaveBeenCalled();

@@ -40,8 +40,8 @@ export function useEarlierPurchases(itemId: string | null): EarlierPurchases {
       ? {
           homeId,
           itemId,
-          fromDate: new Date(start).toISOString(),
-          toDate: new Date(end).toISOString(),
+          purchasedAtOrAfter: new Date(start).toISOString(),
+          purchasedAtOrBefore: new Date(end).toISOString(),
         }
       : null;
   // Keyed by its filters, so it shares no entry with another read; a lookup
@@ -59,7 +59,7 @@ export function useEarlierPurchases(itemId: string | null): EarlierPurchases {
     variables &&
     purchases.variables.itemId === variables.itemId &&
     purchases.variables.homeId === variables.homeId &&
-    purchases.variables.fromDate === variables.fromDate
+    purchases.variables.purchasedAtOrAfter === variables.purchasedAtOrAfter
       ? purchases.data
       : undefined;
   const connection = answered?.home?.purchasesConnection;

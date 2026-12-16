@@ -32,6 +32,7 @@ import {
 } from '#entities/storeChain/storeChainData';
 import { heldEntry } from '#utils/heldEntry';
 import { useFeedStalled } from '#hooks/data/feedState';
+import { moneyOf } from '#entities/currency/moneyData';
 
 const NO_LISTS: ListSummary[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
@@ -50,8 +51,8 @@ const listedOf = (list: ShoppingListRow): ListSummary => ({
 const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
   id: list.id,
   name: list.name,
-  currency: list.currency,
-  tracksPrices: list.priceTracking,
+  currencyCode: list.currencyCode,
+  tracksPrices: list.isPriceTrackingEnabled,
   description: list.description,
   status: list.status,
   isDefault: list.isDefault,
@@ -61,19 +62,19 @@ const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
   totalItems: list.totalItems,
   completedItems: list.completedItems,
   canMoveToPantry: list.canMoveToPantry,
-  budget: list.budgetAmount,
-  totalCost: list.totalCost,
+  budget: list.budgetAmount && moneyOf(list.budgetAmount),
+  totalCost: list.totalPrice && moneyOf(list.totalPrice),
   targetStore: list.targetStore && {
     id: list.targetStore.id,
     name: list.targetStore.name,
     chain: heldEntry(chains, list.targetStore.chain),
   },
-  completedShopDate: list.completedShopDate,
+  completedAt: list.completedAt,
   isRecurring: list.isRecurring,
   recurringPattern: list.recurringPattern,
-  nextRecurringDate: list.nextRecurringDate,
-  reminderEnabled: list.reminderEnabled,
-  reminderDate: list.reminderDate,
+  nextRecurringDate: list.nextRecurrenceOn,
+  isReminderEnabled: list.isReminderEnabled,
+  reminderDate: list.reminderOn,
   shareCode: list.shareCode,
   shareLink: list.shareLink?.universal ?? null,
   templateName: list.templateName,
@@ -94,7 +95,7 @@ const collaboratorOf = (
   canEditItems: row.canEditItems,
   canMarkPurchased: row.canMarkPurchased,
   canInviteOthers: row.canInviteOthers,
-  invitedAt: row.invitedAt,
+  sentAt: row.sentAt,
   collaborator: row.collaborator,
 });
 

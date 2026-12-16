@@ -52,12 +52,21 @@ export interface AddItemSheetConfig<
   emptyStateSubtextKey: TranslationKey;
 }
 
-export interface AddItemSheetProps<
-  T extends BaseSuggestionItem = BaseSuggestionItem,
-> {
+export interface AddItemSheetProps {
   visible: boolean;
   /** pantryId or shoppingListId. */
   contextId: string | undefined;
+  onClose: () => void;
+  /**
+   * One opening: an `AddItemSheetContent` under the component that reads the
+   * owner's data, so what that data changes re-renders the content in place.
+   */
+  children: React.ReactNode;
+}
+
+export interface AddItemSheetContentProps<
+  T extends BaseSuggestionItem = BaseSuggestionItem,
+> {
   onClose: () => void;
   config: AddItemSheetConfig<T>;
   suggestions: SuggestionsHookResult<T>;

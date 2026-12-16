@@ -6,16 +6,13 @@ import {
   useRef,
 } from 'react';
 import { useKeyboardState } from 'react-native-keyboard-controller';
-import {
-  useShowTutorials,
-  useToursMetElsewhere,
-  useUserId,
-} from '#store/useAppStore';
+import { useShowTutorials } from '#store/useAppStore';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useTutorialResetSignal } from '#hooks/ui/useTutorialResetSignal';
 import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
-import { markFeatureHintShown } from '#store/tipAccessors';
+import { hintKey } from '#entities/account/domain/tutorialProgress';
+import { useChangeTutorialProgress } from '#entities/account/tutorialProgressData';
 import { Telemetry } from '#services/telemetry';
 import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
 import {
@@ -124,25 +121,21 @@ export const useTutorialSequence = ({
   tourId,
   startedByUser: startedHere = false,
 }: UseTutorialSequenceOptions): UseTutorialSequenceReturn => {
-  const userId = useUserId();
   const tutorialsEnabled = useShowTutorials();
   const session = useTutorialSession();
   const overlayOpen = useOverlayOpen();
   const keyboardShown = useKeyboardState(keyboard => keyboard.isVisible);
   const tour = tourId ?? steps[0]?.featureId ?? '';
   const slot = useUnpromptedSlot(tour);
-  // Set up on another device before its first sign-in here: it met its tours
-  // there, so none shows here unasked.
-  const toursMetElsewhere = useToursMetElsewhere(userId);
   // Started here, or from the Getting started card for this tour.
   const startedByUser = startedHere || session.startedGuides.has(tour);
   const startDelay = startedByUser
     ? Math.min(askedDelay, USER_STARTED_DELAY_MS)
     : askedDelay;
 
-  // Incrementing this forces re-derivation of activeStepIndex after
-  // MMKV writes (advance/skipAll). Without it React wouldn't know to re-render
-  // because MMKV writes don't trigger React state updates on their own.
+  // Incrementing this forces re-derivation of activeStepIndex after a hint is
+  // marked (advance/skipAll): the hints are read outside React, so the write
+  // alone re-renders nothing.
   const [generation, setGeneration] = useState(0);
 
   const [hasStarted, setHasStarted] = useState(false);
@@ -169,10 +162,7 @@ export const useTutorialSequence = ({
   // screen.
   const allowed = startedByUser
     ? true
-    : tutorialsEnabled &&
-      !toursMetElsewhere &&
-      !session.pausedTours.has(tour) &&
-      slot.free;
+    : tutorialsEnabled && !session.pausedTours.has(tour) && slot.free;
 
   // Started again from the card: what put it away or passed a step over on
   // this visit is cleared.
@@ -196,9 +186,9 @@ export const useTutorialSequence = ({
       ? visibleSteps.findIndex(
           step =>
             !skipped.has(step.featureId) &&
-            // Through `hasFeatureHintBeenShown` rather than reading MMKV
-            // directly, so the Detox suppression applies here too.
-            !hasFeatureHintBeenShown(step.featureId, userId),
+            // Through `hasFeatureHintBeenShown` rather than the account's
+            // keys directly, so the Detox suppression applies here too.
+            !hasFeatureHintBeenShown(step.featureId),
         )
       : -1;
 
@@ -263,8 +253,9 @@ export const useTutorialSequence = ({
     };
   }, []);
 
+  const changeProgress = useChangeTutorialProgress();
   const markShown = (featureId: string) => {
-    markFeatureHintShown(featureId, userId);
+    changeProgress({ add: [hintKey(featureId)] });
   };
 
   // How each step ends, for measuring where tours lose people.

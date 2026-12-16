@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { Platform, type AccessibilityProps } from 'react-native';
+import {
+  Platform,
+  type AccessibilityProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { withUnistyles } from 'react-native-unistyles';
 import {
   MenuView,
@@ -96,8 +101,9 @@ interface ActionMenuProps {
   children: React.ReactNode;
   /** What a screen reader says for the trigger, read as a button. */
   accessibilityLabel?: string;
+  /** The menu's own view takes the tap, so it is the touch target. */
+  style?: StyleProp<ViewStyle>;
   testID?: string;
-  hitSlop?: number;
 }
 
 /** The platform's own menu, opened by a tap on its trigger. */
@@ -105,8 +111,8 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
   items,
   children,
   accessibilityLabel,
+  style,
   testID,
-  hitSlop,
 }) => {
   const [open, setOpen] = useState(false);
   // The library hands the tap that closes the menu to the view beneath it too
@@ -135,12 +141,8 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
       accessible
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      style={style}
       testID={testID}
-      hitSlop={
-        hitSlop === undefined
-          ? undefined
-          : { top: hitSlop, bottom: hitSlop, left: hitSlop, right: hitSlop }
-      }
       onOpenMenu={() => setOpen(true)}
       onCloseMenu={() => setOpen(false)}
       onPressAction={({ nativeEvent }) => {

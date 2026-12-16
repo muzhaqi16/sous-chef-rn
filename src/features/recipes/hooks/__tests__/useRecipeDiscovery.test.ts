@@ -24,7 +24,7 @@ const api = (pantrySuggestions: boolean) =>
         featureFlags: [
           {
             flag: FeatureFlagName.PantrySuggestions,
-            enabled: pantrySuggestions,
+            isEnabled: pantrySuggestions,
           },
         ],
       },
@@ -38,14 +38,14 @@ const api = (pantrySuggestions: boolean) =>
             name: 'Catalog stew',
           },
         ],
-        catalogAvailable: true,
+        isCatalogAvailable: true,
       },
     });
 
 const ranked = (coverage: number) => ({
   recipeSuggestions: [
     {
-      coverage,
+      coveragePercent: coverage,
       expiringStacks: [],
       usedIngredients: [],
       recipe: { id: 'r-1', name: 'Server stew' },

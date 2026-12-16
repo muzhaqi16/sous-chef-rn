@@ -126,11 +126,14 @@ describe('autofill', () => {
     expect(input.props.textContentType).toBe('emailAddress');
   });
 
-  // The label names the field; dots would read as a password already in it.
-  it('leaves an empty password field empty', () => {
-    render(<PasswordInput purpose="current" label="Password" testID="pw" />);
+  // Words, never dots: dots would read as a password already in it.
+  it.each([
+    ['current', 'auth.passwordPlaceholder'],
+    ['new', 'auth.createPasswordPlaceholder'],
+  ] as const)('hints an empty %s password field in words', (purpose, hint) => {
+    render(<PasswordInput purpose={purpose} label="Password" testID="pw" />);
 
-    expect(screen.getByTestId('pw').props.placeholder).toBeUndefined();
+    expect(screen.getByTestId('pw').props.placeholder).toBe(t(hint));
   });
 
   it.each(PURPOSES)(

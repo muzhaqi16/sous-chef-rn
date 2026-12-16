@@ -63,7 +63,7 @@ function withPage(shown: Results, page: SearchPage): Results {
 }
 
 function failedSearch(error: unknown): SearchOutcome {
-  errorService.reportError(error, { operation: 'searchRecipes' });
+  errorService.reportError(error, { operation: 'Search recipes' });
   // Offline is a state, not a failure: the search surface shows its own
   // offline state rather than "search failed", which the reader cannot act on.
   if (isApiUnavailable()) {

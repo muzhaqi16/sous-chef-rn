@@ -12,34 +12,75 @@ fragment useStoreShelfPrices_item on Item {
       name
     }
     price {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+        unit {
+          id
+        }
+      }
     }
     regularPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+        unit {
+          id
+        }
+      }
     }
-    onPromotion
+    isOnPromotion
     typicalPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+        unit {
+          id
+        }
+      }
     }
     lowestPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+        unit {
+          id
+        }
+      }
     }
     coveredDays
     normalizedPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+        unit {
+          id
+        }
+      }
     }
-    normalizedBasis
     isCurrent
     confirmedAt
     aisle
-    unit {
-      id
-    }
   }
   similarStorePrices(first: 10) {
     store {
@@ -52,21 +93,37 @@ fragment useStoreShelfPrices_item on Item {
       name
     }
     price {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+        unit {
+          id
+        }
+      }
     }
-    unit {
-      id
-    }
-    packageNetWeight
-    packageNetWeightUnit {
-      id
+    packageSize {
+      value
+      unit {
+        id
+      }
     }
     normalizedPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+        unit {
+          id
+        }
+      }
     }
-    basis
   }
 }
 

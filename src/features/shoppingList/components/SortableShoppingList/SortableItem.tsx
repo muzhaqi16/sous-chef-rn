@@ -3,7 +3,6 @@ import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { RowCard } from '#components/atoms/RowCard';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
@@ -21,7 +20,6 @@ import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
 
-import { useSlideAnimation } from '#hooks/animations/useSlideAnimation';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { useFirstShopRowTargets } from '#features/shoppingList/context/FirstShopTourContext';
 import { resolveImageUrl } from '#utils/imageUtils';
@@ -35,12 +33,11 @@ import {
   useSortableListTheme,
 } from './SortableListThemeContext';
 import type { ShoppingListRowItem } from './types';
-import { motion } from '#theme/motion';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { suggestedLineCost } from '#features/shoppingList/utils/suggestedLineCost';
 import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
-import { useListedLine } from '#entities/shoppingList/shoppingListData';
+import { usePreservedListedLine } from '#entities/shoppingList/shoppingListData';
 
 /**
  * The row subscribes to its own line's row and derives display data inline —
@@ -54,18 +51,10 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
 }) => {
   // Per-row subscription: this cell re-renders only for its own line's row.
   // A recycled cell's undefined item is dropped by the list's `renderItem`.
-  const line = useListedLine(rowItem.id);
+  const line = usePreservedListedLine(rowItem.id);
 
   // One list-level useUnistyles, rather than a theme subscription per row.
   const themeColors = useSortableListTheme();
-
-  const screenWidth = themeColors?.screenWidth ?? 375;
-
-  const { animatedSlideStyle, triggerSlide } = useSlideAnimation({
-    itemId: rowItem.id,
-    slideDistance: screenWidth,
-    duration: motion.timing.MODERATE,
-  });
 
   const { t } = useTranslation();
 
@@ -106,7 +95,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   // Defaults until the row is held: the hooks below run before the empty cell
   // returns.
   const itemName = line?.itemName ?? '';
-  const category = line?.category ?? null;
+  const category = line?.categoryName ?? null;
   const categoryLabel = firstNonBlank(category?.split(',')[0])?.trim();
   const quantity = line?.quantity ?? 0;
   const quantityInput = line?.quantityInput ?? null;
@@ -151,7 +140,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   const shownAs = { quantity: shownQuantity, notation: shownNotation };
   const unitDisplay = shownReading
     ? unitLabel(shownReading, shownAs)
-    : firstNonBlank(line?.unitName, unitLabel(line?.unit, shownAs));
+    : firstNonBlank(line?.unitLabel, unitLabel(line?.unit, shownAs));
   const shownQuantityInput = shownReading ? null : quantityInput;
   // `resolveImageUrl` takes a structural { item?: { images, imageUrl } }, so the
   // line feeds it directly.
@@ -275,12 +264,9 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
         checked={isPurchased}
         itemId={itemId}
         accessibilityLabel={itemName}
-        onPress={() => {
-          // A tap toggles with default values; the row then moves to the other
-          // tab, so slide it out first and toggle after. Recording actual
-          // qty/price is the long-press.
-          triggerSlide(-1, () => onTogglePurchase(itemId));
-        }}
+        // A tap toggles with default values, and the row moves to the other
+        // tab; recording actual qty/price is the long-press.
+        onPress={() => onTogglePurchase(itemId)}
         size={28}
         testID={shoppingListTestIDs.itemCheckbox(itemId)}
       />
@@ -304,79 +290,77 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   }
 
   return (
-    <Animated.View style={animatedSlideStyle}>
-      <RowCard>
-        {isTutorialItemCardTarget ? (
-          <View
-            ref={itemCardRef}
-            collapsable={false}
-            onLayout={measureItemCard}
-            style={styles.measureOverlay}
-            pointerEvents="none"
+    <RowCard>
+      {isTutorialItemCardTarget ? (
+        <View
+          ref={itemCardRef}
+          collapsable={false}
+          onLayout={measureItemCard}
+          style={styles.measureOverlay}
+          pointerEvents="none"
+        />
+      ) : null}
+      <SwipeableItem
+        itemId={itemId}
+        // The checkbox is labelled with the name too: derived, it is read twice.
+        accessibilityLabel={accessibilityLabelOf(
+          itemName,
+          isPurchased && t('labels.purchased'),
+          isPendingSync ? t('status.syncing') : detailText,
+          formatQuantityWithUnit(
+            shownQuantity,
+            { symbol: unitDisplay },
+            {
+              quantityInput: shownQuantityInput,
+              notation: shownNotation,
+            },
+          ),
+          isPurchased && isStocked && t('shoppingList.alreadyInPantry'),
+        )}
+        // Keyed by id, not index: a drag would repoint an index-keyed testID at
+        // a different row. Swipe actions append `-edit` / `-delete`.
+        testIDPrefix={shoppingListTestIDs.itemRow(itemId)}
+        onPress={onItemPress ? () => onItemPress(itemId) : undefined}
+        // Hold an unpurchased row to record actual qty/price; falls back to
+        // details otherwise. The tutorial advances when that sheet CLOSES
+        // (ShoppingListModalsContext), not here where it has only just opened.
+        onLongPress={
+          !isPurchased && onTogglePurchase
+            ? () => onTogglePurchase(itemId, { withDetails: true })
+            : onItemPress
+            ? () => onItemPress(itemId)
+            : undefined
+        }
+        // Edit left, delete right. The descriptors come from the screen; the
+        // permission gate stays here because it is per-row.
+        leftActions={canEditItems ? swipeActions?.left : undefined}
+        rightActions={canRemoveItems ? swipeActions?.right : undefined}
+        friction={1}
+        onSwipeableWillOpen={ref => {
+          onSwipeableWillOpen?.(ref);
+          emitTutorialEvent('list.rowSwiped');
+        }}
+        onSwipeableClose={() => {
+          onSwipeableClose?.();
+          // Back in place, its spotlight targets moved without a layout.
+          if (isTutorialCheckboxTarget) measureCheckbox();
+          if (isTutorialItemCardTarget) measureItemCard();
+        }}
+      >
+        {press => (
+          <ListItem
+            swipe={press}
+            title={itemName}
+            subtitle={subtitle}
+            trailingActions={trailingActions}
+            leftElement={leftElement}
+            checkboxElement={checkboxElement}
+            isPurchased={isPurchased}
+            themeColors={themeColors}
           />
-        ) : null}
-        <SwipeableItem
-          itemId={itemId}
-          // The checkbox is labelled with the name too: derived, it is read twice.
-          accessibilityLabel={accessibilityLabelOf(
-            itemName,
-            isPurchased && t('labels.purchased'),
-            isPendingSync ? t('status.syncing') : detailText,
-            formatQuantityWithUnit(
-              shownQuantity,
-              { symbol: unitDisplay },
-              {
-                quantityInput: shownQuantityInput,
-                notation: shownNotation,
-              },
-            ),
-            isPurchased && isStocked && t('shoppingList.alreadyInPantry'),
-          )}
-          // Keyed by id, not index: a drag would repoint an index-keyed testID at
-          // a different row. Swipe actions append `-edit` / `-delete`.
-          testIDPrefix={shoppingListTestIDs.itemRow(itemId)}
-          onPress={onItemPress ? () => onItemPress(itemId) : undefined}
-          // Hold an unpurchased row to record actual qty/price; falls back to
-          // details otherwise. The tutorial advances when that sheet CLOSES
-          // (ShoppingListModalsContext), not here where it has only just opened.
-          onLongPress={
-            !isPurchased && onTogglePurchase
-              ? () => onTogglePurchase(itemId, { withDetails: true })
-              : onItemPress
-              ? () => onItemPress(itemId)
-              : undefined
-          }
-          // Edit left, delete right. The descriptors come from the screen; the
-          // permission gate stays here because it is per-row.
-          leftActions={canEditItems ? swipeActions?.left : undefined}
-          rightActions={canRemoveItems ? swipeActions?.right : undefined}
-          friction={1}
-          onSwipeableWillOpen={ref => {
-            onSwipeableWillOpen?.(ref);
-            emitTutorialEvent('list.rowSwiped');
-          }}
-          onSwipeableClose={() => {
-            onSwipeableClose?.();
-            // Back in place, its spotlight targets moved without a layout.
-            if (isTutorialCheckboxTarget) measureCheckbox();
-            if (isTutorialItemCardTarget) measureItemCard();
-          }}
-        >
-          {press => (
-            <ListItem
-              swipe={press}
-              title={itemName}
-              subtitle={subtitle}
-              trailingActions={trailingActions}
-              leftElement={leftElement}
-              checkboxElement={checkboxElement}
-              isPurchased={isPurchased}
-              themeColors={themeColors}
-            />
-          )}
-        </SwipeableItem>
-      </RowCard>
-    </Animated.View>
+        )}
+      </SwipeableItem>
+    </RowCard>
   );
 };
 

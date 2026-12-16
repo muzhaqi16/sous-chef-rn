@@ -174,7 +174,7 @@ it('saves a changed limit, and an empty field clears it', async () => {
   await server.receives(UpdateShoppingListDocument, 2);
   expect(result.current.list?.budget).toBeNull();
   expect(sentChanges(server)).toMatchObject([
-    { input: { id: 'list-1', planning: { budgetAmount: { amount: 75 } } } },
+    { input: { id: 'list-1', planning: { budgetAmount: { amount: '75' } } } },
     { input: { planning: { budgetAmount: null } } },
   ]);
 });
@@ -188,7 +188,7 @@ it('turns price tracking off at once, offline', async () => {
   await server.receives(UpdateShoppingListDocument);
 
   expect(sentChanges(server)).toMatchObject([
-    { input: { id: 'list-1', settings: { priceTracking: false } } },
+    { input: { id: 'list-1', settings: { isPriceTrackingEnabled: false } } },
   ]);
   expect(result.current.list?.tracksPrices).toBe(false);
 });

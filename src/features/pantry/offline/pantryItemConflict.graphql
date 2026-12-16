@@ -15,13 +15,23 @@ fragment PantryItemConflict_pantryItem on PantryItem {
   condition
   expiresOn
   tags
-  quantity
-  unit {
+  quantity {
+    value
+  }
+  trackingUnit {
     id
   }
-  minQuantity
-  restockQuantity
-  netWeight
+  minQuantity {
+    value
+    unitId
+  }
+  restockQuantity {
+    value
+    unitId
+  }
+  packageSize {
+    value
+  }
   storageNotes
   storageLocation {
     version

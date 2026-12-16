@@ -9,6 +9,7 @@ import {
 import type { ItemPhoto } from '#domain/image';
 import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
+import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
 import { ItemPhotoViewer } from '../ItemPhotoViewer';
@@ -19,7 +20,7 @@ const photo = (id: string, overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   perspective: null,
   isPrimary: false,
   status: 'APPROVED',
-  credit: null,
+  imageCredit: null,
   variants: [],
   ...overrides,
 });
@@ -48,7 +49,7 @@ beforeEach(() => {
 
 describe('ItemPhotoViewer photo names', () => {
   it('names a photo by its perspective', () => {
-    renderViewer({ photos: [photo('photo-1', { perspective: 'front' })] });
+    renderViewer({ photos: [photo('photo-1', { perspective: 'FRONT' })] });
     expect(
       screen.getByRole('image', { name: t('itemPhotos.perspective.front') }),
     ).toBeOnTheScreen();
@@ -156,7 +157,7 @@ describe('ItemPhotoViewer report action', () => {
     const server = new EdgeServer().answers(CreateItemReportDocument, {
       createItemReport: {
         __typename: 'CreateItemReportPayload',
-        alreadyReported: false,
+        outcome: CreateOutcome.Created,
         item: { id: 'item-1' },
       },
     });
@@ -219,7 +220,7 @@ describe('ItemPhotoViewer credit', () => {
     renderViewer({
       photos: [
         photo('photo-1', {
-          credit: {
+          imageCredit: {
             text: 'Open Food Facts',
             license: 'CC BY-SA 3.0',
             licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
@@ -231,6 +232,27 @@ describe('ItemPhotoViewer credit', () => {
 
     expect(screen.getByText('Photo: Open Food Facts')).toBeTruthy();
     expect(screen.getByText('CC BY-SA 3.0')).toBeTruthy();
+  });
+
+  it('captions a photo of the label as the nutrition label, with its credit', () => {
+    renderViewer({
+      photos: [
+        photo('photo-1', {
+          perspective: 'NUTRITION_LABEL',
+          imageCredit: {
+            text: 'Open Food Facts',
+            license: 'CC BY-SA 3.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+            sourceUrl: 'https://world.openfoodfacts.org/product/1',
+          },
+        }),
+      ],
+    });
+
+    expect(
+      screen.getByText(t('itemPhotos.perspective.nutrition_label')),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Photo: Open Food Facts')).toBeOnTheScreen();
   });
 
   it('shows no credit for a photo that needs none', () => {

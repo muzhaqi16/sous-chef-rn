@@ -13,13 +13,13 @@ export interface StorageLocationInitialData {
   readonly name: string;
   readonly type: StorageType;
   readonly capacity?: number | null;
-  readonly capacityUnit?: string | null;
+  readonly capacityUnitText?: string | null;
   readonly color?: string | null;
   readonly description?: string | null;
   readonly isClimateControlled?: boolean;
   readonly isDefault?: boolean;
   readonly parentLocationId?: string | null;
-  readonly temperature?: StorageState | null;
+  readonly storageState?: StorageState | null;
 }
 
 interface StorageLocationSheetProps {

@@ -4,13 +4,13 @@
 
 # Resolve an anyone-with-link code (home join code OR list share code) without
 # knowing its type: the pre-join preview, served logged out too (`@optionalAuth`).
-query ResolveShareLink($code: String!) {
-  resolveShareLink(code: $code) {
+query ShareLinkPreview($code: String!) {
+  shareLinkPreview(code: $code) {
     targetType
     homeId
     shoppingListId
     name
-    alreadyMember
+    isAlreadyMember
     memberCount
     itemCount
     link {
@@ -121,7 +121,7 @@ mutation EnableHomeJoinLink($input: EnableHomeJoinLinkInput!) {
       home {
         version
         id
-        allowJoinCode
+        isJoinLinkEnabled
         joinCode
         joinLink {
           universal
@@ -145,8 +145,8 @@ mutation EnableHomeJoinLink($input: EnableHomeJoinLinkInput!) {
   }
 }
 
-mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
-  updateHomeJoinCode(input: $input) {
+mutation DisableHomeJoinLink($input: DisableHomeJoinLinkInput!) {
+  disableHomeJoinLink(input: $input) {
     __typename
     ... on UpdateHomePayload {
       # The join code and link are read online; the home's row is the feed's.
@@ -154,7 +154,40 @@ mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
       home {
         version
         id
-        allowJoinCode
+        isJoinLinkEnabled
+        joinCode
+        joinLink {
+          universal
+        }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
+mutation RotateHomeJoinCode($input: RotateHomeJoinCodeInput!) {
+  rotateHomeJoinCode(input: $input) {
+    __typename
+    ... on UpdateHomePayload {
+      # The join code and link are read online; the home's row is the feed's.
+      converged
+      home {
+        version
+        id
+        isJoinLinkEnabled
         joinCode
         joinLink {
           universal

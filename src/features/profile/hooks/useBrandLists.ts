@@ -16,8 +16,11 @@ import {
   createBrandListWrite,
   deleteBrandListWrite,
   removeBrandFromListWrite,
-  updateBrandListWrite,
 } from '#features/profile/offline/localWrites';
+import {
+  useUpdateBrandList,
+  type BrandListChanges,
+} from '#features/profile/offline/brandListWrites';
 import { useFeedStalled } from '#hooks/data/feedState';
 
 /** One of the user's lists, as the screens and the scan card show it. */
@@ -46,9 +49,7 @@ export function useBrandLists() {
   const createWrite = useLocalWrite(createBrandListWrite, {
     fallback: t('brandLists.errors.createFailed'),
   });
-  const updateWrite = useLocalWrite(updateBrandListWrite, {
-    fallback: t('brandLists.errors.updateFailed'),
-  });
+  const updateBrandList = useUpdateBrandList();
   const deleteWrite = useLocalWrite(deleteBrandListWrite, {
     fallback: t('brandLists.errors.deleteFailed'),
   });
@@ -64,27 +65,19 @@ export function useBrandLists() {
   const createList = async (name: string): Promise<string | null> => {
     const id = generateEntityId();
     const settled = await createWrite.send(
-      { input: { id, name, enabled: true } },
+      { input: { id, name, isEnabled: true } },
       { row: newBrandListRow(id, name) },
     );
     return settled.status === 'failed' ? null : id;
   };
 
-  /**
-   * Renames or switches a list. No `version`: one person's own list, replayed
-   * in order, ends where they left it, and two offline toggles would otherwise
-   * share one stale version and the second be refused.
-   */
+  /** Renames or switches a list the person holds. */
   const updateList = async (
     id: string,
-    fields: { name?: string; enabled?: boolean },
+    changes: BrandListChanges,
   ): Promise<boolean> => {
     if (!listNamed(id)) return false;
-    const settled = await updateWrite.send(
-      { input: { id, ...fields } },
-      { entity: { __typename: 'BrandList', id }, fields: fields },
-    );
-    return settled.status !== 'failed';
+    return updateBrandList(id, changes);
   };
 
   const deleteList = async (id: string): Promise<boolean> => {

@@ -1,7 +1,7 @@
 # Narrow fragment for MoveShoppingItemToPantry's response payload.
 # The returned PantryItem is either a freshly created entry OR — when the
 # item already exists in the destination pantry — the existing entry,
-# restocked (quantity combined, an extra batch added; item-level costPerUnit
+# restocked (quantity combined, an extra batch added; item-level unitCost
 # unchanged), matching the canonical restockPantryItem. Either way the entity
 # needs full display-cell hydration so subsequent reads (PantryItemCard,
 # PantryItemDetail) find the fields they expect, and the restock-mutated
@@ -12,24 +12,34 @@ fragment useMoveToPantry_pantryItem on PantryItem {
   pantryId
   itemId
   itemName
-  quantity
-  heldQuantity
+  quantity {
+    value
+  }
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
   displayAmount {
-    quantity
-    localizedSymbol
+    value
     fraction
     unit {
       id
     }
   }
   # The server's computed costs, so the moved row's detail screen has them
-  # without a second fetch. `totalCost` is `costPerUnit x actualQuantity`.
-  costPerUnit {
-    amount
-    currencyCode
+  # without a second fetch. `totalCost` is `unitCost x actualQuantity`.
+  unitCost {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      value
+      unitId
+    }
   }
   totalCost {
     amount
@@ -40,17 +50,30 @@ fragment useMoveToPantry_pantryItem on PantryItem {
   updatedAt
   storageState
   expiresOn
-  lowStockAlert
+  isLowStockAlertEnabled
   isLowStock
-  minQuantity
+  minQuantity {
+    value
+    unitId
+  }
   lastUsedAt
-  netWeight
-  remainingNetWeight
+  packageSize {
+    value
+    unit {
+      id
+    }
+  }
+  remaining {
+    value
+  }
   portionUnitId
   portionUnit {
     id
   }
-  remainingPortions
+  remainingPortions {
+    value
+    unitId
+  }
   activeBatchCount
   earliestBatchExpiresOn
   item {
@@ -63,10 +86,7 @@ fragment useMoveToPantry_pantryItem on PantryItem {
       kind
     }
   }
-  unit {
-    id
-  }
-  netWeightUnit {
+  trackingUnit {
     id
   }
   storageLocation {
@@ -76,14 +96,21 @@ fragment useMoveToPantry_pantryItem on PantryItem {
     type
   }
   packageBreakdown {
-    count
-    contentUnit {
-      id
+    contents {
+      value
+      unitId
+      unit {
+        id
+      }
     }
-    perUnitNetWeight
-    perUnitNetWeightUnit {
-      id
+    perUnit {
+      value
+      unit {
+        id
+      }
     }
-    totalNetWeight
+    totalQuantity {
+      value
+    }
   }
 }

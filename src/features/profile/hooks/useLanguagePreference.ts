@@ -1,25 +1,25 @@
-import { usePreferences } from '#store/useAppStore';
-import { chosenLanguage } from '#store/preferenceAccessors';
-import { useUpdateSettings } from '#entities/account/accountData';
+import { changeLanguage, useResolvedLanguage } from '#i18n';
+import { requirePlatform } from '#platform/install';
+import { logger } from '#utils/environment';
 
 /**
- * The app's language: switched on the device at once and saved to the account
- * through the settings writer, so offline it queues and replays. A refused
- * save puts back what was there, unless a later pick replaced it: for someone
- * who never picked, that is following the device.
+ * The app's language, which the phone keeps as its per-app language. Android
+ * sets it from the app's picker; iOS sets it only on the app's page in
+ * Settings, which the row opens. The session records it on the account
+ * (`useRecordAppLanguage`).
  */
 export function useLanguagePreference() {
-  const { language, setLanguage } = usePreferences();
-  const { updateSettings } = useUpdateSettings();
-
-  const selectLanguage = async (next: string): Promise<void> => {
-    const previous = language;
-    setLanguage(next);
-    const landed = await updateSettings({ language: next });
-    if (!landed && chosenLanguage() === next) {
-      setLanguage(previous);
-    }
+  const language = useResolvedLanguage();
+  const appLanguage = requirePlatform('appLanguage');
+  return {
+    language,
+    picksInApp: appLanguage.setsInApp,
+    selectLanguage: (tag: string) => {
+      appLanguage.set(tag);
+      changeLanguage(tag).catch((error: unknown) =>
+        logger.warn('Switching the app language failed', error),
+      );
+    },
+    openPhoneSettings: () => appLanguage.openSettings(),
   };
-
-  return { language, selectLanguage };
 }

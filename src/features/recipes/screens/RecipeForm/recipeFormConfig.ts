@@ -16,6 +16,7 @@ import type {
   Difficulty,
   RecipeCategory,
 } from '#entities/recipe/domain/recipeCategories';
+import type { RecipePhoto } from '#features/recipes/domain/recipeContent';
 import type {
   CapturedFrom,
   IngredientFormState,
@@ -80,7 +81,7 @@ const stepSchema: ObjectSchema<StepFormState> = object({
 export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   name: string().trim().required(lazyMessage('recipes.nameRequired')),
   description: string().defined(),
-  imageUrl: httpUrl('errors.field.imageUrl'),
+  photo: mixed<RecipePhoto>().nullable().defined(),
   videoUrl: httpUrl('errors.field.videoUrl'),
   servings: string().defined(),
   prepTimeMinutes: string().defined(),
@@ -134,7 +135,7 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
 export const recipeFormDefaults = (): RecipeFormState => ({
   name: '',
   description: '',
-  imageUrl: '',
+  photo: null,
   videoUrl: '',
   servings: String(DEFAULT_SERVINGS),
   prepTimeMinutes: '',

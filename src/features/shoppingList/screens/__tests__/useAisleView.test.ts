@@ -19,13 +19,13 @@ const ROWS: ShoppingListRowItem[] = [
   {
     id: 'milk',
     isPurchased: false,
-    sortOrder: 'milk',
+    positionKey: 'milk',
     storeDepartment: StoreDepartment.DairyEggs,
   },
   {
     id: 'apples',
     isPurchased: false,
-    sortOrder: 'apples',
+    positionKey: 'apples',
     storeDepartment: StoreDepartment.Produce,
   },
 ];
@@ -40,7 +40,7 @@ function renderAisles(
       me: {
         id: 'user-1',
         featureFlags: [
-          { flag: FeatureFlagName.StoreRoutes, enabled: learnedRoutes },
+          { flag: FeatureFlagName.StoreRoutes, isEnabled: learnedRoutes },
         ],
       },
     })

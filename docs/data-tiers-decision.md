@@ -44,6 +44,7 @@ A write is online only for one of these reasons, and names it in its declaration
 - **Shared catalog:** creating or editing what every account reads (catalog items, their images, located stores).
 - **Server work:** what the server computes from data the device does not hold (reading a receipt, capturing a recipe, opening a catalog recipe).
 - **Report:** a report about a person or an item, judged on the server.
+- **Consent:** answering a consent request (receipt photos). The server orders a person's answers across their devices and refuses a yes over an answer the device did not show, so the person is asked again at once; queued, that refusal would never clear.
 
 So a pantry edit is held, sending an invite is an online write (membership), signing in is an online write (identity) and recipe search is an online read. A session survives being offline: a refresh that fails on the network never signs the person out, and signing out offline ends the session on the device at once and tells the server when it next answers (`docs/session-and-transport.md`). Using the app with no account (a guest mode) is not built; it is planned as its own change.
 
@@ -82,7 +83,7 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
 ## How the replica stores what it holds
 
 - **Nested entities.** A value object the row owns, such as purchase info or an amount, is a JSON column, replaced whole. A reference to another replica entity is an id column: a list line holds `listId`, a pantry item its `pantryId` and `storageLocationId`. A unit, category or store chain is named by its key alone (`{ __typename, id }`), and its entity's data module resolves the rest from the `REFERENCE` rows. A reference to an online-only entity, such as a catalog item or a user, is a snapshot of the fields the row reads, refreshed by the feed.
-- **Schema changes.** Each table is brought to its definition on open, compared with SQLite's own schema: a new column is added in place, and a removed or retyped one rebuilds the table, keeping the columns that kept their type. Held data survives an app update; a changed scope reads in full once the server is reachable.
+- **Schema changes.** Each generated table carries a hash of what its rows hold, what a JSON column nests included, and the store records it. On open, a table whose hash moved starts empty: a copied row would hand its reader the old shape of a column whose name and SQL type held, and a column it lacked would read as null. Held data survives an app update that leaves a table's shape alone; a changed table reads in full once the server is reachable.
 - **The web host.** The `RowDatabase` port is synchronous, and stays so: the web host will run sqlite-wasm in memory on the main thread, persisted asynchronously to OPFS (`docs/web-host-decision.md` § The follow-up).
 
 ## The order

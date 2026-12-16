@@ -16,7 +16,6 @@ import {
   useHapticFeedbackOn,
   useShowNavigationLabels,
   useUsageDataConsent,
-  useUserId,
 } from '#store/useAppStore';
 import {
   recordUsageDataConsent,
@@ -24,9 +23,7 @@ import {
 } from '#store/accessors';
 import { setHapticFeedbackOn } from '#store/preferenceAccessors';
 import { telemetryConfig } from '#store/telemetryAccessors';
-import { replayTipsFor } from '#store/tipAccessors';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
-import { useUserPreferences } from '#hooks/settings/useUserPreferences';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { Telemetry } from '#services/telemetry';
@@ -48,6 +45,7 @@ export const AppSettingsScreen: React.FC = () => {
     refetch,
     updateAppSetting,
     resetToDefaults,
+    replayTips,
   } = useAppSettings();
 
   // `settings` always has a value (defaults are filled in), so availability has
@@ -61,17 +59,15 @@ export const AppSettingsScreen: React.FC = () => {
   const hapticFeedbackEnabled = useHapticFeedbackOn();
   const showNavigationLabels = useShowNavigationLabels();
 
-  // Per-user preferences
-  const {
-    preferences: userPrefs,
-    updatePreference,
-    resetPreferences: resetUserPreferences,
-  } = useUserPreferences();
   const storeModeOffered = useFeatureFlag('storeMode');
   const budgetAndPricesOffered = useFeatureFlag('budgetAndPrices');
 
-  const { consent: receiptPhotoConsent, setConsent: setReceiptPhotoConsent } =
-    useReceiptPhotoConsent();
+  const receiptPhotos = useReceiptPhotoConsent();
+  // The switch shows the account's answer, so one not recorded springs back.
+  const handleReceiptPhotosChange = async (isGranted: boolean) => {
+    const outcome = await receiptPhotos.answer(isGranted, 'settings');
+    if (outcome === 'failed') toastService.error(t('settings.updateFailed'));
+  };
 
   // Telemetry consent
   const userConsent = useUsageDataConsent();
@@ -101,12 +97,11 @@ export const AppSettingsScreen: React.FC = () => {
   };
 
   // This account only: others on the device keep their progress.
-  const userId = useUserId();
   const handleReplayTips = () => {
-    if (!userId) return;
-    if (!settings.showTutorials) handleSettingChange('showTutorials', true);
+    if (!settings.isTutorialsEnabled)
+      handleSettingChange('isTutorialsEnabled', true);
     tutorialSession.replay();
-    replayTipsFor(userId);
+    replayTips();
     toastService.success(t('settings.replayTipsDone'));
   };
 
@@ -119,7 +114,6 @@ export const AppSettingsScreen: React.FC = () => {
         void executeAsyncWithCleanup(
           async () => {
             const success = await resetToDefaults();
-            resetUserPreferences();
             // Only the success path speaks: `resetToDefaults` already
             // surfaces its own failure with `errors.resetSettingsFailed`.
             if (success) toastService.success(t('settings.resetSuccess'));
@@ -194,8 +188,10 @@ export const AppSettingsScreen: React.FC = () => {
           testID={profileTestIDs.settingsShowTutorialsSwitch}
           title={t('settings.showTutorials')}
           description={t('settings.showTutorialsDesc')}
-          value={settings.showTutorials}
-          onValueChange={value => handleSettingChange('showTutorials', value)}
+          value={settings.isTutorialsEnabled}
+          onValueChange={value =>
+            handleSettingChange('isTutorialsEnabled', value)
+          }
         />
         {/* Acts in place, so it promises no screen: a replay, not a chevron. */}
         <SettingPressRow
@@ -208,11 +204,16 @@ export const AppSettingsScreen: React.FC = () => {
         <SettingSwitch
           testID={profileTestIDs.settingsReceiptPhotosSwitch}
           title={t('receipts.photoSetting.title')}
-          description={t('receipts.photoSetting.description')}
-          value={receiptPhotoConsent === 'granted'}
-          onValueChange={value =>
-            setReceiptPhotoConsent(value ? 'granted' : 'declined')
-          }
+          description={t(
+            receiptPhotos.canAnswer
+              ? 'receipts.photoSetting.description'
+              : 'errors.notAvailableOffline',
+          )}
+          value={receiptPhotos.consent === 'granted'}
+          disabled={!receiptPhotos.canAnswer}
+          onValueChange={value => {
+            void handleReceiptPhotosChange(value);
+          }}
         />
       </SettingsSection>
 
@@ -235,9 +236,9 @@ export const AppSettingsScreen: React.FC = () => {
           testID={profileTestIDs.settingsShowShoppingListImagesSwitch}
           title={t('settings.shoppingListImages')}
           description={t('settings.shoppingListImagesDesc')}
-          value={userPrefs.showShoppingListImages}
+          value={settings.isShoppingListItemImagesEnabled}
           onValueChange={value =>
-            updatePreference({ showShoppingListImages: value })
+            handleSettingChange('isShoppingListItemImagesEnabled', value)
           }
         />
         <SettingSwitch
@@ -256,8 +257,10 @@ export const AppSettingsScreen: React.FC = () => {
               testID={profileTestIDs.settingsStoreModeSwitch}
               title={t('settings.storeMode')}
               description={t('settings.storeModeDesc')}
-              value={settings.storeMode}
-              onValueChange={value => handleSettingChange('storeMode', value)}
+              value={settings.isStoreModeEnabled}
+              onValueChange={value =>
+                handleSettingChange('isStoreModeEnabled', value)
+              }
             />
           ) : null}
           {budgetAndPricesOffered ? (
@@ -265,9 +268,9 @@ export const AppSettingsScreen: React.FC = () => {
               testID={profileTestIDs.settingsBudgetAndPricesSwitch}
               title={t('labels.budgetAndPrices')}
               description={t('settings.budgetAndPricesDesc')}
-              value={settings.budgetAndPrices === true}
+              value={settings.isBudgetAndPricesEnabled === true}
               onValueChange={value =>
-                handleSettingChange('budgetAndPrices', value)
+                handleSettingChange('isBudgetAndPricesEnabled', value)
               }
             />
           ) : null}

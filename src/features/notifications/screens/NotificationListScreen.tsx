@@ -80,7 +80,10 @@ const NotificationFeed: React.FC<{
       return;
     }
     toNotificationDestination(
-      notificationDestination(notification.category, notification.id),
+      notificationDestination(
+        notification.notificationCategory,
+        notification.id,
+      ),
     );
   };
 

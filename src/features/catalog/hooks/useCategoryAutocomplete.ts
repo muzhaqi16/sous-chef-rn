@@ -1,6 +1,6 @@
 import { logger } from '#utils/environment';
 import { useLazyQuery } from '@apollo/client/react';
-import { AutocompleteCategoriesDocument } from '#operations/item/item.generated';
+import { CategorySuggestionsDocument } from '#operations/item/item.generated';
 import type { Category, CategoryKind } from '#domain/category';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import { useCategories } from '#entities/category/categoryData';
@@ -15,7 +15,7 @@ export function useCategoryAutocomplete({
   categoryType,
 }: UseCategoryAutocompleteOptions) {
   const [searchCategories, { data, loading }] = useLazyQuery(
-    AutocompleteCategoriesDocument,
+    CategorySuggestionsDocument,
     { refetchOn: false },
   );
 
@@ -26,16 +26,19 @@ export function useCategoryAutocomplete({
   const search = (term: string) => {
     onFailedRead(
       searchCategories({
-        variables: { input: { query: term, limit: 5, type: categoryType } },
+        variables: { input: { query: term, first: 5, type: categoryType } },
       }),
       error => logger.warn('Category autocomplete failed', error),
     );
   };
 
   const getResults = (): Category[] =>
-    data?.autocompleteCategories.suggestions.map(
-      ({ id, name, type, icon }) => ({ id, name, type, icon }),
-    ) ?? [];
+    data?.categorySuggestions.map(({ id, name, type, icon }) => ({
+      id,
+      name,
+      type,
+      icon,
+    })) ?? [];
 
   const autocomplete = useAutocompleteSearch<Category>({
     search,

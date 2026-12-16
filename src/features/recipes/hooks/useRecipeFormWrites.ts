@@ -1,4 +1,3 @@
-import { noteTipFact } from '#hooks/settings/useFeatureHint';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { useDataState } from '#hooks/app/useDataState';
 import { useTranslation } from '#i18n';
@@ -41,7 +40,6 @@ export function useRecipeFormWrites(recipeId: string | undefined) {
     recipe: NewRecipe,
   ): Promise<RecipeWriteOutcome> => {
     const failure = await writes.createRecipe(recipe);
-    if (!failure) noteTipFact('recipeAdded');
     return outcomeOf(failure);
   };
 
@@ -57,6 +55,7 @@ export function useRecipeFormWrites(recipeId: string | undefined) {
       return outcomeOf({
         code: null,
         field: null,
+        fieldPath: null,
         title: t('labels.error'),
         body: t('recipes.editIngredientsOverLimit', {
           count: MAX_RECIPE_INGREDIENTS,

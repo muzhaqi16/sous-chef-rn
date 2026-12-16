@@ -18,12 +18,12 @@ const line = (over: Partial<CopyableLine> = {}): CopyableLine => ({
   itemName: 'Tomatoes',
   quantity: 2,
   quantityInput: '2',
-  category: 'Produce',
+  categoryName: 'Produce',
   notes: 'ripe',
-  unitName: 'pc',
+  unitLabel: 'pc',
   unitId: 'unit-1',
   itemId: 'item-1',
-  sortOrder: 'a0',
+  positionKey: 'a0',
   ...over,
 });
 
@@ -106,12 +106,12 @@ describe('listFromTemplate', () => {
         name: 'Tomatoes',
         itemId: 'item-1',
         unitId: 'unit-1',
-        unitName: 'pc',
+        unitLabel: 'pc',
         quantity: 2,
         quantityInput: '2',
-        category: 'Produce',
+        categoryName: 'Produce',
         notes: 'ripe',
-        sortOrder: 'a0',
+        positionKey: 'a0',
       },
     ]);
   });
@@ -124,7 +124,7 @@ describe('listFromTemplate', () => {
 
     expect(skipped).toEqual([]);
     expect(lines).toMatchObject([
-      { name: 'Tomatoes', itemId: null, unitId: null, unitName: 'pc' },
+      { name: 'Tomatoes', itemId: null, unitId: null, unitLabel: 'pc' },
     ]);
   });
 

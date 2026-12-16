@@ -152,8 +152,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
   ) => {
     setValue('locationId', locationId ?? '', { shouldDirty: true });
     // `NONE` is "not applicable", so it leaves the chosen state alone.
-    if (location?.temperature && location.temperature !== 'NONE') {
-      setValue('storageState', location.temperature, { shouldDirty: true });
+    if (location?.storageState && location.storageState !== 'NONE') {
+      setValue('storageState', location.storageState, { shouldDirty: true });
     }
   };
 

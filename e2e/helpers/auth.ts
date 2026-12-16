@@ -16,11 +16,15 @@ import { typeIntoField, tapByID } from './actions';
 import { TEST_USER } from '../fixtures/testData';
 import { launchAppWithFabricWorkaround } from '../init';
 import { ApiUnreachableError, getAuthTokens } from './tokenProvider';
+import { asTestUser, payloadOf } from './api';
 import { authTestIDs } from '../../src/features/auth/testIDs';
 import { pantryTestIDs } from '../../src/features/pantry/testIDs';
 import { shoppingListTestIDs } from '../../src/features/shoppingList/testIDs';
 import { todayTestIDs } from '../../src/features/today/testIDs';
 import { kitTestIDs } from '../../src/components/testIDs';
+import { replayChange } from '../../src/entities/account/domain/tutorialProgress';
+import { RECEIPT_PHOTO_NOTICE_VERSION } from '../../src/features/receipts/domain/photoConsent';
+import { generateEntityId } from '../../src/utils/generateEntityId';
 
 export async function loginAsTestUser() {
   console.log(`🔐 Logging in as test user: ${TEST_USER.email}`);
@@ -201,17 +205,21 @@ export async function resetAppState() {
 
 export interface BootstrapOptions {
   /**
-   * Seed the pantry sort so list order is known before the first frame. Driving
-   * the sort modal costs two round-trips and must wait for the control to exist
-   * at all — it renders under `{!!stats && …}`. Note `recent` sorts newest-first
-   * under `asc` (comparator inverted, `b - a`); the app's default is `recent`+`desc`.
+   * The account's pantry order, set through the API before launch, so the list
+   * order is known on the first frame: another spec's sort pick stays on the
+   * account.
    */
-  pantrySort?: {
-    option: 'name' | 'expiry' | 'quantity' | 'recent';
-    direction: 'asc' | 'desc';
+  pantryOrder?: {
+    field: 'ADDED_AT' | 'EXPIRES_ON' | 'CURRENT_QUANTITY' | 'ITEM_NAME';
+    direction: 'ASC' | 'DESC';
   };
   /** A guide to run from launch, with the account's tips fresh and on. */
   guide?: string;
+  /**
+   * The account's yes to the server reading receipt photos, recorded through
+   * the API before launch: a scan asks nothing, and its photos are read.
+   */
+  receiptPhotos?: boolean;
   /**
    * Full photo access, so the photo picker opens on its grid with no
    * limited-access banner above it.
@@ -219,6 +227,74 @@ export interface BootstrapOptions {
   photoLibrary?: boolean;
   /** The API through a spec's proxy (`startApiProxy`); a debug build only. */
   apiUrl?: string;
+}
+
+/** Sets the account's pantry order, which every device signed in reads. */
+async function setPantryOrder(
+  order: NonNullable<BootstrapOptions['pantryOrder']>,
+): Promise<void> {
+  const { updateSettings } = await asTestUser<{
+    updateSettings: { __typename: string };
+  }>(
+    'mutation ($input: UpdateSettingsInput!) { updateSettings(input: $input) { __typename ... on Error { code message } } }',
+    { input: { pantry: { pantryItemOrder: order } } },
+  );
+  payloadOf(updateSettings, 'UpdateSettingsPayload');
+}
+
+/**
+ * Replay tips on the account, before launch: a guide an earlier run finished
+ * stays seen on the account, on every device.
+ */
+async function replayTipsOnAccount(): Promise<void> {
+  const { me } = await asTestUser<{
+    me: { settings: { tutorialProgressKeys: string[] } | null } | null;
+  }>('query { me { id settings { id tutorialProgressKeys } } }');
+  const { remove = [] } = replayChange(
+    new Set(me?.settings?.tutorialProgressKeys),
+  );
+  const { updateSettings } = await asTestUser<{
+    updateSettings: { __typename: string };
+  }>(
+    'mutation ($input: UpdateSettingsInput!) { updateSettings(input: $input) { __typename ... on Error { code message } } }',
+    {
+      input: {
+        tutorialProgress: {
+          removeTutorialProgressKeys: remove,
+          lastUnpromptedTutorialAt: null,
+        },
+      },
+    },
+  );
+  payloadOf(updateSettings, 'UpdateSettingsPayload');
+}
+
+/** Records the account's yes to receipt photos, unless it holds one. */
+async function agreeToReceiptPhotos(): Promise<void> {
+  const { me } = await asTestUser<{
+    me: {
+      receiptPhotoReadingConsent: { id: string; isGranted: boolean } | null;
+    } | null;
+  }>('query { me { id receiptPhotoReadingConsent { id isGranted } } }');
+  const held = me?.receiptPhotoReadingConsent;
+  if (held?.isGranted) return;
+  const { recordConsent } = await asTestUser<{
+    recordConsent: { __typename: string };
+  }>(
+    'mutation ($input: RecordConsentInput!) { recordConsent(input: $input) { __typename ... on Error { code message } } }',
+    {
+      input: {
+        id: generateEntityId(),
+        purpose: 'RECEIPT_PHOTO_READING',
+        isGranted: true,
+        noticeVersion: RECEIPT_PHOTO_NOTICE_VERSION,
+        source: 'SETTINGS',
+        answeredAt: new Date().toISOString(),
+        replacesConsentId: held?.id ?? null,
+      },
+    },
+  );
+  payloadOf(recordConsent, 'RecordConsentPayload');
 }
 
 /**
@@ -229,9 +305,12 @@ export async function bootstrapAuthenticatedSession(
   options: BootstrapOptions = {},
 ) {
   console.log('🚀 Bootstrapping authenticated session...');
+  if (options.pantryOrder) await setPantryOrder(options.pantryOrder);
+  if (options.guide) await replayTipsOnAccount();
+  if (options.receiptPhotos) await agreeToReceiptPhotos();
 
-  // Seeded on BOTH launch paths below. `reloadReactNative` keeps the original
-  // launch args and the preference persists, so seeding once holds for the file.
+  // Passed on BOTH launch paths below. `reloadReactNative` keeps the original
+  // launch args, so passing them once holds for the file.
   const permissions: Detox.DevicePermissions = {
     notifications: 'YES',
     camera: 'YES',
@@ -239,12 +318,6 @@ export async function bootstrapAuthenticatedSession(
   };
   const preferenceArgs = {
     ...(options.apiUrl ? { detoxApiUrl: options.apiUrl } : {}),
-    ...(options.pantrySort
-      ? {
-          detoxPantrySortOption: options.pantrySort.option,
-          detoxPantrySortDirection: options.pantrySort.direction,
-        }
-      : {}),
     ...(options.guide ? { detoxGuide: options.guide } : {}),
   };
 

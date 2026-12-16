@@ -735,7 +735,7 @@ describe('QueueManager', () => {
       [
         'a cooked log',
         MarkRecipeAsCookedDocument,
-        { id: 'log-1', recipeId: 'recipe-new', deductFromPantry: false },
+        { id: 'log-1', recipeId: 'recipe-new', shouldDeductFromPantry: false },
       ],
       [
         'a favourite',
@@ -749,8 +749,8 @@ describe('QueueManager', () => {
           id: 'log-2',
           recipeId: 'recipe-new',
           pantryId: 'pan-1',
-          deductFromPantry: true,
-          exactStacks: true,
+          shouldDeductFromPantry: true,
+          shouldUseExactStacks: true,
           ingredientsUsed: [],
         },
       ],
@@ -2249,14 +2249,14 @@ describe('QueueManager', () => {
                 {
                   __typename: 'AddShoppingListItemOutcome',
                   index: 0,
-                  success: true,
+                  didSucceed: true,
                   failure: null,
                   item: { __typename: 'ShoppingListItem', id: 'row-1' },
                 },
                 {
                   __typename: 'AddShoppingListItemOutcome',
                   index: 1,
-                  success: false,
+                  didSucceed: false,
                   failure: {
                     __typename: 'BatchElementFailure',
                     code,
@@ -2304,10 +2304,10 @@ describe('QueueManager', () => {
         batchAddShoppingListItems: {
           __typename: 'BatchAddShoppingListItemsPayload',
           results: [
-            { index: 0, success: true, failure: null },
+            { index: 0, didSucceed: true, failure: null },
             {
               index: 1,
-              success: false,
+              didSucceed: false,
               failure: { code: 'VALIDATION_FAILED', disposition },
             },
           ],
@@ -2355,20 +2355,20 @@ describe('QueueManager', () => {
             __typename: 'RecordPantryStockCheckPayload',
             converged: false,
             results: [
-              { pantryItemId: 'milk', success: true, failure: null },
+              { pantryItemId: 'milk', didSucceed: true, failure: null },
               {
                 pantryItemId: 'eggs',
-                success: false,
+                didSucceed: false,
                 failure: { code: 'VERSION_CONFLICT', disposition: 'FAIL' },
               },
             ],
           },
         },
       });
-      const entry = (pantryItemId: string, expectedVersion: number) => ({
+      const entry = (pantryItemId: string, version: number) => ({
         pantryItemId,
         answer: 'ALL_GONE',
-        expectedVersion,
+        version,
       });
 
       jest.useRealTimers();
@@ -2433,10 +2433,10 @@ describe('QueueManager', () => {
             converged: false,
             shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
             itemResults: [
-              { index: 0, success: true, failure: null },
+              { index: 0, didSucceed: true, failure: null },
               {
                 index: 1,
-                success: false,
+                didSucceed: false,
                 failure: { code: 'NOT_FOUND', disposition: 'FAIL' },
               },
             ],
@@ -3051,9 +3051,9 @@ describe('QueueManager', () => {
           'sli-7',
         ],
         [
-          'OpenPantryItemBatchInput.id',
+          'OpenPantryItemBatchInput.batchId',
           OpenPantryItemBatchDocument,
-          { input: { id: 'b-1' } },
+          { input: { batchId: 'b-1', version: 1 } },
           'b-1',
         ],
       ])(

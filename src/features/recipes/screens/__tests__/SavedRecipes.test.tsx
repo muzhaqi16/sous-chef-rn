@@ -84,7 +84,12 @@ const goOffline = () =>
 /** Signed in on a device that has not read the account, so holds no save. */
 const signedInUnread = () => {
   useStore.setState({
-    user: { id: 'user-1', email: null, emailVerified: true, onBoarded: true },
+    user: {
+      id: 'user-1',
+      email: null,
+      isEmailVerified: true,
+      isOnboarded: true,
+    },
   });
   renderOnDevice(<SavedRecipes />);
 };

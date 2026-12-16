@@ -35,8 +35,10 @@ import {
 } from '../utils/receiptLineAmount';
 import {
   formatQuantityDisplay,
+  type ShownUnit,
   type UnitLabelSource,
 } from '#utils/formatQuantity';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { forgetReceipt } from '../offline/forgetReceipt';
 import {
   linkReceiptLines,
@@ -52,6 +54,10 @@ import type {
   PrintedStoreChoice,
   ReceiptCandidate,
 } from '../domain/receiptMatch';
+import type {
+  CreateReceiptCheckInInput,
+  ReceiptCheckInLineInput,
+} from '#graphql/generated/schemaTypes';
 import { UseReceiptReview_StoreFragmentDoc } from './useReceiptReview.generated';
 import { useHeldStores } from './useHeldStores';
 import { unlocatedStoreNamed } from '../utils/unlocatedStoreNamed';
@@ -75,6 +81,7 @@ import {
   type StoreChoice,
 } from '#domain/stores';
 import { toDateKey } from '#domain/dateKey';
+import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { useReceiptCurrency } from './useReceiptCurrency';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
@@ -85,23 +92,46 @@ import { usePreferredCurrency } from '#hooks/settings/useMoney';
 const HEADER_LINES = 6;
 
 /** A fact the purchase a line was picked to fill recorded otherwise. */
-const purchaseDiffers = (field: string | undefined): TranslationKey | null => {
-  switch (field) {
-    case 'amount':
-      return 'receipts.review.purchaseDiffersAmount';
-    case 'totalPaid':
-      return 'receipts.review.purchaseDiffersPaid';
-    case 'discount':
-      return 'receipts.review.purchaseDiffersDiscount';
-    case 'item':
-      return 'receipts.review.purchaseDiffersItem';
-    case 'storeId':
-      return 'receipts.review.purchaseDiffersStore';
-    case undefined:
-    default:
-      return null;
-  }
+/** A fact an earlier purchase holds otherwise, as the API names the input field. */
+type DiffersOn =
+  | Extract<
+      keyof ReceiptCheckInLineInput,
+      'stockAmount' | 'totalPrice' | 'discount' | 'item'
+    >
+  | Extract<keyof CreateReceiptCheckInInput, 'storeId'>;
+
+const PURCHASE_DIFFERS: Record<DiffersOn, TranslationKey> = {
+  stockAmount: 'receipts.review.purchaseDiffersAmount',
+  totalPrice: 'receipts.review.purchaseDiffersPaid',
+  discount: 'receipts.review.purchaseDiffersDiscount',
+  item: 'receipts.review.purchaseDiffersItem',
+  storeId: 'receipts.review.purchaseDiffersStore',
 };
+
+/** The line fact each refusable input field is, as the API names the field. */
+const LINE_FACTS: Record<
+  Extract<
+    keyof ReceiptCheckInLineInput,
+    'stockAmount' | 'totalPrice' | 'discount' | 'item'
+  >,
+  ReceiptLineFact
+> = {
+  stockAmount: 'quantity',
+  totalPrice: 'price',
+  discount: 'price',
+  item: 'item',
+};
+
+const namesLineFact = (
+  field: string | undefined,
+): field is keyof typeof LINE_FACTS =>
+  field !== undefined && Object.hasOwn(LINE_FACTS, field);
+
+const differsOn = (field: string | undefined): field is DiffersOn =>
+  field !== undefined && Object.hasOwn(PURCHASE_DIFFERS, field);
+
+const purchaseDiffers = (field: string | undefined): TranslationKey | null =>
+  differsOn(field) ? PURCHASE_DIFFERS[field] : null;
 
 const NEED_COPY: Record<Exclude<CheckInLineNeed, 'amount'>, TranslationKey> = {
   item: 'errors.itemNameRequired',
@@ -118,7 +148,7 @@ interface ListAmount {
   unitId: string;
   /** The unit as the line sheet's unit field shows it. */
   unitText: string;
-  unit: UnitLabelSource;
+  unit: ShownUnit;
 }
 
 /** A choice with its typed units, the amount's and its package size's, as ids. */
@@ -149,13 +179,18 @@ const askedBy = (
           | null;
       })
     | undefined,
+  units: UnitIndex,
 ): ListAmount | null =>
   listLine?.unit
     ? {
         quantity: listLine.quantity ?? 1,
         unitId: listLine.unit.id,
         unitText: listLine.unit.symbol,
-        unit: listLine.unit,
+        unit: {
+          ...listLine.unit,
+          isDisplayedAsFraction: units.get(listLine.unit.id)
+            ?.isDisplayedAsFraction,
+        },
       }
     : null;
 
@@ -182,8 +217,8 @@ export interface ReceiptReviewRow extends ReceiptReviewLine {
   suggestion?: ReceiptCandidate;
   /** Why the last attempt to add it failed. */
   failure?: string;
-  /** The fact the API refused it on, which the line sheet shows the failure on. */
-  failedOn?: string;
+  /** The fact the API refused it on, which the line sheet shows the failure under. */
+  failedOn?: ReceiptLineFact;
   /** Adding it ticks a shopping-list line off rather than adding it again. */
   onList: boolean;
   /** The amount its list line supplied for a bare count, shown so it can be corrected. */
@@ -259,6 +294,7 @@ export function useReceiptReview() {
   const pantryId = pantry?.id;
   const { heldUnitOf } = usePantryIntake(pantryId);
   const { resolveUnitId } = useResolveUnit();
+  const units = useUnitIndex();
   const { checkIn } = useReceiptCheckIn(listId);
   // What the lines held back at the last Add still lack, by line index.
   const [needs, setNeeds] = useState<Partial<Record<number, CheckInLineNeed>>>(
@@ -414,7 +450,7 @@ export function useReceiptReview() {
     const need = needs[index];
     if (need === 'amount') {
       // Asked against its list line; once unlinked, its count stands alone.
-      const asked = askedBy(links.get(index));
+      const asked = askedBy(links.get(index), units);
       if (asked) {
         return t('receipts.review.needsAmount', {
           amount: formatQuantityDisplay(asked.quantity, asked.unit),
@@ -441,9 +477,12 @@ export function useReceiptReview() {
   const rows: ReceiptReviewRow[] = chosen.map(entry => {
     const { line, match, choice } = entry;
     const failure = failureOf(line.index);
-    const failedOn = draft?.failedOn?.[line.index];
+    const refusedField = draft?.failedOn?.[line.index];
+    const failedOn = namesLineFact(refusedField)
+      ? LINE_FACTS[refusedField]
+      : undefined;
     const listLine = links.get(line.index);
-    const asked = askedBy(listLine);
+    const asked = askedBy(listLine, units);
     // A linked line in a unit reads its amount without the held stack.
     const bought =
       choice && asked ? receiptLineAmount(choice, listLine, null) : null;

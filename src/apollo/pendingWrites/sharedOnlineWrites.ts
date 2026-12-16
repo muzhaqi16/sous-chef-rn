@@ -10,6 +10,7 @@ import {
   RegisterDeviceDocument,
   UpdateDeviceDocument,
 } from '#operations/auth/device.generated';
+import { RecordConsentDocument } from '#operations/user/user.generated';
 import {
   ConfirmItemImageUploadDocument,
   ConfirmProfileImageUploadDocument,
@@ -30,4 +31,5 @@ export const SHARED_ONLINE_WRITES: readonly OnlineWrite[] = [
   defineOnlineWrite(CreateImageUploadUrlDocument, { needs: 'upload' }),
   defineOnlineWrite(ConfirmItemImageUploadDocument, { needs: 'upload' }),
   defineOnlineWrite(ConfirmProfileImageUploadDocument, { needs: 'upload' }),
+  defineOnlineWrite(RecordConsentDocument, { needs: 'consent' }),
 ];

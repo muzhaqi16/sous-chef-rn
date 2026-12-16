@@ -22,23 +22,27 @@ query RecipeSubstitutes(
       edges {
         node {
           id
-          substitutes(homeId: $homeId, pantryId: $pantryId, limit: 5) {
+          substitutes(homeId: $homeId, pantryId: $pantryId, first: 5) {
             substitute {
               version
               id
               note
-              forQuantity
-              forUnit {
-                id
+              forQuantity {
+                value
+                unit {
+                  id
+                }
               }
             }
-            scaled
+            isScaled
             parts {
-              quantity
-              unit {
-                id
+              quantity {
+                value
+                unit {
+                  id
+                }
               }
-              inPantry
+              isInPantry
               item {
                 version
                 id

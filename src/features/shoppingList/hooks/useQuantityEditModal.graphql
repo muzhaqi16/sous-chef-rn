@@ -2,11 +2,13 @@
 # the one door a quantity, unit or purchased-state change goes through.
 fragment useQuantityEditModal_updateQuantityResult on ShoppingListItem {
   id
-  quantity
-  quantityInput
-  unitName
-  version
-  unit {
-    id
+  quantity {
+    value
+    unit {
+      id
+    }
   }
+  quantityInput
+  unitLabel
+  version
 }

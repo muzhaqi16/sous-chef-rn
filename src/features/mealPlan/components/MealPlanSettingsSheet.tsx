@@ -142,10 +142,10 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   if (!mealPlan) return null;
 
   const dateRange =
-    mealPlan.startDate && mealPlan.endDate
+    mealPlan.startsOn && mealPlan.endsOn
       ? formatDateRangeWithYear(
-          parseISO(mealPlan.startDate),
-          parseISO(mealPlan.endDate),
+          parseISO(mealPlan.startsOn),
+          parseISO(mealPlan.endsOn),
         )
       : null;
 

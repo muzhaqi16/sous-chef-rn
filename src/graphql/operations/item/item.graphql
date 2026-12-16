@@ -2,26 +2,23 @@
 # QUERIES
 # ============================================
 
-query AutocompleteItems($input: AutocompleteInput!) {
-  autocompleteItems(input: $input) {
-    suggestions {
-      id
-      ...ItemAutocomplete_itemSuggestion
-    }
-    totalCount
+query ItemSuggestions($input: ItemSuggestionsInput!) {
+  itemSuggestions(input: $input) {
+    id
+    ...ItemAutocomplete_itemSuggestion
   }
 }
 
 query SearchItemsSemantic(
   $prompt: String!
   $first: Int
-  $maxDistance: Float
+  $maxDistanceScore: Float
   $filters: SemanticItemFilters
 ) {
   searchItemsSemantic(
     prompt: $prompt
     first: $first
-    maxDistance: $maxDistance
+    maxDistanceScore: $maxDistanceScore
     filters: $filters
   ) {
     version
@@ -30,8 +27,8 @@ query SearchItemsSemantic(
   }
 }
 
-query SearchBrands($search: String!, $limit: Int) {
-  brands(filters: { search: $search }, first: $limit) {
+query SearchBrands($search: String!, $first: Int) {
+  brandsConnection(filters: { search: $search }, first: $first) {
     edges {
       node {
         version
@@ -46,15 +43,12 @@ query SearchBrands($search: String!, $limit: Int) {
   }
 }
 
-query AutocompleteCategories($input: AutocompleteCategoryInput!) {
-  autocompleteCategories(input: $input) {
-    suggestions {
-      id
-      name
-      type
-      icon
-    }
-    totalCount
+query CategorySuggestions($input: CategorySuggestionsInput!) {
+  categorySuggestions(input: $input) {
+    id
+    name
+    type
+    icon
   }
 }
 
@@ -74,8 +68,11 @@ mutation CreateItem($input: CreateItemInput!) {
         description
         canEdit
         canSuggest
-        netWeight
-        displayUnit {
+        netWeight {
+          value
+          unitId
+        }
+        preferredTrackingUnit {
           id
         }
         packageSize {
@@ -84,18 +81,10 @@ mutation CreateItem($input: CreateItemInput!) {
           metric {
             value
             unitId
-            symbol
-            localizedSymbol
-            displayAsFraction
-            type
           }
           imperial {
             value
             unitId
-            symbol
-            localizedSymbol
-            displayAsFraction
-            type
           }
         }
         type
@@ -122,18 +111,20 @@ mutation CreateItem($input: CreateItemInput!) {
             type
           }
         }
-        units {
+        itemUnits {
           version
           id
           unitId
           isDefault
-          packageSize
-          retailUnit
-          contentUnitId
-          unit {
-            id
+          isRetailUnit
+          contents {
+            value
+            unitId
+            unit {
+              id
+            }
           }
-          contentUnit {
+          unit {
             id
           }
         }
@@ -163,7 +154,7 @@ mutation UpdateSuggestionDismissal($input: UpdateSuggestionDismissalInput!) {
       converged
       itemId
       surface
-      dismissed
+      isDismissed
     }
     ... on Error {
       code
@@ -184,7 +175,7 @@ mutation UpdateSuggestionDismissal($input: UpdateSuggestionDismissalInput!) {
 # where the user has only seen a name, brand and thumbnail and so can't
 # meaningfully fill in an edit form.
 #
-# Not to be confused with createItemSuggestion (src/hooks/items/useSuggestItemEdit.graphql),
+# Not to be confused with createItemEditSuggestion (src/features/catalog/hooks/useSuggestItemEdit.graphql),
 # which proposes a structured diff and is reachable only from the barcode scan
 # flow, where the user is looking at the item's full details.
 mutation CreateItemReport($input: CreateItemReportInput!) {
@@ -193,7 +184,7 @@ mutation CreateItemReport($input: CreateItemReportInput!) {
     ... on CreateItemReportPayload {
       # A repeat of the caller's own open report: nothing new was recorded.
       converged
-      alreadyReported
+      outcome
       item {
         id
         ...ItemReaders

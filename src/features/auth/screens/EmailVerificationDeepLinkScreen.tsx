@@ -31,7 +31,7 @@ interface VerificationRun {
   token: string | undefined;
   verifyEmail: VerifyEmailFn;
   userId: string | undefined;
-  updateUser: (updates: Partial<{ emailVerified: boolean }>) => void;
+  updateUser: (updates: Partial<{ isEmailVerified: boolean }>) => void;
   setVerificationResult: (v: 'success' | 'error' | null) => void;
   setErrorMessage: (v: string) => void;
   /** Whichever busy flag drives the progress indicator for this run. */
@@ -81,7 +81,7 @@ async function performVerificationImpl({
     // re-assigning every field republishes an identical object each call. A
     // link can verify another account, so only a match is patched.
     if (outcome.userId === userId) {
-      updateUser({ emailVerified: true });
+      updateUser({ isEmailVerified: true });
     }
 
     setVerificationResult('success');
@@ -124,7 +124,7 @@ export const EmailVerificationDeepLinkScreen: React.FC = () => {
   // The token is single-use and `verifyEmail` allows 10 requests an hour, so it
   // must be spent exactly once — without this latch the effect re-fires on every
   // dependency identity change, including the one it causes itself by writing
-  // `emailVerified` back. Recording WHICH token was sent, not a bare "has run"
+  // `isEmailVerified` back. Recording WHICH token was sent, not a bare "has run"
   // flag, still lets a genuinely different token through.
   const sentTokenRef = useRef<string | null>(null);
   const userId = user?.id;
@@ -228,7 +228,7 @@ export const EmailVerificationDeepLinkScreen: React.FC = () => {
                   that account signs in from here. */}
               {!userId
                 ? t('auth.emailVerifiedSignIn')
-                : user.onBoarded
+                : user.isOnboarded
                 ? t('auth.emailVerifiedCanAccess')
                 : t('auth.emailVerifiedCompleteSetup')}
             </Text>

@@ -38,7 +38,7 @@ const STORES: ComparedStoreSeed[] = [
   {
     store: KROGER,
     total: usd(58.8),
-    saving: { amount: 1.2, coveredLines: 9, aboutTheSame: true },
+    saving: { amount: 1.2, coveredLines: 9, isAboutTheSame: true },
   },
   { store: { id: 's-iga', name: 'IGA' }, total: null },
 ];

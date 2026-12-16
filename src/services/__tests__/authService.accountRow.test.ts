@@ -34,8 +34,8 @@ beforeEach(() => {
         __typename: 'User',
         id: 'u1',
         email: 'ada@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
         settings: {
           __typename: 'UserSettings',
           id: 'settings-1',

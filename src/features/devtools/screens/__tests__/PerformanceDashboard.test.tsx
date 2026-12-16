@@ -108,8 +108,8 @@ function viewer({
     user: {
       id: 'me',
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
       canAccessDevTools: devTools,
     },
   });

@@ -5,7 +5,12 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
+import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { t } from '#i18n';
 import {
   getDeviceDecimalSeparator,
@@ -41,13 +46,25 @@ const onClose = jest.fn();
 
 type FormProps = Partial<React.ComponentProps<typeof AddItemForm>>;
 
-const openForm = (props: FormProps = {}) =>
+/** The API: no unit has the symbol it is asked for. */
+const namesNoUnit = () =>
+  new EdgeServer().answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+
+const openForm = (props: FormProps = {}, server = namesNoUnit()) =>
   renderOnDevice(
     <FieldRendererProvider renderers={catalogFieldRenderers}>
       <InFormSheet>
         <AddItemForm onSubmit={onSubmit} onClose={onClose} {...props} />
       </InFormSheet>
     </FieldRendererProvider>,
+    {
+      seed: [
+        theReference({
+          units: [{ id: 'unit-g', name: 'gram', symbol: 'g', type: 'WEIGHT' }],
+        }),
+      ],
+      link: server.link,
+    },
   );
 
 const named = (name: string) => {
@@ -264,6 +281,41 @@ describe('its net weights', () => {
 
     await typeInto(t('netWeightEntry.unitPlaceholder'), 'g');
     expect(screen.queryByText(UNIT_REQUIRED)).not.toBeOnTheScreen();
+  });
+
+  it('sends a unit typed in full as the held unit it names, by its id', async () => {
+    openForm();
+    named('Rice');
+    await addNetWeight();
+    await typeInto(
+      localizeNumericHint(t('netWeightEntry.weightPlaceholder')),
+      '500',
+    );
+    await typeInto(t('netWeightEntry.unitPlaceholder'), 'grams');
+
+    await save();
+
+    expect(sent().netWeights).toEqual([
+      expect.objectContaining({ value: 500, unitId: 'unit-g' }),
+    ]);
+  });
+
+  it('says a unit typed that no unit has is not one it knows, and sends nothing', async () => {
+    const server = namesNoUnit();
+    openForm({}, server);
+    named('Rice');
+    await addNetWeight();
+    await typeInto(
+      localizeNumericHint(t('netWeightEntry.weightPlaceholder')),
+      '500',
+    );
+    await typeInto(t('netWeightEntry.unitPlaceholder'), 'zorbs');
+
+    await save();
+    await act(async () => undefined);
+
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('lets the blank row just added stand: unremarked, unsent', async () => {

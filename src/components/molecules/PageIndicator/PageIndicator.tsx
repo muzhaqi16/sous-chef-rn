@@ -4,7 +4,6 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
-import { hitSlop } from '#theme/foundations/sizes';
 
 export interface PageIndicatorItem {
   label: string;
@@ -28,9 +27,6 @@ const normalize = (
 };
 
 type DotState = 'error' | 'selected' | 'idle';
-
-// A short label is narrower than the floor; the gap between pages has room.
-const SIDE_SLOP = { left: hitSlop.lg, right: hitSlop.lg };
 
 // A page with errors is flagged, not described, so its label is not error copy.
 const LABEL_TONE: Record<DotState, TextTone> = {
@@ -58,7 +54,6 @@ const PageIndicatorItemRow: React.FC<{
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      hitSlop={SIDE_SLOP}
       style={variantStyles.item}
     >
       <View style={variantStyles.dot} />
@@ -103,8 +98,9 @@ export const PageIndicator: React.FC<PageIndicatorProps> = ({
 const DOT = 8;
 
 const styles = StyleSheet.create(theme => {
-  // A page's dot and label are shorter than the platform floor; its target
-  // reaches the floor into the strip's padding, pulled so nothing moves.
+  // A page's dot and label are shorter than the platform floor, and a short
+  // label narrower: its target reaches the floor into the strip's padding and
+  // the gap between pages, pulled so nothing moves.
   const slack = Math.max(
     0,
     (theme.sizes.touchTarget.min -
@@ -123,8 +119,11 @@ const styles = StyleSheet.create(theme => {
     item: {
       alignItems: 'center',
       gap: theme.spacing.xs,
+      minWidth: theme.sizes.touchTarget.min,
       paddingVertical: slack,
       marginVertical: -slack,
+      paddingHorizontal: theme.spacing.base,
+      marginHorizontal: -theme.spacing.base,
     },
     dot: {
       width: DOT,

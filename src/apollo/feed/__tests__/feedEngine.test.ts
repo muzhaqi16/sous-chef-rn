@@ -208,7 +208,7 @@ describe('catching up', () => {
     mockClient = clientOver({
       scopes: () => ({
         data: {
-          syncScopes: {
+          syncScopesConnection: {
             edges: [{ node: { kind: 'PANTRY', id: 'pantry-1', cursor: 'c' } }],
             pageInfo: { hasNextPage: false, endCursor: null },
           },

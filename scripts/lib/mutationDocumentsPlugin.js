@@ -21,11 +21,11 @@ const {
   isObjectType,
 } = require('graphql');
 
-/** Fields that list an object type implementing `BatchElementResult`. */
+/** Fields that list an object type implementing `BatchElementOutcome`. */
 const elementResultFields = schema => {
-  const elementResult = schema.getType('BatchElementResult');
+  const elementResult = schema.getType('BatchElementOutcome');
   if (!isInterfaceType(elementResult)) {
-    throw new Error('The schema has no BatchElementResult interface');
+    throw new Error('The schema has no BatchElementOutcome interface');
   }
   const fields = new Set();
   for (const type of Object.values(schema.getTypeMap())) {
@@ -144,7 +144,7 @@ module.exports = {
       ...names.map(name => `  ${name}: () => ${name}Document,`),
       '};',
       '',
-      "/** The payload fields a batch answers its elements' `BatchElementResult`s in. */",
+      "/** The payload fields a batch answers its elements' `BatchElementOutcome`s in. */",
       `export const ELEMENT_RESULT_FIELDS: readonly string[] = ${JSON.stringify(
         elementResultFields(schema),
       )};`,

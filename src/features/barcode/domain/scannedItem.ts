@@ -11,10 +11,7 @@ export interface PackStatement {
   /** One piece's size; `count` × it is the package's. */
   readonly each: Measure;
   /** The container each piece comes in (a can), when the label names one. */
-  readonly container: Pick<
-    Unit,
-    'id' | 'symbol' | 'localizedSymbolForms'
-  > | null;
+  readonly container: Pick<Unit, 'id' | 'symbol'> | null;
 }
 
 /**
@@ -51,7 +48,6 @@ export interface ScannedItem {
   readonly variationId?: string;
   /** Where that record's facts came from, e.g. `OPENFOODFACTS`. */
   readonly source?: string;
-  readonly unitId?: string;
   /** The scanned barcode's own figure, in `displayUnit`. */
   readonly netWeight?: number;
   /** What `netWeight` measures; only a PACKAGE figure is a package size. */
@@ -63,11 +59,10 @@ export interface ScannedItem {
   readonly packs?: PackStatement;
   /** The unit an add naming no unit counts the row in. */
   readonly trackingUnit?: Pick<Unit, 'id' | 'name' | 'symbol' | 'type'>;
+  /** The unit the item is counted in by preference, which a list line from a scan takes. */
+  readonly preferredUnit?: Pick<Unit, 'id' | 'symbol'>;
   /** The container households count the product in; none below their floor. */
-  readonly suggestedPackageUnit?: Pick<
-    Unit,
-    'id' | 'symbol' | 'localizedSymbolForms'
-  >;
+  readonly suggestedPackageUnit?: Pick<Unit, 'id' | 'symbol'>;
   /** The scanned barcode's own brand; never one picked from the item's list. */
   readonly brandName?: string;
   readonly brandId?: string;

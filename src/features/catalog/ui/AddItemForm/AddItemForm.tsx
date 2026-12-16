@@ -20,6 +20,11 @@ import {
   UnitEntryList,
   type UnitEntry,
 } from '#features/catalog/ui/UnitEntryList/UnitEntryList';
+import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
+import type {
+  ItemUnitRow,
+  NetWeightRow,
+} from '#domain/items/createItemMapping';
 import { DropdownStack } from '#components/atoms/DropdownStack';
 import {
   NetWeightEntryList,
@@ -56,7 +61,7 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 /**
- * `edit` proposes changes for admin review (createItemSuggestion); `directEdit`
+ * `edit` proposes changes for admin review (createItemEditSuggestion); `directEdit`
  * writes them straight through (updateItem). They render identically — the
  * caller picks with `writesItemDirectly`, and only the wording differs.
  */
@@ -125,6 +130,38 @@ const firstMessage = (error: unknown): string | undefined => {
   return undefined;
 };
 
+type UnitRowsOrUnknown =
+  | { netWeights: NetWeightRow[]; units: ItemUnitRow[] }
+  | { field: 'netWeights' | 'units'; word: string };
+
+/**
+ * The rows as submitted, each unit by id: the one picked, else the one its
+ * text names, as the API takes no other word; else the first word no unit has.
+ */
+async function unitRowsById(
+  data: Pick<CreateItemFormData, 'netWeights' | 'units'>,
+  resolveUnitId: (id: string | null, text: string) => Promise<string | null>,
+): Promise<UnitRowsOrUnknown> {
+  const netWeights: NetWeightRow[] = [];
+  for (const row of data.netWeights ?? []) {
+    const unitId = await resolveUnitId(row.unitId ?? null, row.unitName);
+    if (!unitId) return { field: 'netWeights', word: row.unitName };
+    netWeights.push({ ...row, unitId });
+  }
+  const units: ItemUnitRow[] = [];
+  for (const row of data.units ?? []) {
+    const unitId = await resolveUnitId(row.unitId ?? null, row.unitName ?? '');
+    if (!unitId) return { field: 'units', word: row.unitName ?? '' };
+    const contentText = row.contentUnitName ?? '';
+    const contentUnitId =
+      row.contentUnitId ??
+      (contentText ? await resolveUnitId(null, contentText) : undefined);
+    if (contentUnitId === null) return { field: 'units', word: contentText };
+    units.push({ ...row, unitId, contentUnitId });
+  }
+  return { netWeights, units };
+}
+
 interface AddItemFormProps {
   barcode?: string;
   format?: string;
@@ -178,6 +215,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
   });
 
   const { t } = useTranslation();
+  const { resolveUnitId } = useResolveUnit();
   const modeConfig = MODE_CONFIG[mode];
   const editing = isEditMode(mode);
 
@@ -336,8 +374,15 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       brandName = data.vendor;
     }
 
-    const netWeights = data.netWeights ?? [];
-    const units = data.units ?? [];
+    const rows = await unitRowsById(data, resolveUnitId);
+    if ('word' in rows) {
+      openPageOf(rows.field);
+      setError(rows.field, {
+        message: t('errors.unknownUnit'),
+      });
+      return;
+    }
+    const { netWeights, units } = rows;
 
     const allTags =
       tags.length > 0 || systemTags.length > 0
@@ -471,7 +516,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
               }}
               disabled={loading}
               /* Every mode but `edit` writes as the owner: photos land APPROVED
-                 and `makePrimary` holds. On a suggestion they land PENDING and
+                 and `shouldMakePrimary` holds. On a suggestion they land PENDING and
                  the server ignores it; a star would promise an ungranted hero. */
               allowPrimarySelection={!requiresEditNote(mode)}
             />

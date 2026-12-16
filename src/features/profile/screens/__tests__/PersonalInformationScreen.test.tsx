@@ -16,7 +16,7 @@ jest.mock('#hooks/navigation/useAppNavigation');
 const PROFILE = {
   firstName: 'Ana',
   lastName: 'Lima',
-  dateOfBirth: '1990-04-02',
+  bornOn: '1990-04-02',
 };
 
 /** The screen over the signed-in person's profile. */
@@ -57,8 +57,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: true,
     apiReachable: true,
@@ -85,7 +85,7 @@ describe('personal information', () => {
     ['bio', 'Cooks on Sundays', { bio: 'Cooks on Sundays' }],
     ['phone', '555 0100', { phone: '555 0100' }],
     ['gender', 'female', { gender: 'female' }],
-    ['dateOfBirth', '', { dateOfBirth: null }],
+    ['bornOn', '', { bornOn: null }],
     ['profileVisibility', 'FRIENDS', { profileVisibility: 'FRIENDS' }],
   ])('saves %s as edited', async (key, value, sent) => {
     const server = await openInfo(saving());

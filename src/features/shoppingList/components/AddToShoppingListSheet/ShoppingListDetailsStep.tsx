@@ -109,10 +109,10 @@ export const ShoppingListDetailsStep: React.FC<
   // `handleSubmit` runs the schema first and only calls this on a valid form;
   // an invalid one renders its message on the offending field instead.
   const handleSave = handleSubmit(() => {
-    const unitData = buildUnitInput();
     const netWeightValue = parseNetWeightInput();
     void executeWithLoadingState(
       async () => {
+        const unitData = await buildUnitInput();
         const added = await addItem({
           itemName,
           quantityInput,

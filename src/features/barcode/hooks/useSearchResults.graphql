@@ -17,7 +17,7 @@ query ItemByLookup(
   $withPrices: Boolean = false
   $withShelfPrices: Boolean = false
 ) {
-  items(filters: { lookup: $lookup }, first: 1) {
+  itemsConnection(filters: { lookup: $lookup }, first: 1) {
     edges {
       cursor
       node {
@@ -47,7 +47,7 @@ query ItemByLookup(
         photos {
           id
           url
-          credit {
+          imageCredit {
             text
             license
             licenseUrl
@@ -56,7 +56,10 @@ query ItemByLookup(
         }
         name
         description
-        netWeight
+        netWeight {
+          value
+          unitId
+        }
         primaryUpc
         type
         # Together these decide whether the card offers an edit action at all,
@@ -71,9 +74,6 @@ query ItemByLookup(
         shelfLifeOpenedDays
         tags
         netWeightKind
-        displayUnit {
-          id
-        }
         # The scanned pack's PACKAGE size, read in each unit system with the
         # label's own figure: what the card and the add's size prefill show.
         packageSize {
@@ -82,18 +82,10 @@ query ItemByLookup(
           metric {
             value
             unitId
-            symbol
-            localizedSymbol
-            displayAsFraction
-            type
           }
           imperial {
             value
             unitId
-            symbol
-            localizedSymbol
-            displayAsFraction
-            type
           }
         }
         # The package as the pieces its label states ("6 x 250mL"): a
@@ -107,18 +99,10 @@ query ItemByLookup(
             metric {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
             imperial {
               value
               unitId
-              symbol
-              localizedSymbol
-              displayAsFraction
-              type
             }
           }
           container {
@@ -131,22 +115,24 @@ query ItemByLookup(
           facts {
             id
             calories
-            totalFat
-            saturatedFat
-            transFat
-            cholesterol
-            sodium
-            totalCarbs
-            dietaryFiber
-            totalSugars
-            addedSugars
-            protein
-            vitaminD
-            calcium
-            iron
-            potassium
-            servingSize
-            servingUnit
+            fatGrams
+            saturatedFatGrams
+            transFatGrams
+            cholesterolMg
+            sodiumMg
+            carbsGrams
+            dietaryFiberGrams
+            sugarsGrams
+            addedSugarsGrams
+            proteinGrams
+            vitaminDMcg
+            calciumMg
+            ironMg
+            potassiumMg
+            servingSize {
+              value
+              unitText
+            }
           }
           typicalOf {
             version
@@ -156,6 +142,10 @@ query ItemByLookup(
         }
         # A count unit here is the add's package unit; a measure is not.
         trackingUnit(pantryId: $pantryId) {
+          id
+        }
+        # The unit a list line naming none is counted in, before a piece.
+        preferredTrackingUnit {
           id
         }
         # The container households count it in. `trackingUnit` ends in it only
@@ -172,7 +162,7 @@ query ItemByLookup(
             type
           }
         }
-        units {
+        itemUnits {
           version
           id
           isDefault
@@ -215,8 +205,12 @@ fragment useSearchResults_item on Item {
   imageUrl
   canEdit
   canSuggest
-  netWeight
-  displayUnit {
+  netWeight {
+    value
+    unitId
+  }
+  # The unit a list line naming none is counted in, before a piece.
+  preferredTrackingUnit {
     id
   }
   packageSize {
@@ -225,18 +219,10 @@ fragment useSearchResults_item on Item {
     metric {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
     imperial {
       value
       unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
     }
   }
   # The item's own nutrition, else its concept's, marked as typical.
@@ -244,22 +230,24 @@ fragment useSearchResults_item on Item {
     facts {
       id
       calories
-      totalFat
-      saturatedFat
-      transFat
-      cholesterol
-      sodium
-      totalCarbs
-      dietaryFiber
-      totalSugars
-      addedSugars
-      protein
-      vitaminD
-      calcium
-      iron
-      potassium
-      servingSize
-      servingUnit
+      fatGrams
+      saturatedFatGrams
+      transFatGrams
+      cholesterolMg
+      sodiumMg
+      carbsGrams
+      dietaryFiberGrams
+      sugarsGrams
+      addedSugarsGrams
+      proteinGrams
+      vitaminDMcg
+      calciumMg
+      ironMg
+      potassiumMg
+      servingSize {
+        value
+        unitText
+      }
     }
     typicalOf {
       id
@@ -279,7 +267,7 @@ fragment useSearchResults_item on Item {
       id
     }
   }
-  units {
+  itemUnits {
     id
     isDefault
     unitId

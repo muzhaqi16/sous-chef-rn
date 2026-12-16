@@ -30,7 +30,7 @@ jest.mock('../offline/ApolloCachePersistence', () => ({
 jest.mock('../links/wsLink', () => ({
   disposeWebSocket: jest.fn(),
   registerTokenRefresh: jest.fn(),
-  registerRefreshInFlightCheck: jest.fn(),
+  registerRotationGate: jest.fn(),
 }));
 
 // The same seam: the assertion here is that cleanup asks the refresh module to

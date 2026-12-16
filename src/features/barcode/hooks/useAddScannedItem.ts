@@ -1,16 +1,13 @@
 import type { ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
-import {
-  AcquisitionMethod,
-  type StockAmountInput,
-} from '#graphql/generated/schemaTypes';
+import { AcquisitionMethod } from '#graphql/generated/schemaTypes';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import {
   usePantryIntake,
   type AddPantryItemOutcome,
 } from '#features/pantry/hooks/usePantryIntake';
 import { refByIdOrName } from '#utils/refInput';
-import { contentsOf } from '#domain/stockAmount';
+import { contentsOf, type StockAmount } from '#domain/stockAmount';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
 import { useTranslation } from '#i18n';
 
@@ -26,15 +23,11 @@ const scannedPantrySource = (item: ScannedItem) =>
 const scannedListItemRef = (item: ScannedItem) =>
   item.variationId ? { variation: item.variationId } : { itemId: item.id };
 
-/** The unit an add naming none counts in; the default unit on a fresh item. */
-const scannedUnitId = (item: ScannedItem) =>
-  item.trackingUnit?.id ?? item.unitId;
-
 /**
  * Packages always name their COUNT unit: left to the API, they land in the
  * item's tracking unit, which can be a measure, and a can becomes 3.4 cup.
  */
-const scannedAmountOf = (amount: ScanAmount): StockAmountInput | null =>
+const scannedAmountOf = (amount: ScanAmount): StockAmount | null =>
   resolveIntakeDraft({
     purchased: amount.packaged
       ? {
@@ -116,18 +109,22 @@ export function useAddScannedItem({
     item: ScannedItem,
   ): Promise<ScannedListOutcome> => {
     if (!shoppingListId) return { outcome: 'reverted', rowId: null };
+    // With no preferred unit the add names none, so the API counts the one in
+    // the unit the item is sold in, else a piece, and the line shows it on landing.
+    const { preferredUnit } = item;
     const { id, outcome } = await addRow({
       listId: shoppingListId,
       row: {
         itemName: item.name,
         quantity: SCANNED_QUANTITY,
         itemId: item.id,
-        unitId: scannedUnitId(item),
-        unitName: item.trackingUnit?.symbol,
+        unitId: preferredUnit?.id ?? null,
+        unitLabel: preferredUnit?.symbol ?? null,
       },
       line: {
         item: scannedListItemRef(item),
         quantity: SCANNED_QUANTITY,
+        unit: preferredUnit ? { id: preferredUnit.id } : undefined,
         // A record brings its own brand; one sent here would replace it.
         brand: item.variationId
           ? undefined

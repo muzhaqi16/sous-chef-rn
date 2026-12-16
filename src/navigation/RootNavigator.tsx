@@ -193,7 +193,7 @@ const RootStack = createNativeStackNavigator({
           screen: JoinHomeByCodeScreen,
           linking: 'join-home/:joinCode?',
         }),
-        // Resolves the code's type via resolveShareLink, then replaces itself with
+        // Resolves the code's type via shareLinkPreview, then replaces itself with
         // the matching join screen.
         JoinByLink: createNativeStackScreen({
           screen: JoinByLinkScreen,
@@ -242,8 +242,8 @@ function resolveNavTarget(
   // `verificationSkipped` lets an unverified account past this gate; re-opening
   // the verification screen clears it, so this derive agrees with where the user
   // already is in both directions.
-  if (!user.emailVerified && !verificationSkipped) return 'verification';
-  if (!user.onBoarded) return 'onboarding';
+  if (!user.isEmailVerified && !verificationSkipped) return 'verification';
+  if (!user.isOnboarded) return 'onboarding';
   return 'main_app';
 }
 

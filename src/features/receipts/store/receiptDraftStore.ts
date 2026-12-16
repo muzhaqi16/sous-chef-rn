@@ -75,7 +75,7 @@ export type ServerParseOutcome =
 /** One line's outcome, as a check-in answers it. */
 export interface CheckInLineOutcome {
   index: number;
-  success: boolean;
+  didSucceed: boolean;
   /** `field` names the fact the API refused the line on, where it names one. */
   failure?: { code: string; field?: string | null } | null;
 }
@@ -116,7 +116,7 @@ export interface ReceiptDraft {
    */
   photoKeys?: string[];
   /** Every photo had the personal details the phone read painted over. */
-  photosMasked?: boolean;
+  hasMaskedPhotos?: boolean;
   scannedAt: string;
   /**
    * The day of the shop (YYYY-MM-DD): read from the receipt before redaction
@@ -269,7 +269,7 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
             if (!draft?.checkIn?.ids.includes(checkInId)) return {};
             const refused = new Set(
               results
-                .filter(result => !result.success)
+                .filter(result => !result.didSucceed)
                 .map(result => result.index),
             );
             // A line counts as added once sent; one refused goes back out.
@@ -277,14 +277,14 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
               ...new Set([
                 ...(draft.added ?? []),
                 ...results
-                  .filter(result => result.success)
+                  .filter(result => result.didSucceed)
                   .map(result => result.index),
               ]),
             ].filter(index => !refused.has(index));
             const failed: Partial<Record<number, string | null>> = {};
             const failedOn: Partial<Record<number, string>> = {};
-            for (const { index, success, failure } of results) {
-              if (success) continue;
+            for (const { index, didSucceed, failure } of results) {
+              if (didSucceed) continue;
               failed[index] =
                 failure && ERROR_CODES.has(failure.code) ? failure.code : null;
               if (failure?.field) failedOn[index] = failure.field;
@@ -349,7 +349,10 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
         recordPhotoKeys: (scannedAt, keys, masked) =>
           patchDraft(draft =>
             draft.scannedAt === scannedAt && !draft.parsed && !draft.serverParse
-              ? { photoKeys: keys, ...(masked ? { photosMasked: true } : {}) }
+              ? {
+                  photoKeys: keys,
+                  ...(masked ? { hasMaskedPhotos: true } : {}),
+                }
               : null,
           ),
         askServerParse: (id, via) =>
@@ -395,7 +398,7 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
             if (via === 'photos' && draft.pages.length > 0) {
               const {
                 photoKeys: _spent,
-                photosMasked: _masked,
+                hasMaskedPhotos: _masked,
                 serverParse: _photoParse,
                 ...text
               } = draft;

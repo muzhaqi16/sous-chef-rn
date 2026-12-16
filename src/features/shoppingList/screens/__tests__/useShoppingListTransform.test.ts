@@ -22,7 +22,7 @@ function node(overrides: NodeOverrides = {}): ListedLine {
   return {
     id: 'item-1',
     itemName: 'Milk',
-    sortOrder: 'aaa',
+    positionKey: 'aaa',
     purchaseInfo: {
       movedToPantryAt: null,
       isPurchased: false,
@@ -97,12 +97,12 @@ describe('useShoppingListTransformMulti', () => {
   it('preserves sortOrder on the row wrapper', () => {
     const { result } = renderHook(() =>
       useShoppingListTransformMulti({
-        rawUnpurchasedItems: [node({ id: '1', sortOrder: 'zzz' })],
+        rawUnpurchasedItems: [node({ id: '1', positionKey: 'zzz' })],
         rawPurchasedItems: [],
       }),
     );
 
-    expect(result.current.unpurchasedItems[0]!.sortOrder).toBe('zzz');
+    expect(result.current.unpurchasedItems[0]!.positionKey).toBe('zzz');
   });
 
   it("carries the line's id, by which the row reads itself", () => {
@@ -165,8 +165,8 @@ describe('useShoppingListTransformMulti', () => {
     // Apollo emits a new node object whenever any of its fields change, so
     // row identity must follow node identity — a reorder must not be hidden
     // behind a stale cached row.
-    const before = node({ id: '1', sortOrder: 'aaa' });
-    const after = node({ id: '1', sortOrder: 'bbb' });
+    const before = node({ id: '1', positionKey: 'aaa' });
+    const after = node({ id: '1', positionKey: 'bbb' });
 
     const { result, rerender } = renderHook(
       (props: { u: ListedLine[] }) =>
@@ -181,7 +181,7 @@ describe('useShoppingListTransformMulti', () => {
     rerender({ u: [after] });
 
     expect(result.current.unpurchasedItems[0]).not.toBe(rowBefore);
-    expect(result.current.unpurchasedItems[0]!.sortOrder).toBe('bbb');
+    expect(result.current.unpurchasedItems[0]!.positionKey).toBe('bbb');
   });
 
   it('keeps separate rows per tab for the same node', () => {

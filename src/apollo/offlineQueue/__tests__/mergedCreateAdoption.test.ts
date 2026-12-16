@@ -29,6 +29,7 @@ import {
   DeleteMealPlanItemDocument,
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
@@ -152,7 +153,93 @@ beforeEach(() => {
   });
 });
 
+/** A stock check of `row-1` and `row-2`, each at the version the device held. */
+const queueCheckAt = (
+  versions: { 'row-1': number; 'row-2': number },
+  createdAt: number,
+) =>
+  queueStore.addMutation(
+    makeQueuedMutation({
+      id: 'check',
+      ...queuedMutationFor(RecordPantryStockCheckDocument),
+      variables: {
+        today: '2026-12-13',
+        input: {
+          pantryId: 'pantry-1',
+          entries: Object.entries(versions).map(([pantryItemId, version]) => ({
+            pantryItemId,
+            answer: 'ALL_GONE',
+            version,
+          })),
+        },
+      },
+      createdAt,
+    }),
+  );
+
+const checkedAt = (versions: { 'row-1': number; 'row-2': number }) => ({
+  data: {
+    recordPantryStockCheck: {
+      __typename: 'RecordPantryStockCheckPayload',
+      converged: false,
+      results: Object.entries(versions).map(([id, version]) => ({
+        pantryItemId: id,
+        didSucceed: true,
+        failure: null,
+        pantryItem: { __typename: 'PantryItem', id, version },
+      })),
+    },
+  },
+});
+
 describe('writes queued behind a replay', () => {
+  it("are a stock check sent at the version the replay returned for its stack, the others' kept", async () => {
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id: 'rename',
+        ...queuedMutationFor(UpdatePantryItemDocument),
+        variables: { input: { id: 'row-1', itemName: 'Oat milk', version: 2 } },
+        createdAt: NOW,
+      }),
+    );
+    queueCheckAt({ 'row-1': 2, 'row-2': 7 }, NOW + 1);
+    mockClient.mutate
+      .mockResolvedValueOnce({
+        data: { updatePantryItem: pantryItemPayload('row-1', 3) },
+      })
+      .mockResolvedValueOnce(checkedAt({ 'row-1': 4, 'row-2': 8 }));
+
+    await new QueueManager().processQueue();
+
+    expect(sentInputs()[1]).toMatchObject({
+      entries: [
+        expect.objectContaining({ pantryItemId: 'row-1', version: 3 }),
+        expect.objectContaining({ pantryItemId: 'row-2', version: 7 }),
+      ],
+    });
+  });
+
+  it('are sent at the version a stock check of several stacks returned for theirs', async () => {
+    queueCheckAt({ 'row-1': 2, 'row-2': 7 }, NOW);
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id: 'rename',
+        ...queuedMutationFor(UpdatePantryItemDocument),
+        variables: { input: { id: 'row-2', itemName: 'Rye', version: 7 } },
+        createdAt: NOW + 1,
+      }),
+    );
+    mockClient.mutate
+      .mockResolvedValueOnce(checkedAt({ 'row-1': 3, 'row-2': 8 }))
+      .mockResolvedValueOnce({
+        data: { updatePantryItem: pantryItemPayload('row-2', 9) },
+      });
+
+    await new QueueManager().processQueue();
+
+    expect(sentInputs()[1]).toMatchObject({ id: 'row-2', version: 8 });
+  });
+
   it('are sent at the version the replay returned, and keep it in the queue', async () => {
     queueStore.addMutation(
       makeQueuedMutation({
@@ -379,7 +466,7 @@ describe('writes queued behind a replay', () => {
     await new QueueManager().processQueue();
 
     expect(sentInputs()).toEqual([
-      expect.objectContaining({ id: 'minted-1', forceAdd: true }),
+      expect.objectContaining({ id: 'minted-1', shouldForceAdd: true }),
       { id: 'surviving-1', itemName: 'Oat milk', version: 5 },
     ]);
   });
@@ -443,7 +530,7 @@ describe("a merged create's queued writes", () => {
           {
             __typename: 'AddShoppingListItemOutcome',
             index: 0,
-            success: true,
+            didSucceed: true,
             item: {
               __typename: 'ShoppingListItem',
               id: 'surviving-2',

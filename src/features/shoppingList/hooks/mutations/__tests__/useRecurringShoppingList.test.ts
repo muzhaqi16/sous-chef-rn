@@ -1,4 +1,6 @@
 import { act } from '@testing-library/react-native';
+import { daysBetweenKeys } from '#domain/dateKey';
+import { todayKey } from '#utils/dateUtils';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
@@ -12,7 +14,7 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import {
   AddItemToShoppingListDocument,
-  CreateRecurringShoppingListDocument,
+  UpdateShoppingListRecurrenceDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode, RecurringPattern } from '#graphql/generated/schemaTypes';
@@ -22,8 +24,7 @@ import { isRecord } from '#utils/isRecord';
 import { useShoppingListDetails } from '../../useShoppingListDetails';
 import { useRecurringShoppingList } from '../useRecurringShoppingList';
 
-const NEXT = '2099-03-10T09:00:00.000Z';
-const DAY = 24 * 60 * 60 * 1000;
+const NEXT = '2099-03-10';
 
 /** The person's list, due again every week, in the Family home. */
 const WEEKLY: ShoppingListSeed = {
@@ -48,8 +49,8 @@ function useRolling() {
 const queuing = () =>
   new EdgeServer()
     .answers(CreateShoppingListDocument, { createShoppingList: null })
-    .answers(CreateRecurringShoppingListDocument, {
-      createRecurringShoppingList: null,
+    .answers(UpdateShoppingListRecurrenceDocument, {
+      updateShoppingListRecurrence: null,
     });
 
 const holding = (device: readonly Seed[], server = queuing()) => {
@@ -66,10 +67,10 @@ const generate = (result: { current: ReturnType<typeof useRolling> }) =>
 /** Where each advance sent moved the list's next date, oldest first. */
 const advancedTo = (server: EdgeServer) =>
   server
-    .requestsFor(CreateRecurringShoppingListDocument)
+    .requestsFor(UpdateShoppingListRecurrenceDocument)
     .map(({ input }) =>
-      isRecord(input) && typeof input.nextRecurringDate === 'string'
-        ? input.nextRecurringDate
+      isRecord(input) && typeof input.nextRecurrenceOn === 'string'
+        ? input.nextRecurrenceOn
         : null,
     );
 
@@ -97,7 +98,7 @@ describe('the next list of a repeating one', () => {
     ]);
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
     expect(
-      server.requestsFor(CreateRecurringShoppingListDocument),
+      server.requestsFor(UpdateShoppingListRecurrenceDocument),
     ).toMatchObject([
       {
         input: {
@@ -108,9 +109,7 @@ describe('the next list of a repeating one', () => {
       },
     ]);
     const [movedTo] = advancedTo(server);
-    expect(new Date(movedTo ?? 0).getTime() - Date.now()).toBeGreaterThan(
-      6 * DAY,
-    );
+    expect(daysBetweenKeys(todayKey(), movedTo ?? '')).toBe(7);
     expect(result.current.next).toBe(movedTo);
   });
 
@@ -133,7 +132,7 @@ describe('the next list of a repeating one', () => {
 
       expect(await generate(result)).toBeNull();
       expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
-      expect(server.requestsFor(CreateRecurringShoppingListDocument)).toEqual(
+      expect(server.requestsFor(UpdateShoppingListRecurrenceDocument)).toEqual(
         [],
       );
       expect(toastService.error).toHaveBeenCalledWith(t(said));
@@ -145,8 +144,8 @@ describe('the next list of a repeating one', () => {
       [aShoppingList(WEEKLY)],
       new EdgeServer()
         .answers(CreateShoppingListDocument, { createShoppingList: null })
-        .answers(CreateRecurringShoppingListDocument, {
-          createRecurringShoppingList: {
+        .answers(UpdateShoppingListRecurrenceDocument, {
+          updateShoppingListRecurrence: {
             __typename: 'ForbiddenError',
             code: ErrorCode.Forbidden,
           },
@@ -170,7 +169,7 @@ describe('the next list of a repeating one', () => {
           shoppingList: { id: 'list-2', name: 'Weekly Shop' },
           itemResults: [0, 1].map(index => ({
             index,
-            success: false,
+            didSucceed: false,
             item: null,
           })),
         },

@@ -90,40 +90,40 @@ describe('profile validation', () => {
     });
   });
 
-  describe('dateOfBirth', () => {
-    const schema = getValidationSchemaForField('dateOfBirth');
+  describe('bornOn', () => {
+    const schema = getValidationSchemaForField('bornOn');
 
     it('accepts valid date', async () => {
-      expect(await validate(schema, { dateOfBirth: '1990-06-15' })).toBeNull();
+      expect(await validate(schema, { bornOn: '1990-06-15' })).toBeNull();
     });
 
     it('rejects empty string (matches format check runs first)', async () => {
-      const msg = await validate(schema, { dateOfBirth: '' });
+      const msg = await validate(schema, { bornOn: '' });
       expect(msg).toBeTruthy();
     });
 
     it('rejects invalid format', async () => {
-      const msg = await validate(schema, { dateOfBirth: '06-15-1990' });
+      const msg = await validate(schema, { bornOn: '06-15-1990' });
       expect(msg).toBeTruthy();
     });
 
     it('rejects invalid date values', async () => {
-      const msg = await validate(schema, { dateOfBirth: '1990-13-01' });
+      const msg = await validate(schema, { bornOn: '1990-13-01' });
       expect(msg).toBeTruthy();
     });
 
     it('rejects Feb 30', async () => {
-      const msg = await validate(schema, { dateOfBirth: '1990-02-30' });
+      const msg = await validate(schema, { bornOn: '1990-02-30' });
       expect(msg).toBeTruthy();
     });
 
     it('rejects unreasonable age (too young)', async () => {
-      const msg = await validate(schema, { dateOfBirth: '2020-01-01' });
+      const msg = await validate(schema, { bornOn: '2020-01-01' });
       expect(msg).toBeTruthy();
     });
 
     it('rejects unreasonable age (too old)', async () => {
-      const msg = await validate(schema, { dateOfBirth: '1800-01-01' });
+      const msg = await validate(schema, { bornOn: '1800-01-01' });
       expect(msg).toBeTruthy();
     });
   });

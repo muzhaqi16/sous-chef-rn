@@ -41,8 +41,8 @@ const USER = {
   id: 'user-1',
   email: 'maya@example.com',
   firstName: 'Maya',
-  emailVerified: true,
-  onBoarded: false,
+  isEmailVerified: true,
+  isOnboarded: false,
 };
 
 const MILK = {
@@ -60,7 +60,7 @@ const MILK = {
 const answering = () =>
   new EdgeServer()
     .answers(GetOnboardingItemsDocument, {
-      items: {
+      itemsConnection: {
         edges: [{ cursor: 'c0', node: MILK }],
         pageInfo: { hasNextPage: false, endCursor: null },
       },

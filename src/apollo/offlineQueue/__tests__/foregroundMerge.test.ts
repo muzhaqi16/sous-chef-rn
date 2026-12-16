@@ -40,8 +40,8 @@ jest.mock('#apollo/clientRegistry', () => ({
 const USER = {
   id: 'user-1',
   email: 'test@souschef.dev',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 const LIST_ID = 'list-1';
 const MINTED = 'line-minted';
@@ -56,7 +56,7 @@ const mergedAdd = () =>
           {
             __typename: 'AddShoppingListItemOutcome',
             index: 0,
-            success: true,
+            didSucceed: true,
             item: {
               __typename: 'ShoppingListItem',
               id: SURVIVOR,

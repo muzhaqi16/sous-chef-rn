@@ -100,16 +100,17 @@
     "themeDark": "Dark",
     "brandColor": "Brand Color",
     "density": "Density",
-    "fontScale": "Font Scale",
+    "fontScale": "Text size",
+    "fontScaleDesc": "Adjusts your phone's text size in this app",
     "highContrast": "High Contrast",
     "highContrastDesc": "Increases text and border contrast for accessibility",
     "densityCompact": "Compact",
     "densityComfortable": "Comfortable",
     "densitySpacious": "Spacious",
-    "fontSmall": "Small",
-    "fontDefault": "Default",
-    "fontLarge": "Large",
-    "fontExtraLarge": "Extra Large"
+    "fontSmall": "Smaller",
+    "fontDefault": "Same",
+    "fontLarge": "Larger",
+    "fontExtraLarge": "Largest"
   },
   "dietaryProfile": {
     "dietEmpty": "No diet selected yet",
@@ -143,6 +144,7 @@
     "avoidSearchNeedsConnection": "Searching foods needs a connection. Try again when you're back online.",
     "avoidSuggestionsTitle": "Often avoided",
     "avoidNamed": "Avoid {{name}}",
+    "avoidSeverityLabel": "Reason",
     "avoidSeverity": {
       "preference": "Avoid",
       "intolerance": "Intolerance",

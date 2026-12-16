@@ -166,8 +166,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: true,
     apiReachable: true,
@@ -273,7 +273,7 @@ describe('generating a shopping list from a meal plan', () => {
       [
         expect.objectContaining({
           item: { itemId: 'item-1' },
-          quantity: 6,
+          quantity: { value: 6, unit: { id: 'unit-pc' } },
           recipeContext: {
             mealPlanId: PLAN_ID,
             mealPlanItemId: 'mpi-1',
@@ -284,7 +284,7 @@ describe('generating a shopping list from a meal plan', () => {
         }),
         expect.objectContaining({
           item: { itemId: 'item-2' },
-          quantity: 2,
+          quantity: { value: 2, unit: { id: 'unit-pc' } },
           recipeContext: expect.objectContaining({
             recipeIngredientId: 'ri-2',
           }),
@@ -426,7 +426,10 @@ describe('generating a shopping list from a meal plan', () => {
 
     await generate({});
 
-    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([6, 2]);
+    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
+      { value: 6, unit: { id: 'unit-pc' } },
+      { value: 2, unit: { id: 'unit-pc' } },
+    ]);
     expect(toastService.info).toHaveBeenCalledWith(
       t('generateShoppingList.pantryNotChecked'),
     );
@@ -451,7 +454,10 @@ describe('generating a shopping list from a meal plan', () => {
 
     await generate({});
 
-    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([4, 2]);
+    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
+      { value: 4, unit: { id: 'unit-pc' } },
+      { value: 2, unit: { id: 'unit-pc' } },
+    ]);
     expect(toastService.info).not.toHaveBeenCalledWith(
       t('generateShoppingList.pantryPartlyChecked'),
     );

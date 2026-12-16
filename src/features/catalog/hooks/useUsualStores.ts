@@ -18,7 +18,7 @@ import { useFeedStalled } from '#hooks/data/feedState';
 
 /** A usual store as a row shows it. */
 export interface UsualStoreRow extends StoreOption {
-  pinned: boolean;
+  isPinned: boolean;
   /** Pinned, used within 90 days, or the target of one of its owner's lists. */
   compared: boolean;
   addedVia: UsualStoreSource;
@@ -34,7 +34,7 @@ const toRow = (entry: UsualStore, compared: boolean): UsualStoreRow | null => {
   if (!option) return null;
   return {
     ...option,
-    pinned: entry.pinned,
+    isPinned: entry.isPinned,
     compared,
     addedVia: entry.addedVia,
     lastUsedAt: entry.lastUsedAt,

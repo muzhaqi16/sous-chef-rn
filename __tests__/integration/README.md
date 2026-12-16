@@ -84,7 +84,6 @@ the existing helper.
 __tests__/integration/
   README.md                                       (this file)
   logout.integration.test.ts                      (Apollo cache <-> Zustand auth)
-  preferencePersistence.integration.test.ts       (Zustand persist <-> MMKV)
 ```
 
 ## Helper gaps observed during bootstrap
@@ -94,11 +93,9 @@ couple of rough edges showed up while writing them:
 
 1. **`createTestStore` does not run the persist middleware.** It mirrors
    the real store's `immer + subscribeWithSelector` stack but skips
-   `persist`. Tests that need to verify rehydration must build their own
-   `create(...)` call with the persist middleware (see
-   `preferencePersistence.integration.test.ts`). If we end up writing
-   more rehydration tests, consider adding a `createPersistedTestStore`
-   helper to `createTestStore.ts`.
+   `persist`. A rehydration test restarts the real store instead: back to
+   its initial state, then `persist.rehydrate()` reads its file
+   (`src/store/__tests__/displayStore.test.ts`).
 2. **`renderWithProviders` only wraps `MockedProvider`.** It does not
    include a Zustand provider because the app uses a singleton store via
    `useStore` (Zustand's recommended pattern). Tests that need to seed

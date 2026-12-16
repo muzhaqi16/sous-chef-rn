@@ -29,21 +29,37 @@ interface RevealProps {
 
 /**
  * Height is a transitioned style prop, so what follows moves with it and a React
- * commit cannot reset it. Open on first render shows at once; spacing goes
- * inside the content so it slides too.
+ * commit cannot reset it. Open on first render shows at once. Spacing goes
+ * inside the content, and the Reveal sits where its parent sets no gap (with
+ * the sibling it opens from): a gap outside it cannot slide, so it would pop
+ * in as it opens. It clips only while it moves, so content at rest keeps its
+ * shadow, and closed it renders nothing.
  */
 export const Reveal: React.FC<RevealProps> = ({ open, children }) => {
   // Reanimated's CSS transitions ignore reduce motion.
   const motionEnabled = useMotionEnabled();
-  const [startedOpen] = useState(open);
+  const [startedOpen, setStartedOpen] = useState(open);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   // Laid-out content stays through the close, so it shrinks away rather than
-  // vanishing; the close's timer releases it.
+  // vanishing; the close's timer releases it, and the next open grows anew.
   const [laidOut, setLaidOut] = useState(open);
+  const [resting, setResting] = useState(open);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setResting(false);
+  }
 
   useEffect(() => {
-    if (open) return undefined;
-    const timer = setTimeout(() => setLaidOut(false), motion.timing.STANDARD);
+    const timer = setTimeout(() => {
+      if (open) {
+        setResting(true);
+        return;
+      }
+      setLaidOut(false);
+      setContentHeight(null);
+      setStartedOpen(false);
+    }, motion.timing.STANDARD);
     return () => clearTimeout(timer);
   }, [open]);
 
@@ -60,20 +76,21 @@ export const Reveal: React.FC<RevealProps> = ({ open, children }) => {
   // of the flow it measures at its own.
   const sizing = openHeight === undefined ? undefined : styles.measured;
 
+  if (!open && !laidOut) return null;
+
   return (
     <Animated.View
       style={[
-        styles.clip,
-        sized(open ? openHeight : 0, open),
+        !resting && styles.clip,
+        // Clear until measured, so the content fades in as it grows.
+        sized(open ? openHeight : 0, open && openHeight !== 0),
         motionEnabled ? SLIDE : null,
       ]}
       pointerEvents={open ? 'auto' : 'none'}
     >
-      {open || laidOut ? (
-        <View style={sizing} onLayout={measure}>
-          {children}
-        </View>
-      ) : null}
+      <View style={sizing} onLayout={measure}>
+        {children}
+      </View>
     </Animated.View>
   );
 };

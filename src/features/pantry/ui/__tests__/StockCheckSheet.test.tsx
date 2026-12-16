@@ -26,6 +26,7 @@ import type {
 } from '#entities/pantryItem/domain/stockCheck';
 import { t } from '#i18n';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
+import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { addDaysToKey } from '#domain/dateKey';
@@ -85,7 +86,7 @@ const refusing = (
     },
     results: refused.map(({ id, code, path }) => ({
       pantryItemId: id,
-      success: false,
+      didSucceed: false,
       failure: { code, issues: path ? [{ path }] : [] },
       pantryItem: null,
     })),
@@ -152,7 +153,7 @@ it('records Threw out with the reason picked', async () => {
           {
             pantryItemId: 'eggs',
             answer: 'THREW_OUT',
-            expectedVersion: 4,
+            version: 4,
             wasteReason: 'MOLD',
           },
         ],
@@ -181,6 +182,28 @@ it("keeps a refused row's answer open and says why, the round saved", async () =
   expect(onDismiss).not.toHaveBeenCalled();
   // Put away for the day: the refused row is answered again in this opening.
   expect(onSaved).toHaveBeenCalledTimes(1);
+});
+
+it("asks before closing over a refused row's kept answer", async () => {
+  const server = naming(doubted(eggs), doubted(milk)).answers(
+    RecordPantryStockCheckDocument,
+    refusing({ id: 'milk', code: 'VERSION_CONFLICT' }),
+  );
+  const onDismiss = jest.fn();
+  await openCheck(server, [eggs, milk], { onDismiss });
+
+  pick('eggs', 'STILL_HAVE');
+  pick('milk', 'USED_UP');
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
+  fireEvent.press(screen.getByLabelText(t('labels.close')));
+
+  expect(onDismiss).not.toHaveBeenCalled();
+  expect(alertService.alert).toHaveBeenCalledWith(
+    t('confirmations.discardChangesTitle'),
+    t('confirmations.discardChanges'),
+    expect.any(Array),
+  );
 });
 
 /** Why each change the device could not save was refused, as Changes not saved lists it. */
@@ -260,7 +283,7 @@ it('says why on what is left inside when the server names it', async () => {
     refusing({
       id: 'milk',
       code: 'VALIDATION_FAILED',
-      path: 'remainingNetWeight',
+      path: 'remaining',
     }),
   );
   await openCheck(server, [carton]);

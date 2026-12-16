@@ -50,11 +50,18 @@ export interface LocalWriteOptions<
    * at its version, and a stale one compared with its baseline.
    */
   seen?: SeenLock;
+  /**
+   * Sent only while the API is reachable: offline the queue refuses it, and a
+   * failed send is never queued, so the rows go back and the person is told.
+   * An answer lost after the server took it goes back too, until the feed
+   * brings the server's copy.
+   */
+  online?: true;
 }
 
 type SendSteps<TData, TVariables extends OperationVariables> = Pick<
   LocalWriteOptions<TData, TVariables>,
-  'run' | 'ready' | 'seen'
+  'run' | 'ready' | 'seen' | 'online'
 >;
 
 /**
@@ -79,7 +86,7 @@ function sendBound<
   mutate: Mutate<TData, TVariables>,
   settle: WriteSettle,
   inputs: TInputs | undefined,
-  { run, ready, seen }: SendSteps<TData, TVariables>,
+  { run, ready, seen, online }: SendSteps<TData, TVariables>,
 ): Promise<Settled<TData>> {
   const writes = pendingWritesOf(cache);
   return writes.send(
@@ -99,6 +106,7 @@ function sendBound<
     },
     inputs,
     seen,
+    online,
   );
 }
 

@@ -151,10 +151,10 @@ const home = payload(
       {
         i: {
           name: 'Our Kitchen',
-          createDefaultPantry: true,
+          shouldCreateDefaultPantry: true,
           defaultPantryName: 'Kitchen',
-          allowJoinCode: false,
-          currency: 'USD',
+          isJoinLinkEnabled: false,
+          currencyCode: 'USD',
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
       },
@@ -177,10 +177,12 @@ for (const [
     pantryId,
     item: { id },
     today: day(0),
-    amount: { measured: { quantity, unit: { symbol } } },
+    quantity: { measured: { value: quantity, unit: { symbol } } },
     expiresOn: day(expiresIn),
-    storage: { storageState, location: { name: location } },
-    ...(minQuantity && { thresholds: { minQuantity } }),
+    storage: { storageState, storageLocation: { name: location } },
+    ...(minQuantity && {
+      thresholds: { minQuantity: { value: minQuantity, unit: { symbol } } },
+    }),
   };
   payload(
     (
@@ -204,8 +206,8 @@ const plan = payload(
           name: 'This week',
           homeId: home.id,
           planType: 'WEEKLY',
-          startDate: day(monday),
-          endDate: day(monday + 6),
+          startsOn: day(monday),
+          endsOn: day(monday + 6),
           servings: 2,
         },
       },
@@ -223,7 +225,7 @@ for (const [offset, mealType, recipeId] of MEALS.filter(
         {
           i: {
             mealPlanId: plan.id,
-            date: day(offset),
+            plannedOn: day(offset),
             mealType,
             meal: { recipeId },
             servings: 2,
@@ -246,8 +248,7 @@ payload(
           isDefault: true,
           items: LIST.map(([itemId, quantity, symbol]) => ({
             item: { itemId },
-            quantity,
-            unit: { symbol },
+            quantity: { value: quantity, unit: { symbol } },
           })),
         },
       },

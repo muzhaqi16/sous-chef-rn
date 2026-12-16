@@ -39,7 +39,7 @@ describe('notification data', () => {
     expect(result.current).toEqual({
       id: 'n1',
       type: 'EXPIRY_REMINDER',
-      category: 'PANTRY',
+      notificationCategory: 'PANTRY',
       priority: 'URGENT',
       isAuthoredContent: false,
       title: null,
@@ -112,9 +112,13 @@ describe('notification data', () => {
 
   it('reads a notification with no group as a system one', () => {
     seedDevice(aNotification({ id: 'n1' }));
-    landListSeed({ __typename: 'Notification', id: 'n1', category: null });
+    landListSeed({
+      __typename: 'Notification',
+      id: 'n1',
+      notificationCategory: null,
+    });
 
-    expect(heldNotificationNow('n1')?.category).toBe('SYSTEM');
+    expect(heldNotificationNow('n1')?.notificationCategory).toBe('SYSTEM');
   });
 
   it('lists the feed newest first, narrowed to a group', () => {

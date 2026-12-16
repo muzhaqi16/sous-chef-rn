@@ -200,7 +200,8 @@ export const LedgerTab: React.FC<
             title={t('labels.totalSpent')}
             // No costed restock in the period is an unknown spend, never zero.
             value={
-              moneyByCurrency(costAnalytics.totalSpent, money) ?? UNKNOWN_AMOUNT
+              moneyByCurrency(costAnalytics.totalSpentByCurrency, money) ??
+              UNKNOWN_AMOUNT
             }
             icon="cash-outline"
             uniProps={theme => ({ color: theme.colors.warning })}

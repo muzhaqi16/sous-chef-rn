@@ -34,7 +34,7 @@ export interface UsualStore {
   readonly store: Store | null;
   /** The chain: the store's, or the one added whole. */
   readonly chain: StoreChain | null;
-  readonly pinned: boolean;
+  readonly isPinned: boolean;
   readonly addedVia: UsualStoreSource;
   readonly lastUsedAt: string | null;
 }
@@ -51,24 +51,28 @@ export const comparedSince = (now: number): number => now - COMPARED_MS;
  */
 export const isCompared = (
   {
-    pinned,
+    isPinned,
     lastUsedAt,
     store,
-  }: Pick<UsualStore, 'pinned' | 'lastUsedAt' | 'store'>,
+  }: Pick<UsualStore, 'isPinned' | 'lastUsedAt' | 'store'>,
   since: number,
   listed: ReadonlySet<string>,
 ): boolean =>
-  pinned ||
+  isPinned ||
   (lastUsedAt !== null && Date.parse(lastUsedAt) >= since) ||
   (store !== null && listed.has(store.id));
 
-type Ranked = { pinned: boolean; compared: boolean; lastUsedAt: string | null };
+type Ranked = {
+  isPinned: boolean;
+  compared: boolean;
+  lastUsedAt: string | null;
+};
 
 const lastUsed = ({ lastUsedAt }: Ranked) =>
   lastUsedAt ? Date.parse(lastUsedAt) : 0;
 
 /** The API's order: pinned, then compared, then the most recently used. */
 export const byUse = (a: Ranked, b: Ranked): number =>
-  Number(b.pinned) - Number(a.pinned) ||
+  Number(b.isPinned) - Number(a.isPinned) ||
   Number(b.compared) - Number(a.compared) ||
   lastUsed(b) - lastUsed(a);

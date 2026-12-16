@@ -18,14 +18,14 @@ import {
 } from '#entities/category/categoryData';
 import { heldEntry } from '#utils/heldEntry';
 
-/** `searchItems` refuses a query shorter than this, after trimming. */
+/** `searchItemsConnection` refuses a query shorter than this, after trimming. */
 const MIN_QUERY_LENGTH = 3;
 const PAGE_SIZE = 10;
 /** The API caps the admins' list at 50; a sheet shows the first few. */
 const SUGGESTION_COUNT = 12;
 
 type FoodNode =
-  SearchAvoidableFoodsQuery['searchItems']['edges'][number]['node'];
+  SearchAvoidableFoodsQuery['searchItemsConnection']['edges'][number]['node'];
 
 /** A food as the avoid search lists it, filed under its primary category. */
 function foodOf(node: FoodNode, categories: CategoryIndex): AvoidableFood {
@@ -69,7 +69,9 @@ export function useAvoidFoodSearch({
   // `skipToken` keeps the last run's answer: it stands only for the term it was asked with.
   const answersTerm = !offline && term !== '' && variables.query === term;
   const results = answersTerm
-    ? (data?.searchItems.edges ?? []).map(edge => foodOf(edge.node, categories))
+    ? (data?.searchItemsConnection.edges ?? []).map(edge =>
+        foodOf(edge.node, categories),
+      )
     : [];
 
   const autocomplete = useAutocompleteSearch<AvoidableFood>({
@@ -96,7 +98,7 @@ export function useAvoidFoodSearch({
   useApolloErrorLogger(CommonlyAvoidedFoodsDocument, suggested.error);
   const suggestions =
     active && !offline && searchTerm === ''
-      ? (suggested.data?.items.edges ?? []).flatMap(({ node }) =>
+      ? (suggested.data?.itemsConnection.edges ?? []).flatMap(({ node }) =>
           avoided.has(node.id) ? [] : [foodOf(node, categories)],
         )
       : [];

@@ -60,6 +60,7 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
         {t('dietaryProfile.avoidHint')}
       </Text>
       <SegmentedControl
+        accessibilityLabel={t('dietaryProfile.avoidSeverityLabel')}
         options={SEVERITIES}
         value={severity}
         onChange={setSeverity}

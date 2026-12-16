@@ -74,7 +74,7 @@ const BrandListsContent: React.FC = () => {
                   onPress={() => toBrandList({ listId: list.id })}
                   trailingActions={
                     <BaseSwitch
-                      value={list.enabled}
+                      value={list.isEnabled}
                       onValueChange={enabled => {
                         void setEnabled(list.id, enabled);
                       }}

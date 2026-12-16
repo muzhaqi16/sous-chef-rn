@@ -121,6 +121,9 @@ const recount = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+const inCups = (value: number) => ({ value, unit: { id: 'unit-cups' } });
+const inGrams = (value: number) => ({ value, unit: { id: 'unit-g' } });
+
 async function retype(current: string, next: string) {
   const user = userEvent.setup();
   const field = screen.getByDisplayValue(current);
@@ -165,19 +168,19 @@ describe('opening on a stack', () => {
   });
 
   it.each([
-    { unit: 'reads in fractions', displayAsFraction: true, seeded: '1/3' },
+    { unit: 'reads in fractions', isDisplayedAsFraction: true, seeded: '1/3' },
     {
       unit: 'opts out of fractions',
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       seeded: '0.333',
     },
   ])(
     'seeds the count as a unit that $unit reads it',
-    ({ displayAsFraction, seeded }) => {
+    ({ isDisplayedAsFraction, seeded }) => {
       openSheet(
         sugar({
           quantity: 0.33333334,
-          unit: { symbol: 'cups', type: 'VOLUME', displayAsFraction },
+          unit: { symbol: 'cups', type: 'VOLUME', isDisplayedAsFraction },
         }),
       );
 
@@ -203,7 +206,7 @@ describe('adjusting', () => {
     openSheet(sugar({ quantity: 2.7182818 }));
 
     expect(await adjusted('  Recount  ')).toEqual([
-      recount({ newQuantity: 2.7182818 }),
+      recount({ quantity: inCups(2.7182818) }),
     ]);
     expect(screen.queryByText(TITLE())).toBeNull();
   });
@@ -213,7 +216,7 @@ describe('adjusting', () => {
 
     await retype('2.718', '5');
 
-    expect(await adjusted()).toEqual([recount({ newQuantity: 5 })]);
+    expect(await adjusted()).toEqual([recount({ quantity: inCups(5) })]);
   });
 
   it('asks for a reason on its field before adjusting', async () => {
@@ -252,20 +255,21 @@ describe('in the user’s unit system', () => {
     await retype('3', '2.5');
 
     expect(await adjusted()).toEqual([
-      recount({ newQuantity: 2.5, newQuantityUnitId: 'unit-lb' }),
+      recount({ quantity: { value: 2.5, unit: { id: 'unit-lb' } } }),
     ]);
   });
 
-  it('sends the stored grams, and no unit, when the count is unchanged', async () => {
+  it('sends the stored grams, in grams, when the count is unchanged', async () => {
     openSheet(honey());
 
-    expect(await adjusted()).toEqual([recount({ newQuantity: 1360.78 })]);
+    expect(await adjusted()).toEqual([recount({ quantity: inGrams(1360.78) })]);
   });
 });
 
 describe('the weight left of an opened stack', () => {
   const opened: Omit<PantryItemSeed, 'id'> = {
     lastUsedAt: '2026-11-01T10:00:00Z',
+    netWeight: 500,
     remainingNetWeight: 400,
     netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
   };
@@ -277,6 +281,7 @@ describe('the weight left of an opened stack', () => {
   it('is not asked of a stack nothing was used from', () => {
     openSheet(
       sugar({
+        netWeight: 500,
         remainingNetWeight: 400,
         netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
       }),
@@ -291,7 +296,7 @@ describe('the weight left of an opened stack', () => {
     await userEvent.setup().type(weightField()!, '300');
 
     expect(await adjusted()).toEqual([
-      recount({ newQuantity: 3, remainingNetWeight: 300 }),
+      recount({ quantity: inCups(3), remaining: inGrams(300) }),
     ]);
   });
 
@@ -300,6 +305,7 @@ describe('the weight left of an opened stack', () => {
     openSheet(
       honey({
         lastUsedAt: '2026-11-01T10:00:00Z',
+        netWeight: 16,
         remainingNetWeight: 32,
         netWeightUnit: { symbol: 'oz', type: 'WEIGHT' },
         unit: { symbol: 'lb', type: 'WEIGHT' },
@@ -334,9 +340,8 @@ describe('the weight left of an opened stack', () => {
 
     expect(await adjusted()).toEqual([
       recount({
-        newQuantity: 1360.78,
-        remainingNetWeight: 10,
-        remainingNetWeightUnitId: 'unit-oz',
+        quantity: inGrams(1360.78),
+        remaining: { value: 10, unit: { id: 'unit-oz' } },
       }),
     ]);
   });

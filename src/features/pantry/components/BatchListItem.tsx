@@ -125,7 +125,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
             <Text role="caption" tone={expiryAlert(expiry) ?? 'tertiary'}>
               {expiryLabel(expiry, t)}
             </Text>
-            {!!batch.expiresAtIsManual && (
+            {!!batch.isExpiryManual && (
               <Icon name="lock-closed-outline" size="2xs" tone="textTertiary" />
             )}
           </View>

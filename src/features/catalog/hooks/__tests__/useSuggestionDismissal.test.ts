@@ -18,12 +18,12 @@ import { isRecord } from '#utils/isRecord';
 const DOCUMENT = UpdateSuggestionDismissalDocument;
 
 const undoing = (variables: Record<string, unknown>) =>
-  isRecord(variables.input) && variables.input.dismissed === false;
+  isRecord(variables.input) && variables.input.isDismissed === false;
 
 /** A server that takes each dismissal and Undo, or refuses those `refused` names. */
 const serving = ({ refused }: { refused?: 'dismissal' | 'undo' } = {}) =>
   new EdgeServer().answersFrom(DOCUMENT, ({ input }) => {
-    const dismissed = isRecord(input) && input.dismissed === true;
+    const dismissed = isRecord(input) && input.isDismissed === true;
     return refused === (dismissed ? 'dismissal' : 'undo')
       ? {
           updateSuggestionDismissal: {
@@ -37,7 +37,7 @@ const serving = ({ refused }: { refused?: 'dismissal' | 'undo' } = {}) =>
             __typename: 'UpdateSuggestionDismissalPayload',
             itemId: 'item-1',
             surface: 'PANTRY',
-            dismissed,
+            isDismissed: dismissed,
           },
         };
   });
@@ -91,11 +91,11 @@ const pressUndo = () => {
 
 const leftOut = (sheet: Sheet) => sheet.current.leftOut.has('item-1');
 
-/** Each send's `dismissed`, in the order the server received them. */
+/** Each send's `isDismissed`, in the order the server received them. */
 const sent = (server: EdgeServer) =>
   server
     .requestsFor(DOCUMENT)
-    .map(({ input }) => (isRecord(input) ? input.dismissed : undefined));
+    .map(({ input }) => (isRecord(input) ? input.isDismissed : undefined));
 
 const keys = (server: EdgeServer) => server.keysFor(DOCUMENT);
 
@@ -124,7 +124,7 @@ describe('useSuggestionDismissal', () => {
         input: {
           itemId: 'item-1',
           surface: 'PANTRY',
-          dismissed: true,
+          isDismissed: true,
         },
       },
     ]);

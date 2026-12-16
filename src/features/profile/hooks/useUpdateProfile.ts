@@ -12,9 +12,16 @@ export function useUpdateProfile(profile: object | null) {
     fallback: t('errors.updateProfileFailed'),
   });
 
-  const updateProfile = async (changes: ProfileChanges): Promise<void> => {
+  const updateProfile = async ({
+    bornOn,
+    ...same
+  }: ProfileChanges): Promise<void> => {
     if (!profile) return;
 
+    const changes = {
+      ...same,
+      ...(bornOn === undefined ? {} : { bornOn }),
+    };
     await updateProfileWrite.send(
       { input: changes },
       { userId, fields: changes },

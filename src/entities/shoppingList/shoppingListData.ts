@@ -17,10 +17,13 @@ import {
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from './listRows.generated';
-import { toListedLine } from './listedLine';
+import { estimatedPriceOf, linePurchaseOf, toListedLine } from './listedLine';
+import { rankOfPriority } from './linePriority';
+import { lineUnitIdOf } from './lineQuantity';
 import {
   type UnitIndex,
   unitIndexIn,
+  unitOfAmount,
   unitOfRow,
   useUnitIndex,
 } from '#entities/unit/unitData';
@@ -28,12 +31,13 @@ import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
 import type { HeldItem } from '#domain/items/itemSuggestion';
 import { dedupeById } from '#utils/dedupeById';
 import { heldEntry } from '#utils/heldEntry';
+import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 
 const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
   id: row.id,
   name: row.name,
-  currency: row.currency,
-  tracksPrices: row.priceTracking,
+  currencyCode: row.currencyCode,
+  tracksPrices: row.isPriceTrackingEnabled,
 });
 
 const nameRef = (ref: { id: string; name: string } | null) =>
@@ -45,18 +49,18 @@ const toEditedLine = (
 ): EditedLine => ({
   id: row.id,
   itemName: row.itemName,
-  quantity: row.quantity,
+  quantity: row.quantity?.value ?? null,
   quantityInput: row.quantityInput,
-  unitName: row.unitName,
-  unitId: row.unit?.id ?? null,
+  unitLabel: row.unitLabel,
+  unitId: lineUnitIdOf(row.quantity),
   notes: row.notes,
-  category: row.category,
-  priority: row.priority,
-  estimatedPrice: row.priceEstimate.estimated,
+  categoryName: row.categoryName,
+  priority: rankOfPriority(row.priority),
+  estimatedPrice: estimatedPriceOf(row.priceEstimate),
   preferredStore: nameRef(row.storeInfo.preferredStore),
   brand: nameRef(row.brand),
-  netWeight: row.netWeight,
-  netWeightUnit: heldEntry(units, row.netWeightUnit),
+  netWeight: row.packageSize?.value ?? null,
+  netWeightUnit: heldEntry(units, row.packageSize?.unit),
 });
 
 const toLineDetail = (
@@ -65,25 +69,29 @@ const toLineDetail = (
 ): LineDetail => ({
   id: row.id,
   itemName: row.itemName,
-  quantity: row.quantity,
+  quantity: row.quantity?.value ?? null,
   quantityInput: row.quantityInput,
-  unitName: row.unitName,
-  category: row.category,
-  priority: row.priority,
+  unitLabel: row.unitLabel,
+  categoryName: row.categoryName,
+  priority: rankOfPriority(row.priority),
   notes: row.notes,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
   brand: nameRef(row.brand),
-  netWeight: row.netWeight,
-  netWeightUnit: heldEntry(units, row.netWeightUnit),
-  estimatedPrice: row.priceEstimate.estimated,
+  netWeight: row.packageSize?.value ?? null,
+  netWeightUnit: heldEntry(units, row.packageSize?.unit),
+  estimatedPrice: estimatedPriceOf(row.priceEstimate),
   preferredStore: nameRef(row.storeInfo.preferredStore),
-  purchaseInfo: row.purchaseInfo,
-  purchaseHistory: row.purchaseHistory,
+  purchaseInfo: linePurchaseOf(row.purchaseInfo),
+  purchaseHistory: {
+    wasPreviouslyPurchased: row.purchaseHistory.wasPreviouslyPurchased,
+    purchaseCount: row.purchaseHistory.purchaseCount,
+    lastPurchasedAt: row.purchaseHistory.lastPurchasedAt,
+  },
   addedBy: row.addedBy,
   lastEditedBy: row.lastEditedBy,
-  origin: row.source.addedContext,
-  fromMealPlan: row.source.isFromMealPlan,
+  origin: row.sourceInfo.addedContext,
+  fromMealPlan: row.sourceInfo.isFromMealPlan,
   image: row.image && {
     url: row.image.url,
     source: row.image.source,
@@ -96,7 +104,7 @@ const toLineDetail = (
     imageUrl: row.item.imageUrl,
     images: row.item.images,
     photos: row.item.photos,
-    displayUnit: heldEntry(units, row.item.displayUnit),
+    displayUnit: unitOfAmount(units, row.item.netWeight),
     nutrition: toShownNutrition(row.item.shownNutrition),
   },
 });
@@ -113,6 +121,17 @@ export function useShoppingList(id: string | null): ShoppingList | null {
 /** One line the device holds, live, as its cell shows it; null until it holds all of it. */
 export function useListedLine(id: string | null): ListedLine | null {
   const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
+  const units = useUnitIndex();
+  return row ? toListedLine(row, units) : null;
+}
+
+/** `useListedLine`, and once the device drops it the last it held: its list row draws it while it slides out. */
+export function usePreservedListedLine(id: string): ListedLine | null {
+  const row = usePreservedValue(
+    useRow(SHOPPING_LIST_ITEM_TABLE, id) ?? undefined,
+    null,
+    id,
+  );
   const units = useUnitIndex();
   return row ? toListedLine(row, units) : null;
 }
@@ -191,14 +210,14 @@ export const useListedItems = (): readonly HeldItem[] =>
             asc(shoppingListItemRows.id),
           )
           .all()
-          .flatMap(({ item, itemName, unit, brand }): HeldItem[] =>
+          .flatMap(({ item, itemName, quantity, brand }): HeldItem[] =>
             item && itemName
               ? [
                   {
                     id: item.id,
                     name: itemName,
                     imageUrl: item.imageUrl,
-                    unit: unit && unitOfRow(units, unit),
+                    unit: quantity && unitOfRow(units, quantity.unit),
                     brand: brand && { id: brand.id, name: brand.name },
                     category: null,
                   },

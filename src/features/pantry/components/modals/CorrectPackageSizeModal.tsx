@@ -93,7 +93,9 @@ const CorrectPackageSizeForm: React.FC<
   const pantryItem = usePantryItem(pantryItemId);
   const batch = usePantryItemBatch(batchId);
   const readingSystem = useReadingSystem();
-  const netWeightUnitId = pantryItem?.netWeightUnit?.id;
+  // A batch's size is in its own unit; one with none takes the stack's.
+  const sizeUnit = batch?.netWeightUnit ?? pantryItem?.netWeightUnit ?? null;
+  const netWeightUnitId = sizeUnit?.id;
   const sizeReading = currentReading(
     batch?.packageSize,
     { value: batch?.netWeight, unitId: netWeightUnitId },
@@ -111,8 +113,8 @@ const CorrectPackageSizeForm: React.FC<
     pantryItem && batch
       ? {
           weightInput: formatNumberForInput(batch.netWeight),
-          unitDisplay: unitLabel(pantryItem.netWeightUnit),
-          selectedUnitId: pantryItem.netWeightUnit?.id ?? null,
+          unitDisplay: unitLabel(sizeUnit),
+          selectedUnitId: sizeUnit?.id ?? null,
           selectedUnitType: null,
           definesCount: false,
           reason: '',
@@ -196,13 +198,10 @@ const CorrectPackageSizeForm: React.FC<
 
   const sizeText = sizeReading
     ? formatReading(sizeReading)
-    : formatNetWeightDisplay(batch?.netWeight, pantryItem?.netWeightUnit);
+    : formatNetWeightDisplay(batch?.netWeight, sizeUnit);
   const remainingText = remainingReading
     ? formatReading(remainingReading)
-    : formatNetWeightDisplay(
-        batch?.remainingNetWeight,
-        pantryItem?.netWeightUnit,
-      );
+    : formatNetWeightDisplay(batch?.remainingNetWeight, sizeUnit);
 
   return (
     <>

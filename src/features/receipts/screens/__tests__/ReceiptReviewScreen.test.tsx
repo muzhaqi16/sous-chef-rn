@@ -23,6 +23,11 @@ import {
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import {
+  theReference,
+  unitIdOf,
+  type ReferenceSeed,
+} from '#/test-utils/builders/reference';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { aUsualStore, type StoreSeed } from '#/test-utils/builders/store';
 import {
@@ -30,7 +35,7 @@ import {
   parsedReceipt,
 } from '../../__tests__/helpers/receiptFixtures';
 import { CreateReceiptCheckInDocument } from '../../hooks/useReceiptCheckIn.generated';
-import { ResolveReceiptLinesDocument } from '../../hooks/useReceiptMatches.generated';
+import { ReceiptResolutionDocument } from '../../hooks/useReceiptMatches.generated';
 import {
   useReceiptDraftStore,
   type ReceiptDraft,
@@ -51,7 +56,7 @@ jest.mock('#hooks/navigation/useAppNavigation', () => ({
 }));
 
 type PrintedLine = Parameters<typeof parsedReceipt>[0][number];
-type Resolved = AnswerOf<typeof ResolveReceiptLinesDocument>;
+type Resolved = AnswerOf<typeof ReceiptResolutionDocument>;
 
 /** An item line as printed, at the price printed for it. */
 const item = (
@@ -104,9 +109,9 @@ const milkAndBread = (draft: Partial<ReceiptDraft> = {}) =>
 
 /** The API places the receipt at Giant Eagle, matching none of its lines. */
 const atGiantEagle = (
-  resolved: Partial<Resolved['resolveReceiptLines']> = {},
+  resolved: Partial<Resolved['receiptResolution']> = {},
 ): Resolved => ({
-  resolveReceiptLines: {
+  receiptResolution: {
     store: { ...GIANT_EAGLE, ...NOWHERE },
     lines: [],
     proposedStore: null,
@@ -119,7 +124,7 @@ const atGiantEagle = (
 /** The API: it records every check-in line and knows no unit the device does not. */
 const anApi = (resolved: Resolved = atGiantEagle()) =>
   new EdgeServer()
-    .answers(ResolveReceiptLinesDocument, resolved)
+    .answers(ReceiptResolutionDocument, resolved)
     .answersFrom(CreateReceiptCheckInDocument, checkInAnswer())
     .answers(GetUnitBySymbolDocument, { unitBySymbol: null });
 
@@ -151,6 +156,8 @@ interface Options {
   listsHeld?: boolean;
   /** Waits for the matcher's answer, or its failure. */
   matched?: boolean;
+  /** Units the device holds beside those its rows name. */
+  units?: ReferenceSeed['units'];
 }
 
 /**
@@ -165,6 +172,7 @@ async function openReview(
     heldStore = GIANT_EAGLE,
     listsHeld = true,
     matched = true,
+    units,
   }: Options = {},
 ) {
   const review = <ReceiptReviewScreen />;
@@ -188,12 +196,13 @@ async function openReview(
         }),
         ...(listsHeld ? [noShoppingLists] : []),
         ...(heldStore ? [aUsualStore({ store: heldStore })] : []),
+        ...(units ? [theReference({ units })] : []),
         scanned,
       ],
       link: api.link,
     },
   );
-  if (matched) await api.answered(ResolveReceiptLinesDocument);
+  if (matched) await api.answered(ReceiptResolutionDocument);
   return view;
 }
 
@@ -292,23 +301,69 @@ describe('ReceiptReviewScreen rows', () => {
     expect(screen.getByText(/BANANAS · 1\.52 lb/)).toBeTruthy();
   });
 
-  // The API names the known unit a printed one stands for; the line reads it
-  // in the app's language until the user types a unit of their own.
-  it('shows a printed unit as the unit it names, else as printed', async () => {
-    const piece = {
-      symbol: 'pc',
-      localizedSymbolForms: { one: 'pz', other: 'pz' },
-    };
+  // The API shows a pound as a number and a cup in cooking fractions.
+  it('writes each amount in the notation of the unit it names', async () => {
     await openReview(
       receipt(
         [
-          item('TOMATOES', undefined, { unit: 'pc', measureUnit: piece }),
+          item('BANANAS', 0.74, { quantity: 1.5, unit: 'lb' }),
+          item('ZUCCHINI', 3.59),
+          item('FLOUR', 2.49),
+        ],
+        {
+          choices: {
+            0: lineChoice({
+              itemName: 'Bananas',
+              price: 0.74,
+              quantity: 1.5,
+              unitText: 'lb',
+            }),
+            1: lineChoice({
+              itemId: 'cat-zucchini',
+              itemName: 'Zucchini',
+              price: 3.59,
+              quantity: 1.5,
+              unitId: unitIdOf('lb'),
+              unitText: 'lb',
+            }),
+            2: lineChoice({
+              itemId: 'cat-flour',
+              itemName: 'Flour',
+              price: 2.49,
+              quantity: 1.5,
+              unitId: unitIdOf('cup'),
+              unitText: 'cup',
+            }),
+          },
+        },
+      ),
+      {
+        units: [
+          { id: unitIdOf('lb'), symbol: 'lb', isDisplayedAsFraction: false },
+          { id: unitIdOf('cup'), symbol: 'cup', isDisplayedAsFraction: true },
+        ],
+      },
+    );
+
+    expect(screen.getByText(/BANANAS · 1\.5 lb/)).toBeTruthy();
+    expect(screen.getByText(/ZUCCHINI · 1\.5 lb/)).toBeTruthy();
+    expect(screen.getByText(/FLOUR · 1 1\/2 cups/)).toBeTruthy();
+  });
+
+  // The API names the known unit a printed one stands for; the line reads it
+  // in the app's copy until the user types a unit of their own.
+  it('shows a printed unit as the unit it names, else as printed', async () => {
+    const piece = { symbol: 'pc' };
+    await openReview(
+      receipt(
+        [
+          item('TOMATOES', undefined, { unit: 'PCS', measureUnit: piece }),
           item('BASIL', undefined, { unit: 'bnch' }),
           item('ONIONS', undefined, { unit: 'pc', measureUnit: piece }),
         ],
         {
           choices: {
-            0: lineChoice({ quantity: 2, unitText: 'pc' }),
+            0: lineChoice({ quantity: 2, unitText: 'PCS' }),
             1: lineChoice({ quantity: 1, unitText: 'bnch' }),
             2: lineChoice({ quantity: 3, unitText: 'kg' }),
           },
@@ -316,16 +371,13 @@ describe('ReceiptReviewScreen rows', () => {
       ),
     );
 
-    expect(screen.getByText(/TOMATOES · 2 pz/)).toBeTruthy();
+    expect(screen.getByText(/TOMATOES · 2 pc/)).toBeTruthy();
     expect(screen.getByText(/BASIL · 1 bnch/)).toBeTruthy();
     expect(screen.getByText(/ONIONS · 3 kg/)).toBeTruthy();
   });
 
   it('shows packages as how many, each holding what', async () => {
-    const fluidOunce = {
-      symbol: 'fl oz',
-      localizedSymbolForms: { one: 'oz liq', other: 'oz liq' },
-    };
+    const fluidOunce = { symbol: 'fl oz' };
     await openReview(
       receipt(
         [
@@ -352,7 +404,7 @@ describe('ReceiptReviewScreen rows', () => {
       ),
     );
 
-    expect(screen.getByText(/WHOLE MILK · 1 x 64 oz liq/)).toBeTruthy();
+    expect(screen.getByText(/WHOLE MILK · 1 x 64 fl oz/)).toBeTruthy();
     expect(screen.getByText(/OAT MILK · 2 x 1 L/)).toBeTruthy();
   });
 });
@@ -489,7 +541,7 @@ describe('ReceiptReviewScreen Add', () => {
             lines: [
               {
                 clientId: '1',
-                confidence: ReceiptMatchConfidence.Low,
+                matchConfidence: ReceiptMatchConfidence.Low,
                 best: { method: ReceiptMatchMethod.Search, item: potatoes },
                 candidates: [{ item: potatoes }],
               },
@@ -619,7 +671,7 @@ describe('ReceiptReviewScreen Add', () => {
       }),
       {
         api: anApi().fails(
-          ResolveReceiptLinesDocument,
+          ReceiptResolutionDocument,
           new Error('Network request failed'),
         ),
       },
@@ -635,7 +687,7 @@ describe('ReceiptReviewScreen Add', () => {
         added: [0],
       }),
       {
-        api: anApi().holds(ResolveReceiptLinesDocument),
+        api: anApi().holds(ReceiptResolutionDocument),
         matched: false,
       },
     );
@@ -740,8 +792,8 @@ describe('ReceiptReviewScreen store', () => {
 
     // Picked: offered no more, and the lines are matched at that store.
     expect(screen.queryByTestId(receiptsTestIDs.reviewStoreOffer)).toBeNull();
-    await api.receives(ResolveReceiptLinesDocument, 2);
-    expect(api.requestsFor(ResolveReceiptLinesDocument)[1]).toEqual({
+    await api.receives(ReceiptResolutionDocument, 2);
+    expect(api.requestsFor(ReceiptResolutionDocument)[1]).toEqual({
       input: expect.objectContaining({ storeId: 'store-label' }),
     });
   });

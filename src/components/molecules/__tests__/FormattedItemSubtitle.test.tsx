@@ -87,4 +87,23 @@ describe('FormattedItemSubtitle', () => {
     );
     expect(screen.getByText(/50 g/)).toBeTruthy();
   });
+
+  // The API echoes a stored third back as the float32 0.33333334.
+  it.each([
+    ['the weight alone', { quantity: 1 }, '0.333 kg'],
+    ['a count of packages', { quantity: 2 }, '0.333 kg'],
+    ['what is left of one', { quantity: 0.5, initialQuantity: 1 }, '0.333 kg'],
+  ])(
+    'writes a float weight as every quantity is written: %s',
+    (_, counts, shown) => {
+      render(
+        <FormattedItemSubtitle
+          {...counts}
+          netWeight={0.33333334}
+          unit={{ symbol: 'kg' }}
+        />,
+      );
+      expect(screen.getByText(shown)).toBeTruthy();
+    },
+  );
 });

@@ -30,6 +30,7 @@ function openStore(): RowStore {
     tables: [
       {
         name: 'meal',
+        shape: 'meal-1',
         columns: [
           { name: 'planId', type: 'TEXT' },
           { name: 'date', type: 'TEXT' },

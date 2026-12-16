@@ -243,14 +243,12 @@
   },
   "imagePicker": {
     "productImages": "Immagini del prodotto",
-    "addPhoto": "Aggiungi foto",
     "addPhotos": "Aggiungi foto",
     "addMore": "Aggiungi altre",
     "selectUpTo": "Seleziona fino a {{max}} immagini",
     "removeImage": "Rimuovi immagine",
     "changePerspective": "Cambia la prospettiva dell'immagine",
-    "selectPerspective": "Seleziona prospettiva",
-    "chooseFromLibrary": "Scegli dalla galleria"
+    "selectPerspective": "Seleziona prospettiva"
   },
   "itemPhotos": {
     "pendingReview": "In attesa di revisione",
@@ -290,7 +288,6 @@
     "failedBody": "La foto è rimasta com'era. Controlla la connessione e riprova."
   },
   "itemForm": {
-    "unknownUnit": "\"{{unit}}\" non è un'unità che riconosciamo. Scegline una dall'elenco.",
     "itemInformation": "Informazioni articolo",
     "storageDetails": "Dettagli di conservazione",
     "noPantrySelected": "Nessuna dispensa selezionata. Seleziona prima una dispensa.",
@@ -390,13 +387,12 @@
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% rimanente)",
-    "weight": "{{weight}} {{unit}}",
-    "weightRemaining": "{{weight}} {{unit}} rimanenti",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
   },
   "fractionInput": {
-    "formatsHint": "Formati: 1/4, 1 1/4, 0.75 o 2"
+    "formatsHint": "Formati: 1/4, 1 1/4, 0.75 o 2",
+    "formatsHintDecimal": "Formati: 0.75 o 2"
   },
   "tagInput": {
     "maxTagsReached_one": "Raggiunto il massimo di {{count}} tag",

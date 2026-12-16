@@ -3,6 +3,7 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry } from '#/test-utils/builders/pantry';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
+import { namedUnit, theUnits } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -19,15 +20,15 @@ import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
 import { useRecipeData } from '../useRecipeData';
 import { useRecipeSubstitutes } from '../useRecipeSubstitutes';
 
-const CUP = { id: 'u-cup', symbol: 'cup' };
-const TBSP = { id: 'u-tbsp', symbol: 'tbsp' };
+const CUP = namedUnit('cup');
+const TBSP = namedUnit('tbsp');
 const part = (
   id: string,
   name: string,
-  quantity: number,
+  value: number,
   unit: typeof CUP,
-  inPantry: boolean,
-) => ({ quantity, unit, inPantry, item: { id, name } });
+  isInPantry: boolean,
+) => ({ quantity: { value, unit }, isInPantry, item: { id, name } });
 
 // The person's own membership of the home, as `aHome` names it.
 const DAIRY_NOTE = {
@@ -56,10 +57,9 @@ const option = (
   substitute: {
     id,
     note: extra.note ?? null,
-    forQuantity: 1,
-    forUnit: CUP,
+    forQuantity: { value: 1, unit: CUP },
   },
-  scaled: extra.scaled ?? true,
+  isScaled: extra.scaled ?? true,
   parts,
   alerts: extra.alerts ?? [],
 });
@@ -103,6 +103,7 @@ const swapping = () =>
 
 /** The person in their home, its pantry the one shown. */
 const SEED = [
+  theUnits('cup', 'tbsp'),
   anAccount({ id: 'user-1' }),
   aHome({ id: 'home-1', pantries: ['pantry-1'] }),
   aPantry({ id: 'pantry-1', homeId: 'home-1', selected: true }),
@@ -142,7 +143,7 @@ describe('useRecipeSubstitutes', () => {
             amount: '1 cup',
             name: 'milk',
           }),
-          inPantry: true,
+          isInPantry: true,
         },
         {
           key: 'lemon',
@@ -150,7 +151,7 @@ describe('useRecipeSubstitutes', () => {
             amount: '1 tbsp',
             name: 'lemon juice',
           }),
-          inPantry: true,
+          isInPantry: true,
         },
       ],
       stock: 'all',

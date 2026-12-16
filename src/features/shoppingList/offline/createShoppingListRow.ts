@@ -6,10 +6,7 @@
 
 import type { ApolloCache } from '@apollo/client';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
-import type {
-  AddItemsToShoppingListInput,
-  BatchAddShoppingListItemInput,
-} from '#graphql/generated/schemaTypes';
+import type { AddItemsToShoppingListInput } from '#graphql/generated/schemaTypes';
 import type { LocalWriteSend } from '#apollo/pendingWrites/pendingWrites';
 import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { LocalWriteBinding } from '#apollo/pendingWrites/types';
@@ -17,22 +14,18 @@ import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { isRecord } from '#utils/isRecord';
-import { itemIdOf, type SentItemRef } from '#utils/refInput';
+import { itemIdOf } from '#utils/refInput';
 import { t } from '#i18n';
 import type { AddRowsInputs } from '#entities/shoppingList/localWrites';
-import type { NewLineShown } from '#entities/shoppingList/domain/lineAdd';
+import type {
+  LineRequest,
+  NewLineShown,
+} from '#entities/shoppingList/domain/lineAdd';
 import {
   createLocalShoppingListItem,
   type LocalShoppingListItem,
 } from '#entities/shoppingList/items';
-
-/** The line as sent, less the id the create mints. */
-export type ShoppingRowLine = Omit<
-  BatchAddShoppingListItemInput,
-  'id' | 'item'
-> & {
-  item: SentItemRef;
-};
+import { addedLineInput } from './lineInputs';
 
 interface ShoppingRowCreate<TData> {
   listId: string;
@@ -42,7 +35,7 @@ interface ShoppingRowCreate<TData> {
    * naming a product record still names the item that record is of).
    */
   row: NewLineShown;
-  line: ShoppingRowLine;
+  line: LineRequest;
   /** Fires the batch add; `useAddShoppingRows`, the one door, passes it. */
   send: (
     options: LocalWriteSend<{ input: AddItemsToShoppingListInput }>,
@@ -81,7 +74,7 @@ function answeredLine(data: unknown): Record<string, unknown> | null {
 /** The batch can apply while refusing its only line; that comes with no code worth naming. */
 function refusedLine(data: unknown): boolean {
   const line = answeredLine(data);
-  return !!line && (line.success === false || line.item === null);
+  return !!line && (line.didSucceed === false || line.item === null);
 }
 
 /** The row the server put the line on, which differs from the minted id after a merge. */
@@ -100,20 +93,22 @@ export const ADD_ITEMS_BATCH_LIMIT = 50;
  * queued; a line the server refused counts unless `linesReported` (the caller
  * reads each line's outcome).
  */
-export async function addItemsInSlices<TItem extends { id?: string | null }>(
+export async function addItemsInSlices<
+  TItem extends LineRequest & { readonly id: string },
+>(
   cache: ApolloCache,
   listId: string,
   items: readonly TItem[],
   rowOf: (line: TItem) => LocalShoppingListItem | null,
+  /** Sends one slice: `slice` is the lines the write states, in its order. */
   send: (
-    write: LocalWriteSend<{
-      input: { shoppingListId: string; items: TItem[] };
-    }>,
+    write: LocalWriteSend<{ input: AddItemsToShoppingListInput }>,
+    slice: readonly TItem[],
   ) => Promise<{ data?: unknown; error?: unknown }>,
   settle: {
     write: LocalWriteBinding<
       unknown,
-      { input: { shoppingListId: string; items: TItem[] } },
+      { input: AddItemsToShoppingListInput },
       AddRowsInputs
     >;
     fallback: string;
@@ -133,8 +128,13 @@ export async function addItemsInSlices<TItem extends { id?: string | null }>(
     const settled = await sendLocalWrite(
       cache,
       settle.write,
-      { input: { shoppingListId: listId, items: slice } },
-      send,
+      {
+        input: {
+          shoppingListId: listId,
+          items: slice.map(line => ({ ...addedLineInput(line), id: line.id })),
+        },
+      },
+      write => send(write, slice),
       { fallback: settle.fallback, present: 'none' },
       inputs,
     );
@@ -169,7 +169,12 @@ export async function createShoppingListRow<TData>(
   const settled = await sendLocalWrite(
     cache,
     write,
-    { input: { shoppingListId: listId, items: [{ ...line, id }] } },
+    {
+      input: {
+        shoppingListId: listId,
+        items: [{ ...addedLineInput(line), id }],
+      },
+    },
     send,
     { fallback, present: 'none' },
     inputs,
@@ -184,6 +189,7 @@ export async function createShoppingListRow<TData>(
       failure: {
         code: null,
         field: null,
+        fieldPath: null,
         title: t('labels.error'),
         body: fallback,
       },

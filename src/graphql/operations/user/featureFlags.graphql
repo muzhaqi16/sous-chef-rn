@@ -5,7 +5,7 @@ query MyFeatureFlags {
     id
     featureFlags {
       flag
-      enabled
+      isEnabled
     }
   }
 }

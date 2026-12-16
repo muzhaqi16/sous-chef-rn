@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { requirePlatform } from '#platform/install';
-import { recordUnpromptedTip } from '#store/accessors';
-import { useLastUnpromptedTipAt, useUserId } from '#store/useAppStore';
+import {
+  useChangeTutorialProgress,
+  useTutorialProgress,
+} from '#entities/account/tutorialProgressData';
+import { useUserId } from '#store/useAppStore';
 
 /** A session runs from launch until a resume after this long in the background. */
 const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -115,13 +118,15 @@ export function useTutorialSession(): TutorialSessionState {
 /**
  * The account's one unasked interruption this session, a tour or an ask: free
  * until one shows, then that one's alone, so two never stack. First to show
- * takes it; the rest wait for a later session. It outlives a sign-out through
- * `lastUnpromptedTipAt`, and the session that finished onboarding has none.
+ * takes it; the rest wait for a later session. The account keeps when it last
+ * showed, so it outlives a sign-out and holds on every device; the session
+ * that finished onboarding has none.
  */
 export function useUnpromptedSlot(prompt: string) {
   const userId = useUserId();
   const session = useTutorialSession();
-  const lastUnaskedAt = useLastUnpromptedTipAt(userId);
+  const lastUnaskedAt = useTutorialProgress().lastUnpromptedAt;
+  const changeProgress = useChangeTutorialProgress();
   const { unprompted } = session;
   const holder =
     unprompted && unprompted.userId === userId ? unprompted.prompt : null;
@@ -135,7 +140,7 @@ export function useUnpromptedSlot(prompt: string) {
     /** Call as it shows. */
     claim: () => {
       tutorialSession.claimUnprompted(userId, prompt);
-      if (userId) recordUnpromptedTip(userId, Date.now());
+      changeProgress({ lastUnpromptedAt: Date.now() });
     },
   };
 }

@@ -3,6 +3,7 @@ import type { Refusal } from '#domain/refusal';
 import type {
   CaptureFailure,
   CaptureField,
+  CaptureStatus,
   CaptureSummary,
   CaptureWarningCode,
   MeasurementBasis,
@@ -45,7 +46,7 @@ export const CAPTURE_WARNING_KEY: Record<CaptureWarningCode, TranslationKey> = {
 export const MEASUREMENT_BASIS_KEY: Record<MeasurementBasis, TranslationKey> = {
   PAGE_LANGUAGE: 'recipes.unitsReadByPageLanguage',
   SITE_DOMAIN: 'recipes.unitsReadBySiteDomain',
-  CALLER_LOCALE: 'recipes.unitsReadByCallerLocale',
+  CALLER_LANGUAGE: 'recipes.unitsReadByCallerLocale',
   USER_SETTING: 'recipes.unitsReadByUserSetting',
   DEFAULT: 'recipes.unitsReadByDefault',
 };
@@ -61,7 +62,7 @@ export type CaptureOutcome =
       recipe: { id: string } | null;
       /** The title as read; the recipe's row names it where the device holds it. */
       draftName: string | null;
-      alreadySaved: boolean;
+      wasAlreadySaved: boolean;
     }
   | { kind: 'incomplete' }
   | { kind: 'failed'; copy: TranslationKey };
@@ -71,6 +72,21 @@ export const UNANSWERED_CAPTURE: CaptureOutcome = {
   kind: 'failed',
   copy: UNAVAILABLE,
 };
+
+/** A capture as the API answers it, in the app's names. */
+export const captureSummaryOf = (capture: {
+  status: CaptureStatus;
+  wasAlreadySaved: boolean;
+  failureReason: CaptureFailure | null;
+  recipe: { id: string } | null;
+  draft: { name: string | null } | null;
+}): CaptureSummary => ({
+  status: capture.status,
+  wasAlreadySaved: capture.wasAlreadySaved,
+  failureReason: capture.failureReason,
+  recipe: capture.recipe,
+  draft: capture.draft,
+});
 
 /** How a capture ended; undefined while it is still reading. */
 export function captureOutcomeOf(
@@ -84,13 +100,13 @@ export function captureOutcomeOf(
         kind: 'saved',
         recipe: capture.recipe,
         draftName: capture.draft?.name ?? null,
-        alreadySaved: capture.alreadySaved,
+        wasAlreadySaved: capture.wasAlreadySaved,
       };
     case 'INCOMPLETE':
       return { kind: 'incomplete' };
     case 'FAILED':
     case 'UNAVAILABLE': {
-      const { failure } = capture;
+      const { failureReason: failure } = capture;
       return {
         kind: 'failed',
         copy:

@@ -25,6 +25,7 @@ import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { StoreMode } from '../StoreMode';
+import { PIECE_ID } from '#/test-utils/builders/quantity';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Keeping the screen awake is the device's.
@@ -233,7 +234,10 @@ describe('a line', () => {
       {
         input: {
           id: 'line-1',
-          purchaseTracking: { isPurchased: true, purchasedQuantity: 3 },
+          purchaseTracking: {
+            isPurchased: true,
+            purchasedQuantity: { value: 3, unit: { id: PIECE_ID } },
+          },
         },
       },
     ]);
@@ -329,7 +333,7 @@ describe('the store', () => {
   it('is chosen for the list by whoever may edit it', async () => {
     const server = await openTrip({
       server: walkingProduceThenDairy().answers(SearchStoresDocument, {
-        stores: {
+        storesConnection: {
           __typename: 'StoreConnection',
           edges: [
             {

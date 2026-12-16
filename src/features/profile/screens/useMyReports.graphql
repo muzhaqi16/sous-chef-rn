@@ -42,7 +42,7 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               }
             }
           }
-          ... on ItemSuggestionSubmission {
+          ... on ItemEditSuggestionSubmission {
             item {
               version
               id

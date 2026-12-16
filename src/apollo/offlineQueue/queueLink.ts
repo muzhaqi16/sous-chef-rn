@@ -336,7 +336,10 @@ function enqueueAndComplete(
       return;
     }
     if (write) pendingWrites.markQueued(write.id);
-    // The enqueue may have superseded earlier writes: their rows go with them.
+    const narrowed = queueStore.narrowEarlier(queuedMutation);
+    if (narrowed.length > 0) pendingWrites.reopen(narrowed);
+    // The enqueue may have superseded or narrowed earlier writes: their rows
+    // go with them.
     pendingWrites.keepQueued(() => queueStore.getQueuedWriteIds());
 
     // Apollo writes a mutation result against its selection set, and a bare

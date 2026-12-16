@@ -476,6 +476,21 @@ describe('ToastProvider', () => {
         });
       });
 
+      it('takes a close at the platform floor around its glyph', () => {
+        withReader(() => {
+          showToastNow({
+            message: 'Item removed',
+            type: 'success',
+            action: { label: 'Undo', onPress: jest.fn() },
+          });
+
+          expect(closeButton()).toHaveStyle({
+            minWidth: TOUCH_TARGET_MIN,
+            minHeight: TOUCH_TARGET_MIN,
+          });
+        });
+      });
+
       it('lets its action dismiss it', () => {
         withReader(() => {
           const onPress = jest.fn();
@@ -785,7 +800,7 @@ describe('ToastProvider', () => {
       expect(onPress).toHaveBeenCalledTimes(1);
     });
 
-    it("pads its action's touch area to the platform floor", () => {
+    it("takes its action's touch at the platform floor", () => {
       render(
         <ToastProvider>
           <ToastTrigger
@@ -795,20 +810,10 @@ describe('ToastProvider', () => {
           />
         </ToastProvider>,
       );
-      const drawn = { width: 40, height: 32 };
-      fireEvent(screen.getByRole('button', { name: 'Undo' }), 'layout', {
-        nativeEvent: { layout: drawn },
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveStyle({
+        minWidth: TOUCH_TARGET_MIN,
+        minHeight: TOUCH_TARGET_MIN,
       });
-
-      const { top, bottom, left, right } = screen.getByRole('button', {
-        name: 'Undo',
-      }).props.hitSlop;
-      expect(drawn.height + top + bottom).toBeGreaterThanOrEqual(
-        TOUCH_TARGET_MIN,
-      );
-      expect(drawn.width + left + right).toBeGreaterThanOrEqual(
-        TOUCH_TARGET_MIN,
-      );
     });
 
     it('announces on iOS, which has no live region', () => {

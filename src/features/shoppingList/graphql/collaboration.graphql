@@ -16,7 +16,7 @@ mutation AcceptShoppingListInvite($input: AcceptShoppingListInviteInput!) {
       # The joined list and the reader's collaborator row reach their rows
       # through the feed; the answer names them only.
       converged
-      collaborator {
+      shoppingListCollaborator {
         id
       }
       shoppingList {
@@ -46,7 +46,7 @@ mutation DeclineShoppingListInvite($input: DeclineShoppingListInviteInput!) {
     __typename
     ... on DeclineShoppingListInvitePayload {
       converged
-      collaborator {
+      shoppingListInvite {
         id
       }
       shoppingList {

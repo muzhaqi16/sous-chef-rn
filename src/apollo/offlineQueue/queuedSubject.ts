@@ -1,9 +1,13 @@
 import { getOperationAST, type DocumentNode } from 'graphql';
 import { inputTypeNameOf } from '#apollo/utils/documentOperation';
 import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
-import type { WriteSubject } from '#apollo/pendingWrites/types';
+import type {
+  RegisteredWrite,
+  WriteSubject,
+} from '#apollo/pendingWrites/types';
 import type { QueuedMutation, RowAdoption } from './types';
 import { isRecord } from '#utils/isRecord';
+import { versionOf } from '#apollo/utils/returnedVersion';
 import type { Holds } from '#replica/rowTables';
 
 export interface QueuedSubject {
@@ -15,15 +19,21 @@ export interface QueuedSubject {
   mintedIds: string[];
 }
 
+/** The local write a queued document sends, if it is one. */
+export const localWriteOf = (
+  mutation: DocumentNode,
+): RegisteredWrite | undefined => {
+  // Never throws, as `operationNameOf` does: an unnamed document has none.
+  const name = getOperationAST(mutation)?.name?.value;
+  return name === undefined ? undefined : LOCAL_WRITES[name];
+};
+
 /**
  * What a write's descriptor states of its subject. Unstated, the input's name
  * says: its `id`, minted by a `Create*Input`, deleted by a `Delete*Input`.
  */
-const subjectOf = (mutation: DocumentNode): WriteSubject => {
-  // Never throws, as `operationNameOf` does: an unnamed document has none.
-  const name = getOperationAST(mutation)?.name?.value;
-  return (name === undefined ? undefined : LOCAL_WRITES[name]?.subject) ?? {};
-};
+const subjectOf = (mutation: DocumentNode): WriteSubject =>
+  localWriteOf(mutation)?.subject ?? {};
 
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
@@ -91,6 +101,58 @@ export function queuedSubject({
       (inputTypeNameOf(mutation)?.startsWith('Create') ?? false));
 
   return { subjectIds, sourceIds, mintedIds: mints ? subjectIds : [] };
+}
+
+/** Each row a write states a version for, with that version: its own, or each listed entry's. */
+export function statedVersions({
+  mutation,
+  variables,
+}: {
+  mutation: DocumentNode;
+  variables?: QueuedMutation['variables'];
+}): Map<string, number> {
+  const stated = new Map<string, number>();
+  restatedVersions({ mutation, variables }, (rowId, version) => {
+    stated.set(rowId, version);
+    return version;
+  });
+  return stated;
+}
+
+/**
+ * A write's input with each version it states put as `restate` says: the
+ * input's own `version` for its one subject, each listed entry's for a list.
+ * The same input when none changes; undefined with no input.
+ */
+export function restatedVersions(
+  {
+    mutation,
+    variables,
+  }: { mutation: DocumentNode; variables?: QueuedMutation['variables'] },
+  restate: (rowId: string, version: number) => number,
+): Record<string, unknown> | undefined {
+  const fields: unknown = variables?.input;
+  if (!isRecord(fields)) return undefined;
+  const subject = subjectOf(mutation);
+  const key = subject.key ?? 'id';
+  const rowKey = subject.rowKey ?? 'id';
+  const value = fields[key];
+  if (!Array.isArray(value)) {
+    const version = versionOf(fields);
+    if (!isId(value) || version === undefined) return fields;
+    const next = restate(value, version);
+    return next === version ? fields : { ...fields, version: next };
+  }
+  const entries = value.map((entry: unknown) => {
+    const rowId = entryId(entry, rowKey);
+    const version = versionOf(entry);
+    if (!isRecord(entry) || !isId(rowId) || version === undefined) return entry;
+    const next = restate(rowId, version);
+    return next === version ? entry : { ...entry, version: next };
+  });
+  return entries.some((entry, at) => entry !== value[at])
+    ? { ...fields, [key]: entries }
+    : fields;
 }
 
 /**
@@ -228,33 +290,19 @@ export type SubjectIdKey =
   | 'recipeId'
   | 'mealPlanId'
   | 'batchId'
+  | 'reviewId'
   | 'clientId'
   | 'newRecipeId';
 
 /** `*Id` inputs naming rows no queued write creates, so nothing waits on them. */
 export type NeverQueuedReference =
-  // Unit vocabulary is server-owned.
-  | 'unitId'
-  | 'usageUnitId'
-  | 'actualUnitId'
-  | 'displayUnitId'
-  | 'netWeightUnitId'
-  | 'portionUnitId'
-  | 'newQuantityUnitId'
-  | 'remainingNetWeightUnitId'
-  | 'quantityUnitId'
-  | 'grossWeightUnitId'
   // Catalog rows are created online only.
   | 'brandId'
+  | 'variationId'
   // Store chains are server-owned reference data.
   | 'chainId'
   // One per user, minted by the server at sign-up.
   | 'dietaryProfileId'
-  // Minted by the server, never by a queued write.
-  | 'notificationId'
-  // External catalogue ids.
-  | 'externalSourceId'
-  | 'spoonacularIngredientId'
   // A receipt parse is created online only, never queued.
   | 'receiptParseId'
   // Curated substitutes are admin reference data.

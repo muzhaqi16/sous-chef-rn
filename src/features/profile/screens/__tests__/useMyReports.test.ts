@@ -17,7 +17,7 @@ const paging = () =>
         id: 'user-1',
         reviewSubmissionsConnection: {
           edges: (older ? ['report-1'] : ['report-3', 'report-2']).map(id => ({
-            node: { __typename: 'ItemSuggestionSubmission', id },
+            node: { __typename: 'ItemEditSuggestionSubmission', id },
           })),
           pageInfo: { hasNextPage: endCursor !== null, endCursor },
         },

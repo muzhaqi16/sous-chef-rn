@@ -7,9 +7,14 @@ import {
 } from '../useEmailVerification';
 import { useStore } from '#store';
 
-const signIn = ({ emailVerified }: { emailVerified: boolean }) =>
+const signIn = ({ isEmailVerified }: { isEmailVerified: boolean }) =>
   useStore.setState({
-    user: { id: 'u1', email: 'a@example.com', emailVerified, onBoarded: true },
+    user: {
+      id: 'u1',
+      email: 'a@example.com',
+      isEmailVerified,
+      isOnboarded: true,
+    },
     userNavigationStates: {},
   });
 
@@ -17,7 +22,7 @@ const toVerifyEmail = jest.spyOn(memoryIntents(), 'toVerifyEmail');
 
 beforeEach(() => {
   jest.clearAllMocks();
-  signIn({ emailVerified: true });
+  signIn({ isEmailVerified: true });
 });
 
 describe('useEmailVerificationActions', () => {
@@ -50,7 +55,7 @@ describe('useVerifiedEmailGate', () => {
   });
 
   it('blocks the action and explains why when unverified', () => {
-    signIn({ emailVerified: false });
+    signIn({ isEmailVerified: false });
     const { result } = renderHook(() => useVerifiedEmailGate());
 
     expect(result.current.requireVerifiedEmail()).toBe(false);
@@ -62,7 +67,7 @@ describe('useVerifiedEmailGate', () => {
   });
 
   it('offers a route into verification from the block message', () => {
-    signIn({ emailVerified: false });
+    signIn({ isEmailVerified: false });
     const navigationBefore = useStore.getState().navigationState;
     const { result } = renderHook(() => useVerifiedEmailGate());
 

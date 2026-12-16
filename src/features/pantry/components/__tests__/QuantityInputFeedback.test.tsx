@@ -5,7 +5,7 @@ import { QuantityInputFeedback } from '../QuantityInputFeedback';
 const cups = (quantity: number) => ({
   quantity,
   unit: { symbol: 'cup' },
-  displayAsFraction: true,
+  isDisplayedAsFraction: true,
 });
 
 const props = {
@@ -22,7 +22,7 @@ const props = {
 describe('QuantityInputFeedback', () => {
   it('renders the remaining quantity as a cooking fraction', () => {
     render(<QuantityInputFeedback {...props} remaining={cups(1.25)} />);
-    expect(screen.getByText('Remaining: 1 1/4 cup')).toBeTruthy();
+    expect(screen.getByText('Remaining: 1 1/4 cups')).toBeTruthy();
   });
 
   it('rounds the available quantity to three decimals when the input exceeds it', () => {
@@ -33,14 +33,14 @@ describe('QuantityInputFeedback', () => {
         available={cups(177.4412)}
       />,
     );
-    expect(screen.getByText('Exceeds available (177.441 cup)')).toBeTruthy();
+    expect(screen.getByText('Exceeds available (177.441 cups)')).toBeTruthy();
   });
 
   it('names each amount in its own unit: what is left in pieces, the stock in dozens', () => {
     const dozens = {
       quantity: 3,
       unit: { symbol: 'doz' },
-      displayAsFraction: null,
+      isDisplayedAsFraction: null,
     };
     const { rerender } = render(
       <QuantityInputFeedback
@@ -50,7 +50,7 @@ describe('QuantityInputFeedback', () => {
         remaining={{
           quantity: 11,
           unit: { symbol: 'pc' },
-          displayAsFraction: false,
+          isDisplayedAsFraction: false,
         }}
       />,
     );
@@ -64,7 +64,7 @@ describe('QuantityInputFeedback', () => {
         remaining={{
           quantity: -4,
           unit: { symbol: 'pc' },
-          displayAsFraction: false,
+          isDisplayedAsFraction: false,
         }}
       />,
     );

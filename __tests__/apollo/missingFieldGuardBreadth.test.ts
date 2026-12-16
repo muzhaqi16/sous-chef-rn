@@ -86,10 +86,10 @@ describe('the missing-field guard exempts nothing', () => {
     const fields = [
       'isPurchased',
       'movedToPantryAt',
-      'purchaseDate',
+      'purchasedAt',
       'purchasedBy',
       'purchasedPrice',
-      'purchasedQuantity',
+      'purchasedAmount',
     ];
     for (const field of fields) raise(field, purchaseRecord);
 
@@ -113,14 +113,14 @@ describe('the missing-field guard exempts nothing', () => {
     expect(
       guard.isExpectedMissingField([
         "Missing field '%s' while writing result %o",
-        'purchaseDate',
+        'purchasedAt',
         null,
       ]),
     ).toBe(false);
     expect(
       guard.isExpectedMissingField([
         "Missing field '%s' while writing result %o",
-        'purchaseDate',
+        'purchasedAt',
         'ShoppingListItemPurchaseInfo',
       ]),
     ).toBe(false);

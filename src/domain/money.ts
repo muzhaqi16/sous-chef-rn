@@ -1,4 +1,5 @@
 import type { Translate } from '#i18n/types';
+import type { UnitType } from '#domain/measure';
 import { DEFAULT_CURRENCY } from '#domain/currency';
 import { firstNonBlank } from '#domain/firstNonBlank';
 
@@ -9,7 +10,26 @@ export interface Money {
 }
 
 /** What a shelf price is per. */
-type PriceBasis = 'EACH' | 'PER_KG' | 'PER_L';
+export type PriceBasis = 'EACH' | 'PER_KG' | 'PER_L';
+
+/**
+ * What a normalized price is per, from its unit's type: the API states one
+ * per 1 kg, 1 L or 1 piece. Null for a unit type no basis covers.
+ */
+export function priceBasisOf(type: UnitType): PriceBasis | null {
+  switch (type) {
+    case 'WEIGHT':
+      return 'PER_KG';
+    case 'VOLUME':
+      return 'PER_L';
+    case 'COUNT':
+      return 'EACH';
+    case 'AREA':
+    case 'LENGTH':
+    case 'TIME':
+      return null;
+  }
+}
 
 /**
  * A figure's own currency wins: a cost paid in euros stays euros. Only an

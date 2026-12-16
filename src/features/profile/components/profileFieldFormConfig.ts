@@ -44,7 +44,7 @@ const urlRule = string()
   .matches(/^https?:\/\/.+/, msg('urlScheme'));
 
 // date of birth rule - simplified
-const dateOfBirthRule = string()
+const bornOnRule = string()
   .transform(normalizeSmartPunctuation)
   .matches(/^\d{4}-\d{2}-\d{2}$/, msg('dateFormat'))
   .test('valid-date', msg('dateInvalid'), value => {
@@ -101,7 +101,7 @@ const profileFieldRules = {
   bio: bioRule,
   phone: phoneRule,
   website: urlRule,
-  dateOfBirth: dateOfBirthRule,
+  bornOn: bornOnRule,
   avatar: urlRule,
   coverImage: urlRule,
   gender: genderRule,

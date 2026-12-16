@@ -5,7 +5,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
-import { ConvertExpiredToWasteDocument } from '#features/pantry/graphql/pantry.generated';
+import { ConvertExpiredPantryItemToWasteDocument } from '#features/pantry/graphql/pantry.generated';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
@@ -40,8 +40,8 @@ const convertOver = (server: EdgeServer) =>
   );
 
 const queued = () =>
-  new EdgeServer().answers(ConvertExpiredToWasteDocument, {
-    convertExpiredToWaste: null,
+  new EdgeServer().answers(ConvertExpiredPantryItemToWasteDocument, {
+    convertExpiredPantryItemToWaste: null,
   });
 
 const convert = async (
@@ -50,16 +50,19 @@ const convert = async (
 ) => {
   let stands: boolean | undefined;
   await act(async () => {
-    stands = await result.current.write.convertExpiredToWaste('item-1', {
-      hasBatches,
-    });
+    stands = await result.current.write.convertExpiredPantryItemToWaste(
+      'item-1',
+      {
+        hasBatches,
+      },
+    );
   });
   return stands;
 };
 
 /** The one request the convert sent, dated at the tap. */
 const sentOnce = (server: EdgeServer) =>
-  expect(server.requestsFor(ConvertExpiredToWasteDocument)).toEqual([
+  expect(server.requestsFor(ConvertExpiredPantryItemToWasteDocument)).toEqual([
     {
       batchesFirst: 100,
       input: {
@@ -98,19 +101,22 @@ describe('useConvertExpiredToWaste', () => {
   });
 
   it('takes the stack the server recomputed once the convert applies', async () => {
-    const server = new EdgeServer().answers(ConvertExpiredToWasteDocument, {
-      convertExpiredToWaste: {
-        __typename: 'ConvertExpiredToWastePayload',
-        pantryItem: {
-          __typename: 'PantryItem',
-          id: 'item-1',
-          quantity: 1,
-          heldQuantity: 1,
-          condition: 'GOOD',
-          activeBatchCount: 1,
+    const server = new EdgeServer().answers(
+      ConvertExpiredPantryItemToWasteDocument,
+      {
+        convertExpiredPantryItemToWaste: {
+          __typename: 'ConvertExpiredPantryItemToWastePayload',
+          pantryItem: {
+            __typename: 'PantryItem',
+            id: 'item-1',
+            quantity: { value: 1 },
+            heldQuantity: { value: 1, unitId: 'unit-pc' },
+            condition: 'GOOD',
+            activeBatchCount: 1,
+          },
         },
       },
-    });
+    );
     const { result } = convertOver(server);
 
     expect(await convert(result, true)).toBe(true);
@@ -125,15 +131,18 @@ describe('useConvertExpiredToWaste', () => {
   it.each([false, true])(
     'puts the stack back and says so in its own words on a refusal (batches: %s)',
     async hasBatches => {
-      const server = new EdgeServer().answers(ConvertExpiredToWasteDocument, {
-        convertExpiredToWaste: {
-          __typename: 'NotFoundError',
-          code: 'NOT_FOUND',
-          message: 'Pantry item not found',
-          resource: 'PantryItem',
-          resourceId: 'item-1',
+      const server = new EdgeServer().answers(
+        ConvertExpiredPantryItemToWasteDocument,
+        {
+          convertExpiredPantryItemToWaste: {
+            __typename: 'NotFoundError',
+            code: 'NOT_FOUND',
+            message: 'Pantry item not found',
+            resource: 'PantryItem',
+            resourceId: 'item-1',
+          },
         },
-      });
+      );
       const { result } = convertOver(server);
 
       expect(await convert(result, hasBatches)).toBe(false);

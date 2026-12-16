@@ -1,6 +1,7 @@
 import React from 'react';
 import { TextInput } from 'react-native';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { screen, userEvent } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { Button } from '#components/molecules/Button';
 import type { RecipeFormState } from '#features/recipes/types';
@@ -49,15 +50,16 @@ beforeEach(() => {
 
 describe('RecipeBasicFields', () => {
   it('names its fields', () => {
-    render(<Harness />);
+    renderOnDevice(<Harness />);
     expect(nameInput()).toBeOnTheScreen();
+    expect(screen.getByText(t('recipes.photo'))).toBeOnTheScreen();
     expect(screen.getByText(t('labels.servings'))).toBeOnTheScreen();
     expect(screen.getByText(t('recipes.prepTimeMin'))).toBeOnTheScreen();
     expect(screen.getByText(t('recipes.cookTimeMin'))).toBeOnTheScreen();
   });
 
   it('says on the name that it is needed, and takes the cook to it', async () => {
-    render(<Harness />);
+    renderOnDevice(<Harness />);
 
     await save();
 
@@ -67,7 +69,7 @@ describe('RecipeBasicFields', () => {
   });
 
   it('clears the name message once a name is typed', async () => {
-    render(<Harness />);
+    renderOnDevice(<Harness />);
     await save();
 
     await userEvent.setup().type(nameInput(), 'Pasta');

@@ -22,11 +22,12 @@ export type BoughtProduct =
 export interface ItemPurchase {
   readonly id: string;
   /** When it was bought: the receipt's day when a receipt backs it. */
-  readonly purchaseDate: string;
+  readonly purchasedAt: string;
   readonly quantity: number;
   readonly unitPrice: Money | null;
   readonly totalPrice: Money | null;
-  readonly unitSymbol: string;
+  /** The unit as it was bought in: its canonical symbol, which the app translates, or the line's own word. */
+  readonly unitLabel: string;
   /** Who recorded it; null once their account is gone. */
   readonly purchasedBy: {
     readonly id: string;

@@ -39,12 +39,12 @@ const ENUM_DEFAULTS = {
   'ShoppingList.status': 'ACTIVE',
   // The server-side defaults a recipe created without metadata lands on.
   'Recipe.difficulty': 'EASY',
-  'Recipe.category': 'MAIN_COURSE',
+  'Recipe.recipeCategory': 'MAIN_COURSE',
   // COUNT is the resting kind, a bare "each": the safest to be wrong with.
   'Unit.type': 'COUNT',
   // A local row's readings are stand-ins `currentReading` never shows: their
   // empty `unitId` matches no stored unit.
-  'MeasureReading.type': 'COUNT',
+  'QuantityReading.type': 'COUNT',
   // A local membership is only ever the creator's own, of the home it made.
   'Membership.role': 'OWNER',
   'Membership.status': 'ACTIVE',
@@ -52,6 +52,8 @@ const ENUM_DEFAULTS = {
   'StorageLocation.type': 'CUSTOM',
   'StorageLocationCount.type': 'CUSTOM',
   'ShoppingListItem.displayFormat': 'AUTO',
+  // "LOW when unset", the API's own answer for a line created without one.
+  'ShoppingListItem.priority': 'LOW',
   // The API's own answer for a line or item no category places.
   'ShoppingListItem.storeDepartment': 'OTHER',
   'Item.storeDepartment': 'OTHER',
@@ -67,7 +69,7 @@ const ENUM_DEFAULTS = {
   // Every meal-plan and template create states these; they stand in for none.
   'MealPlan.planType': 'CUSTOM',
   'MealPlanItem.mealType': 'DINNER',
-  'MealTemplate.category': 'CUSTOM',
+  'MealTemplate.templateCategory': 'CUSTOM',
   'MealTemplateItem.mealType': 'DINNER',
 };
 

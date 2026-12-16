@@ -25,7 +25,7 @@ export interface RankedUnitInfo {
   defaultIncrement: number | null;
   commonFractions: readonly number[] | null;
   isWholeContainer: boolean;
-  displayAsFraction: boolean;
+  isDisplayedAsFraction: boolean;
   /** 12 for a dozen of the pieces the stack counts in; null for any other unit. */
   countFactor: number | null;
   // For useConversionPreview compatibility (not available from ranked queries)
@@ -80,7 +80,7 @@ function toRankedUnitInfo(
     defaultIncrement: ru.defaultIncrement,
     commonFractions: ru.commonFractions,
     isWholeContainer: ru.isWholeContainer,
-    displayAsFraction: ru.unit.displayAsFraction,
+    isDisplayedAsFraction: ru.unit.isDisplayedAsFraction,
     countFactor: countFactorOver(ru.unit, trackingUnitId),
     conversionRatio: null,
     conversionConfidence: null,

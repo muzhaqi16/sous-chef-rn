@@ -26,10 +26,12 @@ import type {
   NewRecipe,
   RecipeContent,
   RecipeLineContent,
+  RecipePhoto,
 } from '#features/recipes/domain/recipeContent';
 import { UpdateRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import type {
   CreateRecipeInput,
+  QuantityInput,
   RecipeIngredientInput,
   UpdateRecipeInput,
 } from '#graphql/generated/schemaTypes';
@@ -56,8 +58,8 @@ const lineOf = (
   units: UnitIndex,
 ): EditableLine => ({
   name: line.name,
-  quantity: line.quantity,
-  unit: heldEntry(units, line.unit),
+  quantity: line.quantity?.value ?? null,
+  unit: heldEntry(units, line.quantity?.unit),
   item: line.item ? { id: line.item.id } : null,
   // A proposed revision's lines carry no line as written.
   originalText: 'originalText' in line ? line.originalText : null,
@@ -84,14 +86,14 @@ function editableOf(
     name: content.name,
     description: content.description,
     status: recipe.status,
-    imageUrl: content.imageUrl,
+    photo: content.imageUrl ? { uri: content.imageUrl, uploadKey: null } : null,
     videoUrl: content.videoUrl,
     servings: content.servings,
     prepTimeMinutes: content.prepTimeMinutes,
     cookTimeMinutes: content.cookTimeMinutes,
     caloriesPerServing: content.caloriesPerServing,
     difficulty: content.difficulty,
-    category: content.category,
+    recipeCategory: content.recipeCategory,
     cuisines: content.cuisines,
     diets: content.diets,
     healthGoals: content.healthGoals,
@@ -133,14 +135,22 @@ export function useEditableRecipe(recipeId: string | undefined) {
   };
 }
 
+/** A line's amount in its unit. Undefined with no unit, as the API takes no amount without one. */
+function quantityInputOf({
+  quantity,
+  unitId,
+}: RecipeLineContent): QuantityInput | null | undefined {
+  if (quantity === null) return null;
+  return unitId ? { value: quantity, unit: { id: unitId } } : undefined;
+}
+
 const lineInputOf = (
   line: RecipeLineContent,
   sortOrder: number,
 ): RecipeIngredientInput => ({
   name: line.name,
-  quantity: line.quantity,
+  quantity: quantityInputOf(line),
   ...(line.originalText && { originalText: line.originalText }),
-  unitId: line.unitId ?? undefined,
   itemId: line.itemId ?? undefined,
   preparation: line.preparation ?? undefined,
   section: line.section ?? undefined,
@@ -166,20 +176,20 @@ function createInputOf(recipe: NewRecipe): Omit<CreateRecipeInput, 'id'> {
       originalAuthor || source || sourceUrl
         ? {
             originalAuthor: originalAuthor ?? undefined,
-            source: source ?? undefined,
+            sourceName: source ?? undefined,
             sourceUrl: sourceUrl ?? undefined,
           }
         : undefined,
     ingredients: recipe.lines.map(lineInputOf),
     instructions: recipe.steps.map(text => ({ text })),
     media: {
-      imageUrl: recipe.imageUrl ?? undefined,
       videoUrl: recipe.videoUrl ?? undefined,
+      imageUploadKey: recipe.photo?.uploadKey ?? undefined,
     },
     metadata: {
       servings: recipe.servings ?? undefined,
       difficulty: recipe.difficulty ?? undefined,
-      category: recipe.category ?? undefined,
+      recipeCategory: recipe.recipeCategory ?? undefined,
       cuisines: listOrUnstated(recipe.cuisines),
     },
     timing: {
@@ -194,6 +204,14 @@ function createInputOf(recipe: NewRecipe): Omit<CreateRecipeInput, 'id'> {
     },
   };
 }
+
+/** An edit's image: a new upload's key, null to remove it, omitted to keep it. */
+const imageEditOf = (photo: RecipePhoto | null) =>
+  photo ? photo.uploadKey ?? undefined : null;
+
+/** The picked file a new photo shows from until the stored image lands. */
+const pickedUriOf = (photo: RecipePhoto | null) =>
+  photo?.uploadKey ? photo.uri ?? undefined : undefined;
 
 /**
  * An omitted field is left unchanged, so a blank one is sent as null or [] to
@@ -213,11 +231,14 @@ function updateInputOf(
     tags: [...content.tags],
     attribution: { originalAuthor: content.originalAuthor },
     instructions: content.steps.map(text => ({ text })),
-    media: { imageUrl: content.imageUrl, videoUrl: content.videoUrl },
+    media: {
+      videoUrl: content.videoUrl,
+      imageUploadKey: imageEditOf(content.photo),
+    },
     metadata: {
       servings: content.servings ?? undefined,
       difficulty: content.difficulty ?? undefined,
-      category: content.category ?? undefined,
+      recipeCategory: content.recipeCategory ?? undefined,
       cuisines: [...content.cuisines],
     },
     timing: {
@@ -253,9 +274,11 @@ export function useRecipeContentWrites() {
     recipe: NewRecipe,
   ): Promise<SettledFailure | undefined> => {
     const input = createInputOf(recipe);
+    const photoUri = pickedUriOf(recipe.photo);
     const inputs: CreateRecipeInputs = {
       recipe: input,
       ...(creatorId && { creatorId }),
+      ...(photoUri && { photoUri }),
       lineIds: input.ingredients.map(() => generateEntityId()),
     };
     const settled = await create.send(
@@ -284,9 +307,10 @@ export function useRecipeContentWrites() {
       return unread.failure;
     }
     const input = { ...updateInputOf(content), id, version: lock.version };
+    const photoUri = pickedUriOf(content.photo);
     const settled = await update.send(
       { input, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-      { recipe: input },
+      { recipe: input, ...(photoUri && { photoUri }) },
       { seen: lock },
     );
     return settled.failure;

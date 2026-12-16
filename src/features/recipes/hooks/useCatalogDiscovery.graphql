@@ -1,12 +1,12 @@
 # Catalog recipes that use the pantry's items, ranked by how many they use.
 # One page: the API offers no next one.
-query CatalogRecipesByIngredients($ingredients: [String!]!, $first: Int) {
+query CatalogRecipesByIngredients($ingredientNames: [String!]!, $first: Int) {
   # The caller's own restrictions are always screened; this adds the ones
   # members share, as every suggestion surface does.
   catalogRecipesByIngredients(
-    ingredients: $ingredients
+    ingredientNames: $ingredientNames
     first: $first
-    excludeDietaryConflicts: true
+    shouldExcludeDietaryConflicts: true
   ) {
     matches {
       usedIngredientCount
@@ -21,7 +21,7 @@ query CatalogRecipesByIngredients($ingredients: [String!]!, $first: Int) {
         likes
       }
     }
-    catalogAvailable
+    isCatalogAvailable
   }
 }
 
@@ -46,6 +46,6 @@ query RandomCatalogRecipes(
       totalTimeMinutes
       likes
     }
-    catalogAvailable
+    isCatalogAvailable
   }
 }

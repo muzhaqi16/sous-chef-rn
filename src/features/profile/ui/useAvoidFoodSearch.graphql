@@ -1,7 +1,7 @@
 # Foods only: an avoid is stored as the item's root, which must be PUBLIC, so a
 # brand's product or a private item is never offered.
 query SearchAvoidableFoods($query: String!, $first: Int!) {
-  searchItems(
+  searchItemsConnection(
     query: $query
     first: $first
     filters: { level: CONCEPT, visibility: PUBLIC }
@@ -31,7 +31,7 @@ query SearchAvoidableFoods($query: String!, $first: Int!) {
 # What the search lists before anything is typed: foods people commonly avoid,
 # in the order admins listed them, every one a PUBLIC concept.
 query CommonlyAvoidedFoods($first: Int!) {
-  items(filters: { curation: { commonlyAvoided: true } }, first: $first) {
+  itemsConnection(filters: { curation: { isCommonlyAvoided: true } }, first: $first) {
     edges {
       node {
         version

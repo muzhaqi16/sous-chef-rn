@@ -5,11 +5,7 @@ import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
-import { usePantrySort } from '#store/useAppStore';
-import {
-  setPantrySortDirection,
-  setPantrySortOption,
-} from '#store/preferenceAccessors';
+import { usePantrySort } from '#features/pantry/hooks/usePantrySort';
 import {
   type LocationFilter,
   filterByLocation,
@@ -23,7 +19,7 @@ import type { PantryItemsFailure } from '#features/pantry/components/pantryDispl
 import type {
   PantrySortOption,
   PantrySortDirection,
-} from '#store/slices/preferenceTypes';
+} from '#features/pantry/domain/pantrySort';
 
 /** Facade hook for PantryMain: the screen only renders and wires navigation. */
 export function usePantryScreen() {
@@ -42,8 +38,12 @@ export function usePantryScreen() {
     isReady,
   } = useCurrentPantry();
 
-  // 3. The pantry's sort, kept on the device
-  const { pantrySortOption, pantrySortDirection } = usePantrySort();
+  // 3. The pantry's sort, the account's
+  const {
+    option: pantrySortOption,
+    direction: pantrySortDirection,
+    setSort,
+  } = usePantrySort();
 
   // 4. Location filter + pantry read + search, all over the stacks held
   const [locationFilter, setLocationFilter] = useState<LocationFilter>('all');
@@ -155,8 +155,7 @@ export function usePantryScreen() {
     option: PantrySortOption,
     direction: PantrySortDirection,
   ) => {
-    setPantrySortOption(option);
-    setPantrySortDirection(direction);
+    setSort({ option, direction });
   };
 
   const handleRemoveItem = async (id: string) => {

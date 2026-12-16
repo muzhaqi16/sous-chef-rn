@@ -20,7 +20,7 @@ interface PlannedMealCookProps {
   /** Completes the meal and lets the server deduct, as the plan did before. */
   onComplete: (input: {
     servings: number;
-    deductFromPantry: boolean;
+    shouldDeductFromPantry: boolean;
     notes?: string;
   }) => void;
   /** Shows the plan as it now stands after another change to the meal. */

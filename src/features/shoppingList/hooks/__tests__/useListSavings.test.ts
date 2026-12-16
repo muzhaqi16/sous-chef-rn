@@ -60,7 +60,7 @@ const threeStores: ComparedStoreSeed[] = [
   {
     store: KROGER,
     total: usd(58.8),
-    saving: { amount: 1.2, coveredLines: 9, aboutTheSame: true },
+    saving: { amount: 1.2, coveredLines: 9, isAboutTheSame: true },
     prices: [
       { line: milk },
       { line: saffron, match: StoreLineMatch.None, price: null },

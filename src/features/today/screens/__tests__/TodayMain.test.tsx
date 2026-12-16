@@ -91,8 +91,8 @@ const CABIN = aHome({ id: 'h2', name: 'Cabin' });
 const COOK = {
   id: ME,
   email: 'cook@example.com',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
   createdAt: '2026-01-05T09:00:00Z',
 };
 
@@ -100,22 +100,22 @@ const COOK = {
 const thisWeek = (meals: readonly PlannedMeal[]) =>
   aMealPlan({
     id: 'mp1',
-    startDate: addDaysToKey(TODAY, -1),
-    endDate: addDaysToKey(TODAY, 5),
+    startsOn: addDaysToKey(TODAY, -1),
+    endsOn: addDaysToKey(TODAY, 5),
     meals,
   });
 
 const MEALS = [
   aPlannedMeal({
     id: 'mi1',
-    date: TODAY,
+    plannedOn: TODAY,
     mealType: 'DINNER',
     recipe: { id: 'r1' },
     customMealName: null,
   }),
   aPlannedMeal({
     id: 'mi2',
-    date: addDaysToKey(TODAY, 1),
+    plannedOn: addDaysToKey(TODAY, 1),
     mealType: 'LUNCH',
     recipe: { id: 'r2' },
     customMealName: null,
@@ -140,7 +140,7 @@ const fullDay = (done: string[] = []) =>
   FULL_DAY.map(({ id, mealType, name }) =>
     aPlannedMeal({
       id,
-      date: TODAY,
+      plannedOn: TODAY,
       mealType,
       isCompleted: done.includes(id),
       customMealName: name,
@@ -216,7 +216,7 @@ function serving(
     })
     .answers(RecipeSuggestionsDocument, {
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
-        coverage,
+        coveragePercent: coverage,
         expiringStacks: [],
         recipe: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
       })),
@@ -404,8 +404,8 @@ describe('header', () => {
       user: {
         id: ME,
         email: 'test@souschef.dev',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
         profilePicture: 'https://example.com/me.jpg',
       },
     });
@@ -485,8 +485,8 @@ describe('Getting started', () => {
       user: {
         id: ME,
         email: 'new@souschef.dev',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
         createdAt: '2026-11-11T09:00:00Z',
       },
     });

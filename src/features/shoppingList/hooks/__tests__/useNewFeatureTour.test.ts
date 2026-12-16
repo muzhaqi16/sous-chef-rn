@@ -11,8 +11,8 @@ const signIn = (createdAt?: string) =>
       user: {
         id: 'u1',
         email: 'someone@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
         ...(createdAt ? { createdAt } : {}),
       },
     });

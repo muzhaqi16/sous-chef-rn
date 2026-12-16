@@ -128,7 +128,7 @@ function buildDisplayData(
     vegan: recipe.isVegan,
     glutenFree: recipe.isGlutenFree,
     dairyFree: recipe.isDairyFree,
-    sourceName: recipe.source ?? undefined,
+    sourceName: recipe.sourceName ?? undefined,
     sourceUrl: recipe.sourceUrl ?? undefined,
     dataAttributions: recipe.dataAttributions,
     caloriesPerServing: recipe.caloriesPerServing ?? undefined,
@@ -141,7 +141,10 @@ function buildDisplayData(
         ? recipe.latestRevision.reviewNote ?? undefined
         : undefined,
     forkedFromName: recipe.forkedFromName ?? undefined,
-    originalAuthor: authorBesidesSource(recipe.originalAuthor, recipe.source),
+    originalAuthor: authorBesidesSource(
+      recipe.originalAuthor,
+      recipe.sourceName,
+    ),
     tips: recipe.tips ?? undefined,
     videoUrl: recipe.videoUrl ?? undefined,
     tags: recipe.tags,

@@ -4,6 +4,7 @@ import { makeCache } from '#apollo/cache';
 import type { Settled } from '#apollo/utils/settleMutation';
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import { BulkRemoveItemsFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { errorService } from '#services/errorService';
 import { PendingWrites, type LocalWriteSend } from '../pendingWrites';
 import type { LocalWriteTable } from '../types';
@@ -30,6 +31,7 @@ const TABLE: LocalWriteTable = {
   CreateRow: {},
   SetQuantity: {},
   BulkRemoveItemsFromShoppingList: {},
+  RecordPantryStockCheck: {},
 };
 
 const seeded = (refusals = {}) =>
@@ -209,7 +211,13 @@ describe('PendingWrites', () => {
       create.answer({
         status: 'failed',
         data: undefined,
-        failure: { code: null, field: null, title: '', body: '' },
+        failure: {
+          code: null,
+          field: null,
+          fieldPath: null,
+          title: '',
+          body: '',
+        },
       });
       await create.result;
       await new Promise(resolve => setImmediate(resolve));
@@ -247,6 +255,29 @@ describe('PendingWrites', () => {
         expect(next.sent[0]?.variables.input).toMatchObject({ version: 2 });
         next.answer(applied({ setQuantity: { id: 'row-1', version: 3 } }));
         await next.result;
+      });
+
+      it('locks the entry for the row in a stock check, and leaves the others', async () => {
+        const pending = seeded();
+        await answeredAtTwo(pending);
+
+        const check = held(pending, RecordPantryStockCheckDocument, {
+          pantryId: 'pantry-1',
+          entries: [
+            { pantryItemId: 'row-1', answer: 'ALL_GONE', version: 1 },
+            { pantryItemId: 'row-2', answer: 'ALL_GONE', version: 4 },
+          ],
+        });
+        await new Promise(resolve => setImmediate(resolve));
+
+        expect(check.sent[0]?.variables.input).toMatchObject({
+          entries: [
+            expect.objectContaining({ pantryItemId: 'row-1', version: 2 }),
+            expect.objectContaining({ pantryItemId: 'row-2', version: 4 }),
+          ],
+        });
+        check.answer(applied({ recordPantryStockCheck: { results: [] } }));
+        await check.result;
       });
 
       it('keeps a newer version a read brought since', async () => {

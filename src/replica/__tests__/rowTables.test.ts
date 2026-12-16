@@ -72,13 +72,13 @@ describe('the list row tables', () => {
 
     const plan = store
       .read(
-        'EXPLAIN QUERY PLAN SELECT id FROM shopping_list_item WHERE listId = ? AND isPurchased = 0 ORDER BY sortOrder',
+        'EXPLAIN QUERY PLAN SELECT id FROM shopping_list_item WHERE listId = ? AND isPurchased = 0 ORDER BY positionKey',
         ['list-1'],
       )
       .map(row => String(row.detail));
 
     expect(plan.join(' ')).toContain(
-      'shopping_list_item_listId_isPurchased_sortOrder',
+      'shopping_list_item_listId_isPurchased_positionKey',
     );
   });
 });

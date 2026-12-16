@@ -414,7 +414,6 @@ describe('useRecipeForm', () => {
       result.current.updateField('notes', '');
       result.current.updateField('tips', '');
       result.current.updateField('originalAuthor', '');
-      result.current.updateField('imageUrl', '');
       result.current.updateField('cuisines', []);
       result.current.updateField('prepTimeMinutes', '');
       result.current.updateField('cookTimeMinutes', '');
@@ -432,7 +431,6 @@ describe('useRecipeForm', () => {
         notes: null,
         tips: null,
         originalAuthor: null,
-        imageUrl: null,
         videoUrl: null,
         cuisines: [],
         prepTimeMinutes: null,
@@ -505,7 +503,14 @@ describe('useRecipeForm', () => {
     // line as written only when the form sends it back.
     it("keeps an ingredient's line as written and its unit through a rename", async () => {
       const { recipe } = answerOf({
-        lines: [{ id: 'ing-1', name: 'all-purpose flour', unit: 'cup' }],
+        lines: [
+          {
+            id: 'ing-1',
+            name: 'all-purpose flour',
+            quantity: 2.5,
+            unit: 'cup',
+          },
+        ],
       });
       const connection = recipe?.ingredientsConnection;
       const result = await filledFrom({
@@ -559,7 +564,7 @@ describe('useRecipeForm', () => {
                 cookTimeMinutes: 30,
                 caloriesPerServing: null,
                 difficulty: Difficulty.Medium,
-                category: RecipeCategory.MainCourse,
+                recipeCategory: RecipeCategory.MainCourse,
                 cuisines: [Cuisine.Italian],
                 diets: [],
                 healthGoals: [],
@@ -573,7 +578,11 @@ describe('useRecipeForm', () => {
                   {
                     __typename: 'RecipeIngredientLine',
                     name: 'Olive oil',
-                    quantity: 2,
+                    quantity: {
+                      __typename: 'Quantity',
+                      value: 2,
+                      unit: { __typename: 'Unit', id: 'unit-tbsp' },
+                    },
                     item: {
                       __typename: 'Item',
                       version: 1,
@@ -581,7 +590,6 @@ describe('useRecipeForm', () => {
                       name: 'Olive oil',
                       imageUrl: null,
                     },
-                    unit: { __typename: 'Unit', id: 'unit-tbsp' },
                     isOptional: false,
                     notes: null,
                     preparation: null,

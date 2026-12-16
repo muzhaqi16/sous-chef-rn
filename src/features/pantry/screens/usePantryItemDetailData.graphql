@@ -21,16 +21,19 @@ query GetPantryItem($id: ID!) {
       edges {
         node {
           id
-          quantityUsed
-          usageUnit {
-            id
+          quantityUsed {
+            value
+            unitId
+            unit {
+              id
+            }
           }
           usedAt
           purpose
           adjustmentReason
           adjustmentKind
           # A purchase's price: null on every other row, and when unknown.
-          totalCost {
+          totalPrice {
             amount
             currencyCode
           }

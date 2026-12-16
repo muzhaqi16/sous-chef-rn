@@ -9,7 +9,7 @@ import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { t } from '#i18n';
-import { AutocompleteItemsDocument } from '#operations/item/item.generated';
+import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -55,16 +55,14 @@ async function openSheet(
   server = new EdgeServer(),
   suggestions = [BABY_FOOD, PRODUCE],
 ) {
-  server.answers(AutocompleteItemsDocument, {
-    autocompleteItems: { suggestions },
-  });
+  server.answers(ItemSuggestionsDocument, { itemSuggestions: suggestions });
   renderOnDevice(<Relink />, {
     seed: [aPantry({ id: 'p1', items: [aPantryItem({ id: 'stack-1' })] })],
     link: server.link,
   });
   // The opening search is debounced: it is sent after the render.
-  await server.requested(AutocompleteItemsDocument);
-  await server.answered(AutocompleteItemsDocument);
+  await server.requested(ItemSuggestionsDocument);
+  await server.answered(ItemSuggestionsDocument);
   return server;
 }
 
@@ -87,8 +85,8 @@ describe('RelinkItemSheet', () => {
   it("opens searching the entry's own name, offering every match but the item it is", async () => {
     const server = await openSheet();
 
-    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
-      { input: { query: 'Bananas', limit: 10 } },
+    expect(server.requestsFor(ItemSuggestionsDocument)).toEqual([
+      { input: { query: 'Bananas', first: 10 } },
     ]);
     expect(
       screen.queryByTestId(pantryTestIDs.relinkCandidate('baby-food')),
@@ -119,22 +117,22 @@ describe('RelinkItemSheet', () => {
 
   it.each([
     {
-      receiptCorrectionRecorded: false,
+      wasReceiptCorrectionRecorded: false,
       said: () => t('relinkItem.moved', { name: 'Bananas' }),
     },
     {
       // The household's next receipts will read the lines as the produce.
-      receiptCorrectionRecorded: true,
+      wasReceiptCorrectionRecorded: true,
       said: () => t('relinkItem.movedLearned', { name: 'Bananas' }),
     },
   ])(
-    'moves the entry to the picked item, closes and says so (receipts learn it: $receiptCorrectionRecorded)',
-    async ({ receiptCorrectionRecorded, said }) => {
+    'moves the entry to the picked item, closes and says so (receipts learn it: $wasReceiptCorrectionRecorded)',
+    async ({ wasReceiptCorrectionRecorded, said }) => {
       const server = await openSheet(
         new EdgeServer().answers(ChangePantryItemItemDocument, {
           changePantryItemItem: {
             __typename: 'ChangePantryItemItemPayload',
-            receiptCorrectionRecorded,
+            wasReceiptCorrectionRecorded: wasReceiptCorrectionRecorded,
           },
         }),
       );

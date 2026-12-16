@@ -13,13 +13,10 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Icon } from '#components/atoms/Icon';
 import { CachedImage } from '#components/atoms/CachedImage';
-import {
-  galleryPhotos,
-  photoDisplayUrl,
-  getPerspectiveLabel,
-} from '#utils/imageUtils';
+import { galleryPhotos, photoDisplayUrl } from '#utils/imageUtils';
 import type { ItemPhoto } from '#domain/image';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
+import { photoCaption } from '#features/catalog/ui/photoCaption';
 
 // The current page's dot; the credit clears the pill it sets the height of.
 const ACTIVE_DOT_SIZE = 10;
@@ -226,9 +223,7 @@ const PhotoPage: React.FC<{
   onFailed,
 }) => {
   const { t } = useTranslation();
-  const label = photo.perspective
-    ? getPerspectiveLabel(photo.perspective, t)
-    : undefined;
+  const label = photoCaption(photo.perspective, t) ?? undefined;
 
   const frame = (
     <PhotoFrame
@@ -263,12 +258,12 @@ const PhotoPage: React.FC<{
       )}
 
       {/* box-none: a tap beside the credit still opens the viewer. */}
-      {photo.credit ? (
+      {photo.imageCredit ? (
         <View
           style={styles.credit(creditDotsOffset, showDots)}
           pointerEvents="box-none"
         >
-          <PhotoCredit credit={photo.credit} overPhoto />
+          <PhotoCredit credit={photo.imageCredit} overPhoto />
         </View>
       ) : null}
     </View>

@@ -5,7 +5,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
-  CreateItemSuggestionDocument,
+  CreateItemEditSuggestionDocument,
   UpdateItemDocument,
 } from '#features/catalog/hooks/useSuggestItemEdit.generated';
 import {
@@ -68,10 +68,10 @@ const form = (
 
 /** A server that takes suggestions, echoing `note` as the one it kept. */
 const suggesting = (note = NOTE) =>
-  new EdgeServer().answers(CreateItemSuggestionDocument, {
-    createItemSuggestion: {
-      __typename: 'CreateItemSuggestionPayload',
-      suggestion: { id: 'sug-1', status: 'PENDING', note },
+  new EdgeServer().answers(CreateItemEditSuggestionDocument, {
+    createItemEditSuggestion: {
+      __typename: 'CreateItemEditSuggestionPayload',
+      itemEditSuggestion: { id: 'sug-1', status: 'PENDING', note },
     },
   });
 
@@ -127,7 +127,6 @@ async function ownItemRead(server: EdgeServer): Promise<EditableItemSnapshot> {
       imageUrl: null,
       canEdit: true,
       canSuggest: false,
-      displayUnit: null,
       brands: [],
     },
   });
@@ -199,7 +198,7 @@ describe('useSuggestItemEdit', () => {
     const outcome = await submit(server);
 
     expect(outcome).toEqual({ status: 'suggested' });
-    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([
+    expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([
       {
         input: { itemId: 'item-1', note: NOTE, changes: { name: 'Skim Milk' } },
       },
@@ -218,14 +217,17 @@ describe('useSuggestItemEdit', () => {
     );
 
     expect(outcome).toEqual({ status: 'suggested' });
-    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([
+    expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([
       {
         input: {
           itemId: 'item-1',
           note: NOTE,
           changes: {
             name: 'Skim Milk',
-            packageInfo: { netWeight: 500, netWeightKind: 'PACKAGE' },
+            packageInfo: {
+              netWeight: { value: 500, unit: { id: 'unit-g' } },
+              netWeightKind: 'PACKAGE',
+            },
           },
         },
       },
@@ -250,7 +252,7 @@ describe('useSuggestItemEdit', () => {
       }),
     );
 
-    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([
+    expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([
       {
         input: {
           itemId: 'item-1',
@@ -263,9 +265,8 @@ describe('useSuggestItemEdit', () => {
               shelfLifeOpenedDays: 5,
             },
             packageInfo: {
-              netWeight: 750,
+              netWeight: { value: 750, unit: { id: 'unit-oz' } },
               netWeightKind: 'PACKAGE',
-              displayUnit: { id: 'unit-oz' },
               baseDimension: 'MASS',
             },
             brand: { id: 'brand-2' },
@@ -290,7 +291,7 @@ describe('useSuggestItemEdit', () => {
     const outcome = await submit(server, snapshot({ name: 'Skim Milk' }));
 
     expect(outcome).toEqual({ status: 'noChanges' });
-    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
+    expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([]);
   });
 
   it('uploads photos without a mutation when only images changed', async () => {
@@ -303,7 +304,7 @@ describe('useSuggestItemEdit', () => {
     );
 
     expect(outcome).toEqual({ status: 'imagesOnly' });
-    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
+    expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([]);
     expect(storage.posted).toHaveBeenCalledTimes(1);
     expect(server.requestsFor(ConfirmItemImageUploadDocument)).toHaveLength(1);
     // A suggester's photo lands PENDING: saying it is on the item is untrue.
@@ -344,8 +345,8 @@ describe('useSuggestItemEdit', () => {
 
   it('reports the 5-pending cap distinctly from other failures', async () => {
     const outcome = await submit(
-      new EdgeServer().answers(CreateItemSuggestionDocument, {
-        createItemSuggestion: {
+      new EdgeServer().answers(CreateItemEditSuggestionDocument, {
+        createItemEditSuggestion: {
           __typename: 'ConflictError',
           code: ErrorCode.Conflict,
           message: 'Too many pending',
@@ -364,8 +365,8 @@ describe('useSuggestItemEdit', () => {
   // A non-PUBLIC target answers ValidationError, never ForbiddenError.
   it("routes a refusal to localized copy, never the server's text", async () => {
     const outcome = await submit(
-      new EdgeServer().answers(CreateItemSuggestionDocument, {
-        createItemSuggestion: {
+      new EdgeServer().answers(CreateItemEditSuggestionDocument, {
+        createItemEditSuggestion: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Item is not public',
@@ -393,7 +394,7 @@ describe('useSuggestItemEdit', () => {
   it('still tells the user when the suggestion fails outright', async () => {
     const outcome = await submit(
       new EdgeServer().fails(
-        CreateItemSuggestionDocument,
+        CreateItemEditSuggestionDocument,
         new Error('network down'),
       ),
     );
@@ -423,7 +424,7 @@ describe('useSuggestItemEdit', () => {
   // The 10/hour limit is a top-level GraphQL error, not a union member.
   it('recognises the rate limit even though it is not a union member', async () => {
     const outcome = await submit(
-      new EdgeServer().fails(CreateItemSuggestionDocument, {
+      new EdgeServer().fails(CreateItemEditSuggestionDocument, {
         message: 'Too many requests',
         extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
       }),
@@ -483,7 +484,7 @@ describe('useSuggestItemEdit', () => {
 
     // canEdit=false does not imply "suggest": a PRIVATE item the user doesn't
     // own — a housemate's pantry entry, a recipe ingredient — reaches the form
-    // with both flags false. createItemSuggestion takes PUBLIC items only, so
+    // with both flags false. createItemEditSuggestion takes PUBLIC items only, so
     // sending one would spend one of just 10 per hour to earn a ValidationError.
     it('sends nothing for an item that accepts neither write path', async () => {
       const server = suggesting();
@@ -494,7 +495,7 @@ describe('useSuggestItemEdit', () => {
       );
 
       expect(outcome).toEqual({ status: 'readOnly' });
-      expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
+      expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([]);
       expect(alertService.alert).toHaveBeenCalledWith(
         "This item can't be edited",
         expect.stringContaining('public catalog'),
@@ -517,7 +518,7 @@ describe('useSuggestItemEdit', () => {
 
       expect(outcome).toEqual({ status: 'readOnly' });
       expect(server.requestsFor(UpdateItemDocument)).toHaveLength(1);
-      expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
+      expect(server.requestsFor(CreateItemEditSuggestionDocument)).toEqual([]);
     });
 
     // An admin on a public item holds both rights. The app uses no admin
@@ -531,7 +532,9 @@ describe('useSuggestItemEdit', () => {
       );
 
       expect(outcome).toEqual({ status: 'suggested' });
-      expect(server.requestsFor(CreateItemSuggestionDocument)).toHaveLength(1);
+      expect(server.requestsFor(CreateItemEditSuggestionDocument)).toHaveLength(
+        1,
+      );
       expect(server.requestsFor(UpdateItemDocument)).toEqual([]);
     });
   });

@@ -37,7 +37,7 @@ export function useAddRecipeToMealPlan(
       mealPlanId: activePlanId,
       meal: { recipeId },
       mealType,
-      date: toDateKey(date),
+      plannedOn: toDateKey(date),
     });
     if (added) {
       toastService.success(t('toasts.addedToMealPlan'));

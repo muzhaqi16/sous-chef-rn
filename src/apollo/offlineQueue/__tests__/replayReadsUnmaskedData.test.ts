@@ -49,7 +49,7 @@ const replayClient = (
       totalItems: 5,
       completedItems: 0,
       remainingItems: 5,
-      completionRate: 0,
+      completionPercent: 0,
     },
   ]);
   return new ApolloClient({
@@ -83,7 +83,7 @@ describe('a replayed batch add with a refused row', () => {
     mockClient = replayClient([
       {
         index: 0,
-        success: true,
+        didSucceed: true,
         item: {
           id: 'row-a',
           shoppingList: { id: 'list-1', totalItems: 4, completedItems: 0 },
@@ -91,7 +91,7 @@ describe('a replayed batch add with a refused row', () => {
       },
       {
         index: 1,
-        success: false,
+        didSucceed: false,
         failure: { code: 'VALIDATION_FAILED', disposition: 'FAIL' },
         item: null,
       },
@@ -137,7 +137,7 @@ describe('a replayed batch add the server merged into an existing row', () => {
     mockClient = replayClient([
       {
         index: 0,
-        success: true,
+        didSucceed: true,
         item: {
           id: 'row-kept',
           shoppingList: { id: 'list-1', totalItems: 4, completedItems: 0 },
@@ -145,7 +145,7 @@ describe('a replayed batch add the server merged into an existing row', () => {
       },
       {
         index: 1,
-        success: true,
+        didSucceed: true,
         item: {
           id: 'row-b',
           shoppingList: { id: 'list-1', totalItems: 4, completedItems: 0 },

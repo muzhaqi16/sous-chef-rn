@@ -27,6 +27,9 @@ function openSheet(server: EdgeServer) {
   return result;
 }
 
+/** A figure in the line's own unit, pieces. */
+const PIECES = (value: string) => ({ value, unit: { id: 'unit-pc' } });
+
 describe('the version a quantity is saved at', () => {
   it('is the one an edit made on another device brought, while the sheet was open', async () => {
     const server = new EdgeServer();
@@ -46,7 +49,7 @@ describe('the version a quantity is saved at', () => {
       {
         input: expect.objectContaining({
           id: 'line-1',
-          quantity: '4',
+          quantity: { value: '4', unit: { id: 'unit-pc' } },
           version: 5,
         }),
       },
@@ -63,9 +66,8 @@ describe('the version a quantity is saved at', () => {
           version: 4,
           shoppingList: { id: 'list-1' },
           purchaseInfo: { isPurchased: false },
-          unit: null,
-          unitName: null,
-          amount: null,
+          quantity: { value: 4, unitId: 'unit-pc', unit: { id: 'unit-pc' } },
+          unitLabel: null,
         },
         shoppingList: { id: 'list-1' },
       },
@@ -83,8 +85,8 @@ describe('the version a quantity is saved at', () => {
     });
 
     expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([
-      { input: expect.objectContaining({ quantity: '4', version: 3 }) },
-      { input: expect.objectContaining({ quantity: '5', version: 4 }) },
+      { input: expect.objectContaining({ quantity: PIECES('4'), version: 3 }) },
+      { input: expect.objectContaining({ quantity: PIECES('5'), version: 4 }) },
     ]);
   });
 });

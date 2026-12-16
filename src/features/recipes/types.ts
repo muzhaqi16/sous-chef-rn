@@ -7,6 +7,7 @@ import type {
   Difficulty,
   RecipeCategory,
 } from '#entities/recipe/domain/recipeCategories';
+import type { RecipePhoto } from '#features/recipes/domain/recipeContent';
 
 export interface IngredientFormState {
   id: string; // local temp id
@@ -42,7 +43,7 @@ export interface RecipeFormState {
   // Basic
   name: string;
   description: string;
-  imageUrl: string;
+  photo: RecipePhoto | null;
   videoUrl: string;
   servings: string;
   prepTimeMinutes: string;

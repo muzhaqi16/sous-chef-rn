@@ -23,19 +23,19 @@ import { useMealPlanItemActions } from '../useMealPlanItemActions';
 
 const MINTED = /^[a-z][0-9a-z]{23,31}$/;
 
-/** A recipe dinner on `plan-1` on `date`, as a planner adds it. */
-const dinnerOn = (date: string) => ({
+/** A recipe dinner on `plan-1` on `plannedOn`, as a planner adds it. */
+const dinnerOn = (plannedOn: string) => ({
   mealPlanId: 'plan-1',
   meal: { recipeId: 'recipe-1' },
   mealType: 'DINNER' as const,
-  date,
+  plannedOn,
 });
 
 /** A recipe dinner the plan holds on its second day. */
 const held = (meal: Partial<PlannedMeal> = {}) =>
   aPlannedMeal({
     id: 'mpi-1',
-    date: '2026-09-22',
+    plannedOn: '2026-09-22',
     recipe: { id: 'recipe-1' },
     customMealName: null,
     ...meal,
@@ -45,8 +45,8 @@ const held = (meal: Partial<PlannedMeal> = {}) =>
 const week = (meals: readonly PlannedMeal[] = [held()]) =>
   aMealPlan({
     id: 'plan-1',
-    startDate: '2026-09-21',
-    endDate: '2026-09-27',
+    startsOn: '2026-09-21',
+    endsOn: '2026-09-27',
     meals,
   });
 
@@ -65,7 +65,7 @@ type Rendered = ReturnType<typeof onPlan>;
 
 /** The plan's meals as [id, day]. */
 const days = (plan: Rendered) =>
-  plan.current.meals.map(meal => [meal.id, meal.date]);
+  plan.current.meals.map(meal => [meal.id, meal.plannedOn]);
 
 const createsSent = (server: EdgeServer) =>
   server.requestsFor(CreateMealPlanItemDocument).map(({ input }) => input);
@@ -99,7 +99,15 @@ describe('createItem', () => {
     await server.receives(CreateMealPlanItemDocument);
 
     const id = mintedId(server);
-    expect(createsSent(server)).toEqual([{ ...dinnerOn('2026-09-23'), id }]);
+    expect(createsSent(server)).toEqual([
+      {
+        id,
+        mealPlanId: 'plan-1',
+        meal: { recipeId: 'recipe-1' },
+        mealType: 'DINNER',
+        plannedOn: '2026-09-23',
+      },
+    ]);
     expect(id).toMatch(MINTED);
     expect(days(plan)).toEqual([
       ['mpi-1', '2026-09-22'],
@@ -122,9 +130,9 @@ describe('createItem', () => {
     });
 
     expect(createsSent(server)).toEqual([
-      expect.objectContaining({ date: sentDay }),
+      expect.objectContaining({ plannedOn: sentDay }),
     ]);
-    expect(plan.current.meals.map(meal => meal.date)).toEqual([sentDay]);
+    expect(plan.current.meals.map(meal => meal.plannedOn)).toEqual([sentDay]);
   });
 
   it('sends the picked day as it is when the device does not hold the plan', async () => {
@@ -136,7 +144,7 @@ describe('createItem', () => {
     });
 
     expect(createsSent(server)).toEqual([
-      expect.objectContaining({ date: '2026-09-30' }),
+      expect.objectContaining({ plannedOn: '2026-09-30' }),
     ]);
   });
 
@@ -151,7 +159,7 @@ describe('createItem', () => {
         mealPlanId: 'plan-1',
         meal: { customMealName: 'Leftovers' },
         mealType: 'LUNCH',
-        date: '2026-09-24',
+        plannedOn: '2026-09-24',
       });
     });
     const id = mintedId(server);
@@ -164,7 +172,7 @@ describe('createItem', () => {
       held(),
       aPlannedMeal({
         id,
-        date: '2026-09-24',
+        plannedOn: '2026-09-24',
         mealType: 'LUNCH',
         customMealName: 'Leftovers',
         isCompleted: true,
@@ -208,7 +216,11 @@ describe('createItem', () => {
     const server = new EdgeServer().answers(CreateMealPlanItemDocument, {
       createMealPlanItem: {
         __typename: 'CreateMealPlanItemPayload',
-        mealPlanItem: { id: 'mpi-1', mealPlanId: 'plan-1', date: '2026-09-22' },
+        mealPlanItem: {
+          id: 'mpi-1',
+          mealPlanId: 'plan-1',
+          plannedOn: '2026-09-22',
+        },
         mealPlan: null,
       },
     });
@@ -239,13 +251,13 @@ describe('toggleCompleted', () => {
     [
       'a recipe meal cooked from the pantry',
       completing,
-      { deductFromPantry: true },
+      { shouldDeductFromPantry: true },
       t('toasts.mealCompletedDeducted'),
     ],
     [
       'a pantry that updates once it syncs',
       queueing,
-      { deductFromPantry: true },
+      { shouldDeductFromPantry: true },
       t('toasts.mealCompletedQueued'),
     ],
   ])('says so for %s', async (_label, answering, cooked, copy) => {

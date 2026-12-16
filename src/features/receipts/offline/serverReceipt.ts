@@ -16,25 +16,40 @@ import type { ReceiptTotalsGap } from '../utils/parsedReceipt';
 import { fromServerReceipt, printedStoreOf } from '../utils/fromServerReceipt';
 import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { moneyOf } from '#entities/currency/moneyData';
 import { heldReplica } from '#replica/heldReplica';
 
 type ServerParse = NonNullable<ReceiptParseQuery['receiptParse']>;
 type ServerReceipt = NonNullable<ServerParse['receipt']>;
 
-/** A receipt with each printed unit as the reference data holds it. */
-const withUnits = (receipt: ServerReceipt, units: UnitIndex) => ({
-  ...receipt,
-  lines: receipt.lines.map(line => ({
-    ...line,
-    measureUnit: heldEntry(units, line.measureUnit),
-    packages: line.packages && {
-      ...line.packages,
-      size: {
-        ...line.packages.size,
-        measureUnit: heldEntry(units, line.packages.size.measureUnit),
-      },
+type ServerLine = ServerReceipt['lines'][number];
+
+/** A line as the review reads the API's, each printed unit as the reference data holds it. */
+const apiLineOf = (line: ServerLine, units: UnitIndex) => ({
+  text: line.text,
+  kind: line.kind,
+  product: line.productName,
+  name: line.name,
+  code: line.articleCode,
+  quantity: line.writtenQuantity?.value ?? null,
+  unit: line.writtenQuantity?.unitText ?? null,
+  measureUnit: heldEntry(units, line.writtenQuantity?.unit),
+  amount: line.totalPrice && moneyOf(line.totalPrice),
+  unitPrice: line.unitPrice && moneyOf(line.unitPrice.money),
+  appliesTo: line.appliesTo,
+  packages: line.packages && {
+    count: line.packages.count,
+    size: {
+      quantity: line.packages.size.value,
+      unit: line.packages.size.unitText ?? '',
+      measureUnit: heldEntry(units, line.packages.size.unit),
     },
-  })),
+  },
+});
+
+const withUnits = (receipt: ServerReceipt, units: UnitIndex) => ({
+  merchant: receipt.merchant,
+  lines: receipt.lines.map(line => apiLineOf(line, units)),
 });
 
 /**
@@ -49,7 +64,10 @@ function totalsGapOf(
     warning => warning.code === ReceiptParseWarningCode.TotalsMismatch,
   );
   if (mismatch?.counted == null || mismatch.printed == null) return undefined;
-  return { counted: mismatch.counted, printed: mismatch.printed };
+  return {
+    counted: moneyOf(mismatch.counted).amount,
+    printed: moneyOf(mismatch.printed).amount,
+  };
 }
 
 /** What a finished parse leaves on the draft; nothing while it runs. */
@@ -83,7 +101,7 @@ export function outcomeOf(parse: ServerParse): ServerParseOutcome | undefined {
           : undefined;
       // The time is of that day: without it, it dates nothing.
       const purchaseTime = purchasedOn
-        ? printedTimeOf(receipt.purchaseTime)
+        ? printedTimeOf(receipt.purchaseTimeOfDay)
         : undefined;
       return {
         parsed,

@@ -14,7 +14,7 @@ const template: MealTemplate = {
   id: 't1',
   name: 'Weekly Dinner Plan',
   description: 'A balanced dinner plan',
-  category: 'WEEKLY',
+  templateCategory: 'WEEKLY',
   durationDays: 7,
   servings: 4,
   homeId: null,

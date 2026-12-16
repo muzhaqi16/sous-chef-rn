@@ -113,11 +113,11 @@ function given({
   });
 }
 
-const account = (emailVerified: boolean, onBoarded: boolean): User => ({
+const account = (isEmailVerified: boolean, isOnboarded: boolean): User => ({
   id: '1',
   email: 'test@example.com',
-  emailVerified,
-  onBoarded,
+  isEmailVerified,
+  isOnboarded,
 });
 
 const routedTo = () => useStore.getState().navigationState;

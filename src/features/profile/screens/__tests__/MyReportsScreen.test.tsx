@@ -107,7 +107,7 @@ describe('MyReportsScreen', () => {
               },
               {
                 node: {
-                  __typename: 'ItemSuggestionSubmission',
+                  __typename: 'ItemEditSuggestionSubmission',
                   id: 'edit',
                   sentAt: SENT_AT,
                   status: 'DECLINED',
@@ -199,7 +199,7 @@ describe('MyReportsScreen', () => {
             edges: [
               {
                 node: {
-                  __typename: 'ItemSuggestionSubmission',
+                  __typename: 'ItemEditSuggestionSubmission',
                   id: variables.after === 'cursor-1' ? 'older' : 'newer',
                 },
               },

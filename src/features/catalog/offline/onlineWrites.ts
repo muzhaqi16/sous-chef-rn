@@ -2,7 +2,7 @@ import { CreateStoreFromPlaceDocument } from '#features/catalog/hooks/useCreateS
 import { UpdateHomeItemPhotoDocument } from '#features/catalog/hooks/useEntryPhoto.generated';
 import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import {
-  CreateItemSuggestionDocument,
+  CreateItemEditSuggestionDocument,
   UpdateItemDocument,
 } from '#features/catalog/hooks/useSuggestItemEdit.generated';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
@@ -13,7 +13,9 @@ import {
 
 export const CATALOG_ONLINE_WRITES: readonly OnlineWrite[] = [
   defineOnlineWrite(CreateItemReportDocument, { needs: 'report' }),
-  defineOnlineWrite(CreateItemSuggestionDocument, { needs: 'sharedCatalog' }),
+  defineOnlineWrite(CreateItemEditSuggestionDocument, {
+    needs: 'sharedCatalog',
+  }),
   defineOnlineWrite(UpdateItemDocument, { needs: 'sharedCatalog' }),
   defineOnlineWrite(CreateStoreFromPlaceDocument, { needs: 'sharedCatalog' }),
   defineOnlineWrite(MarkItemImageAsPrimaryDocument, { needs: 'sharedCatalog' }),

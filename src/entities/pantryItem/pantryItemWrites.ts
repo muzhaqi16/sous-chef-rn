@@ -6,5 +6,8 @@ import { OpenPantryItemBatchDocument } from './pantryItemWrites.generated';
 
 export const openPantryItemBatchWrite = defineRowWrite(
   OpenPantryItemBatchDocument,
-  { rows: entityFieldsMutator(PANTRY_ROW_TABLES) },
+  {
+    subject: { key: 'batchId' },
+    rows: entityFieldsMutator(PANTRY_ROW_TABLES),
+  },
 );

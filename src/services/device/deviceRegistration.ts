@@ -71,7 +71,7 @@ function buildDeviceInput(
     platform: deviceInfo.platform,
     appVersion: deviceInfo.appVersion,
     pushToken,
-    details: {
+    deviceDetails: {
       browserOs: {
         osName: deviceInfo.osName,
         osVersion: deviceInfo.osVersion,
@@ -88,15 +88,15 @@ function buildDeviceInput(
       identification: {
         manufacturer: deviceInfo.manufacturer,
         model: deviceInfo.model,
-        brand: deviceInfo.brand,
+        deviceBrand: deviceInfo.brand,
         androidId: deviceInfo.androidId,
         instanceId: deviceInfo.instanceId,
         apiLevel: deviceInfo.apiLevel,
         deviceFingerprint: deviceInfo.deviceFingerprint,
         iosVendorId: deviceInfo.iosVendorId,
         securityPatch: deviceInfo.securityPatch,
-        firstInstallTime: deviceInfo.firstInstallTime,
-        lastUpdateTime: deviceInfo.lastUpdateTime,
+        firstInstalledAt: deviceInfo.firstInstalledAt,
+        lastUpdatedAt: deviceInfo.lastUpdatedAt,
         systemVersion: deviceInfo.systemVersion,
         readableVersion: deviceInfo.readableVersion,
         buildNumber: deviceInfo.buildNumber,
@@ -116,7 +116,7 @@ function buildDeviceInput(
         isLocationEnabled: deviceInfo.isLocationEnabled,
       },
       power: {
-        batteryLevel: deviceInfo.batteryLevel,
+        batteryFraction: deviceInfo.batteryLevel,
         isBatteryCharging: deviceInfo.isBatteryCharging,
         powerState: deviceInfo.powerState
           ? parseJsonInput(deviceInfo.powerState)
@@ -131,9 +131,9 @@ function buildDeviceInput(
       hostNames: deviceInfo.hostNames,
       supportedMediaTypes: deviceInfo.supportedMediaTypes,
     },
-    location: {
+    networkLocation: {
       timezone: deviceInfo.timezone,
-      language: deviceInfo.language,
+      locale: deviceInfo.language,
     },
   };
 }

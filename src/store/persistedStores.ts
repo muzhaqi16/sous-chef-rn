@@ -6,16 +6,18 @@
  */
 import type { StateCreator, StoreMutatorIdentifier } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
-import type { STORAGE_KEY } from './persistedKeys';
+import type { DISPLAY_STORAGE_KEY, STORAGE_KEY } from './persistedKeys';
 import type { SessionScopedPersistedKey } from './sessionScopedStores';
 
 /**
  * Keys a session end leaves on the device, none holding an account's data: the
  * root store's (a session end resets its account fields in place), how this
- * device was asked for a rating, and what referred this install.
+ * device shows the app, how it was asked for a rating, and what referred this
+ * install.
  */
 type KeptPersistedKey =
   | typeof STORAGE_KEY
+  | typeof DISPLAY_STORAGE_KEY
   | 'sous-chef-review-prompt'
   | 'sous-chef-install-referral';
 

@@ -54,7 +54,7 @@ interface Option {
 
 const amountText = (quantity: number | null | undefined, unit: PreviewUnit) =>
   formatQuantityWithUnit(quantity, unit, {
-    notation: resolveQuantityNotation(unit.displayAsFraction),
+    notation: resolveQuantityNotation(unit.isDisplayedAsFraction),
   });
 
 /**
@@ -89,9 +89,9 @@ function consequences(preview: UnitChangePreview): string[] {
       ),
     );
   }
-  if (preview.dropsNetWeight) lines.push(t('unitChange.dropsNetWeight'));
-  if (preview.dropsPortions) lines.push(t('unitChange.dropsPortions'));
-  if (preview.dropsThresholds) {
+  if (preview.willDropNetWeight) lines.push(t('unitChange.dropsNetWeight'));
+  if (preview.willDropPortions) lines.push(t('unitChange.dropsPortions'));
+  if (preview.willDropThresholds) {
     lines.push(t('unitChange.dropsThresholds'));
   } else if (preview.minQuantityAfter != null) {
     lines.push(
@@ -116,8 +116,8 @@ function summaryMessage(
   ];
   if (preview.method === 'RECOUNT') {
     lines.push(t('unitChange.recountNote'));
-  } else if (preview.exact !== null) {
-    lines.push(t(preview.exact ? 'unitChange.exact' : 'unitChange.estimate'));
+  } else if (preview.isExact !== null) {
+    lines.push(t(preview.isExact ? 'unitChange.exact' : 'unitChange.estimate'));
   }
   return [...lines, ...consequences(preview)].join('\n');
 }
@@ -416,7 +416,7 @@ export async function runUnitChange(
     const set =
       typeof setPreview !== 'string' &&
       unitChangeMode(setPreview.preview) === 'summary' &&
-      !setPreview.preview.quantityIgnored
+      !setPreview.preview.willIgnoreQuantity
         ? setPreview
         : null;
 

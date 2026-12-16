@@ -4,6 +4,8 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { resolveCurrency } from '#domain/money';
+import { moneyOf } from '#entities/currency/moneyData';
+import { estimatedPriceOf } from '#entities/shoppingList/listedLine';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
@@ -32,12 +34,12 @@ function pricedLinesOf(
 ): PricedLines | null {
   const db = rowDb(store);
   const list = db
-    .select({ currency: shoppingListRows.currency })
+    .select({ currencyCode: shoppingListRows.currencyCode })
     .from(shoppingListRows)
     .where(eq(shoppingListRows.id, listId))
     .get();
   if (!list) return null;
-  const currency = resolveCurrency(list.currency, preferred);
+  const currency = resolveCurrency(list.currencyCode, preferred);
   const unbought = db
     .select()
     .from(shoppingListItemRows)
@@ -54,10 +56,12 @@ function pricedLinesOf(
   let sum = 0;
   let pricedLines = 0;
   for (const line of unbought) {
-    const price = line.priceEstimate.estimated ?? line.suggestedPrice?.price;
+    const price =
+      estimatedPriceOf(line.priceEstimate) ??
+      (line.suggestedPrice && moneyOf(line.suggestedPrice.price.money));
     if (price?.currencyCode !== currency) continue;
     pricedLines += 1;
-    sum += price.amount * (line.quantity ?? 1);
+    sum += price.amount * (line.quantity?.value ?? 1);
   }
   return { currency, sum, pricedLines, lines: unbought.length };
 }

@@ -6,7 +6,7 @@ import { useLazyQuery, useMutation } from '@apollo/client/react';
 import {
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
-  ResolveShareLinkDocument,
+  ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import { homeLink } from '#features/home/domain/shareLink';
 import type { HomeListing } from '#entities/home/domain/home';
@@ -77,8 +77,8 @@ export function useHomeInvitations({
   );
 
   // Preview home by join code query
-  const [resolveShareLink, { loading: loadingPreview, data: previewData }] =
-    useLazyQuery(ResolveShareLinkDocument, {
+  const [readShareLinkPreview, { loading: loadingPreview, data: previewData }] =
+    useLazyQuery(ShareLinkPreviewDocument, {
       // Every lookup asks the server; without `nextFetchPolicy` a repeat
       // lookup of the same code is answered from the cache.
       fetchPolicy: 'network-only',
@@ -162,7 +162,7 @@ export function useHomeInvitations({
     }
 
     // Under `errorPolicy: 'all'` a failed read resolves with its error.
-    const result = await resolveShareLink({
+    const result = await readShareLinkPreview({
       variables: { code: joinCode.trim() },
     }).catch((error: unknown) => ({ data: undefined, error }));
     if (result.error) {
@@ -174,10 +174,10 @@ export function useHomeInvitations({
       return null;
     }
 
-    return homeLink(result.data?.resolveShareLink);
+    return homeLink(result.data?.shareLinkPreview);
   };
 
-  const previewHome = homeLink(previewData?.resolveShareLink);
+  const previewHome = homeLink(previewData?.shareLinkPreview);
 
   return {
     inviteUserToHome,

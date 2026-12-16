@@ -1,4 +1,3 @@
-import { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import type { SlideAnimationConfig } from '#hooks/animations/types';
 import { motion } from '#theme/motion';
 
@@ -74,12 +73,3 @@ export const SLIDE_PRESETS = {
     opacityTarget: 0,
   },
 } satisfies Record<string, SlideAnimationConfig>;
-
-/** Show/hide transition for expandable forms and collapsible sections. */
-export const getFormAnimationPreset = () => ({
-  entering: FadeIn.duration(motion.timing.SLOW).easing(motion.easing.standard),
-  exiting: FadeOut.duration(motion.timing.STANDARD).easing(
-    motion.easing.standard,
-  ),
-  layout: LinearTransition.duration(motion.timing.MODERATE),
-});

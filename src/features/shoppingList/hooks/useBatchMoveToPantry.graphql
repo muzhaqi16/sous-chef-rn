@@ -13,7 +13,7 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
       # `errorId` go to telemetry, and `reason` is a server string never shown.
       results {
         shoppingListItemId
-        success
+        didSucceed
         itemName
         failure {
           code
@@ -30,7 +30,7 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
         }
       }
       summary {
-        total
+        totalCount
         succeeded
         failed
         skipped

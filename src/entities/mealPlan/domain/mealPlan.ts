@@ -48,8 +48,8 @@ export interface MealPlan {
   readonly description: string | null;
   readonly planType: MealPlanType;
   /** Its first and last day, as `LocalDate` keys; both are days of the plan. */
-  readonly startDate: string;
-  readonly endDate: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
   /** The home it is shared in; null when it is the person's own. */
   readonly homeId: string | null;
   /** How many a meal serves when it does not say. */
@@ -68,7 +68,7 @@ export interface MealPlan {
 export interface PlannedMeal {
   readonly id: string;
   /** Its day, as a `LocalDate` key. */
-  readonly date: string;
+  readonly plannedOn: string;
   readonly mealType: MealType;
   readonly recipe: { readonly id: string } | null;
   readonly customMealName: string | null;
@@ -93,8 +93,8 @@ export interface NewMealPlan {
   readonly description?: string;
   readonly planType: MealPlanType;
   /** Its first and last day, as `LocalDate` keys. */
-  readonly startDate: string;
-  readonly endDate: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
   readonly servings?: number;
   readonly budget?: Money;
   readonly dietaryProfileId?: string;
@@ -109,7 +109,7 @@ export interface NewPlannedMeal {
   readonly id?: string;
   readonly mealPlanId: string;
   /** Its day, as a `LocalDate` key. */
-  readonly date: string;
+  readonly plannedOn: string;
   readonly mealType: MealType;
   readonly meal: MealReference;
   readonly servings?: number;

@@ -10,7 +10,7 @@ import {
   aWaitingWrite,
 } from '#/test-utils/builders/waitingWrites';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { changeLanguage, getResolvedLanguage, t } from '#i18n';
 import { Environment } from '#utils/environment';
 import { authService } from '#services/authService';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -37,8 +37,8 @@ const PROFILE: ProfileSeed = { firstName: 'Ana', lastName: 'Lima' };
 /** The currencies the profile offers, as the device holds them. */
 const CURRENCIES = theReference({
   currencies: [
-    { id: 'cur-usd', code: 'USD', name: 'US Dollar', isActive: true },
-    { id: 'cur-eur', code: 'EUR', name: 'Euro', isActive: true },
+    { id: 'cur-usd', currencyCode: 'USD', name: 'US Dollar', isActive: true },
+    { id: 'cur-eur', currencyCode: 'EUR', name: 'Euro', isActive: true },
   ],
 });
 
@@ -124,13 +124,17 @@ beforeEach(() => {
     user: {
       id: ME,
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
       canAccessDevTools: false,
     },
     isOnline: true,
     apiReachable: true,
   });
+});
+
+afterEach(async () => {
+  await act(() => changeLanguage('en'));
 });
 
 describe('the profile screen', () => {
@@ -168,18 +172,14 @@ describe('the profile screen', () => {
     expect(mockNav[opened]).toHaveBeenCalledTimes(1);
   });
 
-  it('switches to a language picked at once, and saves it', async () => {
-    const server = await openProfile({
-      server: new EdgeServer().holds(UpdateUserPreferencesDocument),
-    });
+  // The session records it on the account (`useRecordAppLanguage`).
+  it('switches to a language picked at once', async () => {
+    await openProfile();
 
     await call('language', 'onSave', 'es');
-    await server.receives(UpdateUserPreferencesDocument);
 
     expect(row('language').value).toBe('es');
-    expect(server.requestsFor(UpdateUserPreferencesDocument)).toMatchObject([
-      { input: { regional: { language: 'es' } } },
-    ]);
+    expect(getResolvedLanguage()).toBe('es');
   });
 
   it('saves a currency picked', async () => {
@@ -208,7 +208,7 @@ describe('the profile screen', () => {
 describe('its banners', () => {
   it('ask an unverified address to be verified, and open that', async () => {
     useStore.setState(state => ({
-      user: state.user ? { ...state.user, emailVerified: false } : null,
+      user: state.user ? { ...state.user, isEmailVerified: false } : null,
     }));
     await openProfile();
 

@@ -22,6 +22,8 @@ import {
   executeSync,
   extendSchema,
   getNamedType,
+  getOperationAST,
+  getVariableValues,
   getNullableType,
   GraphQLNonNull,
   isAbstractType,
@@ -120,6 +122,8 @@ export const DEFAULT_SCALAR_MOCKS: IMocks = {
   TimeZone: () => 'UTC',
   CountryCode: () => 'US',
   CurrencyCode: () => 'USD',
+  // Money's amount, a decimal string as the API writes it.
+  Decimal: () => '1',
   Upload: () => ({ uri: 'file://mock', type: 'image/png', name: 'mock.png' }),
   // The first member is APPLIED, which reads every mocked refusal as a write
   // that landed. A test of any other disposition states it.
@@ -196,9 +200,11 @@ if (typeof beforeEach === 'function') {
     resetMockedSchema();
     unknownFixtureKeys.length = 0;
     misrepresentedFixtureValues.length = 0;
+    unsendableVariables.length = 0;
   });
   afterEach(throwOnUnknownFixtureKeys);
   afterEach(throwOnMisrepresentedFixtureValues);
+  afterEach(throwOnUnsendableVariables);
   // A mock served after the file's last test has no `afterEach` left to read
   // what it recorded, and a dropped finding reads as a pass. A test that does
   // not await its own mutation is in exactly that position — the result lands
@@ -207,6 +213,7 @@ if (typeof beforeEach === 'function') {
   afterAll(() => {
     throwOnUnknownFixtureKeys();
     throwOnMisrepresentedFixtureValues();
+    throwOnUnsendableVariables();
   });
 }
 
@@ -376,6 +383,39 @@ function reportUnknownFixtureKeys(
 ): void {
   const name = operationName(document);
   for (const key of keys) unknownFixtureKeys.push(`${name}: ${key}`);
+}
+
+const unsendableVariables: string[] = [];
+
+/**
+ * Records variables the API refuses before it runs anything: it coerces them
+ * against the schema, so an input field the schema lacks fails the request. As
+ * the wire carries them: JSON drops an `undefined` key.
+ */
+export function checkSentVariables(
+  document: DocumentNode,
+  variables: Record<string, unknown>,
+): void {
+  const operation = getOperationAST(document);
+  if (!operation) return;
+  const { errors } = getVariableValues(
+    getBaseSchema(),
+    operation.variableDefinitions ?? [],
+    JSON.parse(JSON.stringify(variables)),
+  );
+  for (const error of errors ?? []) {
+    unsendableVariables.push(`${operationName(document)}: ${error.message}`);
+  }
+}
+
+export function throwOnUnsendableVariables(): void {
+  if (unsendableVariables.length === 0) return;
+  const seen = [...new Set(unsendableVariables)];
+  unsendableVariables.length = 0;
+  throw new Error(
+    'A request sent variables the API refuses:\n' +
+      seen.map(issue => `  - ${issue}`).join('\n'),
+  );
 }
 
 /**
@@ -640,40 +680,7 @@ function mergeOverSchema(
       report,
     );
   }
-  labelAsStated(merged, override as Record<string, unknown>);
   return merged;
-}
-
-/**
- * A unit stated by its symbol or name alone reads as an abbreviation reads in
- * English: its label is what was stated, singular and plural; an amount reads
- * its unit's. Left to the schema it would read "mock-string"; a test of a
- * localized label states the label itself.
- */
-function labelAsStated(
-  merged: Record<string, unknown>,
-  stated: Record<string, unknown>,
-): void {
-  const unstated = (label: string) => label in merged && !(label in stated);
-  const fillForms = (label: string, text: unknown) => {
-    const forms = merged[label];
-    if (typeof text !== 'string' || !unstated(label)) return;
-    if (forms && typeof forms === 'object') {
-      merged[label] = { ...forms, one: text, other: text };
-    }
-  };
-  const { symbol, name, unit } = stated;
-  if (typeof symbol === 'string' && unstated('localizedSymbol')) {
-    merged.localizedSymbol = symbol;
-  }
-  fillForms('localizedSymbolForms', symbol);
-  fillForms('localizedNameForms', name);
-  // An amount or a reading: its own short form beside its unit.
-  const unitSymbol =
-    unit && typeof unit === 'object' && 'symbol' in unit ? unit.symbol : null;
-  if (typeof unitSymbol === 'string' && unstated('localizedSymbol')) {
-    merged.localizedSymbol = unitSymbol;
-  }
 }
 
 // The client adds `__typename` to every selection set before it sends an

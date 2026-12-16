@@ -25,7 +25,7 @@ interface CatalogRead<TData> {
   /** How long a complete answer is served from the device. */
   maxAgeMs: number;
   /** Reads `readQuery`'s answer, which Apollo types unmasked. */
-  pageOf: (data: Unmasked<TData>) => { catalogAvailable: boolean };
+  pageOf: (data: Unmasked<TData>) => { isCatalogAvailable: boolean };
 }
 
 /**
@@ -48,7 +48,7 @@ export function useCatalogReadOptions<
     const held = client.readQuery({ query, variables });
     // Nothing held: `cache-first` asks the API anyway.
     if (!held) return 'cache-first';
-    if (!pageOf(held).catalogAvailable) return 'network-only';
+    if (!pageOf(held).isCatalogAvailable) return 'network-only';
     const fetchedAt = catalogFetchedAt(catalogFetchKey(field, variables));
     return fetchedAt === undefined || Date.now() - fetchedAt > maxAgeMs
       ? 'cache-and-network'
