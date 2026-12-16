@@ -32,14 +32,14 @@ import { CodeEntryForm } from '#components/organisms/CodeEntryForm';
  */
 export const JoinHomeByCodeScreen: React.FC<
   // `list`: a household list's join link names the list it invites to.
-  StaticScreenProps<{ joinCode?: string; list?: string } | undefined>
+  StaticScreenProps<{ joinCode?: string; list?: string }>
 > = ({ route }) => {
   const { t } = useTranslation();
-  const { goBack, toPantryMain, toShoppingListMain } = useAppNavigation();
+  const { toPantryMain, toShoppingListMain } = useAppNavigation();
   const setSelectedHomeId = useSetSelectedHomeId();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
-  const initialCode = route.params?.joinCode ?? '';
-  const linkedList = route.params?.list;
+  const initialCode = route.params.joinCode ?? '';
+  const linkedList = route.params.list;
 
   // Joining requires auth — queue the code and redirect to sign-in when logged
   // out (replayed after login by useDeepLinkRouter).
@@ -97,7 +97,6 @@ export const JoinHomeByCodeScreen: React.FC<
         if (outcome.homeKnown) {
           setSelectedHomeId(outcome.homeId);
         }
-        goBack();
         if (outcome.landingListId) {
           setSelectedShoppingListId(outcome.landingListId);
           toShoppingListMain();

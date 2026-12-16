@@ -1,19 +1,13 @@
-'use no memo';
-import type { ReactElement, ReactNode } from 'react';
-import { createStaticNavigation } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from '#components/atoms/Text';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import {
-  TabBarActionsProvider,
-  useTabBarSetters,
-} from '#context/TabBarActionsContext';
+import { act, screen, within } from '@testing-library/react-native';
+import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
+import { pressAdd } from '#/test-utils/builders/homeTabs';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   apiBecameReachable,
   appForegrounded,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
   settled,
 } from '#/test-utils/builders/renderOnDevice';
 import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
@@ -22,51 +16,33 @@ import { navigationRef } from '#services/NavigationService';
 import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
 
-// The resync reads which tab is on screen from a real container, whose
-// navigators read a real safe-area context.
-jest.unmock('@react-navigation/native');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-// Capture the config `HomeTabs` hands to react-navigation, which still builds
-// the real navigator from it: the screen options below, the reason this
-// module exists as a literal, are otherwise unobservable.
-interface NavigatorConfig {
-  screenOptions?: Record<string, unknown>;
-  screenLayout?: (props: {
-    route: { name: string };
-    children: ReactNode;
-  }) => ReactElement;
-  tabBar?: (props: Record<string, never>) => ReactElement<{ tabs: unknown }>;
-}
-let mockNavigatorConfig: NavigatorConfig | undefined;
-
-jest.mock('@react-navigation/bottom-tabs', () => {
-  const tabs = jest.requireActual<
-    typeof import('@react-navigation/bottom-tabs')
-  >('@react-navigation/bottom-tabs');
-  return {
-    ...tabs,
-    createBottomTabNavigator: (
-      config: NavigatorConfig &
-        Parameters<typeof tabs.createBottomTabNavigator>[0],
-    ) => {
-      mockNavigatorConfig = config;
-      return tabs.createBottomTabNavigator(config);
-    },
-  };
-});
-
 /** Stands in for a tab's screen: what a recipe lacks, as the server matched it. */
 function Missing({ recipeId }: { recipeId: string }) {
   const missing = useRecipeMissingIngredients(recipeId);
   return <Text>{missing ? [...missing].join(', ') : 'Not known'}</Text>;
 }
 
+/** Two entries, so the tab bar's `+` opens them as a menu. */
+const MENU = ['a', 'b'].map(key => ({
+  key,
+  label: key,
+  icon: 'add',
+  onPress: () => undefined,
+}));
+
+/** A tab: its name, what it asks, and a menu on the tab bar's `+`. */
+function MockTab({ id }: { id: string }) {
+  useTabBarAddMenu(MENU);
+  return (
+    <>
+      <Text>{`${id} tab`}</Text>
+      <Missing recipeId={id} />
+    </>
+  );
+}
+
 function mockTab(id: string) {
-  return <Missing recipeId={id} />;
+  return <MockTab id={id} />;
 }
 
 // Each home tab stands in for its stack: what the tab asks, by its own id.
@@ -81,18 +57,8 @@ jest.mock('../MealPlanStack', () => ({
 }));
 
 import { HomeTabs } from '../HomeTabs';
-import { TAB_APPEARANCE, TAB_FEATURES } from '#features/registry';
+import { TAB_FEATURES } from '#features/registry';
 import { STATIC_FEATURE_REGISTRY } from '#features/registry.static';
-
-const Navigation = createStaticNavigation(
-  createNativeStackNavigator({ screens: { Home: HomeTabs } }),
-);
-
-/** Stands in for the tab bar's add button, which opens the add menu. */
-function AddMenuButton() {
-  const { setAddMenuOpen } = useTabBarSetters();
-  return <Text onPress={() => setAddMenuOpen(true)}>Add</Text>;
-}
 
 const showTab = (tab: 'Today' | 'Pantry') => {
   act(() => {
@@ -100,9 +66,23 @@ const showTab = (tab: 'Today' | 'Pantry') => {
   });
 };
 
-describe('HomeTabs', () => {
-  const screenOptions = () => mockNavigatorConfig?.screenOptions ?? {};
+/** The app's tabs over a server that answers what each tab asks. */
+const openTabs = () => {
+  const server = new EdgeServer().answersFrom(
+    RecipeMissingIngredientsDocument,
+    ({ id }) => ({
+      recipe: { id, missingIngredientsConnection: { edges: [] } },
+    }),
+  );
+  renderScreenOnDevice(
+    HomeTabs,
+    { name: 'Home' },
+    { seed: [anAccount({ id: 'user-1' })], link: server.link },
+  );
+  return server;
+};
 
+describe('HomeTabs', () => {
   // The `screens` literal is the one thing the registry cannot build, because
   // react-navigation infers per-tab param types only from a literal shape. So
   // the tab bar is held to the registry here — including ORDER, which is what
@@ -115,10 +95,9 @@ describe('HomeTabs', () => {
         recipe: { id, missingIngredientsConnection: { edges: [] } },
       }),
     );
-    renderOnDevice(
-      <TabBarActionsProvider>
-        <Navigation ref={navigationRef} />
-      </TabBarActionsProvider>,
+    renderScreenOnDevice(
+      HomeTabs,
+      { name: 'Home' },
       { seed: [anAccount({ id: 'user-1' })], link: server.link },
     );
     // A tab's screen renders, and asks, once its navigator has committed.
@@ -171,10 +150,10 @@ describe('HomeTabs', () => {
         server
           .requestsFor(RecipeMissingIngredientsDocument)
           .map(({ id }) => id);
-      renderOnDevice(
-        <TabBarActionsProvider>
-          <Navigation ref={navigationRef} />
-        </TabBarActionsProvider>,
+      // The resync reads which tab is on screen from the app's tabs.
+      renderScreenOnDevice(
+        HomeTabs,
+        { name: 'Home' },
         {
           seed: [anAccount({ id: 'user-1' })],
           link: server.link,
@@ -199,17 +178,27 @@ describe('HomeTabs', () => {
     },
   );
 
-  it('takes the tab out of either screen reader while the add menu covers it', () => {
-    const layout = mockNavigatorConfig?.screenLayout;
-    renderOnDevice(
-      <TabBarActionsProvider>
-        <AddMenuButton />
-        {layout?.({ route: { name: 'Pantry' }, children: <Text>Row</Text> })}
-      </TabBarActionsProvider>,
-    );
-    /** The tab's own wrapper: the nearest view above the row that hides it. */
+  it('mounts a tab once it is first shown, and draws no header over it', async () => {
+    const server = openTabs();
+    await server.answered(RecipeMissingIngredientsDocument);
+
+    expect(screen.getByText('today tab')).toBeVisible();
+    expect(
+      screen.queryByText('pantry tab', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(screen.queryAllByRole('heading')).toEqual([]);
+
+    showTab('Pantry');
+
+    expect(screen.getByText('pantry tab')).toBeVisible();
+  });
+
+  it('takes the tab out of either screen reader while the add menu covers it', async () => {
+    const server = openTabs();
+    await server.answered(RecipeMissingIngredientsDocument);
+    /** The tab's own wrapper: the nearest view above it that hides it. */
     const wrapper = () => {
-      let node = screen.getByText('Row', {
+      let node = screen.getByText('today tab', {
         includeHiddenElements: true,
       }).parent;
       while (node && node.props.importantForAccessibility === undefined) {
@@ -218,27 +207,14 @@ describe('HomeTabs', () => {
       if (!node) throw new Error('the tab has no wrapper');
       return node.props;
     };
-    expect(screen.getByText('Row')).toBeTruthy();
+    expect(screen.getByText('today tab')).toBeVisible();
 
-    fireEvent.press(screen.getByText('Add'));
+    await pressAdd();
 
-    expect(screen.queryByText('Row')).toBeNull();
+    expect(screen.queryByText('today tab')).toBeNull();
     expect(wrapper()).toMatchObject({
       importantForAccessibility: 'no-hide-descendants',
       accessibilityElementsHidden: true,
-    });
-  });
-
-  it('hands the tab bar its appearance', () => {
-    expect(mockNavigatorConfig?.tabBar?.({}).props.tabs).toBe(TAB_APPEARANCE);
-  });
-
-  it('renders tabs lazily and crossfades between them', () => {
-    expect(screenOptions()).toMatchObject({
-      lazy: true,
-      animation: 'fade',
-      headerShown: false,
-      tabBarHideOnKeyboard: true,
     });
   });
 });

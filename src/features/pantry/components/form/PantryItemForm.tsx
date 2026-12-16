@@ -45,13 +45,13 @@ import {
   type PageName,
 } from '#features/catalog/ui/AddItemForm/fields';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 
 interface PantryItemFormProps {
   /** The pantry item being edited. This form is edit-only. */
   itemId: string;
-  onSuccess?: () => void;
 }
 
 // Shown by no one: the form renders a spinner until the item is cached.
@@ -83,10 +83,7 @@ const trackingUnitOf = (item: EditedStack): UnitSelection => {
  * `AddToPantrySheet` → `AddDetailsSheet`, and a second create path here would
  * be a second set of cache writes to keep offline-correct.
  */
-export const PantryItemForm: React.FC<PantryItemFormProps> = ({
-  itemId,
-  onSuccess,
-}) => {
+export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
   const { t } = useTranslation();
   const { goBack } = useAppNavigation();
 
@@ -115,7 +112,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
   const {
     control,
     handleSubmit,
-    formState: { errors, dirtyFields },
+    formState: { errors, dirtyFields, isDirty },
     setValue,
     setError,
     trigger,
@@ -183,6 +180,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     revalidateNetWeight();
   };
 
+  const { unsavedChanges, leave } = useFormScreenExit(isDirty);
+
   const { handleSave } = usePantryItemFormSubmit({
     itemId,
     currentPantryId,
@@ -195,7 +194,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
       setCurrentPage(PAGES.findIndex(page => TAB_FIELDS[page].includes(field)));
       setError(field, { type: 'server', message }, { shouldFocus: false });
     },
-    onSuccess,
+    onSuccess: leave,
   });
 
   const [isSaving, setIsSaving] = useState(false);
@@ -215,6 +214,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
       canSave={canSave}
       loading={isSaving}
       leadIn={false}
+      unsavedChanges={unsavedChanges}
       testID={pantryTestIDs.editItemModal}
       submitButtonTestID={pantryTestIDs.editItemSubmitButton}
     >

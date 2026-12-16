@@ -1,21 +1,27 @@
-import type { RefObject } from 'react';
-import type { ItemSelectorRef } from '#components/organisms/AnimatedItemSelector/types';
+import { useState } from 'react';
 
 interface UseSelectorManagementOptions {
-  selectorRef: RefObject<ItemSelectorRef | null>;
   setOverlayOpen: (open: boolean) => void;
 }
 
-/** Opens/closes an `AnimatedItemSelector` alongside the overlay state. */
-export function useSelectorManagement(options: UseSelectorManagementOptions) {
-  const { selectorRef, setOverlayOpen } = options;
+/**
+ * Whether an `AnimatedItemSelector` is shown, kept with the overlay state:
+ * pass `selectorVisible` as its `isVisible`, `handleOverlayOpen` as `onOpen`
+ * and `handleOverlayClose` as `onClose`.
+ */
+export function useSelectorManagement({
+  setOverlayOpen,
+}: UseSelectorManagementOptions) {
+  const [selectorVisible, setSelectorVisible] = useState(false);
 
   const handleOpenSelector = () => {
-    const selector = selectorRef.current;
-    // An unmounted selector opens nothing, so the overlay must not be claimed.
-    if (!selector) return;
     setOverlayOpen(true);
-    selector.open();
+    setSelectorVisible(true);
+  };
+
+  /** Takes the selector away; `onClose` reports when it has gone. */
+  const closeSelector = () => {
+    setSelectorVisible(false);
   };
 
   const handleOverlayOpen = () => {
@@ -23,11 +29,14 @@ export function useSelectorManagement(options: UseSelectorManagementOptions) {
   };
 
   const handleOverlayClose = () => {
+    setSelectorVisible(false);
     setOverlayOpen(false);
   };
 
   return {
+    selectorVisible,
     handleOpenSelector,
+    closeSelector,
     handleOverlayOpen,
     handleOverlayClose,
   };

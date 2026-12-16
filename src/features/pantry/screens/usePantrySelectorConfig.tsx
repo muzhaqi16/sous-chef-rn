@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import React from 'react';
 import { useTranslation } from '#i18n';
 
@@ -7,7 +6,6 @@ import { Icon } from '#components/atoms/Icon';
 import type {
   SelectorConfig,
   SelectableItem,
-  ItemSelectorRef,
 } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
 import { Text } from '#components/atoms/Text';
@@ -22,7 +20,7 @@ interface UsePantrySelectorConfigOptions {
   selectedPantryId?: string;
   loading: boolean;
   setSelectedPantryId: (id: string) => void;
-  selectorRef: RefObject<ItemSelectorRef | null>;
+  closeSelector: () => void;
   toPantrySettings: (params?: { pantryId?: string }) => void;
   toPantryAnalytics: (params: { pantryId: string }) => void;
 }
@@ -36,7 +34,7 @@ export function usePantrySelectorConfig(
     selectedPantryId,
     loading,
     setSelectedPantryId,
-    selectorRef,
+    closeSelector,
     toPantrySettings,
     toPantryAnalytics,
   } = options;
@@ -65,7 +63,7 @@ export function usePantrySelectorConfig(
     selectedId: selectedPantryId,
     onSelect: (id: string) => {
       setSelectedPantryId(id);
-      selectorRef.current?.close();
+      closeSelector();
     },
     displayProperty: 'name',
     loading,
@@ -76,7 +74,7 @@ export function usePantrySelectorConfig(
         icon: 'add',
         label: t('labels.create'),
         onPress: () => {
-          selectorRef.current?.close();
+          closeSelector();
           toPantrySettings();
         },
       },
@@ -84,7 +82,7 @@ export function usePantrySelectorConfig(
         icon: 'settings-outline',
         label: t('labels.edit'),
         onPress: () => {
-          selectorRef.current?.close();
+          closeSelector();
           if (selectedPantryId) {
             toPantrySettings({ pantryId: selectedPantryId });
           }
@@ -95,7 +93,7 @@ export function usePantrySelectorConfig(
         icon: 'bar-chart-outline',
         label: t('pantrySelector.viewAnalytics'),
         onPress: () => {
-          selectorRef.current?.close();
+          closeSelector();
           if (selectedPantryId) {
             toPantryAnalytics({ pantryId: selectedPantryId });
           }

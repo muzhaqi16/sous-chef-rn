@@ -1,25 +1,28 @@
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
+import { act, screen } from '@testing-library/react-native';
+import {
+  renderScreenOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { rootNavigate } from '#navigation/rootNavigate';
 import NavigationService, { navigationRef } from '../NavigationService';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual<object>('@react-navigation/native'),
-  createNavigationContainerRef: () => ({
-    isReady: jest.fn(),
-    dispatch: jest.fn(),
-  }),
-}));
+/** The container mounts on Profile, with the screens these tests reach. */
+const mountContainer = () =>
+  renderScreenOnDevice(
+    standIn,
+    { name: 'Profile' },
+    { screens: { ChangesNotSaved: standIn, Notifications: standIn } },
+  );
 
-const ready = (isReady: boolean) =>
-  jest.mocked(navigationRef.isReady).mockReturnValue(isReady);
-const dispatched = () => jest.mocked(navigationRef.dispatch);
+const held = (text: string) =>
+  screen.queryByText(text, { includeHiddenElements: true }) !== null;
 
 describe('NavigationService', () => {
   beforeEach(() => {
     // Drain any action the previous test left in the pending slot.
-    ready(false);
     NavigationService.flushPendingNavigation();
-    jest.clearAllMocks();
   });
 
   it('builds a root navigate action with its params and options', () => {
@@ -38,49 +41,65 @@ describe('NavigationService', () => {
     );
   });
 
-  it('dispatches at once when the container is ready', () => {
-    ready(true);
-    NavigationService.navigate('ChangesNotSaved');
+  it('navigates at once when the container is ready', () => {
+    mountContainer();
 
-    expect(dispatched()).toHaveBeenCalledWith(
-      CommonActions.navigate('ChangesNotSaved', undefined, undefined),
-    );
+    act(() => {
+      NavigationService.navigate('ChangesNotSaved');
+    });
+
+    expect(screen.getByText(standInText('ChangesNotSaved'))).toBeVisible();
   });
 
   // A cold-launch push tap arrives before onReady.
   it('holds an action until the container is ready, then dispatches it once', () => {
-    const action = rootNavigate('ChangesNotSaved');
-    NavigationService.dispatch(action);
-    expect(dispatched()).not.toHaveBeenCalled();
+    NavigationService.dispatch(StackActions.push('ChangesNotSaved'));
+    mountContainer();
+    expect(held(standInText('ChangesNotSaved'))).toBe(false);
 
-    ready(true);
-    NavigationService.flushPendingNavigation();
-    NavigationService.flushPendingNavigation();
+    act(() => {
+      NavigationService.flushPendingNavigation();
+      NavigationService.flushPendingNavigation();
+    });
+    expect(screen.getByText(standInText('ChangesNotSaved'))).toBeVisible();
+    act(() => {
+      navigationRef.goBack();
+    });
 
-    expect(dispatched()).toHaveBeenCalledTimes(1);
-    expect(dispatched()).toHaveBeenCalledWith(action);
+    expect(screen.getByText(standInText('Profile'))).toBeVisible();
+    expect(held(standInText('ChangesNotSaved'))).toBe(false);
   });
 
   it('keeps only the latest action requested before ready', () => {
     NavigationService.navigate('ChangesNotSaved');
-    const latest = rootNavigate(
-      'Notifications',
-      { screen: 'NotificationList' },
-      { pop: true },
+    NavigationService.dispatch(
+      rootNavigate(
+        'Notifications',
+        { screen: 'NotificationList' },
+        { pop: true },
+      ),
     );
-    NavigationService.dispatch(latest);
+    mountContainer();
 
-    ready(true);
-    NavigationService.flushPendingNavigation();
+    act(() => {
+      NavigationService.flushPendingNavigation();
+    });
 
-    expect(dispatched()).toHaveBeenCalledTimes(1);
-    expect(dispatched()).toHaveBeenCalledWith(latest);
+    expect(
+      screen.getByText(
+        standInText('Notifications', { screen: 'NotificationList' }),
+      ),
+    ).toBeVisible();
+    expect(held(standInText('ChangesNotSaved'))).toBe(false);
   });
 
   it('dispatches nothing on a flush with nothing held', () => {
-    ready(true);
-    NavigationService.flushPendingNavigation();
+    mountContainer();
 
-    expect(dispatched()).not.toHaveBeenCalled();
+    act(() => {
+      NavigationService.flushPendingNavigation();
+    });
+
+    expect(screen.getByText(standInText('Profile'))).toBeVisible();
   });
 });

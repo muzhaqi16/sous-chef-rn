@@ -460,8 +460,12 @@ const updated = appliedPayload(settled.data)?.item;
   (`sous-chef/network-read-selects-version`). A fragment no operation spreads
   only feeds `readFragment` / `writeFragment` and is exempt.
 - **A version is never invented, because a write sends it as the lock.** A
-  hand-built row states the version it knows from an answer, else the one
-  the cache holds, else 0, and 0 only for a row the server hasn't created.
+  hand-built row states the version from an answer, else the one the cache
+  holds, else 1 for a row the device creates (`NEW_ROW_VERSION`,
+  `src/replica/rowDefaults.ts`): the API creates every versioned row at
+  `version Int @default(1)`. A reference to a row the cache doesn't hold,
+  such as a planned meal's recipe, carries 0, and no write sends it: an input
+  states only its own row's version.
 - **`answerOrderingLink` keeps a newer row** (`src/apollo/links/`). When an answer's copy of a row has a lower
   `version` than the one the server last gave the device, the link lays the
   device's copy over the answer before Apollo stores it: scalars, embedded
@@ -789,7 +793,7 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 | `cache.updateFragment`                        | 3.5                     | Available; no write needs it: a local write changes rows, not Apollo's cache.                                                                                                 |
 | `dataState`                                   | 4.0                     | Not used. Screens gate on `loading && !data` and classify a surface with the app's own `useDataState`.                                                                        |
 | Suspense hooks                                | 3.8                     | **Not adopted** (below).                                                                                                                                                      |
-| `@defer` / `@stream`                          | 3.7 / 4.1               | **Not adopted.** The API (Apollo Server 5 on graphql 16) has no incremental delivery.                                                                                         |
+| `@defer` / `@stream`                          | 3.7 / 4.1               | **Not adopted.** The API has no incremental delivery: its schema declares neither directive.                                                                                  |
 | `TypeOverrides { cache }`                     | 4.3                     | **Adopted.** `client.cache` and `update` callbacks are typed `InMemoryCache` ([above](#the-clients-cache-type)).                                                              |
 | Cache feud warning                            | 4.3                     | On in development: two queries overwriting each other's data warn, a missing key field or `merge`.                                                                            |
 

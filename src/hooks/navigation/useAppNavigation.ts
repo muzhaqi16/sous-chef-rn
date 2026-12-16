@@ -116,7 +116,8 @@ export function useAppNavigation() {
 
     // `pop`: from a modal or a pushed screen, back down to the tabs. Without
     // it the root stack only reuses a route above the current one, so it
-    // pushes a second `Home` over the screen.
+    // pushes a second `Home` over the screen. It pops the caller itself: after
+    // a `goBack` the router drops it, its source having left the stack.
     toPantryMain: () =>
       navigation.navigate('Home', { screen: 'Pantry' }, { pop: true }),
     toShoppingListMain: () =>
@@ -133,8 +134,7 @@ export function useAppNavigation() {
      * session and a verify returns to the screen it was opened from.
      */
     toVerifyEmail: () => navigation.navigate('VerifyEmail'),
-    toHomeManagement: (params?: RootStackParamList['HomeManagement']) =>
-      navigation.navigate('HomeManagement', params ?? {}),
+    toHomeManagement: () => navigation.navigate('HomeManagement'),
     toHomeDetail: (params: RootStackParamList['HomeDetail']) =>
       navigation.navigate('HomeDetail', params),
     toHomeDietaryNeeds: (params: RootStackParamList['HomeDietaryNeeds']) =>

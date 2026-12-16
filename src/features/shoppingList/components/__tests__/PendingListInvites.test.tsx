@@ -13,14 +13,6 @@ import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { PendingListInvites } from '../PendingListInvites';
 
-// The list selector is a sheet, portalled outside the navigator, where
-// navigation throws.
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => {
-    throw new Error("Couldn't find a navigation object.");
-  },
-}));
-
 beforeEach(() => {
   jest.useFakeTimers();
 });
@@ -71,7 +63,9 @@ const renderInvites = (
       onAccepted={onAccepted}
       requireVerifiedEmail={verified}
     />,
-    { link: server.link },
+    // The list selector is a sheet, portalled outside the navigator, so no
+    // stack goes around it and a navigation read throws.
+    { link: server.link, ownNavigation: true },
   );
 
 beforeEach(() => {

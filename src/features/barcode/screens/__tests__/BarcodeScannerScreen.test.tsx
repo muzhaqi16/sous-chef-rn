@@ -1,16 +1,16 @@
-import React from 'react';
-import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import {
+  renderScreenOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
+import { navigationRef } from '#services/NavigationService';
 import { PermissionService } from '#services/permissions/PermissionService';
 import { HapticService } from '#services/haptic/HapticService';
 import type { BarcodeSource } from '#features/barcode/types';
 import { BarcodeScannerScreen } from '../BarcodeScannerScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 interface CameraProps {
   isActive?: boolean;
@@ -42,19 +42,27 @@ jest.mock('react-native-vision-camera', () => ({
   },
 }));
 
-// The library's focus effect runs on every render; this one runs when told,
-// as a screen gaining focus does.
-const mockFocus: React.EffectCallback[] = [];
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useFocusEffect: (effect: React.EffectCallback) => {
-    mockFocus.push(effect);
-  },
-}));
-
 type PermissionStatus = Awaited<ReturnType<typeof PermissionService.check>>;
 
 const SOURCE: BarcodeSource = 'pantry';
+
+/**
+ * The scanner, opened over the tabs from the pantry: its registration loads
+ * it lazily, which Jest can't. What it reads opens in the barcode flow.
+ */
+const showScanner = (params: { source: BarcodeSource; pantryId?: string }) =>
+  renderScreenOnDevice(
+    BarcodeScannerScreen,
+    { name: 'BarcodeScanner', params },
+    { from: { name: 'Home' }, screens: { Barcode: standIn } },
+  );
+
+/** What the barcode flow opens for a read of `barcode`. */
+const resultFor = (barcode: string) =>
+  standInText('Barcode', {
+    screen: 'SearchResults',
+    params: { barcode, format: 'ean-13', source: SOURCE, pantryId: 'p-1' },
+  });
 
 /**
  * Opens the scanner with the camera permission `held`, focuses it, and, for a
@@ -71,14 +79,8 @@ async function openScanner({
       return askAnswers;
     });
   });
-  render(
-    <BarcodeScannerScreen
-      route={{ params: { source: SOURCE, pantryId: 'p-1' } }}
-    />,
-  );
-  await act(async () => {
-    mockFocus.splice(0).forEach(effect => effect());
-  });
+  showScanner({ source: SOURCE, pantryId: 'p-1' });
+  await act(async () => undefined);
   if (held !== 'granted' && held !== 'blocked') {
     // Outside `act`: the settle timer's render, which sends the ask, would wait
     // on a held scope.
@@ -86,13 +88,6 @@ async function openScanner({
     await act(async () => undefined);
   }
 }
-
-/** The focus effects of the latest render, run as a refocus would. */
-const refocus = async () => {
-  await act(async () => {
-    mockFocus.splice(0).forEach(effect => effect());
-  });
-};
 
 /** The camera reads an EAN-13 code. */
 const scan = (value: string) => {
@@ -104,7 +99,6 @@ const scan = (value: string) => {
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
-  mockFocus.length = 0;
   mockCamera.devices = [{ position: 'back' }];
   mockCamera.props = {};
 });
@@ -115,7 +109,7 @@ describe('the camera permission', () => {
     jest
       .spyOn(PermissionService, 'request')
       .mockImplementation(() => new Promise(() => undefined));
-    render(<BarcodeScannerScreen route={{ params: { source: SOURCE } }} />);
+    showScanner({ source: SOURCE });
     await act(async () => undefined);
 
     expect(
@@ -130,7 +124,7 @@ describe('the camera permission', () => {
     expect(screen.getByText(t('errors.cameraPermission'))).toBeTruthy();
     expect(screen.getByText(t('labels.grantPermission'))).toBeTruthy();
     await userEvent.setup().press(screen.getByText(t('labels.cancel')));
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 
   it('sends a blocked camera to Settings without asking', async () => {
@@ -155,7 +149,6 @@ describe('the scanner', () => {
 
   it('wakes the camera on focus, and says it is scanning', async () => {
     await openScanner();
-    await refocus();
 
     expect(mockCamera.props.isActive).toBe(true);
     expect(screen.getByText(t('status.scanning'))).toBeTruthy();
@@ -164,35 +157,25 @@ describe('the scanner', () => {
   it('opens what it reads, once, carrying where it was opened from', async () => {
     const felt = jest.spyOn(HapticService, 'success');
     await openScanner();
-    await refocus();
 
     scan('051500255162');
     scan('000000000000');
 
-    expect(mockNav.toSearchResults).toHaveBeenCalledTimes(1);
-    expect(mockNav.toSearchResults).toHaveBeenCalledWith({
-      barcode: '051500255162',
-      format: 'ean-13',
-      source: SOURCE,
-      pantryId: 'p-1',
-      shoppingListId: undefined,
-    });
+    expect(screen.getByText(resultFor('051500255162'))).toBeVisible();
+    expect(screen.queryByText(resultFor('000000000000'))).toBeNull();
     expect(felt).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(t('status.barcodeScanned'))).toBeTruthy();
   });
 
   // A pack's QR is a website or a coupon, read before the bars beside it.
   it("passes over a pack's QR code and opens the retail barcode beside it", async () => {
     await openScanner();
-    await refocus();
 
     act(() => {
       mockScanner.onObjectsScanned?.([
         { type: 'qr', value: 'https://example.com/coupon' },
       ]);
     });
-    expect(mockNav.toSearchResults).not.toHaveBeenCalled();
-    expect(screen.getByText(t('status.scanning'))).toBeTruthy();
+    expect(screen.getByText(t('status.scanning'))).toBeVisible();
 
     act(() => {
       mockScanner.onObjectsScanned?.([
@@ -200,34 +183,41 @@ describe('the scanner', () => {
         { type: 'ean-13', value: '051500255162' },
       ]);
     });
-    expect(mockNav.toSearchResults).toHaveBeenCalledTimes(1);
-    expect(mockNav.toSearchResults).toHaveBeenCalledWith(
-      expect.objectContaining({ barcode: '051500255162', format: 'ean-13' }),
-    );
+    expect(screen.getByText(resultFor('051500255162'))).toBeVisible();
   });
 
-  it('scans again on request', async () => {
+  it('scans again once back from what it read', async () => {
     await openScanner();
-    await refocus();
     scan('051500255162');
 
-    await userEvent.setup().press(screen.getByText(t('labels.scanAnother')));
+    act(() => {
+      navigationRef.goBack();
+    });
     scan('000000000017');
 
-    expect(mockNav.toSearchResults).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(resultFor('000000000017'))).toBeVisible();
   });
 
-  it('closes to the navigator above it, where there is one', async () => {
-    const parent = { canGoBack: () => true, goBack: jest.fn() };
-    jest.mocked(mockNav.navigation.getParent).mockReturnValueOnce(parent);
-    await openScanner();
+  it('closes its whole flow, back to the screen it was opened over', async () => {
+    jest.spyOn(PermissionService, 'check').mockResolvedValue('granted');
+    // As the app's: the scanner opens its own stack.
+    renderScreenOnDevice(
+      createNativeStackNavigator({
+        screens: { BarcodeScanner: BarcodeScannerScreen },
+      }),
+      {
+        name: 'Barcode',
+        params: { screen: 'BarcodeScanner', params: { source: SOURCE } },
+      },
+      { from: { name: 'Home' } },
+    );
+    await act(async () => undefined);
 
     await userEvent
       .setup()
       .press(screen.getByLabelText(t('barcodeScanner.closeScanner')));
 
-    expect(parent.goBack).toHaveBeenCalledTimes(1);
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 });
 

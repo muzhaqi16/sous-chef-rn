@@ -158,15 +158,15 @@ afterEach(() => storage.restore());
 const renderScan = (
   serverParsing = true,
   deviceReading = false,
-  deviceReceiptModel = false,
+  deviceModel = false,
 ) => {
   const onCancel = jest.fn();
   const view = renderHookOnDevice(
-    () => useReceiptScan({ onCancel, serverParsing, deviceReading }),
+    () =>
+      useReceiptScan({ onCancel, serverParsing, deviceReading, deviceModel }),
     {
       seed: [anAccount({ id: ME, receiptPhotoConsent: consent })],
       link: server.link,
-      buildFlags: { deviceReceiptModel },
     },
   );
   return { ...view, onCancel };
@@ -437,7 +437,10 @@ describe('useReceiptScan', () => {
     };
 
     describe('offline, for a user who agreed', () => {
-      const offlineRead = async (lines: RecognizedPage[]) => {
+      const offlineRead = async (
+        lines: RecognizedPage[],
+        whileReading = () => {},
+      ) => {
         useStore.setState({ isOnline: false, apiReachable: null });
         consent = SAID_YES;
         preparePhotos.mockImplementation(async uris =>
@@ -446,7 +449,10 @@ describe('useReceiptScan', () => {
             fileSize: 900,
           })),
         );
-        recognizeAndDelete.mockResolvedValue(lines);
+        recognizeAndDelete.mockImplementation(async () => {
+          whileReading();
+          return lines;
+        });
         scanDocument.mockResolvedValue({
           status: ScanDocumentResponseStatus.Success,
           scannedImages: PAGES,
@@ -467,6 +473,14 @@ describe('useReceiptScan', () => {
 
         useStore.setState({ isOnline: true, apiReachable: true });
         await drained(async () => rerender({}));
+
+        expect(storage.posted).toHaveBeenCalled();
+      });
+
+      it('sends the copy at once when the connection is back before the phone has read it', async () => {
+        await offlineRead([{ lines: [line('WALMART', 0.05)] }], () => {
+          useStore.setState({ isOnline: true, apiReachable: true });
+        });
 
         expect(storage.posted).toHaveBeenCalled();
       });
@@ -1534,7 +1548,7 @@ describe('useReceiptScan', () => {
         expect(useReceiptDraftStore.getState().draft?.parsed).toBeUndefined();
       });
 
-      it('reads by the rules alone with `deviceReceiptModel` off', async () => {
+      it('reads by the rules alone, never asking for the model, with the model off', async () => {
         const { result } = renderScan(true, true);
 
         await drained(() => result.current.scan());

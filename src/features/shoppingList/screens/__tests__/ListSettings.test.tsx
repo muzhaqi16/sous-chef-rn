@@ -1,10 +1,12 @@
-import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  barTitle,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
@@ -13,7 +15,6 @@ import {
   aShoppingList,
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
-import { memoryIntents } from '#/test-utils/memoryPlatform';
 import { useStore } from '#store';
 import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -42,13 +43,29 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 import { formatMonthDayYear } from '#utils/formatters/date';
-import { ListSettings } from '../ListSettings';
+import { shoppingListDetailScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
+/** The shopping list tab, which opens the settings. */
+const TAB = { name: 'Home', params: { screen: 'ShoppingList' } } as const;
+const SHOPPING_TAB = standInText(TAB.name, TAB.params);
 
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The settings screen of list `listId`, or of a list to create, over the tab. */
+const renderSettings = (
+  listId: string | undefined,
+  options: NonNullable<Parameters<typeof renderScreenOnDevice>[2]>,
+) =>
+  renderScreenOnDevice(
+    shoppingListDetailScreens.ListSettings,
+    {
+      name: 'ListSettings',
+      params: listId === undefined ? undefined : { listId },
+    },
+    {
+      from: TAB,
+      screens: { ShareList: standIn, HomeDetail: standIn },
+      ...options,
+    },
+  );
 
 const USER_ID = 'user-1';
 const ME = { id: USER_ID, name: 'Sam' };
@@ -85,7 +102,7 @@ function openSettings(
   list: Partial<ShoppingListSeed> = {},
   { server = new EdgeServer(), also = [] }: Device = {},
 ) {
-  renderOnDevice(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
+  renderSettings('sl1', {
     seed: [
       anAccount({ id: USER_ID }),
       ...also,
@@ -98,7 +115,7 @@ function openSettings(
 
 /** The create screen. */
 function openNewList({ server = new EdgeServer(), also = [] }: Device = {}) {
-  renderOnDevice(<ListSettings route={{ params: undefined }} />, {
+  renderSettings(undefined, {
     seed: [anAccount({ id: USER_ID }), ...also],
     link: server.link,
   });
@@ -143,9 +160,7 @@ describe('an owner’s list', () => {
   it('is filled in as it stands, with nothing to save until it changes', () => {
     openSettings({ isDefault: true });
 
-    expect(
-      screen.getByText(t('shoppingListScreens.listSettings')),
-    ).toBeTruthy();
+    expect(barTitle()).toBe(t('shoppingListScreens.listSettings'));
     expect(screen.getByDisplayValue('Weekly Groceries')).toBeTruthy();
     expect(
       screen.getByLabelText(t('shoppingListScreens.defaultList')).props.value,
@@ -248,7 +263,21 @@ describe('an owner’s list', () => {
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageMembers')));
 
-    expect(mockNav.toShareList).toHaveBeenCalledWith({ listId: 'sl1' });
+    expect(
+      screen.getByText(standInText('ShareList', { listId: 'sl1' })),
+    ).toBeVisible();
+  });
+
+  it.each([
+    [[{ personId: 'u3' }], 'This list is shared with 1 member'],
+    [
+      [{ personId: 'u3' }, { personId: 'u4' }],
+      'This list is shared with 2 members',
+    ],
+  ])('says how many it is shared with', (collaborators, said) => {
+    openSettings({ collaborators });
+
+    expect(screen.getByText(said)).toBeVisible();
   });
 
   it('offers no way to leave its own list', () => {
@@ -274,7 +303,6 @@ describe('an owner’s list', () => {
         }),
     ],
   ])('is deleted %s, and the screen goes back', async (_label, answering) => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openSettings({}, { server: answering() });
 
     fireEvent.press(screen.getByText(t('labels.deleteList')));
@@ -285,11 +313,11 @@ describe('an owner’s list', () => {
       { input: { id: 'sl1' } },
     ]);
     expect(opened()).toBeNull();
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+    expect(screen.queryByText(t('labels.deleteList'))).toBeNull();
   });
 
   it('stays when the delete is refused', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openSettings(
       {},
       {
@@ -308,7 +336,8 @@ describe('an owner’s list', () => {
     await server.answered(DeleteShoppingListDocument);
 
     expect(opened()).toBe('sl1');
-    expect(goBack).not.toHaveBeenCalled();
+    expect(screen.getByText(t('labels.deleteList'))).toBeVisible();
+    expect(screen.queryByText(SHOPPING_TAB)).toBeNull();
   });
 });
 
@@ -430,7 +459,6 @@ describe('its status, repeats, reminder and template', () => {
 
 describe('a list made from it', () => {
   it('is made from it as a template, and opened', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openSettings(
       { status: ListStatus.Template, templateName: 'Weekly' },
       { server: creating() },
@@ -444,11 +472,13 @@ describe('a list made from it', () => {
     expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
       { input: { id: opened() } },
     ]);
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+    expect(
+      screen.queryByText(t('shoppingListScreens.createFromTemplate')),
+    ).toBeNull();
   });
 
   it('is made as its next one, and opened', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openSettings(
       {
         repeats: {
@@ -474,7 +504,10 @@ describe('a list made from it', () => {
     expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
       { input: { id: opened() } },
     ]);
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+    expect(
+      screen.queryByText(t('shoppingListScreens.generateNextList')),
+    ).toBeNull();
   });
 });
 
@@ -485,7 +518,7 @@ describe('a list someone else owns', () => {
       collaborators: [{ personId: USER_ID }, { personId: 'u3' }],
     });
 
-    expect(screen.getByText(t('shoppingListScreens.listInfo'))).toBeTruthy();
+    expect(barTitle()).toBe(t('shoppingListScreens.listInfo'));
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
     expect(
       screen.queryByDisplayValue('Weekly Groceries'),
@@ -518,7 +551,6 @@ describe('a list someone else owns', () => {
   });
 
   it('lets a collaborator leave once confirmed, and the screen goes back', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openSettings(
       { owner: ALEX, collaborators: [{ personId: USER_ID, id: 'share-1' }] },
       {
@@ -541,7 +573,8 @@ describe('a list someone else owns', () => {
       { input: { id: 'share-1' } },
     ]);
     expect(opened()).toBeNull();
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+    expect(screen.queryAllByText(t('labels.leaveList'))).toEqual([]);
   });
 
   // A row left from before the list joined a home must not dead-end them.
@@ -573,7 +606,9 @@ describe('a list someone else owns', () => {
     ).toBeTruthy();
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageHome')));
 
-    expect(mockNav.toHomeDetail).toHaveBeenCalledWith({ homeId: 'h1' });
+    expect(
+      screen.getByText(standInText('HomeDetail', { homeId: 'h1' })),
+    ).toBeVisible();
   });
 
   it('lets a home member edit it, but delete it only as an admin', () => {
@@ -598,14 +633,13 @@ describe('a list someone else owns', () => {
   // The account states no email, and a collaborator row missing its email is
   // never taken for the person.
   it('goes back, letting go of the list, once the person no longer reaches it', () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
-
     openSettings({
       owner: ALEX,
       collaborators: [{ personId: 'u3', email: null }],
     });
 
-    expect(goBack).toHaveBeenCalled();
+    expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+    expect(screen.queryByText('Weekly Groceries')).toBeNull();
     expect(opened()).toBeNull();
   });
 });
@@ -614,7 +648,7 @@ describe('while the list is unknown', () => {
   /** Settings for a list the device does not hold; with `feed`, the person's feed runs. */
   const openUnknown = ({ feed = false } = {}) => {
     const server = new EdgeServer();
-    renderOnDevice(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
+    renderSettings('sl1', {
       seed: [anAccount({ id: USER_ID })],
       link: server.link,
       feed,
@@ -625,9 +659,7 @@ describe('while the list is unknown', () => {
   it('waits, rather than show the viewer screen', () => {
     openUnknown();
 
-    expect(
-      screen.queryByText(t('shoppingListScreens.listInfo')),
-    ).not.toBeOnTheScreen();
+    expect(barTitle()).not.toBe(t('shoppingListScreens.listInfo'));
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
   });
 
@@ -657,9 +689,7 @@ describe('a new list', () => {
   it('is created, offering a home and no sharing, leaving or deleting', () => {
     openNewList();
 
-    expect(
-      screen.getByText(t('shoppingListScreens.createNewList')),
-    ).toBeTruthy();
+    expect(barTitle()).toBe(t('shoppingListScreens.createNewList'));
     expect(screen.getByText(t('labels.create'))).toBeTruthy();
     expect(
       screen.getByText(t('shoppingListScreens.personalNoHome')),
@@ -672,7 +702,6 @@ describe('a new list', () => {
   });
 
   it('is made in the home picked, trimmed and default, and opened', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openNewList({ server: creating(), also: [familyHeld] });
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
@@ -692,11 +721,11 @@ describe('a new list', () => {
     expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
       { input: { id: opened(), name: 'Party', homeId: 'h1', isDefault: true } },
     ]);
-    expect(goBack).toHaveBeenCalled();
+    expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+    expect(screen.queryByText(t('labels.create'))).toBeNull();
   });
 
   it('stays, saying why, when the create is refused', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openNewList({
       server: new EdgeServer().answers(CreateShoppingListDocument, {
         createShoppingList: {
@@ -717,7 +746,8 @@ describe('a new list', () => {
     expect(toastService.error).toHaveBeenCalledWith(
       t('errors.codes.forbidden'),
     );
-    expect(goBack).not.toHaveBeenCalled();
+    expect(screen.getByText(t('labels.create'))).toBeVisible();
+    expect(screen.queryByText(SHOPPING_TAB)).toBeNull();
   });
 
   it('names the home picked, and goes back to none', async () => {
@@ -791,7 +821,6 @@ describe('a new list from a saved template', () => {
   });
 
   it('is copied into the home picked, made default, and opened', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const server = openNewList({
       server: creating().answers(MarkShoppingListAsDefaultDocument, {
         markShoppingListAsDefault: {
@@ -822,6 +851,7 @@ describe('a new list from a saved template', () => {
     expect(server.requestsFor(MarkShoppingListAsDefaultDocument)).toMatchObject(
       [{ input: { id: opened() } }],
     );
-    expect(goBack).toHaveBeenCalled();
+    expect(screen.getByText(SHOPPING_TAB)).toBeVisible();
+    expect(screen.queryByText(t('labels.create'))).toBeNull();
   });
 });

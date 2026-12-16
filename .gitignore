@@ -93,7 +93,6 @@ output.js.map
 ios/tmp.xcconfig
 .claude/*
 !.claude/rules/
-!.claude/agents/
 !.claude/hooks/
 !.claude/settings.json
 .codex/

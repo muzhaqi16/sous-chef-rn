@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo, BackHandler, Modal } from 'react-native';
+import { AccessibilityInfo, Modal } from 'react-native';
 import {
   isHiddenFromAccessibility,
   render,
@@ -10,6 +10,7 @@ import { Text } from '#components/atoms/Text';
 import { appConfig } from '#config/appConfig';
 import { UpdateRequiredGate } from '../UpdateRequiredGate';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { hardwareBack } from '#/test-utils/hardwareBack';
 
 let mockRequired = false;
 const mockOpenWebUrl = jest.fn<Promise<boolean>, [string]>();
@@ -93,18 +94,12 @@ describe('UpdateRequiredGate', () => {
   });
 
   it('keeps Android back from reaching the app under it', () => {
-    let onBack: Parameters<typeof BackHandler.addEventListener>[1] | undefined;
-    jest
-      .spyOn(BackHandler, 'addEventListener')
-      .mockImplementation((_event, handler) => {
-        onBack = handler;
-        return { remove: jest.fn() };
-      });
+    const back = hardwareBack();
     mockRequired = true;
 
     renderGate();
 
-    expect(onBack?.({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
+    expect(back.press()).toBe(true);
     expect(screen.getByText('Update Required')).toBeTruthy();
   });
 

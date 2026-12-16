@@ -4,7 +4,7 @@ import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 import {
   getMealPlanPermissions,
   type MealPlanPermissions,
-} from '#features/mealPlan/utils/mealPlanPermissions';
+} from '#features/mealPlan/domain/mealPlanPermissions';
 
 /**
  * Hook that computes permissions for a meal plan based on the current user's

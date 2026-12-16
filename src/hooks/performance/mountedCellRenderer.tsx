@@ -1,7 +1,12 @@
-import React, { forwardRef, useLayoutEffect, useState } from 'react';
+import { type ComponentRef, type Ref, useLayoutEffect, useState } from 'react';
 import type { ViewProps } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useReflowCellStyle } from '#hooks/animations/useRowReflow';
+
+type CellProps = ViewProps & {
+  ref?: Ref<ComponentRef<typeof Animated.View>>;
+  index?: number;
+};
 
 let nextCellId = 0;
 // Module-level so the component body holds no mutation of a global (the
@@ -86,10 +91,7 @@ export class MountedCellRegistry {
  * viewability next reports. The `Animated.View` is what keeps cell animations.
  */
 export function createMountedCellRenderer(registry: MountedCellRegistry) {
-  const MountedCellRenderer = forwardRef<
-    React.ComponentRef<typeof Animated.View>,
-    ViewProps & { index?: number }
-  >(({ index, ...props }, ref) => {
+  return function MountedCellRenderer({ ref, index, ...props }: CellProps) {
     const [cellId] = useState(allocateCellId);
 
     useLayoutEffect(() => {
@@ -102,9 +104,7 @@ export function createMountedCellRenderer(registry: MountedCellRegistry) {
 
     const style = useReflowCellStyle(props.style);
     return <Animated.View ref={ref} {...props} style={style} />;
-  });
-  MountedCellRenderer.displayName = 'MountedCellRenderer';
-  return MountedCellRenderer;
+  };
 }
 
 export type MountedCellRenderer = ReturnType<typeof createMountedCellRenderer>;
@@ -115,10 +115,11 @@ export type MountedCellRenderer = ReturnType<typeof createMountedCellRenderer>;
  * `undefined` drops it to a plain-View container and every cell layout animation
  * stops. Only the registry and its per-cell layout effect are sampled.
  */
-export const PlainAnimatedCellRenderer = forwardRef<
-  React.ComponentRef<typeof Animated.View>,
-  ViewProps & { index?: number }
->(function PlainAnimatedCell({ index: _index, ...props }, ref) {
+export function PlainAnimatedCellRenderer({
+  ref,
+  index: _index,
+  ...props
+}: CellProps) {
   const style = useReflowCellStyle(props.style);
   return <Animated.View ref={ref} {...props} style={style} />;
-});
+}

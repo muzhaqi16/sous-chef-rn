@@ -13,13 +13,13 @@ import { useUser } from '#store/useAppStore';
 
 // A build's flags cannot change while it runs, so they resolve once, at the
 // first read rather than at load: the build config is a platform service.
-let buildFlags: Record<FeatureFlag, boolean> | undefined;
+let buildAllows: ((flag: FeatureFlag) => boolean) | undefined;
 
 const allowedByBuild = (flag: FeatureFlag): boolean =>
-  (buildFlags ??= resolveFeatureFlags(
+  (buildAllows ??= resolveFeatureFlags(
     appConfig.featureFlags,
     env.FEATURE_FLAGS,
-  ))[flag];
+  ))(flag);
 
 /**
  * @internal A test's build: the flags it states over the build's own; with
@@ -28,10 +28,12 @@ const allowedByBuild = (flag: FeatureFlag): boolean =>
 export function overrideBuildFlags(
   flags?: Partial<Record<FeatureFlag, boolean>>,
 ): void {
-  buildFlags = flags && {
-    ...resolveFeatureFlags(appConfig.featureFlags, env.FEATURE_FLAGS),
-    ...flags,
-  };
+  if (!flags) {
+    buildAllows = undefined;
+    return;
+  }
+  const build = resolveFeatureFlags(appConfig.featureFlags, env.FEATURE_FLAGS);
+  buildAllows = flag => flags[flag] ?? build(flag);
 }
 
 /**

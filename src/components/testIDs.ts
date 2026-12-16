@@ -61,7 +61,7 @@ export const kitTestIDs = {
   /** A `SegmentedControl`'s option, by the control's testID and its value. */
   segmentedOption: (controlTestID: string, value: string) =>
     `${controlTestID}-${value}`,
-  /** `FilterTabs`: one tab, and the trailing action button. */
+  /** `ChipScrollRow`: one chip, and the trailing action button. */
   filterTab: (prefix: string, tabId: string) => `${prefix}-${tabId}`,
   filterTabAction: (prefix: string) => `${prefix}-action`,
   /** `SwipeableItem`: an action on a row whose prefix already names the row. */

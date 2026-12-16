@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ComponentRef, createRef } from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { RowReflowContext } from '#hooks/animations/useRowReflow';
@@ -152,15 +152,26 @@ describe('the unsampled cell renderer', () => {
   });
 });
 
-describe('the cell reflow transition', () => {
-  const renderers = [
-    {
-      name: 'the sampled renderer',
-      Cell: createMountedCellRenderer(new MountedCellRegistry()),
-    },
-    { name: 'the unsampled renderer', Cell: PlainAnimatedCellRenderer },
-  ];
+const renderers = [
+  {
+    name: 'the sampled renderer',
+    Cell: createMountedCellRenderer(new MountedCellRegistry()),
+  },
+  { name: 'the unsampled renderer', Cell: PlainAnimatedCellRenderer },
+];
 
+// FlashList measures each cell through the ref it hands the cell renderer.
+it.each(renderers)(
+  '$name hands the ref it is given to its view',
+  ({ Cell }) => {
+    const ref = createRef<ComponentRef<typeof View>>();
+    render(<Cell ref={ref} index={0} testID="cell" />);
+
+    expect(ref.current).not.toBeNull();
+  },
+);
+
+describe('the cell reflow transition', () => {
   it.each(renderers)(
     '$name animates `top` only while its list reflows',
     ({ Cell }) => {

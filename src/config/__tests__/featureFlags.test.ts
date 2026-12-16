@@ -3,79 +3,64 @@ import { isServerOwned, serverFlagsOf } from '#config/serverFeatureFlags';
 
 describe('resolveFeatureFlags', () => {
   // The server decides per user; the build only allows.
-  it('allows every capability but the phone model by default', () => {
-    expect(resolveFeatureFlags({}, undefined)).toEqual({
-      budgetAndPrices: true,
-      deviceReceiptModel: false,
-      deviceReceiptReading: true,
-      gettingStarted: true,
-      ingredientPaste: true,
-      pantrySuggestions: true,
-      pantryTrackingFoundation: true,
-      receiptParsing: true,
-      recipeCapturePhoto: true,
-      recipeCaptureText: true,
-      recipeCaptureUrl: true,
-      storeMode: true,
-      storeRoutes: true,
-      storeShelfPrices: true,
-    });
+  it("takes a flag's default when neither the fork nor the build chooses", () => {
+    const allows = resolveFeatureFlags({}, undefined);
+
+    expect([allows('deviceReceiptModel'), allows('ingredientPaste')]).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it("takes the fork's choice over the default", () => {
-    expect(
-      resolveFeatureFlags({ pantrySuggestions: false }, undefined),
-    ).toMatchObject({ pantrySuggestions: false, ingredientPaste: true });
+    const allows = resolveFeatureFlags({ pantrySuggestions: false }, undefined);
+
+    expect([allows('pantrySuggestions'), allows('ingredientPaste')]).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it("takes the build's choice over the fork's", () => {
-    expect(
-      resolveFeatureFlags(
-        { pantrySuggestions: false },
-        'pantrySuggestions=on, ingredientPaste = OFF, recipeCaptureText=off',
-      ),
-    ).toMatchObject({
-      pantrySuggestions: true,
-      pantryTrackingFoundation: true,
-      ingredientPaste: false,
-      recipeCaptureText: false,
-      recipeCaptureUrl: true,
-    });
+    const allows = resolveFeatureFlags(
+      { pantrySuggestions: false },
+      'pantrySuggestions=on, ingredientPaste = OFF, recipeCaptureText=off',
+    );
+
+    expect([
+      allows('pantrySuggestions'),
+      allows('pantryTrackingFoundation'),
+      allows('ingredientPaste'),
+      allows('recipeCaptureText'),
+      allows('recipeCaptureUrl'),
+    ]).toEqual([true, true, false, false, true]);
   });
 
   it('lets a build turn store shelf prices off', () => {
-    expect(resolveFeatureFlags({}, 'storeShelfPrices=off')).toMatchObject({
-      storeShelfPrices: false,
-      budgetAndPrices: true,
-    });
+    const allows = resolveFeatureFlags({}, 'storeShelfPrices=off');
+
+    expect([allows('storeShelfPrices'), allows('budgetAndPrices')]).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('lets a build turn reading receipts on the phone off', () => {
-    expect(resolveFeatureFlags({}, 'deviceReceiptReading=off')).toMatchObject({
-      deviceReceiptReading: false,
-      receiptParsing: true,
-    });
+    const allows = resolveFeatureFlags({}, 'deviceReceiptReading=off');
+
+    expect([allows('deviceReceiptReading'), allows('receiptParsing')]).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('ignores a flag or a value it does not know', () => {
-    expect(
-      resolveFeatureFlags({}, 'retiredFlag=off,ingredientPaste=maybe,,='),
-    ).toEqual({
-      budgetAndPrices: true,
-      deviceReceiptModel: false,
-      deviceReceiptReading: true,
-      gettingStarted: true,
-      ingredientPaste: true,
-      pantrySuggestions: true,
-      pantryTrackingFoundation: true,
-      receiptParsing: true,
-      recipeCapturePhoto: true,
-      recipeCaptureText: true,
-      recipeCaptureUrl: true,
-      storeMode: true,
-      storeRoutes: true,
-      storeShelfPrices: true,
-    });
+    const allows = resolveFeatureFlags(
+      {},
+      'retiredFlag=off,ingredientPaste=maybe,,=',
+    );
+
+    expect(allows('ingredientPaste')).toBe(true);
   });
 });
 

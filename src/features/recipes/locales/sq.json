@@ -244,9 +244,11 @@
     "markedCookedSkippedUnit_other": "Receta u shënua si e gatuar. {{count}} përbërës nuk u zbritën: njësitë e tyre nuk shndërrohen në ato të qilarit.",
     "markedCookedSkippedNames_one": "Receta u shënua si e gatuar. {{names}} nuk u zbrit.",
     "markedCookedSkippedNames_other": "Receta u shënua si e gatuar. {{names}} nuk u zbritën.",
+    "markedCookedSkippedNamesMore_one": "Receta u shënua si e gatuar. {{names}} dhe një tjetër nuk u zbritën.",
     "markedCookedSkippedNamesMore_other": "Receta u shënua si e gatuar. {{names}} dhe {{count}} të tjerë nuk u zbritën.",
     "markedCookedSkippedUnitNames_one": "Receta u shënua si e gatuar. {{names}} nuk u zbrit: njësia e tij nuk shndërrohet në atë të qilarit.",
     "markedCookedSkippedUnitNames_other": "Receta u shënua si e gatuar. {{names}} nuk u zbritën: njësitë e tyre nuk shndërrohen në ato të qilarit.",
+    "markedCookedSkippedUnitNamesMore_one": "Receta u shënua si e gatuar. {{names}} dhe një tjetër nuk u zbritën: njësitë e tyre nuk shndërrohen në ato të qilarit.",
     "markedCookedSkippedUnitNamesMore_other": "Receta u shënua si e gatuar. {{names}} dhe {{count}} të tjerë nuk u zbritën: njësitë e tyre nuk shndërrohen në ato të qilarit.",
     "markedCooked": "Receta u shënua si e gatuar!",
     "markedCookedNotDeducted": "Receta u shënua si e gatuar. Qilari yt nuk ndryshoi.",
@@ -404,6 +406,7 @@
     "cookedUnconfirmed": "U gatua. Shiko qilarin për të parë çfarë u zbrit.",
     "onlyLeft_one": "{{drawn}}. Kishte mbetur vetëm {{left}}.",
     "onlyLeft_other": "{{drawn}}. Kishin mbetur vetëm {{left}}.",
+    "onlyLeftMore_one": "{{drawn}}. Kishin mbetur vetëm {{left}}, dhe një tjetër nuk mjaftoi.",
     "onlyLeftMore_other": "{{drawn}}. Kishin mbetur vetëm {{left}}, dhe {{count}} të tjerë nuk mjaftuan."
   },
   "recipeFilters": {

@@ -1,78 +1,68 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
-import { usePreventRemove } from '@react-navigation/native';
-import type { NavigationAction } from '@react-navigation/native';
-import { alertService } from '#services/alertService';
-import type { AlertButton } from '#platform/presenters';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import {
+  renderOnDevice,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { FormScreen } from '../FormScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  usePreventRemove: jest.fn(),
-}));
-// The guard is the subject; the header and scroll host are not.
-jest.mock('../Screen', () => ({
-  Screen: ({ children }: { children?: React.ReactNode }) => children,
-}));
+beforeEach(() => jest.clearAllMocks());
 
-const renderForm = (unsavedChanges?: boolean) =>
-  render(
+function EditForm({ unsavedChanges }: { unsavedChanges: boolean }) {
+  const { goBack } = useAppNavigation();
+  return (
     <FormScreen
       title="Edit"
-      onClose={jest.fn()}
-      onSave={jest.fn()}
+      onClose={goBack}
+      onSave={goBack}
       unsavedChanges={unsavedChanges}
     >
       {null}
-    </FormScreen>,
+    </FormScreen>
   );
+}
 
-/** What the guard does when leaving is attempted: the alert's buttons. */
-const attemptLeave = (action: NavigationAction): AlertButton[] => {
-  const [, callback] = jest.mocked(usePreventRemove).mock.lastCall ?? [];
-  if (!callback) throw new Error('the guard was not mounted');
-  callback({ data: { action } });
-  const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
-  return buttons ?? [];
+const closeForm = async (unsavedChanges: boolean) => {
+  renderOnDevice(<EditForm unsavedChanges={unsavedChanges} />, {
+    from: { name: 'Home' },
+  });
+  await userEvent.setup().press(closeButton());
 };
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
+const closeButton = () =>
+  screen.getByRole('button', { name: t('labels.close') });
 
-describe('FormScreen unsaved changes', () => {
-  it('does not guard a form that has not opted in', () => {
-    renderForm();
-    expect(usePreventRemove).not.toHaveBeenCalled();
+const answer = (label: string) => {
+  const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
+  act(() => {
+    buttons?.find(button => button.text === label)?.onPress?.();
   });
+};
 
-  it.each([true, false])(
-    'holds leaving back while unsavedChanges is %s',
-    unsaved => {
-      renderForm(unsaved);
-      expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(unsaved);
-    },
-  );
-
-  it('asks before discarding, and leaves only on Discard', () => {
-    renderForm(true);
-    const action: NavigationAction = { type: 'GO_BACK' };
-
-    const [cancel, discard] = attemptLeave(action);
+describe('leaving a full-screen form', () => {
+  it('asks first while it holds changes not saved: Cancel stays, Discard leaves', async () => {
+    await closeForm(true);
 
     expect(alertService.alert).toHaveBeenCalledWith(
       t('confirmations.discardChangesTitle'),
       t('confirmations.discardChanges'),
-      expect.any(Array),
+      expect.anything(),
     );
-    const { navigation } = useAppNavigation();
-    cancel?.onPress?.();
-    expect(navigation.dispatch).not.toHaveBeenCalled();
-    expect(discard?.text).toBe(t('labels.discard'));
-    discard?.onPress?.();
-    expect(navigation.dispatch).toHaveBeenCalledWith(action);
+    answer(t('labels.cancel'));
+    expect(closeButton()).toBeVisible();
+
+    await userEvent.setup().press(closeButton());
+    answer(t('labels.discard'));
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
+  });
+
+  it('leaves at once with nothing to lose', async () => {
+    await closeForm(false);
+
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 });

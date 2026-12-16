@@ -1,5 +1,5 @@
 import { asc } from 'drizzle-orm';
-import type { Category } from '#domain/category';
+import type { Category } from '#entities/category/domain/category';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldIndex, kindRead, NOTHING_HELD } from '#replica/heldIndex';
 import { heldReplica } from '#replica/heldReplica';

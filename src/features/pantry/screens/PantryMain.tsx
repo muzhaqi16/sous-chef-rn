@@ -14,7 +14,6 @@ import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { StyleSheet } from 'react-native-unistyles';
 import { usePantrySelectorConfig } from '#features/pantry/screens/usePantrySelectorConfig';
-import { useScannerSetup } from '#features/barcode/screens/useScannerSetup';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import {
   useTabBarSetters,
@@ -45,7 +44,6 @@ import {
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import { PantryContent } from '#features/pantry/components/PantryContent';
 import type { PantryContentRef } from '#features/pantry/components/pantryDisplay/types';
-import type { ItemSelectorRef } from '#components/organisms/AnimatedItemSelector/types';
 import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
 import { PantryErrorBoundary } from '#components/providers/ScreenErrorBoundary';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
@@ -140,7 +138,6 @@ const PantryMainInner: React.FC = () => {
     }),
   });
 
-  const selectorRef = useRef<ItemSelectorRef>(null);
   const pantryContentRef = useRef<PantryContentRef>(null);
 
   const [isPantryFocused, setIsPantryFocused] = useState(true);
@@ -163,21 +160,20 @@ const PantryMainInner: React.FC = () => {
   });
   useFocusEffect(onPantryFocus);
 
-  const { handleOpenSelector, handleOverlayOpen, handleOverlayClose } =
-    useSelectorManagement({ selectorRef, setOverlayOpen });
-
-  useScannerSetup({
-    enabled: true,
-    homeId: screen.selectedHomeId,
-    context: { source: 'pantry', pantryId: screen.pantry?.id },
-  });
+  const {
+    selectorVisible,
+    handleOpenSelector,
+    closeSelector,
+    handleOverlayOpen,
+    handleOverlayClose,
+  } = useSelectorManagement({ setOverlayOpen });
 
   const pantryConfig = usePantrySelectorConfig({
     pantries: screen.pantries,
     selectedPantryId: screen.pantry?.id,
     loading: screen.loading,
     setSelectedPantryId: screen.setSelectedPantryId,
-    selectorRef,
+    closeSelector,
     toPantrySettings,
     toPantryAnalytics,
   });
@@ -205,7 +201,7 @@ const PantryMainInner: React.FC = () => {
       <PantryMainContent
         screen={screen}
         pantryContentRef={pantryContentRef}
-        selectorRef={selectorRef}
+        selectorVisible={selectorVisible}
         pantryConfig={pantryConfig}
         onItemPress={handleItemPress}
         onSettingsPress={handleOpenSelector}
@@ -231,7 +227,7 @@ const PantryMainInner: React.FC = () => {
 interface PantryMainContentProps {
   screen: ReturnType<typeof usePantryScreen>;
   pantryContentRef: React.RefObject<PantryContentRef | null>;
-  selectorRef: React.RefObject<ItemSelectorRef | null>;
+  selectorVisible: boolean;
   pantryConfig: ReturnType<typeof usePantrySelectorConfig>;
   onItemPress: (id: string) => void;
   onSettingsPress: () => void;
@@ -252,7 +248,7 @@ interface PantryMainContentProps {
 function PantryMainContent({
   screen,
   pantryContentRef,
-  selectorRef,
+  selectorVisible,
   pantryConfig,
   onItemPress,
   onSettingsPress,
@@ -491,7 +487,7 @@ function PantryMainContent({
         onMomentumScrollEnd={momentumEndHandler}
       />
       <AnimatedItemSelector
-        ref={selectorRef}
+        isVisible={selectorVisible}
         config={pantryConfig}
         onOpen={onOverlayOpen}
         onClose={onOverlayClose}

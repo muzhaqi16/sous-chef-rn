@@ -6,6 +6,8 @@ import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
@@ -16,16 +18,10 @@ import {
 } from '#operations/image/imageUpload.generated';
 import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { kitTestIDs } from '#components/testIDs';
-import { Screen } from '#components/templates/Screen';
+import { navigationRef } from '#services/NavigationService';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { ProfilePhotoUploadScreen } from '../ProfilePhotoUploadScreen';
 import { ProfileScreen } from '../ProfileScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const PICKED = {
   uri: 'file:///picked.jpg',
@@ -43,27 +39,27 @@ const CROPPED = {
   type: 'image/png',
 };
 
-/** The photo screen of an account with no avatar yet, over `server`. */
+/**
+ * The photo screen of an account with no avatar yet, over `server`, opened
+ * from the profile.
+ */
 function openUpload(server = new EdgeServer()) {
   renderOnDevice(<ProfilePhotoUploadScreen />, {
+    from: { name: 'Profile' },
+    screens: { ImageCrop: standIn },
     seed: [anAccount({ id: 'user-1', profile: { avatar: null } })],
     link: server.link,
   });
   return server;
 }
 
-/** The photo screen over the profile it opened from, as the stack holds them. */
-async function openUploadOverProfile(server: EdgeServer) {
-  renderOnDevice(
-    <>
-      <ProfileScreen />
-      <ProfilePhotoUploadScreen />
-    </>,
-    {
-      seed: [anAccount({ id: 'user-1', profile: { avatar: null } })],
-      link: server.link,
-    },
-  );
+/** The profile, whose avatar opens the photo screen over it. */
+async function openProfile(server: EdgeServer) {
+  renderOnDevice(<ProfileScreen />, {
+    screens: { ProfilePhotoUpload: ProfilePhotoUploadScreen },
+    seed: [anAccount({ id: 'user-1', profile: { avatar: null } })],
+    link: server.link,
+  });
   // The device's biometrics answer a few promise turns after mount.
   await act(async () => undefined);
   return server;
@@ -79,6 +75,18 @@ async function pick(user: ReturnType<typeof userEvent.setup>) {
   jest.mocked(launchImageLibrary).mockResolvedValue({ assets: [PICKED] });
   await user.press(screen.getByText(t('profile.selectPhoto')));
 }
+
+/** Crops the pick: the crop screen leaves `CROPPED` in the store and closes. */
+async function crop(user: ReturnType<typeof userEvent.setup>) {
+  await user.press(screen.getByLabelText(t('a11y.cropPhoto')));
+  act(() => {
+    useStore.getState().setPendingCroppedImage(CROPPED);
+    navigationRef.goBack();
+  });
+}
+
+/** The screen beneath, which the photo screen shows once it has left. */
+const profileShown = () => screen.queryByText(standInText('Profile'));
 
 /** A server that hands out an upload URL and confirms the upload. */
 const uploading = () =>
@@ -123,13 +131,9 @@ describe('the profile photo screen', () => {
     expect(screen.getByText(t('labels.takePhoto'))).toBeTruthy();
     await userEvent
       .setup()
-      .press(
-        within(screen.UNSAFE_getByType(Screen)).getByTestId(
-          kitTestIDs.headerCloseButton,
-        ),
-      );
+      .press(screen.getByTestId(kitTestIDs.headerCloseButton));
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(profileShown()).toBeVisible();
   });
 
   it('shows a picked photo, offers its crop, and starts over on request', async () => {
@@ -139,10 +143,22 @@ describe('the profile photo screen', () => {
     await pick(user);
     expect(screen.getByText(t('profile.tapCropToAdjust'))).toBeTruthy();
     await user.press(screen.getByLabelText(t('a11y.cropPhoto')));
-    expect(mockNav.toImageCrop).toHaveBeenCalledWith({
-      imageFile: expect.objectContaining({ uri: PICKED.uri }),
-    });
+    expect(
+      screen.getByText(
+        standInText('ImageCrop', {
+          imageFile: {
+            uri: PICKED.uri,
+            fileName: PICKED.fileName,
+            fileSize: PICKED.fileSize,
+            type: PICKED.type,
+          },
+        }),
+      ),
+    ).toBeVisible();
 
+    act(() => {
+      navigationRef.goBack();
+    });
     await user.press(screen.getByText(t('profile.chooseDifferentPhoto')));
     expect(
       screen.getByText(t('profile.choosePicturePersonalize')),
@@ -157,15 +173,7 @@ describe('the profile photo screen', () => {
     const user = userEvent.setup();
     await pick(user);
 
-    // The crop screen hands its result back through the store.
-    act(() => {
-      useStore.getState().setPendingCroppedImage(CROPPED);
-    });
-    act(() => {
-      jest
-        .requireMock('@react-navigation/native')
-        .useFocusEffect.mock.calls.at(-1)?.[0]();
-    });
+    await crop(user);
     expect(screen.getByText(t('profile.photoReadyToUpload'))).toBeTruthy();
     expect(screen.queryByLabelText(t('a11y.cropPhoto'))).not.toBeOnTheScreen();
 
@@ -188,14 +196,7 @@ describe('the profile photo screen', () => {
     openUpload();
     const user = userEvent.setup();
     await pick(user);
-    act(() => {
-      useStore.getState().setPendingCroppedImage(CROPPED);
-    });
-    act(() => {
-      jest
-        .requireMock('@react-navigation/native')
-        .useFocusEffect.mock.calls.at(-1)?.[0]();
-    });
+    await crop(user);
 
     await user.press(screen.getByText(t('profile.chooseDifferentPhoto')));
     await pick(user);
@@ -212,13 +213,9 @@ describe('the profile photo screen', () => {
     await user.press(screen.getByText(t('profile.uploadPhoto')));
     await server.receives(CreateImageUploadUrlDocument);
 
-    await user.press(
-      within(screen.UNSAFE_getByType(Screen)).getByTestId(
-        kitTestIDs.headerCloseButton,
-      ),
-    );
+    await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
 
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(profileShown()).toBeNull();
   });
 
   // The confirm sets the avatar: the profile write takes none.
@@ -233,15 +230,16 @@ describe('the profile photo screen', () => {
     await act(async () => undefined);
     storage.restore();
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(profileShown()).toBeVisible();
     expect(server.requestsFor(UpdateUserProfileDocument)).toEqual([]);
   });
 
   it('shows the new photo on the profile once the upload is confirmed, before any sync', async () => {
     const storage = new ObjectStorage();
-    const server = await openUploadOverProfile(uploading());
+    const server = await openProfile(uploading());
     const user = userEvent.setup();
     expect(heroPhoto()).toBeNull();
+    await user.press(screen.getByLabelText(t('a11y.changePhoto')));
     await pick(user);
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
@@ -264,6 +262,6 @@ describe('the profile photo screen', () => {
     storage.restore();
 
     expect(alertService.alert).toHaveBeenCalled();
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(profileShown()).toBeNull();
   });
 });

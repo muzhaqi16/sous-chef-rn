@@ -16,7 +16,7 @@ import fs from 'fs';
  * unfalsifiable.
  *
  * Launch-argument auth is gated on the artifact, not the environment
- * (`docs/bundled-credentials-decision.md`).
+ * (`docs/app-credentials.md`).
  */
 
 const ROOT = path.join(__dirname, '..', '..');

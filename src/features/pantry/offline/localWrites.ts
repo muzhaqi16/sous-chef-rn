@@ -80,6 +80,7 @@ import { figureIn, unitRef } from '#entities/unit/unitData';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import { columnFieldsOf } from '#replica/rowTables';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 
@@ -649,7 +650,7 @@ const createPantryRows: RowMutator<CreatePantryInputs> = {
     if (edit.read(PANTRY_TABLE, pantry.id)) return;
     edit.put(PANTRY_TABLE, {
       id: pantry.id,
-      version: 1,
+      version: NEW_ROW_VERSION,
       homeId: pantry.homeId,
       name: pantry.name,
       description: pantry.description ?? null,

@@ -21,6 +21,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
   settled,
+  standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import {
   aListLine,
@@ -29,7 +30,6 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import { memoryScreen } from '#/test-utils/memoryPlatform';
 import {
   answerReach,
   reachChangedElsewhere,
@@ -41,6 +41,7 @@ import { FeatureFlagName, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
+import { navigationRef } from '#services/NavigationService';
 import { useTodayOverview } from '../useTodayOverview';
 
 const TODAY = todayKey();
@@ -219,7 +220,7 @@ function renderOverview({
       });
       return { overview };
     },
-    { link: server.link, feed, resync },
+    { link: server.link, feed, resync, screens: { Profile: standIn } },
   );
   return { ...view, server };
 }
@@ -269,10 +270,6 @@ beforeEach(() => {
     selectedPantryId: null,
     isHomeSelectionReady: true,
   });
-});
-
-afterEach(() => {
-  act(() => memoryScreen().setFocused(true));
 });
 
 it('previews no suggestions with pantry suggestions switched off', async () => {
@@ -327,7 +324,7 @@ it('asks the feed again on a meals retry', async () => {
   await shows(result, overview => overview.meals.length > 0);
   await reachRead(server);
 
-  act(() => result.current.overview.retryMeals());
+  await act(() => result.current.overview.retryMeals());
 
   await reachRead(server, 2);
   expect(reachReads(server)).toHaveLength(2);
@@ -380,11 +377,11 @@ it('is not a first run while a list exists', async () => {
   expect(result.current.overview.state).toBe('ready');
 });
 
-it('keeps no read running while another tab is in view', async () => {
+it('keeps no read running while another screen covers Today', async () => {
   const { server } = renderOverview({ resync: true });
   await server.answered(RecipeSuggestionsDocument);
   await server.answered(MealTimesDocument);
-  act(() => memoryScreen().setFocused(false));
+  act(() => navigationRef.navigate('Profile'));
   const before = server.received.length;
   const timesReads = server.requestsFor(MealTimesDocument).length;
   const flagReads = server.requestsFor(MyFeatureFlagsDocument).length;

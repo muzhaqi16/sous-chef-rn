@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react';
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useRef,
-  useEffect,
-} from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { IconLibrary } from '#components/atoms/Icon';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
@@ -13,9 +7,9 @@ import { TAB_BAR_HEIGHT } from '#constants/layout';
 import { createValueContext } from '#hooks/utils/createValueContext';
 
 /**
- * The tab bar's floating scanner and add buttons, split into a stable setters
- * context and a derived state context — most consumers need only the setters and
- * so do not re-render on a tab switch.
+ * The tab bar's floating add button, split into a stable setters context and a
+ * derived state context — most consumers need only the setters and so do not
+ * re-render on a tab switch.
  */
 
 interface AddButtonConfig {
@@ -42,7 +36,6 @@ export interface TabBarAddAction {
 }
 
 interface TabBarSettersContextType {
-  setScannerProps: (onScanPress?: () => void, showButton?: boolean) => void;
   setActiveTab: (tabName: string) => void;
   setOverlayOpen: (isOpen: boolean) => void;
   setAddButtonRect: (rect: TargetRect) => void;
@@ -59,9 +52,6 @@ interface TabBarSettersContextType {
 }
 
 interface TabBarStateContextType {
-  onScanPress?: () => void;
-  showScannerButton: boolean;
-
   showAddButton: boolean;
   addButtonConfig: AddButtonConfig;
 
@@ -89,11 +79,6 @@ interface TabBarActionsProviderProps {
 export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
   children,
 }) => {
-  const [onScanPress, setOnScanPress] = useState<(() => void) | undefined>(
-    undefined,
-  );
-  const [showScannerButton, setShowScannerButton] = useState(false);
-
   const [activeTab, setActiveTab] = useState<string>('');
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const [addButtonRect, setAddButtonRect] = useState<TargetRect | null>(null);
@@ -101,12 +86,6 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
 
   const scrollTabBarHidden = useSharedValue(false);
 
-  const activeTabRef = useRef(activeTab);
-  useEffect(() => {
-    activeTabRef.current = activeTab;
-  }, [activeTab]);
-
-  const allowedScannerTabs = ['Pantry', 'ShoppingList'];
   // Shown on every main tab so switching tabs causes no layout shift.
   const allowedAddTabs = [
     'Today',
@@ -120,20 +99,6 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     Partial<Record<string, readonly TabBarAddAction[]>>
   >({});
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
-
-  const setScannerProps = (
-    scanPress?: () => void,
-    showButton: boolean = false,
-  ) => {
-    setOnScanPress(prev => {
-      if (prev === scanPress) return prev;
-      return scanPress;
-    });
-    setShowScannerButton(prev => {
-      if (prev === showButton) return prev;
-      return showButton;
-    });
-  };
 
   const setOverlayOpenCb = (isOpen: boolean) => {
     setIsOverlayOpen(isOpen);
@@ -153,14 +118,12 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
   };
 
   const handleSetActiveTab = (tabName: string) => {
-    activeTabRef.current = tabName; // Sync update before state change to prevent race condition
     setActiveTab(tabName);
     // An open menu belongs to the tab being left.
     setIsAddMenuOpen(false);
   };
 
   const settersValue: TabBarSettersContextType = {
-    setScannerProps,
     setActiveTab: handleSetActiveTab,
     setOverlayOpen: setOverlayOpenCb,
     setAddButtonRect,
@@ -169,9 +132,6 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     setTabBarHeight,
     scrollTabBarHidden,
   };
-
-  const shouldShowScanner =
-    showScannerButton && allowedScannerTabs.includes(activeTab);
 
   // Always shown on an allowed tab, which removes the tab-transition race.
   const shouldShowAdd = allowedAddTabs.includes(activeTab);
@@ -182,8 +142,6 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
   };
 
   const stateValue: TabBarStateContextType = {
-    onScanPress,
-    showScannerButton: shouldShowScanner,
     showAddButton: shouldShowAdd,
     addButtonConfig,
     addMenu: activeTab ? tabMenus[activeTab] : undefined,

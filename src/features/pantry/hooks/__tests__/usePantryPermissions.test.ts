@@ -2,7 +2,7 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { getPantryPermissions } from '#features/pantry/utils/pantryPermissions';
+import { getPantryPermissions } from '#features/pantry/domain/pantryPermissions';
 import { usePantryPermissions } from '../usePantryPermissions';
 
 const permissionsOn = (seed: Seed[]) =>

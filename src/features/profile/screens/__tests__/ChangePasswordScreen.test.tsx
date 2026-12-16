@@ -6,26 +6,21 @@ import { screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { ChangePasswordDocument } from '#operations/auth/auth.generated';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { useStore } from '#store';
-import type { Header } from '#components/organisms/Header';
 import type { PasswordInputProps } from '#components/molecules/PasswordInput';
+import { kitTestIDs } from '#components/testIDs';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
-
-type HeaderProps = React.ComponentProps<typeof Header>;
 
 const mockToastError = jest.mocked(toastService.error);
 const mockToastSuccess = jest.mocked(toastService.success);
 const mockToastWarning = jest.mocked(toastService.warning);
-
-jest.mock('#hooks/navigation/useAppNavigation');
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 jest.mock('#utils/finallyHelpers');
 
@@ -48,22 +43,6 @@ jest.mock('@hookform/resolvers/yup', () => ({
 jest.mock('#components/atoms/Icon', () => ({
   Icon: 'Icon',
 }));
-
-jest.mock('#components/organisms/Header', () => {
-  const { View, Text, Pressable } = require('react-native');
-  return {
-    Header: ({ title, onBack }: Pick<HeaderProps, 'title' | 'onBack'>) => (
-      <View testID="header">
-        <Text>{title}</Text>
-        {onBack ? (
-          <Pressable testID="header-back" onPress={onBack}>
-            <Text>Back</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    ),
-  };
-});
 
 jest.mock('#components/molecules/PasswordInput', () => {
   const { TextInput } = require('react-native');
@@ -187,12 +166,16 @@ describe('ChangePasswordScreen', () => {
     ).toBeTruthy();
   });
 
-  it('goes back from the header', async () => {
-    renderOnDevice(<ChangePasswordScreen />);
+  // Over Profile the platform draws the back; opened alone by its email link,
+  // the screen draws its own, which leaves for the screen the app starts on.
+  it('goes back from the header when its link opened it alone', async () => {
+    renderOnDevice(<ChangePasswordScreen />, { screens: { Home: standIn } });
 
-    await userEvent.setup().press(screen.getByTestId('header-back'));
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(kitTestIDs.headerBackButton));
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 
   // The server's `message` is English by construction, so the copy comes from

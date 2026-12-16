@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackHandler, Keyboard, type KeyboardEvent } from 'react-native';
+import { Keyboard, type KeyboardEvent } from 'react-native';
 import { renderHook, act } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import type { ParamListBase, NavigationProp } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import {
   type BottomSheetModalRef,
 } from '../useStandardBottomSheet';
 import { createFakeBottomSheetModal } from '#/test-utils/gorhomModalStateMachine';
+import { hardwareBack } from '#/test-utils/hardwareBack';
 
 // Track present/dismiss calls on the BottomSheetModal ref
 const mockPresent = jest.fn();
@@ -41,31 +42,16 @@ jest.mock('#components/providers/OverlayBackdropProvider', () => ({
   }),
 }));
 
-type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
-
-// Android's hardware back: the listeners subscribed now, newest first, until
-// one takes the press.
-const backListeners = new Set<BackListener>();
-const pressBack = () =>
-  [...backListeners]
-    .reverse()
-    .some(listener => listener({ type: 'hardwareBackPress', timeStamp: 0 }));
-
 beforeEach(() => {
   mockPresent.mockClear();
   mockDismiss.mockClear();
   mockBackdropClaim.mockClear();
   mockBackdropRelease.mockClear();
-  backListeners.clear();
-  jest
-    .spyOn(BackHandler, 'addEventListener')
-    .mockImplementation((_event, listener) => {
-      backListeners.add(listener);
-      return { remove: () => backListeners.delete(listener) };
-    });
 });
 
-afterEach(() => jest.mocked(BackHandler.addEventListener).mockRestore());
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 describe('useStandardBottomSheet', () => {
   const defaultOptions = {
@@ -607,6 +593,7 @@ describe('useStandardBottomSheet', () => {
     // subscribed on the pushed screen and swallows the press there — the user
     // presses back on the barcode scanner and nothing happens.
     it('leaves the back press to the pushed screen while this one is blurred', () => {
+      const back = hardwareBack();
       const { navigation, emit } = createMockNavigation();
       const { result } = renderHook(
         () => useStandardBottomSheet({ ...defaultOptions, visible: true }),
@@ -614,14 +601,14 @@ describe('useStandardBottomSheet', () => {
       );
 
       attachRefMocks(result.current.ref);
-      expect(pressBack()).toBe(true);
+      expect(back.press()).toBe(true);
       expect(mockDismiss).toHaveBeenCalledTimes(1);
 
       act(() => emit('blur'));
-      expect(pressBack()).toBe(false);
+      expect(back.press()).toBe(false);
 
       act(() => emit('focus'));
-      expect(pressBack()).toBe(true);
+      expect(back.press()).toBe(true);
     });
 
     // A blur-driven dismiss can unmount the gorhom portal before onChange(-1)
@@ -662,13 +649,14 @@ describe('useStandardBottomSheet', () => {
     });
 
     it('leaves the back press alone for a sheet that is not open', () => {
+      const back = hardwareBack();
       const { navigation } = createMockNavigation();
       renderHook(
         () => useStandardBottomSheet({ ...defaultOptions, visible: false }),
         { wrapper: navWrapper(navigation) },
       );
 
-      expect(pressBack()).toBe(false);
+      expect(back.press()).toBe(false);
     });
   });
 

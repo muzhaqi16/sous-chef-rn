@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { barTitle, renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   topInsetScreenLayout,
@@ -67,15 +67,28 @@ describe('the top inset is applied exactly once', () => {
   });
 
   it('reads the inset at all, so the counts below are not vacuous', () => {
-    const tree = render(topInsetScreenLayout({ children: <View /> })).toJSON();
+    const tree = renderOnDevice(
+      topInsetScreenLayout({ children: <View /> }),
+    ).toJSON();
     expect(insetPaddings(tree)).toHaveLength(1);
   });
 
+  it('leaves the inset to the platform bar for a Screen with a standard header', () => {
+    const tree = renderOnDevice(
+      topInsetScreenLayout({
+        children: (
+          <Screen header={{ variant: 'standard', title: 'T' }}>
+            <Text role="body">content</Text>
+          </Screen>
+        ),
+      }),
+    ).toJSON();
+
+    expect(barTitle()).toBe('T');
+    expect(insetPaddings(tree)).toHaveLength(0);
+  });
+
   const cases: Array<[string, ScreenProps]> = [
-    [
-      'a standard header',
-      { children: null, header: { variant: 'standard', title: 'T' } },
-    ],
     [
       'a tab header',
       { children: null, header: { variant: 'tab', title: 'T' } },
@@ -89,7 +102,7 @@ describe('the top inset is applied exactly once', () => {
   it.each(cases)(
     'adds no second inset for a Screen with %s',
     (_label, props) => {
-      const tree = render(
+      const tree = renderOnDevice(
         topInsetScreenLayout({
           children: (
             <Screen {...props}>
@@ -107,7 +120,7 @@ describe('the top inset is applied exactly once', () => {
     const Boundary = ({ children }: { children: React.ReactNode }) => (
       <View>{children}</View>
     );
-    const tree = render(
+    const tree = renderOnDevice(
       topInsetWith(Boundary)({
         children: (
           <Screen header={{ variant: 'none' }}>
@@ -124,7 +137,7 @@ describe('the top inset is applied exactly once', () => {
     ['an edge-to-edge screen', edgeToEdgeScreenLayout],
     ['a nested navigator', navigatorScreenLayout],
   ])('applies none for %s', (_label, layout) => {
-    const tree = render(
+    const tree = renderOnDevice(
       <>
         {layout({
           children: (
@@ -186,7 +199,7 @@ describe('the side insets are applied exactly once', () => {
   });
 
   it('insets a Screen inside the layout once', () => {
-    const tree = render(
+    const tree = renderOnDevice(
       topInsetScreenLayout({
         children: (
           <Screen header={{ variant: 'tab', title: 'T' }}>

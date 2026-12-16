@@ -1,7 +1,7 @@
 {
   "skills": {
     "apollo-client": {
-      "commit": "8d0129fdc96a1b80d999a6682e48fc11e137dc09",
+      "commit": "7bb6475737811c4e20d6cee177d582b091ad44e0",
       "computedHash": "6b6c1f7aaf200477970e397920366de87d9120836b6ddb0461d4f48b106c9c2e",
       "skillPath": "skills/apollo-client/SKILL.md",
       "source": "apollographql/skills",

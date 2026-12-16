@@ -29,7 +29,7 @@ That goal drives most of the architectural choices below.
 
 Each scope the device holds is rows in the local replica, which the feed keeps
 in step with the server and every write lands on first; Apollo carries requests
-and caches only what is read online (`docs/data-tiers-decision.md`). The domain,
+and caches only what is read online (`docs/data-tiers.md`). The domain,
 the app's own types and pure rules, sits beside this stack: everything above
 imports it, and it imports nothing below (§ Dependency rule).
 
@@ -63,8 +63,13 @@ Every production file in `src/` belongs to one of two layers:
 - **mobile** is the React Native app: screens, components, navigation, device
   services and the composition root.
 
-What the core is for, and why a web host would run this app on
-react-native-web, is [`web-host-decision.md`](web-host-decision.md).
+The core runs without React Native, so its flows run in node with no device,
+and a second host could run it. Its hooks have no hand-written `useMemo` or
+`useCallback` and take stable identities from the React Compiler, so a host
+that skips the compiler changes the core's behaviour
+(`__tests__/core-portability/portabilityTransform.test.ts`). A host defines
+`__DEV__` and starts the core through `src/bootstrap/` (the composition root,
+below).
 
 The core is every path `tsconfig.core.json` includes, grouped below; mobile
 is every other production file in `src/`: the app shell (`app`, `assets`,
@@ -429,23 +434,28 @@ the keychain namespace, which locales ship, and `features` — a per-feature
 feature.
 
 A capability inside a feature is switched by `featureFlags` instead
-(`src/config/featureFlags.ts`): a closed `FeatureFlag` union with a default
-each. The fork's `appConfig.featureFlags` overrides the default, and a build's
-`FEATURE_FLAGS` env value (`pantrySuggestions=off`) overrides both. Code reads a
-flag only through `useFeatureFlag`. A flag the server owns
+(`src/config/featureFlags.ts`): a closed `FeatureFlag` union, each flag with a
+default, so deleting a flag fails typecheck at every read. The fork's
+`appConfig.featureFlags` overrides the default, and a build's `FEATURE_FLAGS`
+env value (`pantrySuggestions=off`) overrides both. Code reads a flag only
+through `useFeatureFlag`. A flag the server owns
 (`src/config/serverFeatureFlags.ts` maps each `FeatureFlagName`) is on only where
 the build allows it AND the user's `me.featureFlags` entry is `enabled`, which is
 true exactly when its state is `ON`: a feature that needs a plan the user lacks
 (`UPGRADE_REQUIRED`) reads as off. It is off until the first answer, and the
 cached answer holds offline; a `FEATURE_DISABLED` or `PREMIUM_REQUIRED` refusal
-re-reads it (`errorLink`). A flagged capability is a seam, not a branch in the
-code it extends:
+re-reads it (`errorLink`). A flag that changes a single condition is read where
+that condition is. A flag that adds UI or a handler is a seam: its hook returns
+what plugs in, or null, and the caller uses that:
 
 - the existing component takes it as an optional prop, and renders as before
-  without it (`RecipeIngredientList`'s `onPasteIngredients`);
-- or a selector picks between the code that predates it and the new code, each
+  without it (`RecipeIngredientList`'s `onPasteIngredients`, from
+  `useIngredientPasteSheet`);
+- a component or a handler takes the old one's place (`useReviewedMealCook`,
+  `useStillGood`);
+- or a decision picks between the code that predates it and the new code, each
   a separate hook (`useRecipeDiscovery` over `useCatalogDiscovery` and
-  `useServerRecipeSuggestions`).
+  `usePantrySuggestions`).
 
 With the flag off, the feature does what it did before the capability existed. The keychain strings
 are held by `src/native/storage/__tests__/keychainUpgrade.test.ts`, which reads what the shipped
@@ -742,7 +752,7 @@ New paginated connections use `itemsConnectionFieldPolicy()` or
 
 ## Offline-first
 
-Where offline data lives is decided in [`data-tiers-decision.md`](data-tiers-decision.md):
+Where offline data lives is [`data-tiers.md`](data-tiers.md):
 every entity a person changes offline is a row in the local replica
 (`src/replica/`), filled by the server's change feed, and Apollo is the
 transport and the cache for online-only data, with one copy per held instance.
@@ -900,16 +910,17 @@ HomeDetail`) pauses the tabs from the second push down.
 
 `babel-plugin-react-compiler` handles memoization. Consequences:
 
-- **No `useMemo` / `useCallback` / `React.memo`.** The compiler memoizes, and
-  `React.memo` on list cells is redundant — FlashList v2's `ViewHolder` already
-  does reference equality on `item`. There is no escape hatch: a
-  `react-hooks` rule cannot be disabled (`eslint-comments/no-restricted-disable`;
-  the compiler skips any function that disables one), and
-  `check-compiler-bailouts` holds zero bailouts as an invariant — a file that
-  bails is a regression to fix, not a
-  licence to memoize. Where a stable
-  reference is genuinely needed for a **dependency array**, hoist the function
-  to module scope and pass what it needs as arguments.
+- **`useMemo`, `useCallback` and `React.memo` are an escape hatch.** The
+  compiler memoizes, and `React.memo` on list cells is redundant: FlashList
+  v2's `ViewHolder` already does reference equality on `item`. React's docs
+  keep `useMemo` and `useCallback` for control over what is memoized, such as
+  a value an effect depends on
+  ([React Compiler](https://react.dev/learn/react-compiler/introduction#what-should-i-do-about-usememo-usecallback-and-reactmemo)).
+  The lint ban (`no-restricted-imports` and `no-restricted-properties`) is
+  lifted by a disable comment only for the two cases `.claude/rules/react.md`
+  names. A bailout `check-compiler-bailouts` reports is a regression to fix,
+  not a licence to memoize. A stable reference for a **dependency array** is
+  a function hoisted to module scope that takes what it needs as arguments.
 - **Two `try` shapes bail the compiler out of the whole function** (silently
   losing all its auto-memoization): a **finalizer** (`finally` with or without
   `catch`, and a catch-less `try`), and a **value block inside the `try` body**

@@ -17,8 +17,6 @@ import { DeleteNotificationDocument } from '#features/notifications/graphql/noti
 import { useHeldNotification } from '#features/notifications/offline/notificationData';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 const smithInvite = (token: string): StatedNotificationData => ({
   kind: 'homeInvitation',
   homeName: 'Smith',

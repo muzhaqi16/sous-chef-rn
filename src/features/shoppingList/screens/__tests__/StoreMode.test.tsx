@@ -1,10 +1,12 @@
-import React from 'react';
 import { RefreshControl } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  barTitle,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import {
@@ -24,18 +26,27 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
-import { StoreMode } from '../StoreMode';
+import { shoppingListDetailScreens } from '../registration';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 // Keeping the screen awake is the device's.
 jest.mock('@sayem314/react-native-keep-awake', () => ({
   useKeepAwake: () => undefined,
 }));
 
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** Store mode on list sl1, opened over the app's tabs. */
+const renderStoreMode = (
+  options: NonNullable<Parameters<typeof renderScreenOnDevice>[2]>,
+) =>
+  renderScreenOnDevice(
+    shoppingListDetailScreens.StoreMode,
+    { name: 'StoreMode', params: { listId: 'sl1' } },
+    {
+      from: { name: 'Home' },
+      screens: { ItemDetail: standIn, Barcode: standIn },
+      ...options,
+    },
+  );
 
 const ID = 'sl1';
 const ME = { id: 'u1', name: 'Sam' };
@@ -86,7 +97,7 @@ async function openTrip({
   server = walkingProduceThenDairy(),
   feed = false,
 }: Trip = {}) {
-  renderOnDevice(<StoreMode route={{ params: { listId: ID } }} />, {
+  renderStoreMode({
     seed: [
       anAccount({ id: ME.id, pricesOn: true }),
       aShoppingList({ ...GROCERIES, lines, ...list }),
@@ -116,7 +127,7 @@ describe('the trip', () => {
   it('is named after its list, every aisle open', async () => {
     await openTrip();
 
-    expect(screen.getByText('Groceries')).toBeTruthy();
+    expect(barTitle()).toBe('Groceries');
     expect(screen.getByLabelText('Apples')).toBeTruthy();
     expect(screen.getByLabelText('Milk')).toBeTruthy();
   });
@@ -178,7 +189,7 @@ describe('the trip', () => {
     if (!emptyDone) throw new Error('no Done in the empty state');
     fireEvent.press(emptyDone);
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 
   it('leaves from the header’s Done', async () => {
@@ -186,7 +197,7 @@ describe('the trip', () => {
 
     fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeDone));
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
   });
 
   it('prices what is left from the lines still to buy', async () => {
@@ -248,10 +259,11 @@ describe('a line', () => {
 
     fireEvent.press(rowOf('line-1'));
 
-    expect(mockNav.toShoppingListItemDetail).toHaveBeenCalledWith({
-      listId: ID,
-      itemId: 'line-1',
-    });
+    expect(
+      screen.getByText(
+        standInText('ItemDetail', { listId: ID, itemId: 'line-1' }),
+      ),
+    ).toBeVisible();
   });
 
   it('moves to another aisle from its swipe', async () => {
@@ -296,10 +308,14 @@ describe('the scan', () => {
 
     fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeScan));
 
-    expect(mockNav.toBarcode).toHaveBeenCalledWith({
-      source: 'storeMode',
-      shoppingListId: ID,
-    });
+    expect(
+      screen.getByText(
+        standInText('Barcode', {
+          screen: 'BarcodeScanner',
+          params: { source: 'storeMode', shoppingListId: ID },
+        }),
+      ),
+    ).toBeVisible();
   });
 
   it('is not offered to someone who cannot tick lines', async () => {
@@ -385,7 +401,7 @@ describe('when the lines are not held', () => {
   it('says so offline, and asks nothing on a retry', () => {
     useStore.setState({ apiReachable: false });
     const server = new EdgeServer();
-    renderOnDevice(<StoreMode route={{ params: { listId: ID } }} />, {
+    renderStoreMode({
       seed: [anAccount({ id: ME.id })],
       link: server.link,
       feed: true,

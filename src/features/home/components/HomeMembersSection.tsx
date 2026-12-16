@@ -15,7 +15,7 @@ import type {
 import {
   canManageHome,
   type HomeViewer,
-} from '#features/home/utils/homePermissions';
+} from '#features/home/domain/homePermissions';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 interface HomeMembersSectionProps {

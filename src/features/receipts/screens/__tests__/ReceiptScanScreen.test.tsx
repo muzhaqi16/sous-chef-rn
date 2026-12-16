@@ -24,10 +24,6 @@ import { receiptsTestIDs } from '../../testIDs';
 import { ReceiptScanScreen } from '../ReceiptScanScreen';
 import { ReceiptFlowExitsProvider } from '../receiptFlowExits';
 
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({ goBack: jest.fn(), toReceiptReview: jest.fn() }),
-}));
-
 const ME = 'user-1';
 const SCANNED_AT = '2026-10-07T10:00:00.000Z';
 

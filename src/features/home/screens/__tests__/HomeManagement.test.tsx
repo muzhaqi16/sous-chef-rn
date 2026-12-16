@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   fireEvent,
@@ -11,7 +10,9 @@ import { deviceStore } from '#/test-utils/builders/deviceClient';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import type { MembershipRole } from '#entities/home/domain/home';
@@ -33,13 +34,15 @@ import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { isRecord } from '#utils/isRecord';
-import { HomeManagement } from '../HomeManagement';
+import { homeManagementScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The screen as the app opens it, a home's details a stand-in. */
+const openScreen = (options: Parameters<typeof renderScreenOnDevice>[2]) =>
+  renderScreenOnDevice(
+    homeManagementScreens.HomeManagement,
+    { name: 'HomeManagement' },
+    { screens: { HomeDetail: standIn }, ...options },
+  );
 
 interface Held {
   id: string;
@@ -77,7 +80,7 @@ function openHomes({
       ? homes.map(({ id, name, role }) => aHome({ id, name, role }))
       : []),
   ];
-  renderOnDevice(<HomeManagement />, { seed, link: server.link });
+  openScreen({ seed, link: server.link });
 }
 
 const cardOf = (homeId: string) => {
@@ -157,7 +160,9 @@ describe('the homes', () => {
 
     await userEvent.setup().press(screen.getByText('Cabin'));
 
-    expect(mockNav.toHomeDetail).toHaveBeenCalledWith({ homeId: CABIN.id });
+    expect(
+      screen.getByText(standInText('HomeDetail', { homeId: CABIN.id })),
+    ).toBeVisible();
   });
 
   // Deleting lives on the home's details; a card offers only the invite.
@@ -377,7 +382,12 @@ describe('joining by code', () => {
 });
 
 describe('making a home the default', () => {
-  it('highlights it once the change stands', async () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('highlights it once the change stands, for a moment', async () => {
+    jest.useFakeTimers();
     const server = new EdgeServer().answers(MarkHomeAsDefaultDocument, {
       markHomeAsDefault: {
         __typename: 'MarkHomeAsDefaultPayload',
@@ -388,12 +398,16 @@ describe('making a home the default', () => {
     openHomes({ server });
 
     await userEvent
-      .setup()
+      .setup({ advanceTimers: jest.advanceTimersByTime })
       .press(within(cardOf(CABIN.id)).getByLabelText(t('labels.setDefault')));
     await server.answered(MarkHomeAsDefaultDocument);
     await act(async () => undefined);
 
     expect(cardOf(CABIN.id).props.isHighlighted).toBe(true);
+
+    await act(() => jest.advanceTimersByTimeAsync(2000));
+
+    expect(cardOf(CABIN.id).props.isHighlighted).toBe(false);
   });
 
   it('does not highlight one refused, and says so', async () => {
@@ -421,8 +435,7 @@ describe('making a home the default', () => {
 });
 
 describe('where the device’s store did not open', () => {
-  const openUnavailable = () =>
-    renderOnDevice(<HomeManagement />, { storeOpens: false });
+  const openUnavailable = () => openScreen({ storeOpens: false });
 
   it('says storage is unavailable in place of the homes', () => {
     openUnavailable();

@@ -25,9 +25,9 @@ export const positionOf = (scopeId: string): FeedPosition | undefined =>
 export const heldScopes = (): ReadonlyMap<string, FeedPosition> => positions;
 
 export function holdPosition(scopeId: string, position: FeedPosition): void {
-  const first = !positions.has(scopeId);
+  const moved = positions.get(scopeId)?.cursor !== position.cursor;
   positions.set(scopeId, position);
-  if (first) announce();
+  if (moved) announce();
 }
 
 export function forgetPosition(scopeId: string): void {
@@ -44,7 +44,10 @@ export function clearPositions(keptKinds: readonly string[] = []): void {
   announce();
 }
 
-/** For `useSyncExternalStore`: told when a scope starts or stops being held. */
+/**
+ * For `useSyncExternalStore`: told when a scope starts or stops being held,
+ * and when its cursor moves.
+ */
 export function subscribeToPositions(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

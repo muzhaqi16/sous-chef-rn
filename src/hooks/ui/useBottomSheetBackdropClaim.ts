@@ -35,13 +35,7 @@ export function useBottomSheetBackdropClaim(
 
   const { claim, release } = useOverlayBackdropOptional();
   const claimIdRef = useRef<string | null>(null);
-  const onPressRef = useRef(() => ref.current?.dismiss());
-  useEffect(() => {
-    onPressRef.current = () => ref.current?.dismiss();
-  });
-  const [stableOnPress] = useState<() => void>(
-    () => () => onPressRef.current(),
-  );
+  const [stableOnPress] = useState(() => () => ref.current?.dismiss());
 
   const overHost = useSharedValue(false);
   const [hostScrim] = useState(() =>
@@ -57,21 +51,13 @@ export function useBottomSheetBackdropClaim(
     });
   };
 
-  const releaseBackdrop = () => {
+  // Built once: `release` and the claim id's ref never change, and the
+  // `scheduleOnRN` boundary below needs one RN-scope identity.
+  const [stableRelease] = useState(() => () => {
     if (claimIdRef.current == null) return;
     release(claimIdRef.current);
     claimIdRef.current = null;
-  };
-
-  // Stable RN-scope identity for the `scheduleOnRN` boundary below, still
-  // calling the latest `releaseBackdrop`.
-  const releaseRef = useRef(releaseBackdrop);
-  useEffect(() => {
-    releaseRef.current = releaseBackdrop;
   });
-  const [stableRelease] = useState<() => void>(
-    () => () => releaseRef.current(),
-  );
 
   // The guaranteed release backstop; via `stableRelease` so it runs on unmount
   // only, not on every render.
@@ -103,7 +89,7 @@ export function useBottomSheetBackdropClaim(
   // eats every tap.
   const onChange = (index: number) => {
     if (index >= 0) claimBackdrop();
-    else if (index === -1) releaseBackdrop();
+    else if (index === -1) stableRelease();
   };
 
   return {

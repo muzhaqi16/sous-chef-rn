@@ -1,4 +1,10 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import {
   useWindowDimensions,
   View,
@@ -124,14 +130,11 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
   // strand the sheet and its backdrop. `NavigationContext` is read directly, not
   // via `useNavigation`, so ActionTray stays usable outside a navigator.
   const navigation = useContext(NavigationContext);
-  const handleClosedRef = useRef(handleClosed);
-  useEffect(() => {
-    handleClosedRef.current = handleClosed;
-  });
+  const closeOnBlur = useEffectEvent(handleClosed);
   useEffect(() => {
     if (!navigation || !mounted) return;
     return navigation.addListener('blur', () => {
-      handleClosedRef.current();
+      closeOnBlur();
     });
   }, [navigation, mounted]);
 
@@ -153,12 +156,9 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
       setMounted(true);
     }
   }
-  const onOpenRef = useRef(onOpen);
+  const reportOpen = useEffectEvent(() => onOpen?.());
   useEffect(() => {
-    onOpenRef.current = onOpen;
-  });
-  useEffect(() => {
-    if (mounted) onOpenRef.current?.();
+    if (mounted) reportOpen();
   }, [mounted]);
   useEffect(() => {
     if (!visible && mounted) bottomSheetRef.current?.dismiss();

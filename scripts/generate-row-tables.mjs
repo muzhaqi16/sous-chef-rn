@@ -312,7 +312,11 @@ ${
     .join(', ')}, sqliteTable } from 'drizzle-orm/sqlite-core';
 ${
   tables.some(table => table.defaults)
-    ? `import type { RowDefaults } from '#replica/rowDefaults';\n`
+    ? `import ${
+        tables.some(table => table.defaults && 'version' in table.defaults.row)
+          ? '{ NEW_ROW_VERSION, type RowDefaults }'
+          : 'type { RowDefaults }'
+      } from '#replica/rowDefaults';\n`
     : ''
 }import type { Holds, RowsMatch, RowTable } from '#replica/rowTables';
 

@@ -8,6 +8,10 @@ A `.value` read on anything typed as a Reanimated shared or derived value: a
 type with `value`, `get`, `set`, `modify` and `addListener`. A `.value` write is
 `no-restricted-syntax`'s `sharedValueAssignment`, so this rule leaves it alone.
 
+## Use instead
+
+`.get()` to read, `.set()` to write:
+
 ```ts
 const offset = useSharedValue(0);
 const style = useAnimatedStyle(() => ({

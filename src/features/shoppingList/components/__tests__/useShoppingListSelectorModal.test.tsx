@@ -3,6 +3,8 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { aHome } from '#/test-utils/builders/home';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
@@ -21,23 +23,6 @@ import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/useP
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// No navigator: the screen counts as focused while mounted.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-    useIsFocused: () => true,
-    useRoute: () => ({ params: {} }),
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const ME = 'user-1';
 const ALEX = 'user-2';
@@ -118,7 +103,11 @@ async function openSwitcher(
       <OverlayProbe />
       <ShoppingListMain />
     </TabBarActionsProvider>,
-    { seed: [...HOMES, GROCERIES, PARTY, CAMPING], link: server.link },
+    {
+      screens: { ListSettings: standIn, ShareList: standIn },
+      seed: [...HOMES, GROCERIES, PARTY, CAMPING],
+      link: server.link,
+    },
   );
   fireEvent.press(screen.getByTestId(shoppingListTestIDs.listSelectorButton));
   // Asked for as the switcher opens.
@@ -215,21 +204,26 @@ describe('the switcher', () => {
     fireEvent.press(screen.getByText(t('labels.create')));
 
     expect(shell.overlayOpen).toBe(false);
-    expect(mockNav.toListSettings).toHaveBeenCalledWith();
+    expect(screen.getByText(standInText('ListSettings'))).toBeVisible();
   });
 
-  it('shares and sets up the list on screen', async () => {
+  it.each([
+    [
+      'shares',
+      t('shoppingListSelector.shareCurrentList'),
+      standInText('ShareList', { listId: 'list-1' }),
+    ],
+    [
+      'sets up',
+      t('shoppingListSelector.listSettings'),
+      standInText('ListSettings', { listId: 'list-1' }),
+    ],
+  ])('%s the list on screen', async (_what, label, opened) => {
     await openSwitcher();
 
-    fireEvent.press(
-      screen.getByText(t('shoppingListSelector.shareCurrentList')),
-    );
-    await act(() => Promise.resolve());
-    fireEvent.press(screen.getByTestId(shoppingListTestIDs.listSelectorButton));
-    fireEvent.press(screen.getByText(t('shoppingListSelector.listSettings')));
+    fireEvent.press(screen.getByText(label));
 
-    expect(mockNav.toShareList).toHaveBeenCalledWith({ listId: 'list-1' });
-    expect(mockNav.toListSettings).toHaveBeenCalledWith({ listId: 'list-1' });
+    expect(screen.getByText(opened)).toBeVisible();
   });
 });
 

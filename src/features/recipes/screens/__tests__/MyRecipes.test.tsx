@@ -1,4 +1,3 @@
-import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
@@ -6,19 +5,19 @@ import {
   noOtherRecipes,
   unreadRecipes,
 } from '#/test-utils/builders/recipe';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import { MyRecipes } from '../MyRecipes';
-
-jest.mock('#hooks/navigation/useAppNavigation');
+import { recipeDetailScreens } from '../registration';
 
 const openMine = (seed: Seed[]) =>
-  renderOnDevice(<MyRecipes />, {
-    seed: [anAccount({ id: 'author-1' }), ...seed],
-  });
+  renderScreenOnDevice(
+    recipeDetailScreens.MyRecipes,
+    { name: 'MyRecipes' },
+    { seed: [anAccount({ id: 'author-1' }), ...seed] },
+  );
 
 const goOffline = () =>
   useStore.setState({ isOnline: false, apiReachable: null });

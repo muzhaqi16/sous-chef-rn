@@ -1,5 +1,5 @@
 import { useEditedLine } from '#entities/shoppingList/shoppingListData';
-import { retryRowRead } from '#features/shoppingList/offline/useRowListReads';
+import { readFeedAgain } from '#hooks/data/feedState';
 import type {
   LineEdit,
   LineRequest,
@@ -68,7 +68,7 @@ export function useShoppingListItemWrites(
   return {
     itemData,
     itemState,
-    retryItem: retryRowRead,
+    retryItem: readFeedAgain,
     createItem,
     updateItem,
   };

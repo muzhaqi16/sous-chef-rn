@@ -1,6 +1,5 @@
 'use no memo';
 
-import React from 'react';
 import { RefreshControl } from 'react-native';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -9,7 +8,7 @@ import { anAccount } from '#/test-utils/builders/account';
 import { namedUnit, theUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
@@ -22,18 +21,6 @@ import {
   type GetPantryWasteAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
 import { PantryAnalytics } from '../PantryAnalytics';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// Navigation is the boundary: with no navigator, the screen is focused while
-// mounted.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-  };
-});
 
 type WasteAnswer = DeepPartial<GetPantryWasteAnalyticsQuery>;
 type LedgerAnswer = DeepPartial<GetPantryLedgerAnalyticsQuery>;
@@ -151,10 +138,15 @@ async function openAnalytics({
       .answers(GetPantryWasteAnalyticsDocument, wasteAnswer)
       .answers(GetPantryLedgerAnalyticsDocument, ledgerAnswer),
   );
-  renderOnDevice(<PantryAnalytics route={{ params: { pantryId: 'p1' } }} />, {
-    seed: [anAccount({ pricesOn }), theUnits('g', 'l', 'cup', 'kg', 'pc')],
-    link: server.link,
-  });
+  // The screen itself: its registration loads it lazily, which Jest can't.
+  renderScreenOnDevice(
+    PantryAnalytics,
+    { name: 'PantryAnalytics', params: { pantryId: 'p1' } },
+    {
+      seed: [anAccount({ pricesOn }), theUnits('g', 'l', 'cup', 'kg', 'pc')],
+      link: server.link,
+    },
+  );
   for (const read of READS) await server.answered(read);
   return server;
 }

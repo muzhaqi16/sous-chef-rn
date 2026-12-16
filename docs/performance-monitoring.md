@@ -6,9 +6,6 @@
 >
 > | Named here                                    | Reality                                                                                                                                                                                                                                  |
 > | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-> | `useRenderTime`                               | Renamed to `useCommitTracking` (`src/hooks/performance/useCommitTracking.ts`). It reports the gap BETWEEN commits, not render cost.                                                                                                      |
-> | `useMemoryMonitor`                            | Deleted. Only the `MemoryMonitor` service survives.                                                                                                                                                                                      |
-> | `useFilterTransition`                         | Deleted.                                                                                                                                                                                                                                 |
 > | `useDeferredSearch` "uses `useDeferredValue`" | It does NOT, deliberately. It debounces (150 ms). A deferred render is interruptible, which is exactly what produces `index out of bounds, not enough layouts` when the result feeds a FlashList — see `flashlist-layout-index-race.md`. |
 >
 > The metric list below is also incomplete — `docs/telemetry-setup.md`
@@ -22,32 +19,26 @@ This document describes the performance monitoring infrastructure added to the S
 
 ## Features
 
-### 1. Component Render Tracking
+### 1. Commit Tracking
 
-- **Hook**: `useRenderTime(componentName, options?)`
+- **Hook**: `useCommitTracking(componentName, options?)`
+  (`src/hooks/performance/useCommitTracking.ts`)
 - **Availability**: All builds. Reporting is gated by `enabled` and
-  `sampleRate`, not by `__DEV__` — the production `slowRenderThreshold` of 16ms
-  only means something if the hook runs there. Console output stays dev-only.
-  Guarded by `useRenderTime.test.ts` ("reports in production builds").
-- **Metrics Tracked**:
-  - Render count
-  - Average render time
-  - Maximum render time
-  - Last render time
-- **Features**:
-  - Configurable sampling rate (default: 100% dev, 20% release)
-  - Slow render detection (threshold: 16ms for 60fps)
-  - Automatic telemetry reporting
+  `sampleRate` (every commit in development, 20% in release), not by
+  `__DEV__`. Console output stays dev-only.
+- **Metrics**: `component_render_count` and `component_commit_gap_ms`, the
+  wall-clock gap between commits. It is not render cost: release builds strip
+  `<Profiler onRender>`'s `actualDuration` (`ReactFabric-prod.js`). Many
+  commits with no input mean churn. A gap over a second, or one across a trip
+  to the background, is discarded.
 
 ### 2. Memory Monitoring
 
 - **Service**: `MemoryMonitor` (singleton)
-- **Hook**: `useMemoryMonitor(componentName, options?)`
 - **Metrics Tracked**:
   - Memory used (bytes)
   - Memory limit (if available)
   - Usage percentage
-  - Memory delta on mount/unmount
 - **Features**:
   - Periodic sampling (default: 10s intervals)
   - Warning thresholds (80% warning, 95% critical)
@@ -86,16 +77,7 @@ This document describes the performance monitoring infrastructure added to the S
   - Optional `isReady` gate to defer until interactive
   - Properties function called lazily via `setTimeout` so refs can be read
 
-### 6. Filter Transition
-
-- **Hook**: `useFilterTransition(options)`
-- **Features**:
-  - Non-blocking filter state transitions via React 18's `useTransition`
-  - `isPending` flag for loading indicators
-  - Auto-applies filter when items or filterFn change
-  - Extended variant `useFilterTransitionWithDeps` for additional dependency tracking
-
-### 7. Deferred Search
+### 6. Deferred Search
 
 - **Hook**: `useDeferredSearch(options)`
 - **Features**:
@@ -105,7 +87,7 @@ This document describes the performance monitoring infrastructure added to the S
   - Configurable minimum query length
   - Extended variant `useDeferredSearchWithSort` for combined search + sort
 
-### 8. Deferred Render
+### 7. Deferred Render
 
 - **Hook**: `useDeferredRender(delay?)`
 - **Features**:
@@ -113,15 +95,7 @@ This document describes the performance monitoring infrastructure added to the S
   - Uses `useDeferredValue` with initial value — replaces `requestIdleCallback` (iOS reliability issues)
   - Ideal for gating heavy renders behind skeleton placeholders
 
-### 9. After Interaction
-
-- **Hook**: `useAfterInteraction(callback, options?)`
-- **Features**:
-  - Runs callback via `requestIdleCallback()` after navigation animations settle
-  - Ensures heavy work doesn't interfere with navigation transitions
-  - `enabled` gate option
-
-### 10. Performance Dashboard
+### 8. Performance Dashboard
 
 - **Location**: Profile → Performance Dashboard (from profile settings list)
 - **Availability**: Development builds only (`__DEV__`)
@@ -138,42 +112,13 @@ This document describes the performance monitoring infrastructure added to the S
 ```
 Component/Screen
     ↓
-Performance Hook (useRenderTime, useScreenTransition, useMemoryMonitor, etc.)
+Performance Hook (useCommitTracking, useScreenTransition, etc.)
     ↓
 Telemetry Service (metrics reporting)
     ↓
 Performance Store (isolated Zustand store — separate from main app store)
     ↓
 Performance Dashboard (UI)
-```
-
-### File Structure
-
-```
-src/
-├── services/
-│   └── performance/
-│       ├── types.ts              # Type definitions
-│       ├── MemoryMonitor.ts      # Memory monitoring service
-│       └── NativePerformanceService.ts # Central observer (startup, measures, HTTP)
-├── hooks/
-│   └── performance/
-│       ├── useRenderTime.ts      # Component render tracking
-│       ├── useMemoryMonitor.ts   # Memory usage tracking
-│       ├── useScreenTransition.ts # Screen navigation tracking
-│       ├── useFPSMonitor.ts      # Frame rate monitoring (DEV only)
-│       ├── useScreenTelemetry.ts # One-time screen view tracking
-│       ├── useFilterTransition.ts # Non-blocking filter transitions
-│       ├── useDeferredSearch.ts  # Responsive search (debounced, NOT deferred)
-│       ├── useDeferredRender.ts  # Deferred render until idle
-│       └── useAfterInteraction.ts # Run callback via requestIdleCallback
-├── store/
-│   ├── performanceStore.ts       # Isolated performance Zustand store
-│   └── slices/
-│       └── performanceSlice.ts   # Performance state management
-└── screens/
-    └── profile/
-        └── PerformanceDashboard.tsx # Dashboard UI
 ```
 
 ## Implementation Details
@@ -219,7 +164,7 @@ interface PerformanceConfig {
   trackMemory: boolean;
   trackScreens: boolean;
   sampleRate: number;
-  slowRenderThreshold: number;
+  flashListInstrumentationSampleRate: number;
   memoryWarningThreshold: number;
   maxMemorySnapshots: number;
 }
@@ -228,19 +173,21 @@ interface PerformanceConfig {
 ### Configuration Defaults
 
 ```typescript
+// src/services/performance/types.ts; the tracking switches are
+// PERFORMANCE_TRACKING in src/store/slices/performanceSlice.ts.
 const DEFAULT_PERFORMANCE_CONFIG = {
-  enabled: true, // Enabled in all environments — telemetry pipeline handles routing
-  trackRenders: true, // Track component renders (sampled in production)
-  trackMemory: false, // Disabled — RN memory APIs are unreliable
-  trackScreens: true, // Track screen transitions in all environments
-  sampleRate: __DEV__ ? 1.0 : 0.2, // 100% in dev, 20% in release
-  slowRenderThreshold: __DEV__ ? 500 : 16, // Android emulator adds 5-10x overhead; 16ms = 60fps for production
-  memoryWarningThreshold: 80, // Warn at 80% memory usage
-  maxMemorySnapshots: 100, // Keep last 100 snapshots
+  enabled: true, // on everywhere; the telemetry pipeline handles routing
+  trackRenders: true,
+  trackMemory: false, // RN memory APIs are unreliable
+  trackScreens: true,
+  sampleRate: __DEV__ ? 1.0 : 0.2, // commit-gap emission
+  flashListInstrumentationSampleRate: __DEV__ ? 1.0 : 0.05,
+  memoryWarningThreshold: 80,
+  maxMemorySnapshots: 100,
 };
 ```
 
-### 11. Native Performance Service
+### 9. Native Performance Service
 
 - **Service**: `NativePerformanceService` (singleton)
 - **Library**: `react-native-performance` v6
@@ -271,41 +218,18 @@ export const MyScreen: React.FC = () => {
 };
 ```
 
-### 2. Track Component Renders
+### 2. Track Component Commits
 
 ```typescript
-import { useRenderTime } from '#hooks/performance';
+import { useCommitTracking } from '#hooks/performance/useCommitTracking';
 
-export const MyComponent: React.FC = () => {
-  // Track render performance with custom options
-  useRenderTime('MyComponent', {
-    enabled: __DEV__,
-    sampleRate: 1.0,
-    slowThreshold: 16,
-  });
-
+export function MyComponent() {
+  useCommitTracking('MyComponent');
   return <View>...</View>;
-};
+}
 ```
 
-### 3. Monitor Component Memory
-
-```typescript
-import { useMemoryMonitor } from '#hooks/performance';
-
-export const ImageHeavyComponent: React.FC = () => {
-  // Track memory usage on mount/unmount
-  useMemoryMonitor('ImageHeavyComponent', {
-    enabled: __DEV__,
-    trackMount: true,
-    trackUnmount: true,
-  });
-
-  return <View>...</View>;
-};
-```
-
-### 4. Access Performance Data
+### 3. Access Performance Data
 
 ```typescript
 import { usePerformanceMetrics } from '#store/performanceStore';
@@ -420,7 +344,6 @@ attribution only.
 
 ### Performance Thresholds
 
-- **Render Time**: Target <16ms (60fps)
 - **Screen Transition**: Target <500ms
 - **Memory Growth**: Warning if >10MB not released on unmount
 
@@ -796,35 +719,6 @@ with a load average under 4.
 - [React Performance Profiling](https://react.dev/reference/react/Profiler)
 - [React Native Performance](https://reactnative.dev/docs/performance)
 - [Performance API](https://developer.mozilla.org/en-US/docs/Web/API/Performance)
-
-## Changelog
-
-### Doc update (2026-02-22)
-
-Updated documentation to reflect current codebase state:
-
-- Fixed store access pattern (`usePerformanceStore` from isolated store)
-- Added missing hook descriptions (useFPSMonitor, useScreenTelemetry, useFilterTransition, useDeferredSearch, useDeferredRender, useAfterInteraction)
-- Updated file structure to match actual files (removed nonexistent index.ts barrel files)
-- Fixed config defaults (enabled in all envs, trackMemory disabled, slowRenderThreshold varies by env)
-- Fixed MemoryMonitor description (uses react-native-device-info, not platform-specific fallbacks)
-- Updated integration points to list all 19 screens using useScreenTransition
-- Fixed Performance Dashboard navigation path (ProfileScreen, not AppSettingsScreen)
-
-### Session 8 (2025-10-29)
-
-**Added:**
-
-- Performance types and interfaces (types.ts)
-- useRenderTime hook for component tracking
-- useMemoryMonitor hook for memory tracking
-- useScreenTransition hook for screen navigation
-- MemoryMonitor singleton service
-- performanceSlice for state management
-- PerformanceDashboard screen
-- Navigation routes for PerformanceDashboard
-
-**Status:** ✅ Complete
 
 ## Telemetry Transport
 

@@ -24,11 +24,6 @@ class MemoryMonitorService {
   private lastWarningTime: number = 0;
   private readonly warningCooldown: number = 30000; // 30 seconds between warnings
 
-  /**
-   * Start monitoring memory usage
-   *
-   * @param intervalMs - Sampling interval in milliseconds (default: 10000ms)
-   */
   start(intervalMs: number = 10000): void {
     if (this.enabled) {
       return; // Already running
@@ -57,12 +52,6 @@ class MemoryMonitorService {
     this.enabled = false;
   }
 
-  /**
-   * Take a memory snapshot
-   *
-   * @param context - Context or trigger for this snapshot
-   * @returns Memory snapshot or null if unavailable
-   */
   async takeSnapshot(context?: string): Promise<MemorySnapshot | null> {
     const memoryInfo = await this.getMemoryInfo();
 
@@ -106,11 +95,6 @@ class MemoryMonitorService {
     return snapshot;
   }
 
-  /**
-   * Get current memory info using react-native-device-info
-   *
-   * @returns Memory information or null if unavailable
-   */
   private async getMemoryInfo(): Promise<{
     usedBytes: number;
     limitBytes?: number;
@@ -135,11 +119,6 @@ class MemoryMonitorService {
     }
   }
 
-  /**
-   * Check memory warnings and emit if necessary
-   *
-   * @param snapshot - Current memory snapshot
-   */
   private checkMemoryWarnings(snapshot: MemorySnapshot): void {
     const now = Date.now();
 
@@ -174,11 +153,6 @@ class MemoryMonitorService {
     }
   }
 
-  /**
-   * Emit a memory warning
-   *
-   * @param warning - Memory warning to emit
-   */
   private emitWarning(warning: MemoryWarning): void {
     // Report to telemetry
     if (warning.level === MemoryWarningLevel.CRITICAL) {
@@ -203,20 +177,10 @@ class MemoryMonitorService {
     }
   }
 
-  /**
-   * Get all memory snapshots
-   *
-   * @returns Array of memory snapshots
-   */
   getSnapshots(): MemorySnapshot[] {
     return [...this.snapshots];
   }
 
-  /**
-   * Get the latest memory snapshot
-   *
-   * @returns Latest memory snapshot or null
-   */
   getLatestSnapshot(): MemorySnapshot | null {
     return this.snapshots[this.snapshots.length - 1] ?? null;
   }
@@ -228,11 +192,6 @@ class MemoryMonitorService {
     this.snapshots = [];
   }
 
-  /**
-   * Check if monitoring is enabled
-   *
-   * @returns True if monitoring is active
-   */
   isEnabled(): boolean {
     return this.enabled;
   }

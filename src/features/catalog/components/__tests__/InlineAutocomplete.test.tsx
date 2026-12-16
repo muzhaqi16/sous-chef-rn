@@ -51,6 +51,55 @@ const EntryListHarness: React.FC<{ onRows: (rows: Row[]) => void }> = ({
   );
 };
 
+const field = {
+  value: '',
+  onChangeText: () => {},
+  items: [] as string[],
+  renderItem: (item: string) => <Text>{item}</Text>,
+  keyExtractor: (item: string) => item,
+  onSelect: () => {},
+};
+
+describe('InlineAutocomplete as a field', () => {
+  it('shows its label, placeholder and error', () => {
+    render(
+      <InlineAutocomplete
+        {...field}
+        label="Brand"
+        placeholder="e.g. Organic Valley"
+        error="Pick a brand"
+      />,
+    );
+
+    expect(screen.getByText('Brand')).toBeOnTheScreen();
+    expect(
+      screen.getByPlaceholderText('e.g. Organic Valley'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Pick a brand')).toBeOnTheScreen();
+  });
+
+  it('is named by its visible label, with required and its error', () => {
+    render(
+      <InlineAutocomplete
+        {...field}
+        label="Brand"
+        required
+        error="Pick a brand"
+        placeholder="e.g. Organic Valley"
+        testID="brand"
+      />,
+    );
+    const input = screen.getByTestId('brand');
+
+    expect(input.props.accessibilityLabel).toBe(
+      t('a11y.requiredField', { label: 'Brand' }),
+    );
+    expect(input.props.accessibilityHint).toBe(
+      t('a11y.fieldError', { error: 'Pick a brand' }),
+    );
+  });
+});
+
 describe('InlineAutocomplete', () => {
   beforeEach(() => {
     jest.useFakeTimers();

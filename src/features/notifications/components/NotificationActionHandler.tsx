@@ -3,6 +3,7 @@ import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { StockCheckSheet } from '#features/pantry/ui/StockCheckSheet';
 import { InvitationAcceptanceModal } from './InvitationAcceptanceModal';
+import { useReminderStockCheck } from './useReminderStockCheck';
 import type { InvitationData } from '#features/notifications/types';
 import {
   reminderStackIds,
@@ -10,7 +11,6 @@ import {
   type NotificationData,
 } from '#features/notifications/domain/notification';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useSetHomeAndPantry } from '#store/useAppStore';
 import { useNotificationActionData } from '#features/notifications/hooks/useNotificationActionData';
 import { firstNonBlank } from '#domain/firstNonBlank';
@@ -42,13 +42,9 @@ export const NotificationActionHandler: React.FC<
   const [currentNotificationId, setCurrentNotificationId] = useState<
     string | null
   >(null);
-
-  // The stacks a reminder named, kept while its check closes.
-  const [reminderStacks, setReminderStacks] = useState<readonly string[]>([]);
-  const [reminderOpen, setReminderOpen] = useState(false);
   const { toPantryMain, toPantryItemDetail, toShoppingListMain } =
     useAppNavigation();
-  const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
+  const stockCheck = useReminderStockCheck();
   const setHomeAndPantry = useSetHomeAndPantry();
   const { removeNotification } = useNotificationActionData();
   const showInvitationModal = (notification: Notification) => {
@@ -79,20 +75,16 @@ export const NotificationActionHandler: React.FC<
   };
 
   /**
-   * A reminder opens the stock check of the stacks it names. With stock checks
-   * off it opens the one stack it names, or the pantry for several.
+   * A reminder opens the stock check of the stacks it names. With no stock
+   * check it opens the one stack it names, or the pantry for several.
    */
   const openReminder = (notification: Notification) => {
     const stacks = reminderStackIds(notification);
     const [only, ...more] = stacks;
     if (!only) return;
-    if (!stockCheckOn) {
-      if (more.length === 0) toPantryItemDetail({ itemId: only });
-      else toPantryMain();
-      return;
-    }
-    setReminderStacks(stacks);
-    setReminderOpen(true);
+    if (stockCheck) stockCheck.openOn(stacks);
+    else if (more.length === 0) toPantryItemDetail({ itemId: only });
+    else toPantryMain();
   };
 
   const handleNotificationAction = (notification: Notification) => {
@@ -167,11 +159,7 @@ export const NotificationActionHandler: React.FC<
         onReject={handleInvitationReject}
       />
 
-      <StockCheckSheet
-        visible={reminderOpen}
-        pantryItemIds={reminderStacks}
-        onDismiss={() => setReminderOpen(false)}
-      />
+      {stockCheck ? <StockCheckSheet {...stockCheck.sheet} /> : null}
     </>
   );
 };

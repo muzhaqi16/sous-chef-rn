@@ -23,8 +23,12 @@ interface SpotlightTooltipProps {
   containerStyle: StyleProp<ViewStyle>;
   /** Absolute position of the pointer arrow; none when the card cannot sit beside the target. */
   arrowStyle: StyleProp<ViewStyle> | null;
-  /** Reanimated entry/cross-fade style for the card. */
+  /** Reanimated entry style for the card. */
   animatedStyle: React.ComponentProps<typeof Animated.View>['style'];
+  /** How the card of a step after the first comes in. */
+  entering?: React.ComponentProps<typeof Animated.View>['entering'];
+  /** How the card leaves when the next step's replaces it. */
+  exiting?: React.ComponentProps<typeof Animated.View>['exiting'];
   onLayout: (event: LayoutChangeEvent) => void;
   title: string;
   subtitle?: string;
@@ -51,6 +55,8 @@ export const SpotlightTooltip: React.FC<SpotlightTooltipProps> = ({
   containerStyle,
   arrowStyle,
   animatedStyle,
+  entering,
+  exiting,
   onLayout,
   title,
   subtitle,
@@ -100,64 +106,68 @@ export const SpotlightTooltip: React.FC<SpotlightTooltipProps> = ({
 
   return (
     <View style={[styles.position, containerStyle]} onLayout={onLayout}>
-      <Animated.View
-        style={[styles.card, surfaceStyle, animatedStyle]}
-        onAccessibilityEscape={onClose}
-      >
-        {arrowStyle ? <View style={[styles.arrow, arrowStyle]} /> : null}
-
-        <View
-          ref={textRef}
-          accessible
-          accessibilityRole="text"
-          accessibilityLabel={spoken}
-          style={styles.text}
+      {/* The fades sit on a style-less view: the card's own opacity, and the
+          position's while unmeasured, would be overwritten. */}
+      <Animated.View entering={entering} exiting={exiting} collapsable={false}>
+        <Animated.View
+          style={[styles.card, surfaceStyle, animatedStyle]}
+          onAccessibilityEscape={onClose}
         >
-          {progress ? (
-            <Text role="caption" tone="secondary">
-              {progress}
-            </Text>
-          ) : null}
-          <Text role="heading" accessibilityRole="header">
-            {title}
-          </Text>
-          {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}
-        </View>
+          {arrowStyle ? <View style={[styles.arrow, arrowStyle]} /> : null}
 
-        <View style={styles.actions}>
-          <Pressable
-            onPress={onClose}
-            style={styles.textAction}
-            accessibilityRole="button"
-            testID={kitTestIDs.spotlightNotNowButton}
+          <View
+            ref={textRef}
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={spoken}
+            style={styles.text}
           >
-            <Text role="bodyStrong" tone="secondary">
-              {t('labels.notNow')}
+            {progress ? (
+              <Text role="caption" tone="secondary">
+                {progress}
+              </Text>
+            ) : null}
+            <Text role="heading" accessibilityRole="header">
+              {title}
             </Text>
-          </Pressable>
-          {/* Got it already ends the tour on its last step, unless that step
-              waits for the user's action and has none. */}
-          {several && (!isLast || waitsForAction) ? (
+            {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}
+          </View>
+
+          <View style={styles.actions}>
             <Pressable
-              onPress={onDismiss}
+              onPress={onClose}
               style={styles.textAction}
               accessibilityRole="button"
-              testID={kitTestIDs.spotlightEndButton}
+              testID={kitTestIDs.spotlightNotNowButton}
             >
               <Text role="bodyStrong" tone="secondary">
-                {t('tutorial.endTour')}
+                {t('labels.notNow')}
               </Text>
             </Pressable>
-          ) : null}
-          {primary ? (
-            <Button
-              title={primary.label}
-              onPress={primary.onPress}
-              style={styles.primary}
-              testID={kitTestIDs.spotlightPrimaryButton}
-            />
-          ) : null}
-        </View>
+            {/* Got it already ends the tour on its last step, unless that step
+              waits for the user's action and has none. */}
+            {several && (!isLast || waitsForAction) ? (
+              <Pressable
+                onPress={onDismiss}
+                style={styles.textAction}
+                accessibilityRole="button"
+                testID={kitTestIDs.spotlightEndButton}
+              >
+                <Text role="bodyStrong" tone="secondary">
+                  {t('tutorial.endTour')}
+                </Text>
+              </Pressable>
+            ) : null}
+            {primary ? (
+              <Button
+                title={primary.label}
+                onPress={primary.onPress}
+                style={styles.primary}
+                testID={kitTestIDs.spotlightPrimaryButton}
+              />
+            ) : null}
+          </View>
+        </Animated.View>
       </Animated.View>
     </View>
   );

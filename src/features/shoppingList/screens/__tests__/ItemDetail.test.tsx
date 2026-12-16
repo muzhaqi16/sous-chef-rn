@@ -1,10 +1,12 @@
-import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { theReference } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  barTitle,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import {
@@ -15,7 +17,7 @@ import {
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { CachedImage } from '#components/atoms/CachedImage';
-import { ShoppingListItemDetail } from '../ItemDetail';
+import { shoppingListDetailScreens } from '../registration';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
@@ -26,11 +28,6 @@ import {
   Priority,
 } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const ME = 'u1';
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
@@ -58,7 +55,18 @@ beforeEach(() => {
 });
 
 describe('ShoppingListItemDetail', () => {
-  const route = { params: { listId: 'sl1', itemId: 'si1' } };
+  /** The detail of line si1 of list sl1, on a device holding `seed`. */
+  const renderDetail = (
+    options: NonNullable<Parameters<typeof renderScreenOnDevice>[2]>,
+  ) =>
+    renderScreenOnDevice(
+      shoppingListDetailScreens.ItemDetail,
+      { name: 'ItemDetail', params: { listId: 'sl1', itemId: 'si1' } },
+      {
+        screens: { EditItem: standIn, PurchaseHistory: standIn },
+        ...options,
+      },
+    );
 
   /**
    * The detail, open on `line` in a list the feed read in full, signed in as
@@ -68,7 +76,7 @@ describe('ShoppingListItemDetail', () => {
     line: ShoppingListLineSeed,
     { server = new EdgeServer(), pricesOn = true, imagesOn = true } = {},
   ) {
-    renderOnDevice(<ShoppingListItemDetail route={route} />, {
+    renderDetail({
       seed: [
         anAccount({
           id: ME,
@@ -91,9 +99,7 @@ describe('ShoppingListItemDetail', () => {
 
   /** The detail before any list is held: the feed has not read it yet. */
   const openBeforeTheList = () =>
-    renderOnDevice(<ShoppingListItemDetail route={route} />, {
-      seed: [anAccount({ id: ME })],
-    });
+    renderDetail({ seed: [anAccount({ id: ME })] });
 
   it('opens the line’s edit', () => {
     openDetail(bread());
@@ -102,10 +108,11 @@ describe('ShoppingListItemDetail', () => {
       screen.getByTestId(shoppingListTestIDs.itemDetailEditButton),
     );
 
-    expect(mockNav.toEditItem).toHaveBeenCalledWith({
-      listId: 'sl1',
-      itemId: 'si1',
-    });
+    expect(
+      screen.getByText(
+        standInText('EditItem', { listId: 'sl1', itemId: 'si1' }),
+      ),
+    ).toBeVisible();
   });
 
   it('opens its purchase history', () => {
@@ -115,10 +122,11 @@ describe('ShoppingListItemDetail', () => {
 
     fireEvent.press(screen.getByText(t('labels.viewDetails')));
 
-    expect(mockNav.toPurchaseHistory).toHaveBeenCalledWith({
-      itemId: 'si1',
-      itemName: 'Bread',
-    });
+    expect(
+      screen.getByText(
+        standInText('PurchaseHistory', { itemId: 'si1', itemName: 'Bread' }),
+      ),
+    ).toBeVisible();
   });
 
   it('does not call a line still to buy purchased', () => {
@@ -162,7 +170,7 @@ describe('ShoppingListItemDetail', () => {
   it('names the screen in its bar while the item loads', () => {
     openBeforeTheList();
 
-    expect(screen.getByText('Item Details')).toBeTruthy();
+    expect(barTitle()).toBe('Item Details');
   });
 
   it('shows category', () => {
@@ -548,14 +556,14 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('says a line of a list the account no longer reaches is not found', () => {
-    renderOnDevice(<ShoppingListItemDetail route={route} />, {
+    renderDetail({
       seed: [anAccount({ id: ME }), aShoppingList({ id: 'sl2' })],
     });
     expect(screen.getByText('Item not found')).toBeTruthy();
   });
 
   it('says a line its list, read in full, lacks is not found', () => {
-    renderOnDevice(<ShoppingListItemDetail route={route} />, {
+    renderDetail({
       seed: [anAccount({ id: ME }), aShoppingList({ id: 'sl1' })],
     });
     expect(screen.getByText('Item not found')).toBeTruthy();

@@ -1,11 +1,13 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aMealPlan, noMealPlans } from '#/test-utils/builders/mealPlan';
+import { aRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { useHeldRecipe } from '#entities/recipe/heldRecipes';
 import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
@@ -48,10 +50,14 @@ function onPlans(
   seed: readonly Seed[],
   options?: { planId: string },
 ) {
-  return renderHookOnDevice(() => useAddRecipeToMealPlan(options), {
-    seed: [anAccount({ id: 'user-1' }), ...seed],
-    link: server.link,
-  }).result;
+  return renderHookOnDevice(
+    () => ({
+      ...useAddRecipeToMealPlan(options),
+      // The recipe's version as the device holds it, which its next edit sends.
+      recipeVersion: useHeldRecipe('r-1').recipe?.version,
+    }),
+    { seed: [anAccount({ id: 'user-1' }), ...seed], link: server.link },
+  ).result;
 }
 
 const add = async (
@@ -96,10 +102,14 @@ describe('useAddRecipeToMealPlan', () => {
     ['its first minute', dayFrom(2, 0, 0)],
     ['its last minute', dayFrom(2, 23, 59)],
   ])(
-    'creates the meal on the picked local day at %s, and says so',
+    'creates the meal on the picked local day at %s, and says so, the recipe as held',
     async (_label, picked) => {
       const server = queueing();
-      const result = onPlans(server, [thisWeek()]);
+      const result = onPlans(server, [
+        thisWeek(),
+        aRecipe({ id: 'r-1', version: 5 }),
+      ]);
+      expect(result.current.recipeVersion).toBe(5);
 
       const added = await add(result, picked);
 
@@ -118,6 +128,8 @@ describe('useAddRecipeToMealPlan', () => {
       expect(toastService.success).toHaveBeenCalledWith(
         t('toasts.addedToMealPlan'),
       );
+      // The meal names its recipe at version 0; the recipe keeps its own.
+      expect(result.current.recipeVersion).toBe(5);
     },
   );
 

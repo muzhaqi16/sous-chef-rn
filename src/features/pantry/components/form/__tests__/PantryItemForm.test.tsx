@@ -18,11 +18,13 @@ import {
 import {
   EdgeServer,
   renderOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import type { UnitType } from '#domain/measure';
 import { useStore } from '#store';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { kitTestIDs } from '#components/testIDs';
@@ -50,11 +52,15 @@ import {
   type PantryItemFormValues,
 } from '../pantryItemFormConfig';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The stack's detail, which the edit was opened from. */
+const DETAIL = {
+  name: 'PantryItemDetail',
+  params: { itemId: 'item-1' },
+} as const;
+const detailShows = () =>
+  expect(
+    screen.getByText(standInText(DETAIL.name, DETAIL.params)),
+  ).toBeVisible();
 
 interface NamedUnit {
   id: string;
@@ -119,11 +125,10 @@ let server = new EdgeServer();
 interface Render {
   /** The stack the device holds; null for one it does not. */
   stack?: PantryItemSeed | null;
-  onSuccess?: () => void;
 }
 
 /** The form as the edit screen mounts it, with the app's named fields. */
-function openForm({ stack = flour(), onSuccess }: Render = {}) {
+function openForm({ stack = flour() }: Render = {}) {
   server.answersFrom(SearchUnitsDocument, ({ query }) => ({
     searchUnits: SEARCHED.filter(
       unit => typeof query === 'string' && unit.name.startsWith(query),
@@ -131,7 +136,7 @@ function openForm({ stack = flour(), onSuccess }: Render = {}) {
   }));
   renderOnDevice(
     <FieldRendererProvider renderers={catalogFieldRenderers}>
-      <PantryItemForm itemId="item-1" onSuccess={onSuccess} />
+      <PantryItemForm itemId="item-1" />
     </FieldRendererProvider>,
     {
       seed: [
@@ -140,6 +145,7 @@ function openForm({ stack = flour(), onSuccess }: Render = {}) {
         theReference({ units: [KILOGRAM, ...SEARCHED].map(named) }),
       ],
       link: server.link,
+      from: DETAIL,
     },
   );
 }
@@ -169,6 +175,13 @@ async function searchAnswered() {
   await server.answered(SearchUnitsDocument);
 }
 
+/** Closes the form: each picker's sheet renders inline in Jest, with its own close, and the screen's comes first. */
+const close = () =>
+  fireEvent.press(screen.getAllByTestId(kitTestIDs.headerCloseButton)[0]!);
+
+/** Whether leaving has asked to discard what was typed, and how often. */
+const discardAsked = () => jest.mocked(alertService.alert).mock.calls.length;
+
 /** Saves, and waits for the stack's edit to be sent. */
 async function saveEdit() {
   fireEvent.press(saveButton());
@@ -195,11 +208,10 @@ describe('opening the form', () => {
   it('closes by going back', () => {
     openForm();
 
-    // Each picker's sheet renders inline in Jest, with its own close; the
-    // screen's comes first.
-    fireEvent.press(screen.getAllByTestId(kitTestIDs.headerCloseButton)[0]!);
+    close();
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(discardAsked()).toBe(0);
+    detailShows();
   });
 
   describe('offline', () => {
@@ -274,6 +286,27 @@ describe('where it is kept', () => {
     ]);
   });
 
+  it('saves a name typed over a pick as that name, after paging away and back', async () => {
+    openForm();
+    pickFreezer();
+    goTo('Basics');
+    goTo('Storage');
+
+    fireEvent.changeText(
+      field(t('itemForm.locationPlaceholder')),
+      'Garage shelf',
+    );
+    await saveEdit();
+
+    expect(edits()).toEqual([
+      expect.objectContaining({
+        storage: expect.objectContaining({
+          storageLocation: { name: 'Garage shelf' },
+        }),
+      }),
+    ]);
+  });
+
   it('saves a picked storage state', async () => {
     openForm();
     goTo('Storage');
@@ -290,26 +323,29 @@ describe('where it is kept', () => {
 });
 
 describe('saving', () => {
-  it('holds Save while the save is in flight, and reports success once it lands', async () => {
+  it('asks before leaving what was typed, and leaves without asking once the save lands', async () => {
     server.holds(UpdatePantryItemDocument).answers(UpdatePantryItemDocument, {
       updatePantryItem: {
         __typename: 'UpdatePantryItemPayload',
         pantryItem: { id: 'item-1' },
       },
     });
-    const onSuccess = jest.fn();
-    openForm({ onSuccess });
-    fireEvent.changeText(field(t('itemForm.placeholderItemName')), 'Rye flour');
+    openForm();
+    // Typed as a person types: the form reports what is dirty once its
+    // resolver has run.
+    await userEvent
+      .setup()
+      .type(field(t('itemForm.placeholderItemName')), ' (rye)');
+    close();
+    expect(discardAsked()).toBe(1);
 
     await saveEdit();
 
     expect(saveButton()).toBeDisabled();
-    expect(onSuccess).not.toHaveBeenCalled();
-
     await server.release(UpdatePantryItemDocument);
     await server.answered(UpdatePantryItemDocument);
-    expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(saveButton()).toBeEnabled();
+    expect(discardAsked()).toBe(1);
+    detailShows();
   });
 
   it('keeps tags under More options, and saves them as a list', async () => {

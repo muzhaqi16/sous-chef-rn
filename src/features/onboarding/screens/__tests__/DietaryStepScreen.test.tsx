@@ -1,5 +1,3 @@
-import React from 'react';
-import { CommonActions, StackActions } from '@react-navigation/native';
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { anAccount, type RestrictionSeed } from '#/test-utils/builders/account';
@@ -7,9 +5,9 @@ import { aHome } from '#/test-utils/builders/home';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
 } from '#/test-utils/builders/renderOnDevice';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
@@ -19,9 +17,7 @@ import { useStore } from '#store';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { CommonlyAvoidedFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import { DietaryStepScreen } from '../DietaryStepScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
+import { onboardingScreens } from '../registration';
 
 /** Offline, each answer is queued: the queue answers with no payload. */
 const queueing = () =>
@@ -33,27 +29,38 @@ const queueing = () =>
       itemsConnection: { edges: [{ node: { id: 'bacon', name: 'Bacon' } }] },
     });
 
-type Route = React.ComponentProps<typeof DietaryStepScreen>['route'];
-
+/** The step after the household's, or opened from the summary to change it. */
 async function arrive({
   restrictions = [],
   homes = [],
   server = queueing(),
-  route,
+  fromSummary = false,
 }: {
   restrictions?: readonly RestrictionSeed[];
   /** The homes the person is in. */
   homes?: readonly Seed[];
   server?: EdgeServer;
-  route?: Route;
+  fromSummary?: boolean;
 } = {}) {
-  renderOnDevice(<DietaryStepScreen route={route} />, {
-    seed: [
-      anAccount({ id: 'user-1', dietaryProfile: { id: 'dp-1' }, restrictions }),
-      ...homes,
-    ],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    onboardingScreens.Dietary,
+    fromSummary
+      ? { name: 'Dietary', params: { returnTo: 'OnboardingComplete' } }
+      : { name: 'Dietary' },
+    {
+      from: { name: fromSummary ? 'OnboardingComplete' : 'Household' },
+      screens: { Receipt: standIn },
+      seed: [
+        anAccount({
+          id: 'user-1',
+          dietaryProfile: { id: 'dp-1' },
+          restrictions,
+        }),
+        ...homes,
+      ],
+      link: server.link,
+    },
+  );
   await act(async () => undefined);
   return server;
 }
@@ -72,8 +79,8 @@ async function continueStep(user: ReturnType<typeof userEvent.setup>) {
 const added = (server: EdgeServer) =>
   server.requestsFor(AddDietaryRestrictionDocument).map(({ input }) => input);
 
-/** The receipt step follows, as setup left a pantry. */
-const movedOn = () => jest.mocked(CommonActions.navigate).mock.calls;
+/** The receipt step, which follows as setup left a pantry. */
+const receiptStep = () => screen.queryByText('Receipt');
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -91,7 +98,7 @@ describe('DietaryStepScreen — the primary button and the notices', () => {
     await continueStep(user);
 
     expect(server.received).toEqual([]);
-    expect(movedOn()).toEqual([['Receipt']]);
+    expect(receiptStep()).toBeVisible();
   });
 
   it('says how many choices it saves', async () => {
@@ -225,7 +232,7 @@ describe('DietaryStepScreen', () => {
     await continueStep(user);
 
     expect(server.received).toEqual([]);
-    expect(movedOn()).toEqual([['Receipt']]);
+    expect(receiptStep()).toBeVisible();
   });
 
   it('saves peanuts as an allergy, and moves on', async () => {
@@ -242,7 +249,7 @@ describe('DietaryStepScreen', () => {
         severity: 'ALLERGY',
       }),
     ]);
-    expect(movedOn()).toEqual([['Receipt']]);
+    expect(receiptStep()).toBeVisible();
   });
 
   it('saves milk as an intolerance once switched', async () => {
@@ -323,7 +330,7 @@ describe('DietaryStepScreen', () => {
     );
 
     expect(server.received).toEqual([]);
-    expect(movedOn()).toEqual([['Receipt']]);
+    expect(receiptStep()).toBeVisible();
   });
 
   it('stays on the step and says so when a choice is refused', async () => {
@@ -343,29 +350,25 @@ describe('DietaryStepScreen', () => {
     await server.answered(AddDietaryRestrictionDocument);
 
     expect(screen.getByText(t('onBoarding.dietarySaveFailed'))).toBeTruthy();
-    expect(movedOn()).toEqual([]);
+    expect(receiptStep()).toBeNull();
   });
 
   describe('opened from the completion summary', () => {
-    const fromSummary = { params: { returnTo: 'OnboardingComplete' as const } };
-
     it('saves, then returns to the summary', async () => {
       const user = userEvent.setup();
-      const server = await arrive({ route: fromSummary });
+      const server = await arrive({ fromSummary: true });
 
       await tap(user, t('recipes.intolerance.PEANUT'));
       await continueStep(user);
       await server.answered(AddDietaryRestrictionDocument);
 
       expect(added(server)).toHaveLength(1);
-      expect(useAppNavigation().navigation.dispatch).toHaveBeenCalledWith(
-        StackActions.pop(),
-      );
-      expect(movedOn()).toEqual([]);
+      expect(screen.getByText('OnboardingComplete')).toBeVisible();
+      expect(receiptStep()).toBeNull();
     });
 
     it('offers no Skip, since the answer is only being changed', async () => {
-      await arrive({ route: fromSummary });
+      await arrive({ fromSummary: true });
 
       expect(
         screen.queryByTestId(

@@ -5,7 +5,11 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { DeleteRecipeFolderDocument } from '#features/recipes/graphql/recipe.generated';
+import {
+  DeleteRecipeFolderDocument,
+  UpdateFavoriteRecipeDocument,
+} from '#features/recipes/graphql/recipe.generated';
+import { useRecipeSavedMetadata } from '#features/recipes/hooks/useRecipeSavedMetadata';
 import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
@@ -31,11 +35,16 @@ const queued = () =>
     deleteRecipeFolder: null,
   });
 
-/** The folder actions, and each saved recipe's folder as Saved reads it. */
+/**
+ * The folder actions, a save's own folder edit, and each saved recipe's folder
+ * as Saved reads it.
+ */
 function renderFolders(server: EdgeServer = queued()) {
   const rendered = renderHookOnDevice(
     () => ({
       ...useFolderActions(),
+      fileSave: useRecipeSavedMetadata({ recipeId: 'recipe-3' })
+        .handleUpdateFolder,
       folders: Object.fromEntries(
         useSavedRecipes().saves.map(save => [save.recipeId, save.folder]),
       ),
@@ -63,6 +72,42 @@ beforeEach(() => {
 describe('useFolderActions', () => {
   it('is not busy until asked', () => {
     const { result } = renderFolders();
+
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('is busy from the tap until the move settles', async () => {
+    const { result, server } = renderFolders(
+      new EdgeServer()
+        .answers(UpdateFavoriteRecipeDocument, { updateFavoriteRecipe: null })
+        .holds(UpdateFavoriteRecipeDocument)
+        .answers(DeleteRecipeFolderDocument, moved)
+        .holds(DeleteRecipeFolderDocument),
+    );
+
+    act(() => {
+      void result.current.fileSave('Weeknight');
+    });
+    await server.receives(UpdateFavoriteRecipeDocument);
+
+    let renaming: Promise<boolean> | undefined;
+    act(() => {
+      renaming = result.current.renameFolder('Weeknight', 'Dinners');
+    });
+
+    // The move waits behind the save's edit.
+    expect(server.requestsFor(DeleteRecipeFolderDocument)).toEqual([]);
+    expect(result.current.loading).toBe(true);
+
+    await server.release(UpdateFavoriteRecipeDocument);
+    await server.receives(DeleteRecipeFolderDocument);
+
+    expect(result.current.loading).toBe(true);
+
+    await server.release(DeleteRecipeFolderDocument);
+    await act(async () => {
+      await renaming;
+    });
 
     expect(result.current.loading).toBe(false);
   });

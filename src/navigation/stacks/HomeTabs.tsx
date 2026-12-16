@@ -54,12 +54,9 @@ const styles = StyleSheet.create(theme => ({
 }));
 
 // A literal, not a map built from the registry: react-navigation infers per-tab
-// param types only from a literal shape, and a dynamic object collapses all four
-// stacks to one generic type. Everything else about a tab comes from its
-// feature's manifest, and `HomeTabs.test.tsx` asserts the tab bar shows
-// `TAB_FEATURES`, in order. `TAB_APPEARANCE` is passed DOWN because
-// `FloatingTabBar` is kit code and must not import a feature; this file is the
-// composition root.
+// param types only from a literal shape. Everything else about a tab comes
+// from its feature's manifest (`HomeTabs.test.tsx`). `TAB_APPEARANCE` is passed
+// down because `FloatingTabBar` is kit code, which imports no feature.
 export const HomeTabs = createBottomTabNavigator({
   tabBar: props => <FloatingTabBar {...props} tabs={TAB_APPEARANCE} />,
   layout: HomeTabsLayout,
@@ -70,7 +67,6 @@ export const HomeTabs = createBottomTabNavigator({
   ),
   screenOptions: {
     headerShown: false,
-    tabBarHideOnKeyboard: true,
     lazy: true,
     // The most repeated transition in the app; a hard swap reads as cheap.
     animation: 'fade',

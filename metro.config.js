@@ -4,6 +4,7 @@ const {
 } = require('react-native-reanimated/metro-config');
 const { withUnistylesConfig } = require('react-native-unistyles/metro');
 const { generateEnv } = require('./scripts/generate-env');
+const { resolveSingleBuild } = require('./scripts/lib/singleBuildPackages');
 
 // Regenerate the build-time config (src/config/env.generated.ts) whenever Metro
 // starts or bundles — honors ENVFILE/process.env, so the dev server,
@@ -58,6 +59,7 @@ const config = {
       ...existingBlockList.filter(Boolean),
       ...blockedNativeBuildDirs,
     ],
+    resolveRequest: resolveSingleBuild,
   },
 };
 

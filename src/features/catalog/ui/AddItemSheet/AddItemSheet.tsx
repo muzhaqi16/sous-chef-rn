@@ -136,8 +136,7 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   // Handle selecting a search suggestion
   const handleSelectSearchSuggestion = (item: ItemSuggestion) => {
     onQuickAddSearchSuggestion(item);
-    // Clear search after adding
-    searchBarRef.current?.clear();
+    // The field shows `searchQuery`, so this empties it too.
     setSearchQuery('');
     resetAutocomplete();
   };

@@ -7,7 +7,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import type { Money } from '#domain/money';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
-import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
+import type { MealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
 import { useStore } from '#store';
 import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
 

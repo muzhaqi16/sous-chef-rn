@@ -58,9 +58,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          # The suppressions check reads the file at the PR's previous head.
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -216,6 +213,14 @@ jobs:
 
       - name: Install dependencies and generate GraphQL types
         uses: ./.github/actions/setup-deps
+
+      # The committed schema is what the pinned package prints. On a cache miss
+      # setup-deps has just rewritten it, which the diff catches; on a hit,
+      # `--check` fails when codegen would change it.
+      - name: Schema matches its pin
+        run: |
+          CI=1 npm run codegen:schema -- --check
+          git diff --exit-code -- src/graphql/generated/schema.graphql
 
       - name: Version sync
         run: node scripts/check-version-sync.mjs

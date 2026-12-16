@@ -3,13 +3,13 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
 import {
   AddBrandToListDocument,
@@ -19,7 +19,6 @@ import {
 } from '#features/profile/hooks/useBrandLists.generated';
 import { BrandListScreen } from '../BrandListScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#components/templates/SubScreen', () => {
   const { View, Pressable, Text } = require('react-native');
   return {
@@ -91,41 +90,43 @@ const listServer = () =>
       },
     });
 
-/** The Boycott list's screen; a list the device never held with `held: false`. */
+/**
+ * The Boycott list's screen, opened from the lists; a list the device never
+ * held with `held: false`.
+ */
 const openList = ({ held = true } = {}) => {
   const server = listServer();
-  renderOnDevice(<BrandListScreen route={route} />, {
-    seed: held
-      ? [
-          anAccount({
-            id: 'user-1',
-            brandLists: [
-              {
-                id: 'l-boycott',
-                name: 'Boycott',
-                brands: [
-                  {
-                    entryId: 'e-1',
-                    brandId: 'b-soda',
-                    name: 'SodaCo',
-                    reason: 'parent',
-                  },
-                ],
-              },
-            ],
-          }),
-        ]
-      : [],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    BrandListScreen,
+    { name: 'BrandList', params: { listId: 'l-boycott' } },
+    {
+      from: { name: 'BrandLists' },
+      seed: held
+        ? [
+            anAccount({
+              id: 'user-1',
+              brandLists: [
+                {
+                  id: 'l-boycott',
+                  name: 'Boycott',
+                  brands: [
+                    {
+                      entryId: 'e-1',
+                      brandId: 'b-soda',
+                      name: 'SodaCo',
+                      reason: 'parent',
+                    },
+                  ],
+                },
+              ],
+            }),
+          ]
+        : [],
+      link: server.link,
+    },
+  );
   return server;
 };
-
-const route = {
-  key: 'BrandList',
-  name: 'BrandList',
-  params: { listId: 'l-boycott' },
-} as const;
 
 describe('BrandListScreen', () => {
   beforeEach(() => {
@@ -215,7 +216,7 @@ describe('BrandListScreen', () => {
     destroy?.onPress?.();
     await server.receives(DeleteBrandListDocument);
 
-    expect(jest.mocked(useAppNavigation)().goBack).toHaveBeenCalled();
+    expect(screen.getByText(standInText('BrandLists'))).toBeVisible();
     expect(server.requestsFor(DeleteBrandListDocument)).toEqual([
       { input: { id: 'l-boycott' } },
     ]);

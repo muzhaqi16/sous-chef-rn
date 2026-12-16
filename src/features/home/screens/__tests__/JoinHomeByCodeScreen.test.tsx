@@ -1,8 +1,12 @@
-import React from 'react';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { t } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { navigationRef } from '#services/NavigationService';
 import {
   JoinHomeByCodeDocument,
   ShareLinkPreviewDocument,
@@ -13,22 +17,23 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { memoryIntents } from '#/test-utils/memoryPlatform';
 import { JoinHomeByCodeScreen } from '../JoinHomeByCodeScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const navigation = jest.mocked(useAppNavigation)();
-const toAuth = jest.spyOn(memoryIntents(), 'toAuth');
-
 const routeTo = (joinCode?: string, list?: string) => ({
-  key: 'JoinHomeByCode-1',
   name: 'JoinHomeByCode' as const,
   params: joinCode ? { joinCode, ...(list ? { list } : {}) } : {},
 });
+
+/** The app's tabs, beneath the join screen, opened on `tab` once it leaves. */
+const tabsOn = (tab: 'Pantry' | 'ShoppingList') =>
+  screen.getByText(standInText('Home', { screen: tab }), {
+    includeHiddenElements: true,
+  });
 
 /** A server that previews the home each code names; null names nothing. */
 const previewing = (homes: Record<string, string | null>) =>
@@ -47,7 +52,9 @@ const open = (
   route = routeTo('ABC123'),
   seed: readonly Seed[] = [anAccount({ id: 'user-1' })],
 ) =>
-  renderOnDevice(<JoinHomeByCodeScreen route={route} />, {
+  renderScreenOnDevice(JoinHomeByCodeScreen, route, {
+    from: { name: 'Home' },
+    screens: { Auth: standIn },
     seed,
     link: server.link,
   });
@@ -67,7 +74,7 @@ beforeEach(() => jest.clearAllMocks());
 it('keeps the code, with its link’s list, for after sign-in, and asks for it', async () => {
   open(new EdgeServer(), routeTo('ABC123', 'list-7'), []);
 
-  expect(toAuth).toHaveBeenCalled();
+  expect(screen.getByText(standInText('Auth'))).toBeVisible();
   expect(useStore.getState().pendingDeepLinkAction).toMatchObject({
     type: 'join_home',
     code: 'ABC123',
@@ -92,11 +99,13 @@ describe('a code a link carries', () => {
   // the same screen; the preview follows it, not the first code.
   it('previews the home a second link names', async () => {
     const server = previewing({ ABC123: 'Family Home', XYZ789: 'Beach House' });
-    const view = open(server);
+    open(server);
     await server.answered(ShareLinkPreviewDocument);
     expect(screen.getByText('Family Home')).toBeOnTheScreen();
 
-    view.rerender(<JoinHomeByCodeScreen route={routeTo('XYZ789')} />);
+    act(() => {
+      navigationRef.navigate('JoinHomeByCode', { joinCode: 'XYZ789' });
+    });
     await server.answered(ShareLinkPreviewDocument, 2);
 
     expect(screen.getByText('Beach House')).toBeOnTheScreen();
@@ -169,7 +178,7 @@ describe('joining', () => {
       { input: { joinCode: 'ABC123' } },
     ]);
     expect(useStore.getState().selectedHomeId).toBe('home-1');
-    expect(navigation.toPantryMain).toHaveBeenCalled();
+    expect(tabsOn('Pantry')).toBeVisible();
     expect(toastService.success).toHaveBeenCalledWith('Joined "Family Home"');
   });
 
@@ -182,8 +191,7 @@ describe('joining', () => {
       { input: { joinCode: 'ABC123', landingShoppingListId: 'list-7' } },
     ]);
     expect(useStore.getState().selectedShoppingListId).toBe('list-7');
-    expect(navigation.toShoppingListMain).toHaveBeenCalled();
-    expect(navigation.toPantryMain).not.toHaveBeenCalled();
+    expect(tabsOn('ShoppingList')).toBeVisible();
   });
 
   // The default-home guard swaps out a selected home the device does not
@@ -193,7 +201,7 @@ describe('joining', () => {
 
     await join(server, routeTo('ABC123'), false);
 
-    expect(navigation.toPantryMain).toHaveBeenCalled();
+    expect(tabsOn('Pantry')).toBeVisible();
     expect(useStore.getState().selectedHomeId).toBe('home-0');
   });
 });

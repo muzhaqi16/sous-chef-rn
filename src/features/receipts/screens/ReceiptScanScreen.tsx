@@ -10,9 +10,9 @@ import { Loading } from '#components/molecules/Loading';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReceiptFlowExits } from './receiptFlowExits';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { alertService } from '#services/alertService';
 import { useTranslation, type TranslationKey } from '#i18n';
+import { useReceiptReading } from './useReceiptReading';
 import { useReceiptScan } from './useReceiptScan';
 import {
   useServerReceiptParse,
@@ -119,8 +119,7 @@ export const ReceiptScanScreen: React.FC = () => {
   const exits = useReceiptFlowExits();
   const goBack = exits?.close ?? navigation.goBack;
   const toReceiptReview = exits?.toReview ?? navigation.toReceiptReview;
-  const serverParsing = useFeatureFlag('receiptParsing');
-  const deviceReading = useFeatureFlag('deviceReceiptReading');
+  const reading = useReceiptReading();
   const {
     status,
     draft,
@@ -134,12 +133,11 @@ export const ReceiptScanScreen: React.FC = () => {
     discard,
   } = useReceiptScan({
     onCancel: goBack,
-    serverParsing,
-    deviceReading,
+    ...reading,
   });
   // Only once the phone has had its go at the receipt.
   const { readingStatus, retryAt, slowPhotoRead } = useServerReceiptParse({
-    enabled: serverParsing && status === 'saved',
+    enabled: reading.serverParsing && status === 'saved',
   });
 
   const header: ScreenHeaderConfig = {
@@ -214,7 +212,7 @@ export const ReceiptScanScreen: React.FC = () => {
             {t('receipts.saved.title')}
           </Text>
           <Text role="body" tone="secondary">
-            {t(savedBodyOf(draft, serverParsing))}
+            {t(savedBodyOf(draft, reading.serverParsing))}
           </Text>
           {pickedFromLibrary ? (
             <Text role="body" tone="secondary">

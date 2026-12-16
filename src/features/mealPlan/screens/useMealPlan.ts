@@ -3,7 +3,7 @@ import {
   useHeldMealPlan,
   usePlannedMeals,
 } from '#entities/mealPlan/mealPlanData';
-import { useFeedStalled } from '#hooks/data/feedState';
+import { heldReadLoading, useFeedStalled } from '#hooks/data/feedState';
 
 /**
  * One plan and its meals from the device. A plan not held yet is loading while
@@ -18,7 +18,8 @@ export function useMealPlan(id: string | null) {
     mealPlan: plan,
     meals,
     planNotFound: notFound,
-    loading: !!id && !plan && !notFound && !offline && !stalled,
+    loading:
+      !!id && heldReadLoading({ held: !!plan, notFound, offline, stalled }),
     refetch,
   };
 }

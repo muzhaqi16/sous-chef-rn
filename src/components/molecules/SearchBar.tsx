@@ -1,9 +1,9 @@
 import React, {
-  forwardRef,
   type FC,
+  type Ref,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
-  useRef,
   useState,
 } from 'react';
 import type { StyleProp, ViewStyle, TextInputProps } from 'react-native';
@@ -11,7 +11,6 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
-import type { ThemedTextInputRef } from '#components/atoms/themedComponents';
 import { CountBadge } from '#components/atoms/CountBadge';
 import { Pressable } from '#components/atoms/themedComponents';
 import { gutterTargetGeometry } from '#components/molecules/BarActions';
@@ -28,11 +27,7 @@ export interface SearchBarAction {
   testID?: string;
 }
 
-/** The field's handle: it reaches the input inside a sheet or out. */
 export interface SearchBarRef {
-  clear: () => void;
-  focus: () => void;
-  blur: () => void;
   /** What the field shows, which a debounce may not have reported yet. */
   getValue: () => string;
 }
@@ -41,10 +36,12 @@ type SearchBarProps = Omit<
   TextInputProps,
   'style' | 'value' | 'defaultValue'
 > & {
+  ref?: Ref<SearchBarRef>;
   /**
    * The text to show: read when the field mounts, and again whenever it
-   * changes to something the field did not report, as a reset from outside.
-   * An echo of what was typed changes nothing.
+   * changes to something the field did not report, as a reset from outside,
+   * which drops a change not reported yet. An echo of what was typed changes
+   * nothing.
    */
   value?: string;
   /** What was typed, after `debounceMs` of quiet; a clear reports at once. */
@@ -85,103 +82,83 @@ const SearchAccessory: FC<{ action: SearchBarAction }> = ({ action }) => (
   </Pressable>
 );
 
-export const SearchBar = forwardRef<SearchBarRef, SearchBarProps>(
-  (
-    {
-      value,
-      onChangeText,
-      debounceMs = 0,
-      isLoading = false,
-      placeholder,
-      containerStyle,
-      inputStyle,
-      accessory,
-      onClear,
-      ...textInputProps
-    },
-    searchRef,
-  ) => {
-    const { t } = useTranslation();
-    const resolvedPlaceholder = placeholder ?? t('searchBar.placeholder');
+export const SearchBar = ({
+  ref,
+  value,
+  onChangeText,
+  debounceMs = 0,
+  isLoading = false,
+  placeholder,
+  containerStyle,
+  inputStyle,
+  accessory,
+  onClear,
+  ...textInputProps
+}: SearchBarProps) => {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? t('searchBar.placeholder');
 
-    const inputRef = useRef<ThemedTextInputRef>(null);
-    const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const [text, setText] = useState(value ?? '');
-    // What the caller was last told, so its echo is not read as a reset.
-    const [reported, setReported] = useState(value ?? '');
-    const [seenValue, setSeenValue] = useState(value);
-    if (value !== seenValue) {
-      setSeenValue(value);
-      if (value !== undefined && value !== reported) {
-        setText(value);
-        setReported(value);
-      }
+  const [text, setText] = useState(value ?? '');
+  // What the caller was last told, so its echo is not read as a reset.
+  const [reported, setReported] = useState(value ?? '');
+  const [seenValue, setSeenValue] = useState(value);
+  if (value !== seenValue) {
+    setSeenValue(value);
+    if (value !== undefined && value !== reported) {
+      setText(value);
+      setReported(value);
     }
+  }
 
-    const report = (next: string) => {
-      setReported(next);
-      onChangeText(next);
-    };
+  const report = (next: string) => {
+    setReported(next);
+    onChangeText(next);
+  };
 
-    const cancelPending = () => {
-      if (debounceTimer.current) clearTimeout(debounceTimer.current);
-      debounceTimer.current = null;
-    };
+  const reportTyped = useEffectEvent(() => report(text));
+  useEffect(() => {
+    if (text === reported) return;
+    const timer = setTimeout(() => reportTyped(), debounceMs);
+    return () => clearTimeout(timer);
+  }, [text, reported, debounceMs]);
 
-    useEffect(() => cancelPending, []);
+  const handleChangeText = (next: string) => {
+    setText(next);
+    if (debounceMs <= 0) report(next);
+  };
 
-    const handleChangeText = (next: string) => {
-      setText(next);
-      cancelPending();
-      if (debounceMs <= 0) {
-        report(next);
-        return;
-      }
-      debounceTimer.current = setTimeout(() => report(next), debounceMs);
-    };
+  // Empties the field and the filter it drives, at once.
+  const handleClear = () => {
+    setText('');
+    report('');
+    onClear?.();
+  };
 
-    // Empties the field and the filter it drives, at once.
-    const handleClear = () => {
-      cancelPending();
-      setText('');
-      report('');
-      onClear?.();
-    };
+  useImperativeHandle(ref, () => ({ getValue: () => text }));
 
-    useImperativeHandle(searchRef, () => ({
-      clear: handleClear,
-      focus: () => inputRef.current?.focus(),
-      blur: () => inputRef.current?.blur(),
-      getValue: () => text,
-    }));
+  return (
+    <View style={[styles.container(!!accessory), containerStyle]}>
+      <BaseInput
+        value={text}
+        onChangeText={handleChangeText}
+        placeholder={resolvedPlaceholder}
+        style={inputStyle}
+        containerStyle={[styles.inputContainer, commonStyles.shadow]}
+        showClearIcon={text.length > 0}
+        isLoading={isLoading}
+        onClear={handleClear}
+        // Every search field shows it, so every one reads as the same field.
+        leftIcon={<Icon name="search" size="xs" tone="textTertiary" />}
+        // A search names stores, brands and dishes no dictionary knows: iOS
+        // turned "aldi" into "Adi". A caller may turn it back on.
+        autoCorrect={false}
+        {...textInputProps}
+      />
 
-    return (
-      <View style={[styles.container(!!accessory), containerStyle]}>
-        <BaseInput
-          value={text}
-          ref={inputRef}
-          onChangeText={handleChangeText}
-          placeholder={resolvedPlaceholder}
-          style={inputStyle}
-          containerStyle={[styles.inputContainer, commonStyles.shadow]}
-          showClearIcon={text.length > 0}
-          isLoading={isLoading}
-          onClear={handleClear}
-          // Every search field shows it, so every one reads as the same field.
-          leftIcon={<Icon name="search" size="xs" tone="textTertiary" />}
-          // A search names stores, brands and dishes no dictionary knows: iOS
-          // turned "aldi" into "Adi". A caller may turn it back on.
-          autoCorrect={false}
-          {...textInputProps}
-        />
-
-        {accessory ? <SearchAccessory action={accessory} /> : null}
-      </View>
-    );
-  },
-);
-
-SearchBar.displayName = 'SearchBar';
+      {accessory ? <SearchAccessory action={accessory} /> : null}
+    </View>
+  );
+};
 
 const styles = StyleSheet.create(theme => {
   // The accessory is a whole target, its glyph on the gutter: the bar reaches

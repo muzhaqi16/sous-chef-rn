@@ -1,27 +1,16 @@
 import React from 'react';
-import { createStaticNavigation } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
-import { TabBarActionsProvider } from '#context/TabBarActionsContext';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   appForegrounded,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { HomeTabs } from '#navigation/stacks/HomeTabs';
 import { navigationRef } from '#services/NavigationService';
-
-// The resync reads which tab is on screen from a real container, whose
-// navigators read a real safe-area context (`use()` takes nothing else).
-jest.unmock('@react-navigation/native');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 // Each home tab stands in for its stack: what the tab asks, by its own id.
 jest.mock('#navigation/stacks/TodayStack', () => ({
@@ -50,10 +39,6 @@ function mockTab(id: string) {
   return <Missing recipeId={id} />;
 }
 
-const Navigation = createStaticNavigation(
-  createNativeStackNavigator({ screens: { Home: HomeTabs } }),
-);
-
 const showTab = (screen: 'Today' | 'Pantry') => {
   act(() => {
     navigationRef.navigate('Home', { screen });
@@ -69,15 +54,11 @@ it('leaves a home tab the app hides unread until it is shown', async () => {
   );
   const asked = () =>
     server.requestsFor(RecipeMissingIngredientsDocument).map(({ id }) => id);
-  renderOnDevice(
-    <TabBarActionsProvider>
-      <Navigation ref={navigationRef} />
-    </TabBarActionsProvider>,
-    {
-      seed: [anAccount({ id: 'user-1' })],
-      link: server.link,
-      resync: true,
-    },
+  // The resync reads which tab is on screen from the app's tabs.
+  renderScreenOnDevice(
+    HomeTabs,
+    { name: 'Home' },
+    { seed: [anAccount({ id: 'user-1' })], link: server.link, resync: true },
   );
   // A tab's screen renders, and asks, once its navigator has committed.
   await server.requested(RecipeMissingIngredientsDocument);

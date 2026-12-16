@@ -1,27 +1,22 @@
 'use no memo';
 
-import React from 'react';
-import type { ComponentProps } from 'react';
 import {
   act,
   fireEvent,
-  render,
   userEvent,
   screen,
 } from '@testing-library/react-native';
+import {
+  barTitle,
+  renderScreenOnDevice,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { Image } from 'react-native';
 import ImageEditor from '@react-native-community/image-editor';
 import { kitTestIDs } from '#components/testIDs';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { useStore } from '#store';
 import { ImageCropScreen } from '../ImageCropScreen';
-
-type ImageCropScreenProps = ComponentProps<typeof ImageCropScreen>;
-
-const mockGoBack = jest.fn();
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({ goBack: mockGoBack }),
-}));
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
@@ -46,52 +41,51 @@ jest
     },
   );
 
-const defaultProps: ImageCropScreenProps = {
-  route: {
-    params: {
-      imageFile: {
-        uri: 'file://test-image.jpg',
-        fileName: 'test.jpg',
-        fileSize: 500000,
-        type: 'image/jpeg',
+/** The crop screen over a picked photo, as the upload screen opens it. */
+const openCrop = () =>
+  renderScreenOnDevice(
+    ImageCropScreen,
+    {
+      name: 'ImageCrop',
+      params: {
+        imageFile: {
+          uri: 'file://test-image.jpg',
+          fileName: 'test.jpg',
+          fileSize: 500000,
+          type: 'image/jpeg',
+        },
       },
     },
-  },
-};
+    { from: { name: 'ProfilePhotoUpload' } },
+  );
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
 describe('ImageCropScreen', () => {
-  it('renders crop photo title', () => {
-    render(<ImageCropScreen {...defaultProps} />);
-    // Title and button both have 'Crop Photo' text
-    expect(screen.getAllByText('Crop Photo').length).toBeGreaterThanOrEqual(1);
-  });
-
   it('shows loading instructions initially', () => {
-    render(<ImageCropScreen {...defaultProps} />);
+    openCrop();
     expect(screen.getByText('Loading image...')).toBeTruthy();
   });
 
-  it('renders crop button', () => {
-    render(<ImageCropScreen {...defaultProps} />);
-    // The button and header both say 'Crop Photo'
-    expect(screen.getAllByText('Crop Photo').length).toBeGreaterThanOrEqual(2);
+  it('is titled, and draws its crop button', () => {
+    openCrop();
+    expect(barTitle()).toBe('Crop Photo');
+    expect(screen.getByText('Crop Photo')).toBeTruthy();
   });
 
   it('closes rather than goes back, being presented from the bottom', async () => {
     const user = userEvent.setup();
-    render(<ImageCropScreen {...defaultProps} />);
+    openCrop();
     expect(screen.queryByTestId(kitTestIDs.headerBackButton)).toBeNull();
     await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
-    expect(mockGoBack).toHaveBeenCalled();
+    expect(screen.getByText(standInText('ProfilePhotoUpload'))).toBeVisible();
   });
 
   it('leaves the cropped photo for the upload screen, then goes back', async () => {
     const user = userEvent.setup();
-    render(<ImageCropScreen {...defaultProps} />);
+    openCrop();
     fireEvent(screen.getByTestId(profileTestIDs.cropSourceImage), 'load');
 
     const cropButton = screen.getAllByText('Crop Photo').at(-1);
@@ -101,7 +95,7 @@ describe('ImageCropScreen', () => {
     await act(async () => {
       await crop?.value;
     });
-    expect(mockGoBack).toHaveBeenCalled();
+    expect(screen.getByText(standInText('ProfilePhotoUpload'))).toBeVisible();
 
     expect(useStore.getState().takePendingCroppedImage()).toEqual(
       expect.objectContaining({

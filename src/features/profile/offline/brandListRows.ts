@@ -4,13 +4,14 @@ import type {
   BrandListFields,
 } from '#entities/account/accountRows.generated';
 import { UseBrandLists_HeldBrandFragmentDoc } from '#features/profile/hooks/useBrandLists.generated';
+import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 
 /** A list as it shows before its answer: switched on, its first version. */
 export const newBrandListRow = (id: string, name: string): BrandListFields => ({
   id,
   name,
   isEnabled: true,
-  version: 0,
+  version: NEW_ROW_VERSION,
 });
 
 /** The brand's version as the cache holds it; 0 for one it has never read. */
@@ -39,7 +40,7 @@ export const newBrandEntryRow = (
   id: entry.id,
   brandListId: entry.listId,
   reason: entry.reason,
-  version: 0,
+  version: NEW_ROW_VERSION,
   brand: {
     __typename: 'Brand',
     id: entry.brand.id,

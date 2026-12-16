@@ -6,7 +6,7 @@ import { FormScreen } from '#components/templates/FormScreen';
 import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import {
   useRecipeFormWrites,
   type RecipeWriteFailure,
@@ -19,7 +19,7 @@ import { useCaptureDraft } from '#features/recipes/hooks/useCaptureDraft';
 import { useCaptureReview } from '#features/recipes/hooks/useCaptureReview';
 import { useCaptureSources } from '#features/recipes/hooks/useCaptureSources';
 import { useRecipeCaptureActions } from '#features/recipes/store/recipeCaptureStore';
-import { PasteIngredientsSheet } from '#features/recipes/components/recipeForm/PasteIngredientsSheet';
+import { useIngredientPasteSheet } from './useIngredientPasteSheet';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
 import { RecipeStepList } from '#features/recipes/components/recipeForm/RecipeStepList';
@@ -102,13 +102,7 @@ export const RecipeFormScreen: React.FC<
   }, [captureId, captureDraft, captureLink, populateFromCapture]);
   const { settle: settleCapture } = useRecipeCaptureActions();
 
-  // A landed save leaves from an effect: by then the render has turned the
-  // discard guard off, which a `goBack` in the save handler would still meet.
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (saved) goBack();
-  }, [saved, goBack]);
-  const unsavedChanges = form.isDirty && !saved;
+  const { unsavedChanges, leave } = useFormScreenExit(form.isDirty);
 
   // A refusal naming a field the form renders a message for lands on it. An
   // edit made elsewhere since the form loaded offers to reload the form from it.
@@ -144,7 +138,7 @@ export const RecipeFormScreen: React.FC<
       if (isEditMode && recipeId) {
         const outcome = await updateRecipe(recipeId, form.buildRecipeEdit());
         if (outcome.status === 'ok') {
-          setSaved(true);
+          leave();
           return;
         }
         reportFailure(outcome.failure);
@@ -155,7 +149,7 @@ export const RecipeFormScreen: React.FC<
       if (outcome.status === 'ok') {
         // The capture it finished leaves the Recipes tab.
         if (captureId) settleCapture(captureId);
-        setSaved(true);
+        leave();
         return;
       }
       reportFailure(outcome.failure);
@@ -184,8 +178,10 @@ export const RecipeFormScreen: React.FC<
     setIngredientEditor({});
   };
 
-  const [pasteVisible, setPasteVisible] = useState(false);
-  const pasteEnabled = useFeatureFlag('ingredientPaste');
+  const paste = useIngredientPasteSheet({
+    room: Math.max(0, MAX_RECIPE_INGREDIENTS - form.state.ingredients.length),
+    onPasted: form.appendIngredients,
+  });
   // A captured recipe's unlinked lines offer the items its capture proposed.
   const captureSources = useCaptureSources();
   const { review: captureReview } = useCaptureReview(
@@ -272,9 +268,7 @@ export const RecipeFormScreen: React.FC<
           onEditIngredient={handleEditIngredient}
           onRemoveIngredient={form.removeIngredient}
           onAddIngredient={handleAddIngredient}
-          onPasteIngredients={
-            pasteEnabled ? () => setPasteVisible(true) : undefined
-          }
+          onPasteIngredients={paste?.open}
         />
 
         {/* Steps */}
@@ -311,17 +305,7 @@ export const RecipeFormScreen: React.FC<
         onDismiss={() => setStepEditor(null)}
         onSave={handleSaveStep}
       />
-      {pasteEnabled ? (
-        <PasteIngredientsSheet
-          visible={pasteVisible}
-          onDismiss={() => setPasteVisible(false)}
-          room={Math.max(
-            0,
-            MAX_RECIPE_INGREDIENTS - form.state.ingredients.length,
-          )}
-          onPasted={form.appendIngredients}
-        />
-      ) : null}
+      {paste?.sheet}
     </>
   );
 };

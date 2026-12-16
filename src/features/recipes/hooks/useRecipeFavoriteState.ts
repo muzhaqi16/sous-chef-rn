@@ -12,8 +12,6 @@ export interface UseRecipeFavoriteStateParams {
   /** The recipe as the screen shows it; absent until it is read. */
   recipe: Pick<Recipe, 'id'> | undefined;
   savedDetails: SavedRecipe | null;
-  /** After a save lands, applied or queued. */
-  onSaved: () => void;
 }
 
 export interface UseRecipeFavoriteStateResult {
@@ -33,7 +31,6 @@ export interface UseRecipeFavoriteStateResult {
 export function useRecipeFavoriteState({
   recipe,
   savedDetails,
-  onSaved,
 }: UseRecipeFavoriteStateParams): UseRecipeFavoriteStateResult {
   const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
@@ -45,7 +42,6 @@ export function useRecipeFavoriteState({
   ): Promise<void> => {
     if (!(await save(recipeId, saveOptions))) return;
     toastService.success(t('recipes.recipeSavedToCollection'));
-    onSaved();
   };
 
   const handleSaveRecipe = (

@@ -24,8 +24,6 @@ import { ConsentSource } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AppSettingsScreen } from '../AppSettingsScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 type ConsentAnswer = { id: string; isGranted: boolean };
 
 /**
@@ -35,8 +33,10 @@ type ConsentAnswer = { id: string; isGranted: boolean };
 async function openSettings(
   server = new EdgeServer(),
   receiptPhotoConsent: ConsentAnswer | null = null,
+  buildFlags: { storeMode?: boolean; budgetAndPrices?: boolean } = {},
 ) {
   renderOnDevice(<AppSettingsScreen />, {
+    buildFlags,
     seed: [
       anAccount({
         id: 'user-1',
@@ -167,6 +167,23 @@ describe('app settings', () => {
     await server.receives(UpdateUserPreferencesDocument);
 
     expect(sent(server)).toMatchObject(input);
+  });
+
+  it.each([
+    { storeMode: true, budgetAndPrices: true },
+    { storeMode: true, budgetAndPrices: false },
+    { storeMode: false, budgetAndPrices: true },
+    { storeMode: false, budgetAndPrices: false },
+  ])('offers the shopping switches the build offers: %o', async flags => {
+    await openSettings(new EdgeServer(), null, flags);
+
+    expect({
+      storeMode: !!screen.queryByTestId(profileTestIDs.settingsStoreModeSwitch),
+      budgetAndPrices: !!screen.queryByTestId(
+        profileTestIDs.settingsBudgetAndPricesSwitch,
+      ),
+      section: !!screen.queryByText(t('labels.shopping')),
+    }).toEqual({ ...flags, section: flags.storeMode || flags.budgetAndPrices });
   });
 
   it('shows the device switches as the device keeps them', async () => {

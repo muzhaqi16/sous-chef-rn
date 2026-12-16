@@ -3,34 +3,24 @@
  * in DEV and production alike — `useFlashListPerformance` reports data churn
  * from it. Console logging stays DEV-only.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 export function useDataReferenceTracker<T>(
   value: T,
   label: string,
   onChange?: () => void,
 ): void {
-  const isFirstRender = useRef(true);
-  const labelRef = useRef(label);
-  const onChangeRef = useRef(onChange);
-
-  // Never assign ref.current during render.
-  useEffect(() => {
-    labelRef.current = label;
-  });
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  });
-
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
+  const seen = useRef(value);
+  const reportChange = useEffectEvent(() => {
     if (__DEV__) {
-      console.debug(`📊 [${labelRef.current}] data reference changed`);
+      console.debug(`📊 [${label}] data reference changed`);
     }
-    onChangeRef.current?.();
+    onChange?.();
+  });
+
+  useEffect(() => {
+    if (seen.current === value) return;
+    seen.current = value;
+    reportChange();
   }, [value]);
 }

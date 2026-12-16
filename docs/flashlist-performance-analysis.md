@@ -85,18 +85,14 @@ envelope**:
    deletes synchronously inside `onData`, and only avoided the refetch because
    Apollo defers the notify by a tick — a timing dependency, not a guarantee.
 
-**Fix:** `fetchPolicy: 'no-cache'` on both `useSubscription` calls
-(`usePantrySubscriptions.ts`, `useShoppingListSubscriptions.ts`). Every handler
-already reads entities back with a query (`PantryItemsForEvents`, the shopping-list
-read-backs), so nothing needed the envelope in the cache.
-`__tests__/apollo/subscriptionEnvelopeWrite.test.ts` performs the write against the
-real cache and asserts the incompleteness; the hook suites assert the envelope no
-longer reaches the cache.
+**Fix:** the subscription is `fetchPolicy: 'no-cache'`, as the change feed that
+replaced the per-list subscriptions still is (`useChangeFeed.ts`): its handlers
+read back what an event names, so nothing needs the envelope in the cache.
 
 **Validated on device (2026-08-20, Android dev build):** three pantry deletes and
 three shopping-list deletes produced zero list-query refetches — every
 `DeletePantryItem` / `RemoveItemFromShoppingList` now stands alone in the
-`consoleLink` log, where each used to be followed by `GetPantry` or both
+`consoleLink` log, where the control run showed each followed by `GetPantry` or both
 `GetShoppingListItemsFiltered` variants. `Data Ref Changes` per pantry delete fell
 from 3 to 2; no new long frames were recorded during the deletes; the subscription
 events still arrive (they log, they are just not written to the cache).
@@ -235,7 +231,7 @@ panel) is GPU-bound and unsolved.
 | 1   | Append-only merge never prunes; cache grows; cross-screen slowdown          | Merge is authoritative-first-page with a resilience guard (above). The surviving tail is the offline-first cold-start data, by design; deletes remove edges via `cache.modify`. **Closed (by design).**      |
 | 2   | `extractItems` rebuilt arrays every render; cascade through the pipeline    | `useConnectionData` → `usePreservedConnection` → `extractNodes` inside compiled hooks; the `SortableList.items` tracker shows one reference change per page. **Closed.**                                     |
 | 3   | Cache persistence serialises the whole cache on screen transition           | The save compares top-level keys by identity before any `JSON.stringify`; a detail-screen visit serialises once (~178 KB, median ~5 ms, p90 under 8 ms on an SM-S908U1, measured 2026-09-12). **Mitigated.** |
-| 4   | `resortEdges` sorts every `itemsConnection` variant on sort-changing events | Still runs once per `storeFieldName` variant (`useShoppingListSubscriptions.ts`). Not implicated in any measurement this round. **Open, low.**                                                               |
+| 4   | `resortEdges` sorts every `itemsConnection` variant on sort-changing events | Gone: the lists are rows (`useRowListLines`), with no connection to re-sort. **Closed.**                                                                                                                     |
 | 5   | No `maxItemsInRecyclePool` on either list                                   | Both lists use `FLASHLIST_DEFAULTS.fullScreen.maxItemsInRecyclePool` (15). **Closed.**                                                                                                                       |
 | 6   | `useDeferredValue` always on for the shopping list                          | Removed from all three lists — it opened the `not enough layouts` crash (`flashlist-layout-index-race.md`); the throughput it hid was issue 2 + per-array rows, fixed instead. **Closed.**                   |
 | 7   | Apollo watchers keep running on hidden tabs (`freezeOnBlur`)                | `HomeTabs` deliberately uses `inactiveBehavior: 'none'` — the background work is the accepted price of avoiding multi-second resumes (`.claude/rules/navigation.md`). **Closed (by design).**                |

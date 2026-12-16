@@ -206,7 +206,8 @@ const clearConnectionStableTimer = () => {
 /**
  * RN synthesises the same 1006 for a refused upgrade, an unreachable host and a
  * dead radio, so a dial closed before `opened` reports the close REASON and the
- * reachability label rather than a guess.
+ * reachability label rather than a guess. (graphql-ws 6.5.0; probe
+ * `wsRefusedUpgrade.library.test.ts`)
  */
 const reportDialFailedBeforeOpen = (
   code: number | undefined,

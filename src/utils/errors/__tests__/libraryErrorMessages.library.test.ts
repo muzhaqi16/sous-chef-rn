@@ -11,24 +11,14 @@ describe('graphql-js subscribe with a non-iterable resolver', () => {
     const schema = buildSchema(
       'type Query { ok: Boolean } type Subscription { probe: Boolean }',
     );
-    const error = await Promise.resolve()
-      .then(() =>
-        subscribe({
-          schema,
-          document: parse('subscription { probe }'),
-          rootValue: { probe: () => true },
-        }),
-      )
-      .then(
-        () => undefined,
-        (rejection: unknown) => rejection,
-      );
+    const result = await subscribe({
+      schema,
+      document: parse('subscription { probe }'),
+      rootValue: { probe: () => true },
+    });
+    const [error] = 'errors' in result ? result.errors ?? [] : [];
 
     expect(error).toBeInstanceOf(Error);
-    expect(
-      isNonIterableSubscriptionResolver(
-        error instanceof Error ? error : undefined,
-      ),
-    ).toBe(true);
+    expect(isNonIterableSubscriptionResolver(error)).toBe(true);
   });
 });

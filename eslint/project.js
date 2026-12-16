@@ -8,7 +8,10 @@
  */
 const path = require('node:path');
 const globals = require('globals');
-const { restrictedImports } = require('./restrictedImports');
+const {
+  restrictedImports,
+  restrictedProperties,
+} = require('./restrictedImports');
 const {
   restrictedSyntax,
   restrictedSyntaxForTests,
@@ -246,6 +249,7 @@ const base = {
     'react-hooks/todo': 'error',
 
     'no-restricted-imports': restrictedImports(),
+    'no-restricted-properties': restrictedProperties(),
     'no-restricted-syntax': restrictedSyntax(),
 
     'import/no-restricted-paths': ['error', { zones: BOUNDARY_ZONES }],
@@ -316,9 +320,7 @@ const base = {
       },
     ],
 
-    // A disable comment names its rules and says why (`-- reason`); a set of
-    // files is exempted here instead. A React hooks rule is never disabled:
-    // the compiler skips the whole function (compilerTryShapes.library.test.ts).
+    // Disable comments: docs/rules/README.md.
     'eslint-comments/require-description': 'error',
     'eslint-comments/no-unlimited-disable': 'error',
     'eslint-comments/disable-enable-pair': ['error', { allowWholeFile: true }],
@@ -650,7 +652,7 @@ const overrides = [
       'jest/no-conditional-expect': 'off',
       'jest/no-mocks-import': 'off',
       'jest/no-export': 'off',
-      // A test is named for the behaviour it checks, never for a bug.
+      // The test rule in CLAUDE.md § How rules are held.
       'jest/valid-title': [
         'error',
         {

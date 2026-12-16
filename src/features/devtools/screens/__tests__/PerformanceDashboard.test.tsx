@@ -5,7 +5,8 @@ import type {
   EntryType,
   PerformanceReactNativeMark,
 } from 'react-native-performance';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { MemoryMonitor } from '#services/performance/MemoryMonitor';
@@ -245,7 +246,7 @@ describe('who may open it', () => {
     },
   ])('$who: opens $opens', ({ debugBuild, devTools, opens }) => {
     viewer({ debugBuild, devTools });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.queryByText('Performance Tracking') !== null).toBe(opens);
     expect(
@@ -259,7 +260,7 @@ describe('who may open it', () => {
 describe('the tracking switches', () => {
   it('turn the other three off while tracking is off', () => {
     held({ isEnabled: false });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     for (const name of [
       'Track Component Renders',
@@ -277,7 +278,7 @@ describe('the tracking switches', () => {
     { name: 'Track Screen Transitions', field: 'trackScreens' },
   ] as const)('$name saves $field alone', ({ name, field }) => {
     held({ trackRenders: false, trackMemory: false, trackScreens: false });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
     const before = usePerformanceStore.getState();
 
     toggle(name, field === 'isEnabled' ? false : true);
@@ -295,7 +296,7 @@ describe('the tracking switches', () => {
 
   it('start memory sampling every ten seconds, with a first reading', async () => {
     const start = jest.spyOn(MemoryMonitor, 'start');
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     toggle('Track Memory Usage', true);
     await readingLands('monitor_start');
@@ -307,7 +308,7 @@ describe('the tracking switches', () => {
   });
 
   it('stop memory sampling when memory tracking goes off', async () => {
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
     toggle('Track Memory Usage', true);
     await readingLands('monitor_start');
 
@@ -317,7 +318,7 @@ describe('the tracking switches', () => {
   });
 
   it('stop memory sampling when tracking goes off', async () => {
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
     toggle('Track Memory Usage', true);
     await readingLands('monitor_start');
 
@@ -329,7 +330,7 @@ describe('the tracking switches', () => {
 
 describe('what it shows', () => {
   it('says nothing is collected yet, with nothing to clear', () => {
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.getByText(EMPTY)).toBeTruthy();
     expect(screen.queryByText(CLEAR)).toBeNull();
@@ -337,14 +338,14 @@ describe('what it shows', () => {
 
   it('says nothing while tracking is off', () => {
     held({ isEnabled: false });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.queryByText(EMPTY)).toBeNull();
   });
 
   it('counts memory readings alone as data', () => {
     held({ trackMemory: true, readings: [reading(40, 1)] });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.queryByText(EMPTY)).toBeNull();
     expect(screen.getByText(CLEAR)).toBeTruthy();
@@ -364,7 +365,7 @@ describe('what it shows', () => {
       screens: [screenMetric('Pantry', 120)],
       readings: [reading(40, 1)],
     });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.queryByText(card)).toBeNull();
   });
@@ -375,7 +376,7 @@ describe('what it shows', () => {
         component(`Component ${index + 1}`, index + 1),
       ),
     });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     const names = screen
       .getAllByText(/^Component \d+$/)
@@ -387,7 +388,7 @@ describe('what it shows', () => {
 
   it('lists screens slowest first', () => {
     held({ screens: [screenMetric('Fast', 50), screenMetric('Slow', 900)] });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     const names = screen
       .getAllByText(/^(Fast|Slow)$/)
@@ -402,7 +403,7 @@ describe('what it shows', () => {
         reading(percent, index),
       ),
     });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.getAllByText('70.0%').length).toBeGreaterThan(0);
     expect(screen.queryByText('20.0%')).toBeNull();
@@ -411,7 +412,7 @@ describe('what it shows', () => {
   it('shows the live frame rate in a debug build', () => {
     display.now = 0;
     jest.spyOn(Date, 'now').mockImplementation(() => display.now);
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     drawn(20, 1000);
     drawn(60, 1000);
@@ -430,7 +431,7 @@ describe('what it shows', () => {
         entry('runJsBundleEnd', 'react-native-mark', 420),
       ],
     });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.getByText('250.00ms')).toBeTruthy();
     expect(screen.getByText('120.00ms')).toBeTruthy();
@@ -443,7 +444,7 @@ describe('what it shows', () => {
         entry('https://second.example/b', 'resource', 2, 40),
       ],
     });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     const hosts = screen
       .getAllByText(/\.example$/)
@@ -452,7 +453,7 @@ describe('what it shows', () => {
   });
 
   it('says when it last updated', () => {
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     expect(screen.getByText(/^Last updated: \S/)).toBeTruthy();
   });
@@ -461,7 +462,7 @@ describe('what it shows', () => {
 describe('clearing', () => {
   it('asks first, and cancelling keeps the metrics', async () => {
     held({ components: [component('Row', 4)] });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     fireEvent.press(screen.getByText(CLEAR));
     expect(alertService.alert).toHaveBeenLastCalledWith(
@@ -477,7 +478,7 @@ describe('clearing', () => {
 
   it('empties the metrics and the recorded marks once confirmed', async () => {
     held({ components: [component('Row', 4)] });
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     fireEvent.press(screen.getByText(CLEAR));
     await answerAlert('Clear');
@@ -492,7 +493,7 @@ describe('pulling to refresh', () => {
   it('takes a memory reading while memory is tracked', async () => {
     held({ trackMemory: true });
     const takeSnapshot = jest.spyOn(MemoryMonitor, 'takeSnapshot');
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     await pullToRefresh();
     await readingLands('manual_refresh');
@@ -504,7 +505,7 @@ describe('pulling to refresh', () => {
   it('takes none while tracking is off', async () => {
     held({ isEnabled: false, trackMemory: true });
     const takeSnapshot = jest.spyOn(MemoryMonitor, 'takeSnapshot');
-    render(<PerformanceDashboard />);
+    renderOnDevice(<PerformanceDashboard />);
 
     await pullToRefresh();
 

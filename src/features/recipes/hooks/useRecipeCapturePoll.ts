@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import {
@@ -31,11 +31,7 @@ const SAFETY_POLL_MS = 15_000;
  */
 export function useRecipeCapturePoll(entry: CaptureEntry): void {
   const unavailable = useIsApiUnavailable();
-  const report = useCaptureOutcomeReporter();
-  const reportRef = useRef(report);
-  useEffect(() => {
-    reportRef.current = report;
-  });
+  const reportOutcome = useEffectEvent(useCaptureOutcomeReporter());
 
   const reading = entry.state === 'reading';
   const startedAt = Date.parse(entry.createdAt);
@@ -53,7 +49,7 @@ export function useRecipeCapturePoll(entry: CaptureEntry): void {
   useEffect(() => {
     if (!reading) return;
     const timer = setTimeout(
-      () => reportRef.current(entry.id, UNANSWERED_CAPTURE),
+      () => reportOutcome(entry.id, UNANSWERED_CAPTURE),
       Math.max(0, startedAt + CAPTURE_DEADLINE_MS - Date.now()),
     );
     return () => clearTimeout(timer);
@@ -97,10 +93,10 @@ export function useRecipeCapturePoll(entry: CaptureEntry): void {
     const capture = data.recipeCapture;
     // Never arrived (every resend lost), or not this account's.
     if (!capture) {
-      reportRef.current(entry.id, UNANSWERED_CAPTURE);
+      reportOutcome(entry.id, UNANSWERED_CAPTURE);
       return;
     }
     const outcome = captureOutcomeOf(captureSummaryOf(capture));
-    if (outcome) reportRef.current(entry.id, outcome);
+    if (outcome) reportOutcome(entry.id, outcome);
   }, [polled, data, entry.id]);
 }

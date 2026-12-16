@@ -1,8 +1,6 @@
 import React from 'react';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
-import { RecipeCookFlow } from '#features/recipes/ui/RecipeCookFlow';
-import { useRecipeCookingActions } from '#features/recipes/hooks/useRecipeCookingActions';
+import { useReviewedMealCook } from './useReviewedMealCook';
 
 /** The planned meal a cook from the plan completes. */
 export interface PlannedCook {
@@ -28,9 +26,8 @@ interface PlannedMealCookProps {
 }
 
 /**
- * Cooking a planned recipe meal. With `pantryTrackingFoundation`, it is the
- * recipe's own reviewed cook, completing the meal in the same write; off, the
- * meal's completion deducts as it always has.
+ * Cooking a planned recipe meal: the reviewed cook where it plugs in, else the
+ * meal's completion, which deducts as it always has.
  */
 export const PlannedMealCook: React.FC<PlannedMealCookProps> = ({
   meal,
@@ -39,44 +36,22 @@ export const PlannedMealCook: React.FC<PlannedMealCookProps> = ({
   onComplete,
   onMealChanged,
 }) => {
-  const reviewed = useFeatureFlag('pantryTrackingFoundation');
-  if (reviewed) {
-    return (
-      <ReviewedMealCook
-        meal={meal}
-        visible={visible}
-        onClose={onClose}
-        onMealChanged={onMealChanged}
-      />
-    );
-  }
-  return (
-    <MarkCookedModal
-      visible={visible}
-      recipeName={meal?.recipeName ?? ''}
-      defaultServings={meal?.defaultServings ?? 1}
-      wholeServings
-      onClose={onClose}
-      onConfirm={onComplete}
-    />
-  );
-};
-
-const ReviewedMealCook: React.FC<
-  Pick<PlannedMealCookProps, 'meal' | 'visible' | 'onClose' | 'onMealChanged'>
-> = ({ meal, visible, onClose, onMealChanged }) => {
-  const cooking = useRecipeCookingActions({
-    recipeId: meal?.recipeId,
-    plannedMeal: meal ? { id: meal.id } : null,
+  const reviewed = useReviewedMealCook({
+    meal,
+    visible,
+    onClose,
     onMealChanged,
   });
   return (
-    <RecipeCookFlow
-      visible={visible}
-      onClose={onClose}
-      cooking={cooking}
-      recipeName={meal?.recipeName ?? ''}
-      defaultServings={meal?.defaultServings ?? 1}
-    />
+    reviewed ?? (
+      <MarkCookedModal
+        visible={visible}
+        recipeName={meal?.recipeName ?? ''}
+        defaultServings={meal?.defaultServings ?? 1}
+        wholeServings
+        onClose={onClose}
+        onConfirm={onComplete}
+      />
+    )
   );
 };

@@ -24,6 +24,7 @@ import { EditableCounter } from '#components/molecules/EditableCounter';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useMealTemplateEditor } from '#features/mealPlan/hooks/useMealTemplateEditor';
 import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
@@ -109,7 +110,8 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     resetOptions: { keepDirtyValues: true },
     mode: 'onTouched',
   });
-  const { dirtyFields: templateDirty } = templateForm.formState;
+  const { dirtyFields: templateDirty, isDirty: templateEdited } =
+    templateForm.formState;
 
   // Draft items (create mode). In edit mode the list comes from the loaded template's meals.
   const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
@@ -119,7 +121,11 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
     defaultValues: templateItemDefaults('BREAKFAST', cooksFor),
     mode: 'onTouched',
   });
-  const { dirtyFields: itemDirty } = itemForm.formState;
+  const { dirtyFields: itemDirty, isDirty: itemEdited } = itemForm.formState;
+  // A meal added to a new template is held here until the template saves.
+  const { unsavedChanges, leave } = useFormScreenExit(
+    templateEdited || itemEdited || draftItems.length > 0,
+  );
   const [editingKey, setEditingKey] = useState<string | null>(null);
   // The profile can answer after the forms mounted: it fills the servings a
   // new template and a new meal start with, only while the user has not
@@ -252,7 +258,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         // form's own reset keeps typed values.
         () => templateForm.reset(undefined, { keepDirtyValues: false }),
       );
-      if (ok) goBack();
+      if (ok) leave();
       return;
     }
 
@@ -270,7 +276,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         })),
       ),
     );
-    if (newId) goBack();
+    if (newId) leave();
   };
 
   // A blank form here would save over the template it failed to read.
@@ -300,6 +306,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
         reportValidationErrors,
       )}
       loading={creating || updating}
+      unsavedChanges={unsavedChanges}
       testID={mealPlanTestIDs.templateBuilderScreen}
     >
       <Controller

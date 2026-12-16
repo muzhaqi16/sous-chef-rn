@@ -10,8 +10,10 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
 import { aRecipe } from '#/test-utils/builders/recipe';
 import {
+  barTitle,
   EdgeServer,
   renderOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
@@ -31,11 +33,9 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MealTemplateBuilderScreen } from '../MealTemplateBuilderScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The tabs the builder was opened from, beneath it. */
+const tabs = () =>
+  screen.getByText(standInText('Home'), { includeHiddenElements: true });
 
 const ME = 'user-1';
 
@@ -107,6 +107,7 @@ function openBuilder({
         ...(profileHeld ? [] : [account]),
       ],
       link: server.link,
+      from: { name: 'Home' },
     },
   );
   return {
@@ -141,6 +142,12 @@ const sentInput = (
 const save = () =>
   userEvent.setup().press(screen.getByLabelText(t('labels.save')));
 
+/** Each sheet renders inline in Jest, with its own close; the screen's comes first. */
+const close = () =>
+  userEvent
+    .setup()
+    .press(screen.getAllByTestId(kitTestIDs.headerCloseButton)[0]!);
+
 beforeEach(() => {
   jest.clearAllMocks();
   useStore.setState({
@@ -159,7 +166,7 @@ describe('a new template', () => {
   it('starts it and its meals at who the person cooks for', async () => {
     openBuilder({ cooksFor: 5 });
 
-    expect(screen.getByText(t('labels.newTemplate'))).toBeTruthy();
+    expect(barTitle()).toBe(t('labels.newTemplate'));
     expect(counter(t('labels.defaultServings')).props.value).toBe('5');
     expect(counter(t('labels.servings')).props.value).toBe('5');
   });
@@ -240,7 +247,7 @@ describe('a new template', () => {
     });
   });
 
-  it('is made with its meals, its tags tidied, and then left', async () => {
+  it('asks before leaving its meals unsaved, and is made with them, its tags tidied, then left', async () => {
     const { server } = openBuilder();
     const user = userEvent.setup();
     await user.type(
@@ -250,6 +257,12 @@ describe('a new template', () => {
     setCounter(t('mealTemplateBuilder.dayNumber'), '3');
     await user.press(
       screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
+    );
+    await close();
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('confirmations.discardChangesTitle'),
+      t('confirmations.discardChanges'),
+      expect.anything(),
     );
     await user.type(
       screen.getByTestId(mealPlanTestIDs.templateNameInput),
@@ -273,7 +286,8 @@ describe('a new template', () => {
         }),
       ],
     });
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+    expect(tabs()).toBeVisible();
   });
 
   it('stays open when the server refuses it', async () => {
@@ -290,7 +304,7 @@ describe('a new template', () => {
     await save();
     await server.answered(CreateMealTemplateDocument);
 
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(tabs()).not.toBeVisible();
   });
 });
 
@@ -298,7 +312,7 @@ describe('an edited template', () => {
   it('opens filled, its meals named by their recipes', async () => {
     openBuilder({ template: weekA() });
 
-    expect(screen.getByText(t('labels.editTemplate'))).toBeTruthy();
+    expect(barTitle()).toBe(t('labels.editTemplate'));
     expect(screen.getByDisplayValue('Week A')).toBeTruthy();
     expect(screen.getByDisplayValue('Easy week')).toBeTruthy();
     expect(screen.getByText('Lasagna')).toBeTruthy();
@@ -344,7 +358,8 @@ describe('an edited template', () => {
       version: 1,
       name: 'Week A plus',
     });
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(tabs()).toBeVisible();
   });
 
   it('shows the template as held when a save made elsewhere refuses it', async () => {
@@ -364,7 +379,7 @@ describe('an edited template', () => {
       t('errors.changedElsewhereTitle'),
       t('errors.changedElsewhereLatestShown'),
     );
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(tabs()).not.toBeVisible();
   });
 
   it('saves an edited meal in place, keeping its recipe, and clears the form', async () => {

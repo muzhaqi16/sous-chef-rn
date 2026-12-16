@@ -17,23 +17,14 @@ interface FormScreenProps {
   /** `Screen`'s: false when the first child brings its own, as a tab strip does. */
   leadIn?: boolean;
   /**
-   * While true, leaving by any route (close, back, a gesture) asks first. False
-   * once a save has landed, before the screen navigates away.
+   * While true, leaving by any route (close, back, a gesture) asks first: the
+   * form holds input not yet saved (`useFormScreenExit`).
    */
-  unsavedChanges?: boolean;
+  unsavedChanges: boolean;
   children: React.ReactNode;
   testID?: string;
   submitButtonTestID?: string;
 }
-
-/** Mounted only for a form that opts in: the hook needs a navigator's route. */
-const DiscardChangesGuard: React.FC<{ active: boolean }> = ({ active }) => {
-  const { navigation } = useAppNavigation();
-  usePreventRemove(active, ({ data }) => {
-    confirmDiscardChanges(() => navigation.dispatch(data.action));
-  });
-  return null;
-};
 
 /**
  * A full-screen form with close and confirm in the header. A `Screen` preset,
@@ -53,6 +44,10 @@ export const FormScreen: React.FC<FormScreenProps> = ({
   submitButtonTestID,
 }) => {
   const { t } = useTranslation();
+  const { navigation } = useAppNavigation();
+  usePreventRemove(unsavedChanges, ({ data }) => {
+    confirmDiscardChanges(() => navigation.dispatch(data.action));
+  });
   return (
     <Screen
       testID={testID}
@@ -73,9 +68,6 @@ export const FormScreen: React.FC<FormScreenProps> = ({
         close: onClose,
       }}
     >
-      {unsavedChanges === undefined ? null : (
-        <DiscardChangesGuard active={unsavedChanges} />
-      )}
       <View style={styles.body}>{children}</View>
     </Screen>
   );

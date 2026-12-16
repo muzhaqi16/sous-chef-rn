@@ -62,18 +62,6 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
   const hasMore = pageInfo?.hasNextPage ?? false;
   const endCursor = pageInfo?.endCursor;
 
-  // Serialization-compared, so an inline `fetchMoreVariables` object does not
-  // recreate `loadMore` on every render.
-  const fetchMoreVariablesRef = useRef(fetchMoreVariables);
-  const serialized = JSON.stringify(fetchMoreVariables);
-  const prevSerializedRef = useRef(serialized);
-  useEffect(() => {
-    if (prevSerializedRef.current !== serialized) {
-      prevSerializedRef.current = serialized;
-      fetchMoreVariablesRef.current = fetchMoreVariables;
-    }
-  });
-
   // Guards against two rapid `onEndReached` calls both reading `isFetchingMore`
   // as false before React batches the state update.
   const isFetchingMoreRef = useRef(false);
@@ -123,7 +111,7 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
     setLoadMoreError(false);
 
     const variables = {
-      ...fetchMoreVariablesRef.current,
+      ...fetchMoreVariables,
       [cursorVariableName]: endCursor,
     };
 

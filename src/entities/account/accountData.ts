@@ -1,7 +1,6 @@
 import type { ApolloClient } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { asc } from 'drizzle-orm';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { updateUserPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
 import {
   sendLocalWrite,
@@ -53,7 +52,11 @@ import {
   type AccountRow,
   type DietaryRestrictionRow,
 } from './accountRows.generated';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 const toAccount = (row: AccountRow): Account => ({
   id: row.id,
@@ -97,10 +100,6 @@ const toAccount = (row: AccountRow): Account => ({
   defaultHomeId: row.defaultHomeId,
 });
 
-const readAgain = async () => {
-  feedEngine.retry();
-};
-
 /**
  * The signed-in person's account, live; null until the device holds its row.
  * A screen waits for it only while the API is reachable; sign-in lands it.
@@ -111,8 +110,8 @@ export function useAccount() {
   const stalled = useFeedStalled();
   return {
     account: row ? toAccount(row) : null,
-    loading: !row && !offline && !stalled,
-    refetch: readAgain,
+    loading: heldReadLoading({ held: !!row, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }
 

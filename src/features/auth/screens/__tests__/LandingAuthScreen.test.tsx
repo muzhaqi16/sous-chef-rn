@@ -1,11 +1,17 @@
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { screen, userEvent } from '@testing-library/react-native';
 import { Linking } from 'react-native';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import {
+  renderOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { getWebAppUrl } from '#utils/environment';
 import { LandingAuthScreen } from '../LandingAuthScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
+/** The landing screen, the auth screens it opens a stand-in. */
+const openLanding = () =>
+  renderOnDevice(<LandingAuthScreen />, { screens: { Auth: standIn } });
 
 // Environment is auto-mocked via jest.setup.js. Override `getWebAppUrl` so the
 // deep-link assertions resolve to `https://app.example.com/...`.
@@ -21,7 +27,7 @@ beforeEach(() => {
 
 describe('LandingAuthScreen', () => {
   it('says what the app does', () => {
-    render(<LandingAuthScreen />);
+    openLanding();
 
     expect(screen.getByTestId('landing-auth-screen')).toBeTruthy();
     expect(screen.getByText('End Waste, Save Time & Money')).toBeTruthy();
@@ -32,15 +38,17 @@ describe('LandingAuthScreen', () => {
     ).toBeTruthy();
   });
 
-  it('leads with creating an account, and signs in beneath it', async () => {
-    const user = userEvent.setup();
-    render(<LandingAuthScreen />);
+  it.each([
+    ['Create account', 'SignUp'],
+    ['Sign in', 'Login'],
+  ] as const)('opens "%s"', async (label, opened) => {
+    openLanding();
 
-    await user.press(screen.getByText('Create account'));
-    expect(useAppNavigation().toSignUp).toHaveBeenCalledTimes(1);
+    await userEvent.setup().press(screen.getByText(label));
 
-    await user.press(screen.getByText('Sign in'));
-    expect(useAppNavigation().toLogin).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(standInText('Auth', { screen: opened })),
+    ).toBeVisible();
   });
 
   // Each is its own link to its own page, not one target for the whole line.
@@ -56,7 +64,7 @@ describe('LandingAuthScreen', () => {
   ])('offers "%s" as its own link to %s', async (name, url) => {
     const user = userEvent.setup();
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    render(<LandingAuthScreen />);
+    openLanding();
 
     await user.press(screen.getByRole('link', { name }));
 

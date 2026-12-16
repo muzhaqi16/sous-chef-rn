@@ -19,7 +19,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
 import { SHEET } from '#constants/animations';
-import { Pressable } from '#components/atoms/themedComponents';
+import { Pressable } from 'react-native-gesture-handler';
 import { kitTestIDs } from '#components/testIDs';
 import { logger } from '#utils/environment';
 
@@ -353,6 +353,8 @@ export const GlobalBackdrop: React.FC = () => {
 
   // iOS hit-testing skips a view under 0.01 alpha with all it holds, so the
   // touch layer sits beside the dim: a claim takes the tap at any opacity.
+  // It is RNGH's: on Android RNGH passes a touch through a view with no handler
+  // and no background to the rows beneath. (react-native-gesture-handler 3.5.1)
   // With no claim it is not mounted: a full-screen press target stays in the
   // accessibility tree even when it takes no touches.
   return (
@@ -384,9 +386,12 @@ export const BackdropCoveredView: React.FC<ViewProps> = ({
   ...props
 }) => {
   const covered = useOverlayBackdropPresence();
+  // Never flattened: Fabric would create this view when a claim hides it and
+  // reparent the whole app, closing a menu anchored inside. (react-native 0.88.2)
   return (
     <View
       {...props}
+      collapsable={false}
       importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={covered}
     >

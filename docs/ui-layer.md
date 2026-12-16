@@ -165,8 +165,9 @@ because no check can tell them apart:
     `setValue` counts only with `shouldDirty: true`.
 - **`Dialog`** (`src/components/templates/Dialog.tsx`) is a centred card over a
   scrim, for a short decision or a small form. The scrim and card fade
-  together; a `slide` would carry the scrim up with the card. The Modal is
-  `statusBarTranslucent`, so the dialog clears the safe area itself, and
+  together; a `slide` would carry the scrim up with the card. The app runs
+  edge-to-edge (`edgeToEdgeEnabled`), so the Modal draws under the status bar
+  and the dialog clears the safe area itself (`rt.insets`), and
   react-native-keyboard-controller's `KeyboardAvoidingView` (which also reaches
   an Android `Modal`) keeps it above the keyboard. `DialogBody` scrolls when
   the keyboard or a large text size leaves too little room; `DialogFooter`
@@ -180,6 +181,11 @@ because no check can tell them apart:
   - `alertService` is not a `Dialog`: it stacks alerts with its own animation.
 - **`FormScreen`** is a screen with a form's chrome. The name is the only thing
   it shares with a modal.
+  - **Unsaved input** (`ui.md` § Sheets and dialogs). `useFormScreenExit(hasInput)`
+    hands the form `unsavedChanges`, and while it is true, leaving by the
+    close, Back or a gesture asks "Discard changes?". A landed save calls
+    `leave`, which goes back from an Effect: `usePreventRemove` lifts its guard
+    at commit, so a `goBack` in the save handler would still meet it.
 
 ## Spacing
 
@@ -335,6 +341,12 @@ The rules are in `ui.md` § Search, chips, badges.
   in `src/assets/icons/svg/glyphs/` by name, with the same `tone` and `size` as
   a font glyph. Each is listed with its source and licence in that folder's
   `NOTICE.md`.
+- **Store mode is its own screen** (`StoreMode`), which the shopping list's
+  header opens when the person turns it on in App Settings and the build
+  allows it (the `storeMode` flag). Its aisles live only there, so the main
+  list carries no aisle chips, headings or toggle. The two are measured apart,
+  `StoreModeList` against `SortableShoppingList`, and whether store mode
+  replaces the main list is decided on those numbers.
 - **Each count once** (`ui.md` § Screens and headers). Pantry's total appears
   only on its "All" chip. Its counts row shows the expired, expiring and
   running-low counts, each hidden at zero, and nothing else.
@@ -644,8 +656,7 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   commits once. That commit lands while the skeletons are still up, and the
   placeholder guard discards it — so a list waiting on a commit, with no rows
   to reveal, waits forever; `rowCount: 0` releases it.
-- **`InteractionManager` is gone from React Native** (reading it throws in a
-  development build). Defer non-urgent work with `requestIdleCallback`.
+- **Deferring non-urgent work**: `.claude/rules/react.md` (`InteractionManager`).
 
 ## Autocomplete & dropdowns
 

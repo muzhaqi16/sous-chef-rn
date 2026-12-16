@@ -1,24 +1,34 @@
-import { act, renderHook } from '@testing-library/react-native';
-import { memoryScreen } from '#/test-utils/memoryPlatform';
+import { act } from '@testing-library/react-native';
+import {
+  renderHookOnDevice,
+  standIn,
+} from '#/test-utils/builders/renderOnDevice';
+import { navigationRef } from '#services/NavigationService';
 import { useIsScreenFocused } from '../useIsScreenFocused';
 
-describe('useIsScreenFocused', () => {
-  afterEach(() => {
-    act(() => memoryScreen().setFocused(true));
-  });
+/** Told what the hook returned, render by render. */
+const rendered = jest.fn();
 
+beforeEach(() => rendered.mockClear());
+
+describe('useIsScreenFocused', () => {
   it('starts focused', () => {
-    const { result } = renderHook(() => useIsScreenFocused());
-    expect(result.current).toBe(true);
+    renderHookOnDevice(() => rendered(useIsScreenFocused()));
+
+    // The stack's focus lands in an effect within the render's `act`, so only
+    // the first render shows what the hook starts from.
+    expect(rendered).toHaveBeenNthCalledWith(1, true);
   });
 
   it('follows the screen through a blur and back', () => {
-    const { result } = renderHook(() => useIsScreenFocused());
+    const { result } = renderHookOnDevice(() => useIsScreenFocused(), {
+      screens: { Profile: standIn },
+    });
 
-    act(() => memoryScreen().setFocused(false));
+    act(() => navigationRef.navigate('Profile'));
     expect(result.current).toBe(false);
 
-    act(() => memoryScreen().setFocused(true));
+    act(() => navigationRef.goBack());
     expect(result.current).toBe(true);
   });
 });

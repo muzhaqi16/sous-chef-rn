@@ -1,10 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useShowTutorials } from '#store/useAppStore';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
@@ -26,6 +20,9 @@ const USER_STARTED_DELAY_MS = 500;
 
 /** How long a step waits for its target to measure before it is skipped. */
 const DEFAULT_TARGET_TIMEOUT_MS = 1500;
+
+/** The pause between a step its target ended and the next. */
+const STEP_GAP_MS = 400;
 
 // ── Public types ──
 
@@ -224,15 +221,8 @@ export const useTutorialSequence = ({
       : null;
   const targetTimeoutMs =
     activeStep?.targetTimeoutMs ?? DEFAULT_TARGET_TIMEOUT_MS;
-  if (waitingFor !== null && targetTimeoutMs <= 0) {
-    Telemetry.trackEvent('tour_target_timeout', {
-      tour_id: tour,
-      feature_id: waitingFor,
-    });
-    setSkipped(new Set(skipped).add(waitingFor));
-  }
   useEffect(() => {
-    if (waitingFor === null || targetTimeoutMs <= 0) return;
+    if (waitingFor === null) return;
     const timer = setTimeout(() => {
       Telemetry.trackEvent('tour_target_timeout', {
         tour_id: tour,
@@ -243,15 +233,12 @@ export const useTutorialSequence = ({
     return () => clearTimeout(timer);
   }, [waitingFor, targetTimeoutMs, tour]);
 
-  // Timer ref for advance transition cleanup
-  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Clear transition timer on unmount
-  useLayoutEffect(() => {
-    return () => {
-      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-    };
-  }, []);
+  // Each advance holds the next step back for the gap.
+  useEffect(() => {
+    if (!isTransitioning) return;
+    const timer = setTimeout(() => setIsTransitioning(false), STEP_GAP_MS);
+    return () => clearTimeout(timer);
+  }, [isTransitioning, generation]);
 
   const changeProgress = useChangeTutorialProgress();
   const markShown = (featureId: string) => {
@@ -275,11 +262,6 @@ export const useTutorialSequence = ({
     markShown(activeStep.featureId);
     setGeneration(g => g + 1);
     setIsTransitioning(true);
-    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-    transitionTimerRef.current = setTimeout(() => {
-      transitionTimerRef.current = null;
-      setIsTransitioning(false);
-    }, 400);
   };
 
   const moveOn = (via: 'next' | 'action') => {

@@ -22,7 +22,7 @@ export const JoinByShareCodeScreen: React.FC<
   StaticScreenProps<{ shareCode?: string } | undefined>
 > = ({ route }) => {
   const { t } = useTranslation();
-  const { goBack, toShoppingListMain } = useAppNavigation();
+  const { toShoppingListMain } = useAppNavigation();
   const initialCode = route.params?.shareCode ?? '';
 
   // Joining requires auth — queue the code and redirect to sign-in when logged
@@ -53,7 +53,6 @@ export const JoinByShareCodeScreen: React.FC<
         initialCode && code === initialCode ? 'link' : 'code',
       );
       setSelectedShoppingListId(joined.shoppingList.id);
-      goBack();
       toShoppingListMain();
       toastService.success(
         t('labels.joined', {

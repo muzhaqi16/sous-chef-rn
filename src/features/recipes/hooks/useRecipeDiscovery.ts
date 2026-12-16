@@ -1,5 +1,4 @@
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useServerRecipeSuggestions } from './useServerRecipeSuggestions';
+import { usePantrySuggestions } from './usePantrySuggestions';
 import type { DiscoveryDiet } from '#features/recipes/domain/discovery';
 import {
   useCatalogDiscovery,
@@ -16,13 +15,12 @@ const noLaterPage = () => undefined;
 export function useRecipeDiscovery(
   diet: DiscoveryDiet | null,
 ): CatalogDiscoveryResult {
-  const serverEnabled = useFeatureFlag('pantrySuggestions');
-  const server = useServerRecipeSuggestions(serverEnabled);
+  const server = usePantrySuggestions(true);
   const catalog = useCatalogDiscovery(diet, {
-    enabled: !serverEnabled || server.unanswered,
+    enabled: !server || server.unanswered,
   });
 
-  if (!serverEnabled) return catalog;
+  if (!server) return catalog;
   if (server.rows.length > 0) {
     return {
       ...catalog,

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import {
   useSharedValue,
   useAnimatedStyle,
@@ -6,7 +6,6 @@ import {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useRecyclingState } from '@shopify/flash-list';
 import type {
   SlideDirection,
   UseSlideAnimationOptions,
@@ -18,8 +17,8 @@ const defaultEasing = motion.easing.standard;
 
 /**
  * Slide animation for FlashList rows. The exit slide completes BEFORE the state
- * change fires, so FlashList cannot recycle the view mid-animation, and
- * `useRecyclingState` resets shared values when `itemId` changes.
+ * change fires, so FlashList cannot recycle the view mid-animation, and a
+ * layout effect resets the shared values when `itemId` changes.
  * @see https://shopify.github.io/flash-list/docs/guides/reanimated/
  */
 export function useSlideAnimation({
@@ -46,16 +45,15 @@ export function useSlideAnimation({
     callback?.();
   };
 
-  // onReset fires inside useMemo — during render, BEFORE paint — so a recycled
-  // view never briefly shows the previous item's shared values.
-  useRecyclingState(undefined, [itemId], () => {
+  // Before paint, so a recycled view never shows the previous item's slide.
+  useLayoutEffect(() => {
     cancelAnimation(translateX);
     cancelAnimation(opacity);
     translateX.set(0);
     opacity.set(1);
     isAnimatingShared.set(false);
     onCompleteRef.current = null;
-  });
+  }, [itemId, translateX, opacity, isAnimatingShared]);
 
   const animatedSlideStyle = useAnimatedStyle(() => {
     const style: { transform: { translateX: number }[]; opacity?: number } = {

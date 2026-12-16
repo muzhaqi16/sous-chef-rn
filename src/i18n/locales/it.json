@@ -593,7 +593,6 @@
   "status": {
     "scanning": "Scansione…",
     "readyToScan": "Pronto a scansionare",
-    "barcodeScanned": "Codice a barre scansionato! Apertura…",
     "uploading": "Caricamento…",
     "processing": "Elaborazione…",
     "syncing": "Sincronizzazione…"

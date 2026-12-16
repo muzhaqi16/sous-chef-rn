@@ -1,6 +1,9 @@
 import { useTranslation } from '#i18n';
 import React from 'react';
-import type { Category, CategoryKind } from '#domain/category';
+import type {
+  Category,
+  CategoryKind,
+} from '#entities/category/domain/category';
 import { useCategoryAutocomplete } from '#features/catalog/hooks/useCategoryAutocomplete';
 import { GenericAutocompleteField } from '#features/catalog/components/AutocompleteField/GenericAutocompleteField';
 import type { FieldChaining } from '#features/catalog/components/InlineAutocomplete';

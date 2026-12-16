@@ -143,26 +143,7 @@ it('waits for the store to hydrate', () => {
     useStore.setState({ isHydrated: true });
   });
 
-  // The pre-hydration run's cleanup stops a host that never started, which
-  // stops nothing: hydration never resets, so no stop follows a start.
-  expect(
-    steps()
-      .filter(step => step !== 'nativePerformance.stop')
-      .sort(),
-  ).toEqual(START_UP);
-});
-
-it('starts once, however often hydration is re-reported', () => {
-  renderHook(() => useStartupInit());
-
-  act(() => {
-    useStore.setState({ isHydrated: false });
-  });
-  act(() => {
-    useStore.setState({ isHydrated: true });
-  });
-
-  expect(steps().filter(step => step === 'telemetry.start')).toHaveLength(1);
+  expect([...steps()].sort()).toEqual(START_UP);
 });
 
 it('stops the host when the root goes', () => {

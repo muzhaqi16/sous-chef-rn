@@ -1,31 +1,8 @@
 /**
- * The cache a test gets by default is the cache the app ships.
- *
- * **The migration is done.** Every user of the helper now gets the production
- * cache, and `no-restricted-syntax`'s `bareInMemoryCache` (a ban on `new InMemoryCache()`
- * in tests) keeps it that way. The history below is why the guard
- * exists, not work outstanding.
- *
- * A bare `InMemoryCache` is not a substitute for it. Production
- * builds `makeCache()` — 1014 lines: 16 `typePolicies` carrying 15 merge
- * functions, 6 read functions, 9 `merge: true` / `merge: false` directives, and
- * the generated `possibleTypes`. None of that loads in a bare instance, and a
- * rule that is not loaded cannot be tested — so 143 of the 154 files using the
- * helper ran an engine the app does not ship. The suite stayed green through
- * defects the policies would have caught, and through one case where it learned
- * the WRONG behaviour from the substitute.
- *
- * That case is the second test below. Without `possibleTypes`, an
- * `... on Error { code }` inline fragment does not match, Apollo drops `code`,
- * and the app falls back to generic copy — so a screen test asserted a generic
- * error message that a real user would never see, and asserted it successfully
- * for years. `SearchResults.test.tsx` now asserts the localized field copy that
- * refusal actually produces.
- *
- * **Only BEHAVIOURAL assertions live here**: they check what the cache DOES, so
- * they survive a refactor of how `makeCache` is composed. The structural half —
- * who may build a bare cache — is the lint rule, which runs on every staged
- * test rather than only under a full `npm test`.
+ * The cache a test gets by default is `makeCache()`: the app's type policies
+ * and the generated `possibleTypes`, which a bare `InMemoryCache` lacks
+ * (`no-restricted-syntax`'s `bareInMemoryCache` keeps suites off one). Each
+ * case is a behaviour only the production cache has, however it is composed.
  */
 import { gql, type TypedDocumentNode } from '@apollo/client';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
@@ -151,9 +128,8 @@ describe('the default test cache is the production cache', () => {
   });
 
   it('matches an interface fragment, so a refusal keeps its code', () => {
-    // The defect this file exists for. `possibleTypes` is what lets
-    // `... on Error` match a `ForbiddenError`; without it Apollo cannot tell,
-    // drops `code`, and every screen reading an error code sees nothing.
+    // `possibleTypes` lets `... on Error` match a `ForbiddenError`; without it
+    // Apollo drops `code`, and a screen reading an error code sees nothing.
     const cache = seedCache([]);
     seedQuery(cache, {
       query: ERROR_RESULT,

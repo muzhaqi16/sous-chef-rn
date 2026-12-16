@@ -5,7 +5,7 @@ import {
 } from '#entities/mealPlan/mealTemplateData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
-import { useFeedStalled } from '#hooks/data/feedState';
+import { heldReadLoading, useFeedStalled } from '#hooks/data/feedState';
 
 /** A template meal and the name its recipe card gives it, once one is held. */
 export interface TemplateMealView extends TemplateMeal {
@@ -43,7 +43,7 @@ export function useMealTemplate(templateId: string) {
 
   return {
     groupedByDay,
-    loading: !template && !notFound && !offline && !stalled,
+    loading: heldReadLoading({ held: !!template, notFound, offline, stalled }),
     hasResult: !!template,
     refetch,
   };

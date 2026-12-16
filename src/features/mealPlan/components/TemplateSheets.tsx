@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
-import { getMealTemplatePermissions } from '#features/mealPlan/utils/mealTemplatePermissions';
+import { getMealTemplatePermissions } from '#features/mealPlan/domain/mealTemplatePermissions';
 import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser } from '#store/useAppStore';

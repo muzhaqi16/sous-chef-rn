@@ -106,6 +106,10 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 describe('deleting the stack', () => {
   it('asks first, naming the stack, and deletes nothing until confirmed', () => {
     const { result, server } = renderActions();
@@ -117,7 +121,7 @@ describe('deleting the stack', () => {
   });
 
   // A deep link or a notification can open a stack outside the selected pantry.
-  it('takes the stack alone away and goes back at once, whichever pantry is selected, before the server answers', async () => {
+  it('takes the stack alone away, whichever pantry is selected, before the server answers', async () => {
     const { result, server } = renderActions({
       selectedPantryId: 'pantry-other',
     });
@@ -131,10 +135,9 @@ describe('deleting the stack', () => {
     ]);
     expect(result.current.milk).toBeNull();
     expect(result.current.jam).not.toBeNull();
-    expect(goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('deletes with no pantry selected, from the stack’s own, and goes back once', async () => {
+  it('deletes with no pantry selected, from the stack’s own', async () => {
     const { result, server } = renderActions(
       { selectedPantryId: null },
       {
@@ -151,7 +154,10 @@ describe('deleting the stack', () => {
     confirm();
     await server.answered(DeletePantryItemDocument);
 
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
+      { input: { id: 'item-1' } },
+    ]);
+    expect(result.current.milk).toBeNull();
   });
 
   it('does not pretend to delete when no pantry can be found at all', () => {
@@ -165,10 +171,9 @@ describe('deleting the stack', () => {
 
     expect(lastAlert().title).toBe(t('labels.error'));
     expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
-    expect(goBack).not.toHaveBeenCalled();
   });
 
-  it('returns to the list when another member deleted it first', async () => {
+  it('takes the stack as gone, with no error, when another member deleted it first', async () => {
     const { result, server } = renderActions(
       {},
       {
@@ -186,7 +191,8 @@ describe('deleting the stack', () => {
     confirm();
     await server.answered(DeletePantryItemDocument);
 
-    expect(goBack).toHaveBeenCalledTimes(1);
+    expect(result.current.milk).toBeNull();
+    expect(lastAlert().title).toBe(t('labels.deleteNamed', { name: 'Milk' }));
   });
 
   it('says so, and puts the stack back, when the server refuses', async () => {
@@ -327,6 +333,42 @@ describe('adding it to the shopping list', () => {
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(result.current.actions.addToListStatus).toBe('error');
+  });
+
+  it('shows each outcome for three seconds from when it lands, then can add again', async () => {
+    jest.useFakeTimers();
+    const server = new EdgeServer().answers(AddItemToShoppingListDocument, {
+      addItemsToShoppingList: {
+        __typename: 'ForbiddenError',
+        code: 'FORBIDDEN',
+        message: 'Not yours',
+      },
+    });
+    const { result } = renderActions({}, { server });
+    const status = () => result.current.actions.addToListStatus;
+    const add = async () => {
+      act(() => {
+        void result.current.actions.handleAddToShoppingList();
+      });
+      await act(() => jest.advanceTimersByTimeAsync(0));
+    };
+
+    await add();
+    expect(status()).toBe('error');
+
+    await act(() => jest.advanceTimersByTimeAsync(2000));
+    server.answers(AddItemToShoppingListDocument, {
+      addItemsToShoppingList: {
+        __typename: 'AddItemsToShoppingListPayload',
+        results: [{ index: 0, didSucceed: true, failure: null }],
+      },
+    });
+    await add();
+    await act(() => jest.advanceTimersByTimeAsync(2999));
+    expect(status()).toBe('success');
+
+    await act(() => jest.advanceTimersByTimeAsync(1));
+    expect(status()).toBe('idle');
   });
 
   it('keeps a queued add without an alert', async () => {

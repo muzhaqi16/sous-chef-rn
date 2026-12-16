@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ViewProps } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 
@@ -83,9 +83,25 @@ describe('ManageRecipeSheet', () => {
     expect(screen.getByText('Create New Folder')).toBeTruthy();
   });
 
-  it('shows updating banner when updating is true', () => {
+  it('says it is updating while a write is out, and still takes a tag and notes typed then', async () => {
     render(<ManageRecipeSheet {...defaultProps} updating={true} />);
     expect(screen.getByText('Updating...')).toBeTruthy();
+    const user = userEvent.setup();
+
+    await user.type(
+      screen.getByPlaceholderText(t('manageRecipe.tagsPlaceholder')),
+      'quick',
+      { submitEditing: true },
+    );
+    await user.type(
+      screen.getByPlaceholderText(t('labels.addAnyNotesAboutThisRecipe')),
+      'Less salt',
+    );
+
+    expect(defaultProps.onUpdateTags).toHaveBeenCalledWith(['quick']);
+    expect(
+      screen.getByPlaceholderText(t('labels.addAnyNotesAboutThisRecipe')),
+    ).toHaveDisplayValue('Less salt');
   });
 
   it('does not show updating banner when updating is false', () => {

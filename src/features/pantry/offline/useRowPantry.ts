@@ -1,4 +1,3 @@
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import { readHeldLocations } from '#entities/storageLocation/heldLocations';
 import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
@@ -26,7 +25,11 @@ import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 /** One pantry as the device holds it, with its stacks and its home's locations. */
 export type PantryRead = PantryDetails & {
@@ -175,10 +178,10 @@ export function useRowPantry({
     !queueStore.holdsCreateFor(pantryId);
   return {
     data: notFound ? null : data,
-    loading: !!pantryId && !data && !notFound && !offline && !stalled,
-    refetch: async () => {
-      feedEngine.retry();
-    },
+    loading:
+      !!pantryId &&
+      heldReadLoading({ held: !!data, notFound, offline, stalled }),
+    refetch: readFeedAgain,
   };
 }
 
@@ -213,7 +216,8 @@ export function useRowPantryCounts(
   );
   return {
     counts,
-    loading: !!pantryId && !counts && !offline && !stalled,
+    loading:
+      !!pantryId && heldReadLoading({ held: !!counts, offline, stalled }),
   };
 }
 

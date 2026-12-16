@@ -63,14 +63,14 @@ beforeEach(() => {
 
 describe('the app', () => {
   it('shows the splash until the core is ready', () => {
-    renderOnDevice(<App />, { realLinks: true });
+    renderOnDevice(<App />, { realLinks: true, ownNavigation: true });
 
     expect(screen.getByTestId(kitTestIDs.splashScreen)).toBeTruthy();
     expect(screen.queryByTestId('navigation')).not.toBeOnTheScreen();
   });
 
   it('opens the navigation once ready, with the named form fields supplied', () => {
-    renderOnDevice(<App />, { realLinks: true });
+    renderOnDevice(<App />, { realLinks: true, ownNavigation: true });
 
     ready();
 
@@ -86,6 +86,7 @@ describe('the app', () => {
       seed: [anAccount()],
       link: server.link,
       realLinks: true,
+      ownNavigation: true,
     });
 
     ready();

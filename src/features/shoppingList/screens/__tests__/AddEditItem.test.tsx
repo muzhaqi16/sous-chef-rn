@@ -10,6 +10,7 @@ import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
@@ -40,16 +41,22 @@ import { AddEditItem } from '../AddEditItem';
 import { isRecord } from '#utils/isRecord';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 // The keypad's decimal separator is the device's.
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The tabs the form was opened from, beneath it. */
+const tabs = () =>
+  screen.getByText(standInText('Home'), { includeHiddenElements: true });
+
+/** Each picker's sheet renders inline in Jest, with its own close; the screen's comes first. */
+const close = () => {
+  const [screenClose] = screen.getAllByLabelText(t('labels.close'));
+  if (!screenClose) throw new Error('no Close');
+  return userEvent.setup().press(screenClose);
+};
 
 const ADD = shoppingListTestIDs.addItemForm;
 const EDIT = shoppingListTestIDs.editItemForm;
@@ -144,6 +151,7 @@ function renderForm({
       ],
       link: server.link,
       feed,
+      from: { name: 'Home' },
     },
   );
   return server;
@@ -230,7 +238,7 @@ describe('an edit', () => {
 
     await save(EDIT);
 
-    expect(mockNav.goBack).toHaveBeenCalled();
+    expect(tabs()).toBeVisible();
     expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([]);
   });
 
@@ -249,7 +257,8 @@ describe('an edit', () => {
     await save(EDIT);
     await server.answered(UpdateShoppingListItemDocument);
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(tabs()).toBeVisible();
   });
 
   // The refusal re-reads the line: what was typed must survive it.
@@ -270,7 +279,7 @@ describe('an edit', () => {
     await server.answered(UpdateShoppingListItemDocument);
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(tabs()).not.toBeVisible();
     expect(screen.getByTestId(EDIT.nameInput)).toHaveDisplayValue('Oat milk');
   });
 
@@ -291,7 +300,8 @@ describe('an edit', () => {
     await server.answered(UpdateShoppingListItemDocument);
     await answerAlert(t('labels.refresh'));
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+    expect(tabs()).toBeVisible();
   });
 
   it('offers no Save for a line it does not hold offline, and asks nothing on a retry', async () => {
@@ -326,10 +336,13 @@ describe('an edit', () => {
 });
 
 describe('an add', () => {
-  it('opens on the name it was handed', () => {
+  it('opens on the name it was handed, which closing does not ask to keep', async () => {
     renderForm({ initialItemName: 'Eggs' });
 
     expect(screen.getByTestId(ADD.nameInput)).toHaveDisplayValue('Eggs');
+    await close();
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(tabs()).toBeVisible();
   });
 
   it('sends a typed line with all it was given, and leaves', async () => {
@@ -373,7 +386,8 @@ describe('an add', () => {
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',
     });
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(tabs()).toBeVisible();
   });
 
   it('takes a catalog item’s name, unit and category', async () => {
@@ -510,7 +524,7 @@ describe('an add', () => {
     await server.answered(AddItemToShoppingListDocument);
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(tabs()).not.toBeVisible();
   });
 
   it('cannot be saved again while it is saving', async () => {
@@ -525,14 +539,27 @@ describe('an add', () => {
     expect(screen.getByTestId(ADD.submitButton)).toBeDisabled();
   });
 
-  it('closes without adding', () => {
+  it('closes without adding', async () => {
+    const server = renderForm();
+
+    await close();
+
+    expect(tabs()).toBeVisible();
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+  });
+
+  it('asks before leaving what was typed', async () => {
     renderForm();
+    await userEvent.setup().type(screen.getByTestId(ADD.nameInput), 'Flour');
 
-    const [close] = screen.getAllByLabelText(t('labels.close'));
-    if (!close) throw new Error('no Close');
-    fireEvent.press(close);
+    await close();
 
-    expect(mockNav.goBack).toHaveBeenCalled();
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('confirmations.discardChangesTitle'),
+      t('confirmations.discardChanges'),
+      expect.anything(),
+    );
+    expect(tabs()).not.toBeVisible();
   });
 });
 

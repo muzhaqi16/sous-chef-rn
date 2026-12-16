@@ -2,6 +2,7 @@ import { makeCache } from '#apollo/cache';
 import { announceHouseholdLeft } from '#apollo/refetchEvents';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { writeUserSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { gql } from '@apollo/client';
 import { useStore } from '#store/index';
@@ -63,6 +64,19 @@ describe('forgetHome', () => {
       selectedShoppingListId: null,
       selectedMealPlanId: null,
     });
+  });
+
+  it('moves the picks onto the account’s default home, when it holds it', () => {
+    holdHomes([
+      { id: 'h1', name: 'h1' },
+      { id: 'h2', name: 'h2' },
+      { id: 'h3', name: 'h3' },
+    ]);
+    writeUserSettings({}, { defaultHomeId: 'h3' });
+
+    expect(forgetHome(makeCache(), 'h1')).toBe('h3');
+
+    expect(useStore.getState().selectedHomeId).toBe('h3');
   });
 
   it('leaves the picks alone when another home is selected', () => {

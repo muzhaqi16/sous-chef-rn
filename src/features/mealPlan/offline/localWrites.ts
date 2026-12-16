@@ -32,6 +32,7 @@ import {
   type MealTemplateItemInput,
 } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import {
   deleteRow,
   deleteWithChildren,
@@ -60,10 +61,6 @@ import {
   settleGoneMealTemplate,
   settleGoneMealTemplateItem,
 } from './replayReconcilers';
-
-// What the server gives a new row, so an edit queued behind its create has a
-// version to state.
-const NEW_ROW_VERSION = 1;
 
 /** A meal's recipe as its row names it; the recipe's own version arrives with the answer. */
 export const recipeOf = (meal: MealRefInput): MealPlanItemFields['recipe'] =>

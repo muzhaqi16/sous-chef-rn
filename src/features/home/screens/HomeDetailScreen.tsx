@@ -33,7 +33,7 @@ import { getMemberDisplayName } from '#entities/home/domain/memberName';
 import { buildJoinHomeUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
 import { trackInviteShared } from '#services/telemetry/growthEvents';
-import { canManageHome } from '#features/home/utils/homePermissions';
+import { canManageHome } from '#features/home/domain/homePermissions';
 import { homeTestIDs } from '#features/home/testIDs';
 import { fieldError, homeNameRule } from '#utils/validation/common';
 import { destructiveConfirm } from '#services/destructiveConfirm';

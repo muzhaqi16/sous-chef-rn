@@ -1,4 +1,3 @@
-import React from 'react';
 import type { DocumentNode } from 'graphql';
 import {
   act,
@@ -7,15 +6,17 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
-import { usePreventRemove } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { anAccount } from '#/test-utils/builders/account';
+import type { Seed } from '#/test-utils/builders/seed';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import { aRecipe, aRecipeAnswer } from '#/test-utils/builders/recipe';
 import { namedUnit, theUnits } from '#/test-utils/builders/reference';
 import {
+  barTitle,
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
@@ -48,28 +49,33 @@ import { ParsedIngredientLinesDocument } from '#features/recipes/hooks/useIngred
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { kitTestIDs } from '#components/testIDs';
-import { FormScreen } from '#components/templates/FormScreen';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
 import { RecipeIngredientList } from '#features/recipes/components/recipeForm/RecipeIngredientList';
 import { RecipeStepEditor } from '#features/recipes/components/recipeForm/RecipeStepEditor';
 import { RecipeStepList } from '#features/recipes/components/recipeForm/RecipeStepList';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import type { RecipeFormState } from '#features/recipes/types';
-import { RecipeFormScreen } from '../index';
+import { recipeDetailScreens } from '../../registration';
 import { recipeFormDefaults, recipeFormSchema } from '../recipeFormConfig';
 
-jest.mock('#hooks/navigation/useAppNavigation');
+/** The screen the form was opened from, beneath it until it leaves. */
+const opener = () =>
+  screen.getByText(standInText('Home'), { includeHiddenElements: true });
 
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** Presses the form's close; a picker's sheet renders its own after it. */
+const close = () => {
+  const [formClose] = screen.getAllByTestId(kitTestIDs.headerCloseButton);
+  if (!formClose) throw new Error('no close');
+  return userEvent.setup().press(formClose);
+};
 
-// The navigator holds the discard guard: its first argument is whether leaving
-// asks first.
-const navigation = jest.requireMock<{
-  usePreventRemove: typeof usePreventRemove;
-}>('@react-navigation/native');
-const guardOn = () => jest.mocked(usePreventRemove).mock.lastCall?.[0];
+/** Whether leaving asked first: the discard alert was raised. */
+const askedToDiscard = () =>
+  jest
+    .mocked(alertService.alert)
+    .mock.calls.some(
+      ([title]) => title === t('confirmations.discardChangesTitle'),
+    );
 
 /** The input of the first request for `document` the device sent. */
 const firstInput = (server: EdgeServer, document: DocumentNode) => {
@@ -100,14 +106,18 @@ const creating = (server: EdgeServer) =>
     },
   }));
 
+/** The form opened over `Home`: an edit with a `recipeId`, else a new recipe. */
 function openForm(
   server: EdgeServer,
   params?: { recipeId?: string; captureId?: string },
+  seed: Seed[] = [anAccount({ id: 'user-1' }), theUnits('tbsp')],
 ) {
-  return renderOnDevice(<RecipeFormScreen route={{ params }} />, {
-    seed: [anAccount({ id: 'user-1' }), theUnits('tbsp')],
-    link: server.link,
-  });
+  const route = params?.recipeId ? 'RecipeEdit' : 'RecipeCreate';
+  return renderScreenOnDevice(
+    recipeDetailScreens[route],
+    { name: route, params },
+    { from: { name: 'Home' }, seed, link: server.link },
+  );
 }
 
 type RecipeAnswer = AnswerOf<typeof GetRecipeDocument>;
@@ -139,8 +149,8 @@ async function openEdit(server: EdgeServer, recipe: RecipeAnswer = feast()) {
   await server.answered(GetRecipeDocument);
 }
 
-const formSave = () =>
-  within(screen.UNSAFE_getByType(FormScreen)).getByLabelText(t('labels.save'));
+/** The form's save, on the platform's bar. */
+const formSave = () => screen.getByLabelText(t('labels.save'));
 const ingredients = () => within(screen.UNSAFE_getByType(RecipeIngredientList));
 const ingredientEditor = () =>
   within(screen.UNSAFE_getByType(RecipeIngredientEditor));
@@ -191,9 +201,6 @@ async function answerAlert(text: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest
-    .spyOn(navigation, 'usePreventRemove')
-    .mockImplementation(() => undefined);
   resetSessionScopedStores();
 });
 
@@ -205,7 +212,7 @@ describe('a new recipe', () => {
 
     await userEvent.setup().press(formSave());
 
-    expect(screen.getByText(t('recipes.createRecipe'))).toBeTruthy();
+    expect(barTitle()).toBe(t('recipes.createRecipe'));
     expect(screen.getByText(t('recipes.nameRequired'))).toBeTruthy();
     expect(screen.getByText(t('recipes.ingredientRequired'))).toBeTruthy();
     expect(screen.getByText(t('recipes.stepRequired'))).toBeTruthy();
@@ -236,21 +243,22 @@ describe('a new recipe', () => {
     });
   });
 
-  it('leaves once the save lands, without asking about what it saved', async () => {
-    const guardAtLeave: unknown[] = [];
-    mockNav.goBack.mockImplementation(() => {
-      guardAtLeave.push(guardOn());
-    });
+  it('asks before leaving what was typed, and leaves without asking once it is saved', async () => {
     const server = creating(serving());
     openForm(server);
     const user = userEvent.setup();
     await fillNew(user);
-    expect(guardOn()).toBe(true);
+
+    await close();
+    expect(askedToDiscard()).toBe(true);
+    expect(opener()).not.toBeVisible();
+    jest.mocked(alertService.alert).mockClear();
 
     await user.press(formSave());
     await server.answered(CreateRecipeDocument);
 
-    expect(guardAtLeave).toEqual([false]);
+    expect(opener()).toBeVisible();
+    expect(askedToDiscard()).toBe(false);
   });
 
   it('takes no second save while one is out', async () => {
@@ -288,21 +296,16 @@ describe('a new recipe', () => {
 
     expect(screen.getByText(t('recipes.createRecipeFailed'))).toBeTruthy();
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(opener()).not.toBeVisible();
   });
 
-  it('closes from its header', async () => {
+  it('closes from its header, untouched, without asking', async () => {
     openForm(serving());
 
-    await userEvent
-      .setup()
-      .press(
-        within(screen.UNSAFE_getByType(FormScreen)).getByTestId(
-          kitTestIDs.headerCloseButton,
-        ),
-      );
+    await close();
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(opener()).toBeVisible();
+    expect(alertService.alert).not.toHaveBeenCalled();
   });
 });
 
@@ -612,7 +615,7 @@ describe('a capture', () => {
     expect(jest.mocked(alertService.alert).mock.lastCall?.[1]).toBe(
       t('errors.codes.validationFailed'),
     );
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(opener()).not.toBeVisible();
     expect(screen.getByDisplayValue('Miso salmon')).toBeTruthy();
 
     await user.press(screen.getByLabelText(t('a11y.removePhoto')));
@@ -629,7 +632,7 @@ describe('a capture', () => {
             : undefined,
         ),
     ).toEqual(['uploads/expired-photo', undefined]);
-    expect(mockNav.goBack).toHaveBeenCalled();
+    expect(opener()).toBeVisible();
   });
 
   it('offers to read a capture again rather than a blank form', async () => {
@@ -658,7 +661,7 @@ describe('an edit', () => {
     const server = serving().holds(UpdateRecipeDocument);
     await openEdit(server);
 
-    expect(screen.getByText(t('recipes.editRecipe'))).toBeTruthy();
+    expect(barTitle()).toBe(t('recipes.editRecipe'));
     expect(screen.getByDisplayValue('Feast')).toBeTruthy();
     await userEvent.setup().press(formSave());
     await server.requested(UpdateRecipeDocument);
@@ -683,10 +686,6 @@ describe('an edit', () => {
   });
 
   it('asks before leaving once edited, and leaves without asking once saved', async () => {
-    const guardAtLeave: unknown[] = [];
-    mockNav.goBack.mockImplementation(() => {
-      guardAtLeave.push(guardOn());
-    });
     const server = serving().answers(UpdateRecipeDocument, {
       updateRecipe: {
         __typename: 'UpdateRecipePayload',
@@ -694,15 +693,19 @@ describe('an edit', () => {
       },
     });
     await openEdit(server);
-    expect(guardOn()).toBe(false);
     const user = userEvent.setup();
 
     await user.type(screen.getByDisplayValue('Feast'), ' night');
-    expect(guardOn()).toBe(true);
+    await close();
+    expect(askedToDiscard()).toBe(true);
+    expect(opener()).not.toBeVisible();
+    jest.mocked(alertService.alert).mockClear();
+
     await user.press(formSave());
     await server.answered(UpdateRecipeDocument);
 
-    expect(guardAtLeave).toEqual([false]);
+    expect(opener()).toBeVisible();
+    expect(askedToDiscard()).toBe(false);
   });
 
   it('offers to read the recipe again in place of a blank form', async () => {
@@ -887,21 +890,15 @@ describe('its photo', () => {
     const server = serving().answers(UpdateRecipeDocument, {
       updateRecipe: null,
     });
-    renderOnDevice(
-      <RecipeFormScreen route={{ params: { recipeId: 'recipe-1' } }} />,
-      {
-        seed: [
-          anAccount({ id: 'user-1' }),
-          aRecipe({
-            id: 'recipe-1',
-            name: 'Feast',
-            photo: 'https://img.example/feast.jpg',
-            lines: [{ id: 'ri-1', name: 'Salt' }],
-          }),
-        ],
-        link: server.link,
-      },
-    );
+    openForm(server, { recipeId: 'recipe-1' }, [
+      anAccount({ id: 'user-1' }),
+      aRecipe({
+        id: 'recipe-1',
+        name: 'Feast',
+        photo: 'https://img.example/feast.jpg',
+        lines: [{ id: 'ri-1', name: 'Salt' }],
+      }),
+    ]);
     const user = userEvent.setup();
     await addStep(user, 'Cook');
 
@@ -916,7 +913,7 @@ describe('its photo', () => {
     expect(launchImageLibrary).not.toHaveBeenCalled();
     expect(server.requestsFor(CreateImageUploadUrlDocument)).toEqual([]);
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(opener()).toBeVisible();
     // The photo it has stays: the edit says nothing of it.
     expect(firstInput(server, UpdateRecipeDocument)).toMatchObject({
       name: 'Feast night',

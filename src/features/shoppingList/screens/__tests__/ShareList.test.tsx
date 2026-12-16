@@ -1,4 +1,3 @@
-import React from 'react';
 import { RefreshControl, Share } from 'react-native';
 import {
   act,
@@ -11,7 +10,9 @@ import { aHome } from '#/test-utils/builders/home';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import {
@@ -32,13 +33,10 @@ import {
   RemoveCollaboratorDocument,
   UpdateCollaboratorRoleDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { ShareList } from '../ShareList';
+import { shoppingListDetailScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The list's settings, where sharing is opened from. */
+const SETTINGS = { name: 'ListSettings', params: { listId: 'sl1' } } as const;
 
 const ME = 'u1';
 const OWNER = 'u2';
@@ -89,15 +87,21 @@ function openShare(
   also: readonly Seed[] = [],
   { feed = false }: { feed?: boolean } = {},
 ) {
-  renderOnDevice(<ShareList route={{ params: { listId: 'sl1' } }} />, {
-    seed: [
-      anAccount({ id: ME }),
-      ...also,
-      ...(list ? [aShoppingList(list)] : []),
-    ],
-    link: server.link,
-    feed,
-  });
+  renderScreenOnDevice(
+    shoppingListDetailScreens.ShareList,
+    { name: 'ShareList', params: { listId: 'sl1' } },
+    {
+      from: SETTINGS,
+      screens: { HomeDetail: standIn },
+      seed: [
+        anAccount({ id: ME }),
+        ...also,
+        ...(list ? [aShoppingList(list)] : []),
+      ],
+      link: server.link,
+      feed,
+    },
+  );
   return server;
 }
 
@@ -300,7 +304,9 @@ describe('a collaborator', () => {
     expect(server.requestsFor(RemoveCollaboratorDocument)[0]).toMatchObject({
       input: { id: `c-${ME}` },
     });
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(standInText(SETTINGS.name, SETTINGS.params)),
+    ).toBeVisible();
   });
 
   it('cannot leave twice while leaving', async () => {
@@ -338,7 +344,7 @@ describe('a collaborator', () => {
       t('labels.error'),
       t('shoppingListScreens.failedToLeave'),
     );
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(screen.getByText(t('labels.leaveList'))).toBeVisible();
   });
 
   // A row with no email is never taken for a person with none on record.
@@ -370,6 +376,8 @@ describe('a list in a home', () => {
     expect(screen.queryByText(t('labels.leaveList'))).not.toBeOnTheScreen();
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageHome')));
 
-    expect(mockNav.toHomeDetail).toHaveBeenCalledWith({ homeId: 'h1' });
+    expect(
+      screen.getByText(standInText('HomeDetail', { homeId: 'h1' })),
+    ).toBeVisible();
   });
 });

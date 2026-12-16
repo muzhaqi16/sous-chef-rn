@@ -1,12 +1,10 @@
 import { renderHook } from '@testing-library/react-native';
 import { errorService } from '#services/errorService';
-import { mockAppStore } from '#/test-utils/mockAppStore';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import type { StartupHost } from '../startupHost';
 import { useCoreStartup } from '../useCoreStartup';
 
 jest.mock('#services/errorService');
-jest.mock('#store/useAppStore', () => mockAppStore({ isHydrated: true }));
 jest.mock('#store/telemetryAccessors', () => ({ telemetryConfig: () => ({}) }));
 jest.mock('#services/auth/deviceId', () => ({ ensureDeviceId: jest.fn() }));
 
@@ -67,6 +65,36 @@ describe('useCoreStartup with a failing host', () => {
     renderHook(() => useCoreStartup(brokenHost));
 
     expect(Telemetry.updateConfig).toHaveBeenCalledWith({});
+  });
+});
+
+describe('useCoreStartup host services', () => {
+  const steps: string[] = [];
+  const recordingHost = (name: string): StartupHost => ({
+    beforeStart: () => undefined,
+    afterStart: () => steps.push(`${name} started`),
+    launchProperties: () => ({}),
+    stop: () => steps.push(`${name} stopped`),
+  });
+
+  beforeEach(() => {
+    steps.length = 0;
+  });
+
+  it('stops each host it started, and starts the one it is handed next', () => {
+    const { rerender, unmount } = renderHook(
+      ({ host }: { host: StartupHost }) => useCoreStartup(host),
+      { initialProps: { host: recordingHost('first') } },
+    );
+    rerender({ host: recordingHost('second') });
+    unmount();
+
+    expect(steps).toEqual([
+      'first started',
+      'first stopped',
+      'second started',
+      'second stopped',
+    ]);
   });
 });
 

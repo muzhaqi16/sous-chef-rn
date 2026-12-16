@@ -20,6 +20,7 @@ import { EditableCounter } from '#components/molecules/EditableCounter';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
@@ -65,12 +66,19 @@ export const CreateMealPlanScreen: React.FC = () => {
   const currency = usePreferredCurrency();
 
   const cooksFor = dietaryProfile?.cooksFor ?? null;
-  const { control, handleSubmit, setError, getFieldState, setValue } =
-    useForm<CreateMealPlanFormValues>({
-      resolver: yupResolver(createMealPlanSchema),
-      defaultValues: createMealPlanDefaults(selectedHomeId, cooksFor),
-      mode: 'onTouched',
-    });
+  const {
+    control,
+    handleSubmit,
+    setError,
+    getFieldState,
+    setValue,
+    formState: { isDirty },
+  } = useForm<CreateMealPlanFormValues>({
+    resolver: yupResolver(createMealPlanSchema),
+    defaultValues: createMealPlanDefaults(selectedHomeId, cooksFor),
+    mode: 'onTouched',
+  });
+  const { unsavedChanges, leave } = useFormScreenExit(isDirty);
   // The profile can answer after the form mounted: it fills servings only
   // while the user has not changed them.
   useEffect(() => {
@@ -113,7 +121,7 @@ export const CreateMealPlanScreen: React.FC = () => {
     if (result) {
       setTemplatePreviewVisible(false);
       setSelectedTemplateId(null);
-      goBack();
+      leave();
     }
   };
 
@@ -136,7 +144,7 @@ export const CreateMealPlanScreen: React.FC = () => {
     }
 
     if (outcome.status !== 'failed') {
-      goBack();
+      leave();
       return;
     }
     // A refusal naming a field the form shows a message for lands on it.
@@ -155,6 +163,7 @@ export const CreateMealPlanScreen: React.FC = () => {
       onClose={goBack}
       onSave={handleSubmit(onValid, reportValidationErrors)}
       loading={creating}
+      unsavedChanges={unsavedChanges}
       testID={mealPlanTestIDs.createScreen}
     >
       <Controller

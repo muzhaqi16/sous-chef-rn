@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import type { NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
 import type { ChipOption } from '#components/molecules/ChipScrollRow';
@@ -24,6 +25,7 @@ export interface PantryContentRef {
 }
 
 export interface PantryContentProps {
+  ref?: Ref<PantryContentRef>;
   // Opaque fragment refs, unmasked by the leaf card. Carries `id` so the
   // keyExtractor and sort comparators work without unmasking.
   items: readonly PantryListNode[];

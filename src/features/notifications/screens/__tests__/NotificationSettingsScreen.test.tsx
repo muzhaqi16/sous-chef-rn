@@ -1,5 +1,5 @@
-import React from 'react';
 import { Linking } from 'react-native';
+import { CommonActions } from '@react-navigation/native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
@@ -7,7 +7,7 @@ import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { PermissionService } from '#services/permissions/PermissionService';
 import { registerDeviceInBackground } from '#services/device/deviceRegistration';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { navigationRef } from '#services/NavigationService';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import {
   anAccount,
@@ -15,14 +15,14 @@ import {
 } from '#/test-utils/builders/account';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
-import { NotificationSettingsScreen } from '../NotificationSettingsScreen';
+import { notificationScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 // Registration carries the device's push token, read from the OS.
 jest.mock('#services/device/deviceRegistration');
 
@@ -95,10 +95,15 @@ async function openSettings({
   } else {
     server.answers(UpdateNotificationPreferencesDocument, ANSWERS.refused);
   }
-  renderOnDevice(<NotificationSettingsScreen />, {
-    seed: readHeld ? [] : [account],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    notificationScreens.NotificationSettings,
+    { name: 'NotificationSettings' },
+    {
+      screens: { Elsewhere: standIn },
+      seed: readHeld ? [] : [account],
+      link: server.link,
+    },
+  );
   await act(async () => undefined);
   return {
     server,
@@ -108,16 +113,13 @@ async function openSettings({
   };
 }
 
-/** The screen comes into focus, which re-reads the OS permission. */
+/** The screen comes back into focus, which re-reads the OS permission. */
 async function focus() {
-  const [rendered] = jest.mocked(useAppNavigation).mock.results;
-  if (rendered?.type !== 'return')
-    throw new Error('the screen read no navigation');
-  const { addListener } = rendered.value.navigation;
   await act(async () => {
-    for (const [event, listener] of jest.mocked(addListener).mock.calls) {
-      if (event === 'focus') listener({ type: 'focus' });
-    }
+    navigationRef.dispatch(CommonActions.navigate('Elsewhere'));
+  });
+  await act(async () => {
+    navigationRef.goBack();
   });
 }
 

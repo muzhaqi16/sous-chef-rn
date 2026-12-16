@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import {
   dateOrderOf,
@@ -15,11 +15,12 @@ import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { useTranslation } from '#i18n';
 import { Telemetry } from '#services/telemetry';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import type { ReceiptReading } from './useReceiptReading';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { useIsApiUnavailable } from '#store/useAppStore';
+import { isApiUnavailable, watchApiReturns } from '#store/networkAccessors';
 import type { ImageFile } from '#types/media';
 import { hasItemLines } from '../utils/hasItemLines';
 import { printedTimeOf } from '../utils/receiptDate';
@@ -106,13 +107,9 @@ const scanStart = (pages: number) => ({ at: Date.now(), pages });
 
 type SavedRoute = 'photos' | 'text' | 'device';
 
-interface UseReceiptScanOptions {
+interface UseReceiptScanOptions extends ReceiptReading {
   /** The user closed the scanner without a page, with no receipt saved. */
   onCancel: () => void;
-  /** The server reads receipts for this user; off, only the phone reads them. */
-  serverParsing: boolean;
-  /** The phone reads a receipt by the server's rules first; off, the server reads every one. */
-  deviceReading: boolean;
 }
 
 /**
@@ -125,6 +122,7 @@ export function useReceiptScan({
   onCancel,
   serverParsing,
   deviceReading,
+  deviceModel,
 }: UseReceiptScanOptions) {
   const { t } = useTranslation();
   const draft = useReceiptDraft();
@@ -132,7 +130,6 @@ export function useReceiptScan({
   const { answer: answerConsent, readAgain: readConsentAgain } =
     useReceiptPhotoConsent();
   const client = useApolloClient();
-  const deviceModel = useFeatureFlag('deviceReceiptModel');
   // A new scan or a discard ends the saved receipt, and its lookups with it.
   const endSaved = () => {
     if (draft) forgetReceipt(client.cache, draft.serverParse?.id);
@@ -334,14 +331,12 @@ export function useReceiptScan({
         setStatus('failed');
         return;
       }
-      unread.current = imageUris;
-      setStatus('readFailed');
+      waitForServer(imageUris);
       return;
     }
     const next = textDraft(receiptText(recognized));
     if (!next && copies) {
-      unread.current = copies;
-      setStatus('readFailed');
+      waitForServer(copies);
       return;
     }
     dropPhotos(copies ?? []);
@@ -574,17 +569,21 @@ export function useReceiptScan({
     askConsent(sendWithConsent);
   };
 
-  // Through a ref, so the effect keys on the pages waiting alone.
-  const sendRef = useRef(sendPhotos);
-  useEffect(() => {
-    sendRef.current = sendPhotos;
+  // Pages the phone could not read go to the server for an account that said
+  // yes: at once if it can be reached, else when it is back.
+  function waitForServer(pages: string[]) {
+    unread.current = pages;
+    setStatus('readFailed');
+    if (!isApiUnavailable() && consentNow() === 'granted') {
+      void sendWithConsent();
+    }
+  }
+  const sendWaiting = useEffectEvent(() => {
+    if (status === 'readFailed' && consentNow() === 'granted') {
+      void sendWithConsent();
+    }
   });
-
-  // Pages held offline for an account that said yes go when the API is back.
-  const pagesWaiting = status === 'readFailed' && !isOffline;
-  useEffect(() => {
-    if (pagesWaiting && consentNow() === 'granted') void sendRef.current();
-  }, [pagesWaiting]);
+  useEffect(() => watchApiReturns(() => sendWaiting()), []);
 
   const discard = () => {
     endSaved();

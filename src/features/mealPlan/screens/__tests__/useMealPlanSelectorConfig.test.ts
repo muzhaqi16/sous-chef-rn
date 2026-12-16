@@ -39,7 +39,7 @@ describe('useMealPlanSelectorConfig', () => {
         selectedMealPlanId: null,
         loading: false,
         setSelectedMealPlanId: jest.fn(),
-        selectorRef: { current: null },
+        closeSelector: jest.fn(),
         toCreateMealPlan: jest.fn(),
         onCreateFromTemplate: jest.fn(),
         onCreateTemplate: jest.fn(),

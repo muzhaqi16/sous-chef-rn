@@ -1,14 +1,15 @@
 import { useUpdateSettings } from '#entities/account/accountData';
-import {
-  readCurrenciesAgain,
-  useCurrencies,
-} from '#entities/currency/currencyData';
+import { useCurrencies } from '#entities/currency/currencyData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 export interface CurrencyOption {
   value: string;
@@ -32,7 +33,7 @@ export function useCurrencyPreference() {
   // A retired currency is one nobody may choose any more.
   const offered = currencies?.filter(currency => currency.isActive) ?? [];
   const optionsState = useDataState({
-    loading: !currencies && !offline && !stalled,
+    loading: heldReadLoading({ held: !!currencies, offline, stalled }),
     hasResult: !!currencies,
     isEmpty: !offered.length,
   });
@@ -79,7 +80,7 @@ export function useCurrencyPreference() {
     currentLabel,
     options,
     optionsState,
-    retryOptions: readCurrenciesAgain,
+    retryOptions: readFeedAgain,
     selectCurrency,
   };
 }

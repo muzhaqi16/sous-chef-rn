@@ -391,7 +391,7 @@ const PRODUCTION_SYNTAX = [
     selector:
       "Property:matches([key.name='inactiveBehavior'], [key.value='inactiveBehavior']):not(CallExpression[callee.name='createBottomTabNavigator'] > ObjectExpression > Property[key.name='screenOptions'] > TSSatisfiesExpression > ObjectExpression > Property, Property[key.name='Home'] > CallExpression[callee.name='createNativeStackScreen'] > TSSatisfiesExpression > ObjectExpression > Property[key.name='options'] > ObjectExpression > Property)",
     message:
-      "Only HomeTabs' `screenOptions` and the root `Home` screen set `inactiveBehavior`, each under its `satisfies`; every other navigator and screen keeps React Navigation's default `'pause'`. `'none'` keeps a blurred subtree mounted and subscribed, so its watchers re-render on writes nobody sees (docs/architecture.md § inactiveBehavior).",
+      "Only HomeTabs' `screenOptions` and the root `Home` screen set `inactiveBehavior`, each under its `satisfies`; every other navigator and screen keeps React Navigation's default `'pause'`. `'none'` keeps a blurred subtree mounted and subscribed, so its watchers re-render on writes nobody sees (docs/architecture.md § Navigation).",
   },
   {
     id: 'recipeDetailLink',

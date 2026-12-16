@@ -719,7 +719,7 @@ function placeholderForInput(type: GraphQLInputType): unknown {
     }
     const value: Record<string, unknown> = {};
     for (const field of Object.values(inner.getFields())) {
-      if (isNonNullType(field.type) && field.defaultValue === undefined) {
+      if (isNonNullType(field.type) && field.default === undefined) {
         value[field.name] = placeholderForInput(field.type);
       }
     }

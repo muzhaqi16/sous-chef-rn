@@ -1,16 +1,15 @@
-import React from 'react';
-import { CommonActions } from '@react-navigation/native';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
+import { navigationRef } from '#services/NavigationService';
 import { useStore } from '#store';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { lightTheme } from '#theme/themes';
@@ -18,9 +17,7 @@ import {
   initialOnboardingProgress,
   useOnboardingProgressStore,
 } from '#features/onboarding/store/onboardingProgressStore';
-import { HouseholdStepScreen } from '../HouseholdStepScreen';
-
-jest.mock('#hooks/navigation/useAppNavigation');
+import { onboardingScreens } from '../registration';
 
 /** Offline, each answer is queued: the queue answers with no payload. */
 const queueing = () =>
@@ -50,13 +47,18 @@ async function arrive({
     },
   });
   const server = queueing();
-  renderOnDevice(<HouseholdStepScreen />, {
-    seed: [
-      anAccount({ dietaryProfile: { id: 'dp-1', cooksFor: saved } }),
-      ...(home ? [home] : []),
-    ],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    onboardingScreens.Household,
+    { name: 'Household' },
+    {
+      screens: { Dietary: standIn },
+      seed: [
+        anAccount({ dietaryProfile: { id: 'dp-1', cooksFor: saved } }),
+        ...(home ? [home] : []),
+      ],
+      link: server.link,
+    },
+  );
   await act(async () => undefined);
   return server;
 }
@@ -66,9 +68,11 @@ const choose = (user: ReturnType<typeof userEvent.setup>, choice: Choice) =>
 
 type Choice = 'one' | 'two' | 'family';
 
+/** Whether `choice` is checked, read on the step behind the next one too. */
 const checked = (choice: Choice) =>
-  screen.getByTestId(onboardingTestIDs.householdChoice(choice)).props
-    .accessibilityState?.checked;
+  screen.getByTestId(onboardingTestIDs.householdChoice(choice), {
+    includeHiddenElements: true,
+  }).props.accessibilityState?.checked;
 
 /** What the profile was sent, once its answer has landed. */
 const sent = async (server: EdgeServer, nth = 1) => {
@@ -76,7 +80,8 @@ const sent = async (server: EdgeServer, nth = 1) => {
   return server.requestsFor(UpdateDietaryProfileDocument);
 };
 
-const movedOn = () => jest.mocked(CommonActions.navigate).mock.calls;
+/** The dietary step, which follows. */
+const dietaryStep = () => screen.queryByText('Dietary');
 
 const recordedCooksFor = () => useOnboardingProgressStore.getState().cooksFor;
 
@@ -141,7 +146,7 @@ describe('HouseholdStepScreen — setup still running', () => {
     await choose(user, 'two');
 
     expect(await sent(server)).toEqual([{ input: { cooksFor: 2 } }]);
-    expect(movedOn()).toEqual([['Dietary']]);
+    expect(dietaryStep()).toBeVisible();
   });
 });
 
@@ -171,7 +176,7 @@ describe('HouseholdStepScreen', () => {
     await choose(user, 'one');
 
     expect(await sent(server)).toEqual([{ input: { cooksFor: 1 } }]);
-    expect(movedOn()).toEqual([['Dietary']]);
+    expect(dietaryStep()).toBeVisible();
     expect(recordedCooksFor()).toBe(1);
     expect(checked('one')).toBe(true);
   });
@@ -183,7 +188,7 @@ describe('HouseholdStepScreen', () => {
     await choose(user, 'two');
 
     expect(await sent(server)).toEqual([{ input: { cooksFor: 2 } }]);
-    expect(movedOn()).toEqual([['Dietary']]);
+    expect(dietaryStep()).toBeVisible();
     expect(recordedCooksFor()).toBe(2);
   });
 
@@ -196,12 +201,12 @@ describe('HouseholdStepScreen', () => {
       screen.getByText(t('onBoarding.householdPeople', { count: 4 })),
     ).toBeTruthy();
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
-    expect(movedOn()).toEqual([]);
+    expect(dietaryStep()).toBeNull();
 
     await user.press(screen.getByText(t('labels.continue')));
 
     expect(await sent(server)).toEqual([{ input: { cooksFor: 4 } }]);
-    expect(movedOn()).toEqual([['Dietary']]);
+    expect(dietaryStep()).toBeVisible();
   });
 
   it('counts a family by tapping, never below three', async () => {
@@ -229,15 +234,13 @@ describe('HouseholdStepScreen', () => {
 
     await choose(user, 'two');
     await sent(server);
-    expect(movedOn()).toHaveLength(1);
+    expect(dietaryStep()).toBeVisible();
 
-    // The next step covers this one, then goes back to it.
-    act(() => memoryScreen().setFocused(false));
-    act(() => memoryScreen().setFocused(true));
+    act(() => navigationRef.goBack());
 
     await choose(user, 'one');
     await sent(server, 2);
-    expect(movedOn()).toHaveLength(2);
+    expect(dietaryStep()).toBeVisible();
     expect(recordedCooksFor()).toBe(1);
   });
 
@@ -253,6 +256,6 @@ describe('HouseholdStepScreen', () => {
 
     expect(recordedCooksFor()).toBeNull();
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
-    expect(movedOn()).toEqual([['Dietary']]);
+    expect(dietaryStep()).toBeVisible();
   });
 });

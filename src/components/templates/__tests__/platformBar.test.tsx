@@ -1,28 +1,17 @@
 import React from 'react';
-import { createStaticNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { screen, userEvent } from '@testing-library/react-native';
+import {
+  renderOnDevice,
+  renderScreenOnDevice,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { Text } from '#components/atoms/Text';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import { t } from '#i18n';
 
-// The bar is the navigator's, so each screen renders in a real stack, whose
-// header reads a real safe-area context.
-jest.unmock('@react-navigation/native');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-/** Opens `Detail` as a stack's only screen, so there is nothing to pop to. */
-const openAlone = async (Detail: React.FC) => {
-  const Navigation = createStaticNavigation(
-    createNativeStackNavigator({ screens: { Detail } }),
-  );
-  render(<Navigation />);
-  // The container mounts its navigator a promise turn after its first render.
-  await act(() => Promise.resolve());
-};
+/** Opens `Detail` as its stack's only screen, so there is nothing to pop to. */
+const openAlone = (Detail: React.FC) => renderOnDevice(<Detail />);
 
 const withHeader = (header: ScreenHeaderConfig) => () =>
   (
@@ -34,7 +23,7 @@ const withHeader = (header: ScreenHeaderConfig) => () =>
 describe("a scaffold's header on the platform's bar", () => {
   it('puts the actions on the bar and draws no bar of its own', async () => {
     const onEdit = jest.fn();
-    await openAlone(
+    openAlone(
       withHeader({
         title: 'Homes',
         actions: [
@@ -55,7 +44,7 @@ describe("a scaffold's header on the platform's bar", () => {
 
   it('gives a screen opened alone the back the platform leaves out', async () => {
     const back = jest.fn();
-    await openAlone(withHeader({ title: 'Homes', back }));
+    openAlone(withHeader({ title: 'Homes', back }));
 
     await userEvent
       .setup()
@@ -68,20 +57,17 @@ describe("a scaffold's header on the platform's bar", () => {
     const Nested = createNativeStackNavigator({
       screens: { Inbox: withHeader({ title: 'Inbox' }) },
     });
-    const Navigation = createStaticNavigation(
-      createNativeStackNavigator({ screens: { Home: () => null, Nested } }),
+    renderScreenOnDevice(
+      Nested,
+      { name: 'Nested' },
+      { from: { name: 'Home' } },
     );
-    render(
-      <Navigation
-        initialState={{ routes: [{ name: 'Home' }, { name: 'Nested' }] }}
-      />,
-    );
-    await act(() => Promise.resolve());
 
     await userEvent
       .setup()
       .press(screen.getByRole('button', { name: t('labels.goBack') }));
 
-    expect(screen.queryByText('Body')).not.toBeOnTheScreen();
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
+    expect(screen.queryByText('Body')).toBeNull();
   });
 });

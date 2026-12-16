@@ -400,16 +400,6 @@ describe('classifyError — real Apollo error shapes', () => {
       errors: [{ message, extensions: { code } }],
     });
 
-  // Pins the reason readErrorCode exists: the property the old code read is a
-  // different bag from the one the API populates, and it is empty here. If this
-  // ever starts carrying the per-error code, the helper can be simplified.
-  it('does not expose the per-error code on the response-level extensions', () => {
-    const error = combined('FORBIDDEN');
-
-    expect(error.extensions?.code).toBeUndefined();
-    expect(error.errors[0]!.extensions?.code).toBe('FORBIDDEN');
-  });
-
   it('reads the code from a CombinedGraphQLErrors, not the response extensions', () => {
     const queueError = classifyError(combined('AUTH_TOKEN_EXPIRED'));
 

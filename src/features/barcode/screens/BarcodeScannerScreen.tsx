@@ -51,11 +51,10 @@ export const BarcodeScannerScreen: React.FC<
   // barcode state/hooks
   const hasNavigatedRef = useRef(false);
 
-  const { setScanning, resetScanner, isScanning } = useScanningState();
+  const { setScanning, isScanning } = useScanningState();
 
   // local UI state
   const [isActive, setIsActive] = useState(false);
-  const [hasScanned, setHasScanned] = useState(false);
   // `undefined` means we have not commanded the torch during this camera
   // session. VisionCamera's torch updater skips a nullish `torchMode`, so
   // leaving it undefined is what keeps it from firing `setTorchMode('off')`
@@ -127,7 +126,6 @@ export const BarcodeScannerScreen: React.FC<
       return () => {};
     }
     hasNavigatedRef.current = false;
-    setHasScanned(false);
     setIsActive(true);
     setScanning(true);
     // Covers a focus where the session never started, so onStopped never ran.
@@ -154,7 +152,6 @@ export const BarcodeScannerScreen: React.FC<
     onBarcodeScanned: ({ value, format }) => {
       if (!isActive || hasNavigatedRef.current) return;
       hasNavigatedRef.current = true;
-      setHasScanned(true);
       setScanning(false);
 
       // Haptic feedback on successful barcode scan
@@ -183,13 +180,6 @@ export const BarcodeScannerScreen: React.FC<
   };
   const handleCameraError = (error: Error) => {
     logger.error('[BarcodeScanner] Camera error:', error);
-  };
-
-  const resetScan = () => {
-    setHasScanned(false);
-    resetScanner();
-    setScanning(true);
-    hasNavigatedRef.current = false;
   };
 
   const handleGoBack = () => {
@@ -268,7 +258,7 @@ export const BarcodeScannerScreen: React.FC<
       <ThemedBarcodeMask
         width={280}
         height={200}
-        showAnimatedLine={!!isScanning && !hasScanned}
+        showAnimatedLine={isScanning}
         lineAnimationDuration={2000}
       />
 
@@ -302,11 +292,9 @@ export const BarcodeScannerScreen: React.FC<
 
       <View style={styles.instructionsContainer}>
         <Text role="bodyStrong" align="center" style={styles.instructionsText}>
-          {hasScanned
-            ? t('status.barcodeScanned')
-            : t('instructions.pointCamera')}
+          {t('instructions.pointCamera')}
         </Text>
-        {!!isScanning && !hasScanned && (
+        {!!isScanning && (
           <Text
             role="caption"
             align="center"
@@ -318,20 +306,12 @@ export const BarcodeScannerScreen: React.FC<
       </View>
 
       <View style={styles.bottomControls}>
-        {hasScanned ? (
-          <Button onPress={resetScan} variant="primary" size="medium">
-            {t('labels.scanAnother')}
-          </Button>
-        ) : (
-          <View style={styles.scanIndicator}>
-            <View
-              style={[styles.scanDot, isScanning && styles.scanDotActive]}
-            />
-            <Text role="label" style={styles.scanStatusText}>
-              {isScanning ? t('status.scanning') : t('status.readyToScan')}
-            </Text>
-          </View>
-        )}
+        <View style={styles.scanIndicator}>
+          <View style={[styles.scanDot, isScanning && styles.scanDotActive]} />
+          <Text role="label" style={styles.scanStatusText}>
+            {isScanning ? t('status.scanning') : t('status.readyToScan')}
+          </Text>
+        </View>
       </View>
     </View>
   );

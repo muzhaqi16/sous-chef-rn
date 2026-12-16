@@ -2,7 +2,7 @@ import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import {
   getPantryPermissions,
   type PantryPermissions,
-} from '#features/pantry/utils/pantryPermissions';
+} from '#features/pantry/domain/pantryPermissions';
 
 /**
  * Used while the home's membership is unknown. "Unknown" is deliberately not

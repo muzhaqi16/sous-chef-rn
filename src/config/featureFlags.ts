@@ -23,11 +23,12 @@ export type FeatureFlag =
  * What a build allows when neither the fork nor the build says otherwise. A
  * flag the server owns is on only where the server also says so for the user.
  */
-const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
+const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   // A list's budget, estimates and prices, which a user turns on in Settings;
   // off, the shopping list is a plain list with no money on it.
   budgetAndPrices: true,
   // The phone's own model reads a receipt beside the rules; off, rules alone.
+  // Goes once the model is on by default in every build that ships it.
   deviceReceiptModel: false,
   // A receipt read on the phone by `@muzhaqi16/receipt-rules` first, kept when it
   // adds up; off, every receipt is read as `receiptParsing` says.
@@ -39,7 +40,8 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,
   // The stock check, a use of one package and the reviewed cook (the API's
-  // C1–C5); off, stock changes through the writes that predate them.
+  // C1–C5); off, stock changes through the writes that predate them. Goes, with
+  // those writes, once every fork and build ships it on.
   pantryTrackingFoundation: true,
   // A receipt read by the API's `createReceiptParse`; off, only the phone reads it.
   receiptParsing: true,
@@ -58,7 +60,7 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
 };
 
 const isFeatureFlag = (name: string): name is FeatureFlag =>
-  Object.hasOwn(FEATURE_FLAG_DEFAULTS, name);
+  Object.hasOwn(FEATURE_FLAGS, name);
 
 function switchValue(value: string): boolean | undefined {
   switch (value.toLowerCase()) {
@@ -90,14 +92,14 @@ function parseFeatureFlagOverrides(
   return overrides;
 }
 
-/** The defaults, then the fork's choice, then the build's: the last one set wins. */
+/**
+ * Whether the build allows a flag: the build's choice, else the fork's, else
+ * the flag's default.
+ */
 export function resolveFeatureFlags(
   fork: Partial<Record<FeatureFlag, boolean>>,
   buildOverrides: string | undefined,
-): Record<FeatureFlag, boolean> {
-  return {
-    ...FEATURE_FLAG_DEFAULTS,
-    ...fork,
-    ...parseFeatureFlagOverrides(buildOverrides),
-  };
+): (flag: FeatureFlag) => boolean {
+  const chosen = { ...fork, ...parseFeatureFlagOverrides(buildOverrides) };
+  return flag => chosen[flag] ?? FEATURE_FLAGS[flag];
 }

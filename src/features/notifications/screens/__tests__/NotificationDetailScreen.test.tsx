@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import {
@@ -8,30 +7,18 @@ import {
 } from '#/test-utils/builders/notification';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
-import { NotificationDetailScreen } from '../NotificationDetailScreen';
-
-const mockToRecipeDetail = jest.fn();
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({
-    goBack: jest.fn(),
-    toRecipeDetail: mockToRecipeDetail,
-  }),
-}));
+import { notificationScreens } from '../registration';
 
 jest.mock('date-fns/format', () => ({
   format: () => 'Jan 1, 2026',
 }));
-
-type DetailRoute = React.ComponentProps<
-  typeof NotificationDetailScreen
->['route'];
-
-const routeTo = (id: string) => ({ params: { id } } as DetailRoute);
 
 interface Opening {
   seed?: NotificationSeed[];
@@ -46,10 +33,15 @@ const openOn = (
   id: string,
   { seed = [], server = new EdgeServer() }: Opening = {},
 ) => {
-  renderOnDevice(<NotificationDetailScreen route={routeTo(id)} />, {
-    seed: seed.map(aNotification),
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    notificationScreens.NotificationDetail,
+    { name: 'NotificationDetail', params: { id } },
+    {
+      screens: { RecipeDetail: standIn },
+      seed: seed.map(aNotification),
+      link: server.link,
+    },
+  );
   return server;
 };
 
@@ -256,7 +248,9 @@ describe('NotificationDetailScreen', () => {
 
       await userEvent.setup().press(screen.getByText('Turkey Chili'));
 
-      expect(mockToRecipeDetail).toHaveBeenCalledWith({ recipeId: 'r-1' });
+      expect(
+        screen.getByText(standInText('RecipeDetail', { recipeId: 'r-1' })),
+      ).toBeVisible();
     });
 
     it('keeps a recipe whose read failed, as it was recommended', async () => {

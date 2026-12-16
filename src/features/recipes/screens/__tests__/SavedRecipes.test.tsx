@@ -1,4 +1,3 @@
-import React from 'react';
 import { screen, userEvent, within } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
@@ -9,7 +8,9 @@ import {
 } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
@@ -19,13 +20,7 @@ import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/rec
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import { SavedRecipes } from '../SavedRecipes';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+import { recipeDetailScreens } from '../registration';
 
 /** Saves of recipes the device does not hold, listed from their cards. */
 const APPLE: SaveSeed = {
@@ -51,10 +46,15 @@ const CARROT: SaveSeed = {
 };
 
 function openSaved(seed: Seed[], server = new EdgeServer()) {
-  renderOnDevice(<SavedRecipes />, {
-    seed: [anAccount({ id: 'user-1' }), ...seed],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    recipeDetailScreens.SavedRecipes,
+    { name: 'SavedRecipes' },
+    {
+      screens: { RecipeDetail: standIn },
+      seed: [anAccount({ id: 'user-1' }), ...seed],
+      link: server.link,
+    },
+  );
   return server;
 }
 
@@ -91,7 +91,9 @@ const signedInUnread = () => {
       isOnboarded: true,
     },
   });
-  renderOnDevice(<SavedRecipes />);
+  renderScreenOnDevice(recipeDetailScreens.SavedRecipes, {
+    name: 'SavedRecipes',
+  });
 };
 
 beforeEach(() => {
@@ -111,9 +113,11 @@ describe('the saved list', () => {
     expect(screen.getAllByText(/4 servings/)).toHaveLength(3);
     await userEvent.setup().press(screen.getByLabelText('Apple pie'));
 
-    expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
-      recipeId: 'recipe-apple',
-    });
+    expect(
+      screen.getByText(
+        standInText('RecipeDetail', { recipeId: 'recipe-apple' }),
+      ),
+    ).toBeVisible();
   });
 
   it('shows a held recipe as the device holds it, and none the device removed', () => {
@@ -200,7 +204,9 @@ describe('the saved list', () => {
   });
 
   it('reads nothing signed out, and says none are saved', () => {
-    renderOnDevice(<SavedRecipes />);
+    renderScreenOnDevice(recipeDetailScreens.SavedRecipes, {
+      name: 'SavedRecipes',
+    });
 
     expect(screen.getByText(t('recipes.savedRecipesEmptyTitle'))).toBeTruthy();
     expect(screen.queryByText(t('dataState.errorTitle'))).not.toBeOnTheScreen();

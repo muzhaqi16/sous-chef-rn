@@ -1,7 +1,10 @@
 import { logger } from '#utils/environment';
 import { useLazyQuery } from '@apollo/client/react';
 import { CategorySuggestionsDocument } from '#operations/item/item.generated';
-import type { Category, CategoryKind } from '#domain/category';
+import type {
+  Category,
+  CategoryKind,
+} from '#entities/category/domain/category';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import { useCategories } from '#entities/category/categoryData';
 import { filterByName } from '#features/catalog/utils/arrayUtils';

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { parseISO } from 'date-fns';
 import type { BarAction } from '#components/molecules/BarActions';
@@ -11,7 +11,6 @@ import {
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/app/useDataState';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
-import type { ItemSelectorRef } from '#components/organisms/AnimatedItemSelector/types';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import { useTabBarSetters } from '#context/TabBarActionsContext';
@@ -127,10 +126,13 @@ const MealPlanMainInner: React.FC = () => {
 
   // Plan selector state
   const setSelectedMealPlanId = useSetSelectedMealPlanId();
-  const selectorRef = useRef<ItemSelectorRef>(null);
-
-  const { handleOpenSelector, handleOverlayOpen, handleOverlayClose } =
-    useSelectorManagement({ selectorRef, setOverlayOpen });
+  const {
+    selectorVisible,
+    handleOpenSelector,
+    closeSelector,
+    handleOverlayOpen,
+    handleOverlayClose,
+  } = useSelectorManagement({ setOverlayOpen });
 
   const sheets = useActiveSheet<MealPlanSheet>();
   const openAddMeal = (mealType?: MealType) =>
@@ -246,7 +248,7 @@ const MealPlanMainInner: React.FC = () => {
     selectedMealPlanId: activePlanId,
     loading: plansLoading,
     setSelectedMealPlanId: (id: string) => setSelectedMealPlanId(id),
-    selectorRef,
+    closeSelector,
     toCreateMealPlan,
     onCreateFromTemplate: () => sheets.open({ type: 'templates' }),
     onCreateTemplate: () => toMealTemplateBuilder(),
@@ -360,7 +362,7 @@ const MealPlanMainInner: React.FC = () => {
 
       {/* Plan Selector */}
       <AnimatedItemSelector
-        ref={selectorRef}
+        isVisible={selectorVisible}
         config={planConfig}
         onOpen={handleOverlayOpen}
         onClose={handleOverlayClose}

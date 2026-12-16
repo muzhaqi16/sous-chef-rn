@@ -8,14 +8,14 @@ import {
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { RequestPasswordResetDocument } from '#operations/auth/auth.generated';
 import { toastService } from '#services/toastService';
 import { authTestIDs } from '#features/auth/testIDs';
 import { ForgotPasswordScreen } from '../ForgotPasswordScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#services/errorService');
 
 const TEST_EMAIL = 'ada@example.com';
@@ -30,9 +30,16 @@ const sending = () =>
   });
 
 function open(server = sending()) {
-  renderOnDevice(<ForgotPasswordScreen />, { link: server.link });
+  renderOnDevice(<ForgotPasswordScreen />, {
+    screens: { Auth: standIn },
+    link: server.link,
+  });
   return server;
 }
+
+/** Sign-in, once the screen has opened it. */
+const signIn = () =>
+  screen.queryByText(standInText('Auth', { screen: 'Login' }));
 
 /** Types the address and sends the form. */
 function send() {
@@ -63,7 +70,7 @@ describe('ForgotPasswordScreen', () => {
     ).toHaveTextContent(/^Remembered it\? /);
     await user.press(screen.getByTestId(authTestIDs.forgotPasswordLoginLink));
 
-    expect(useAppNavigation().toLogin).toHaveBeenCalledTimes(1);
+    expect(signIn()).toBeVisible();
   });
 
   it('confirms the send and stays, with a way back to sign in', async () => {
@@ -81,12 +88,12 @@ describe('ForgotPasswordScreen', () => {
     ]);
     expect(screen.getByText('Check your email')).toBeTruthy();
     expect(screen.getByText(TEST_EMAIL)).toBeTruthy();
-    expect(useAppNavigation().toLogin).not.toHaveBeenCalled();
+    expect(signIn()).toBeNull();
 
     await user.press(
       screen.getByTestId(authTestIDs.forgotPasswordBackToLoginButton),
     );
-    expect(useAppNavigation().toLogin).toHaveBeenCalledTimes(1);
+    expect(signIn()).toBeVisible();
   });
 
   it('stays on the form and toasts when the server refuses', async () => {

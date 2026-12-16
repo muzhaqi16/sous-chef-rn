@@ -12,8 +12,11 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import {
+  barTitle,
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { isRecord } from '#utils/isRecord';
@@ -30,22 +33,6 @@ import {
   FilteredPantryItems,
   type FilteredPantryItemsMode,
 } from '../FilteredPantryItems';
-
-jest.mock('#hooks/navigation/useAppNavigation');
-// Navigation is the boundary: with no navigator, the screen is focused while
-// mounted.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => undefined | (() => void)) =>
-      useMountEffect(effect, [effect]),
-  };
-});
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const day = (offset: number) => {
   const date = new Date();
@@ -120,6 +107,8 @@ function renderScreen({
       <GroceriesToBuy />
     </>,
     {
+      route: { name: 'FilteredPantryItems', params: mode && { mode } },
+      screens: { PantryItemDetail: standIn },
       seed: [
         anAccount(),
         aHome({ id: 'h1', name: 'Home', role, pantries: ['p1'] }),
@@ -162,7 +151,7 @@ describe('which rows each view lists', () => {
   it('opens on low stock when no view is named', async () => {
     openScreen();
 
-    expect(screen.getByText(t('filteredPantry.lowStockTitle'))).toBeTruthy();
+    expect(barTitle()).toBe(t('filteredPantry.lowStockTitle'));
   });
 
   // What the badge counts, not the `isLowStockAlertEnabled` notification opt-in.
@@ -203,9 +192,9 @@ describe('a row', () => {
 
     fireEvent.press(screen.getByText('Eggs'));
 
-    expect(mockNav.toPantryItemDetail).toHaveBeenCalledWith({
-      itemId: 'eggs',
-    });
+    expect(
+      screen.getByText(standInText('PantryItemDetail', { itemId: 'eggs' })),
+    ).toBeVisible();
   });
 });
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
@@ -10,10 +9,11 @@ import {
 } from '#/test-utils/builders/notification';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { withDeadline } from '#/test-utils/cacheWaits';
 import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
 import {
   DeleteNotificationDocument,
@@ -24,14 +24,9 @@ import {
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
-import { NotificationListScreen } from '../NotificationListScreen';
+import { notificationScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#hooks/performance/useScreenTransition');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 type More = Omit<NotificationSeed, 'id'>;
 
@@ -87,10 +82,19 @@ function openList(
   server = new EdgeServer(),
   { held = true }: { held?: boolean } = {},
 ) {
-  renderOnDevice(<NotificationListScreen />, {
-    seed: [anAccount({ id: 'user-1', held }), ...notifications],
-    link: server.link,
-  });
+  renderScreenOnDevice(
+    notificationScreens.NotificationList,
+    { name: 'NotificationList' },
+    {
+      screens: {
+        Notifications: standIn,
+        Home: standIn,
+        NotificationSettings: standIn,
+      },
+      seed: [anAccount({ id: 'user-1', held }), ...notifications],
+      link: server.link,
+    },
+  );
   return server;
 }
 
@@ -103,16 +107,6 @@ const answeringReads = () =>
       },
     })
     .holds(MarkNotificationAsReadDocument);
-
-/** Resolves once `fn` is called, failing with `what` if it never is. */
-const calledOnce = (fn: jest.Mock, what: string) =>
-  withDeadline(
-    done => {
-      fn.mockImplementation(() => done());
-      return () => fn.mockImplementation(() => undefined);
-    },
-    () => `${what} never happened`,
-  );
 
 const goOffline = () =>
   act(() => {
@@ -209,20 +203,19 @@ describe('a low-stock alert', () => {
 describe('pressing a notification', () => {
   it('opens its detail at once and marks it read', async () => {
     const server = openList([report()], answeringReads());
-    const opened = calledOnce(
-      mockNav.toNotificationDestination,
-      'opening the detail',
-    );
 
     fireEvent.press(
       screen.getByText(t('notifications.copy.title.MONTHLY_REPORT')),
     );
-    await opened;
 
-    expect(mockNav.toNotificationDestination).toHaveBeenCalledWith({
-      kind: 'detail',
-      id: 'report',
-    });
+    expect(
+      screen.getByText(
+        standInText('Notifications', {
+          screen: 'NotificationDetail',
+          params: { id: 'report' },
+        }),
+      ),
+    ).toBeVisible();
     await server.release();
     expect(server.requestsFor(MarkNotificationAsReadDocument)).toEqual([
       { input: { id: 'report' } },
@@ -232,19 +225,17 @@ describe('pressing a notification', () => {
   // As tapping its push does: a feature's notification opens that feature.
   it('opens the pantry for a pantry notification, not its detail', async () => {
     openList([lowStock({ read: true })]);
-    const opened = calledOnce(
-      mockNav.toNotificationDestination,
-      'opening the pantry',
-    );
 
     fireEvent.press(screen.getByText(t('notifications.copy.title.LOW_STOCK')));
-    await opened;
 
-    expect(mockNav.toNotificationDestination).toHaveBeenCalledWith({
-      kind: 'feature',
-      tab: 'Pantry',
-      screen: 'PantryMain',
-    });
+    expect(
+      screen.getByText(
+        standInText('Home', {
+          screen: 'Pantry',
+          params: { screen: 'PantryMain' },
+        }),
+      ),
+    ).toBeVisible();
   });
 
   it('offers to answer an invitation at once', async () => {
@@ -257,7 +248,15 @@ describe('pressing a notification', () => {
     expect(
       screen.getByText(t('labels.invitedBy', { name: 'Sam' })),
     ).toBeVisible();
-    expect(mockNav.toNotificationDestination).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(
+        standInText('Notifications', {
+          screen: 'NotificationDetail',
+          params: { id: 'invite' },
+        }),
+        { includeHiddenElements: true },
+      ),
+    ).toBeNull();
     await server.release();
   });
 });
@@ -325,6 +324,6 @@ describe('the list actions', () => {
 
     fireEvent.press(screen.getByLabelText(t('a11y.notificationSettings')));
 
-    expect(mockNav.toNotificationSettings).toHaveBeenCalled();
+    expect(screen.getByText(standInText('NotificationSettings'))).toBeVisible();
   });
 });

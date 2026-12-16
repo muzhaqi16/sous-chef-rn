@@ -15,6 +15,7 @@ import { EditableCounter } from '#components/molecules/EditableCounter';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import {
   PRIORITY_OPTIONS,
   priorityValueOf,
@@ -91,7 +92,11 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
     parseNetWeightInput,
     parseQuantityInput,
     hasDirtyFields,
-  } = useShoppingListItemForm();
+  } = useShoppingListItemForm(
+    // A name carried in is where the form starts, not what was typed here.
+    !isEdit && initialItemName ? { itemName: initialItemName } : undefined,
+  );
+  const { unsavedChanges, leave } = useFormScreenExit(hasDirtyFields);
   const [saving, setSaving] = useState(false);
 
   const { itemData, itemState, retryItem, createItem, updateItem } =
@@ -106,13 +111,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
     seededItemIdRef.current = itemData.id;
     setFromItem(itemData);
   }, [itemData, setFromItem]);
-
-  // Pre-populate item name when adding new item with initial value
-  useEffect(() => {
-    if (!isEdit && initialItemName) {
-      setFieldValue('itemName', initialItemName);
-    }
-  }, [isEdit, initialItemName, setFieldValue]);
 
   // Handle unit selection from autocomplete
   const handleUnitSelect = (unitId: string | null) => {
@@ -135,7 +133,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   const handleSave = () => {
     // Skip mutation if no fields changed (edit mode only)
     if (isEdit && !hasDirtyFields) {
-      navigation.goBack();
+      leave();
       return;
     }
 
@@ -151,9 +149,9 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
             itemId,
             input,
             { brand, store: storeName },
-            () => navigation.goBack(),
+            leave,
           );
-          if (updated) navigation.goBack();
+          if (updated) leave();
           return;
         }
 
@@ -203,7 +201,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
 
         // A refused create is reverted and alerted by the hook; a created or
         // queued one is in the cache, so the form can close.
-        if (created) navigation.goBack();
+        if (created) leave();
       },
       setSaving,
       () => {
@@ -250,6 +248,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
         void handleSubmit(handleSave, reportValidationErrors)();
       }}
       loading={saving}
+      unsavedChanges={unsavedChanges}
       testID={formTestIDs.screen}
       submitButtonTestID={formTestIDs.submitButton}
     >

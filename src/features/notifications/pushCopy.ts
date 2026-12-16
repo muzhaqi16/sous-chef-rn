@@ -1,11 +1,7 @@
 /**
- * Tray copy for a delivered push, in the reader's language.
- *
- * The public entry the push service calls: a push arrives as a flat map of
- * strings, and `getNotificationCopy` reads typed data, so the coercion lives
- * here rather than in either. The wording itself stays in the one copy
- * builder the in-app feed uses — a second table would diverge the first time
- * either was translated.
+ * Tray copy for a delivered push, in the reader's language. A push arrives as
+ * a flat map of strings, so the coercion to `getNotificationCopy`'s typed data
+ * lives here; the wording stays in the one copy builder the in-app feed uses.
  */
 
 import {

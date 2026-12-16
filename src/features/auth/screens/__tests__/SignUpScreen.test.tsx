@@ -6,7 +6,6 @@ jest.mock('#native/storage/keychain', () =>
 jest.mock('#services/device/deviceRegistration', () => ({
   registerDeviceInBackground: jest.fn(),
 }));
-jest.mock('#hooks/navigation/useAppNavigation');
 // Whether a mail app opens is the device's to say.
 jest.mock('#native/mailApp', () => ({
   canOpenMailApp: () => Promise.resolve(false),
@@ -19,7 +18,6 @@ import { settledInAct } from '#/test-utils/settledInAct';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   LoginDocument,
@@ -29,6 +27,8 @@ import {
 import {
   EdgeServer,
   renderOnDevice,
+  standIn,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
@@ -37,8 +37,6 @@ import { lightTheme } from '#theme/themes';
 import { SignUpScreen } from '../SignUpScreen';
 
 registerMobileSessionHost();
-
-const navigation = jest.mocked(useAppNavigation)();
 
 const NEW_COOK = {
   name: 'Ada Cook',
@@ -90,7 +88,11 @@ const refusingTheNewPassword = () =>
   });
 
 function openSignUp(server = answering()) {
-  renderOnDevice(<SignUpScreen />, { link: server.link, realLinks: true });
+  renderOnDevice(<SignUpScreen />, {
+    screens: { Auth: standIn },
+    link: server.link,
+    realLinks: true,
+  });
   return server;
 }
 
@@ -136,7 +138,9 @@ it('asks for a name, an email and a new password, and links to sign in', () => {
   expect(screen.getByTestId(authTestIDs.signUpPasswordInput)).toBeTruthy();
   fireEvent.press(screen.getByTestId(authTestIDs.signUpLoginLink));
 
-  expect(navigation.toLogin).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByText(standInText('Auth', { screen: 'Login' })),
+  ).toBeVisible();
 });
 
 it('reports what is missing on the fields, and sends nothing', async () => {

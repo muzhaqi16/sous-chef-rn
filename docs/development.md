@@ -181,10 +181,12 @@ Two steps run in order:
    - the installed package, with a warning. Never start the API to get a live
      schema.
 
-   Commit the `schema.graphql` it writes, whichever source it took. Both print
-   it the same: the API's own directives (`@auth`, `@requireFeature`), which
-   the live API lists and the package leaves out, are dropped
-   (`scripts/lib/clientSchemaPlugin.js`).
+   The committed `schema.graphql` is what the pinned package prints: run
+   `CI=1 npm run codegen` before committing it, and PR checks fail one that
+   differs (`npm run codegen:schema -- --check`). A schema taken from the
+   local API is for exploring and is never committed. Either way the API's
+   own directives (`@auth`, `@requireFeature`), which the live API lists and
+   the package leaves out, are dropped (`scripts/lib/clientSchemaPlugin.js`).
 
    The offline classes always come from the installed package's
    `offline-classes.json`, which the generated `OfflineClassOf` holds the writes
@@ -200,11 +202,18 @@ The version is pinned exactly; every version is a prerelease, so a range
 matches none. A version names what was built,
 `<apiVersion>-<commit7>-s<hash16>`, the same in every environment; a dist-tag
 names where it runs (`dev`, `stg`, `prod`, never `latest`), and moves when a
-build is promoted. Align with the API's dev through:
+build is promoted. The API publishes a version when a change merges to its
+`dev` or `main`. A client change that needs API work production doesn't run
+yet pins the API's dev build, then runs codegen from it:
 
 ```bash
 npm install --save-dev --save-exact @muzhaqi16/api-schema@dev
+CI=1 npm run codegen
 ```
+
+Before the client ships, the pin moves to the version `prod` names; the
+release check holds the release to what production serves
+(`.github/actions/release-check`).
 
 `schema.graphql` is committed; the rest of the output is gitignored.
 
@@ -254,6 +263,11 @@ Shared auto-mocks live in `__mocks__/` folders next to their modules
 (`Environment`, `logger`, MMKV storage, navigation hooks, token scheduler, …) —
 override per-suite with `mockReturnValue` rather than replacing the module.
 
+Every store starts each test at a fresh install: `__mocks__/zustand.ts`,
+Zustand's testing mock, resets each one before every test and hydrates a
+persisted one again (probe `storeReset.library.test.ts`). A test seeds a store
+through a builder or `setState`.
+
 ### On the device: builders and `renderOnDevice`
 
 A test of a component, screen or hook seeds what the device holds and checks
@@ -280,8 +294,7 @@ and the write path are the app's own.
   `referenceRows` gives the rows for a test that opens its own store.
 - **The account**: `anAccount({ readsIn: 'IMPERIAL', pricesOn: true })` sets
   the signed-in person's settings on their row and in the mirror a session
-  fills from it, and puts both back after the test. A test never mocks
-  `useReadingSystem` or a settings hook.
+  fills from it. A test never mocks `useReadingSystem` or a settings hook.
 - **`renderOnDevice(ui, { seed, link })`** opens the in-memory replica
   (`installMemoryPlatform`, `nodeRowDatabase`), lands the seeds and renders
   under a real client. Its default link is an `EdgeServer`, which receives
@@ -578,9 +591,10 @@ what one run would count and holds it to `jest.config.js`'s threshold. Locally,
 
 Every whole-tree gate runs somewhere: the cheap ones in `pre-commit`, the
 expensive ones in `pre-push` (§ Git hooks), and all of them again in
-`pr-checks.yml`. Three run in CI only: `find-stale-cache-fields --check`,
-`check-bundled-secrets --self-test` (`pr-checks.yml`) and
-`check-build-provenance` (the build workflows).
+`pr-checks.yml`. Five run in CI only: `codegen:schema -- --check`,
+`find-stale-cache-fields --check`, `check-bundled-secrets --self-test`
+(`pr-checks.yml`), `check-build-provenance` (the build workflows) and
+`release-check` (a store build).
 
 `check-compiler-bailouts` (pre-push) guards a file COUNT; separately, WHICH
 function bails in the files where a variant call was deliberately extracted into
@@ -611,15 +625,16 @@ The whole-tree gates, and where each runs:
 | `check-compiler-bailouts`     | no component silently skips React Compiler compilation                                                                                                                                              | pre-push, CI          |
 | `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`         | pre-push, CI          |
 | `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                     | pre-push, CI          |
+| `codegen:schema -- --check`   | the committed `schema.graphql` is what the pinned `@muzhaqi16/api-schema` prints                                                                                                                    | CI                    |
 | `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
-| `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                      | build                 |
+| `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                      | build, CI self-test   |
 | `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                     | build                 |
 | `release-check`               | a release's operations validate against every schema production serves, and the app compiles against each                                                                                           | store build           |
 
-Everything else that used to be a script — the data-layer boundary, the
-canonical mechanisms, the token, typography and tier rules — is either a
-`no-restricted-imports` / `sous-chef/*` / `import/no-restricted-paths`
-entry in `eslint/` (the `sous-chef/*` catalog is `docs/rules/`) or a convention CLAUDE.md states and review holds.
+The data-layer boundary, the canonical mechanisms and the token, typography
+and tier rules are lint entries in `eslint/` (`no-restricted-imports`,
+`import/no-restricted-paths`, and the `sous-chef/*` rules `docs/rules/`
+catalogues), or review rules in `.claude/rules/`.
 
 ### The layer gates
 
@@ -637,27 +652,16 @@ and `npm test`.
 
 ### Bans promoted out of the ratchet
 
-These concerns are hard `no-restricted-imports` bans. Each names the module
-that IS the canonical mechanism as its only exemption:
-
-| Banned import                         | Use instead                                                                                       | Exempt                                                                                 |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `useNavigation` from React Navigation | `useAppNavigation`, whose `navigation` field is the escape hatch for `dispatch` and `addListener` | the two navigation wrappers                                                            |
-| `getI18n` from `#i18n/config`         | `t` from `#i18n` (`tGlobal` in a `.tsx`), or `useTranslation()`                                   | `src/i18n`, and the four modules that need the instance to read or change the language |
-| RN `ActivityIndicator`                | a themed spinner from `themedComponents`                                                          | `themedComponents`, and `Loading` for its caller-supplied colour                       |
-| `react-native-permissions`            | `PermissionService`                                                                               | the service                                                                            |
-| `react-native-turbo-image`            | `CachedImage`                                                                                     | `CachedImage`, and `RecipeHeroImage` for its shared-transition wrapper                 |
-| `@react-native-vector-icons/ionicons` | `Icon` with a `tone`; `type IconName` for a name                                                  | `Icon`, and `Toast` for a runtime nested-theme lookup                                  |
+A concern with one canonical mechanism is a `no-restricted-imports` entry in
+`eslint/restrictedImports.js`, whose message names what to use instead. The
+files exempt from each are the overrides `ALLOWED_DROPS` lists in
+`__tests__/lint/restrictedImportsAreNotDropped.test.ts`.
 
 ### Bulk suppressions
 
-A new rule whose findings are too many for one change records the rest with
-`eslint --suppress-rule <rule>` in `eslint-suppressions.json`, committed with
-the rule. `npm run lint`, lint-staged and CI read it. ESLint fails on one
-finding more than the file records, and on a suppression whose finding is
-gone, so fixing a finding means running `eslint --prune-suppressions` in the
-same change and the file only shrinks
-(`__tests__/lint/eslintSuppressions.library.test.ts`).
+`eslint-suppressions.json` is read by `npm run lint`, lint-staged and CI.
+When a rule may record findings there, and how the file shrinks:
+`docs/rules/README.md`.
 
 ### Dependency vulnerabilities
 
@@ -690,6 +694,13 @@ installed. An upgrade PR runs the lifting test.
 - **`@muzhaqi16/receipt-rules`.** A new version is pinned only after
   `scripts/receipt-rules/hermes-check.mjs` passes (`docs/architecture.md`
   § Data ingestion seams).
+- **`lint-staged` 17.5.1.** From 17.6, a commit that names no path stages
+  every tracked file that changes while the tasks run. In this shared checkout
+  that sweeps another session's edit into the commit, through the shared index
+  or a private one (`GIT_INDEX_FILE`); a commit naming its paths stays clean
+  from 17.6.2. The pin lifts when
+  `__tests__/scripts/lintStagedCommitsWhatWasStaged.library.test.ts` passes on
+  the newer version.
 - **`react-native-pager-view` 10.0.2.** `react-native-tab-view` 4.3 types
   `TabView`'s props as pager-view's minus a fixed list plus its own `lazy`,
   `lazyPreloadDistance` and `renderLazyPlaceholder`; 10.0.3 adds props of those
@@ -714,7 +725,7 @@ installed. An upgrade PR runs the lifting test.
 | **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                                                                                                        |
 | **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**                                                                                                                                                                                                                                    |
 
-The split is by cost. The five sub-second checks run per commit so a broken
+The split is by cost. The four sub-second checks run per commit so a broken
 locale key or a version drift surfaces at the commit that caused it. The four
 expensive ones are independent, so pre-push runs them at the same time, each
 into its own log so the output does not interleave.
@@ -724,6 +735,22 @@ pushed on the hook's stdin; when they are all `refs/tags/*` there are no new
 commits to check, and the gates would only be judging the working tree.
 `npm run tag:*` pushes twice — delete, then create — so without the skip it
 would run the whole suite twice for an operation that ships no code.
+
+### Agent configuration
+
+`.claude/` tracks its `rules/`, `hooks/` and `settings.json`; the rest stays
+local. `settings.json` holds:
+
+- **Hooks.** After an edit, `lint-edited-file.sh` lints the file and records a
+  TypeScript one for the Stop hook. At Stop, `typecheck-on-stop.sh` runs
+  `npm run typecheck` when the session edited TypeScript.
+  `block-hook-bypass.sh` refuses a command that skips the git hooks.
+- **The ask list**: the edits `CLAUDE.md` § How rules are held names.
+- **The plugin switch.** `enabledPlugins` turns `mattpocock-skills` off here. A
+  switch names a plugin, so it never reaches a skill installed at user level
+  (`~/.claude/skills/`): several of that plugin's skills are installed there
+  on purpose, and stay. Where one disagrees with `CLAUDE.md` or an area rule,
+  the repo's rule holds.
 
 ### i18n
 

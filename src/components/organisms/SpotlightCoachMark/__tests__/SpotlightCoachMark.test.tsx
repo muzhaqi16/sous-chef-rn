@@ -70,16 +70,15 @@ const layOutCard = (height: number) => {
 };
 
 /** A gesture step's overlay, measured inside a screen 100 pt down. */
-const layOutOverlay = async () => {
+const layOutOverlay = () => {
   const overlay = screen.UNSAFE_root.findAll(
     node => typeof node.props.onLayout === 'function',
   )[0]!;
   jest
     .spyOn(overlay.instance, 'getBoundingClientRect')
     .mockReturnValue(domRect({ x: 0, y: 100, width: 390, height: 700 }));
-  await act(async () => {
+  act(() => {
     overlay.props.onLayout();
-    await new Promise(requestAnimationFrame);
   });
 };
 
@@ -220,9 +219,9 @@ describe('Tapping outside a tip or pressing back is Not now', () => {
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
-  it('on a gesture step, every side of the dim is Not now and the row stays open to touch', async () => {
+  it('on a gesture step, every side of the dim is Not now and the row stays open to touch', () => {
     const { onClose } = renderMark({ allowGesturePassthrough: true });
-    await layOutOverlay();
+    layOutOverlay();
 
     const strips = screen.getAllByTestId(kitTestIDs.spotlightDim);
     expect(strips).toHaveLength(4);
@@ -266,10 +265,10 @@ describe('Screen readers are taken to the tip', () => {
     expect(modalRoot.length).toBeGreaterThan(0);
   });
 
-  it('A gesture step is also spoken, as the screen stays reachable', async () => {
+  it('A gesture step is also spoken, as the screen stays reachable', () => {
     const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
     renderMark({ allowGesturePassthrough: true, demo: 'swipe' });
-    await layOutOverlay();
+    layOutOverlay();
 
     expect(announce).toHaveBeenCalledWith(
       '1 of 3. Tap to manage homes. Switch between the homes you belong to.',

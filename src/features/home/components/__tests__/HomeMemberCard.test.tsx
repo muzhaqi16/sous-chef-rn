@@ -5,7 +5,7 @@ import { t } from '#i18n';
 import { aHome } from '#/test-utils/builders/home';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeMemberCard } from '../HomeMemberCard';
-import type { HomeViewer } from '#features/home/utils/homePermissions';
+import type { HomeViewer } from '#features/home/domain/homePermissions';
 
 const viewerAs = (
   role: MembershipRole,

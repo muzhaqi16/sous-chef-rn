@@ -3,13 +3,13 @@
 const React = require('react');
 const { View } = require('react-native');
 
-const PagerView = React.forwardRef(({ children, style }, ref) => {
+function PagerView({ children, style, ref }) {
   React.useImperativeHandle(ref, () => ({
     setPage: jest.fn(),
     setPageWithoutAnimation: jest.fn(),
   }));
   return React.createElement(View, { style }, children);
-});
+}
 
 module.exports = {
   __esModule: true,

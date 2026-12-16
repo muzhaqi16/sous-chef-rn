@@ -23,8 +23,6 @@ import { CookingPreferencesSheet } from '#features/profile/components/CookingPre
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 const PROFILE: DietaryProfileSeed = { id: 'profile-1', cooksFor: 2 };
 
 interface Visit {

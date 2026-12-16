@@ -182,6 +182,12 @@ describe('amountLeftOf', () => {
     });
   });
 
+  it('reads a whole bag beside an opened one by what is in them', () => {
+    expect(
+      read(1.25, { fullPackages: 1, netWeight: { left: 2.5, unit: LB } }),
+    ).toStrictEqual({ quantity: 2.5, unit: LB });
+  });
+
   it('reads a whole bag as a bag when the server counts it unopened', () => {
     expect(
       read(1, { fullPackages: 1, netWeight: { left: 5, unit: LB } }),
@@ -232,6 +238,7 @@ describe('fullPackagesAfter', () => {
     ['a use inside the part-used bags', 0, 1.3, 1, 0],
     ['a use that finishes the part-used bag', 3, 3.5, 3, 3],
     ['a use that opens a whole bag', 2, 2.5, 1.5, 1],
+    ['a use that opens one of the whole bags', 2, 2, 1.25, 1],
     ['a restock of a whole bag', 1, 1, 2, 2],
     ['a restock beside an opened bag', 1, 1.5, 2.5, 2],
   ])('counts %s', (_case, full, before, after, expected) => {

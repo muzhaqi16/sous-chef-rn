@@ -47,7 +47,10 @@ function UseOpener({ itemId }: { itemId: string }) {
 }
 
 /** The pantry holding `stack`, its use sheet opened on it. */
-function openUse(stack: PantryItemSeed = FLOUR) {
+function openUse(
+  stack: PantryItemSeed = FLOUR,
+  { stockTracking = true }: { stockTracking?: boolean } = {},
+) {
   const server = new EdgeServer();
   renderOnDevice(
     <PantryModalsProvider
@@ -59,7 +62,11 @@ function openUse(stack: PantryItemSeed = FLOUR) {
     >
       <UseOpener itemId={stack.id} />
     </PantryModalsProvider>,
-    { seed: [aPantry({ id: 'p1', items: [stack] })], link: server.link },
+    {
+      seed: [aPantry({ id: 'p1', items: [stack] })],
+      link: server.link,
+      buildFlags: { pantryTrackingFoundation: stockTracking },
+    },
   );
   fireEvent.press(screen.getByText('Open'));
   return server;
@@ -139,6 +146,21 @@ it('uses all it holds, with the notes its optional details take', async () => {
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
     used({ usageAmount: measured(5), notes: 'For dinner' }),
   ]);
+});
+
+it('shows its purpose and notes at once, with no Use all, with stock tracking off', async () => {
+  const server = openUse(FLOUR, { stockTracking: false });
+
+  expect(screen.getByText(t('consumeItem.purpose'))).toBeOnTheScreen();
+  expect(screen.getByText(t('labels.notes'))).toBeOnTheScreen();
+  expect(screen.queryByTestId(pantryTestIDs.consumeUseAll)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: t('consumeItem.optionalDetails') }),
+  ).toBeNull();
+
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([used()]);
 });
 
 it.each<[string, string, number, number]>([

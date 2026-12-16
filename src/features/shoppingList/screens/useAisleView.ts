@@ -1,6 +1,5 @@
 import { useQuery } from '@apollo/client/react';
 import { StoreRouteSource } from '#graphql/generated/schemaTypes';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import type {
   ShoppingListEntry,
@@ -8,13 +7,10 @@ import type {
 } from '#features/shoppingList/components/SortableShoppingList/types';
 import { groupByAisle } from '#features/shoppingList/components/SortableShoppingList/aisleRows';
 import { AisleViewRouteDocument } from './useAisleView.generated';
-
-/** Where a learned walking order came from, for the line above the aisles. */
-export interface AisleRouteNote {
-  /** Learned from this household's own trips, else from every shopper's. */
-  ownTrips: boolean;
-  storeName: string;
-}
+import {
+  useLearnedRouteNote,
+  type AisleRouteNote,
+} from './useLearnedRouteNote';
 
 /**
  * The still-to-buy lines grouped by aisle in the walking order of the list's
@@ -26,7 +22,6 @@ export function useAisleView(
   storeId: string | null,
   rows: ShoppingListRowItem[],
 ): { aisleEntries: ShoppingListEntry[]; routeNote: AisleRouteNote | null } {
-  const learnedRoutes = useFeatureFlag('storeRoutes');
   const { data, previousData, error } = useQuery(AisleViewRouteDocument, {
     variables: { id: listId, storeId },
     fetchPolicy: 'cache-first',
@@ -38,13 +33,14 @@ export function useAisleView(
   const departments =
     (route ?? previousData?.shoppingList?.storeRoute)?.departments ?? null;
 
-  const routeNote: AisleRouteNote | null =
-    learnedRoutes && route?.store && route.source !== StoreRouteSource.Default
+  const routeNote = useLearnedRouteNote(
+    route?.store && route.source !== StoreRouteSource.Default
       ? {
           ownTrips: route.source === StoreRouteSource.Household,
           storeName: route.store.name,
         }
-      : null;
+      : null,
+  );
 
   return {
     aisleEntries: groupByAisle(rows, departments),

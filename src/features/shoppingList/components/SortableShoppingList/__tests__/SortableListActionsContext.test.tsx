@@ -53,7 +53,6 @@ describe('SortableListActionsContext', () => {
 
     expect(result.current.actions).toBeDefined();
     expect(result.current.permissions).toBeDefined();
-    expect(result.current.permissionsRef).toBeDefined();
   });
 
   it('delegates onItemPress to the provided action', () => {
@@ -123,20 +122,14 @@ describe('SortableListActionsContext', () => {
     });
   });
 
-  it('exposes permissions via context and ref', () => {
+  it('exposes permissions via context', () => {
     const { result } = renderHook(() => useSortableListActions(), {
       wrapper: wrapper(),
     });
 
-    // Permissions available directly from context (for render-time reads)
     expect(result.current.permissions.canRemoveItems).toBe(true);
     expect(result.current.permissions.canEditItems).toBe(true);
     expect(result.current.permissions.disabled).toBe(false);
-
-    // Also available via ref (for event handlers)
-    expect(result.current.permissionsRef.current.canRemoveItems).toBe(true);
-    expect(result.current.permissionsRef.current.canEditItems).toBe(true);
-    expect(result.current.permissionsRef.current.disabled).toBe(false);
   });
 
   it('keeps permissions reference stable when values are unchanged', () => {

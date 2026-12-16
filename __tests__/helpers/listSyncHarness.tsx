@@ -6,6 +6,7 @@ import {
   type DocumentNode,
 } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
+import { inAStack } from '#/test-utils/builders/renderOnDevice';
 import {
   act,
   renderHook,
@@ -1137,9 +1138,13 @@ export class ListSyncHarness {
   /** Renders `hook` over this device's client, beside the list. */
   renderBeside<T>(hook: () => T) {
     const client = this.client;
+    const Stack = inAStack();
     return renderHook(hook, {
       wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(ApolloProvider, { client, children }),
+        createElement(ApolloProvider, {
+          client,
+          children: createElement(Stack, { children }),
+        }),
     });
   }
 

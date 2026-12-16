@@ -10,6 +10,8 @@ import { isStoreResetCancellation } from '#utils/errors/libraryErrorMessages';
 // Apollo raises its own faults as `InvariantError`: a cache write its type
 // policies refuse, a store cleared under an in-flight query. Release builds
 // replace the message with a code URL, so the class is the only stable signal.
+// (@apollo/client 4.3.11; probes `refusedCacheWrite.library.test.ts`,
+// `storeResetCancellation.library.test.ts`)
 export function useApolloErrorLogger(
   document: DocumentNode,
   error: { message: string } | undefined,

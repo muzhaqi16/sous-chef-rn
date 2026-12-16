@@ -183,7 +183,7 @@ if (platform) {
     // early "✓ off, nothing to check" exit skips the signing inspection for
     // every artifact whose capability comes from `__DEV__` rather than the flag,
     // and affirmatively reports it safe. Launch-argument auth is gated on
-    // the artifact (`docs/bundled-credentials-decision.md`).
+    // the artifact (`docs/app-credentials.md`).
     const capabilityLive = enabled || devBundle === true;
 
     if (distributable && capabilityLive) {

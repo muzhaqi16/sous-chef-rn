@@ -29,7 +29,6 @@ function renderFavorite(
   recipeId: string | undefined,
   { seed = [], server = queued() }: { seed?: Seed[]; server?: EdgeServer } = {},
 ) {
-  const onSaved = jest.fn();
   const rendered = renderHookOnDevice(
     () => {
       const data = useRecipeData({
@@ -41,7 +40,6 @@ function renderFavorite(
         ...useRecipeFavoriteState({
           recipe: data.backendRecipe,
           savedDetails: data.savedDetails,
-          onSaved,
         }),
         saved: useSavedRecipes().saves,
       };
@@ -66,7 +64,7 @@ function renderFavorite(
     await server.answered(AddRecipeToFavoritesDocument);
   };
   const opened = () => server.answered(GetRecipeDocument);
-  return { ...rendered, server, onSaved, save, opened };
+  return { ...rendered, server, save, opened };
 }
 
 beforeEach(() => {
@@ -86,7 +84,7 @@ describe('useRecipeFavoriteState', () => {
   });
 
   it('saves nothing, and is not saved, while there is no recipe', () => {
-    const { result, server, onSaved } = renderFavorite(undefined);
+    const { result, server } = renderFavorite(undefined);
 
     act(() => {
       result.current.handleSaveRecipe('Dinner');
@@ -95,7 +93,6 @@ describe('useRecipeFavoriteState', () => {
     expect(result.current.isSaved).toBe(false);
     expect(result.current.saving).toBe(false);
     expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([]);
-    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -123,7 +120,7 @@ describe('useRecipeFavoriteState', () => {
   );
 
   it('shows a queued save at once, in Saved and as saved on the recipe, and reports it done', async () => {
-    const { result, onSaved, save } = renderFavorite('r1', { seed: [SOUP] });
+    const { result, save } = renderFavorite('r1', { seed: [SOUP] });
 
     await save('Dinner', ['quick']);
 
@@ -135,7 +132,6 @@ describe('useRecipeFavoriteState', () => {
         recipe: expect.objectContaining({ id: 'r1', name: 'Soup' }),
       }),
     ]);
-    expect(onSaved).toHaveBeenCalledTimes(1);
     expect(toastService.success).toHaveBeenCalledTimes(1);
     expect(result.current.saving).toBe(false);
   });
@@ -164,7 +160,7 @@ describe('useRecipeFavoriteState', () => {
         issues: [{ path: 'recipeId' }],
       },
     });
-    const { result, onSaved, save } = renderFavorite('r1', {
+    const { result, save } = renderFavorite('r1', {
       seed: [SOUP],
       server,
     });
@@ -173,7 +169,6 @@ describe('useRecipeFavoriteState', () => {
 
     expect(result.current.isSaved).toBe(false);
     expect(result.current.saved).toEqual([]);
-    expect(onSaved).not.toHaveBeenCalled();
     expect(toastService.error).toHaveBeenCalledTimes(1);
     expect(toastService.success).not.toHaveBeenCalled();
   });

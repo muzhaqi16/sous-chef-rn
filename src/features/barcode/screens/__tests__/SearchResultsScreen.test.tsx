@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
@@ -7,7 +6,8 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
@@ -18,13 +18,10 @@ import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfP
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
 import { CreateItemDocument } from '#operations/item/item.generated';
-import { SearchResultsScreen } from '../SearchResultsScreen';
+import { barcodeScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
+/** The scanner the result was pushed over, which shows its route's name. */
+const SCANNER = { name: 'BarcodeScanner' };
 
 const BARCODE = '051500255162';
 
@@ -55,19 +52,20 @@ function openResults({
   pricesOn = true,
   seed = [],
 }: Visit = {}) {
-  renderOnDevice(
-    <SearchResultsScreen
-      route={{
-        params: {
-          barcode: BARCODE,
-          format: 'ean-13',
-          source,
-          pantryId: 'pantry-1',
-          shoppingListId: 'list-1',
-        },
-      }}
-    />,
+  renderScreenOnDevice(
+    barcodeScreens.SearchResults,
     {
+      name: 'SearchResults',
+      params: {
+        barcode: BARCODE,
+        format: 'ean-13',
+        source,
+        pantryId: 'pantry-1',
+        shoppingListId: 'list-1',
+      },
+    },
+    {
+      from: SCANNER,
       seed: [anAccount({ pricesOn }), aHome({ id: 'home-1' }), ...seed],
       link: server.link,
     },
@@ -246,6 +244,6 @@ describe('the header', () => {
       .setup()
       .press(screen.getByLabelText(t('labels.scanAnother')));
 
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('BarcodeScanner'))).toBeVisible();
   });
 });

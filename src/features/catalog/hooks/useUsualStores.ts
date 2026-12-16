@@ -14,7 +14,11 @@ import {
   useStoreOwner,
 } from '#entities/store/storeData';
 import { useIsApiUnavailable } from '#store/useAppStore';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 /** A usual store as a row shows it. */
 export interface UsualStoreRow extends StoreOption {
@@ -67,10 +71,13 @@ export function useUsualStores(
           .sort(byUse)
       : null,
     /** The owner's scope is not held yet, and the server can be asked. */
-    loading: !skip && !!owner && held === null && !offline && !stalled,
+    loading:
+      !skip &&
+      !!owner &&
+      heldReadLoading({ held: held !== null, offline, stalled }),
     /** Settles once the feed has read what changed. */
-    refetch: (): Promise<void> => {
-      feedEngine.retry();
+    refetch: async (): Promise<void> => {
+      await readFeedAgain();
       return feedEngine.whenSettled();
     },
   };

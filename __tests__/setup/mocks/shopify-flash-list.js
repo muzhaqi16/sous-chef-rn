@@ -82,6 +82,7 @@ jest.mock('@shopify/flash-list', () => {
       }
 
       const [, setCounter] = React.useState(0);
+      // eslint-disable-next-line no-restricted-properties -- stands in for FlashList's own useRecyclingState, whose setter keeps its identity
       const setState = React.useCallback(newValue => {
         const next =
           typeof newValue === 'function'

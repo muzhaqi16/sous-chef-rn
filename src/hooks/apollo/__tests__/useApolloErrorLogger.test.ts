@@ -14,6 +14,38 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 
 const OPERATION = operationNameOf(GetPantryItemDocument);
 
+const THING = gql`
+  query Thing {
+    thing {
+      name
+    }
+  }
+`;
+
+/** The error a watched query still in flight fails with when the store clears. */
+async function storeResetError(): Promise<unknown> {
+  const client = new ApolloClient({
+    cache: new InMemoryCache(),
+    link: new ApolloLink(() => new Observable(() => {})),
+    defaultOptions: APOLLO_DEFAULT_OPTIONS,
+  });
+  let resolveError: (error: unknown) => void = () => {};
+  const error = new Promise<unknown>(resolve => {
+    resolveError = resolve;
+  });
+  // A result can arrive synchronously inside `subscribe`, so the subscription
+  // is released once the promise settles rather than from the callback.
+  const subscription = client
+    .watchQuery({ query: THING, fetchPolicy: 'network-only' })
+    .subscribe(result => {
+      if (result.error) resolveError(result.error);
+    });
+  client.clearStore().catch(() => {});
+  const delivered = await error;
+  subscription.unsubscribe();
+  return delivered;
+}
+
 describe('useApolloErrorLogger', () => {
   // The hook logs through `logger`, which is auto-mocked for every test, so the
   // assertions read its calls rather than the console's. Spying on the console
@@ -128,83 +160,9 @@ describe('useApolloErrorLogger', () => {
     rerender({ err: error });
     expect(Telemetry.error).toHaveBeenCalledTimes(1);
   });
-});
-
-// Pins what the INSTALLED Apollo delivers as a watched query's `error`, by
-// driving a real client rather than restating its wording.
-describe('Apollo faults reaching a query error', () => {
-  const THING = gql`
-    query Thing {
-      thing {
-        name
-      }
-    }
-  `;
-
-  // A result can arrive synchronously inside `subscribe`, so the subscription
-  // is released once the promise settles rather than from the callback.
-  const firstError = async (
-    client: ApolloClient,
-    act?: () => void,
-  ): Promise<unknown> => {
-    let resolveError: (error: unknown) => void = () => {};
-    const error = new Promise<unknown>(resolve => {
-      resolveError = resolve;
-    });
-    const subscription = client
-      .watchQuery({ query: THING, fetchPolicy: 'network-only' })
-      .subscribe(result => {
-        if (result.error) resolveError(result.error);
-      });
-    act?.();
-    const delivered = await error;
-    subscription.unsubscribe();
-    return delivered;
-  };
-
-  it('delivers a write the key fields refuse as an InvariantError', async () => {
-    const client = new ApolloClient({
-      cache: new InMemoryCache({
-        typePolicies: { Thing: { keyFields: ['code'] } },
-      }),
-      link: new ApolloLink(
-        () =>
-          new Observable(observer => {
-            observer.next({
-              data: { thing: { __typename: 'Thing', name: 'no code' } },
-            });
-            observer.complete();
-          }),
-      ),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    });
-
-    await expect(firstError(client)).resolves.toBeInstanceOf(InvariantError);
-  });
-
-  it('delivers a store cleared under an in-flight query as an InvariantError', async () => {
-    const client = new ApolloClient({
-      cache: new InMemoryCache(),
-      link: new ApolloLink(() => new Observable(() => {})),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    });
-
-    await expect(
-      firstError(client, () => {
-        client.clearStore().catch(() => {});
-      }),
-    ).resolves.toBeInstanceOf(InvariantError);
-  });
 
   it('reports nothing for a store cleared under an in-flight query', async () => {
-    const client = new ApolloClient({
-      cache: new InMemoryCache(),
-      link: new ApolloLink(() => new Observable(() => {})),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    });
-    const error = await firstError(client, () => {
-      client.clearStore().catch(() => {});
-    });
+    const error = await storeResetError();
     jest.clearAllMocks();
 
     renderHook(() =>

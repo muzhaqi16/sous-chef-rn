@@ -22,7 +22,6 @@ import {
   type TargetRect,
 } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { kitTestIDs } from '#components/testIDs';
-import { useTabBarState } from '#context/TabBarActionsContext';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
@@ -65,7 +64,6 @@ export const TodayMain: React.FC = () => {
 
   const [householdRect, setHouseholdRect] = useState<TargetRect | null>(null);
   const isFocused = useIsScreenFocused();
-  const { isOverlayOpen } = useTabBarState();
   // Switching homes is taught only to someone with two, under Pantry's old
   // id; a one-home account is shown nothing here.
   const tutorial = useTutorialSequence({
@@ -80,7 +78,7 @@ export const TodayMain: React.FC = () => {
     ],
     targetRects: { household: householdRect },
     canStart: overview.state === 'ready' && overview.homeCount !== null,
-    isPaused: !isFocused || isOverlayOpen,
+    isPaused: !isFocused,
   });
 
   // The owning tab runs its own add once it has focus (`useTabBarAddMenu`).
@@ -124,10 +122,7 @@ export const TodayMain: React.FC = () => {
     },
   ]);
 
-  const openHousehold = () =>
-    toHomeManagement({
-      selectedHomeId: overview.selectedHomeId ?? undefined,
-    });
+  const openHousehold = () => toHomeManagement();
 
   const actions: BarAction[] = [
     {

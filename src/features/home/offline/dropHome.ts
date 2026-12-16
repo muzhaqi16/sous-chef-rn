@@ -1,21 +1,33 @@
 import { asc, ne } from 'drizzle-orm';
+import { heldAccountRow } from '#entities/account/accountRow';
 import { homeRows } from '#entities/home/homeRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
-import { replaceSelectedHome, selectedHomeId } from '#store/accessors';
+import {
+  replaceSelectedHome,
+  selectedHomeId,
+  signedInUserId,
+} from '#store/accessors';
 
-/** The first held home other than `homeId`, as the homes list orders them. */
+/**
+ * The held home that takes `homeId`'s place: the account's default, else the
+ * first other held home, as the homes list orders them.
+ */
 const nextHeldHome = (homeId: string): string | null => {
   const store = heldReplica();
-  return store
-    ? rowDb(store)
-        .select({ id: homeRows.id })
-        .from(homeRows)
-        .where(ne(homeRows.id, homeId))
-        .orderBy(asc(homeRows.createdAt), asc(homeRows.id))
-        .limit(1)
-        .get()?.id ?? null
-    : null;
+  if (!store) return null;
+  const userId = signedInUserId();
+  const defaultHomeId = userId ? heldAccountRow(userId)?.defaultHomeId : null;
+  const others = rowDb(store)
+    .select({ id: homeRows.id })
+    .from(homeRows)
+    .where(ne(homeRows.id, homeId))
+    .orderBy(asc(homeRows.createdAt), asc(homeRows.id))
+    .all();
+  const [first] = others;
+  return (
+    others.find(home => home.id === defaultHomeId)?.id ?? first?.id ?? null
+  );
 };
 
 /**

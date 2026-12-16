@@ -14,8 +14,6 @@ import { useRecipeCapture } from '#features/recipes/hooks/useRecipeCapture';
 import { CreateRecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { CaptureSheet, MAX_CAPTURE_TEXT } from '../CaptureSheet';
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 const mockStart = jest.fn();
 
 // Wired as the screen wires it: the sheet sends through the capture hook.

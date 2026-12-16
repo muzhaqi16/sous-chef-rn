@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
@@ -20,7 +20,7 @@ import { HomeCard } from '#features/home/components/HomeCard';
 import {
   getInvitableRoles,
   canInviteToHome,
-} from '#features/home/utils/homePermissions';
+} from '#features/home/domain/homePermissions';
 import { commonStyles } from '#styles/commonStyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useDataState } from '#hooks/app/useDataState';
@@ -32,6 +32,9 @@ import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { homeTestIDs } from '#features/home/testIDs';
 import type { CreateHomeFormValues } from '#features/home/components/createHomeFormConfig';
 import { useSelectedHomeId } from '#store/useAppStore';
+
+/** How long a home just made the default stays highlighted. */
+const HIGHLIGHT_MS = 2000;
 
 const HomeManagementContent: React.FC = () => {
   useScreenTransition('HomeManagement');
@@ -45,19 +48,11 @@ const HomeManagementContent: React.FC = () => {
   const [highlightedHomeId, setHighlightedHomeId] = useState<string | null>(
     null,
   );
-  const highlightTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Clear any in-flight highlight timer on unmount to prevent setState on
-  // an unmounted component if the user navigates away within 2s of setting
-  // a default home.
   useEffect(() => {
-    return () => {
-      if (highlightTimeoutRef.current) {
-        clearTimeout(highlightTimeoutRef.current);
-        highlightTimeoutRef.current = null;
-      }
-    };
-  }, []);
+    if (!highlightedHomeId) return;
+    const timer = setTimeout(() => setHighlightedHomeId(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlightedHomeId]);
 
   const {
     homes,
@@ -139,20 +134,11 @@ const HomeManagementContent: React.FC = () => {
   };
 
   const handleSetDefault = async (homeId: string) => {
-    if (highlightTimeoutRef.current) {
-      clearTimeout(highlightTimeoutRef.current);
-    }
-
     // A refusal rolls the chip back, so highlighting anyway leaves the two
     // pointing at different homes.
     if (!(await setDefaultHome(homeId))) return;
 
     setHighlightedHomeId(homeId);
-
-    // Auto-dismiss highlight after 2 seconds
-    highlightTimeoutRef.current = setTimeout(() => {
-      setHighlightedHomeId(null);
-    }, 2000);
   };
 
   const handleViewHomeDetail = (homeId: string) => {

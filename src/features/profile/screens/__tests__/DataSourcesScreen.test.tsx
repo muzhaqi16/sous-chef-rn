@@ -1,6 +1,7 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { DataSourcesScreen } from '../DataSourcesScreen';
 import { profileTestIDs } from '#features/profile/testIDs';
 
@@ -10,7 +11,7 @@ import { profileTestIDs } from '#features/profile/testIDs';
  */
 describe('DataSourcesScreen', () => {
   it('names every source with its licence', () => {
-    render(<DataSourcesScreen />);
+    renderOnDevice(<DataSourcesScreen />);
 
     expect(screen.getByText('Open Food Facts')).toBeTruthy();
     expect(
@@ -27,7 +28,7 @@ describe('DataSourcesScreen', () => {
 
   it("opens a source's website", () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    render(<DataSourcesScreen />);
+    renderOnDevice(<DataSourcesScreen />);
 
     fireEvent.press(
       screen.getByTestId(profileTestIDs.dataSourceLink('openFoodFacts')),

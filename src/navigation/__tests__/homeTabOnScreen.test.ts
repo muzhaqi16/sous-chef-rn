@@ -1,38 +1,39 @@
+import { CommonActions } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { act } from '@testing-library/react-native';
+import {
+  renderScreenOnDevice,
+  standIn,
+} from '#/test-utils/builders/renderOnDevice';
+import { navigationRef } from '#services/NavigationService';
 import { homeTabOnScreen } from '../homeTabOnScreen';
 
-const mockRef = {
-  isReady: jest.fn(() => true),
-  getRootState: jest.fn<unknown, []>(),
-};
-jest.mock('#services/NavigationService', () => ({
-  get navigationRef() {
-    return mockRef;
-  },
-}));
+const Elsewhere = () => null;
 
-const tabs = (index: number) => ({
-  index,
-  routes: [{ name: 'Today' }, { name: 'Pantry' }, { name: 'ShoppingList' }],
+const Tabs = createBottomTabNavigator({
+  tabBar: () => null,
+  screenOptions: { headerShown: false },
+  screens: { Today: Elsewhere, Pantry: Elsewhere, ShoppingList: Elsewhere },
 });
 
 describe('homeTabOnScreen', () => {
-  beforeEach(() => {
-    mockRef.isReady.mockReturnValue(true);
-  });
-
   it('names the tab the user sees', () => {
-    mockRef.getRootState.mockReturnValue({
-      index: 0,
-      routes: [{ name: 'Home', state: tabs(1) }],
-    });
+    renderScreenOnDevice(Tabs, { name: 'Home', params: { screen: 'Pantry' } });
 
     expect(homeTabOnScreen()).toBe('Pantry');
   });
 
   it('shows no tab under a screen pushed over the tabs', () => {
-    mockRef.getRootState.mockReturnValue({
-      index: 1,
-      routes: [{ name: 'Home', state: tabs(1) }, { name: 'RecipeDetail' }],
+    renderScreenOnDevice(
+      Tabs,
+      { name: 'Home', params: { screen: 'Pantry' } },
+      { screens: { RecipeDetail: standIn } },
+    );
+
+    act(() => {
+      navigationRef.dispatch(
+        CommonActions.navigate('RecipeDetail', { recipeId: 'r1' }),
+      );
     });
 
     expect(homeTabOnScreen()).toBeNull();
@@ -40,17 +41,12 @@ describe('homeTabOnScreen', () => {
 
   // Unknown counts every query as shown, so a resync still re-asks it.
   it('cannot say before the tabs have a state', () => {
-    mockRef.getRootState.mockReturnValue({
-      index: 0,
-      routes: [{ name: 'Home' }],
-    });
+    renderScreenOnDevice(Elsewhere, { name: 'Home' });
 
     expect(homeTabOnScreen()).toBeUndefined();
   });
 
   it('cannot say before navigation is ready', () => {
-    mockRef.isReady.mockReturnValue(false);
-
     expect(homeTabOnScreen()).toBeUndefined();
   });
 });

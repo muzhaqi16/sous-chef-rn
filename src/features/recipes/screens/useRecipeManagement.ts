@@ -1,10 +1,13 @@
-import { feedEngine } from '#apollo/feed/feedEngine';
 import type { Recipe } from '#entities/recipe/domain/recipe';
 import { useAuthoredRecipeList } from '#features/recipes/offline/recipeData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 const NO_RECIPES: readonly Recipe[] = [];
 
@@ -28,15 +31,14 @@ export function useRecipeManagement(searchQuery: string) {
     offline,
     dataState: useDataState({
       // Not every recipe the person reaches is held yet, and the server can be asked.
-      loading: !!viewerId && !whole && !offline && !stalled,
+      loading:
+        !!viewerId && heldReadLoading({ held: !!whole, offline, stalled }),
       // What the device holds is shown; none is an answer only once it holds them all.
       hasResult: whole || held.length > 0,
       // Signed out: nothing is asked, so nothing failed.
       skipped: !viewerId,
       isEmpty,
     }),
-    refetch: async () => {
-      feedEngine.retry();
-    },
+    refetch: readFeedAgain,
   };
 }

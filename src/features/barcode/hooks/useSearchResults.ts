@@ -200,8 +200,7 @@ export const useSearchResults = (
       }
     : {};
   // A store's shelf price is no household's, so it rides with or without one.
-  const shelfPricesOffered = useFeatureFlag('storeShelfPrices');
-  const withShelfPrices = !!pricesListId && shelfPricesOffered;
+  const withShelfPrices = useFeatureFlag('storeShelfPrices') && !!pricesListId;
 
   const {
     data: upcData,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackHandler, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import {
   act,
   fireEvent,
@@ -14,6 +14,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
+import { hardwareBack } from '#/test-utils/hardwareBack';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -421,13 +422,12 @@ describe('Cancel', () => {
   });
 
   it("asks on Android's Back too while input would be lost", async () => {
-    const added = jest.spyOn(BackHandler, 'addEventListener');
+    const back = hardwareBack();
     renderStep();
 
     await userEvent.setup().type(screen.getByTestId(NAME), 'Bananas');
-    const [, onBack] = added.mock.calls.at(-1) ?? [];
 
-    expect(onBack?.({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
+    expect(back.press()).toBe(true);
     expect(alertService.alert).toHaveBeenCalledWith(
       t('confirmations.discardChangesTitle'),
       t('confirmations.discardChanges'),

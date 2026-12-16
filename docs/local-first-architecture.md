@@ -8,8 +8,7 @@ round-trip and while fully offline**. The API is for **syncing across collaborat
 prerequisite for the action. Online-only features (smart search, barcode lookup, recipe
 discovery/AI, invites/sharing, auth, image upload) degrade rather than block.
 
-This document describes how the system actually works today. It supersedes the original planning
-notes; where the implementation diverged from the plan, the divergence is called out.
+This document describes how the system works today.
 
 ---
 
@@ -61,8 +60,8 @@ carries to a new phone, so nothing secret or an account's goes there.
 
 The API answers what changed in a scope since a cursor. One shopping list is one scope, one pantry
 another and one home a third; a meal plan, a meal template and the person's account (profile,
-settings, dietary profile, brand lists, notifications) are scopes too. Recipes and stores read through
-the persisted cache and refetch on resync until their kinds move (`data-tiers-decision.md`). The contract is
+settings, dietary profile, brand lists, notifications) are scopes too; which kind carries what is
+[`data-tiers.md`](data-tiers.md) § What the replica holds. The contract is
 `docs/api/offline-sync.md` in `sous-chef-api`. `FeedEngine` (`src/apollo/feed/feedEngine.ts`) runs one
 pass at a time, and what arrives during a pass joins it. It asks `syncScopesConnection` and `mySyncPokes` for
 every kind a feed adapter registers (`FEED_KINDS`, `feedRegistry.ts`), `REFERENCE` included, since the
@@ -411,10 +410,11 @@ A nested online-only entity (`unit`, `item`) is read from Apollo's cache by
 `cachedRecord`, through the named fragment the feed spreads for it: a field the
 cache holds whole is taken, one it holds in part keeps its default.
 
-An edit that names a nested record holds to the same rule: `localBrand` and
-`localUnit` (`features/catalog/cache/localRefs.ts`) return it complete, as held
-or from what the form shows, and a typed name shows under an id of its own. Both
-live in the write's rows, so the answer replaces them.
+An edit that names a nested record holds to the same rule: `localBrand`
+(`src/entities/brand/localBrand.ts`) returns it complete, as held or from what
+the form shows, and a typed name shows under an id of its own. It lives in the
+write's rows, so the answer replaces it. A unit is never minted: a write names
+one by `{ id }` or a canonical `{ symbol }`.
 
 The shopping add path is shared rather than copied:
 
@@ -695,8 +695,7 @@ templates, the account with its notifications, and the reference data every acco
 (`REFERENCE`: the `offline_limits` root, `unit`, `currency`, `category` and `store_chain`) are held
 as rows in one
 encrypted SQLite database (`src/replica/`, opened by `src/replica/localReplica.ts` over every scope a
-feed adapter declares), and only there: [`data-tiers-decision.md`](data-tiers-decision.md) moves every
-offline scope to it. Each kind's feed lands its pages there (§1a). A write declared with
+feed adapter declares), and only there: [`data-tiers.md`](data-tiers.md). Each kind's feed lands its pages there (§1a). A write declared with
 `defineRowWrite` changes rows through its `rows` part (§2), and the kernel derives `ROW_MUTATORS` from
 every feature's `*_ROW_WRITES`. Read hooks answer from rows through `useTableRead`, cached by the
 tables' versions, and return the generated row types, whole or not at all: `useRow`, `useRows` and
@@ -858,7 +857,7 @@ Who reads what:
 ## 10. Scope
 
 **What works offline is declared beside each write, never listed here** (the rule:
-`docs/data-tiers-decision.md` § What works offline). Every mutation is one of two kinds:
+`docs/data-tiers.md` § What works offline). Every mutation is one of two kinds:
 
 - **A local write**: `defineRowWrite` in its feature's `offline/localWrites.ts` (the account's in
   `sharedWrites.ts`), listed in that feature's `*_ROW_WRITES`. It shows on the device's rows at once
@@ -962,20 +961,7 @@ replay only after their parent has landed — the drain reads the parent referen
   keeps a newer copy over an older answer (`src/replica/__tests__/rowWrites.test.ts`); the link judges
   what Apollo stores (`normalizedRowMerge.library.test.ts`).
 
-## 13. Divergences from the original plan (for the record)
-
-- **No `useLocalFirstMutation` primitive** (planned §3.1). Replaced by `useLocalWrite` over
-  `pendingWrites.send`, one `defineRowWrite` per operation (§2), the shared row writers (§4) and
-  `settleMutation`.
-- **Identity is client-generated cuid2** (planned §8), not temp-id + reconciliation. This removed the
-  largest planned subsystem — the `idMapping` / `resolveIds` / temp-id machinery has been fully deleted
-  (no references remain in the codebase).
-- **Offline-UX shipped** (planned Phase 4): the offline indicator (`OfflineStatusPill` + `OfflineTransitionAnnouncer`) covers device-offline and API-down,
-  with a live pending-changes count (§9).
-- **Replay through `Sync*` twins retired** (2026-09): every queued write replays as its canonical
-  mutation (§ 5), after the API made each safe to re-send and deprecated the twins.
-
-## 14. Key files
+## 13. Key files
 
 | Area                                               | File                                                                                                                                                                                                             |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

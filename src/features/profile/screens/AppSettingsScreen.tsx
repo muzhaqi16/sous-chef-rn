@@ -24,7 +24,10 @@ import {
 import { setHapticFeedbackOn } from '#store/preferenceAccessors';
 import { telemetryConfig } from '#store/telemetryAccessors';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import {
+  useBudgetAndPricesSwitch,
+  useStoreModeSwitch,
+} from './useShoppingSwitches';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { Telemetry } from '#services/telemetry';
 import { useDataState } from '#hooks/app/useDataState';
@@ -59,9 +62,6 @@ export const AppSettingsScreen: React.FC = () => {
   const hapticFeedbackEnabled = useHapticFeedbackOn();
   const showNavigationLabels = useShowNavigationLabels();
 
-  const storeModeOffered = useFeatureFlag('storeMode');
-  const budgetAndPricesOffered = useFeatureFlag('budgetAndPrices');
-
   const receiptPhotos = useReceiptPhotoConsent();
   // The switch shows the account's answer, so one not recorded springs back.
   const handleReceiptPhotosChange = async (isGranted: boolean) => {
@@ -95,6 +95,15 @@ export const AppSettingsScreen: React.FC = () => {
       () => setUpdating(null),
     );
   };
+  const storeModeSwitch = useStoreModeSwitch({
+    value: settings.isStoreModeEnabled,
+    onValueChange: value => handleSettingChange('isStoreModeEnabled', value),
+  });
+  const budgetAndPricesSwitch = useBudgetAndPricesSwitch({
+    value: settings.isBudgetAndPricesEnabled === true,
+    onValueChange: value =>
+      handleSettingChange('isBudgetAndPricesEnabled', value),
+  });
 
   // This account only: others on the device keep their progress.
   const handleReplayTips = () => {
@@ -250,30 +259,10 @@ export const AppSettingsScreen: React.FC = () => {
         />
       </SettingsSection>
 
-      {storeModeOffered || budgetAndPricesOffered ? (
+      {storeModeSwitch || budgetAndPricesSwitch ? (
         <SettingsSection title={t('labels.shopping')}>
-          {storeModeOffered ? (
-            <SettingSwitch
-              testID={profileTestIDs.settingsStoreModeSwitch}
-              title={t('settings.storeMode')}
-              description={t('settings.storeModeDesc')}
-              value={settings.isStoreModeEnabled}
-              onValueChange={value =>
-                handleSettingChange('isStoreModeEnabled', value)
-              }
-            />
-          ) : null}
-          {budgetAndPricesOffered ? (
-            <SettingSwitch
-              testID={profileTestIDs.settingsBudgetAndPricesSwitch}
-              title={t('labels.budgetAndPrices')}
-              description={t('settings.budgetAndPricesDesc')}
-              value={settings.isBudgetAndPricesEnabled === true}
-              onValueChange={value =>
-                handleSettingChange('isBudgetAndPricesEnabled', value)
-              }
-            />
-          ) : null}
+          {storeModeSwitch}
+          {budgetAndPricesSwitch}
         </SettingsSection>
       ) : null}
 

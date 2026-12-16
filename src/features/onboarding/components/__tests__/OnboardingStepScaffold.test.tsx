@@ -1,11 +1,6 @@
-'use no memo';
 import React from 'react';
-import {
-  render,
-  screen,
-  userEvent,
-  within,
-} from '@testing-library/react-native';
+import { screen, userEvent, within } from '@testing-library/react-native';
+import { barTitle, renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Text } from '#components/atoms/Text';
 import { OnboardingStepScaffold } from '../OnboardingStepScaffold';
 import { ONBOARDING_STEPS } from '#features/onboarding/screens/useOnboardingNavigation';
@@ -13,18 +8,15 @@ import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { useStore } from '#store';
 
-let mockRouteName = 'Receipt';
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useRoute: () => ({ name: mockRouteName }),
-}));
+/** The scaffold as the onboarding route `name` shows it. */
+const render = (ui: React.ReactElement, name = 'Receipt') =>
+  renderOnDevice(ui, { route: { name } });
 
 const NUMBERED = ONBOARDING_STEPS.filter(step => step.numbered).length;
 
 describe('OnboardingStepScaffold', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockRouteName = 'Receipt';
     useStore.setState({ selectedPantryId: 'pantry-1' });
   });
 
@@ -37,13 +29,13 @@ describe('OnboardingStepScaffold', () => {
     expect(screen.getByText('Content')).toBeTruthy();
   });
 
-  it('renders title when provided directly', () => {
+  it('puts its title on the bar', () => {
     render(
       <OnboardingStepScaffold title="Welcome">
         <Text>Content</Text>
       </OnboardingStepScaffold>,
     );
-    expect(screen.getByText('Welcome')).toBeTruthy();
+    expect(barTitle()).toBe('Welcome');
   });
 
   it('shows the question in the content', () => {
@@ -91,11 +83,11 @@ describe('OnboardingStepScaffold', () => {
 
   it("shows the route's place among the numbered steps, as text and on the bar", () => {
     // Household is the first question.
-    mockRouteName = 'Household';
     render(
       <OnboardingStepScaffold>
         <Text>Content</Text>
       </OnboardingStepScaffold>,
+      'Household',
     );
 
     // The numbers come from ONBOARDING_STEPS, so removing a step moves them
@@ -109,22 +101,22 @@ describe('OnboardingStepScaffold', () => {
     expect(screen.getByLabelText(`Step 1 of ${NUMBERED}`)).toBeTruthy();
   });
 
-  it('numbers neither the completion screen nor a screen outside the flow', () => {
-    for (const route of ['OnboardingComplete', 'SomewhereElse']) {
-      mockRouteName = route;
-      const { unmount } = render(
-        <OnboardingStepScaffold>
-          <Text>Content</Text>
-        </OnboardingStepScaffold>,
-      );
-      expect(
-        screen.queryByTestId(onboardingTestIDs.stepNumber, {
-          includeHiddenElements: true,
-        }),
-      ).toBeNull();
-      expect(screen.queryByLabelText(/^Step /)).toBeNull();
-      unmount();
-    }
+  it.each([
+    ['the completion screen', 'OnboardingComplete'],
+    ['a screen outside the flow', 'SomewhereElse'],
+  ])('does not number %s', (_, route) => {
+    render(
+      <OnboardingStepScaffold>
+        <Text>Content</Text>
+      </OnboardingStepScaffold>,
+      route,
+    );
+    expect(
+      screen.queryByTestId(onboardingTestIDs.stepNumber, {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+    expect(screen.queryByLabelText(/^Step /)).toBeNull();
   });
 
   it('puts the primary button in the footer above the step number, and Skip in the header', async () => {

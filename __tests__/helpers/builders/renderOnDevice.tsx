@@ -1,4 +1,6 @@
 import React, {
+  createContext,
+  useContext,
   type ComponentType,
   type ReactElement,
   type ReactNode,
@@ -10,16 +12,27 @@ import {
 } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
 import {
+  createStaticNavigation,
+  type RouteForName,
+} from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
   act,
   render,
   renderHook,
+  screen,
   type RenderOptions,
 } from '@testing-library/react-native';
+import { ScreenStackHeaderConfig } from 'react-native-screens';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { Text } from '#components/atoms/Text';
 import type { FeatureFlag } from '#config/featureFlags';
 import { overrideBuildFlags } from '#hooks/settings/useFeatureFlag';
-import { useStore, type RootState } from '#store';
+import type { RootStackParamList } from '#navigation/RootNavigator';
+import { stackScreenOptions } from '#navigation/stackScreenOptions';
+import { navigationRef } from '#services/NavigationService';
+import { useStore } from '#store';
 import { useUserId } from '#store/useAppStore';
 import { isRecord } from '#utils/isRecord';
 import { withDeadline } from '../cacheWaits';
@@ -62,9 +75,43 @@ export class EdgeServer extends PlainEdgeServer {
   }
 }
 
+/** A route: its name, and the params it was opened with. */
+interface Route {
+  name: string;
+  params?: object;
+}
+
+/** The screens a stack holds, as the app's registrations give them. */
+type Screens = Parameters<typeof createNativeStackNavigator>[0]['screens'];
+
+/** One screen of a stack: a registration, or a component. */
+type Screen = NonNullable<Screens>[string];
+
 interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
   /** What the device holds before the render. */
   seed?: readonly Seed[];
+  /**
+   * The route the subject renders at, in a native stack bound to the app's
+   * `navigationRef` as `App.tsx` binds it. Unstated, `Subject` with no params.
+   */
+  route?: Route;
+  /**
+   * The route the subject was opened from, beneath it in the stack as a
+   * `standIn`: back returns to it. Unstated, the subject is the stack's only
+   * screen.
+   */
+  from?: Route;
+  /**
+   * The screens the subject can reach in its stack: the feature's own from its
+   * registration, a route in another feature as `standIn`.
+   */
+  screens?: Screens;
+  /**
+   * No stack goes around `ui`: it renders its own container bound to
+   * `navigationRef` (a navigator under test, or the app's), or renders outside
+   * every navigator (a sheet portalled above the stack).
+   */
+  ownNavigation?: boolean;
   /** Where requests go: an `EdgeServer`'s link, or another fake's. */
   link?: ApolloLink;
   /** The build's flags this test states; each test starts with the build's own. */
@@ -83,10 +130,8 @@ interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
   feed?: boolean;
   /**
    * The client's resync sources connect, as the host's core start connects
-   * them, over the app's links (`realLinks`). In a file that runs real
-   * navigation (`jest.unmock('@react-navigation/native')`), whose navigator
-   * binds the app's `navigationRef`, a home tab it does not show waits until
-   * shown (`homeTabOnScreen`). Opt-in.
+   * them, over the app's links (`realLinks`). A home tab the stack does not
+   * show waits until shown (`homeTabOnScreen`). Opt-in.
    */
   resync?: boolean;
   /**
@@ -112,6 +157,10 @@ interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
 type DeviceSetup = Pick<
   DeviceOptions,
   | 'seed'
+  | 'route'
+  | 'from'
+  | 'screens'
+  | 'ownNavigation'
   | 'link'
   | 'buildFlags'
   | 'realLinks'
@@ -132,27 +181,11 @@ afterEach(() => {
   overrideBuildFlags();
 });
 
-// The app's store as the suite starts, hydrated. After a test that rendered on
-// the device, the next test starts from it, selections and session included; a
-// suite that never renders on the device keeps its own setup.
-let startingStore: RootState | undefined;
-let rendered = false;
-
 /** The clients this test's renders built, whose queries `settled` waits on. */
 let deviceClients: ApolloClient[] = [];
 
-beforeAll(async () => {
-  await storeHydrated();
-  startingStore = useStore.getState();
-});
-
-// As the next test starts, not as this one ends: an `afterEach` registered
-// after this module's (an account seed's) would put back what it saw.
 beforeEach(() => {
   deviceClients = [];
-  if (!rendered || !startingStore) return;
-  rendered = false;
-  useStore.setState(startingStore, true);
 });
 
 const SETTLE_ROUNDS = 10;
@@ -309,24 +342,6 @@ export async function queueDrained(): Promise<void> {
   await settled();
 }
 
-/** Resolves once the store has read what the device persisted. */
-function storeHydrated(): Promise<void> {
-  return new Promise(resolve => {
-    if (useStore.getState().isHydrated) {
-      resolve();
-      return;
-    }
-    const stop = useStore.subscribe(
-      state => state.isHydrated,
-      isHydrated => {
-        if (!isHydrated) return;
-        stop();
-        resolve();
-      },
-    );
-  });
-}
-
 /** A client over `link` alone, none of the app's links before it. */
 function bareClient(seed: readonly Seed[], link: ApolloLink): ApolloClient {
   seedDevice(...seed);
@@ -340,14 +355,9 @@ function bareClient(seed: readonly Seed[], link: ApolloLink): ApolloClient {
   });
 }
 
-// The host's, as its core start hands them over (`App.tsx`). Under
-// `jest.setup.js`'s navigation mock the ref follows no container, so every
-// query counts as shown. Loaded at first use.
-const resyncHost = (): ResyncHost | true => {
-  const { navigationRef } = jest.requireActual<
-    typeof import('#services/NavigationService')
-  >('#services/NavigationService');
-  if (!('addListener' in navigationRef)) return true;
+// The host's, as its core start hands them over (`App.tsx`), over the stack
+// bound to `navigationRef`. `homeTabOnScreen` loads at first use.
+const resyncHost = (): ResyncHost => {
   return {
     onNavigation: listener => navigationRef.addListener('state', listener),
     scopeOnScreen: jest.requireActual<
@@ -391,6 +401,97 @@ function prepareFeed(link: ApolloLink): void {
   answerHeldReach(server);
 }
 
+/** The JSON of `value` with each object's keys in order, so it reads the same however it was built. */
+const orderedJson = (value: unknown): string =>
+  JSON.stringify(value, (_key, held: unknown) =>
+    isRecord(held)
+      ? Object.fromEntries(
+          Object.entries(held).sort(([a], [b]) => a.localeCompare(b)),
+        )
+      : held,
+  );
+
+/** Any route the app registers, a nested stack's included. */
+type AnyRouteName = RouteForName<RootStackParamList, string>['name'];
+
+/** What a stand-in screen shows: its route's name, then its params. */
+export function standInText<Name extends AnyRouteName>(
+  name: Name,
+  params?: RouteForName<RootStackParamList, Name>['params'],
+): string {
+  return params === undefined ? name : `${name} ${orderedJson(params)}`;
+}
+
+/**
+ * Stands in for a route the subject reaches, whose own screen would bring its
+ * data into the test: it shows the route's name and params (`standInText`).
+ */
+export function standIn({ route }: { route: Route }) {
+  return (
+    <Text>
+      {route.params === undefined
+        ? route.name
+        : `${route.name} ${orderedJson(route.params)}`}
+    </Text>
+  );
+}
+
+/**
+ * The title the top screen puts on the platform's bar, which a native stack
+ * hands its native header as a prop rather than drawing it as text.
+ */
+export function barTitle(): unknown {
+  return screen.UNSAFE_getAllByType(ScreenStackHeaderConfig).at(-1)?.props
+    .title;
+}
+
+/** What the subject's screen renders: `ui`, as each render hands it over. */
+const SubjectContext = createContext<ReactNode>(null);
+
+function Subject() {
+  return useContext(SubjectContext);
+}
+
+/**
+ * The subject at `route` in a native stack, as the app's stacks hold a
+ * screen: `ui`, or the registered `subject`.
+ */
+function stackAround(
+  { name, params }: Route,
+  from: Route | undefined,
+  screens: Screens,
+  subject: Screen = Subject,
+): Provider {
+  const Navigation = createStaticNavigation(
+    createNativeStackNavigator({
+      screenOptions: ({ theme }) => stackScreenOptions(theme),
+      screens: {
+        ...(from && { [from.name]: standIn }),
+        ...screens,
+        [name]: subject,
+      },
+    }),
+  );
+  // A stated initial state mounts the stack in the render that mounts the
+  // container; without one, it waits a promise turn for a link.
+  const initialState = {
+    routes: [...(from ? [from] : []), { name, params }],
+  };
+  return ({ children }) => (
+    <SubjectContext.Provider value={children}>
+      <Navigation ref={navigationRef} initialState={initialState} />
+    </SubjectContext.Provider>
+  );
+}
+
+/**
+ * A native stack whose only screen renders the children it wraps, for a
+ * harness that renders over a client of its own.
+ */
+export function inAStack(): Provider {
+  return stackAround({ name: 'Subject' }, undefined, {});
+}
+
 /** The device's client over `link`, its replica holding `seed`. */
 function deviceSetUp({
   seed = [],
@@ -402,8 +503,12 @@ function deviceSetUp({
   storeOpens = true,
   refreshes = false,
   layout,
-}: DeviceSetup) {
-  rendered = true;
+  route = { name: 'Subject' },
+  from,
+  screens = {},
+  ownNavigation = false,
+  subject,
+}: DeviceSetup & { subject?: Screen }) {
   if (layout) laysOut(layout);
   else measuresAt();
   if (buildFlags) {
@@ -423,15 +528,26 @@ function deviceSetUp({
   trackFragmentReaders(client);
   deviceClients.push(client);
   if (feed) prepareFeed(link);
-  return { client, appClient, wrapper: providersOver(client, feed) };
+  const stack = ownNavigation
+    ? undefined
+    : stackAround(route, from, screens, subject);
+  return {
+    client,
+    appClient,
+    stack,
+    wrapper: providersOver(client, feed, stack),
+  };
 }
 
-/** The device's providers over `client`, with its feed where it runs one. */
-function providersOver(client: ApolloClient, feed: boolean) {
+/**
+ * The device's providers over `client`, with its feed where it runs one and
+ * the subject in `stack` where it renders in one.
+ */
+function providersOver(client: ApolloClient, feed: boolean, Stack?: Provider) {
   return ({ children }: { children: ReactNode }) => (
     <ApolloProvider client={client}>
       {feed ? <SignedInFeed /> : null}
-      {children}
+      {Stack ? <Stack>{children}</Stack> : children}
     </ApolloProvider>
   );
 }
@@ -458,7 +574,11 @@ function deviceWrapperAround(setup: DeviceSetup, Within: Provider): Provider {
  * sends to the link given (by default, a server that answers nothing). No
  * operation is mocked; what renders reads what the device holds.
  */
-export function renderOnDevice(
+export function renderOnDevice(ui: ReactElement, options: DeviceOptions = {}) {
+  return renderOnDeviceWith(ui, options);
+}
+
+function renderOnDeviceWith(
   ui: ReactElement,
   {
     seed,
@@ -470,8 +590,13 @@ export function renderOnDevice(
     storeOpens,
     refreshes,
     layout,
+    route,
+    from,
+    screens,
+    ownNavigation,
     ...options
-  }: DeviceOptions = {},
+  }: DeviceOptions,
+  subject?: Screen,
 ) {
   const device = deviceSetUp({
     seed,
@@ -483,6 +608,11 @@ export function renderOnDevice(
     storeOpens,
     refreshes,
     layout,
+    route,
+    from,
+    screens,
+    ownNavigation,
+    subject,
   });
   const view = render(ui, { ...options, wrapper: device.wrapper });
   return Object.assign(view, {
@@ -504,10 +634,25 @@ export function renderOnDevice(
         client,
       ];
       device.client = client;
-      render(ui, { ...options, wrapper: providersOver(client, feed) });
+      render(ui, {
+        ...options,
+        wrapper: providersOver(client, feed, device.stack),
+      });
       await settled();
     },
   });
+}
+
+/**
+ * `renderOnDevice` for a registered screen: its navigator's registration
+ * renders at `route`, with the `route` prop and initial params it gives.
+ */
+export function renderScreenOnDevice(
+  subject: Screen,
+  route: Route,
+  options: Omit<DeviceOptions, 'route' | 'ownNavigation'> = {},
+) {
+  return renderOnDeviceWith(<></>, { ...options, route }, subject);
 }
 
 /**

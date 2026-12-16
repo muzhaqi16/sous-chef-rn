@@ -25,8 +25,6 @@ jest.mock('#hooks/performance/useFlashListPerformance', () => {
   };
 });
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
 const SENT_AT = '2026-10-03T09:00:00.000Z';
 
 const row = (id: string) =>

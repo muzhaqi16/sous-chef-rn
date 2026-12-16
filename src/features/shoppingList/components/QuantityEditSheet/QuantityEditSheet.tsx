@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
@@ -7,7 +7,6 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { StyleSheet } from 'react-native-unistyles';
-import type { ThemedTextInputRef } from '#components/atoms/themedComponents';
 import { QuantityTextInput } from '#components/atoms/QuantityTextInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { Chip } from '#components/molecules/Chip';
@@ -113,7 +112,6 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   // Set by a save the quantity refused; cleared once the field reads.
   const [refused, setRefused] = useState(false);
-  const inputRef = useRef<ThemedTextInputRef>(null);
 
   // Sorted preferred first, then default, then alphabetically.
   const itemUnits =
@@ -158,10 +156,6 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
 
   const handleQuantityPress = () => {
     setIsEditing(true);
-    // Focus after the paint that makes the input focusable.
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
   };
 
   // No sanitizing while typing — it moves the caret mid-word, and `1 1/4` is
@@ -252,7 +246,7 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
                 style={variantStyles.quantityDisplay}
               >
                 <QuantityTextInput
-                  ref={inputRef}
+                  autoFocus
                   style={variantStyles.quantityInput}
                   value={quantityInput}
                   onChangeText={handleInputChange}

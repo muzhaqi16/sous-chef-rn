@@ -13,6 +13,7 @@
  *   non-null object     -> recurse into the selection
  *   non-null enum       -> NOT derivable: see ENUM_DEFAULTS
  *   non-null union      -> not derivable: fails the run
+ *   the row's `version` -> NEW_ROW_VERSION, the API's create default
  *
  * Built here rather than at run time, which would ship the schema.
  */
@@ -171,6 +172,9 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
       if (!record) throw new Error(`${path} holds no record that rests empty`);
       records[key] = record;
     }
+    // A decision the SDL cannot state: the API creates every versioned row at
+    // 1. A record names another row, whose version stays unknown at 0.
+    if ('version' in row) row.version = { __expr: 'NEW_ROW_VERSION' };
     return { row, records };
   }
 
@@ -187,13 +191,17 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
   return { enumValues, defaultsOf, assertDecided };
 }
 
-/** A default as TypeScript, an enum member through its generated enum. */
+/**
+ * A default as TypeScript, an enum member through its generated enum and a
+ * constant through its name.
+ */
 export function renderValue(value, indent = '') {
   if (value === null) return 'null';
   if (value === true) return 'true';
   if (Array.isArray(value)) return '[]';
   if (typeof value === 'object') {
     if ('__enum' in value) return value.__enum;
+    if ('__expr' in value) return value.__expr;
     const entries = Object.entries(value);
     if (entries.length === 0) return '{}';
     const inner = entries

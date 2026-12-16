@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHandler';
 import { ensureDeviceId } from '#services/auth/deviceId';
 import { startInstallReferral } from '#services/telemetry/installReferral';
@@ -45,42 +45,38 @@ const recordForegrounds = (): (() => void) => {
 /**
  * The core's start-up, once storage has hydrated: the host's `beforeStart`,
  * then the device identity, offline-queue failure handling and telemetry,
- * then the host's `afterStart`. Ref-guarded, so a re-run of the effect does
- * not start anything twice; its cleanup stops what the host started.
+ * then the host's `afterStart`. Its cleanup stops what the host started.
  */
 export function useCoreStartup(host: StartupHost): void {
   const isHydrated = useIsHydrated();
-  const startedRef = useRef(false);
 
   useEffect(() => {
+    if (!isHydrated) return;
     const steps = guardedStartupHost(host);
-    if (isHydrated && !startedRef.current) {
-      startedRef.current = true;
-      const options = steps.beforeStart();
+    const options = steps.beforeStart();
 
-      void ensureDeviceId();
-      registerQueueFailureHandler();
+    void ensureDeviceId();
+    registerQueueFailureHandler();
 
-      const config = telemetryConfig();
-      if (options?.telemetry === false) {
-        config.enableLogs = false;
-        config.enableMetrics = false;
-      }
-      Telemetry.updateConfig(config);
-      Telemetry.initialize();
-      scheduleIdle(() => Telemetry.increment('app_starts_total'));
-      const startupMs = reportStartupDuration();
-      Telemetry.trackActivity('app_launched', {
-        ...steps.launchProperties(),
-        timestamp: new Date().toISOString(),
-        ...(startupMs === undefined ? {} : { startup_ms: startupMs }),
-      });
-      scheduleIdle(() => {
-        void startInstallReferral();
-      });
-
-      steps.afterStart();
+    const config = telemetryConfig();
+    if (options?.telemetry === false) {
+      config.enableLogs = false;
+      config.enableMetrics = false;
     }
+    Telemetry.updateConfig(config);
+    Telemetry.initialize();
+    scheduleIdle(() => Telemetry.increment('app_starts_total'));
+    const startupMs = reportStartupDuration();
+    Telemetry.trackActivity('app_launched', {
+      ...steps.launchProperties(),
+      timestamp: new Date().toISOString(),
+      ...(startupMs === undefined ? {} : { startup_ms: startupMs }),
+    });
+    scheduleIdle(() => {
+      void startInstallReferral();
+    });
+
+    steps.afterStart();
     return () => steps.stop();
   }, [isHydrated, host]);
 

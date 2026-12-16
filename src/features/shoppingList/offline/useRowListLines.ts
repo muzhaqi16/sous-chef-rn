@@ -2,7 +2,6 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import type { ConnectionData } from '#hooks/utils/useConnectionData';
 import type { ListedLine } from '#entities/shoppingList/domain/listLine';
@@ -16,7 +15,11 @@ import {
 import { heldReplica } from '#replica/heldReplica';
 import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
 import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
-import { useFeedStalled } from '#hooks/data/feedState';
+import {
+  heldReadLoading,
+  readFeedAgain,
+  useFeedStalled,
+} from '#hooks/data/feedState';
 
 interface KeptNode {
   version: number;
@@ -200,16 +203,13 @@ export function useRowListLines(listId: string | null) {
     state: {
       unpurchased: pageOf(toBuy, loaded),
       purchased: pageOf(bought, loaded),
-      loading: !!listId && !held && (!store || (!offline && !stalled)),
-      error:
-        !!listId && !!store && !held && offline ? NOT_HELD_OFFLINE : undefined,
+      loading: !!listId && heldReadLoading({ held, offline, stalled }),
+      error: !!listId && !held && offline ? NOT_HELD_OFFLINE : undefined,
       isTransitioning: false,
     },
     actions: {
       // A held list catches up through the feed, never a read of its own.
-      refetch: async () => {
-        feedEngine.retry();
-      },
+      refetch: readFeedAgain,
     },
   };
 }

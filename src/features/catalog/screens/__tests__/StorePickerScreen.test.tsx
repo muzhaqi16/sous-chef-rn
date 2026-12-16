@@ -1,4 +1,3 @@
-import React from 'react';
 import { Linking, TextInput } from 'react-native';
 import type { OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
@@ -8,7 +7,8 @@ import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
-  renderOnDevice,
+  renderScreenOnDevice,
+  standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
@@ -16,7 +16,6 @@ import {
   aUsualStore,
   usualStoreAnswer,
 } from '#/test-utils/builders/store';
-import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { requirePlatform } from '#platform/install';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -33,9 +32,8 @@ import {
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { StorePickerScreen } from '../StorePickerScreen';
+import { catalogScreens } from '../registration';
 
-jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#hooks/performance/useScreenTransition');
 
 const banksville = {
@@ -56,11 +54,9 @@ const saveALot = {
   credit: CREDIT,
 };
 
-const route = {
-  key: 'StorePicker',
-  name: 'StorePicker' as const,
-  params: { homeId: 'home-1' },
-};
+/** The household's stores, which the picker was opened from. */
+const usualStores = () =>
+  screen.getByText(standInText('UsualStores', { homeId: 'home-1' }));
 
 interface Visit {
   several?: boolean;
@@ -77,11 +73,11 @@ const renderPicker = (
   server.answers(MyFeatureFlagsDocument, {
     me: { id: 'user-1', featureFlags: [] },
   });
-  renderOnDevice(
-    <StorePickerScreen
-      route={{ ...route, params: { homeId: 'home-1', several } }}
-    />,
+  renderScreenOnDevice(
+    catalogScreens.StorePicker,
+    { name: 'StorePicker', params: { homeId: 'home-1', several } },
     {
+      from: { name: 'UsualStores', params: { homeId: 'home-1' } },
       seed: [
         anAccount({ id: 'user-1', pricesOn }),
         aHome({ id: 'home-1' }),
@@ -337,7 +333,8 @@ describe('StorePickerScreen', () => {
       expect(server.requestsFor(AddUsualStoreDocument)).toEqual([
         { input: { homeId: 'home-1', target: { storeId: 's-sal' } } },
       ]);
-      expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
+      expect(toastService.success).toHaveBeenCalledTimes(1);
+      expect(usualStores()).toBeVisible();
     });
 
     it('makes nothing when the server does not answer', async () => {
@@ -421,7 +418,7 @@ describe('StorePickerScreen', () => {
       { input: { homeId: 'home-1', target: { chainId: 'chain-aldi' } } },
     ]);
     expect(toastService.success).toHaveBeenCalledWith('Added to your stores');
-    expect(useAppNavigation().goBack).toHaveBeenCalled();
+    expect(usualStores()).toBeVisible();
     expect(screen.queryByTestId(catalogTestIDs.storePickerDone)).toBeNull();
   });
 
@@ -487,12 +484,12 @@ describe('StorePickerScreen', () => {
       expect(within(rowOf('place:osm:node/7')).getByText('Added')).toBeTruthy();
       expect(within(rowOf('store:s-aldi')).getByText('Added')).toBeTruthy();
       expect(within(rowOf('store:s-coop')).getByText('Added')).toBeTruthy();
-      expect(useAppNavigation().goBack).not.toHaveBeenCalled();
+      expect(screen.getByTestId(catalogTestIDs.storePickerDone)).toBeVisible();
       expect(toastService.success).not.toHaveBeenCalled();
 
       fireEvent.press(screen.getByTestId(catalogTestIDs.storePickerDone));
 
-      expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
+      expect(usualStores()).toBeVisible();
       expect(added(server)).toEqual(['s-sal', 's-aldi', 's-coop']);
       expect(removed(server)).toEqual([]);
     });
@@ -503,7 +500,7 @@ describe('StorePickerScreen', () => {
 
       fireEvent.press(screen.getByTestId(catalogTestIDs.storePickerDone));
 
-      expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
+      expect(usualStores()).toBeVisible();
       expect(added(server)).toEqual([]);
       expect(removed(server)).toEqual([]);
     });

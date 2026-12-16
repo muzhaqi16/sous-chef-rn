@@ -177,15 +177,10 @@ export class PendingWrites {
 
   /**
    * Shows the write at once and sends it once the earlier writes it builds on
-   * have answered: sent at once it would reach the server first, as an edit
-   * before its row's create, or at a version the earlier write moved. A write
-   * on a row whose create was refused is refused with it, and only that
-   * create's failure is reported; one naming other rows too goes without it.
-   * `settle` runs the mutation and reads its outcome. Queued, the write stays
-   * pending and the queue carries it. `given` is what only the caller knows,
-   * such as a new row's display; `seen`, what the person looked at; `online`,
-   * a write the queue never takes. The rows it mints read as unconfirmed until
-   * it answers, so nothing asks the server for them first.
+   * have answered, or it could reach the server first. A write on a row whose
+   * create was refused is refused with it, reporting only the create's
+   * failure; one naming other rows too goes without it. `given` is what only
+   * the caller knows, `seen` what the person looked at, `online` never queued.
    */
   async send<TData, TVariables extends OperationVariables>(
     document: DocumentNode,

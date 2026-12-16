@@ -1,5 +1,4 @@
 'use no memo';
-import React from 'react';
 import { screen } from '@testing-library/react-native';
 import {
   aPantry,
@@ -7,8 +6,8 @@ import {
   aPantryItemBatch,
   type PantryItemBatchSeed,
 } from '#/test-utils/builders/pantry';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { PantryBatchHistoryScreen } from '../PantryBatchHistoryScreen';
+import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { pantryDetailScreens } from '../registration';
 
 // Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
 jest.mock('#hooks/performance/useFlashListPerformance', () => {
@@ -22,11 +21,16 @@ jest.mock('#hooks/performance/useFlashListPerformance', () => {
   };
 });
 
-jest.mock('#hooks/navigation/useAppNavigation');
-
-const route = {
-  params: { pantryItemId: 'pi1', itemName: 'oregano', unitSymbol: 'bunch' },
-};
+/** The oregano stack's batch history. */
+const openHistory = (options: Parameters<typeof renderScreenOnDevice>[2]) =>
+  renderScreenOnDevice(
+    pantryDetailScreens.PantryBatchHistory,
+    {
+      name: 'PantryBatchHistory',
+      params: { pantryItemId: 'pi1', itemName: 'oregano', unitSymbol: 'bunch' },
+    },
+    options,
+  );
 
 /** The stack's batches as the device holds them, in no particular order. */
 const stackWith = (...batches: PantryItemBatchSeed[]) =>
@@ -34,7 +38,7 @@ const stackWith = (...batches: PantryItemBatchSeed[]) =>
 
 describe('PantryBatchHistoryScreen', () => {
   it('counts the active batches', () => {
-    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+    openHistory({
       seed: [
         stackWith(
           aPantryItemBatch({
@@ -55,7 +59,7 @@ describe('PantryBatchHistoryScreen', () => {
   it('orders active batches by expiry, as the detail section does', () => {
     // `BatchSection` shows active batches FIFO. Ordering by batchNumber here
     // reorders the rows the reader was looking at when they tapped View all.
-    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+    openHistory({
       seed: [
         stackWith(
           aPantryItemBatch({
@@ -85,7 +89,7 @@ describe('PantryBatchHistoryScreen', () => {
     // `depletedAt` is when the batch reached zero, whichever way — so a WASTED
     // batch carries one too. Hardcoding the "Depleted" label put that word
     // directly under a "Wasted" badge on the same row.
-    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+    openHistory({
       seed: [
         stackWith(
           aPantryItemBatch({
@@ -105,7 +109,7 @@ describe('PantryBatchHistoryScreen', () => {
   });
 
   it('still says depleted for a batch that was used up', () => {
-    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+    openHistory({
       seed: [
         stackWith(
           aPantryItemBatch({
@@ -123,7 +127,7 @@ describe('PantryBatchHistoryScreen', () => {
   });
 
   it('shows the empty state when the item has no batches', () => {
-    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+    openHistory({
       seed: [stackWith()],
     });
 

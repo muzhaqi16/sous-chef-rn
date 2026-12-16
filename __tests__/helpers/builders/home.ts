@@ -56,11 +56,6 @@ export interface HomeSeed {
   locations?: readonly StorageLocationSeed[];
 }
 
-type StoreState = ReturnType<typeof useStore.getState>;
-
-let before: Pick<StoreState, 'selectedHomeId' | 'isHomeSelectionReady'> | null =
-  null;
-
 const reached = (kind: string): readonly string[] => {
   const store = heldReplica();
   return [...((store && reachOf(store, kind)) ?? [])];
@@ -86,8 +81,6 @@ export const aHome = ({
   locations = [],
 }: HomeSeed): Seed => ({
   land() {
-    const { selectedHomeId, isHomeSelectionReady } = useStore.getState();
-    before ??= { selectedHomeId, isHomeSelectionReady };
     const homes = new Set([...reached(SyncScopeKind.Home), id]);
     const homePantries = new Set([
       ...reached(SyncScopeKind.Pantry),
@@ -143,9 +136,3 @@ export const noHomes: Seed = {
     holdHomes([]);
   },
 };
-
-afterEach(() => {
-  if (!before) return;
-  useStore.setState(before);
-  before = null;
-});

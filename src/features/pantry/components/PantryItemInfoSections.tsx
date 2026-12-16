@@ -8,11 +8,11 @@ import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
 import { BatchSection } from '#features/pantry/components/BatchSection';
 import { PantryDetailInfo } from '#features/pantry/components/PantryDetailInfo';
 import { PantryUsageHistory } from '#features/pantry/components/PantryUsageHistory';
+import { useBatchUse } from '#features/pantry/hooks/useBatchUse';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { formatPackageBreakdownFull } from '#features/pantry/hooks/usePantryItemTransformation';
 import type { PantryItemDetailData } from '#features/pantry/screens/usePantryItemDetailData';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { formatNetWeightDisplay, formatReading } from '#utils/formatQuantity';
 
@@ -41,8 +41,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   const { toNutritionScreen, toPantryBatchHistory, toPantryUsageHistory } =
     useAppNavigation();
   const readingSystem = useReadingSystem();
-  // A use taken from one batch is part of the tracking capability.
-  const batchUse = useFeatureFlag('pantryTrackingFoundation');
+  const onUseBatch = useBatchUse(actions.setUsingBatchId);
 
   const { nutrition } = item.catalogItem;
   const nutritionFacts = nutrition?.facts ?? null;
@@ -126,7 +125,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
                 itemName: item.name,
               })
             }
-            onUse={batchUse && canEdit ? actions.setUsingBatchId : undefined}
+            onUse={canEdit ? onUseBatch : undefined}
             onWaste={actions.setWastingBatchId}
             onCorrectSize={canEdit ? actions.setCorrectingBatchId : undefined}
           />

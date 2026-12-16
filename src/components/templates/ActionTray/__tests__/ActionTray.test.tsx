@@ -1,6 +1,5 @@
 'use no memo';
 import React from 'react';
-import { BackHandler } from 'react-native';
 import { render, screen, act } from '@testing-library/react-native';
 import {
   NavigationContext,
@@ -11,6 +10,7 @@ import { Text } from '#components/atoms/Text';
 import { t } from '#i18n';
 import { lightTheme } from '#theme/themes';
 import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
+import { hardwareBack } from '#/test-utils/hardwareBack';
 import { ActionTray } from '../ActionTray';
 import type { ActionTrayProps } from '../types';
 
@@ -23,29 +23,14 @@ jest.mock('#components/providers/OverlayBackdropProvider', () => ({
   useBackdropClaim: jest.fn(),
 }));
 
-type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
-
-// Android's hardware back: the listeners subscribed now, newest first, until
-// one takes the press.
-const backListeners = new Set<BackListener>();
-const pressBack = () =>
-  [...backListeners]
-    .reverse()
-    .some(listener => listener({ type: 'hardwareBackPress', timeStamp: 0 }));
-
 describe('ActionTray', () => {
   beforeEach(() => {
     (useBackdropClaim as jest.Mock).mockClear();
-    backListeners.clear();
-    jest
-      .spyOn(BackHandler, 'addEventListener')
-      .mockImplementation((_event, listener) => {
-        backListeners.add(listener);
-        return { remove: () => backListeners.delete(listener) };
-      });
   });
 
-  afterEach(() => jest.mocked(BackHandler.addEventListener).mockRestore());
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   const tray = (
     visible: boolean,
@@ -99,17 +84,14 @@ describe('ActionTray', () => {
   });
 
   it('takes the Android back press only while the tray is open', () => {
+    const back = hardwareBack();
     const view = render(tray(false));
     // Closed: the press goes on to navigation.
-    expect(pressBack()).toBe(false);
+    expect(back.press()).toBe(false);
 
     view.rerender(tray(true));
     // Open: the press closes the tray.
-    let taken = false;
-    act(() => {
-      taken = pressBack();
-    });
-    expect(taken).toBe(true);
+    expect(back.press()).toBe(true);
     expect(shown()).toBe(false);
   });
 
