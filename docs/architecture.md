@@ -29,7 +29,7 @@ That goal drives most of the architectural choices below.
 
 Each scope the device holds is rows in the local replica, which the feed keeps
 in step with the server and every write lands on first; Apollo carries requests
-and caches only what is read online (`docs/data-tiers-decision.md`). The domain,
+and caches only what is read online (`docs/data-tiers.md`). The domain,
 the app's own types and pure rules, sits beside this stack: everything above
 imports it, and it imports nothing below (§ Dependency rule).
 
@@ -63,8 +63,13 @@ Every production file in `src/` belongs to one of two layers:
 - **mobile** is the React Native app: screens, components, navigation, device
   services and the composition root.
 
-What the core is for, and why a web host would run this app on
-react-native-web, is [`web-host-decision.md`](web-host-decision.md).
+The core runs without React Native, so its flows run in node with no device,
+and a second host could run it. Its hooks have no hand-written `useMemo` or
+`useCallback` and take stable identities from the React Compiler, so a host
+that skips the compiler changes the core's behaviour
+(`__tests__/core-portability/portabilityTransform.test.ts`). A host defines
+`__DEV__` and starts the core through `src/bootstrap/` (the composition root,
+below).
 
 The core is every path `tsconfig.core.json` includes, grouped below; mobile
 is every other production file in `src/`: the app shell (`app`, `assets`,
@@ -747,7 +752,7 @@ New paginated connections use `itemsConnectionFieldPolicy()` or
 
 ## Offline-first
 
-Where offline data lives is decided in [`data-tiers-decision.md`](data-tiers-decision.md):
+Where offline data lives is [`data-tiers.md`](data-tiers.md):
 every entity a person changes offline is a row in the local replica
 (`src/replica/`), filled by the server's change feed, and Apollo is the
 transport and the cache for online-only data, with one copy per held instance.

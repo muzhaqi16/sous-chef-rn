@@ -1,6 +1,6 @@
 /**
  * Every mutation the app sends declares once what it does offline
- * (`docs/data-tiers-decision.md` § What works offline): a local write
+ * (`docs/data-tiers.md` § What works offline): a local write
  * (`defineRowWrite`), shown on the device's rows and queued, or an online one
  * (`defineOnlineWrite`), refused offline with what it needs. That a local write
  * is one the API lets a client queue is a type: `defineRowWrite` takes only an

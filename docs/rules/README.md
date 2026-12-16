@@ -41,8 +41,7 @@ The first that can hold it, in this order:
   correct and soundly designed, each finding with its reason. Taste is a
   `nit`, and the Stop hook doesn't block on nits
   (`.claude/agents/rn-senior-code-reviewer.md`).
-- A decision record (`docs/*-decision.md`) keeps its history; every other doc
-  states only the current state (`.claude/rules/tooling.md`).
+- Every doc states only the current state (`.claude/rules/tooling.md`).
 
 A check script or a test that reads the source holds only what no lint rule
 can see: a property of the whole tree, or a file outside lint's reach.

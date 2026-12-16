@@ -3,7 +3,7 @@ import * as path from 'node:path';
 /**
  * The core is compiled here as any host must compile it: with the React
  * Compiler, which its hooks rely on for stable identities, and with nothing
- * from React Native's toolchain. See docs/web-host-decision.md.
+ * from React Native's toolchain. See docs/architecture.md § Layers.
  */
 type BabelEntry = string | [string, unknown];
 type BabelConfig = { plugins: BabelEntry[]; presets: BabelEntry[] };

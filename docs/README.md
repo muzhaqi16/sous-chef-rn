@@ -19,14 +19,13 @@ _does_, start at the [project README](../README.md).
 
 ## Data & state
 
-| Document                                                                    | What's in it                                                                                                                                                                                                                                    |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Apollo client patterns](apollo-client-patterns.md)                         | The comprehensive Apollo guide: cache update patterns, optimistic responses, fragment composition and masking, error handling and version conflicts, subscriptions, fetch-policy decision trees.                                                |
-| [Data tiers — decision record](data-tiers-decision.md)                      | Where data lives: the local replica for everything a person changes offline, Apollo for transport and online-only data; what works offline and why; the one-tier rule, the order scopes move in, and what goes when the last one leaves Apollo. |
-| [Local-first architecture](local-first-architecture.md)                     | How writes apply instantly and offline — the mutation queue, replay on reconnect, conflict handling, and what "complete optimistic entity" means in practice.                                                                                   |
-| [Local-first writes — decision record](local-first-decision.md)             | Where the writes left the original plan, and when: no write primitive, client-minted ids, the offline UX, canonical replay.                                                                                                                     |
-| [Session & transport](session-and-transport.md)                             | How a session ends, how tokens rotate on both transports, and how WebSocket close codes are read — the verdict table and the mechanisms behind it.                                                                                              |
-| [Subscriptions — budget, device identity](subscriptions-echo-and-budget.md) | The one subscription and the budget it spends, and where device identity comes from.                                                                                                                                                            |
+| Document                                                                    | What's in it                                                                                                                                                                                         |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Apollo client patterns](apollo-client-patterns.md)                         | The comprehensive Apollo guide: cache update patterns, optimistic responses, fragment composition and masking, error handling and version conflicts, subscriptions, fetch-policy decision trees.     |
+| [Data tiers](data-tiers.md)                                                 | Where data lives: the local replica for everything a person changes offline, Apollo for transport and online-only data; the rules that keep one copy, what the replica holds and what works offline. |
+| [Local-first architecture](local-first-architecture.md)                     | How writes apply instantly and offline — the mutation queue, replay on reconnect, conflict handling, and what "complete optimistic entity" means in practice.                                        |
+| [Session & transport](session-and-transport.md)                             | How a session ends, how tokens rotate on both transports, and how WebSocket close codes are read — the verdict table and the mechanisms behind it.                                                   |
+| [Subscriptions — budget, device identity](subscriptions-echo-and-budget.md) | The one subscription and the budget it spends, and where device identity comes from.                                                                                                                 |
 
 ## Features
 
@@ -60,7 +59,6 @@ _does_, start at the [project README](../README.md).
 | [Android multi-device guide](android-devices-readme.md)     | How `MODE` / `TARGET` / `DEVICE_ID` drive `scripts/run-android.sh`.                                                                                                                                          |
 | [Android ProGuard debugging](android-proguard-debugging.md) | Crash reporting (Crashlytics, Android) and diagnosing R8/ProGuard-only crashes in release builds.                                                                                                            |
 | [Reanimated](reanimated.md)                                 | The layout-animation engine and its fallback flag, what to run when upgrading Reanimated, the layout-animation device checks, and two standing notes (the keyboard handler's `[]`, the shared-element tags). |
-| [Web host — decision record](web-host-decision.md)          | What the core is for, why the web app runs on react-native-web (and its exit), what every host must run, and what the web host change will need.                                                             |
 
 ## Operations
 

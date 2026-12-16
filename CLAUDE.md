@@ -194,5 +194,4 @@ reasoning: `docs/architecture.md`.
   edit would silently break. Present tense; one to three lines, no run over six;
   under half the code in a 60+ line file; no `@param` echoing the signature.
   Rationale goes in the PR or `docs/`, history in git — `docs/architecture.md`
-  § Comments. A decision record keeps its own history
-  (`.claude/rules/tooling.md`).
+  § Comments.

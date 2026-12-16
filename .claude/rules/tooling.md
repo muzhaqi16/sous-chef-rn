@@ -16,7 +16,7 @@ paths:
 Review rules. Quality gates and hooks: `docs/development.md` § Quality gates.
 
 - `docs/README.md` indexes every doc.
-- A decision record (`docs/*-decision.md`) keeps its history, as an architecture decision record does: a changed decision is a dated entry that names what it supersedes, and the earlier entry stays. Every other doc, and every comment, states only the current state.
+- Every doc, and every comment, states only the current state: no dated entries, superseded decisions, review-finding numbers, plans or to-dos. Git holds the history; an issue holds the plan.
 - One list of source roots (`scripts/lib/sourceRoots.js`): a new scanner takes its roots from there; `src` is also written into `knip.json`, the madge command, the lint-staged globs, `eslint/dependencyRoles.js` and `scripts/lib/layers.js`, so a host's root is added there too.
 - Aliases are added only in `tsconfig.json` `paths`; each top-level `src/` folder is `#<name>`.
 - Unistyles runs through `withUnistylesConfig`, outermost in `metro.config.js`, with no Babel plugin (having both throws); a config change needs `--reset-cache`. (react-native-unistyles 3.9.1)

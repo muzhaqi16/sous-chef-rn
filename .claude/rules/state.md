@@ -9,7 +9,7 @@ paths:
 
 Review rules; `sous-chef/store-access` and the `persist` bans hold the rest.
 Why: `docs/architecture.md` § State: three systems, one rule;
-`docs/data-tiers-decision.md`.
+`docs/data-tiers.md`.
 
 - A feature store calls `registerSessionScopedStore(name, reset)` and persists through `persistStore` (`#store/persistedStores`) under a `SessionScopedPersistedKey` or a `KeptPersistedKey` (`sessionEndLeavesNoData.test.ts`).
 - No server data in Zustand: a persisted store holds the device's own history and choices, never a copy of an answer.

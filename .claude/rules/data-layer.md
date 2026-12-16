@@ -17,7 +17,7 @@ paths:
 Review rules; lint holds the rest and names it in its finding. Skill:
 `apollo-client`. Facts are as seen on `@apollo/client` 4.3.11.
 
-## Tiers and reads (`docs/data-tiers-decision.md`)
+## Tiers and reads (`docs/data-tiers.md`)
 
 - Apollo is the transport and the cache for online-only data, never the offline database: what a person changes offline is the replica's rows, and no local write touches Apollo's cache (`rowWritesRouting.test.ts`).
 - The feed decides membership: an entity joins the replica only when a feed kind covers it.

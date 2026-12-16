@@ -1,7 +1,7 @@
 import type { DocumentNode } from 'graphql';
 
 /**
- * Why only the server can decide a write: `docs/data-tiers-decision.md`
+ * Why only the server can decide a write: `docs/data-tiers.md`
  * § What works offline. `session` is the transport's own renewal, which defers
  * itself while offline, so it is never refused.
  */
