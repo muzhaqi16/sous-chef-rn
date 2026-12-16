@@ -18,8 +18,17 @@ const env = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
 );
 
+const made: string[] = [];
+
+afterEach(() => {
+  for (const dir of made.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 function repoWithHook(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-staged-probe-'));
+  made.push(dir);
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: dir, env, stdio: 'pipe' });
   git('init', '-q', '.');
@@ -71,7 +80,6 @@ describe('lint-staged', () => {
       expect(git('diff', '--name-only', 'HEAD~1', 'HEAD').trim()).toBe(
         'staged.js',
       );
-      fs.rmSync(dir, { recursive: true, force: true });
     },
   );
 });

@@ -10,7 +10,8 @@ import { GetOnboardingItemsDocument } from './useOnboardingItems.generated';
  * recipes call for them, never a branded product. A food with any alert for
  * the user's answers is left out, a trace or a diet included: the API raises a
  * meat department as MAY_CONTAIN for a diet. The curated path refuses any
- * filter but `types` and `level`; `hasLoaded`, as `loading` is set each mount.
+ * filter but `types` and `level`. `hasLoaded` sits beside `loading` because
+ * `cache-and-network` reports loading on every mount whatever the cache holds.
  */
 export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
   const homeId = useSelectedHomeId();

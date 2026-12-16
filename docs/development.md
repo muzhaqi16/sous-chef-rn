@@ -587,10 +587,10 @@ what one run would count and holds it to `jest.config.js`'s threshold. Locally,
 
 Every whole-tree gate runs somewhere: the cheap ones in `pre-commit`, the
 expensive ones in `pre-push` (§ Git hooks), and all of them again in
-`pr-checks.yml`. Four run in CI only: `find-stale-cache-fields --check`,
-`check-bundled-secrets --self-test` (`pr-checks.yml`),
-`check-build-provenance` (the build workflows) and `release-check` (a store
-build).
+`pr-checks.yml`. Five run in CI only: `codegen:schema -- --check`,
+`find-stale-cache-fields --check`, `check-bundled-secrets --self-test`
+(`pr-checks.yml`), `check-build-provenance` (the build workflows) and
+`release-check` (a store build).
 
 `check-compiler-bailouts` (pre-push) guards a file COUNT; separately, WHICH
 function bails in the files where a variant call was deliberately extracted into
@@ -621,6 +621,7 @@ The whole-tree gates, and where each runs:
 | `check-compiler-bailouts`     | no component silently skips React Compiler compilation                                                                                                                                              | pre-push, CI          |
 | `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`         | pre-push, CI          |
 | `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                     | pre-push, CI          |
+| `codegen:schema -- --check`   | the committed `schema.graphql` is what the pinned `@muzhaqi16/api-schema` prints                                                                                                                    | CI                    |
 | `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
 | `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                      | build, CI self-test   |
 | `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                     | build                 |
