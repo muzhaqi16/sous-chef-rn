@@ -198,12 +198,13 @@ warning and disables Add.
 
 ### Completing a meal
 
-A recipe meal is cooked as it is completed, once. Checking one with no cook yet
+A recipe is cooked only here, as its meal is completed, once: `RecipeDetail`
+shows a saved recipe's cooking history and offers no cook. Checking a meal with no cook yet
 (`MealPlanItem.cookingLogId` null) opens `PlannedMealCook`:
 
 - With `pantryTrackingFoundation`, it is the recipe's own cook (`RecipeCookFlow` over
-  `useRecipeCookingActions`, the flow `RecipeDetail` opens), with the meal as
-  `plannedMeal`. Servings, deduction and the reviewed draws are the recipe page's, and
+  `useRecipeCookingActions`), with the meal as `plannedMeal`. Servings, deduction
+  and the reviewed draws are the recipe's, and
   the one `markRecipeAsCooked` names `mealPlanItemId` and `mealPlanItemVersion`: the
   cook, its draws and the completion commit together, and the meal's `cookingLogId`
   names the cook (COOK-02). The meal row shows done and linked at once, beside the

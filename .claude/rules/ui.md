@@ -51,6 +51,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A screen shows each count once. `choice`
 - A miss offline is never an answer: data the device does not hold is `useDataState`'s `offline`, never "none", "not found" or empty days; a search with no held match says so through `useNoMatchCopy`. `choice`
 - A tip shown unasked waits for a clear screen; a guide the user started passes `startedByUser`. `choice`
+- A recipe is cooked only from the Meal Plan, by completing its meal (`PlannedMealCook`); the recipe screen shows its cooking history and offers no cook (`docs/meal-planning.md` § Completing a meal). `choice`
 
 ## Spacing (§ Spacing)
 
@@ -77,6 +78,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A chip is `Chip`, a row of them `ChipScrollRow`; a count sits in a badge; no per-item colour or drawing. `choice`
 - A selectable chip is the kit `Chip`, never a `Button` whose variant flips on its own press: the press-spring commit drops the label colour on Android. `fact` (react-native-reanimated 4.8.1, upstream #10622; no probe, device)
 - A count badge is the only sign a control is active; a filtered list hides what describes the whole pantry (the stock-check banner). `choice`
+- Store mode is its own screen; the main shopping list carries no aisle UI. `choice`
 
 ## Unistyles, type and colour (§ Unistyles; § Typography roles; § Elevation & on-fill colour)
 

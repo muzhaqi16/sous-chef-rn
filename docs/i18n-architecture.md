@@ -101,6 +101,13 @@ a new capability.
 
 The one-line versions live in `.claude/rules/i18n.md`; this is the mechanism behind each.
 
+**The API is English-only, and stays so.** Every word a person reads is the
+app's copy, in all four locales; server English is for logs, admin tooling and
+old clients. So what the client asks of the API is the structured data a
+string would be built from (an error code, typed parameters, counts, a
+data-only push carrying its payload), never `Accept-Language`, a push
+`loc-key` or a translated field.
+
 **Shared copy has one home.** `errors.*`, `empty.*` and `labels.*` are
 canonical; no namespace — feature or canonical — may redeclare a string another
 already has. Review holds it (`.claude/rules/i18n.md`) over every string that

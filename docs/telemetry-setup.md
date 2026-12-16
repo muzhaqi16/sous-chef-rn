@@ -428,6 +428,41 @@ and nothing labels a session as instrumented, so raising it would contaminate
 clean sessions from perturbed ones. If denser blank-cell data is ever needed,
 add a `cell_instrumented` label FIRST, then raise the rate.
 
+### Reading production metrics and logs
+
+The OTLP credentials in `.env.production` can read as well as write, so the
+query APIs take them directly:
+
+```bash
+set -a; . ./.env.production; set +a
+# Metrics (Mimir), the Prometheus API: start and end in seconds
+curl -sS -u "$OTLP_METRICS_AUTH_USERNAME:$OTLP_METRICS_AUTH_PASSWORD" \
+  --data-urlencode 'query=app_errors_total{env="production"}' \
+  https://mimir.souschef.dev/prometheus/api/v1/query_range
+# Logs (Loki): start and end in NANOSECONDS
+curl -sS -u "$OTLP_LOGS_AUTH_USERNAME:$OTLP_LOGS_AUTH_PASSWORD" \
+  --data-urlencode 'query={service_name="sous-chef-app"} | level=`error`' \
+  https://loki.souschef.dev/loki/api/v1/query_range
+```
+
+- An instant query looks back 5 minutes, which on a small fleet reads as no
+  data: use `query_range`, or `/api/v1/series` with `start` and `end`.
+- A Mimir series is a label combination and stays once created, so a series
+  count is not a session count. A `rate()` over a counter with one sample
+  returns `+Inf` or `NaN`; take `sum / count` for an instant average.
+- Mimir holds only `job="sous-chef-app"`; the API's metrics go to a Prometheus
+  of their own. The API's logs are in this Loki,
+  `{service_name=~"sous-chef-api|sous-chef-worker", environment="production"}`,
+  with `host`, `user_id`, `request_id` and `trace_id` in the body. So is the
+  reverse proxy's, `{service_name="npm", vhost="api.souschef.dev"}` with
+  `status` and `upstream_status` indexed: it shows whether a 5xx the app saw
+  reached the server. Daily active users from the API's logs:
+  `count(sum by (user_id) (count_over_time({service_name="sous-chef-api", environment="production"} |= "success" | json | user_id != "" [1d])))`.
+- Development builds ship to the same Loki (`env=development`) and outnumber
+  production's errors: filter on `| json | env="production"`.
+- Cloudflare answers `error code: 1010` to Python's urllib user agent: send a
+  curl-style `User-Agent` from a script.
+
 ### Querying logs in Loki
 
 Only three labels are indexed as **stream selectors**: `service_name`,

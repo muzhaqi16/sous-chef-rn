@@ -336,6 +336,12 @@ The rules are in `ui.md` § Search, chips, badges.
   in `src/assets/icons/svg/glyphs/` by name, with the same `tone` and `size` as
   a font glyph. Each is listed with its source and licence in that folder's
   `NOTICE.md`.
+- **Store mode is its own screen** (`StoreMode`), which the shopping list's
+  header opens when the person turns it on in App Settings and the build
+  allows it (the `storeMode` flag). Its aisles live only there, so the main
+  list carries no aisle chips, headings or toggle. The two are measured apart,
+  `StoreModeList` against `SortableShoppingList`, and whether store mode
+  replaces the main list is decided on those numbers.
 - **Each count once** (`ui.md` § Screens and headers). Pantry's total appears
   only on its "All" chip. Its counts row shows the expired, expiring and
   running-low counts, each hidden at zero, and nothing else.
