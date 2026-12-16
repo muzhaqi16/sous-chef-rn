@@ -1,5 +1,10 @@
-import React, { useEffect } from 'react';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { t } from '#i18n';
@@ -8,17 +13,10 @@ import { addDaysToKey } from '#domain/dateKey';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { kitTestIDs } from '#components/testIDs';
 import { Screen } from '#components/templates/Screen';
-import {
-  TabBarActionsProvider,
-  useTabBarSetters,
-  type TabBarAddAction,
-} from '#context/TabBarActionsContext';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
-import * as tabBarAddMenu from '#hooks/navigation/useTabBarAddMenu';
 import * as tutorialSequence from '#hooks/ui/useTutorialSequence';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
-import type { PendingTabAdd } from '#store/slices/uiSlice';
 import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
@@ -32,10 +30,14 @@ import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { aRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
-  renderOnDevice,
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
+import {
+  addMenuEntries,
+  pressAdd,
+  renderTabOnDevice,
+} from '#/test-utils/builders/homeTabs';
 import {
   aListLine,
   aShoppingList,
@@ -49,18 +51,21 @@ import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated'
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { todayTestIDs } from '#features/today/testIDs';
+import { pantryTestIDs } from '#features/pantry/testIDs';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { recipesTestIDs } from '#features/recipes/testIDs';
+import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
-import { TodayMain } from '../TodayMain';
 import { Telemetry } from '#services/telemetry';
 import { startTodayClock } from '#services/telemetry/todayReady';
 
 /**
- * The routes Today opens. Its adds and "See all"s open the other tabs, which
- * the app's tabs would mount for real, so the tabs stand in as `Home`.
+ * The routes Today opens beside the tabs. Its adds and "See all"s open the
+ * other tabs, which mount for real over what the device holds.
  */
 const reached = {
-  Home: standIn,
   HomeManagement: standIn,
   Notifications: standIn,
   Profile: standIn,
@@ -68,9 +73,16 @@ const reached = {
   RecipeDetail: standIn,
 };
 
-/** The app's tabs, showing `tab`. */
-const showingTab = (tab: 'Pantry' | 'ShoppingList' | 'Recipe' | 'MealPlan') =>
-  screen.getByText(standInText('Home', { screen: tab }));
+/** The other tabs' main screens, each mounted once its tab is first shown. */
+const TAB_SCREENS = {
+  Pantry: pantryTestIDs.screen,
+  ShoppingList: shoppingListTestIDs.screen,
+  Recipe: recipesTestIDs.recipesScreen,
+  MealPlan: mealPlanTestIDs.screen,
+};
+
+const showingTab = (tab: keyof typeof TAB_SCREENS) =>
+  screen.getByTestId(TAB_SCREENS[tab]);
 
 /** Where the device lays out Today's title. */
 const TITLE_RECT: LaidOut = { x: 16, y: 60, width: 140, height: 28 };
@@ -229,16 +241,6 @@ function serving(
   return server;
 }
 
-/** What the tab bar's menus report: one open covers Today. */
-let coverToday: (isOpen: boolean) => void = () => undefined;
-function OverlayReporter() {
-  const { setOverlayOpen } = useTabBarSetters();
-  useEffect(() => {
-    coverToday = setOverlayOpen;
-  }, [setOverlayOpen]);
-  return null;
-}
-
 interface Visit {
   suggesting?: Suggesting;
   /** The meal whose time has come at midnight, so every one before it is over. */
@@ -284,11 +286,9 @@ async function openToday({
     useStore.setState({ selectedHomeId: 'h1', selectedPantryId: 'p1' });
   }
   server = serving(suggesting, due);
-  renderOnDevice(
-    <TabBarActionsProvider>
-      <OverlayReporter />
-      <TodayMain />
-    </TabBarActionsProvider>,
+  renderTabOnDevice(
+    'Today',
+    { name: 'TodayMain' },
     {
       screens: reached,
       seed: [
@@ -311,12 +311,6 @@ async function openToday({
 }
 
 const everything = () => server.answered(RecipeSuggestionsDocument);
-
-/** The actions Today hands the tab bar's +, as the hook is last given them. */
-const watchAddMenu = () => {
-  const spy = jest.spyOn(tabBarAddMenu, 'useTabBarAddMenu');
-  return (): readonly TabBarAddAction[] => spy.mock.lastCall?.[0] ?? [];
-};
 
 /** The options Today hands its tutorial, as the hook is last given them. */
 const watchTutorial = () => {
@@ -354,15 +348,13 @@ beforeEach(() => {
 });
 
 describe('header', () => {
-  it('names the household and opens Home Management on it', async () => {
+  it('names the household and opens Home Management', async () => {
     await openToday();
 
     expect(screen.getByText('Test Home')).toBeVisible();
     fireEvent.press(screen.getByTestId(todayTestIDs.householdTitle));
 
-    expect(
-      screen.getByText(standInText('HomeManagement', { selectedHomeId: 'h1' })),
-    ).toBeVisible();
+    expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
   });
 
   it('marks unread notifications on the bell', async () => {
@@ -508,7 +500,9 @@ describe('Getting started', () => {
     expect(
       screen.queryByTestId(todayTestIDs.statCard('expired')),
     ).not.toBeOnTheScreen();
-    fireEvent.press(screen.getByTestId(todayTestIDs.gettingStartedStart));
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(todayTestIDs.gettingStartedStart));
 
     expect(startGuide).toHaveBeenCalledWith(GUIDE_TOURS.shop);
     expect(showingTab('ShoppingList')).toBeVisible();
@@ -570,7 +564,7 @@ describe("today's meals", () => {
       screen.queryByTestId(todayTestIDs.mealRow('dessert')),
     ).not.toBeOnTheScreen();
 
-    fireEvent.press(screen.getByTestId(todayTestIDs.mealsSeeAll));
+    await userEvent.setup().press(screen.getByTestId(todayTestIDs.mealsSeeAll));
 
     expect(showingTab('MealPlan')).toBeVisible();
   });
@@ -611,7 +605,13 @@ describe("today's meals", () => {
       screen.queryByTestId(todayTestIDs.mealsSeeAll),
     ).not.toBeOnTheScreen();
 
-    fireEvent.press(screen.getByTestId(todayTestIDs.nothingLeft));
+    await userEvent
+      .setup()
+      .press(
+        within(screen.getByTestId(todayTestIDs.nothingLeft)).getByText(
+          t('today.nothingLeft'),
+        ),
+      );
 
     expect(showingTab('MealPlan')).toBeVisible();
   });
@@ -620,7 +620,13 @@ describe("today's meals", () => {
     await openToday({ plans: 'none' });
     await everything();
 
-    fireEvent.press(screen.getByTestId(todayTestIDs.nothingPlanned));
+    await userEvent
+      .setup()
+      .press(
+        within(screen.getByTestId(todayTestIDs.nothingPlanned)).getByText(
+          t('today.nothingPlanned'),
+        ),
+      );
 
     expect(showingTab('MealPlan')).toBeVisible();
   });
@@ -650,7 +656,9 @@ describe('based on your pantry', () => {
     await openToday();
     await everything();
 
-    fireEvent.press(screen.getByTestId(todayTestIDs.suggestionsSeeAll));
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(todayTestIDs.suggestionsSeeAll));
 
     expect(showingTab('Recipe')).toBeVisible();
   });
@@ -706,10 +714,17 @@ describe('shopping', () => {
 
     expect(screen.getByText('Weekly')).toBeTruthy();
     expect(screen.getByText(t('today.itemsLeft', { count: 5 }))).toBeTruthy();
-    fireEvent.press(screen.getByTestId(todayTestIDs.shoppingRow));
+    await userEvent
+      .setup()
+      .press(
+        within(screen.getByTestId(todayTestIDs.shoppingRow)).getByText(
+          'Weekly',
+        ),
+      );
 
-    expect(useStore.getState().selectedShoppingListId).toBe('l1');
-    expect(showingTab('ShoppingList')).toBeVisible();
+    expect(
+      within(showingTab('ShoppingList')).getByText('Weekly'),
+    ).toBeVisible();
   });
 
   it('is not shown with no list', async () => {
@@ -745,46 +760,69 @@ describe('first run', () => {
     expect(screen.getByText(t('pantryScreen.noHomeTitle'))).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.getStarted')));
 
-    expect(screen.getByText(standInText('HomeManagement', {}))).toBeVisible();
+    expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
   });
 });
 
 describe("Today's +", () => {
-  it("offers every tab's add, each handing it to its tab", async () => {
-    const actions = watchAddMenu();
+  it("offers every tab's add, in order", async () => {
     await openToday();
 
-    expect(actions().map(action => action.label)).toEqual([
+    await pressAdd();
+
+    expect(addMenuEntries()).toEqual([
       t('labels.addPantryItem'),
       t('labels.addToShoppingList'),
       t('labels.addMeal'),
       t('labels.addRecipe'),
     ]);
-    // What the store is handed: Today then leaves, and the tab it opens runs it.
-    const handOver = (key: string) => {
-      const action = actions().find(each => each.key === key);
-      if (!action) throw new Error(`no ${key} action`);
-      const handed: PendingTabAdd[] = [];
-      const stop = useStore.subscribe(({ pendingTabAdd }) => {
-        if (pendingTabAdd) handed.push(pendingTabAdd);
-      });
-      act(() => {
-        action.onPress();
-      });
-      stop();
-      return handed[0];
-    };
-    expect(handOver('pantry')).toEqual({ tab: 'Pantry', actionKey: 'search' });
-    expect(showingTab('Pantry')).toBeVisible();
-    expect(handOver('list')).toEqual({
-      tab: 'ShoppingList',
-      actionKey: 'search',
-    });
-    expect(showingTab('ShoppingList')).toBeVisible();
-    expect(handOver('meal')).toEqual({ tab: 'MealPlan', actionKey: 'meal' });
-    expect(showingTab('MealPlan')).toBeVisible();
-    expect(handOver('recipe')).toEqual({ tab: 'Recipe' });
-    expect(showingTab('Recipe')).toBeVisible();
+  });
+
+  // Today hands the add over and leaves: the tab it opens runs it, over its
+  // screen.
+  it.each([
+    [
+      t('labels.addPantryItem'),
+      'Pantry',
+      () =>
+        screen.getByTestId(
+          catalogTestIDs.addItemSheetSearchInput(
+            pantryTestIDs.addItemSheetPrefix,
+          ),
+        ),
+    ],
+    [
+      t('labels.addToShoppingList'),
+      'ShoppingList',
+      () =>
+        screen.getByTestId(
+          catalogTestIDs.addItemSheetSearchInput(
+            shoppingListTestIDs.addSheetPrefix,
+          ),
+        ),
+    ],
+    [
+      t('labels.addMeal'),
+      'MealPlan',
+      () => screen.getByTestId(mealPlanTestIDs.addMealSearchInput),
+    ],
+    // Recipes has several ways to add and none was named: its menu opens.
+    [
+      t('labels.addRecipe'),
+      'Recipe',
+      () => screen.getByRole('menuitem', { name: t('recipes.writeItMyself') }),
+    ],
+  ] as const)('starts "%s" on the %s tab', async (entry, tab, started) => {
+    await openToday();
+    await everything();
+
+    await pressAdd();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('menuitem', { name: entry }));
+
+    expect(screen.getByTestId(kitTestIDs.tab(tab))).toBeSelected();
+    expect(started()).toBeVisible();
   });
 });
 
@@ -803,17 +841,6 @@ describe('tutorial', () => {
     expect(options()?.steps[0]?.when?.()).toBe(true);
     expect(options()?.targetRects.household).toEqual(TITLE_RECT);
     expect(options()?.canStart).toBe(true);
-  });
-
-  it('waits while a menu covers Today', async () => {
-    const options = watchTutorial();
-    await openToday({ homes: 'two' });
-    await everything();
-    expect(options()?.isPaused).toBe(false);
-
-    act(() => coverToday(true));
-
-    expect(options()?.isPaused).toBe(true);
   });
 
   it('shows no homes tip to a user with one home', async () => {

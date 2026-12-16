@@ -8,7 +8,6 @@ import {
   standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import { navigationRef } from '#services/NavigationService';
 import { useStore } from '#store';
@@ -237,12 +236,7 @@ describe('HouseholdStepScreen', () => {
     await sent(server);
     expect(dietaryStep()).toBeVisible();
 
-    // The next step covered this one; back goes to it.
-    act(() => memoryScreen().setFocused(false));
-    act(() => {
-      navigationRef.goBack();
-      memoryScreen().setFocused(true);
-    });
+    act(() => navigationRef.goBack());
 
     await choose(user, 'one');
     await sent(server, 2);

@@ -135,8 +135,7 @@ export const ShoppingListMainContent: React.FC<
   });
   const [storeModeRect, setStoreModeRect] = useState<TargetRect | null>(null);
   const budgetAndPricesEnabled = useBudgetAndPricesEnabled();
-  const { setScannerProps, scrollTabBarHidden, setAddMenuOpen } =
-    useTabBarSetters();
+  const { scrollTabBarHidden, setAddMenuOpen } = useTabBarSetters();
   const { isOverlayOpen } = useTabBarState();
 
   // ── Scroll direction tracking (tab bar hide on scroll down) ──
@@ -380,26 +379,6 @@ export const ShoppingListMainContent: React.FC<
     onMomentumScrollEnd: momentumEndHandler,
     scrollEventThrottle: 16,
   };
-
-  // Set up scanner button
-  useEffect(() => {
-    const handleScanPress = () => {
-      Telemetry.trackEvent('barcode_scanner_opened', {
-        source: 'shopping_list',
-        list_id: currentListId,
-      });
-      toBarcode({
-        source: 'shoppingList',
-        shoppingListId: currentListId,
-      });
-    };
-
-    setScannerProps(handleScanPress, true);
-
-    return () => {
-      setScannerProps(undefined, false);
-    };
-  }, [setScannerProps, toBarcode, currentListId]);
 
   // Only a KNOWN refusal says there is no permission: while the answer is
   // unresolved that is a claim the app cannot make yet, even to the list's owner.

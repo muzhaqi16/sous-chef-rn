@@ -593,7 +593,6 @@
   "status": {
     "scanning": "Po skanohet…",
     "readyToScan": "Gati për skanim",
-    "barcodeScanned": "Barkodi u skanua! Po hapet…",
     "uploading": "Po ngarkohet…",
     "processing": "Po përpunohet…",
     "syncing": "Po sinkronizohet…"

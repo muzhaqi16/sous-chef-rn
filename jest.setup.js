@@ -46,10 +46,14 @@ require('./__tests__/setup/globals');
 
 // ---------------------------------------------------------------------------
 // Platform — the in-memory services, installed before the core runs,
-// as `index.js` installs the native ones.
+// as `index.js` installs the native ones. The screen hooks are the app's, so a
+// core hook navigates the stack the test renders.
 // ---------------------------------------------------------------------------
 const device =
-  require('./__tests__/helpers/memoryPlatform').installMemoryPlatform();
+  require('./__tests__/helpers/memoryPlatform').installMemoryPlatform({
+    screen: require('./src/hooks/navigation/screenHooks')
+      .reactNavigationScreenHooks,
+  });
 // Then the persisted stores, as `index.js` starts them right after its install.
 require('./src/store/persistedStores').startPersistedStores();
 

@@ -76,12 +76,6 @@ type InsertPosition = 'start' | 'end';
 export interface AddToConnectionOptions {
   /** Where the new edge goes (default: 'start') */
   position?: InsertPosition;
-  /**
-   * Leave a cached variant untouched, matched on its `storeFieldName`. A
-   * `cache.modify` write fans out across every `keyArgs` variant of the field,
-   * so this is how a variant the new item doesn't belong to opts out.
-   */
-  skipStoreField?: (storeFieldName: string) => boolean;
 }
 
 interface RemoveOptions {
@@ -113,13 +107,12 @@ function entityRef(
 function addEdgeModifier<T extends ConnectionItem>(
   newItem: T,
   itemTypename: string,
-  { position = 'start', skipStoreField }: AddToConnectionOptions,
+  { position = 'start' }: AddToConnectionOptions,
 ) {
   return (existing: StoredConnection, details: ModifierDetails) => {
-    const { readField, storeFieldName } = details;
+    const { readField } = details;
     // Every "leave alone" path returns `existing` as is: Apollo reads an
     // `undefined` over a stored `null` as a delete.
-    if (skipStoreField?.(storeFieldName)) return existing;
     const newItemRef = entityRef(newItem, details);
     if (!newItemRef) return existing;
 
@@ -162,7 +155,7 @@ function removeEdgeModifier(itemId: string, onRemoved: () => void) {
 /**
  * With `keyArgs` (`Pantry.itemsConnection` on `['filters','orderBy']`),
  * `cache.modify` runs for EVERY cached variant and `position` ignores each
- * one's `orderBy`: scope it with `skipStoreField`.
+ * one's `orderBy`.
  */
 export function createAddToParentConnectionUpdater<T extends ConnectionItem>(
   parentTypename: string,

@@ -14,7 +14,6 @@ import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { StyleSheet } from 'react-native-unistyles';
 import { usePantrySelectorConfig } from '#features/pantry/screens/usePantrySelectorConfig';
-import { useScannerSetup } from '#features/barcode/screens/useScannerSetup';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import {
   useTabBarSetters,
@@ -168,12 +167,6 @@ const PantryMainInner: React.FC = () => {
     handleOverlayOpen,
     handleOverlayClose,
   } = useSelectorManagement({ setOverlayOpen });
-
-  useScannerSetup({
-    enabled: true,
-    homeId: screen.selectedHomeId,
-    context: { source: 'pantry', pantryId: screen.pantry?.id },
-  });
 
   const pantryConfig = usePantrySelectorConfig({
     pantries: screen.pantries,

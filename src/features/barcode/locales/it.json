@@ -4,11 +4,6 @@
     "flashOn": "Attiva flash",
     "flashOff": "Disattiva flash"
   },
-  "scanner": {
-    "noHomeTitle": "Nessuna casa selezionata",
-    "noHomeBody": "Devi essere membro di una casa per scansionare gli articoli.",
-    "manageHomes": "Gestisci case"
-  },
   "barcode": {
     "itemNotFound": "Articolo non trovato",
     "noItemWithCode": "Nessun articolo trovato con il codice a barre: {{barcode}}",

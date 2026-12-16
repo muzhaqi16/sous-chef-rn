@@ -1,5 +1,9 @@
-import { renderHook, act } from '@testing-library/react-native';
-import { memoryIntents } from '#/test-utils/memoryPlatform';
+import { renderHook, act, screen } from '@testing-library/react-native';
+import {
+  renderHookOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { alertService } from '#services/alertService';
 import {
   useEmailVerificationActions,
@@ -18,7 +22,11 @@ const signIn = ({ isEmailVerified }: { isEmailVerified: boolean }) =>
     userNavigationStates: {},
   });
 
-const toVerifyEmail = jest.spyOn(memoryIntents(), 'toVerifyEmail');
+/** The gate on a screen that can open verification. */
+const renderGate = () =>
+  renderHookOnDevice(() => useVerifiedEmailGate(), {
+    screens: { VerifyEmail: standIn },
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -48,7 +56,7 @@ describe('useEmailVerificationActions', () => {
 
 describe('useVerifiedEmailGate', () => {
   it('allows the action when the address is verified', () => {
-    const { result } = renderHook(() => useVerifiedEmailGate());
+    const { result } = renderGate();
 
     expect(result.current.requireVerifiedEmail()).toBe(true);
     expect(alertService.alert).not.toHaveBeenCalled();
@@ -56,7 +64,7 @@ describe('useVerifiedEmailGate', () => {
 
   it('blocks the action and explains why when unverified', () => {
     signIn({ isEmailVerified: false });
-    const { result } = renderHook(() => useVerifiedEmailGate());
+    const { result } = renderGate();
 
     expect(result.current.requireVerifiedEmail()).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -69,7 +77,7 @@ describe('useVerifiedEmailGate', () => {
   it('offers a route into verification from the block message', () => {
     signIn({ isEmailVerified: false });
     const navigationBefore = useStore.getState().navigationState;
-    const { result } = renderHook(() => useVerifiedEmailGate());
+    const { result } = renderGate();
 
     act(() => {
       result.current.requireVerifiedEmail();
@@ -84,7 +92,7 @@ describe('useVerifiedEmailGate', () => {
     // A PUSH over the app, never the root navigator's `verification` group:
     // swapping groups here would strand the user on Home after verifying and
     // leave sign-out as the only way back.
-    expect(toVerifyEmail).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(standInText('VerifyEmail'))).toBeVisible();
     expect(useStore.getState().navigationState).toBe(navigationBefore);
   });
 });

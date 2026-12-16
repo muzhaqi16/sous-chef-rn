@@ -156,19 +156,6 @@ describe('createAddToParentConnectionUpdater', () => {
     expect(idsOf(cache, 'p-1', LOW_STOCK_ITEMS)).toEqual(['pi-1']);
   });
 
-  it('skips variants the caller opts out of', () => {
-    const cache = makeCache();
-    seedPantry(cache, 'p-1', []);
-    seedPantry(cache, 'p-1', [], { fragment: LOW_STOCK_ITEMS });
-
-    addToPantryItems(cache, 'p-1', pantryItem('pi-1'), {
-      skipStoreField: name => name.includes('lowStock'),
-    });
-
-    expect(idsOf(cache, 'p-1')).toEqual(['pi-1']);
-    expect(idsOf(cache, 'p-1', LOW_STOCK_ITEMS)).toEqual([]);
-  });
-
   it('changes only the parent it names', () => {
     const cache = makeCache();
     seedPantry(cache, 'p-1', []);

@@ -1,7 +1,7 @@
 'use no memo';
 // Test infrastructure: the compiler outlines closures out of these hook-named
 // fakes, losing the state they capture.
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { createNodeRowDatabase } from './nodeRowDatabase';
 import { installPlatform, requirePlatform } from '#platform/install';
 import { streamedFileParts } from '#native/fileParts';
@@ -161,8 +161,7 @@ export function createMemoryAppearance(): Appearance & {
   };
 }
 
-/** Intents that go nowhere. A test spies on the one it asserts, reached through
- * `requirePlatform('screen').useNavigationIntents()`. */
+/** Intents that go nowhere: a host with no navigator. */
 const memoryNavigationIntents: NavigationIntents = {
   goBack: () => {},
   toAuth: () => {},
@@ -173,34 +172,13 @@ const memoryNavigationIntents: NavigationIntents = {
   toRecipeCreate: () => {},
 };
 
-/** Screen hooks a test drives: every screen focused until `setFocused`. */
-export interface MemoryScreen extends ScreenHooks {
-  setFocused(focused: boolean): void;
-}
-
-function createMemoryScreen(): MemoryScreen {
-  let focused = true;
-  const listeners = new Set<() => void>();
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  };
-  const useIsScreenFocused = () =>
-    useSyncExternalStore(subscribe, () => focused);
-  return {
-    useNavigationIntents: () => memoryNavigationIntents,
-    useScreenFocusEffect: effect => {
-      const isFocused = useIsScreenFocused();
-      useEffect(() => (isFocused ? effect() : undefined), [isFocused, effect]);
-    },
-    setFocused: next => {
-      focused = next;
-      for (const listener of [...listeners]) listener();
-    },
-  };
-}
+/** Screen hooks with no navigator: every screen stays focused. */
+const memoryScreen: ScreenHooks = {
+  useNavigationIntents: () => memoryNavigationIntents,
+  useScreenFocusEffect: effect => {
+    useEffect(effect, [effect]);
+  },
+};
 
 /** Every service in memory, with the values the native mocks report. */
 export function createMemoryPlatform(): PlatformServices {
@@ -247,20 +225,19 @@ export function createMemoryPlatform(): PlatformServices {
     // spies on `set`, or swaps the host for iOS's.
     appLanguage: { setsInApp: true, set: () => {}, openSettings: () => {} },
     fileParts: streamedFileParts,
-    screen: createMemoryScreen(),
+    screen: memoryScreen,
     rowDatabase: createNodeRowDatabase(),
   };
 }
 
-export function installMemoryPlatform(): PlatformServices {
-  const platform = createMemoryPlatform();
+/** Installs the memory platform, with any service a host swaps for its own. */
+export function installMemoryPlatform(
+  hostServices: Partial<PlatformServices> = {},
+): PlatformServices {
+  const platform = { ...createMemoryPlatform(), ...hostServices };
   installPlatform(platform);
   return platform;
 }
-
-/** The intents every memory screen navigates with, for a test to spy on. */
-export const memoryIntents = (): NavigationIntents =>
-  requirePlatform('screen').useNavigationIntents();
 
 /** The installed app lifecycle, to move between foreground and background. */
 export const memoryLifecycle = (): ReturnType<
@@ -285,7 +262,3 @@ export const memoryAppearance = (): ReturnType<typeof createMemoryAppearance> =>
 /** The installed SQLite host, to see what a database still holds. */
 export const memoryRowDatabase = (): ReturnType<typeof createNodeRowDatabase> =>
   requirePlatform('rowDatabase') as ReturnType<typeof createNodeRowDatabase>;
-
-/** The installed screen hooks, to blur and refocus every screen. */
-export const memoryScreen = (): MemoryScreen =>
-  requirePlatform('screen') as MemoryScreen;

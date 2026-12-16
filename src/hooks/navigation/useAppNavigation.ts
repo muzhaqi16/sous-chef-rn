@@ -134,8 +134,7 @@ export function useAppNavigation() {
      * session and a verify returns to the screen it was opened from.
      */
     toVerifyEmail: () => navigation.navigate('VerifyEmail'),
-    toHomeManagement: (params?: RootStackParamList['HomeManagement']) =>
-      navigation.navigate('HomeManagement', params ?? {}),
+    toHomeManagement: () => navigation.navigate('HomeManagement'),
     toHomeDetail: (params: RootStackParamList['HomeDetail']) =>
       navigation.navigate('HomeDetail', params),
     toHomeDietaryNeeds: (params: RootStackParamList['HomeDietaryNeeds']) =>

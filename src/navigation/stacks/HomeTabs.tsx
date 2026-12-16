@@ -67,7 +67,6 @@ export const HomeTabs = createBottomTabNavigator({
   ),
   screenOptions: {
     headerShown: false,
-    tabBarHideOnKeyboard: true,
     lazy: true,
     // The most repeated transition in the app; a hard swap reads as cheap.
     animation: 'fade',

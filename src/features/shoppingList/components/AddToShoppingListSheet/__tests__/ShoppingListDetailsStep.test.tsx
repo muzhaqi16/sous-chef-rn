@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackHandler, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import {
   act,
   fireEvent,
@@ -14,6 +14,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
+import { hardwareBack } from '#/test-utils/hardwareBack';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -34,26 +35,6 @@ import { SearchStoresDocument } from '#operations/store/store.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
 import { isRecord } from '#utils/isRecord';
-
-type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
-
-/**
- * Android's hardware Back from here on: the listeners subscribed at the press,
- * newest first, until one takes it.
- */
-const androidBack = () => {
-  const listeners = new Set<BackListener>();
-  jest
-    .spyOn(BackHandler, 'addEventListener')
-    .mockImplementation((_event, listener) => {
-      listeners.add(listener);
-      return { remove: () => listeners.delete(listener) };
-    });
-  return () =>
-    [...listeners]
-      .reverse()
-      .some(listener => listener({ type: 'hardwareBackPress', timeStamp: 0 }));
-};
 
 const NAME = shoppingListTestIDs.addSheetNameInput;
 const QUANTITY = shoppingListTestIDs.addSheetQuantityInput;
@@ -441,12 +422,12 @@ describe('Cancel', () => {
   });
 
   it("asks on Android's Back too while input would be lost", async () => {
-    const pressBack = androidBack();
+    const back = hardwareBack();
     renderStep();
 
     await userEvent.setup().type(screen.getByTestId(NAME), 'Bananas');
 
-    expect(pressBack()).toBe(true);
+    expect(back.press()).toBe(true);
     expect(alertService.alert).toHaveBeenCalledWith(
       t('confirmations.discardChangesTitle'),
       t('confirmations.discardChanges'),

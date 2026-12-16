@@ -11,7 +11,6 @@ export interface BarcodeScannerState {
   setScanning: (isScanning: boolean) => void;
   showBottomSheet: () => void;
   hideBottomSheet: () => void;
-  resetScanner: () => void;
 }
 
 /**
@@ -41,8 +40,6 @@ export const useBarcodeScannerStore = create<BarcodeScannerState>()(
       set(state => {
         state.scannerSheetVisible = false;
       }),
-
-    resetScanner: () => set(() => ({ ...initialBarcodeScannerState })),
   })),
 );
 
@@ -56,13 +53,12 @@ registerSessionScopedStore('barcodeScanner', () =>
  * scanner is every frame the camera produces a candidate.
  */
 
-/** Whether the camera scans, and the actions that start, stop and reset it. */
+/** Whether the camera scans, and the action that starts and stops it. */
 export const useScanningState = () =>
   useBarcodeScannerStore(
     useShallow(state => ({
       isScanning: state.isScanning,
       setScanning: state.setScanning,
-      resetScanner: state.resetScanner,
     })),
   );
 

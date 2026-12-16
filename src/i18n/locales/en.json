@@ -593,7 +593,6 @@
   "status": {
     "scanning": "Scanning…",
     "readyToScan": "Ready to scan",
-    "barcodeScanned": "Barcode scanned! Navigating…",
     "uploading": "Uploading…",
     "processing": "Processing…",
     "syncing": "Syncing…"

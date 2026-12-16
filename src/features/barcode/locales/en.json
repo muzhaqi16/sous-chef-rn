@@ -4,11 +4,6 @@
     "flashOn": "Turn flash on",
     "flashOff": "Turn flash off"
   },
-  "scanner": {
-    "noHomeTitle": "No Home Selected",
-    "noHomeBody": "You need to be a member of a home to scan items.",
-    "manageHomes": "Manage Homes"
-  },
   "barcode": {
     "itemNotFound": "Item Not Found",
     "noItemWithCode": "No item found with barcode: {{barcode}}",

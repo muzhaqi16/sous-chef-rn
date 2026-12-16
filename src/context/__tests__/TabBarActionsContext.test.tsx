@@ -38,7 +38,6 @@ describe('TabBarActionsContext', () => {
 
     it('returns setter functions', () => {
       const { result } = renderHook(() => useTabBarSetters(), { wrapper });
-      expect(typeof result.current.setScannerProps).toBe('function');
       expect(typeof result.current.setActiveTab).toBe('function');
       expect(typeof result.current.setOverlayOpen).toBe('function');
     });
@@ -53,7 +52,6 @@ describe('TabBarActionsContext', () => {
 
     it('returns default state', () => {
       const { result } = renderHook(() => useTabBarState(), { wrapper });
-      expect(result.current.showScannerButton).toBe(false);
       expect(result.current.showAddButton).toBe(false);
       expect(result.current.activeTab).toBe('');
       expect(result.current.isOverlayOpen).toBe(false);
@@ -102,33 +100,6 @@ describe('TabBarActionsContext', () => {
         result.current.setActiveTab('Profile');
       });
       expect(result.current.showAddButton).toBe(false);
-    });
-  });
-
-  describe('setScannerProps', () => {
-    it('shows scanner button when enabled on allowed tab', () => {
-      const { result } = renderHook(() => useTabBarActions(), { wrapper });
-      const onScan = jest.fn();
-
-      act(() => {
-        result.current.setActiveTab('Pantry');
-        result.current.setScannerProps(onScan, true);
-      });
-
-      expect(result.current.showScannerButton).toBe(true);
-      expect(result.current.onScanPress).toBe(onScan);
-    });
-
-    it('hides scanner button on non-allowed tab', () => {
-      const { result } = renderHook(() => useTabBarActions(), { wrapper });
-      const onScan = jest.fn();
-
-      act(() => {
-        result.current.setActiveTab('Recipe');
-        result.current.setScannerProps(onScan, true);
-      });
-
-      expect(result.current.showScannerButton).toBe(false);
     });
   });
 

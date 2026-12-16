@@ -1,9 +1,9 @@
 import React from 'react';
-import { BackHandler } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { kitTestIDs } from '#components/testIDs';
+import { hardwareBack } from '#/test-utils/hardwareBack';
 import { AddMenu } from '../AddMenu';
 
 const action = (
@@ -42,6 +42,10 @@ const Menu = ({
 };
 
 describe('AddMenu', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('lists every action by its label', () => {
     render(
       <Menu
@@ -84,24 +88,16 @@ describe('AddMenu', () => {
   });
 
   it('closes on the back button and keeps the screen', () => {
-    const remove = jest.fn();
-    let onBack: Parameters<typeof BackHandler.addEventListener>[1] | undefined;
-    jest
-      .spyOn(BackHandler, 'addEventListener')
-      .mockImplementation((_event, handler) => {
-        onBack = handler;
-        return { remove };
-      });
+    const back = hardwareBack();
     const onClose = jest.fn();
     render(
       <Menu actions={[action('Link'), action('Photo')]} onClose={onClose} />,
     );
 
-    const handled = onBack?.({ type: 'hardwareBackPress', timeStamp: 0 });
+    const handled = back.press();
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(handled).toBe(true);
-    jest.restoreAllMocks();
   });
 
   it('shows why an action is unavailable and does not run it', () => {

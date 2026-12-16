@@ -134,7 +134,6 @@ export function useTodayOverview() {
 
   return {
     householdName: currentHome?.name ?? null,
-    selectedHomeId,
     /** How many homes the user is in; null until the homes have loaded. */
     homeCount: isReady ? homeCount : null,
     unreadCount,

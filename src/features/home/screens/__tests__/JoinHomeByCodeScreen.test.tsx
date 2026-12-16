@@ -18,13 +18,11 @@ import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
   renderScreenOnDevice,
+  standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { memoryIntents } from '#/test-utils/memoryPlatform';
 import { JoinHomeByCodeScreen } from '../JoinHomeByCodeScreen';
-
-const toAuth = jest.spyOn(memoryIntents(), 'toAuth');
 
 const routeTo = (joinCode?: string, list?: string) => ({
   name: 'JoinHomeByCode' as const,
@@ -56,6 +54,7 @@ const open = (
 ) =>
   renderScreenOnDevice(JoinHomeByCodeScreen, route, {
     from: { name: 'Home' },
+    screens: { Auth: standIn },
     seed,
     link: server.link,
   });
@@ -75,7 +74,7 @@ beforeEach(() => jest.clearAllMocks());
 it('keeps the code, with its link’s list, for after sign-in, and asks for it', async () => {
   open(new EdgeServer(), routeTo('ABC123', 'list-7'), []);
 
-  expect(toAuth).toHaveBeenCalled();
+  expect(screen.getByText(standInText('Auth'))).toBeVisible();
   expect(useStore.getState().pendingDeepLinkAction).toMatchObject({
     type: 'join_home',
     code: 'ABC123',

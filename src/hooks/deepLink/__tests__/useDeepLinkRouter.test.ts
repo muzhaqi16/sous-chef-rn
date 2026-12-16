@@ -1,13 +1,25 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { useStore } from '#store';
 import type { NavigationState } from '#store/slices/appSlice';
 import { useDeepLinkRouter } from '../useDeepLinkRouter';
 import { getI18n } from '#i18n/config';
-import { memoryIntents } from '#/test-utils/memoryPlatform';
+import {
+  renderHookOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import { useInstallReferralStore } from '#store/installReferralStore';
 
-const mockToJoinHomeByCode = jest.spyOn(memoryIntents(), 'toJoinHomeByCode');
-const mockToJoinByShareCode = jest.spyOn(memoryIntents(), 'toJoinByShareCode');
+/** The router on a screen that can open either join screen. */
+const renderRouter = () =>
+  renderHookOnDevice(() => useDeepLinkRouter(), {
+    screens: { JoinHomeByCode: standIn, JoinByShareCode: standIn },
+  });
+
+/** The join-home stand-in for `joinCode`, landing on `list`. */
+/** The `route` stand-in the router opened, whatever its code, on top or not. */
+const opened = (route: 'JoinHomeByCode' | 'JoinByShareCode') =>
+  screen.queryByText(new RegExp(`^${route}`), { includeHiddenElements: true });
 
 const SIGNED_IN = {
   id: 'u1',
@@ -39,9 +51,13 @@ describe('useDeepLinkRouter', () => {
       },
     });
 
-    renderHook(() => useDeepLinkRouter());
+    renderRouter();
 
-    expect(mockToJoinByShareCode).toHaveBeenCalledWith('LIST123');
+    expect(
+      screen.getByText(
+        standInText('JoinByShareCode', { shareCode: 'LIST123' }),
+      ),
+    ).toBeVisible();
     expect(pending()).toBeNull();
   });
 
@@ -55,9 +71,13 @@ describe('useDeepLinkRouter', () => {
       },
     });
 
-    renderHook(() => useDeepLinkRouter());
+    renderRouter();
 
-    expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME123', 'list-7');
+    expect(
+      screen.getByText(
+        standInText('JoinHomeByCode', { joinCode: 'HOME123', list: 'list-7' }),
+      ),
+    ).toBeVisible();
     expect(pending()).toBeNull();
   });
 
@@ -71,9 +91,9 @@ describe('useDeepLinkRouter', () => {
       },
     });
 
-    renderHook(() => useDeepLinkRouter());
+    renderRouter();
 
-    expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+    expect(opened('JoinHomeByCode')).toBeNull();
     expect(pending()).not.toBeNull();
   });
 
@@ -89,9 +109,9 @@ describe('useDeepLinkRouter', () => {
         },
       });
 
-      renderHook(() => useDeepLinkRouter());
+      renderRouter();
 
-      expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+      expect(opened('JoinHomeByCode')).toBeNull();
       expect(pending()).not.toBeNull();
     },
   );
@@ -106,9 +126,9 @@ describe('useDeepLinkRouter', () => {
       },
     });
 
-    renderHook(() => useDeepLinkRouter());
+    renderRouter();
 
-    expect(mockToJoinByShareCode).not.toHaveBeenCalled();
+    expect(opened('JoinByShareCode')).toBeNull();
     expect(pending()).not.toBeNull();
   });
 
@@ -122,9 +142,9 @@ describe('useDeepLinkRouter', () => {
       },
     });
 
-    renderHook(() => useDeepLinkRouter());
+    renderRouter();
 
-    expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+    expect(opened('JoinHomeByCode')).toBeNull();
     expect(toastService.warning).toHaveBeenCalledWith(
       getI18n().t('joinLink.staleHome'),
     );
@@ -137,9 +157,13 @@ describe('useDeepLinkRouter', () => {
         pendingJoin: { type: 'join_list', code: 'LIST9' },
       });
 
-      renderHook(() => useDeepLinkRouter());
+      renderRouter();
 
-      expect(mockToJoinByShareCode).toHaveBeenCalledWith('LIST9');
+      expect(
+        screen.getByText(
+          standInText('JoinByShareCode', { shareCode: 'LIST9' }),
+        ),
+      ).toBeVisible();
       expect(useInstallReferralStore.getState().pendingJoin).toBeNull();
     });
 
@@ -149,9 +173,9 @@ describe('useDeepLinkRouter', () => {
         pendingJoin: { type: 'join_home', code: 'HOME9' },
       });
 
-      renderHook(() => useDeepLinkRouter());
+      renderRouter();
 
-      expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+      expect(opened('JoinHomeByCode')).toBeNull();
       expect(useInstallReferralStore.getState().pendingJoin).toEqual({
         type: 'join_home',
         code: 'HOME9',
@@ -163,18 +187,22 @@ describe('useDeepLinkRouter', () => {
         pendingJoin: { type: 'join_home', code: 'HOME9', landingListId: 'L7' },
       });
       useStore.setState({ navigationState: 'verification' });
-      renderHook(() => useDeepLinkRouter());
+      renderRouter();
       act(() => {
         useStore.setState({ navigationState: 'onboarding' });
       });
 
-      expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+      expect(opened('JoinHomeByCode')).toBeNull();
 
       act(() => {
         useStore.setState({ navigationState: 'main_app' });
       });
 
-      expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME9', 'L7');
+      expect(
+        screen.getByText(
+          standInText('JoinHomeByCode', { joinCode: 'HOME9', list: 'L7' }),
+        ),
+      ).toBeVisible();
       expect(useInstallReferralStore.getState().pendingJoin).toBeNull();
     });
 
@@ -190,10 +218,14 @@ describe('useDeepLinkRouter', () => {
         pendingJoin: { type: 'join_home', code: 'HOME9' },
       });
 
-      renderHook(() => useDeepLinkRouter());
+      renderRouter();
 
-      expect(mockToJoinByShareCode).toHaveBeenCalledWith('LIST1');
-      expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(
+          standInText('JoinByShareCode', { shareCode: 'LIST1' }),
+        ),
+      ).toBeVisible();
+      expect(opened('JoinHomeByCode')).toBeNull();
       expect(useInstallReferralStore.getState().pendingJoin).toBeNull();
     });
   });

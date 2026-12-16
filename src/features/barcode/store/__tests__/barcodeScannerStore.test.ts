@@ -32,14 +32,6 @@ describe('barcodeScannerStore', () => {
     store.getState().hideBottomSheet();
     expect(store.getState().scannerSheetVisible).toBe(false);
   });
-
-  it('resets all scanner state', () => {
-    const store = createTestStore();
-    store.getState().setScanning(true);
-    store.getState().showBottomSheet();
-    store.getState().resetScanner();
-    expect(store.getState()).toMatchObject(initialBarcodeScannerState);
-  });
 });
 
 describe('useBottomSheetState', () => {

@@ -767,7 +767,7 @@
         "type": "loki",
         "uid": "${DS_LOKI}"
       },
-      "description": "Each action per interval. `add_pantry_item_clicked`, `delete_pantry_item_success`, `recipe_consumption_confirmed`, `barcode_scanner_opened`.",
+      "description": "Each action per interval. `add_pantry_item_clicked`, `delete_pantry_item_success`, `recipe_consumption_confirmed`.",
       "id": 13,
       "fieldConfig": {
         "defaults": {
@@ -805,7 +805,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (event_name) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name=~\"add_pantry_item_clicked|delete_pantry_item_success|recipe_consumption_confirmed|barcode_scanner_opened\" [$__interval]))",
+          "expr": "sum by (event_name) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name=~\"add_pantry_item_clicked|delete_pantry_item_success|recipe_consumption_confirmed\" [$__interval]))",
           "refId": "A",
           "queryType": "range",
           "legendFormat": "{{event_name}}"

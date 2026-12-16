@@ -222,7 +222,7 @@ describe('the + menu', () => {
 
     await pressAdd();
 
-    expect(screen.getByText(standInText('HomeManagement', {}))).toBeVisible();
+    expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
   });
 
   it('with homes but none chosen, takes the one step to choose one', async () => {
@@ -233,7 +233,7 @@ describe('the + menu', () => {
 
     await pressAdd();
 
-    expect(screen.getByText(standInText('HomeManagement', {}))).toBeVisible();
+    expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
   });
 
   it('with no pantry in the home, offers to make one, under the plain title', async () => {
