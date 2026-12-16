@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useRoute } from '@react-navigation/native';
 import { useNavigationIntents } from '#platform/screen';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -8,10 +8,6 @@ import { useRecipeFavoriteState } from '../../hooks/useRecipeFavoriteState';
 import { useRecipeSavedMetadata } from '../../hooks/useRecipeSavedMetadata';
 import { useRecipeShoppingList } from '../../hooks/useRecipeShoppingList';
 import { useRecipeTarget } from '../../hooks/useRecipeTarget';
-
-// A save asks the API to fetch what a catalog recipe lacks, and nothing
-// announces when that lands, so the recipe is read again after each of these.
-const RECHECK_AFTER_SAVE_MS = [3000, 10000];
 
 // A local read settles in tens of milliseconds, too fast for the spinner to
 // register as the pull having done anything.
@@ -39,28 +35,12 @@ export function useRecipeDetail() {
     openFailure: recipeId ? null : catalogOpen.failure,
   });
 
-  const recheckTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(
-    () => () => {
-      recheckTimers.current.forEach(clearTimeout);
-    },
-    [],
-  );
-  const isCatalogRecipe = !!data.backendRecipe?.isCatalog;
   const refetchRecipe = data.refetch;
+  // A save of a catalog recipe makes the API fetch what it lacks; the feed
+  // brings the recipe once it lands.
   const favorites = useRecipeFavoriteState({
     recipe: data.backendRecipe,
     savedDetails: data.savedDetails,
-    onSaved: () => {
-      if (!isCatalogRecipe) return;
-      recheckTimers.current.push(
-        ...RECHECK_AFTER_SAVE_MS.map(delay =>
-          setTimeout(() => {
-            void refetchRecipe();
-          }, delay),
-        ),
-      );
-    },
   });
 
   // Only an open makes the API fetch a catalog recipe it lacks; a read returns

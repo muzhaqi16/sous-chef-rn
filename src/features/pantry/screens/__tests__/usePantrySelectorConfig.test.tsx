@@ -21,14 +21,7 @@ describe('usePantrySelectorConfig', () => {
     selectedPantryId: 'p1',
     loading: false,
     setSelectedPantryId: jest.fn(),
-    selectorRef: {
-      current: {
-        open: jest.fn(),
-        close: jest.fn(),
-        isActive: jest.fn(),
-        toggle: jest.fn(),
-      },
-    },
+    closeSelector: jest.fn(),
     toPantrySettings: jest.fn(),
     toPantryAnalytics: jest.fn(),
   };

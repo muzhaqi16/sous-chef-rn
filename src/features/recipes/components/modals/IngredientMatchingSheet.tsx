@@ -132,7 +132,7 @@ export const IngredientMatchingSheet: React.FC<
 
         {/* Ingredient list */}
         <MatchReadingSystemProvider value={readingSystem}>
-          <IngredientMatchingProvider onUpdate={onUpdate}>
+          <IngredientMatchingProvider actions={{ onUpdate }}>
             <FlashList
               renderScrollComponent={BottomSheetScrollable}
               data={editableMatches}

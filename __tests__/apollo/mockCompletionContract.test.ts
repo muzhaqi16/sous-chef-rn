@@ -537,7 +537,7 @@ describe('variables the API refuses fail the test that sent them', () => {
     });
 
     expect(() => throwOnUnsendableVariables()).toThrow(
-      /ProbeChangePassword: .*Field "notAnInputField" is not defined by type "ChangePasswordInput"/,
+      /ProbeChangePassword: .*"ChangePasswordInput" not to include unknown field "notAnInputField"/,
     );
   });
 
@@ -545,7 +545,7 @@ describe('variables the API refuses fail the test that sent them', () => {
     checkSentVariables(PROBE_PASSWORD, { input: {} });
 
     expect(() => throwOnUnsendableVariables()).toThrow(
-      /Field "currentPassword" of required type "String!" was not provided/,
+      /"ChangePasswordInput" to include required field "currentPassword"/,
     );
   });
 

@@ -4,6 +4,7 @@ import {
   useFragment,
   useQuery,
 } from '@apollo/client/react';
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { recipeNutrientsOf } from '#domain/nutrition';
@@ -67,6 +68,7 @@ import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
+import { positionOf, subscribeToPositions } from '#replica/feedPositions';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { useTableRead } from '#replica/useLiveRows';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
@@ -117,6 +119,21 @@ export function useRecipeRows(recipeId: string | undefined) {
   );
   // A line with no figures shows none: nothing here reads as an empty answer.
   useApolloErrorLogger(RecipeFiguresDocument, figuresQuery.error);
+  // The server works the figures out from the scope's rows, so each pull that
+  // moves the scope asks for them again: a catalog fetch's prices land so.
+  const cursor = useSyncExternalStore(subscribeToPositions, () =>
+    recipeId ? positionOf(recipeId)?.cursor : undefined,
+  );
+  const refigure = useEffectEvent(() => {
+    void figuresQuery.refetch().catch(() => null);
+  });
+  const figuredAt = useRef({ recipeId, cursor });
+  useEffect(() => {
+    const before = figuredAt.current;
+    figuredAt.current = { recipeId, cursor };
+    if (before.recipeId !== recipeId || !before.cursor || !cursor) return;
+    if (before.cursor !== cursor) refigure();
+  }, [recipeId, cursor]);
   // `skipToken` keeps the last run's variables, data and error: a result for
   // another recipe is not this one's.
   const current = !!recipeId && query.variables.id === recipeId;

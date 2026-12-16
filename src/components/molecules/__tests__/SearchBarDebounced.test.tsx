@@ -152,6 +152,19 @@ describe('SearchBar, debounced mode', () => {
     expect(screen.getByLabelText('Clear input')).toBeOnTheScreen();
   });
 
+  it('drops a change not reported yet when a value set from outside resets it', () => {
+    const { rerender } = render(<SearchBar {...defaultProps} value="ab" />);
+    fireEvent.changeText(screen.getByDisplayValue('ab'), 'abc');
+
+    rerender(<SearchBar {...defaultProps} value="" />);
+    act(() => {
+      jest.advanceTimersByTime(250);
+    });
+
+    expect(screen.getByPlaceholderText('Search…')).toHaveDisplayValue('');
+    expect(defaultProps.onChangeText).not.toHaveBeenCalled();
+  });
+
   // The caller's echo of a report lands while more is being typed.
   it('keeps what is typed when the caller echoes an earlier report', () => {
     const { rerender } = render(<SearchBar {...defaultProps} value="" />);
@@ -185,26 +198,8 @@ describe('SearchBar, debounced mode', () => {
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('abc');
   });
 
-  describe('ref methods', () => {
-    it('exposes clear method', () => {
-      const ref = createRef<SearchBarRef>();
-      render(<SearchBar {...defaultProps} ref={ref} />);
-
-      // Type text
-      const input = screen.getByPlaceholderText('Search…');
-      fireEvent.changeText(input, 'test');
-      expect(screen.getByLabelText('Clear input')).toBeTruthy();
-
-      // Call clear via ref
-      act(() => {
-        ref.current?.clear();
-      });
-
-      // Clear button should disappear
-      expect(screen.queryByLabelText('Clear input')).toBeNull();
-    });
-
-    it('exposes getValue method', () => {
+  describe('its handle', () => {
+    it('reads what the field shows, reported or not', () => {
       const ref = createRef<SearchBarRef>();
       render(<SearchBar {...defaultProps} ref={ref} />);
 

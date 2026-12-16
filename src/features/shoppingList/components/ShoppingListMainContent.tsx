@@ -215,7 +215,7 @@ export const ShoppingListMainContent: React.FC<
 
   // --- Selector Hook ---
   const {
-    selectorRef,
+    selectorVisible,
     listConfig,
     handleOpenSelector,
     handleOverlayOpen,
@@ -463,7 +463,7 @@ export const ShoppingListMainContent: React.FC<
   // Every screen whose header carries the switch-list button mounts this.
   const listSelector = (
     <AnimatedItemSelector
-      ref={selectorRef}
+      isVisible={selectorVisible}
       config={listConfig}
       onOpen={handleOverlayOpen}
       onClose={handleOverlayClose}

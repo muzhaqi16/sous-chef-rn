@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { Telemetry } from '#services/telemetry';
 
 /**
@@ -13,23 +13,17 @@ export function useScreenTelemetry(
   isReady: boolean = true,
 ) {
   const firedRef = useRef(false);
-  const getPropertiesRef = useRef(getProperties);
-  useEffect(() => {
-    getPropertiesRef.current = getProperties;
+  const recordReady = useEffectEvent(() => {
+    firedRef.current = true;
+    Telemetry.trackEvent('screen_ready', {
+      ...getProperties(),
+      screen_name: screenName,
+    });
   });
 
   useEffect(() => {
     if (!isReady || firedRef.current) return;
-    firedRef.current = true;
-
-    const idleId = requestIdleCallback(() => {
-      Telemetry.trackEvent('screen_ready', {
-        ...getPropertiesRef.current(),
-        screen_name: screenName,
-      });
-    });
-
-    // Deps exclude getProperties deliberately: it is read from the ref.
+    const idleId = requestIdleCallback(() => recordReady());
     return () => cancelIdleCallback(idleId);
-  }, [isReady, screenName]);
+  }, [isReady]);
 }

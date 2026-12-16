@@ -212,15 +212,14 @@ export const ItemList: React.FC<ItemListProps> = ({
     if (urls.length > 0) preloadImages(urls);
   }, [items]);
 
-  // ── Scroll reset on data mode change (prevents FlashList v2 blank-cell regression) ──
-  const prevDataMode = useRef(dataMode);
+  // Each data mode starts at the top, the first included, so a switch never
+  // shows FlashList v2's blank cells.
   useEffect(() => {
-    if (dataMode !== undefined && prevDataMode.current !== dataMode) {
-      requestAnimationFrame(() => {
-        flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
-      });
-    }
-    prevDataMode.current = dataMode;
+    if (dataMode === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [dataMode]);
 
   // Dynamic content style with proper bottom padding for tab bar

@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   useWindowDimensions,
   View,
-  type ViewInstance,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -153,7 +152,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
 }) => {
   const { t } = useTranslation();
   const permissions = useShoppingListItemPermissions();
-  const tabBarRef = useRef<ViewInstance>(null);
   const layout = useWindowDimensions();
   const tour = useFirstShopTourContext();
   const tabForGuide = tour?.tabForGuide ?? null;
@@ -306,7 +304,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   // A control above the pages, not the TabView's own bar, so it stays with the
   // search, and survives a tab falling back to its empty state.
   const tabBar = (
-    <View ref={tabBarRef} collapsable={false}>
+    <View collapsable={false}>
       <FilterTabBar
         navigationState={{ index, routes }}
         jumpTo={jumpTo}

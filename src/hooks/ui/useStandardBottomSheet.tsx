@@ -147,17 +147,16 @@ export function useStandardBottomSheet({
     closingRef.current = true;
     ref.current?.dismiss();
   };
-  const requestDismissRef = useRef(dismissNow);
-  useEffect(() => {
-    requestDismissRef.current = () => {
-      const guard = discardGuardRef.current;
-      if (guard) guard.requestClose(dismissNow);
-      else dismissNow();
-    };
-  });
   // What the backdrop and Back dismiss: through the guard, unlike the owner.
+  // Built once, as it reads only refs.
   const [guardedRef] = useState(() => ({
-    current: { dismiss: () => requestDismissRef.current() },
+    current: {
+      dismiss: () => {
+        const guard = discardGuardRef.current;
+        if (guard) guard.requestClose(dismissNow);
+        else dismissNow();
+      },
+    },
   }));
 
   const {

@@ -312,7 +312,7 @@ export const useDefaultHome = () => {
 
     // Case 1: no homes. The device holds the same empty list when the feed
     // could not read the homes, so a selection this list cannot convict waits
-    // only until the refetch above settles.
+    // only until the refetch above has asked the feed again.
     if (homesList.length === 0) {
       // Nothing can validate a pantry with no home, and `usePantryQuery` gates
       // on this flag alone.
@@ -325,9 +325,8 @@ export const useDefaultHome = () => {
       }
 
       if (selectedHomeId) {
-        const refetchSettled =
-          refetchedForHomeIdRef.current === selectedHomeId && !loading;
-        if (!refetchSettled) return;
+        const refetchAsked = refetchedForHomeIdRef.current === selectedHomeId;
+        if (!refetchAsked) return;
       }
 
       if (!isHomeSelectionReady) {

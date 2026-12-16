@@ -1,11 +1,5 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  type ReactNode,
-} from 'react';
 import type { MatchUpdate } from '#features/recipes/domain/cookReview';
+import { createActionsContext } from '#hooks/utils/createActionsContext';
 import { createValueContext } from '#hooks/utils/createValueContext';
 import type { ReadingSystem } from '#domain/measure';
 
@@ -17,39 +11,13 @@ const readingSystemContext = createValueContext<ReadingSystem>(
 export const MatchReadingSystemProvider = readingSystemContext.Provider;
 export const useMatchReadingSystem = readingSystemContext.useValue;
 
-interface IngredientMatchingContextValue {
+interface IngredientMatchingActions {
   onUpdate: (index: number, updates: MatchUpdate) => void;
 }
 
-const IngredientMatchingContext =
-  createContext<IngredientMatchingContextValue | null>(null);
+const ingredientMatchingContext =
+  createActionsContext<IngredientMatchingActions>('IngredientMatchingProvider');
 
-export const IngredientMatchingProvider: React.FC<{
-  children: ReactNode;
-  onUpdate: IngredientMatchingContextValue['onUpdate'];
-}> = ({ children, onUpdate }) => {
-  const ref = useRef(onUpdate);
-  useEffect(() => {
-    ref.current = onUpdate;
-  });
-
-  const stable: IngredientMatchingContextValue = {
-    onUpdate: (index, updates) => ref.current(index, updates),
-  };
-
-  return (
-    <IngredientMatchingContext.Provider value={stable}>
-      {children}
-    </IngredientMatchingContext.Provider>
-  );
-};
-
+export const IngredientMatchingProvider = ingredientMatchingContext.Provider;
 export const useIngredientMatchingActions =
-  (): IngredientMatchingContextValue => {
-    const ctx = useContext(IngredientMatchingContext);
-    if (!ctx)
-      throw new Error(
-        'useIngredientMatchingActions must be used within IngredientMatchingProvider',
-      );
-    return ctx;
-  };
+  ingredientMatchingContext.useActions;

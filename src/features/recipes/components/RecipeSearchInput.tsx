@@ -1,4 +1,4 @@
-import { useState, useImperativeHandle, forwardRef } from 'react';
+import { useState } from 'react';
 import {
   SearchBar,
   type SearchBarAction,
@@ -7,17 +7,13 @@ import { useTranslation } from '#i18n';
 import { MAX_RECIPE_QUERY_LENGTH } from '#domain/catalogRecipes';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
-export interface RecipeSearchInputRef {
-  clear: () => void;
-}
-
 interface RecipeSearchInputProps {
   onSearch: (query: string) => void;
   /** The one control beside the field: the diet filter. */
   accessory?: SearchBarAction;
   /** Seeds the field so the submitted query survives the screen's
    * skeleton↔list remounts. Read once on mount: keystrokes stay local so the
-   * parent does not re-render per character. */
+   * parent does not re-render per character, and a new `key` empties it. */
   initialQuery: string;
   /** Tapped the ✕ — clear the field and cancel the active search. */
   onClear: () => void;
@@ -27,16 +23,14 @@ interface RecipeSearchInputProps {
  * The recipe name search; keystrokes re-render only this component. The
  * keyboard's Search key runs it, so no button beside the field repeats that.
  */
-export const RecipeSearchInput = forwardRef<
-  RecipeSearchInputRef,
-  RecipeSearchInputProps
->(({ onSearch, accessory, initialQuery, onClear }, ref) => {
+export const RecipeSearchInput = ({
+  onSearch,
+  accessory,
+  initialQuery,
+  onClear,
+}: RecipeSearchInputProps) => {
   const { t } = useTranslation();
   const [inputQuery, setInputQuery] = useState(initialQuery);
-
-  useImperativeHandle(ref, () => ({
-    clear: () => setInputQuery(''),
-  }));
 
   return (
     <SearchBar
@@ -51,4 +45,4 @@ export const RecipeSearchInput = forwardRef<
       testID={recipesTestIDs.searchInput}
     />
   );
-});
+};

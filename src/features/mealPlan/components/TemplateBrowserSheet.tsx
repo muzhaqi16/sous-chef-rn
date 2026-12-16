@@ -148,7 +148,7 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
             }}
           />
         ) : (
-          <TemplateBrowserProvider onSelectTemplate={onSelectTemplate}>
+          <TemplateBrowserProvider actions={{ onSelectTemplate }}>
             <FlashList
               renderScrollComponent={BottomSheetScrollable}
               data={templates}

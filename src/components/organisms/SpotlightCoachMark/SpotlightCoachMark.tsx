@@ -155,12 +155,10 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
 
   const handleOverlayLayout = () => {
     if (!allowGesturePassthrough) return;
-    requestAnimationFrame(() => {
-      const rect = overlayRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const { x, y, width, height } = rect;
-      setOverlayFrame({ x, y, width, height });
-    });
+    const rect = overlayRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const { x, y, width, height } = rect;
+    setOverlayFrame({ x, y, width, height });
   };
 
   const frame = allowGesturePassthrough
@@ -224,30 +222,26 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   const animHoleHeight = useSharedValue(hole.height);
   const animHoleRadius = useSharedValue(hole.radius);
 
-  // Detect step changes — animate hole + cross-fade tooltip.
-  // Uses "adjusting state during render" pattern (no effect needed).
-  const [prevStepIndex, setPrevStepIndex] = useState(stepIndex);
-  const [prevHole, setPrevHole] = useState(hole);
-
-  const stepChanged = prevStepIndex !== stepIndex;
-  const holeChanged =
-    prevHole.left !== hole.left ||
-    prevHole.top !== hole.top ||
-    prevHole.width !== hole.width ||
-    prevHole.height !== hole.height ||
-    prevHole.radius !== hole.radius;
-
-  if (stepChanged) {
-    setPrevStepIndex(stepIndex);
-    setPrevHole(hole);
-
+  // A new step animates the hole and cross-fades the tooltip; a target that
+  // moved without one (a layout shift) snaps. Before paint, never in render.
+  const shownStep = useRef(stepIndex);
+  useLayoutEffect(() => {
+    const stepChanged = shownStep.current !== stepIndex;
+    shownStep.current = stepIndex;
+    if (!stepChanged) {
+      animHoleTop.set(hole.top);
+      animHoleLeft.set(hole.left);
+      animHoleWidth.set(hole.width);
+      animHoleHeight.set(hole.height);
+      animHoleRadius.set(hole.radius);
+      return;
+    }
     animHoleTop.set(withTiming(hole.top, HOLE_TIMING_CONFIG));
     animHoleLeft.set(withTiming(hole.left, HOLE_TIMING_CONFIG));
     animHoleWidth.set(withTiming(hole.width, HOLE_TIMING_CONFIG));
     animHoleHeight.set(withTiming(hole.height, HOLE_TIMING_CONFIG));
     animHoleRadius.set(withTiming(hole.radius, HOLE_TIMING_CONFIG));
-
-    // Cross-fade tooltip (fade out → wait for hole to settle → fade in)
+    // Fade out, wait for the hole to settle, fade in.
     tooltipOpacity.set(
       withSequence(
         withTiming(0, { duration: motion.timing.INSTANT }),
@@ -257,15 +251,20 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
         ),
       ),
     );
-  } else if (holeChanged) {
-    setPrevHole(hole);
-    // The target moved without a step change (layout shift): snap.
-    animHoleTop.set(hole.top);
-    animHoleLeft.set(hole.left);
-    animHoleWidth.set(hole.width);
-    animHoleHeight.set(hole.height);
-    animHoleRadius.set(hole.radius);
-  }
+  }, [
+    stepIndex,
+    hole.top,
+    hole.left,
+    hole.width,
+    hole.height,
+    hole.radius,
+    animHoleTop,
+    animHoleLeft,
+    animHoleWidth,
+    animHoleHeight,
+    animHoleRadius,
+    tooltipOpacity,
+  ]);
 
   useLayoutEffect(() => {
     // Pulse ring — gentle opacity breathing (skipped when reduced motion is on)

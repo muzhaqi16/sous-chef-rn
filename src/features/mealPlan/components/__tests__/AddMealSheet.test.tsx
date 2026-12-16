@@ -34,44 +34,30 @@ jest.mock('#components/molecules/SearchBar', () => {
   const R = require('react');
   const { TextInput } = require('react-native');
   return {
-    SearchBar: R.forwardRef(
-      (
-        props: {
-          placeholder?: string;
-          onChangeText?: (text: string) => void;
-          onSubmitEditing?: () => void;
-          maxLength?: number;
-        },
-        ref: React.Ref<{
-          clear: () => void;
-          focus: () => void;
-          blur: () => void;
-          getValue: () => string;
-          setValue: (value: string) => void;
-        }>,
-      ) => {
-        const text = R.useRef('');
-        R.useImperativeHandle(ref, () => ({
-          clear: jest.fn(),
-          focus: jest.fn(),
-          blur: jest.fn(),
-          getValue: () => text.current,
-          setValue: jest.fn(),
-        }));
-        return (
-          <TextInput
-            placeholder={props.placeholder}
-            onChangeText={(next: string) => {
-              text.current = next;
-              props.onChangeText?.(next);
-            }}
-            onSubmitEditing={props.onSubmitEditing}
-            maxLength={props.maxLength}
-            testID="search-bar"
-          />
-        );
-      },
-    ),
+    SearchBar: (props: {
+      ref?: React.Ref<{ getValue: () => string }>;
+      placeholder?: string;
+      onChangeText?: (text: string) => void;
+      onSubmitEditing?: () => void;
+      maxLength?: number;
+    }) => {
+      const text = R.useRef('');
+      R.useImperativeHandle(props.ref, () => ({
+        getValue: () => text.current,
+      }));
+      return (
+        <TextInput
+          placeholder={props.placeholder}
+          onChangeText={(next: string) => {
+            text.current = next;
+            props.onChangeText?.(next);
+          }}
+          onSubmitEditing={props.onSubmitEditing}
+          maxLength={props.maxLength}
+          testID="search-bar"
+        />
+      );
+    },
   };
 });
 

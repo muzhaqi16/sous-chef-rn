@@ -288,10 +288,14 @@ describe('its search', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('adds a result picked, and clears for the next', async () => {
+  it('adds a result picked, and clears for the next, typing not yet searched included', async () => {
     const server = finding('Milk');
     await openSheet({}, server);
     await search(server, 'milk');
+    fireEvent.changeText(
+      screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
+      'milk and',
+    );
 
     await userEvent
       .setup()
@@ -303,6 +307,9 @@ describe('its search', () => {
     expect(
       screen.queryByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
     ).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
+    ).toHaveDisplayValue('');
   });
 
   // The owner's own state reaches the sheet a render late, after a form the

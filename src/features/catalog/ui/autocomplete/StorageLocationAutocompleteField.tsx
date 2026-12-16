@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import {
   useStorageLocationAutocomplete,
@@ -40,20 +40,18 @@ export const StorageLocationAutocompleteField: React.FC<
 }) => {
   const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
-  const hasSelectionRef = useRef(false);
 
   const { displayItems, showAddNew } = useStorageLocationAutocomplete({
     storageLocations,
     searchTerm,
   });
 
+  // A pick can outlive this field (a paged form remounts it), so every
+  // keystroke clears it, not only the first after a pick here.
   const handleTextChange = (text: string) => {
     onChangeText(text);
     setSearchTerm(text);
-    if (hasSelectionRef.current) {
-      hasSelectionRef.current = false;
-      onStorageLocationSelected?.(null, null);
-    }
+    onStorageLocationSelected?.(null, null);
   };
 
   /**
@@ -63,14 +61,12 @@ export const StorageLocationAutocompleteField: React.FC<
    * find-or-creates a permanent root location of that name.
    */
   const handleSelect = (item: StorageLocationOption) => {
-    hasSelectionRef.current = true;
     onChangeText(item.name);
     setSearchTerm('');
     onStorageLocationSelected?.(item.id, item);
   };
 
   const handleAddNew = () => {
-    hasSelectionRef.current = false;
     onChangeText(searchTerm);
     setSearchTerm('');
     onStorageLocationSelected?.(null, null);

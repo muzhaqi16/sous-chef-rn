@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
@@ -48,10 +48,7 @@ import { Screen } from '#components/templates/Screen';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import type { BarAction } from '#components/molecules/BarActions';
 import { getRecipeTutorialSteps } from '#features/recipes/components/recipeTutorialSteps';
-import {
-  RecipeSearchInput,
-  type RecipeSearchInputRef,
-} from '#features/recipes/components/RecipeSearchInput';
+import { RecipeSearchInput } from '#features/recipes/components/RecipeSearchInput';
 
 type RecipeSearchMode = 'name' | 'ingredients';
 const SEARCH_MODES: readonly RecipeSearchMode[] = ['name', 'ingredients'];
@@ -71,7 +68,8 @@ const RecipeMainInner: React.FC = () => {
   // Single facade hook for all data + state
   const screen = useRecipeScreen();
 
-  const searchInputRef = useRef<RecipeSearchInputRef>(null);
+  // A new key empties the name field, which keeps its keystrokes to itself.
+  const [searchFieldKey, setSearchFieldKey] = useState(0);
 
   // ── Scroll direction tracking (tab bar hide on scroll down) ──
   const { scrollTabBarHidden } = useTabBarSetters();
@@ -331,7 +329,7 @@ const RecipeMainInner: React.FC = () => {
           pulled
           onPress={() => {
             screen.clearSearch();
-            searchInputRef.current?.clear();
+            setSearchFieldKey(key => key + 1);
           }}
           accessibilityLabel={t('recipes.clearSearch')}
           accessibilityRole="button"
@@ -396,7 +394,7 @@ const RecipeMainInner: React.FC = () => {
             ) : null}
             {searchMode === 'name' ? (
               <RecipeSearchInput
-                ref={searchInputRef}
+                key={searchFieldKey}
                 onSearch={screen.handleTextSearch}
                 initialQuery={screen.searchQuery}
                 onClear={screen.clearSearch}

@@ -106,6 +106,10 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 describe('deleting the stack', () => {
   it('asks first, naming the stack, and deletes nothing until confirmed', () => {
     const { result, server } = renderActions();
@@ -327,6 +331,42 @@ describe('adding it to the shopping list', () => {
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(result.current.actions.addToListStatus).toBe('error');
+  });
+
+  it('shows each outcome for three seconds from when it lands, then can add again', async () => {
+    jest.useFakeTimers();
+    const server = new EdgeServer().answers(AddItemToShoppingListDocument, {
+      addItemsToShoppingList: {
+        __typename: 'ForbiddenError',
+        code: 'FORBIDDEN',
+        message: 'Not yours',
+      },
+    });
+    const { result } = renderActions({}, { server });
+    const status = () => result.current.actions.addToListStatus;
+    const add = async () => {
+      act(() => {
+        void result.current.actions.handleAddToShoppingList();
+      });
+      await act(() => jest.advanceTimersByTimeAsync(0));
+    };
+
+    await add();
+    expect(status()).toBe('error');
+
+    await act(() => jest.advanceTimersByTimeAsync(2000));
+    server.answers(AddItemToShoppingListDocument, {
+      addItemsToShoppingList: {
+        __typename: 'AddItemsToShoppingListPayload',
+        results: [{ index: 0, didSucceed: true, failure: null }],
+      },
+    });
+    await add();
+    await act(() => jest.advanceTimersByTimeAsync(2999));
+    expect(status()).toBe('success');
+
+    await act(() => jest.advanceTimersByTimeAsync(1));
+    expect(status()).toBe('idle');
   });
 
   it('keeps a queued add without an alert', async () => {

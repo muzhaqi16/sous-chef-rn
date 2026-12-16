@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react';
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useRef,
-  useEffect,
-} from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { IconLibrary } from '#components/atoms/Icon';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
@@ -101,11 +95,6 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
 
   const scrollTabBarHidden = useSharedValue(false);
 
-  const activeTabRef = useRef(activeTab);
-  useEffect(() => {
-    activeTabRef.current = activeTab;
-  }, [activeTab]);
-
   const allowedScannerTabs = ['Pantry', 'ShoppingList'];
   // Shown on every main tab so switching tabs causes no layout shift.
   const allowedAddTabs = [
@@ -153,7 +142,6 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
   };
 
   const handleSetActiveTab = (tabName: string) => {
-    activeTabRef.current = tabName; // Sync update before state change to prevent race condition
     setActiveTab(tabName);
     // An open menu belongs to the tab being left.
     setIsAddMenuOpen(false);

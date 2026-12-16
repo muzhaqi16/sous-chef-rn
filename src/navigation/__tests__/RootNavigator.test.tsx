@@ -33,12 +33,13 @@ jest.mock('@react-navigation/native', () => {
   const { View } = require('react-native');
   return {
     ...actual,
-    createStaticNavigation: jest.fn(() =>
-      // The real container ref stays unattached, as before a container mounts.
-      ReactMock.forwardRef((props: Record<string, unknown>) => {
-        mockStaticProps.current = props;
-        return ReactMock.createElement(View, { testID: 'static-navigation' });
-      }),
+    createStaticNavigation: jest.fn(
+      () =>
+        // The real container ref stays unattached, as before a container mounts.
+        function StaticNavigation(props: Record<string, unknown>) {
+          mockStaticProps.current = props;
+          return ReactMock.createElement(View, { testID: 'static-navigation' });
+        },
     ),
     DefaultTheme: {
       colors: {

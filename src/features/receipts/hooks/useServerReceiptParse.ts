@@ -96,7 +96,8 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
   const [polling, setPolling] = useState<string | null>(null);
   // Resends this visit of an ask that got no verdict.
   const [resends, setResends] = useState(0);
-  const resendTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The ask waiting out its backoff before it is resent.
+  const [resendDue, setResendDue] = useState<string | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
 
   // Resends belong to one receipt: "Scan another" on this screen starts the
@@ -106,17 +107,9 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
   if (resendsFor !== receiptKey) {
     setResendsFor(receiptKey);
     setResends(0);
+    setResendDue(null);
     setGaveUp(false);
   }
-  useEffect(() => () => clearTimeout(resendTimer.current), [receiptKey]);
-  // An ask answered after the screen went schedules no resend.
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   const asked = draft?.serverParse;
   // A refused photo parse loses its photos with it, so one over the daily
@@ -201,12 +194,7 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
             setGaveUp(true);
             return;
           }
-          if (!mounted.current) return;
-          resendTimer.current = setTimeout(() => {
-            if (sent.current !== id) return;
-            sent.current = null;
-            setResends(count => count + 1);
-          }, backoffDelay(resends, { baseMs: POLL_MS }));
+          setResendDue(id);
       }
     };
     void send();
@@ -222,6 +210,17 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
     create,
     t,
   ]);
+
+  useEffect(() => {
+    if (resendDue === null) return;
+    const timer = setTimeout(() => {
+      setResendDue(null);
+      if (sent.current !== resendDue) return;
+      sent.current = null;
+      setResends(count => count + 1);
+    }, backoffDelay(resends, { baseMs: POLL_MS }));
+    return () => clearTimeout(timer);
+  }, [resendDue, resends]);
 
   const polled =
     !gaveUp && polling && asked?.id === polling && asked.state === 'pending';

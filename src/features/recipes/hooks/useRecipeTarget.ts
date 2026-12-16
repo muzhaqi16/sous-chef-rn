@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { catalogKey } from '#domain/catalogRecipes';
 import { useOpenedRecipeId } from '#features/recipes/store/openedCatalogRecipes';
 import type { CatalogRecipeHint } from '#features/recipes/domain/recipeTarget';
@@ -27,17 +27,12 @@ function useCatalogOpen(hint: CatalogRecipeHint | undefined) {
     null,
   );
 
-  // Through a ref, so the effect keys on the recipe alone and cannot re-fire
-  // the mutation on a render that only rebuilt the function.
-  const openRef = useRef(openCatalogRecipe);
-  useEffect(() => {
-    openRef.current = openCatalogRecipe;
-  });
+  const openRecipe = useEffectEvent(openCatalogRecipe);
 
   useEffect(() => {
     if (!hint) return;
     let current = true;
-    void openRef.current(hint).then(result => {
+    void openRecipe(hint).then(result => {
       if (current) setFailed(failureOf(hint, result));
     });
     return () => {
@@ -48,7 +43,7 @@ function useCatalogOpen(hint: CatalogRecipeHint | undefined) {
   // A pull asks again.
   const reopen = async () => {
     if (!hint) return;
-    setFailed(failureOf(hint, await openRef.current(hint)));
+    setFailed(failureOf(hint, await openCatalogRecipe(hint)));
   };
 
   return {

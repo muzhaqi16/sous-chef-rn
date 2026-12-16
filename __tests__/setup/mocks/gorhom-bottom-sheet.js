@@ -38,7 +38,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
 
   return {
     __esModule: true,
-    default: React.forwardRef((props, ref) => {
+    default: function BottomSheet({ ref, ...props }) {
       React.useImperativeHandle(ref, () => ({
         snapToIndex: jest.fn(),
         snapToPosition: jest.fn(),
@@ -48,8 +48,8 @@ jest.mock('@gorhom/bottom-sheet', () => {
         forceClose: jest.fn(),
       }));
       return inSheet(React.createElement(View, props));
-    }),
-    BottomSheetModal: React.forwardRef((props, ref) => {
+    },
+    BottomSheetModal: function BottomSheetModal({ ref, ...props }) {
       const [presented, setPresented] = React.useState(false);
       const dismissalVersion = React.useRef(0);
       const dismiss = () => {
@@ -92,7 +92,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
             : null,
         ),
       );
-    }),
+    },
     BottomSheetModalProvider: ({ children }) => children,
     BottomSheetBackdrop: props => React.createElement(View, props),
     BottomSheetView: props => React.createElement(View, props),
@@ -138,9 +138,9 @@ jest.mock('@gorhom/bottom-sheet', () => {
       VIRTUALIZEDLIST: 5,
     },
     createBottomSheetScrollableComponent: (_type, Scrollable) =>
-      React.forwardRef((props, ref) =>
-        React.createElement(Scrollable, { ...props, ref }),
-      ),
+      function BottomSheetScrollable(props) {
+        return React.createElement(Scrollable, props);
+      },
     useBottomSheetScrollableCreator: jest.fn(() => {
       const ScrollableMock = props => React.createElement(View, props);
       return ScrollableMock;

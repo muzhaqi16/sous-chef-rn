@@ -437,7 +437,10 @@ describe('useReceiptScan', () => {
     };
 
     describe('offline, for a user who agreed', () => {
-      const offlineRead = async (lines: RecognizedPage[]) => {
+      const offlineRead = async (
+        lines: RecognizedPage[],
+        whileReading = () => {},
+      ) => {
         useStore.setState({ isOnline: false, apiReachable: null });
         consent = SAID_YES;
         preparePhotos.mockImplementation(async uris =>
@@ -446,7 +449,10 @@ describe('useReceiptScan', () => {
             fileSize: 900,
           })),
         );
-        recognizeAndDelete.mockResolvedValue(lines);
+        recognizeAndDelete.mockImplementation(async () => {
+          whileReading();
+          return lines;
+        });
         scanDocument.mockResolvedValue({
           status: ScanDocumentResponseStatus.Success,
           scannedImages: PAGES,
@@ -467,6 +473,14 @@ describe('useReceiptScan', () => {
 
         useStore.setState({ isOnline: true, apiReachable: true });
         await drained(async () => rerender({}));
+
+        expect(storage.posted).toHaveBeenCalled();
+      });
+
+      it('sends the copy at once when the connection is back before the phone has read it', async () => {
+        await offlineRead([{ lines: [line('WALMART', 0.05)] }], () => {
+          useStore.setState({ isOnline: true, apiReachable: true });
+        });
 
         expect(storage.posted).toHaveBeenCalled();
       });

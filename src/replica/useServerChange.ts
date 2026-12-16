@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 /**
  * Runs `changed` each time `state`, a key of the server's copy of some rows
@@ -10,9 +10,10 @@ export function useServerChange(
   changed: () => void,
 ): void {
   const last = useRef(state);
+  const onChange = useEffectEvent(changed);
   useEffect(() => {
     const previous = last.current;
     last.current = state;
-    if (previous !== null && state !== null && state !== previous) changed();
-  }, [state, changed]);
+    if (previous !== null && state !== null && state !== previous) onChange();
+  }, [state]);
 }

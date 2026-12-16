@@ -274,6 +274,27 @@ describe('where it is kept', () => {
     ]);
   });
 
+  it('saves a name typed over a pick as that name, after paging away and back', async () => {
+    openForm();
+    pickFreezer();
+    goTo('Basics');
+    goTo('Storage');
+
+    fireEvent.changeText(
+      field(t('itemForm.locationPlaceholder')),
+      'Garage shelf',
+    );
+    await saveEdit();
+
+    expect(edits()).toEqual([
+      expect.objectContaining({
+        storage: expect.objectContaining({
+          storageLocation: { name: 'Garage shelf' },
+        }),
+      }),
+    ]);
+  });
+
   it('saves a picked storage state', async () => {
     openForm();
     goTo('Storage');

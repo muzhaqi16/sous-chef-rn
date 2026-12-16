@@ -91,7 +91,22 @@ describe('useScreenTelemetry', () => {
     expect(Telemetry.trackEvent).toHaveBeenCalledTimes(1);
   });
 
-  it('reads properties lazily from the ref at fire time', () => {
+  it('records screen_ready when ready again after falling back before it fired', () => {
+    mockRequestIdleCallback.mockImplementationOnce(() => 42);
+    const { rerender } = renderHook(
+      (props: { ready: boolean }) =>
+        useScreenTelemetry('ListScreen', () => ({}), props.ready),
+      { initialProps: { ready: true } },
+    );
+
+    rerender({ ready: false });
+    expect(mockCancelIdleCallback).toHaveBeenCalledWith(42);
+    rerender({ ready: true });
+
+    expect(Telemetry.trackEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads properties lazily at fire time', () => {
     let counter = 0;
     const getProperties = () => {
       counter += 1;

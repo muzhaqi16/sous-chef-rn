@@ -377,7 +377,12 @@ describe('joining by code', () => {
 });
 
 describe('making a home the default', () => {
-  it('highlights it once the change stands', async () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('highlights it once the change stands, for a moment', async () => {
+    jest.useFakeTimers();
     const server = new EdgeServer().answers(MarkHomeAsDefaultDocument, {
       markHomeAsDefault: {
         __typename: 'MarkHomeAsDefaultPayload',
@@ -388,12 +393,16 @@ describe('making a home the default', () => {
     openHomes({ server });
 
     await userEvent
-      .setup()
+      .setup({ advanceTimers: jest.advanceTimersByTime })
       .press(within(cardOf(CABIN.id)).getByLabelText(t('labels.setDefault')));
     await server.answered(MarkHomeAsDefaultDocument);
     await act(async () => undefined);
 
     expect(cardOf(CABIN.id).props.isHighlighted).toBe(true);
+
+    await act(() => jest.advanceTimersByTimeAsync(2000));
+
+    expect(cardOf(CABIN.id).props.isHighlighted).toBe(false);
   });
 
   it('does not highlight one refused, and says so', async () => {

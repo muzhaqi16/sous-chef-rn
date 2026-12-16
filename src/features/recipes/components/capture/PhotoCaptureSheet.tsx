@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
@@ -33,11 +33,8 @@ const PhotoForm: React.FC<PhotoFormProps> = ({ onSend, sending, onClose }) => {
 
   // An opening's pages leave the phone with it: gorhom unmounts the form once
   // the sheet is dismissed.
-  const discardRef = useRef(photos.discard);
-  useEffect(() => {
-    discardRef.current = photos.discard;
-  });
-  useEffect(() => () => discardRef.current(), []);
+  const discardPages = useEffectEvent(() => photos.discard());
+  useEffect(() => () => discardPages(), []);
 
   const busy = photos.uploading || sending;
   const canAdd = photos.canAddPage && !busy;

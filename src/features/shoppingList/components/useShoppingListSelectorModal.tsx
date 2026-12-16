@@ -13,10 +13,7 @@ import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { toastService } from '#services/toastService';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
-import type {
-  SelectorConfig,
-  ItemSelectorRef,
-} from '#components/organisms/AnimatedItemSelector/types';
+import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 import { Text } from '#components/atoms/Text';
@@ -54,16 +51,13 @@ export function useShoppingListSelectorModal({
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const { setOverlayOpen } = useTabBarSetters();
 
-  const selectorRef = useRef<ItemSelectorRef>(null);
-
   const {
+    selectorVisible,
     handleOpenSelector: baseOpenSelector,
+    closeSelector,
     handleOverlayOpen,
     handleOverlayClose: baseOverlayClose,
-  } = useSelectorManagement({
-    selectorRef,
-    setOverlayOpen,
-  });
+  } = useSelectorManagement({ setOverlayOpen });
 
   const [isDeleteMode, setIsDeleteMode] = useState(false);
   const [selectedForDeletion, setSelectedForDeletion] = useState<Set<string>>(
@@ -310,7 +304,7 @@ export function useShoppingListSelectorModal({
       label: t('labels.create'),
       onPress: () => {
         setOverlayOpen(false);
-        selectorRef.current?.close();
+        closeSelector();
         toListSettings();
       },
       iconLibrary: 'Ionicons',
@@ -322,7 +316,7 @@ export function useShoppingListSelectorModal({
             label: t('shoppingListSelector.shareCurrentList'),
             onPress: () => {
               setOverlayOpen(false);
-              selectorRef.current?.close();
+              closeSelector();
               toShareList({ listId: currentListId });
             },
             iconLibrary: 'Ionicons',
@@ -332,7 +326,7 @@ export function useShoppingListSelectorModal({
             label: t('shoppingListSelector.listSettings'),
             onPress: () => {
               setOverlayOpen(false);
-              selectorRef.current?.close();
+              closeSelector();
               toListSettings({ listId: currentListId });
             },
             iconLibrary: 'Ionicons',
@@ -348,7 +342,7 @@ export function useShoppingListSelectorModal({
   // mode a row toggles its pick instead.
   const onSelect = (id: string) => {
     setSelectedShoppingListId(id);
-    selectorRef.current?.close();
+    closeSelector();
   };
 
   const listConfig: SelectorConfig<ListItemOrHeader> = {
@@ -380,7 +374,7 @@ export function useShoppingListSelectorModal({
   };
 
   return {
-    selectorRef,
+    selectorVisible,
     listConfig,
     handleOpenSelector: baseOpenSelector,
     handleOverlayOpen,

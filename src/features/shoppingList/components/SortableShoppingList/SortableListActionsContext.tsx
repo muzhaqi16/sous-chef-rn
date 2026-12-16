@@ -1,8 +1,6 @@
 import React, {
   createContext,
   useContext,
-  useRef,
-  useEffect,
   useState,
   type ReactNode,
 } from 'react';
@@ -38,7 +36,6 @@ export interface SortableListPermissions {
  */
 interface SortableListPermissionsValue {
   permissions: SortableListPermissions;
-  permissionsRef: React.RefObject<SortableListPermissions>;
 }
 
 const PermissionsContext = createContext<SortableListPermissionsValue | null>(
@@ -59,12 +56,6 @@ interface SortableListActionsProviderProps {
 export const SortableListActionsProvider: React.FC<
   SortableListActionsProviderProps
 > = ({ actions, permissions, children }) => {
-  // Latest permissions for event handlers, which read after commit.
-  const permissionsRef = useRef(permissions);
-  useEffect(() => {
-    permissionsRef.current = permissions;
-  });
-
   // Value-compared: a parent re-render (an Apollo cache write, say) builds a new
   // permissions object with identical booleans, and without this every row
   // re-renders for it.
@@ -80,7 +71,6 @@ export const SortableListActionsProvider: React.FC<
 
   const permissionsValue: SortableListPermissionsValue = {
     permissions: stablePermissions,
-    permissionsRef,
   };
 
   return (

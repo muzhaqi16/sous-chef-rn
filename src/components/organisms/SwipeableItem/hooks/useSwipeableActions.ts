@@ -1,5 +1,5 @@
 import type { ComponentRef } from 'react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useRecyclingState } from '@shopify/flash-list';
 
@@ -18,15 +18,17 @@ export const useSwipeableActions = ({
 }: UseSwipeableActionsProps) => {
   const swipeableRef = useRef<ComponentRef<typeof Swipeable>>(null);
 
-  // useRecyclingState resets `hasSwipeStarted` on cell recycle via a ref write, and
-  // onReset closes any open swipeable synchronously before paint.
-  const [hasSwipeStarted, setHasSwipeStarted] = useRecyclingState(
-    false,
-    [itemId],
-    () => {
-      swipeableRef.current?.close();
-    },
-  );
+  const [hasSwipeStarted, setHasSwipeStarted] = useRecyclingState(false, [
+    itemId,
+  ]);
+  // A recycled cell closes the row the last item left open, before paint. Not
+  // on mount: `close()` reports `onSwipeableClose` even for a closed row.
+  const shownItem = useRef(itemId);
+  useLayoutEffect(() => {
+    if (shownItem.current === itemId) return;
+    shownItem.current = itemId;
+    swipeableRef.current?.close();
+  }, [itemId]);
 
   const handleSwipeableWillOpen = () => {
     onSwipeableWillOpen?.(swipeableRef);

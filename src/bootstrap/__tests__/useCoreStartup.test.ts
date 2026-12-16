@@ -68,6 +68,36 @@ describe('useCoreStartup with a failing host', () => {
   });
 });
 
+describe('useCoreStartup host services', () => {
+  const steps: string[] = [];
+  const recordingHost = (name: string): StartupHost => ({
+    beforeStart: () => undefined,
+    afterStart: () => steps.push(`${name} started`),
+    launchProperties: () => ({}),
+    stop: () => steps.push(`${name} stopped`),
+  });
+
+  beforeEach(() => {
+    steps.length = 0;
+  });
+
+  it('stops each host it started, and starts the one it is handed next', () => {
+    const { rerender, unmount } = renderHook(
+      ({ host }: { host: StartupHost }) => useCoreStartup(host),
+      { initialProps: { host: recordingHost('first') } },
+    );
+    rerender({ host: recordingHost('second') });
+    unmount();
+
+    expect(steps).toEqual([
+      'first started',
+      'first stopped',
+      'second started',
+      'second stopped',
+    ]);
+  });
+});
+
 describe('useCoreStartup launch record', () => {
   const startGlobal = globalThis as { __APP_START_TIMESTAMP?: number };
 

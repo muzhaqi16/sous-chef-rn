@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import {
   dateOrderOf,
@@ -20,6 +20,7 @@ import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { useIsApiUnavailable } from '#store/useAppStore';
+import { isApiUnavailable, watchApiReturns } from '#store/networkAccessors';
 import type { ImageFile } from '#types/media';
 import { hasItemLines } from '../utils/hasItemLines';
 import { printedTimeOf } from '../utils/receiptDate';
@@ -330,14 +331,12 @@ export function useReceiptScan({
         setStatus('failed');
         return;
       }
-      unread.current = imageUris;
-      setStatus('readFailed');
+      waitForServer(imageUris);
       return;
     }
     const next = textDraft(receiptText(recognized));
     if (!next && copies) {
-      unread.current = copies;
-      setStatus('readFailed');
+      waitForServer(copies);
       return;
     }
     dropPhotos(copies ?? []);
@@ -570,17 +569,21 @@ export function useReceiptScan({
     askConsent(sendWithConsent);
   };
 
-  // Through a ref, so the effect keys on the pages waiting alone.
-  const sendRef = useRef(sendPhotos);
-  useEffect(() => {
-    sendRef.current = sendPhotos;
+  // Pages the phone could not read go to the server for an account that said
+  // yes: at once if it can be reached, else when it is back.
+  function waitForServer(pages: string[]) {
+    unread.current = pages;
+    setStatus('readFailed');
+    if (!isApiUnavailable() && consentNow() === 'granted') {
+      void sendWithConsent();
+    }
+  }
+  const sendWaiting = useEffectEvent(() => {
+    if (status === 'readFailed' && consentNow() === 'granted') {
+      void sendWithConsent();
+    }
   });
-
-  // Pages held offline for an account that said yes go when the API is back.
-  const pagesWaiting = status === 'readFailed' && !isOffline;
-  useEffect(() => {
-    if (pagesWaiting && consentNow() === 'granted') void sendRef.current();
-  }, [pagesWaiting]);
+  useEffect(() => watchApiReturns(() => sendWaiting()), []);
 
   const discard = () => {
     endSaved();

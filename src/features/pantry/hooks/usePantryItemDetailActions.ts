@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
@@ -132,13 +132,11 @@ export function usePantryItemDetailActions({
     confirmBatchWaste: handleConfirmBatchWaste,
   } = useBatchWaste();
 
-  const statusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   useEffect(() => {
-    return () => {
-      if (statusTimeoutRef.current) clearTimeout(statusTimeoutRef.current);
-    };
-  }, []);
+    if (addToListStatus !== 'success' && addToListStatus !== 'error') return;
+    const timeout = setTimeout(() => setAddToListStatus('idle'), 3000);
+    return () => clearTimeout(timeout);
+  }, [addToListStatus]);
 
   // The item's OWN pantry drives the removal; '' makes it return early.
   const resolvedPantryId = item?.pantryId ?? selectedPantryId ?? null;
@@ -231,10 +229,6 @@ export function usePantryItemDetailActions({
       alertService.alert(created.failure.title, created.failure.body);
     }
     setAddToListStatus(created.outcome === 'reverted' ? 'error' : 'success');
-    statusTimeoutRef.current = setTimeout(
-      () => setAddToListStatus('idle'),
-      3000,
-    );
   };
 
   const handleDiscardExpired = () => {

@@ -55,16 +55,8 @@ export interface SelectorConfig<T extends SelectableItem> {
 
 export interface AnimatedItemSelectorProps<T extends SelectableItem> {
   config: SelectorConfig<T>;
-  /** Opens and closes the tray from a flag; the ref does the same imperatively. */
-  isVisible?: boolean;
+  isVisible: boolean;
+  /** The tray has gone, by the owner's flag, a swipe or the backdrop. */
   onClose?: () => void;
   onOpen?: (afterDone?: () => void) => void;
-  ref?: React.Ref<ItemSelectorRef>;
-}
-
-export interface ItemSelectorRef {
-  open: () => void;
-  close: () => void;
-  isActive: () => boolean;
-  toggle: () => void;
 }

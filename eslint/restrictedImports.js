@@ -9,6 +9,10 @@
 const MEMOIZERS = ['useMemo', 'useCallback', 'memo'];
 const MEMOIZATION_MESSAGE =
   "The React Compiler memoizes. React's docs keep useMemo and useCallback as an escape hatch (react.dev/learn/react-compiler/introduction); here useMemo, useCallback or memo is used only after a profile shows a re-render on unchanged props, or for a value an effect depends on and must not re-fire, with a disable comment saying which (`-- <reason>`). A stable reference for a dependency array is a module-scope function. .claude/rules/react.md.";
+// `@types/react` does not mark `forwardRef` deprecated, so `no-deprecated`
+// cannot see it.
+const FORWARD_REF_MESSAGE =
+  'React 19 passes `ref` to a function component as a prop: take `ref` in the props and drop forwardRef (react.dev/reference/react/forwardRef; `npx codemod react/19/remove-forward-ref`).';
 
 const RESTRICTED_IMPORT_PATHS = [
   {
@@ -32,6 +36,11 @@ const RESTRICTED_IMPORT_PATHS = [
     name: 'react',
     importNames: MEMOIZERS,
     message: MEMOIZATION_MESSAGE,
+  },
+  {
+    name: 'react',
+    importNames: ['forwardRef'],
+    message: FORWARD_REF_MESSAGE,
   },
   {
     name: 'yup',
@@ -184,6 +193,8 @@ const restrictedImports = ({ allow = {}, add = [] } = {}) => [
 
 // `no-restricted-imports` sees a named import only, so `React.useMemo` on the
 // default import passes it; `no-restricted-properties` holds that form.
+// `forwardRef` is matched on any object, as a jest mock factory reaches React
+// as `require('react')` under its own name.
 const restrictedProperties = () => [
   'error',
   ...MEMOIZERS.map(property => ({
@@ -191,6 +202,7 @@ const restrictedProperties = () => [
     property,
     message: MEMOIZATION_MESSAGE,
   })),
+  { property: 'forwardRef', message: FORWARD_REF_MESSAGE },
 ];
 
 module.exports = { restrictedImports, restrictedProperties };

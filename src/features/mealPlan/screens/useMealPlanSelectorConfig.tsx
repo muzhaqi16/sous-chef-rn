@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import { useToday } from '#hooks/app/useToday';
 import React from 'react';
 import { View } from 'react-native';
@@ -9,10 +8,7 @@ import { parseISO } from 'date-fns';
 import { formatDateRange } from '#utils/formatters/date';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
-import type {
-  SelectorConfig,
-  ItemSelectorRef,
-} from '#components/organisms/AnimatedItemSelector/types';
+import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
 import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import { useHomesRead } from '#features/home/hooks/useHomesRead';
@@ -35,7 +31,7 @@ interface UseMealPlanSelectorConfigOptions {
   selectedMealPlanId?: string | null;
   loading: boolean;
   setSelectedMealPlanId: (id: string) => void;
-  selectorRef: RefObject<ItemSelectorRef | null>;
+  closeSelector: () => void;
   toCreateMealPlan: () => void;
   onCreateFromTemplate: () => void;
   onCreateTemplate: () => void;
@@ -57,7 +53,7 @@ export function useMealPlanSelectorConfig(
     selectedMealPlanId,
     loading,
     setSelectedMealPlanId,
-    selectorRef,
+    closeSelector,
     toCreateMealPlan,
     onCreateFromTemplate,
     onCreateTemplate,
@@ -104,7 +100,7 @@ export function useMealPlanSelectorConfig(
     selectedId: selectedMealPlanId ?? undefined,
     onSelect: (id: string) => {
       setSelectedMealPlanId(id);
-      selectorRef.current?.close();
+      closeSelector();
     },
     displayProperty: 'name',
     loading,
@@ -116,7 +112,7 @@ export function useMealPlanSelectorConfig(
         icon: 'add',
         label: t('labels.create'),
         onPress: () => {
-          selectorRef.current?.close();
+          closeSelector();
           toCreateMealPlan();
         },
       },
@@ -124,7 +120,7 @@ export function useMealPlanSelectorConfig(
         icon: 'copy-outline',
         label: t('mealPlanSelector.createFromTemplate'),
         onPress: () => {
-          selectorRef.current?.close();
+          closeSelector();
           onCreateFromTemplate();
         },
       },
@@ -132,7 +128,7 @@ export function useMealPlanSelectorConfig(
         icon: 'construct-outline',
         label: t('labels.newTemplate'),
         onPress: () => {
-          selectorRef.current?.close();
+          closeSelector();
           onCreateTemplate();
         },
       },

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { View, Keyboard, ScrollView } from 'react-native';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
@@ -29,16 +29,6 @@ export const TagInput: React.FC<TagInputProps> = ({
   const [inputValue, setInputValue] = useState('');
   const [inputKey, setInputKey] = useState(0);
   const [isFocused, setIsFocused] = useState(false);
-  const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Cleanup timeout on unmount to prevent memory leaks
-  useEffect(() => {
-    return () => {
-      if (blurTimeoutRef.current) {
-        clearTimeout(blurTimeoutRef.current);
-      }
-    };
-  }, []);
 
   // An empty input shows nothing here, unlike a list filter: these are
   // type-ahead suggestions, and every tag is not a suggestion.
@@ -108,16 +98,7 @@ export const TagInput: React.FC<TagInputProps> = ({
             onFocus={() => setIsFocused(true)}
             onBlur={() => {
               setIsFocused(false);
-              // Clear any existing timeout before setting a new one
-              if (blurTimeoutRef.current) {
-                clearTimeout(blurTimeoutRef.current);
-              }
-              // Delay to allow suggestion tap
-              blurTimeoutRef.current = setTimeout(() => {
-                if (inputValue.trim()) {
-                  handleAddTag(inputValue);
-                }
-              }, 200);
+              handleSubmit();
             }}
             onKeyPress={handleKeyPress}
             autoCapitalize="none"

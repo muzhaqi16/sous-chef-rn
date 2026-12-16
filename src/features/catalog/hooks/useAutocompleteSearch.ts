@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useIsApiUnavailable } from '#store/useAppStore';
 
 export interface AutocompleteSearchConfig<TItem> {
@@ -71,7 +71,6 @@ export function useAutocompleteSearch<TItem>(
   } = config;
 
   const [searchTerm, setSearchTerm] = useState('');
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lastResults, setLastResults] = useState<TItem[]>([]);
   const [lastResultsTerm, setLastResultsTerm] = useState('');
   const [lastFiredTerm, setLastFiredTerm] = useState('');
@@ -81,43 +80,19 @@ export function useAutocompleteSearch<TItem>(
     searchTerm.length >= minChars && (!requiresNetwork || !isOffline);
   const servesLocalFirst = localFirst || (requiresNetwork && isOffline);
 
-  // Cleanup debounce timer on unmount
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, []);
-
   // Debounced search trigger
   useEffect(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
+    if (!shouldSearch) return;
+    // Local-first: check fallbackItems before firing the API
+    if (servesLocalFirst && filterFallback) {
+      const matches = filterFallback(searchTerm, fallbackItems);
+      if (matches.length > 0) return;
     }
-
-    if (shouldSearch) {
-      // Local-first: check fallbackItems before firing the API
-      if (servesLocalFirst && filterFallback) {
-        const matches = filterFallback(searchTerm, fallbackItems);
-        if (matches.length > 0) {
-          return;
-        }
-      }
-
-      debounceTimerRef.current = setTimeout(() => {
-        setLastFiredTerm(searchTerm);
-        search(searchTerm);
-      }, debounceMs);
-    }
-
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-    };
+    const timer = setTimeout(() => {
+      setLastFiredTerm(searchTerm);
+      search(searchTerm);
+    }, debounceMs);
+    return () => clearTimeout(timer);
   }, [
     searchTerm,
     shouldSearch,
@@ -208,10 +183,6 @@ export function useAutocompleteSearch<TItem>(
     setLastResults([]);
     setLastResultsTerm('');
     setLastFiredTerm('');
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
   };
 
   return {

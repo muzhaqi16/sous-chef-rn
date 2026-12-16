@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { TagInput } from '#features/recipes/components/TagInput';
 
 describe('TagInput', () => {
@@ -63,6 +63,44 @@ describe('TagInput', () => {
       />,
     );
     expect(screen.getByPlaceholderText('Add a tag...')).toBeTruthy();
+  });
+
+  it('adds what was typed when the field loses focus', () => {
+    const onTagsChange = jest.fn();
+    render(
+      <TagInput
+        tags={[]}
+        onTagsChange={onTagsChange}
+        placeholder="Add a tag..."
+      />,
+    );
+    const input = screen.getByPlaceholderText('Add a tag...');
+
+    fireEvent(input, 'focus');
+    fireEvent.changeText(input, 'pasta');
+    fireEvent(input, 'blur');
+
+    expect(onTagsChange).toHaveBeenCalledWith(['pasta']);
+  });
+
+  it('adds a tapped suggestion alone, not the text typed toward it', () => {
+    const onTagsChange = jest.fn();
+    render(
+      <TagInput
+        tags={[]}
+        onTagsChange={onTagsChange}
+        suggestions={['pasta']}
+        placeholder="Add a tag..."
+      />,
+    );
+    const input = screen.getByPlaceholderText('Add a tag...');
+    fireEvent(input, 'focus');
+    fireEvent.changeText(input, 'pas');
+
+    fireEvent.press(screen.getByText('pasta'));
+    fireEvent(screen.getByPlaceholderText('Add a tag...'), 'blur');
+
+    expect(onTagsChange.mock.calls).toEqual([[['pasta']]]);
   });
 
   it('does not show placeholder when tags exist', () => {

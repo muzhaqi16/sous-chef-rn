@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import React, { useState, useEffect, forwardRef } from 'react';
+import React, { type Ref, useState, useEffect } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -135,37 +135,33 @@ const replaces = (older: ToastOptions, newer: ToastOptions) =>
 // Apart from `ToastProvider` so its `useVariants` read never destabilises
 // `showToast`, which `toastService` dispatches through. Forwards ref and rest
 // props: `GestureDetector` clones its child with `{ collapsable: false, ref }`.
-const ToastCard = forwardRef<
-  React.ComponentRef<typeof Animated.View>,
-  {
-    message?: string;
-    detail?: string;
-    type: ToastType;
-    actionLabel?: string;
-    onActionPress: () => void;
-    /** Shows a close control: the toast stays until the person dismisses it. */
-    closable: boolean;
-    onClosePress: () => void;
-    interactive: boolean;
-    topInset: number;
-    animatedStyle: ReturnType<typeof useAnimatedStyle>;
-  } & ViewProps
->(function ToastCardHost(
-  {
-    message,
-    detail,
-    type,
-    actionLabel,
-    onActionPress,
-    closable,
-    onClosePress,
-    interactive,
-    topInset,
-    animatedStyle,
-    ...hostProps
-  },
+function ToastCard({
   ref,
-) {
+  message,
+  detail,
+  type,
+  actionLabel,
+  onActionPress,
+  closable,
+  onClosePress,
+  interactive,
+  topInset,
+  animatedStyle,
+  ...hostProps
+}: {
+  ref?: Ref<React.ComponentRef<typeof Animated.View>>;
+  message?: string;
+  detail?: string;
+  type: ToastType;
+  actionLabel?: string;
+  onActionPress: () => void;
+  /** Shows a close control: the toast stays until the person dismisses it. */
+  closable: boolean;
+  onClosePress: () => void;
+  interactive: boolean;
+  topInset: number;
+  animatedStyle: ReturnType<typeof useAnimatedStyle>;
+} & ViewProps) {
   const { t } = useTranslation();
   const iconName = TOAST_ICONS[type];
   const variantStyles = styles.useVariants({
@@ -267,7 +263,7 @@ const ToastCard = forwardRef<
       ) : null}
     </Animated.View>
   );
-});
+}
 
 /**
  * Mounted as a LEAF last at the app root, so the card lands last in native

@@ -65,6 +65,10 @@ beforeEach(() => {
   mockOverlayOpen = false;
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 /** A later session: it starts after any tip recorded in this one. */
 const nextSession = () => {
   jest.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 1);
@@ -110,6 +114,20 @@ describe('useTutorialSequence — per-step completion', () => {
     // Finishing this sequence must not touch the global tutorials-enabled
     // flag — that flag is only set by the user via Settings.
     expect(useStore.getState().isTutorialsEnabled).toBe(true);
+  });
+
+  it('shows the next step a moment after its target ends one', () => {
+    jest.useFakeTimers();
+    const { result } = renderTour();
+    expect(result.current.currentStep?.title).toBe('A');
+
+    act(() => {
+      result.current.advance();
+    });
+    expect(result.current.currentStep).toBeNull();
+
+    act(() => jest.advanceTimersByTime(400));
+    expect(result.current.currentStep?.title).toBe('B');
   });
 
   it('records every step when the user skips the whole sequence, without touching the global flag', () => {
@@ -164,10 +182,13 @@ describe('useTutorialSequence — order and missing targets', () => {
   });
 
   it('passes over a step whose target never measures', () => {
-    const { result } = renderObserved(
-      [{ ...steps[0]!, targetTimeoutMs: 0 }, steps[1]!],
-      { a: null, b: rect },
-    );
+    jest.useFakeTimers();
+    const { result } = renderObserved([steps[0]!, steps[1]!], {
+      a: null,
+      b: rect,
+    });
+
+    act(() => jest.advanceTimersByTime(1500));
 
     expect(result.current.currentStep?.title).toBe('B');
     expect(result.current.currentStep).toMatchObject({
@@ -536,12 +557,12 @@ describe('useTutorialSequence — the Show tutorials switch', () => {
 
 describe('useTutorialSequence — a tour never stalls', () => {
   it('reports a target that never measured as it passes over it', () => {
+    jest.useFakeTimers();
     renderTour({
-      sequence: [
-        { ...steps[0]!, rectKey: 'gone', targetTimeoutMs: 0 },
-        steps[1]!,
-      ],
+      sequence: [{ ...steps[0]!, rectKey: 'gone' }, steps[1]!],
     });
+
+    act(() => jest.advanceTimersByTime(1500));
 
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'tour_target_timeout',
