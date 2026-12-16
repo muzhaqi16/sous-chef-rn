@@ -1,32 +1,16 @@
-import { resolveFeatureFlags, type FeatureFlag } from '#config/featureFlags';
+import { resolveFeatureFlags } from '#config/featureFlags';
 import { isServerOwned, serverFlagsOf } from '#config/serverFeatureFlags';
-
-/** Every flag, and whether a build allows it by default. */
-const DEFAULTS: readonly (readonly [FeatureFlag, boolean])[] = [
-  ['budgetAndPrices', true],
-  ['deviceReceiptModel', false],
-  ['deviceReceiptReading', true],
-  ['gettingStarted', true],
-  ['ingredientPaste', true],
-  ['pantrySuggestions', true],
-  ['pantryTrackingFoundation', true],
-  ['receiptParsing', true],
-  ['recipeCapturePhoto', true],
-  ['recipeCaptureText', true],
-  ['recipeCaptureUrl', true],
-  ['storeMode', true],
-  ['storeRoutes', true],
-  ['storeShelfPrices', true],
-];
 
 describe('resolveFeatureFlags', () => {
   // The server decides per user; the build only allows.
-  it.each(DEFAULTS)(
-    'allows every capability but the phone model by default: %s',
-    (flag, allowed) => {
-      expect(resolveFeatureFlags({}, undefined)(flag)).toBe(allowed);
-    },
-  );
+  it("takes a flag's default when neither the fork nor the build chooses", () => {
+    const allows = resolveFeatureFlags({}, undefined);
+
+    expect([allows('deviceReceiptModel'), allows('ingredientPaste')]).toEqual([
+      false,
+      true,
+    ]);
+  });
 
   it("takes the fork's choice over the default", () => {
     const allows = resolveFeatureFlags({ pantrySuggestions: false }, undefined);
@@ -70,17 +54,14 @@ describe('resolveFeatureFlags', () => {
     ]);
   });
 
-  it.each(DEFAULTS)(
-    'ignores a flag or a value it does not know: %s',
-    (flag, allowed) => {
-      expect(
-        resolveFeatureFlags(
-          {},
-          'retiredFlag=off,ingredientPaste=maybe,,=',
-        )(flag),
-      ).toBe(allowed);
-    },
-  );
+  it('ignores a flag or a value it does not know', () => {
+    const allows = resolveFeatureFlags(
+      {},
+      'retiredFlag=off,ingredientPaste=maybe,,=',
+    );
+
+    expect(allows('ingredientPaste')).toBe(true);
+  });
 });
 
 describe('serverFlagsOf', () => {

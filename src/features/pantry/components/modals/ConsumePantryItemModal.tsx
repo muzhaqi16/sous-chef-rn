@@ -48,6 +48,7 @@ import {
 } from './consumeFormConfig';
 
 interface ConsumePantryItemModalProps {
+  /** Use all beside the amount, the purpose and notes behind optional details. */
   compact?: boolean;
   visible: boolean;
   pantryItemId: string | null;

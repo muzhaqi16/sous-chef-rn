@@ -20,7 +20,7 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useImageUpload } from '#hooks/data/useImageUpload';
-import { useShelfPricesOffered } from '#features/catalog/hooks/useShelfPricesOffered';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { mapFormToCreateItemInput } from '#features/barcode/graphql/createItemInput';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
@@ -200,7 +200,7 @@ export const useSearchResults = (
       }
     : {};
   // A store's shelf price is no household's, so it rides with or without one.
-  const withShelfPrices = useShelfPricesOffered() && !!pricesListId;
+  const withShelfPrices = useFeatureFlag('storeShelfPrices') && !!pricesListId;
 
   const {
     data: upcData,

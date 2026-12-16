@@ -336,36 +336,6 @@ const ONE_DOOR_POLICIES = [
     message:
       'Use `Telemetry` from #services/telemetry. The facade builds the service on the first metric or log; a second importer loads it on its own schedule, so a module that must not pay for telemetry at load (the store, the startup path) can reach it by a path the facade does not see.',
   }),
-
-  // ── One decision per flag ──
-  // Each door is a flag's decision hook ("Feature Toggles", martinfowler.com):
-  // a toggle point added is a door added here.
-  oneDoor({
-    doors: [
-      'src/features/catalog/hooks/useShelfPricesOffered.ts',
-      'src/features/mealPlan/components/useReviewedMealCook.tsx',
-      'src/features/notifications/components/useReminderStockCheck.ts',
-      'src/features/pantry/components/useStockCheckEntry.ts',
-      'src/features/pantry/hooks/useBatchUse.ts',
-      'src/features/pantry/hooks/useCompactUseSheet.ts',
-      'src/features/pantry/hooks/useStillGood.ts',
-      'src/features/profile/screens/useShoppingSwitches.tsx',
-      'src/features/receipts/screens/useReceiptReading.ts',
-      'src/features/recipes/hooks/useCaptureSources.ts',
-      'src/features/recipes/hooks/usePantrySuggestions.ts',
-      'src/features/recipes/screens/RecipeForm/useIngredientPasteSheet.tsx',
-      'src/features/shoppingList/hooks/useNewFeatureTour.ts',
-      'src/features/shoppingList/hooks/usePricePrompt.ts',
-      'src/features/shoppingList/hooks/useStoreModeEnabled.ts',
-      'src/features/shoppingList/screens/useLearnedRouteNote.ts',
-      'src/features/today/hooks/useGettingStarted.ts',
-      'src/hooks/settings/useBudgetAndPricesEnabled.ts',
-    ],
-    to: { file: { path: 'src/hooks/settings/useFeatureFlag.ts' } },
-    specifiers: 'useFeatureFlag',
-    message:
-      "Read a flag in its decision hook, which returns what plugs in (a component, a handler, a value) or null, and use that: a branch on the bare flag inside existing code is what CLAUDE.md § Architecture rules out. Call the flag's hook, or write one and add it to this policy's doors in eslint/boundaries.js. See docs/architecture.md § the fork-point.",
-  }),
 ];
 
 /**

@@ -1,7 +1,7 @@
 import React, { useState, type ReactNode } from 'react';
 import { createActionsContext } from '#hooks/utils/createActionsContext';
 import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
-import { useCompactUseSheet } from '#features/pantry/hooks/useCompactUseSheet';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { usePantryItemActions } from '#features/pantry/hooks/usePantryItemActions';
 import { ConsumePantryItemModal } from '#features/pantry/components/modals/ConsumePantryItemModal';
 import { RecordWastePantryItemModal } from '#features/pantry/components/modals/RecordWastePantryItemModal';
@@ -69,7 +69,8 @@ export function PantryModalsProvider({
   };
   const [addLocationSheetVisible, setAddLocationSheetVisible] = useState(false);
 
-  const compactUse = useCompactUseSheet();
+  // The compact use sheet ships with the stock check.
+  const compactUse = useFeatureFlag('pantryTrackingFoundation');
   const [itemsAdded, setItemsAdded] = useState(false);
 
   // Force-close pantry-bound sheets when pantryId vanishes. Adjusting state

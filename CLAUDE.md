@@ -158,8 +158,9 @@ reasoning: `docs/architecture.md`.
   `platformInstallOrder.test.ts`).
 - **A capability a fork or build may switch off is a `FeatureFlag`**
   (`src/config/featureFlags.ts`), read only through `useFeatureFlag`; with it off
-  its feature works as before, so it plugs in through an optional prop or a
-  selector hook, never a branch inside existing code.
+  its feature works as before. A flag that adds UI or a handler plugs in through
+  a hook that returns it or null; one that changes a single condition is read
+  where that condition is.
 - **Server owns it → the replica's rows for a scope it holds, Apollo for the
   rest; else Zustand** via `#store/useAppStore`'s named hooks, never a
   whole-store subscription. A context only for what a subtree passes down.
