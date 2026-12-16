@@ -26,10 +26,10 @@ export function useEmailVerificationActions() {
 }
 
 /**
- * Gate for actions that share data with other people. Call
- * `requireVerifiedEmail()` at the top of the handler. CLIENT-SIDE ONLY — an
- * unverified account holds real tokens and the API accepts these mutations, so
- * this is UX, not a security boundary.
+ * The API refuses an outward-facing mutation from an unverified account with
+ * `AUTH_EMAIL_NOT_VERIFIED`; its list is the API's `docs/api/errors.md`. Call
+ * `requireVerifiedEmail()` at the top of each such handler, so the person
+ * verifies first.
  */
 export function useVerifiedEmailGate() {
   const { t } = useTranslation();

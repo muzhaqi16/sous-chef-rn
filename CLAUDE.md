@@ -93,10 +93,8 @@ Every other whole-tree gate and which hook or workflow runs it:
 ## Area rules
 
 A rule for one part of the code lives in `.claude/rules/<area>.md`, which loads
-when you read a file its `paths:` cover. Each rule ends with its kind: `choice`
-is this project's convention, its reason in the doc its section names; `fact`
-is library behaviour, with the version it was seen on and its probe, or "no
-probe" where none exists yet.
+when you read a file its `paths:` cover. A rule on a library's behaviour ends
+with the version it was seen on, and its probe if it has one.
 
 | File            | Covers                                                                        |
 | --------------- | ----------------------------------------------------------------------------- |

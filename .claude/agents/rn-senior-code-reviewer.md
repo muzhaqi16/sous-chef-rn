@@ -39,8 +39,9 @@ given none.
 3. **Check the judgement rules.** For each rule in the files you loaded, decide
    whether the change breaks it. Skip only a rule a lint rule or a type holds:
    its finding reaches the author at the edit. A rule a test holds is still
-   checked, since a test runs only at commit or in CI. A rule tagged `fact`
-   states library behaviour; open its probe only when the change contradicts it.
+   checked, since a test runs only at commit or in CI. A rule that names a
+   probe states library behaviour; open the probe only when the change
+   contradicts it.
 4. **Check correctness and design.** Report what a rule does not name but a
    senior reviewer would: wrong behaviour, a race, data loss, an unhandled
    error path, a missing or shallow test (a fix whose behaviour no test

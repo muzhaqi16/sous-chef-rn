@@ -8,9 +8,9 @@ import {
 
 /**
  * What reaches Play that no repository setting holds. The `play-internal`
- * environment admits main and the store tags; which run on main asks Play for
- * a version code, that an upload waits on it, that those runs queue, and what
- * each Fastlane call writes are read here.
+ * environment admits only main; which run on main asks Play for a version code,
+ * that an upload waits on it, that those runs queue, and what each Fastlane
+ * call writes are read here.
  */
 
 const build = readRepoFile('.github', 'workflows', 'build-android.yml');
@@ -56,12 +56,6 @@ describe('a version code is asked of Play', () => {
       { ...PROD_PLAY_ON_MAIN, buildType: 'apk' },
       false,
     ],
-    [
-      'a Play dispatch on a feature branch',
-      { ...PROD_PLAY_ON_MAIN, ref: 'refs/heads/feature' },
-      false,
-    ],
-    ['a prod tag', { event: 'push', ref: `refs/tags/prod-v${VERSION}` }, false],
   ])('for %s: %s', (_run, run, asks) => {
     expect(evaluate(condition, contextOf(run))).toBe(asks);
   });
