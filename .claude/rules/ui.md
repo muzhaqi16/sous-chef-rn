@@ -116,6 +116,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A list sheet puts `pageGutter` on its header and its list's content container, never on a wrapper. `choice`
 - `Sheet` hands gorhom's scroll views their content style as one entry: `StyleSheet.compose` drops the inset. `fact` (@gorhom/bottom-sheet 5.2.14; probe `gorhomContentContainerStyle.library.test.ts`)
 - A sheet opens fresh: its state lives in a content component keyed by `useOpening(visible)` (a payload rides `useOpening(visible, payload)`), so no `prevVisible` reset; what a sheet deliberately keeps lives in its parent. `choice`
+- What a sheet shows changing while open is read in its content component, a screen's context passed in as a prop: gorhom's portal re-commits the whole sheet when its owner hands it new children, and content sees only the providers above `BottomSheetModalProvider`. `fact` (@gorhom/portal 1.0.14; probe `gorhomPortal.library.test.tsx`)
 - One open sheet per screen, from `useActiveSheet`; a flow-owned sheet keeps the flow's state. `choice`
 - Typed input is never dropped without asking: a form in a sheet reports `useSheetUnsavedInput(formState.isDirty)`. `choice`
 - A text input is only ever `ThemedTextInput`, which resolves to gorhom's `BottomSheetTextInput` inside a sheet (`useInBottomSheet`); gorhom's throws outside one. `fact` (@gorhom/bottom-sheet 5.2.14; no probe)

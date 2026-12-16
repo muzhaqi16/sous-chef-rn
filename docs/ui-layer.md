@@ -526,6 +526,15 @@ The rules are in `ui.md` § Sheets and dialogs; the mechanisms:
   into `modalProps.onChange`, and supplies the `animatedIndex` the backdrop's
   opacity follows. `dismiss()` on a modal that was never presented wedges it
   closed for the session; the hook guards that and a raw ref does not.
+- **What changes while a sheet is open is read under its portal.**
+  `BottomSheetModal` sends its content through gorhom's portal, which hands
+  the host new children in an effect, so a re-render of the owner that gives
+  the sheet new children is a second commit of the whole sheet. A sheet whose
+  rows change while it is open, such as `AddItemSheet`, reads that data in its
+  per-opening content component, where a change re-renders the content in
+  place. Content there sees only the providers above `BottomSheetModalProvider`
+  in `App.tsx`: a screen's context, such as the List's tour, is read by the
+  owner and passed in as a prop.
 - **One global backdrop, claimed per overlay.** The dim behind every sheet is one
   `GlobalBackdrop` fed by `OverlayBackdropProvider`, not gorhom's per-sheet
   `BottomSheetBackdrop`, because the floating tab bar hides on the same opacity

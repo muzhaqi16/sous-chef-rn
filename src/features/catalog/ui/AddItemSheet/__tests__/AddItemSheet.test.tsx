@@ -22,7 +22,7 @@ import type {
   SuggestionsHookResult,
 } from '#features/catalog/types';
 import type { AddItemSheetConfig } from '../types';
-import { AddItemSheet } from '../AddItemSheet';
+import { AddItemSheet, AddItemSheetContent } from '../AddItemSheet';
 
 const PREFIX = pantrySheetConfig.testIDPrefix;
 
@@ -75,8 +75,6 @@ const finding = (...names: string[]) => {
 };
 
 const props = {
-  visible: true,
-  contextId: 'pantry-1',
   onClose: jest.fn(),
   onQuickAddSearchSuggestion: jest.fn(),
   onQuickAddSuggestion: jest.fn(),
@@ -85,16 +83,18 @@ const props = {
 };
 
 async function openSheet(
-  over: Partial<React.ComponentProps<typeof AddItemSheet>> = {},
+  over: Partial<React.ComponentProps<typeof AddItemSheetContent>> = {},
   server = new EdgeServer(),
 ) {
   renderOnDevice(
-    <AddItemSheet
-      {...props}
-      config={CONFIG}
-      suggestions={suggestionsOf()}
-      {...over}
-    />,
+    <AddItemSheet visible contextId="pantry-1" onClose={props.onClose}>
+      <AddItemSheetContent
+        {...props}
+        config={CONFIG}
+        suggestions={suggestionsOf()}
+        {...over}
+      />
+    </AddItemSheet>,
     { link: server.link },
   );
   // The suggestions paint once the sheet's opening has gone idle.

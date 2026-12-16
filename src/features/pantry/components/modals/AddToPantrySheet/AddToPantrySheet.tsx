@@ -9,9 +9,12 @@ import { useAddToPantry } from '#features/pantry/hooks/mutations/useAddToPantry'
 import { toastService } from '#services/toastService';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
-import { AddItemSheet } from '#features/catalog/ui/AddItemSheet/AddItemSheet';
+import {
+  AddItemSheet,
+  AddItemSheetContent,
+} from '#features/catalog/ui/AddItemSheet/AddItemSheet';
 import { useDeferredSheetFetch } from '#features/catalog/ui/AddItemSheet/useDeferredSheetFetch';
-import type { AddItemSheetProps } from '#features/catalog/ui/AddItemSheet/types';
+import type { AddItemSheetContentProps } from '#features/catalog/ui/AddItemSheet/types';
 import { pantrySheetConfig } from '#features/pantry/components/modals/AddToPantrySheet/pantrySheetConfig';
 import { AddDetailsSheet } from './AddDetailsSheet';
 
@@ -23,7 +26,7 @@ const heldStackOf = (row: PantryItemSuggestion) =>
 
 /** An item the catalog search suggests, as the sheet hands it over. */
 type SearchSuggestion = Parameters<
-  AddItemSheetProps<PantryItemSuggestion>['onQuickAddSearchSuggestion']
+  AddItemSheetContentProps<PantryItemSuggestion>['onQuickAddSearchSuggestion']
 >[0];
 
 interface AddToPantrySheetProps {
@@ -210,27 +213,27 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
   };
 
   return (
-    <AddItemSheet
-      visible={visible}
-      contextId={pantryId}
-      onClose={onClose}
-      config={pantrySheetConfig}
-      suggestions={suggestionsResult}
-      onQuickAddSearchSuggestion={handleQuickAddSearchSuggestion}
-      onQuickAddSuggestion={handleQuickAddSuggestion}
-      onDismissSuggestion={handleDismissSuggestion}
-      onAddManually={handleAddManually}
-      startStep={startStep}
-      initialSearchQuery={initialSearchQuery}
-      renderDetails={({ goBack, itemName }) => (
-        <AddDetailsSheet
-          pantryId={pantryId}
-          prefilledItemName={itemName}
-          storageLocations={storageLocations}
-          onClose={goBack}
-          onSuccess={handleAddSuccess}
-        />
-      )}
-    />
+    <AddItemSheet visible={visible} contextId={pantryId} onClose={onClose}>
+      <AddItemSheetContent
+        onClose={onClose}
+        config={pantrySheetConfig}
+        suggestions={suggestionsResult}
+        onQuickAddSearchSuggestion={handleQuickAddSearchSuggestion}
+        onQuickAddSuggestion={handleQuickAddSuggestion}
+        onDismissSuggestion={handleDismissSuggestion}
+        onAddManually={handleAddManually}
+        startStep={startStep}
+        initialSearchQuery={initialSearchQuery}
+        renderDetails={({ goBack, itemName }) => (
+          <AddDetailsSheet
+            pantryId={pantryId}
+            prefilledItemName={itemName}
+            storageLocations={storageLocations}
+            onClose={goBack}
+            onSuccess={handleAddSuccess}
+          />
+        )}
+      />
+    </AddItemSheet>
   );
 };

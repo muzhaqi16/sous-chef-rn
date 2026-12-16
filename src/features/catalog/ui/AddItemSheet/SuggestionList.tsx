@@ -1,7 +1,11 @@
 import React, { useRef } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
-import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import {
+  FlashList,
+  type FlashListRef,
+  type ListRenderItemInfo,
+} from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { PresenceRow } from '#components/atoms/PresenceRow';
@@ -13,6 +17,7 @@ import {
   RowPresenceContext,
   useRowPresence,
 } from '#hooks/animations/useRowPresence';
+import { createActionsContext } from '#hooks/utils/createActionsContext';
 import { PlainAnimatedCellRenderer } from '#hooks/performance/mountedCellRenderer';
 import { SuggestionListItem } from '#features/catalog/components/SuggestionListItem';
 import type { BaseSuggestionItem } from '#features/catalog/types';
@@ -24,6 +29,117 @@ export type SuggestionEntry<T extends BaseSuggestionItem> =
 
 const keyOfEntry = (entry: SuggestionEntry<BaseSuggestionItem>) => entry.key;
 const getItemType = (entry: SuggestionEntry<BaseSuggestionItem>) => entry.kind;
+
+/** What a line's presses do, one set per list, called with the line's key. */
+interface SuggestionLineActions {
+  onAdd: (key: string) => void;
+  onDismiss?: (key: string) => void;
+  onMore: (key: string) => void;
+}
+
+const SuggestionActions = createActionsContext<SuggestionLineActions>(
+  'SuggestionListActions',
+);
+
+interface SuggestionLineProps {
+  rowKey: string;
+  name: string;
+  subtitle: string | null | undefined;
+  imageUrl: string | null | undefined;
+  dismissible: boolean;
+  showImage: boolean;
+}
+
+function SuggestionLine({
+  rowKey,
+  name,
+  subtitle,
+  imageUrl,
+  dismissible,
+  showImage,
+}: SuggestionLineProps) {
+  const { onAdd, onDismiss } = SuggestionActions.useActions();
+  return (
+    <PresenceRow rowKey={rowKey}>
+      <SuggestionListItem
+        imageUrl={imageUrl}
+        title={name}
+        subtitle={subtitle}
+        onQuickAdd={() => onAdd(rowKey)}
+        onDismiss={
+          dismissible && onDismiss ? () => onDismiss(rowKey) : undefined
+        }
+        showImage={showImage}
+      />
+    </PresenceRow>
+  );
+}
+
+interface SuggestionHeadingProps {
+  rowKey: string;
+  title: string;
+  hasMore: boolean;
+  afterSection: boolean;
+}
+
+function SuggestionHeading({
+  rowKey,
+  title,
+  hasMore,
+  afterSection,
+}: SuggestionHeadingProps) {
+  const { t } = useTranslation();
+  const { onMore } = SuggestionActions.useActions();
+  return (
+    <PresenceRow rowKey={rowKey}>
+      <View style={styles.header(afterSection)}>
+        <SectionHeader variant="overline">{title}</SectionHeader>
+        {hasMore ? (
+          <TextLink
+            label={t('labels.more')}
+            onPress={() => onMore(rowKey)}
+            accessibilityLabel={`${t('labels.more')} ${title}`}
+          />
+        ) : null}
+      </View>
+    </PresenceRow>
+  );
+}
+
+// FlashList v2 can pass an undefined item while it recycles cells through a
+// data swap; `extraData` is the list's `showImages`.
+type EntryRenderInfo = Omit<
+  ListRenderItemInfo<SuggestionEntry<BaseSuggestionItem>>,
+  'item' | 'extraData'
+> & {
+  item: SuggestionEntry<BaseSuggestionItem> | undefined;
+  extraData?: boolean;
+};
+
+const renderEntry = ({
+  item: entry,
+  index,
+  extraData: showImages = true,
+}: EntryRenderInfo) => {
+  if (!entry) return null;
+  return entry.kind === 'header' ? (
+    <SuggestionHeading
+      rowKey={entry.key}
+      title={entry.title}
+      hasMore={!!entry.onMore}
+      afterSection={index > 0}
+    />
+  ) : (
+    <SuggestionLine
+      rowKey={entry.key}
+      name={entry.item.name}
+      subtitle={entry.item.subtitle ?? entry.item.category}
+      imageUrl={entry.item.imageUrl}
+      dismissible={entry.dismissible}
+      showImage={showImages}
+    />
+  );
+};
 
 interface SuggestionListProps<T extends BaseSuggestionItem> {
   entries: readonly SuggestionEntry<T>[];
@@ -48,79 +164,58 @@ export function SuggestionList<T extends BaseSuggestionItem>({
   contentContainerStyle,
   ListEmptyComponent,
 }: SuggestionListProps<T>) {
-  const { t } = useTranslation();
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const listRef = useRef<FlashListRef<SuggestionEntry<T>>>(null);
   const reflow = useRowReflow(listRef);
-  const presence = useRowPresence(entries, keyOfEntry, reflow);
+  const { rows, presence, slideOut, onScrollBeginDrag } = useRowPresence(
+    entries,
+    keyOfEntry,
+    reflow,
+  );
 
-  const renderEntry = ({
-    item: entry,
-    index,
-  }: {
-    item: SuggestionEntry<T>;
-    index: number;
-  }) => {
-    const key = keyOfEntry(entry);
-    // The ✕ and the + both take the row away; it slides as it goes.
-    const takeAway = (act: (item: T) => void, item: T) => () => {
-      presence.slideOut(key);
-      act(item);
-    };
-    return (
-      <PresenceRow rowKey={key}>
-        {entry.kind === 'header' ? (
-          <View style={styles.header(index > 0)}>
-            <SectionHeader variant="overline">{entry.title}</SectionHeader>
-            {entry.onMore ? (
-              <TextLink
-                label={t('labels.more')}
-                onPress={entry.onMore}
-                accessibilityLabel={`${t('labels.more')} ${entry.title}`}
-              />
-            ) : null}
-          </View>
-        ) : (
-          <SuggestionListItem
-            imageUrl={entry.item.imageUrl}
-            title={entry.item.name}
-            subtitle={entry.item.subtitle ?? entry.item.category}
-            onQuickAdd={takeAway(onQuickAdd, entry.item)}
-            onDismiss={
-              entry.dismissible && onDismiss
-                ? takeAway(onDismiss, entry.item)
-                : undefined
-            }
-            showImage={showImages}
-          />
-        )}
-      </PresenceRow>
-    );
+  const entryOf = (key: string) => entries.find(entry => entry.key === key);
+  // The ✕ and the + both take the row away; it slides as it goes.
+  const takeAway = (key: string, act: (item: T) => void) => {
+    const entry = entryOf(key);
+    if (entry?.kind !== 'row') return;
+    slideOut(key);
+    act(entry.item);
+  };
+  const actions: SuggestionLineActions = {
+    onAdd: key => takeAway(key, onQuickAdd),
+    onMore: key => {
+      const entry = entryOf(key);
+      if (entry?.kind === 'header') entry.onMore?.();
+    },
+    ...(onDismiss && { onDismiss: key => takeAway(key, onDismiss) }),
   };
 
   return (
-    <RowReflowContext.Provider value={reflow.reflowing}>
-      <RowPresenceContext.Provider value={presence.presence}>
-        <FlashList
-          ref={listRef}
-          data={presence.rows}
-          keyExtractor={keyOfEntry}
-          getItemType={getItemType}
-          renderItem={renderEntry}
-          CellRendererComponent={PlainAnimatedCellRenderer}
-          renderScrollComponent={BottomSheetScrollable}
-          onScrollBeginDrag={presence.onScrollBeginDrag}
-          contentContainerStyle={contentContainerStyle}
-          drawDistance={FLASHLIST_DEFAULTS.bottomSheet.drawDistance}
-          maxItemsInRecyclePool={
-            FLASHLIST_DEFAULTS.bottomSheet.maxItemsInRecyclePool
-          }
-          ListEmptyComponent={ListEmptyComponent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        />
-      </RowPresenceContext.Provider>
-    </RowReflowContext.Provider>
+    <SuggestionActions.Provider actions={actions}>
+      <RowReflowContext.Provider value={reflow.reflowing}>
+        <RowPresenceContext.Provider value={presence}>
+          <FlashList
+            ref={listRef}
+            data={rows}
+            keyExtractor={keyOfEntry}
+            getItemType={getItemType}
+            renderItem={renderEntry}
+            extraData={showImages}
+            CellRendererComponent={PlainAnimatedCellRenderer}
+            renderScrollComponent={BottomSheetScrollable}
+            onScrollBeginDrag={onScrollBeginDrag}
+            contentContainerStyle={contentContainerStyle}
+            drawDistance={FLASHLIST_DEFAULTS.bottomSheet.drawDistance}
+            maxItemsInRecyclePool={
+              FLASHLIST_DEFAULTS.bottomSheet.maxItemsInRecyclePool
+            }
+            ListEmptyComponent={ListEmptyComponent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          />
+        </RowPresenceContext.Provider>
+      </RowReflowContext.Provider>
+    </SuggestionActions.Provider>
   );
 }
 

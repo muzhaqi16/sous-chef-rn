@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
@@ -11,7 +11,7 @@ import { ItemSuggestionsList } from '#features/catalog/ui/ItemSuggestionsList';
 import { ReportItemForm } from '#features/catalog/ui/ReportItemForm/ReportItemForm';
 import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';
 import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete';
-import type { AddItemSheetProps } from './types';
+import type { AddItemSheetContentProps, AddItemSheetProps } from './types';
 import { SuggestionDrilldown } from './SuggestionDrilldown';
 import { SuggestionList, type SuggestionEntry } from './SuggestionList';
 import { ListWithControls } from '#components/templates/ListWithControls';
@@ -28,16 +28,11 @@ import { useOpening } from '#hooks/ui/useOpening';
  */
 const PREVIEW_COUNT = 5;
 
-type AddItemSheetContentProps<T extends BaseSuggestionItem> = Omit<
-  AddItemSheetProps<T>,
-  'visible' | 'contextId'
->;
-
 /**
  * One opening, on the step asked for, the overview and an empty search. The
  * suggestions render once the open animation has settled.
  */
-function AddItemSheetContent<T extends BaseSuggestionItem>({
+export function AddItemSheetContent<T extends BaseSuggestionItem>({
   onClose,
   config,
   suggestions,
@@ -299,10 +294,17 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
   );
 }
 
-/** Shared add-item bottom sheet, used by AddToPantrySheet and AddToShoppingListSheet. */
-export function AddItemSheet<
-  T extends BaseSuggestionItem = BaseSuggestionItem,
->({ visible, contextId, ...content }: AddItemSheetProps<T>) {
+/**
+ * The add-item sheet, fresh each opening. gorhom's portal re-sends the whole
+ * sheet in a second commit whenever its owner re-renders, so the owner reads
+ * the data an add changes inside `children`, under the portal.
+ */
+export function AddItemSheet({
+  visible,
+  contextId,
+  onClose,
+  children,
+}: AddItemSheetProps) {
   const open = visible && !!contextId;
   const opening = useOpening(open);
 
@@ -310,13 +312,13 @@ export function AddItemSheet<
     <Sheet
       mode="list"
       visible={open}
-      onDismiss={content.onClose}
+      onDismiss={onClose}
       snapPoints={['95%']}
       keyboardBehavior="extend"
       // Every step scrolls itself and pads its own end.
       bottomInset="content"
     >
-      {opening ? <AddItemSheetContent key={opening.id} {...content} /> : null}
+      {opening ? <Fragment key={opening.id}>{children}</Fragment> : null}
     </Sheet>
   );
 }
