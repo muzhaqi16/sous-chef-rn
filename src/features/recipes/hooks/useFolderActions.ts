@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from '#i18n';
 import type { MoveFolderInputs } from '#features/recipes/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -10,14 +11,18 @@ import { deleteRecipeFolderWrite } from '#features/recipes/offline/localWrites';
  */
 export function useFolderActions() {
   const { t } = useTranslation();
+  const [moving, setMoving] = useState(false);
 
   const moveFolder = useLocalWrite(deleteRecipeFolderWrite, {
     fallback: t('recipes.deleteFolderFailed'),
     present: 'toast',
   });
 
-  const sendMove = (inputs: MoveFolderInputs, fallback: string) =>
-    moveFolder.send(
+  // Busy from the tap: a move waits behind an earlier save's write before it
+  // sends, and `moveFolder.sending` is false while it waits.
+  const sendMove = async (inputs: MoveFolderInputs, fallback: string) => {
+    setMoving(true);
+    const settled = await moveFolder.send(
       {
         input: inputs.moveTo
           ? { folder: inputs.folder, moveTo: inputs.moveTo }
@@ -26,6 +31,9 @@ export function useFolderActions() {
       inputs,
       { settle: { fallback } },
     );
+    setMoving(false);
+    return settled;
+  };
 
   /** Renames a folder by moving all its recipes to the new name. */
   const renameFolder = async (
@@ -63,7 +71,7 @@ export function useFolderActions() {
   };
 
   return {
-    loading: moveFolder.sending,
+    loading: moving,
     renameFolder,
     deleteFolder,
   };
