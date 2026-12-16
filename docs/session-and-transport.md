@@ -73,8 +73,10 @@ time, stopping at the first unanswered request. The step is fire-and-forget: a
 sign-out never waits on the network. `/revoke` needs no access token and is
 idempotent, so it runs on server-ended sessions too. An `AUTH_TOKEN_EXPIRED`
 end, for one, can leave the lineage live. A launch that finds stored tokens
-behind an empty store (an iOS reinstall) parks them the same way before clearing
-them.
+with no user stored behind them (an iOS reinstall, or an upgrade that discards
+an earlier build's store) parks them the same way before clearing them; a
+launch quarantined in recovery storage keeps them, as its user waits in the
+encrypted store.
 
 Session tokens, the durable copy of the device id and the parked revocations
 all go through the `secureStore` platform service (`requirePlatform('secureStore')`).

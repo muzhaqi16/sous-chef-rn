@@ -378,7 +378,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
     if ('word' in rows) {
       openPageOf(rows.field);
       setError(rows.field, {
-        message: t('itemForm.unknownUnit', { unit: rows.word }),
+        message: t('errors.unknownUnit'),
       });
       return;
     }

@@ -557,25 +557,27 @@ describe('a list add', () => {
     expect(line.netWeight).toBeUndefined();
   });
 
+  // With no preferred unit the API counts the one: in the unit the item is
+  // sold in, else a piece.
   it.each([
-    ['the piece the device holds', MILK, [PIECE], { id: PIECE.id }],
     [
-      "the API's piece by its symbol, with none held",
+      "names no amount for one with no preferred unit, the API's to count",
       MILK,
-      [CAN],
-      { symbol: 'pc' },
+      undefined,
     ],
     [
-      "the item's preferred unit",
+      'names one of its preferred unit',
       { ...MILK, preferredUnit: CAN },
-      [PIECE, CAN],
-      { id: CAN.id },
+      { value: 1, unit: { id: CAN.id } },
     ],
-  ])('adds one of it, counted in %s', async (_name, item, units, unit) => {
+  ])('adds it: %s', async (_name, item, quantity) => {
     const { server } = openResults({
       props: { ...LIST, item },
       server: onTheList(),
-      seed: [aShoppingList({ id: 'list-1' }), theReference({ units })],
+      seed: [
+        aShoppingList({ id: 'list-1' }),
+        theReference({ units: [PIECE, CAN] }),
+      ],
     });
 
     await pressAdd(addLabel.shoppingList());
@@ -585,7 +587,7 @@ describe('a list add', () => {
     const items = isRecord(sent?.input) ? sent.input.items : null;
     const [line] = Array.isArray(items) ? items : [];
     if (!isRecord(line)) throw new Error('no line was sent');
-    expect(line.quantity).toEqual({ value: 1, unit });
+    expect(line.quantity).toEqual(quantity);
   });
 
   it('moves on once added', async () => {

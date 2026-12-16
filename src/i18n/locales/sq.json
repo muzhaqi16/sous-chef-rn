@@ -139,6 +139,7 @@
     "createStorageLocationFailed": "Krijimi i vendndodhjes së ruajtjes dështoi",
     "missingRequiredInfo": "Mungojnë informacionet e kërkuara",
     "invalidUnitTitle": "Njësi e pavlefshme",
+    "unknownUnit": "Nuk e njohim këtë njësi. Zgjidhni një nga lista.",
     "addItemFailedRetry": "Artikulli nuk u shtua dot. Provo përsëri.",
     "restockFailedRetry": "Artikulli nuk u rifurnizua dot. Provo përsëri.",
     "recordUsageFailedRetry": "Regjistrimi i përdorimit të artikullit dështoi. Provo sërish.",

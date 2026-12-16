@@ -1,7 +1,5 @@
 import type { UnitType } from '#domain/measure';
-
-/** The symbol of the API's piece, the count it falls back to. */
-export const PIECE_SYMBOL = 'pc';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 
 /** The piece among `units`, when the device holds it. */
 export const pieceUnitIn = <
@@ -9,4 +7,4 @@ export const pieceUnitIn = <
 >(
   units: readonly TUnit[],
 ): TUnit | undefined =>
-  units.find(unit => unit.type === 'COUNT' && unit.symbol === PIECE_SYMBOL);
+  units.find(unit => unit.type === 'COUNT' && unit.symbol === PIECE_REF.symbol);

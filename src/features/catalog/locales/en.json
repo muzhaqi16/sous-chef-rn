@@ -288,7 +288,6 @@
     "failedBody": "The photo is as it was. Check your connection and try again."
   },
   "itemForm": {
-    "unknownUnit": "\"{{unit}}\" isn't a unit we recognise. Pick one from the list.",
     "itemInformation": "Item Information",
     "storageDetails": "Storage Details",
     "noPantrySelected": "No pantry selected. Please select a pantry first.",

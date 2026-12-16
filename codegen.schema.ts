@@ -55,7 +55,7 @@ const config: CodegenConfig = {
   },
   generates: {
     'src/graphql/generated/schema.graphql': {
-      plugins: ['schema-ast'],
+      plugins: ['./scripts/lib/clientSchemaPlugin.js'],
       config: {
         includeDirectives: true,
         includeIntrospectionTypes: false,

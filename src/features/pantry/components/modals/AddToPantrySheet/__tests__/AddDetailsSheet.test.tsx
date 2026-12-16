@@ -498,7 +498,7 @@ describe('units typed, not picked', () => {
     // The check runs once the API has been asked for the unit.
     await server.answered(GetUnitBySymbolDocument);
 
-    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
@@ -510,11 +510,11 @@ describe('units typed, not picked', () => {
     fireEvent.changeText(field, 'flagon');
     await submit();
     await server.answered(GetUnitBySymbolDocument);
-    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
 
     await userEvent.setup().clear(field);
 
-    expect(screen.queryByText(t('moveToPantry.unknownUnit'))).toBeNull();
+    expect(screen.queryByText(t('errors.unknownUnit'))).toBeNull();
   });
 });
 

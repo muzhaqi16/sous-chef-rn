@@ -528,9 +528,7 @@ describe('the unit of a receipt line', () => {
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(
-      screen.getByText(t('itemForm.unknownUnit', { unit: 'tin' })),
-    ).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 });
@@ -579,9 +577,7 @@ describe('a receipt line that counts packages', () => {
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(
-      screen.getByText(t('itemForm.unknownUnit', { unit: 'tin' })),
-    ).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 

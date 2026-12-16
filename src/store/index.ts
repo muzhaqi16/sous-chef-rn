@@ -54,12 +54,12 @@ const secureStore = () => requirePlatform('secureStore');
 const hydrateSessionTokensThenFinish = async (
   state: RootState | undefined,
 ): Promise<void> => {
-  // A keychain item outlives the app on iOS. With the encrypted store empty
-  // there is no local state behind those tokens — a reinstall, or cleared app
-  // data — so the session is not resumed and the credentials are dropped. Its
-  // lineage is still live server-side and still a push target, so it is parked
-  // for `POST /revoke` rather than only forgotten.
-  if (storage.openedWithEmptyStore()) {
+  // Tokens with no user stored behind them resume nothing: a keychain item
+  // outlives a reinstall on iOS, and an upgrade discards an earlier build's
+  // store. Their lineage is still live server-side and still a push target, so
+  // it is parked for `POST /revoke` rather than only forgotten. Not on a launch
+  // quarantined in recovery storage: its user waits in the encrypted store.
+  if (!state?.user && !storage.isRecovery()) {
     const orphaned = await secureStore().loadSessionTokens();
     if (orphaned.status === 'ok') {
       await secureStore().addPendingRevocation(orphaned.tokens);

@@ -78,7 +78,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
           // A typed unit neither the device nor the API names: the API refuses it.
           .test(
             'unit-known',
-            lazyMessage('moveToPantry.unknownUnit'),
+            lazyMessage('errors.unknownUnit'),
             value => !value,
           ),
     }),
@@ -125,7 +125,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
     // A typed unit the device and the API could not name.
     .test(
       'package-size-unit-known',
-      lazyMessage('moveToPantry.unknownUnit'),
+      lazyMessage('errors.unknownUnit'),
       (value, context: { parent: Partial<MoveToPantryFormValues> }) =>
         !(context.parent.packageSizeInput ?? '').trim() ||
         !value.trim() ||

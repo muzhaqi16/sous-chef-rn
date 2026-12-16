@@ -97,7 +97,7 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
     const typedUnit = values.unitId ? null : await unitToAdopt(typed, null);
     if (!values.unitId && typed && !typedUnit) {
       setError('unit', {
-        message: t('itemForm.unknownUnit', { unit: typed }),
+        message: t('errors.unknownUnit'),
       });
       return;
     }

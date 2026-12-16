@@ -1,10 +1,19 @@
 import { handleStoreRehydration, useStore } from '../index';
 import { errorService } from '#services/errorService';
-import { storage } from '#store/deviceStorage';
+import { storage, zustandStorage } from '#store/deviceStorage';
 import { requirePlatform } from '#platform/install';
 import { telemetryDefaults } from '#store/slices/telemetrySlice';
+import { STORAGE_KEY } from '#store/persistedKeys';
+import type { User } from '#store/slices/authSlice';
 
 jest.mock('#services/errorService');
+
+const SIGNED_IN: User = {
+  id: 'user-1',
+  email: 'cook@example.com',
+  isEmailVerified: true,
+  isOnboarded: true,
+};
 
 describe('handleStoreRehydration', () => {
   it('recovers isHydrated and reports to telemetry when rehydration fails', async () => {
@@ -83,6 +92,7 @@ describe('home selection readiness', () => {
  */
 describe('a fresh install does not resume a session', () => {
   const emptyStore = jest.spyOn(storage, 'openedWithEmptyStore');
+  const recovery = jest.spyOn(storage, 'isRecovery');
   const secureStore = requirePlatform('secureStore');
   const clearTokens = jest.spyOn(secureStore, 'clearSessionTokens');
   const loadTokens = jest.spyOn(secureStore, 'loadSessionTokens');
@@ -91,6 +101,7 @@ describe('a fresh install does not resume a session', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     emptyStore.mockReturnValue(false);
+    recovery.mockReturnValue(false);
     loadTokens.mockResolvedValue({ status: 'absent' });
   });
 
@@ -122,6 +133,54 @@ describe('a fresh install does not resume a session', () => {
     expect(setTokens).not.toHaveBeenCalled();
   });
 
+  // An upgrade discards an earlier build's store, its user with it, and the
+  // keychain still holds that build's pair.
+  it('parks the pair an earlier build left for revocation once its store is discarded', async () => {
+    const tokens = { accessToken: 'a', refreshToken: 'r' };
+    loadTokens.mockResolvedValue({ status: 'ok', tokens });
+    useStore.setState(useStore.getInitialState(), true);
+    await zustandStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: useStore.persist.getOptions().version! - 1,
+        state: { user: SIGNED_IN, ...tokens },
+      }),
+    );
+
+    await useStore.persist.rehydrate();
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(parkRevocation).toHaveBeenCalledWith(tokens);
+    expect(clearTokens).toHaveBeenCalled();
+    expect(useStore.getState()).toMatchObject({
+      user: null,
+      accessToken: null,
+      isHydrated: true,
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("couldn't be migrated"),
+    );
+  });
+
+  // The device key was out: the session waits in the encrypted store, which
+  // opens with its user once the key is back.
+  it('keeps the pair on a launch quarantined in recovery storage', async () => {
+    recovery.mockReturnValue(true);
+    loadTokens.mockResolvedValue({
+      status: 'ok',
+      tokens: { accessToken: 'a', refreshToken: 'r' },
+    });
+
+    handleStoreRehydration(
+      { ...useStore.getState(), user: null, setTokens: jest.fn() },
+      undefined,
+    );
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(parkRevocation).not.toHaveBeenCalled();
+    expect(clearTokens).not.toHaveBeenCalled();
+  });
+
   it('restores the session normally when the store has data', async () => {
     emptyStore.mockReturnValue(false);
     loadTokens.mockResolvedValue({
@@ -130,7 +189,10 @@ describe('a fresh install does not resume a session', () => {
     });
     const setTokens = jest.fn();
 
-    handleStoreRehydration({ ...useStore.getState(), setTokens }, undefined);
+    handleStoreRehydration(
+      { ...useStore.getState(), user: SIGNED_IN, setTokens },
+      undefined,
+    );
     await new Promise(resolve => setImmediate(resolve));
 
     expect(clearTokens).not.toHaveBeenCalled();
@@ -144,6 +206,7 @@ describe('a fresh install does not resume a session', () => {
     });
     useStore.setState({
       isHydrated: false,
+      user: SIGNED_IN,
       accessToken: null,
       refreshToken: null,
       sessionTokensInKeychain: false,

@@ -449,9 +449,7 @@ describe('the net weight', () => {
         selected: true,
       }),
     ).toBeTruthy();
-    expect(
-      screen.getByText(t('itemForm.unknownUnit', { unit: 'blorp' })),
-    ).toBeTruthy();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
   });
 });
 

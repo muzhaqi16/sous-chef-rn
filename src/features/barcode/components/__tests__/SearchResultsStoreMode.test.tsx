@@ -87,12 +87,15 @@ const addsLines = (server: EdgeServer) =>
   server.answersFrom(AddItemToShoppingListDocument, ({ input }) => {
     const [sent] =
       isRecord(input) && Array.isArray(input.items) ? input.items : [];
-    // The line lands in the unit the add names, else in the product's own: the
-    // API's add default.
+    // The line lands in the unit the add names; one naming no amount lands as
+    // one of the unit the product is sold in, a jar: the API's add default.
     const quantity = isRecord(sent) ? sent.quantity : undefined;
     const unit = isRecord(quantity) ? quantity.unit : undefined;
-    const unitId =
-      isRecord(unit) && typeof unit.id === 'string' ? unit.id : JAR.id;
+    const unitId = !isRecord(unit)
+      ? JAR.id
+      : typeof unit.id === 'string'
+      ? unit.id
+      : `unit-${String(unit.symbol)}`;
     return {
       addItemsToShoppingList: {
         __typename: 'AddItemsToShoppingListPayload',
@@ -393,6 +396,29 @@ describe('putting it in the cart', () => {
     ]);
     scanAgain();
     expect(screen.getByText(t('barcode.alreadyInCart'))).toBeDisabled();
+  });
+
+  it.each([
+    [
+      'names no amount for one with no preferred unit, the API’s to count',
+      ITEM,
+      undefined,
+    ],
+    [
+      'names one of its preferred unit',
+      { ...ITEM, preferredUnit: JAR },
+      { value: 1, unit: { id: JAR.id } },
+    ],
+  ])('adds an unlisted product: %s', async (_, item, quantity) => {
+    const { server } = openStore({ props: { item } });
+
+    await press(t('barcode.addToCart'));
+    await server.answered(AddItemToShoppingListDocument);
+
+    const [added] = server.requestsFor(AddItemToShoppingListDocument);
+    const { items } = sentInput(added);
+    const [line] = Array.isArray(items) ? items : [];
+    expect(isRecord(line) && line.quantity).toEqual(quantity);
   });
 
   // The API lands an add for a product the list holds on that line: the tick

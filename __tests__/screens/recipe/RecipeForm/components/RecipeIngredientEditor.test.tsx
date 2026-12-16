@@ -158,9 +158,7 @@ describe('RecipeIngredientEditor', () => {
     await save();
     await server.answered(GetUnitBySymbolDocument);
 
-    expect(
-      screen.getByText(t('itemForm.unknownUnit', { unit: 'flagon' })),
-    ).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 });

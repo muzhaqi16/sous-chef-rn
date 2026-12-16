@@ -467,7 +467,7 @@ describe('the other fields', () => {
 
     expect(form.reportFieldError).toHaveBeenCalledWith(
       'netWeightUnit',
-      t('itemForm.unknownUnit', { unit: 'ozz' }),
+      t('errors.unknownUnit'),
     );
     expect(form.server.received).toEqual([]);
   });
@@ -648,7 +648,7 @@ describe('a unit change', () => {
 
     expect(form.reportFieldError).toHaveBeenCalledWith(
       'unit',
-      t('itemForm.unknownUnit', { unit: 'sticks of' }),
+      t('errors.unknownUnit'),
     );
     expect(form.server.received).toEqual([]);
   });

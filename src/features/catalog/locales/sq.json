@@ -288,7 +288,6 @@
     "failedBody": "Fotoja mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
   },
   "itemForm": {
-    "unknownUnit": "\"{{unit}}\" nuk është njësi që e njohim. Zgjidhni një nga lista.",
     "itemInformation": "Informacioni i artikullit",
     "storageDetails": "Detajet e ruajtjes",
     "noPantrySelected": "Nuk është zgjedhur asnjë qilar. Zgjidh një qilar së pari.",

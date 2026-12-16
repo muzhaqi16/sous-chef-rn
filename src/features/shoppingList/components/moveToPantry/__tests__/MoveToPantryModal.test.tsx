@@ -283,7 +283,7 @@ describe('MoveToPantryModal', () => {
     confirm();
 
     await drainTimers();
-    expect(screen.getByText(t('moveToPantry.unknownUnit'))).toBeTruthy();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
     expect(defaultProps.onConfirm).not.toHaveBeenCalled();
   });
 
@@ -726,11 +726,7 @@ describe('MoveToPantryModal', () => {
         confirm();
 
         await drainTimers();
-        expect(
-          screen.getByText(
-            "That isn't a unit we know. Pick one from the list, like carton or jar.",
-          ),
-        ).toBeTruthy();
+        expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
         expect(onConfirm).not.toHaveBeenCalled();
       });
     });

@@ -67,9 +67,9 @@ function pricingInputOf(
 
 /**
  * An add's amount. A line naming no unit sends one in pieces, except an
- * unpriced one of no amount or an amount of one: the API's add default, one of
- * the item's preferred unit else one piece, is that amount, and the device
- * does not hold the item's preferred unit. A priced line names its unit,
+ * unpriced one of no amount or an amount of one: the API's add default, one in
+ * the unit the item is counted in (its preferred tracking unit, else a unit it
+ * is sold in), else one piece, is that amount. A priced line names its unit,
  * because its price is per one of it.
  */
 function addedQuantity({

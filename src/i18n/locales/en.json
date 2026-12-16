@@ -139,6 +139,7 @@
     "createStorageLocationFailed": "Failed to create storage location",
     "missingRequiredInfo": "Missing required information",
     "invalidUnitTitle": "Invalid Unit",
+    "unknownUnit": "That isn't a unit we know. Pick one from the list.",
     "addItemFailedRetry": "Failed to add item. Please try again.",
     "restockFailedRetry": "Failed to restock item. Please try again.",
     "recordUsageFailedRetry": "Failed to record item usage. Please try again.",

@@ -314,9 +314,7 @@ describe('its net weights', () => {
     await save();
     await act(async () => undefined);
 
-    expect(
-      screen.getByText(t('itemForm.unknownUnit', { unit: 'zorbs' })),
-    ).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

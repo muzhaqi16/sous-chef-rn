@@ -203,7 +203,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
     const resolvedUnitId = await resolveUnitId(values.unitId, typedUnit);
     if (typedUnit && !resolvedUnitId) {
       setError('unitValue', {
-        message: t('itemForm.unknownUnit', { unit: typedUnit }),
+        message: t('errors.unknownUnit'),
       });
       return;
     }
@@ -214,7 +214,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
       : null;
     if (sized && !sizeUnitId) {
       setError('sizeUnitDisplay', {
-        message: t('itemForm.unknownUnit', { unit: typedSizeUnit }),
+        message: t('errors.unknownUnit'),
       });
       return;
     }

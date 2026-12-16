@@ -1,11 +1,6 @@
 import type { ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
-import { PIECE_SYMBOL, pieceUnitIn } from '#features/barcode/domain/pieceUnit';
 import { AcquisitionMethod } from '#graphql/generated/schemaTypes';
-import type { Unit } from '#domain/reference';
-import type { UnitRef } from '#entities/shoppingList/domain/lineAdd';
-import { useUnits } from '#entities/unit/unitData';
-import { PIECE_REF } from '#entities/unit/domain/unit';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import {
   usePantryIntake,
@@ -27,25 +22,6 @@ const scannedPantrySource = (item: ScannedItem) =>
   item.variationId ? { variation: item.variationId } : { id: item.id };
 const scannedListItemRef = (item: ScannedItem) =>
   item.variationId ? { variation: item.variationId } : { itemId: item.id };
-
-/**
- * The unit a scan's list line counts in: the item's preferred unit, else a
- * piece, as the API counted a line that named none.
- */
-const scannedListUnitOf = (
-  item: ScannedItem,
-  units: readonly Unit[] | null,
-): { ref: UnitRef; id: string | null; symbol: string } => {
-  const { preferredUnit } = item;
-  if (preferredUnit) {
-    const { id, symbol } = preferredUnit;
-    return { ref: { id }, id, symbol };
-  }
-  const piece = pieceUnitIn(units ?? []);
-  return piece
-    ? { ref: { id: piece.id }, id: piece.id, symbol: piece.symbol }
-    : { ref: PIECE_REF, id: null, symbol: PIECE_SYMBOL };
-};
 
 /**
  * Packages always name their COUNT unit: left to the API, they land in the
@@ -93,7 +69,6 @@ export function useAddScannedItem({
   const { addItem } = usePantryIntake(pantryId);
 
   const { addRow } = useAddShoppingRows();
-  const units = useUnits();
 
   // A size goes only when the user gave one: one sent is kept as the user's,
   // not the record's. So does a date: with none, the server estimates one from
@@ -134,20 +109,22 @@ export function useAddScannedItem({
     item: ScannedItem,
   ): Promise<ScannedListOutcome> => {
     if (!shoppingListId) return { outcome: 'reverted', rowId: null };
-    const unit = scannedListUnitOf(item, units);
+    // With no preferred unit the add names none, so the API counts the one in
+    // the unit the item is sold in, else a piece, and the line shows it on landing.
+    const { preferredUnit } = item;
     const { id, outcome } = await addRow({
       listId: shoppingListId,
       row: {
         itemName: item.name,
         quantity: SCANNED_QUANTITY,
         itemId: item.id,
-        unitId: unit.id,
-        unitLabel: unit.symbol,
+        unitId: preferredUnit?.id ?? null,
+        unitLabel: preferredUnit?.symbol ?? null,
       },
       line: {
         item: scannedListItemRef(item),
         quantity: SCANNED_QUANTITY,
-        unit: unit.ref,
+        unit: preferredUnit ? { id: preferredUnit.id } : undefined,
         // A record brings its own brand; one sent here would replace it.
         brand: item.variationId
           ? undefined

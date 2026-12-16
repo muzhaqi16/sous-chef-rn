@@ -104,7 +104,7 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
     .defined()
     .test(
       'unit-known',
-      lazyMessage('moveToPantry.unknownUnit'),
+      lazyMessage('errors.unknownUnit'),
       (value, context: { parent: AddPantryItemFormData }) =>
         !!value || !context.parent.unit.trim(),
     ),

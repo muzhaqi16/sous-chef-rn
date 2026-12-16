@@ -86,10 +86,7 @@ async function saveEdit(
     params.trackingUnit.id ??
     (unitTyped ? await params.resolveUnitId(null, typedUnit) : null);
   if (unitTyped && !unitId) {
-    params.reportFieldError(
-      'unit',
-      t('itemForm.unknownUnit', { unit: typedUnit }),
-    );
+    params.reportFieldError('unit', t('errors.unknownUnit'));
     return;
   }
 
@@ -99,10 +96,7 @@ async function saveEdit(
       params.netWeightUnitId ??
       (await params.resolveUnitId(null, netWeightUnitText));
     if (!resolvedNetWeightUnitId) {
-      params.reportFieldError(
-        'netWeightUnit',
-        t('itemForm.unknownUnit', { unit: netWeightUnitText }),
-      );
+      params.reportFieldError('netWeightUnit', t('errors.unknownUnit'));
       return;
     }
     netWeightUnitId = resolvedNetWeightUnitId;

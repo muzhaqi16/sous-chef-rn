@@ -288,7 +288,6 @@
     "failedBody": "La foto è rimasta com'era. Controlla la connessione e riprova."
   },
   "itemForm": {
-    "unknownUnit": "\"{{unit}}\" non è un'unità che riconosciamo. Scegline una dall'elenco.",
     "itemInformation": "Informazioni articolo",
     "storageDetails": "Dettagli di conservazione",
     "noPantrySelected": "Nessuna dispensa selezionata. Seleziona prima una dispensa.",
