@@ -122,13 +122,7 @@ points to this table. A row goes when its replacement lands.
 | `__tests__/lint/memoizationBan.test.ts`                                                                                               | The memoization ban reports a named import and a `React.` member alike.                                            |
 | `__tests__/lint/rules/`, `__tests__/lint/typedRules/` (run by `typedRules.test.ts`)                                                   | Each `sous-chef/*` rule's RuleTester spec, which `ruleCatalog` requires.                                           |
 | `__tests__/lint/boundaryPolicies.test.ts`, `dependencyRulePolicies.test.ts`, `layerPolicies.test.ts`, `graphqlOperationRules.test.ts` | What each boundaries policy and GraphQL rule blocks, through the config that ships.                                |
-
-**Toolchain.** No tool holds it: `@react-native/eslint-config` declares no peer
-on `react-native`, and TypeScript replaces `lib` on `extends`.
-
-| Test                                                 | Guards                                                                                                                                              |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `__tests__/lint/toolchainFollowsReactNative.test.ts` | The ESLint preset is on `react-native`'s major and minor (its release train), and `tsconfig.core.json` restates React Native's `lib`, plus the DOM. |
+| `__tests__/lint/toolchainFollowsReactNative.test.ts`                                                                                  | The ESLint preset is on `react-native`'s major and minor: the preset declares no peer on it.                       |
 
 **Data loss, launch, release and security.** Each stays until its
 replacement lands, and is never moved to review.
