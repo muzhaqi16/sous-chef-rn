@@ -49,9 +49,21 @@ require('./__tests__/setup/globals');
 // Platform — the in-memory services, installed before the core runs,
 // as `index.js` installs the native ones.
 // ---------------------------------------------------------------------------
-require('./__tests__/helpers/memoryPlatform').installMemoryPlatform();
+const device =
+  require('./__tests__/helpers/memoryPlatform').installMemoryPlatform();
 // Then the persisted stores, as `index.js` starts them right after its install.
 require('./src/store/persistedStores').startPersistedStores();
+
+// Each test starts at a fresh install: every store reset (`__mocks__/zustand.ts`),
+// no session in the secure store the root store hydrates from. Before the test,
+// as a builder's `afterEach` runs after this file's; required here, as a module
+// reset would load RNTL again inside the hook.
+const { act } = require('@testing-library/react-native');
+const { resetAllStores } = require('zustand');
+beforeEach(async () => {
+  await device.secureStore.clearSessionTokens();
+  await act(() => resetAllStores());
+});
 
 // ---------------------------------------------------------------------------
 // i18n — initialize i18next so useTranslation() returns real strings in tests

@@ -5,7 +5,9 @@ The short rules live in [`.claude/rules/session.md`](../.claude/rules/session.md
 mechanisms and the reasoning. The canonical, test-pinned record of the close
 codes is `src/apollo/links/wsCloseCodes.ts` +
 `src/apollo/links/__tests__/wsCloseCodes.library.test.ts`, which drives the
-REAL installed graphql-ws against a fake socket — not this table.
+REAL installed graphql-ws against a fake socket — not this table. graphql-ws's
+range starts at 6.5.0, the first release in which a subscription cancelled
+mid-dial leaves no unhandled rejection (probe `wsCancelledDialClose.library.test.ts`).
 
 ## Session end
 

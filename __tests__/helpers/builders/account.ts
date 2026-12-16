@@ -157,14 +157,6 @@ export interface AccountSeed {
   mirrored?: boolean;
 }
 
-type StoreState = ReturnType<typeof useStore.getState>;
-
-let before:
-  | (Pick<StoreState, 'user'> & {
-      mirrored: ReturnType<typeof mirroredFrom>;
-    })
-  | null = null;
-
 const pantryItemOrderRow = (order: PantryItemOrder): PantryItemOrderRow => ({
   __typename: 'PantryItemOrderPreference',
   ...order,
@@ -294,8 +286,6 @@ export const anAccount = ({
   mirrored = true,
 }: AccountSeed = {}): Seed => ({
   land() {
-    const state = useStore.getState();
-    before ??= { user: state.user, mirrored: mirroredFrom(state) };
     if (id) {
       useStore.setState({
         user: {
@@ -356,11 +346,4 @@ export const anAccount = ({
     if (brandLists.length > 0) landListSeed(brandLists.map(brandListRow));
     if (mirrored) useStore.getState().mirrorSettings(mirroredFrom(settings));
   },
-});
-
-afterEach(() => {
-  if (!before) return;
-  useStore.setState({ user: before.user });
-  useStore.getState().mirrorSettings(before.mirrored);
-  before = null;
 });

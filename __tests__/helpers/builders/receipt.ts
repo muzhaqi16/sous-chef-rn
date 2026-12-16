@@ -32,10 +32,6 @@ export const aReceipt = (receipt: Partial<ReceiptDraft> = {}): Seed => ({
   },
 });
 
-afterEach(() => {
-  useReceiptDraftStore.setState({ draft: null });
-});
-
 /**
  * An earlier purchase as the line sheet offers it, read at `version` (3 unless
  * said): 12 pc, bought on 15 November 2026.

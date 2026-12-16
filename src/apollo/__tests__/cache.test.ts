@@ -79,6 +79,33 @@ describe('a null answer keeps what the cache holds', () => {
   });
 });
 
+describe('ShoppingList.suggestions', () => {
+  const query = parse(
+    'query Suggestions($id: ID!) { shoppingList(id: $id) { id suggestions { popular { id name } } } }',
+  );
+  const variables = { id: 'list-1' };
+  const suggesting = (name: string) => ({
+    shoppingList: {
+      __typename: 'ShoppingList',
+      id: 'list-1',
+      suggestions: {
+        __typename: 'ShoppingListSuggestions',
+        popular: [{ __typename: 'ShoppingListSuggestion', id: name, name }],
+      },
+    },
+  });
+
+  it('reads the latest answer that holds suggestions', () => {
+    const cache = makeCache();
+    seedQuery(cache, { query, variables, data: suggesting('Butter') });
+    seedQuery(cache, { query, variables, data: suggesting('Oat milk') });
+
+    expect(cache.readQuery({ query, variables })).toEqual(
+      suggesting('Oat milk'),
+    );
+  });
+});
+
 /** A list selected bare, and with `args` as a screen reads it, on entity `p1`. */
 const oneListOf = (
   typename: string,
@@ -189,6 +216,34 @@ describe('entity merges', () => {
         ['version', { version: 2 }],
       ],
       { notes: 'Oat', version: 2 },
+    ],
+    [
+      'UserProfile merges two partial selections field-wise',
+      'User',
+      [
+        [
+          'profile { id firstName lastName }',
+          {
+            profile: {
+              __typename: 'UserProfile',
+              id: 'up-1',
+              firstName: 'John',
+              lastName: 'Doe',
+            },
+          },
+        ],
+        [
+          'profile { id avatar }',
+          {
+            profile: {
+              __typename: 'UserProfile',
+              id: 'up-1',
+              avatar: 'avatar.png',
+            },
+          },
+        ],
+      ],
+      { profile: { firstName: 'John', lastName: 'Doe', avatar: 'avatar.png' } },
     ],
   ])('%s', (_name, typename, writes, expected) => {
     expect(afterWrites(typename, writes)).toMatchObject(expected);

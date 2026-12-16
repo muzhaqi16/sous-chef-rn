@@ -1,14 +1,8 @@
 /**
- * An opt-in established outside a test still reaches the test that consumes it.
- *
- * A wrapper built ONCE for a whole file — `AddMealSheet.test.tsx:145` already
- * does this — registers whatever its mocks opted into before any `beforeEach`
- * has run. When the global setup owned the exemption set, its `beforeEach`
- * replaced it and the opt-in was gone before the first test: `partial: true`
- * type-checked, read as an opt-out, and did nothing.
- *
- * Needs its own file because the construction has to happen at module scope,
- * which is the whole point.
+ * A wrapper built once at module scope keeps its mocks' `partial: true`
+ * opt-in through every test in the file, though the global setup's
+ * `beforeEach` runs after it. Its own file, as the wrapper is built at module
+ * scope.
  */
 import { gql } from '@apollo/client';
 import {

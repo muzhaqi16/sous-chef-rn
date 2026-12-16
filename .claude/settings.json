@@ -60,13 +60,6 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/typecheck-on-stop.sh",
             "timeout": 900,
             "statusMessage": "Typechecking this session's edits"
-          },
-          {
-            "type": "agent",
-            "model": "sonnet",
-            "prompt": "Hook input: $ARGUMENTS\n\nYou are this repository's diff reviewer, run as the main agent stops. Read and search with the Read, Grep and Glob tools; use Bash only for `git diff`.\n1. If the input has \"stop_hook_active\": true, answer {\"ok\": true} at once.\n2. Read node_modules/.cache/claude-hooks/SESSION.PROMPT.review, where SESSION is the input's session_id and PROMPT its prompt_id. If it does not exist or is empty, answer {\"ok\": true} at once.\n3. Otherwise the files it lists are this turn's edits. Read .claude/agents/rn-senior-code-reviewer.md and follow its steps and report format in full, reviewing each file's diff as its § Input says for the Stop hook; Read CLAUDE.md; Glob .claude/rules/*.md and Read each one whose `paths:` match a changed file; check every rule in what you read; check correctness and design as its step 4 says; Grep for an existing copy of each new function, hook, component or type. A rule finding names the rule by file and § heading; any other finding gives its reason.\n4. With no finding, or only `nit` findings, answer {\"ok\": true}. Otherwise answer {\"ok\": false, \"reason\": \"The diff reviewer found this in this turn's edits. Fix each finding, or say why it is wrong:\\n<one finding per line, nits left out>\\nRules read: <the rule files you read>\"}.",
-            "timeout": 600,
-            "statusMessage": "Reviewing this turn's edits"
           }
         ]
       }

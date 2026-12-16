@@ -1,12 +1,10 @@
 import { renderHook } from '@testing-library/react-native';
 import { errorService } from '#services/errorService';
-import { mockAppStore } from '#/test-utils/mockAppStore';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import type { StartupHost } from '../startupHost';
 import { useCoreStartup } from '../useCoreStartup';
 
 jest.mock('#services/errorService');
-jest.mock('#store/useAppStore', () => mockAppStore({ isHydrated: true }));
 jest.mock('#store/telemetryAccessors', () => ({ telemetryConfig: () => ({}) }));
 jest.mock('#services/auth/deviceId', () => ({ ensureDeviceId: jest.fn() }));
 

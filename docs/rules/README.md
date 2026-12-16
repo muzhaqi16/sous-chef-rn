@@ -34,13 +34,9 @@ The first that can hold it, in this order:
    page here and a row in the table below.
 5. Review: what none of them can express is written in the
    `.claude/rules/<area>.md` whose `paths:` cover the code, and in `CLAUDE.md`
-   only if every session needs it. `.claude/rules/`, `agents/`, `hooks/` and
+   only if every session needs it. `.claude/rules/`, `hooks/` and
    `settings.json` are tracked, so every clone gets the same rules.
 
-- Review reports whether a change does what was asked, and whether it is
-  correct and soundly designed, each finding with its reason. Taste is a
-  `nit`, and the Stop hook doesn't block on nits
-  (`.claude/agents/rn-senior-code-reviewer.md`).
 - Every doc states only the current state (`.claude/rules/tooling.md`).
 
 A check script or a test that reads the source holds only what no lint rule

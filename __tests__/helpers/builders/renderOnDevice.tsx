@@ -19,7 +19,7 @@ import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import type { FeatureFlag } from '#config/featureFlags';
 import { overrideBuildFlags } from '#hooks/settings/useFeatureFlag';
-import { useStore, type RootState } from '#store';
+import { useStore } from '#store';
 import { useUserId } from '#store/useAppStore';
 import { isRecord } from '#utils/isRecord';
 import { withDeadline } from '../cacheWaits';
@@ -132,27 +132,11 @@ afterEach(() => {
   overrideBuildFlags();
 });
 
-// The app's store as the suite starts, hydrated. After a test that rendered on
-// the device, the next test starts from it, selections and session included; a
-// suite that never renders on the device keeps its own setup.
-let startingStore: RootState | undefined;
-let rendered = false;
-
 /** The clients this test's renders built, whose queries `settled` waits on. */
 let deviceClients: ApolloClient[] = [];
 
-beforeAll(async () => {
-  await storeHydrated();
-  startingStore = useStore.getState();
-});
-
-// As the next test starts, not as this one ends: an `afterEach` registered
-// after this module's (an account seed's) would put back what it saw.
 beforeEach(() => {
   deviceClients = [];
-  if (!rendered || !startingStore) return;
-  rendered = false;
-  useStore.setState(startingStore, true);
 });
 
 const SETTLE_ROUNDS = 10;
@@ -309,24 +293,6 @@ export async function queueDrained(): Promise<void> {
   await settled();
 }
 
-/** Resolves once the store has read what the device persisted. */
-function storeHydrated(): Promise<void> {
-  return new Promise(resolve => {
-    if (useStore.getState().isHydrated) {
-      resolve();
-      return;
-    }
-    const stop = useStore.subscribe(
-      state => state.isHydrated,
-      isHydrated => {
-        if (!isHydrated) return;
-        stop();
-        resolve();
-      },
-    );
-  });
-}
-
 /** A client over `link` alone, none of the app's links before it. */
 function bareClient(seed: readonly Seed[], link: ApolloLink): ApolloClient {
   seedDevice(...seed);
@@ -403,7 +369,6 @@ function deviceSetUp({
   refreshes = false,
   layout,
 }: DeviceSetup) {
-  rendered = true;
   if (layout) laysOut(layout);
   else measuresAt();
   if (buildFlags) {

@@ -17,6 +17,13 @@ const rename = async (to: string) => {
 
 // A rename the server refuses keeps what was typed, with the reason on it.
 describe('EditableField', () => {
+  it('shows its label and value until edited', () => {
+    renderField(() => Promise.resolve(null));
+
+    expect(screen.getByText('Home name')).toBeVisible();
+    expect(screen.getByText('Casa')).toBeVisible();
+  });
+
   it('stays open on a refused value, its reason on the field', async () => {
     const saved = Promise.resolve('That name is taken');
     renderField(() => saved);

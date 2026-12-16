@@ -10,7 +10,7 @@ the device's rows immediately and replay through an offline queue.
 - **Lint and typecheck carry most rules, and report them where you break them.**
   A hook in `.claude/hooks/` lints every `.ts`, `.tsx`, `.js`, `.mjs` or
   `.graphql` file an agent edits and hands back the findings (`.claude/` tracks
-  its `rules/`, `agents/`, `hooks/` and `settings.json`; the rest stays local).
+  its `rules/`, `hooks/` and `settings.json`; the rest stays local).
   At commit, lint-staged lints every staged file `npm run lint` covers and runs
   the tests related to staged app TypeScript; `typecheck` runs before each push
   and in CI. `docs/rules/README.md` indexes every `sous-chef/*` rule and
@@ -85,10 +85,6 @@ Every other whole-tree gate and which hook or workflow runs it:
 - **Measurement decides what to change**: release-build numbers from a device
   (an emulator or iOS simulator runs faster than a phone), a control run first;
   `docs/performance-monitoring.md` § Measurement protocol.
-- **A turn that edits code is reviewed as it stops**: a Stop hook runs
-  `.claude/agents/rn-senior-code-reviewer.md` on the files the turn edited and
-  hands back its findings but nits; fix each, or say why it is wrong. Run that
-  agent yourself, with the request, on a change no session edited.
 
 ## Area rules
 

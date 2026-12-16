@@ -263,6 +263,11 @@ Shared auto-mocks live in `__mocks__/` folders next to their modules
 (`Environment`, `logger`, MMKV storage, navigation hooks, token scheduler, …) —
 override per-suite with `mockReturnValue` rather than replacing the module.
 
+Every store starts each test at a fresh install: `__mocks__/zustand.ts`,
+Zustand's testing mock, resets each one before every test and hydrates a
+persisted one again (probe `storeReset.library.test.ts`). A test seeds a store
+through a builder or `setState`.
+
 ### On the device: builders and `renderOnDevice`
 
 A test of a component, screen or hook seeds what the device holds and checks
@@ -289,8 +294,7 @@ and the write path are the app's own.
   `referenceRows` gives the rows for a test that opens its own store.
 - **The account**: `anAccount({ readsIn: 'IMPERIAL', pricesOn: true })` sets
   the signed-in person's settings on their row and in the mirror a session
-  fills from it, and puts both back after the test. A test never mocks
-  `useReadingSystem` or a settings hook.
+  fills from it. A test never mocks `useReadingSystem` or a settings hook.
 - **`renderOnDevice(ui, { seed, link })`** opens the in-memory replica
   (`installMemoryPlatform`, `nodeRowDatabase`), lands the seeds and renders
   under a real client. Its default link is an `EdgeServer`, which receives
@@ -734,13 +738,12 @@ would run the whole suite twice for an operation that ships no code.
 
 ### Agent configuration
 
-`.claude/` tracks its `rules/`, `agents/`, `hooks/` and `settings.json`; the
-rest stays local. `settings.json` holds:
+`.claude/` tracks its `rules/`, `hooks/` and `settings.json`; the rest stays
+local. `settings.json` holds:
 
-- **Hooks.** After an edit, `lint-edited-file.sh` lints the file and records it
-  for the turn's review. At Stop, `typecheck-on-stop.sh` runs
-  `npm run typecheck` when the session edited TypeScript, and an agent hook
-  reviews the turn's files with `.claude/agents/rn-senior-code-reviewer.md`.
+- **Hooks.** After an edit, `lint-edited-file.sh` lints the file and records a
+  TypeScript one for the Stop hook. At Stop, `typecheck-on-stop.sh` runs
+  `npm run typecheck` when the session edited TypeScript.
   `block-hook-bypass.sh` refuses a command that skips the git hooks.
 - **The ask list**: the edits `CLAUDE.md` § How rules are held names.
 - **The plugin switch.** `enabledPlugins` turns `mattpocock-skills` off here. A

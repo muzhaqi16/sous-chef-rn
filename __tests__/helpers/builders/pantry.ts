@@ -590,10 +590,6 @@ const batchRow = (
     : null,
 });
 
-type StoreState = ReturnType<typeof useStore.getState>;
-
-let selectedBefore: Pick<StoreState, 'selectedPantryId'> | null = null;
-
 /** A pantry the device holds whole, with its items and their batches. */
 export const aPantry = ({
   id,
@@ -608,9 +604,6 @@ export const aPantry = ({
 }: PantrySeed): Seed => ({
   land() {
     if (selected) {
-      selectedBefore ??= {
-        selectedPantryId: useStore.getState().selectedPantryId,
-      };
       useStore.setState({ selectedPantryId: id });
     }
     landPantry({
@@ -641,10 +634,4 @@ export const aPantry = ({
       ),
     );
   },
-});
-
-afterEach(() => {
-  if (!selectedBefore) return;
-  useStore.setState(selectedBefore);
-  selectedBefore = null;
 });

@@ -184,6 +184,7 @@ interface Verdict {
  * The API states each `errors[i]`; `CombinedGraphQLErrors.extensions` is the
  * RESPONSE-level bag, `undefined` for every real refusal. A flat `code` comes
  * from the session path's own errors (`SessionError`, refresh refusals).
+ * (@apollo/client 4.3.11; probe `combinedErrorsExtensions.library.test.ts`)
  */
 function readVerdict(error: unknown): Verdict {
   if (CombinedGraphQLErrors.is(error) || CombinedProtocolErrors.is(error)) {

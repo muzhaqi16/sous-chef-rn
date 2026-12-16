@@ -36,7 +36,42 @@ const pagination = (
   ...overrides,
 });
 
+describe('SelectorContent', () => {
+  it('lists each row by its display property, the chosen one selected', () => {
+    render(<SelectorContent config={{ ...config(), selectedId: 'b' }} />);
+
+    expect(
+      screen.getByRole('button', { name: 'First', selected: false }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Second', selected: true }),
+    ).toBeOnTheScreen();
+  });
+});
+
 describe('SelectorContent with no rows', () => {
+  it('says so while its rows load', () => {
+    render(
+      <SelectorContent config={{ ...config(), data: [], loading: true }} />,
+    );
+
+    expect(screen.getByText(t('loading.loading'))).toBeOnTheScreen();
+  });
+
+  it('says it holds nothing, in its own words where it has them', () => {
+    const { rerender } = render(
+      <SelectorContent config={{ ...config(), data: [] }} />,
+    );
+    expect(screen.getByText(t('empty.noItems'))).toBeOnTheScreen();
+
+    rerender(
+      <SelectorContent
+        config={{ ...config(), data: [], emptyMessage: 'Nothing here' }}
+      />,
+    );
+    expect(screen.getByText('Nothing here')).toBeOnTheScreen();
+  });
+
   it('shows what stands in for the empty state, which says nothing', () => {
     render(
       <SelectorContent

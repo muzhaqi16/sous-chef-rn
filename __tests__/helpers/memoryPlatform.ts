@@ -252,8 +252,10 @@ export function createMemoryPlatform(): PlatformServices {
   };
 }
 
-export function installMemoryPlatform(): void {
-  installPlatform(createMemoryPlatform());
+export function installMemoryPlatform(): PlatformServices {
+  const platform = createMemoryPlatform();
+  installPlatform(platform);
+  return platform;
 }
 
 /** The intents every memory screen navigates with, for a test to spy on. */
