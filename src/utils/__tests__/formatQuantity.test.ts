@@ -90,6 +90,21 @@ describe('formatQuantityDisplay', () => {
     );
   });
 
+  it("writes the amount in the unit's own notation", () => {
+    expect(
+      formatQuantityDisplay(1.5, {
+        symbol: 'lb',
+        isDisplayedAsFraction: false,
+      }),
+    ).toBe('1.5 lb');
+    expect(
+      formatQuantityDisplay(0.5, {
+        symbol: 'tsp',
+        isDisplayedAsFraction: true,
+      }),
+    ).toBe('1/2 tsp');
+  });
+
   it('writes a weighed amount near a fraction as weighed, as its edit field does', () => {
     expect(formatQuantityDisplay(1.82, { symbol: 'lb' })).toBe('1.82 lb');
     expect(formatQuantityForInput(1.82)).toBe('1.82');

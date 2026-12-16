@@ -35,8 +35,10 @@ import {
 } from '../utils/receiptLineAmount';
 import {
   formatQuantityDisplay,
+  type ShownUnit,
   type UnitLabelSource,
 } from '#utils/formatQuantity';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { forgetReceipt } from '../offline/forgetReceipt';
 import {
   linkReceiptLines,
@@ -146,7 +148,7 @@ interface ListAmount {
   unitId: string;
   /** The unit as the line sheet's unit field shows it. */
   unitText: string;
-  unit: UnitLabelSource;
+  unit: ShownUnit;
 }
 
 /** A choice with its typed units, the amount's and its package size's, as ids. */
@@ -177,13 +179,18 @@ const askedBy = (
           | null;
       })
     | undefined,
+  units: UnitIndex,
 ): ListAmount | null =>
   listLine?.unit
     ? {
         quantity: listLine.quantity ?? 1,
         unitId: listLine.unit.id,
         unitText: listLine.unit.symbol,
-        unit: listLine.unit,
+        unit: {
+          ...listLine.unit,
+          isDisplayedAsFraction: units.get(listLine.unit.id)
+            ?.isDisplayedAsFraction,
+        },
       }
     : null;
 
@@ -287,6 +294,7 @@ export function useReceiptReview() {
   const pantryId = pantry?.id;
   const { heldUnitOf } = usePantryIntake(pantryId);
   const { resolveUnitId } = useResolveUnit();
+  const units = useUnitIndex();
   const { checkIn } = useReceiptCheckIn(listId);
   // What the lines held back at the last Add still lack, by line index.
   const [needs, setNeeds] = useState<Partial<Record<number, CheckInLineNeed>>>(
@@ -442,7 +450,7 @@ export function useReceiptReview() {
     const need = needs[index];
     if (need === 'amount') {
       // Asked against its list line; once unlinked, its count stands alone.
-      const asked = askedBy(links.get(index));
+      const asked = askedBy(links.get(index), units);
       if (asked) {
         return t('receipts.review.needsAmount', {
           amount: formatQuantityDisplay(asked.quantity, asked.unit),
@@ -474,7 +482,7 @@ export function useReceiptReview() {
       ? LINE_FACTS[refusedField]
       : undefined;
     const listLine = links.get(line.index);
-    const asked = askedBy(listLine);
+    const asked = askedBy(listLine, units);
     // A linked line in a unit reads its amount without the held stack.
     const bought =
       choice && asked ? receiptLineAmount(choice, listLine, null) : null;

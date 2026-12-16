@@ -1,8 +1,5 @@
 import type { TranslateFn } from '#i18n';
-import {
-  formatQuantityDisplay,
-  type UnitLabelSource,
-} from '#utils/formatQuantity';
+import { formatQuantityDisplay, type ShownUnit } from '#utils/formatQuantity';
 import type {
   ReceiptReviewRow,
   ReceiptRowStatus,
@@ -48,24 +45,39 @@ export function reviewSectionOf(row: ReceiptReviewRow): ReviewSection {
   return section === 'added' ? 'recorded' : section;
 }
 
+/** The device's unit an amount names: the one picked, else the one its text names. */
+type UnitNamedBy = (
+  unitId: string | null,
+  unitText: string,
+) => Pick<ShownUnit, 'isDisplayedAsFraction'> | undefined;
+
 // While the line keeps its printed unit, the known unit it names; else what
-// the user typed, as typed.
+// the user typed, as typed. Either reads its amount as the unit it names does.
 const shownUnitOf = (
   row: ReceiptReviewRow,
   choice: ReceiptLineChoice,
-): UnitLabelSource =>
-  row.measureUnit && choice.unitText === (row.unit ?? '')
+  unitNamedBy: UnitNamedBy,
+): ShownUnit => ({
+  ...(row.measureUnit && choice.unitText === (row.unit ?? '')
     ? row.measureUnit
-    : { symbol: choice.unitText };
+    : { symbol: choice.unitText }),
+  isDisplayedAsFraction: unitNamedBy(choice.unitId, choice.unitText)
+    ?.isDisplayedAsFraction,
+});
 
 const shownSizeUnitOf = (
   row: ReceiptReviewRow,
   size: NonNullable<ReceiptLineChoice['packageSize']>,
-): UnitLabelSource => {
+  unitNamedBy: UnitNamedBy,
+): ShownUnit => {
   const printed = row.packages?.size;
-  return printed?.measureUnit && size.unitText === printed.unit
-    ? printed.measureUnit
-    : { symbol: size.unitText };
+  return {
+    ...(printed?.measureUnit && size.unitText === printed.unit
+      ? printed.measureUnit
+      : { symbol: size.unitText }),
+    isDisplayedAsFraction: unitNamedBy(size.unitId, size.unitText)
+      ?.isDisplayedAsFraction,
+  };
 };
 
 /** What a line says under its name: its state, or what was chosen for it. */
@@ -73,6 +85,7 @@ export function reviewRowSubtitle(
   row: ReceiptReviewRow,
   matchFailed: boolean,
   t: TranslateFn,
+  unitNamedBy: UnitNamedBy,
 ): string {
   const { choice } = row;
   switch (row.status) {
@@ -120,10 +133,13 @@ export function reviewRowSubtitle(
                 count: choice.quantity,
                 size: formatQuantityDisplay(
                   choice.packageSize.quantity,
-                  shownSizeUnitOf(row, choice.packageSize),
+                  shownSizeUnitOf(row, choice.packageSize, unitNamedBy),
                 ),
               })
-            : formatQuantityDisplay(choice.quantity, shownUnitOf(row, choice)),
+            : formatQuantityDisplay(
+                choice.quantity,
+                shownUnitOf(row, choice, unitNamedBy),
+              ),
         },
       );
     }

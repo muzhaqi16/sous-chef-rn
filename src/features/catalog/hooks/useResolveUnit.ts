@@ -77,6 +77,7 @@ const heldUnitNamed = (units: readonly Unit[], typed: string) => {
  */
 export function useHeldUnitResolver() {
   const heldUnits = useUnits() ?? [];
+  const unitIndex = useUnitIndex();
 
   /** The unit a typed text names among those the device holds, at once. */
   const heldUnitFor = (unitText: string): ResolvedUnit | null => {
@@ -108,7 +109,13 @@ export function useHeldUnitResolver() {
     };
   };
 
-  return { heldUnitFor, pickedOrHeld };
+  /** The device's unit a field holds: the one picked, else the one its text names. */
+  const unitNamedBy = (picked: string | null, text: string) => {
+    const id = picked ?? heldUnitFor(text)?.id;
+    return id === undefined ? undefined : unitIndex.get(id);
+  };
+
+  return { heldUnitFor, pickedOrHeld, unitNamedBy };
 }
 
 /**

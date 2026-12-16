@@ -111,6 +111,12 @@ export interface UnitLabelSource {
   name?: string | null;
 }
 
+/** A unit an amount is shown in: its label, and its own notation where known. */
+export interface ShownUnit extends UnitLabelSource {
+  /** Absent, a cooking fraction wins over a decimal (`resolveQuantityNotation`). */
+  isDisplayedAsFraction?: boolean | null;
+}
+
 export interface UnitLabelOptions {
   /** `name` shows the unit's name in place of its short form. */
   form?: 'symbol' | 'name';
@@ -276,14 +282,21 @@ export function formatQuantityForInput(
 const isMillilitre = (symbol: string): boolean => symbol.toLowerCase() === 'ml';
 
 /**
- * Primary display, with g→kg / mL→L upscaling: 1500 g → "1.5 kg". Upscales by
- * the canonical symbol; kg and L read the same in every language.
+ * Primary display, in the unit's own notation, with g→kg / mL→L upscaling:
+ * 1500 g → "1.5 kg". Upscales by the canonical symbol; kg and L read the same
+ * in every language.
  */
 export function formatQuantityDisplay(
   quantity: number,
-  unit?: UnitLabelSource | null,
+  unit?: ShownUnit | null,
 ): string {
-  return displayPhrase(quantity, unit?.symbol, unitLabel(unit, { quantity }));
+  const notation = resolveQuantityNotation(unit?.isDisplayedAsFraction);
+  return displayPhrase(
+    quantity,
+    unit?.symbol,
+    unitLabel(unit, { quantity, notation }),
+    notation,
+  );
 }
 
 interface HeldAmount {
@@ -338,7 +351,7 @@ function displayPhrase(
 /** A package size, as `formatQuantityDisplay` shows it; null when none is stated. */
 export function formatNetWeightDisplay(
   netWeight?: number | null,
-  netWeightUnit?: UnitLabelSource | null,
+  netWeightUnit?: ShownUnit | null,
 ): string | null {
   if (!netWeight) return null;
   return formatQuantityDisplay(netWeight, netWeightUnit);

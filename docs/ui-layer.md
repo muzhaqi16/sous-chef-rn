@@ -777,8 +777,10 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
   which parses above the stock; it matches the stock in the seed's decimal or
   fraction form, or in the displayed form, so "use all of it" is never refused.
 - **`QuantityDisplay`** maps the unit's `isDisplayedAsFraction` onto its
-  `notation`. Only an explicit `isDisplayedAsFraction: false` — a unit nobody
-  halves — opts out of fractions.
+  `notation`, and `formatQuantityDisplay` reads it off the unit it is handed:
+  the API marks a pound decimal, so 1.5 lb reads `1.5 lb` and 1.5 cups
+  `1 1/2 cups`. Only an explicit `isDisplayedAsFraction: false` — a unit nobody
+  halves — opts out of fractions; a unit given by its label alone keeps them.
 - **`quantityInput`** holds the user's own text ("1 1/4"), but the API echoes
   it back as a stringified float, so a 1/3-cup recipe line comes back carrying
   `"0.33333334"`. Text no parser can read ("a pinch") is kept as written.

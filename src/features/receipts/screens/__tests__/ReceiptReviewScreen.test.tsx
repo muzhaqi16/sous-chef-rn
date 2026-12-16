@@ -23,6 +23,11 @@ import {
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import {
+  theReference,
+  unitIdOf,
+  type ReferenceSeed,
+} from '#/test-utils/builders/reference';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { aUsualStore, type StoreSeed } from '#/test-utils/builders/store';
 import {
@@ -151,6 +156,8 @@ interface Options {
   listsHeld?: boolean;
   /** Waits for the matcher's answer, or its failure. */
   matched?: boolean;
+  /** Units the device holds beside those its rows name. */
+  units?: ReferenceSeed['units'];
 }
 
 /**
@@ -165,6 +172,7 @@ async function openReview(
     heldStore = GIANT_EAGLE,
     listsHeld = true,
     matched = true,
+    units,
   }: Options = {},
 ) {
   const review = <ReceiptReviewScreen />;
@@ -188,6 +196,7 @@ async function openReview(
         }),
         ...(listsHeld ? [noShoppingLists] : []),
         ...(heldStore ? [aUsualStore({ store: heldStore })] : []),
+        ...(units ? [theReference({ units })] : []),
         scanned,
       ],
       link: api.link,
@@ -290,6 +299,55 @@ describe('ReceiptReviewScreen rows', () => {
     );
 
     expect(screen.getByText(/BANANAS · 1\.52 lb/)).toBeTruthy();
+  });
+
+  // The API shows a pound as a number and a cup in cooking fractions.
+  it('writes each amount in the notation of the unit it names', async () => {
+    await openReview(
+      receipt(
+        [
+          item('BANANAS', 0.74, { quantity: 1.5, unit: 'lb' }),
+          item('ZUCCHINI', 3.59),
+          item('FLOUR', 2.49),
+        ],
+        {
+          choices: {
+            0: lineChoice({
+              itemName: 'Bananas',
+              price: 0.74,
+              quantity: 1.5,
+              unitText: 'lb',
+            }),
+            1: lineChoice({
+              itemId: 'cat-zucchini',
+              itemName: 'Zucchini',
+              price: 3.59,
+              quantity: 1.5,
+              unitId: unitIdOf('lb'),
+              unitText: 'lb',
+            }),
+            2: lineChoice({
+              itemId: 'cat-flour',
+              itemName: 'Flour',
+              price: 2.49,
+              quantity: 1.5,
+              unitId: unitIdOf('cup'),
+              unitText: 'cup',
+            }),
+          },
+        },
+      ),
+      {
+        units: [
+          { id: unitIdOf('lb'), symbol: 'lb', isDisplayedAsFraction: false },
+          { id: unitIdOf('cup'), symbol: 'cup', isDisplayedAsFraction: true },
+        ],
+      },
+    );
+
+    expect(screen.getByText(/BANANAS · 1\.5 lb/)).toBeTruthy();
+    expect(screen.getByText(/ZUCCHINI · 1\.5 lb/)).toBeTruthy();
+    expect(screen.getByText(/FLOUR · 1 1\/2 cups/)).toBeTruthy();
   });
 
   // The API names the known unit a printed one stands for; the line reads it
