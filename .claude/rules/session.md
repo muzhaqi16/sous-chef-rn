@@ -7,6 +7,18 @@ paths:
   - 'src/apollo/logoutCleanup.ts'
   - 'src/store/resetManager.ts'
   - 'src/store/session*.ts'
+  - 'src/features/home/components/CreateHomeForm.tsx'
+  - 'src/features/home/screens/HomeManagement.tsx'
+  - 'src/features/home/screens/JoinHomeByCodeScreen.tsx'
+  - 'src/features/home/screens/useHomeDetailManagement.ts'
+  - 'src/features/notifications/components/InvitationAcceptanceModal.tsx'
+  - 'src/features/onboarding/components/OnboardingOffers.tsx'
+  - 'src/features/shoppingList/components/ShareCodeSection.tsx'
+  - 'src/features/shoppingList/components/ShareInviteSection.tsx'
+  - 'src/features/shoppingList/components/useShoppingListSelectorModal.tsx'
+  - 'src/features/shoppingList/hooks/usePendingListInvites.ts'
+  - 'src/features/shoppingList/screens/JoinByShareCodeScreen.tsx'
+  - 'src/features/shoppingList/screens/useInviteByToken.ts'
 ---
 
 # Session end and token rotation
