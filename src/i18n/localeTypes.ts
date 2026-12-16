@@ -51,10 +51,25 @@ type Translation<En, L> = {
 };
 
 /**
+ * A plural holds both `_one` and `_other`, at every depth. The app's Hermes
+ * build has no `Intl.PluralRules`, so `completePluralCategories` fills nothing
+ * there and i18next asks for one or other: a missing one renders the key.
+ */
+type PluralPairs<En> = {
+  [K in keyof En as K extends `${infer Base}_${'one' | 'other'}`
+    ? `${Base}_one` | `${Base}_other`
+    : never]: string;
+} & {
+  [K in keyof En as En[K] extends string ? never : K]: PluralPairs<En[K]>;
+};
+
+/**
  * One file's copy in every language, each holding exactly English's keys:
  * `locales satisfies Translations<typeof locales>`. A plural takes English's
- * suffixes; `completePluralCategories` fills the rest at init.
+ * suffixes, `_one` and `_other` at least; `completePluralCategories` fills the
+ * rest at init where the engine names them.
  */
 export type Translations<L extends Record<SupportedLanguage, unknown>> = {
-  [Lang in SupportedLanguage]: Translation<L['en'], L[Lang]>;
+  [Lang in SupportedLanguage]: Translation<L['en'], L[Lang]> &
+    PluralPairs<L['en']>;
 };

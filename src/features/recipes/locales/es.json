@@ -244,9 +244,11 @@
     "markedCookedSkippedUnit_other": "Receta marcada como cocinada. No se pudieron descontar {{count}} ingredientes: sus unidades no se convierten a las del inventario.",
     "markedCookedSkippedNames_one": "Receta marcada como cocinada. No se pudo descontar {{names}}.",
     "markedCookedSkippedNames_other": "Receta marcada como cocinada. No se pudieron descontar {{names}}.",
+    "markedCookedSkippedNamesMore_one": "Receta marcada como cocinada. No se pudieron descontar {{names}} ni {{count}} más.",
     "markedCookedSkippedNamesMore_other": "Receta marcada como cocinada. No se pudieron descontar {{names}} ni {{count}} más.",
     "markedCookedSkippedUnitNames_one": "Receta marcada como cocinada. No se pudo descontar {{names}}: su unidad no se convierte a la del inventario.",
     "markedCookedSkippedUnitNames_other": "Receta marcada como cocinada. No se pudieron descontar {{names}}: sus unidades no se convierten a las del inventario.",
+    "markedCookedSkippedUnitNamesMore_one": "Receta marcada como cocinada. No se pudieron descontar {{names}} ni {{count}} más: sus unidades no se convierten a las del inventario.",
     "markedCookedSkippedUnitNamesMore_other": "Receta marcada como cocinada. No se pudieron descontar {{names}} ni {{count}} más: sus unidades no se convierten a las del inventario.",
     "markedCooked": "¡Receta marcada como cocinada!",
     "markedCookedNotDeducted": "Receta marcada como cocinada. Tu despensa no cambió.",
@@ -404,6 +406,7 @@
     "cookedUnconfirmed": "Cocinada. Revisa tu despensa para ver qué se descontó.",
     "onlyLeft_one": "{{drawn}}. Solo quedaba {{left}}.",
     "onlyLeft_other": "{{drawn}}. Solo quedaban {{left}}.",
+    "onlyLeftMore_one": "{{drawn}}. Solo quedaban {{left}}, y {{count}} más no alcanzó.",
     "onlyLeftMore_other": "{{drawn}}. Solo quedaban {{left}}, y {{count}} más no alcanzaron."
   },
   "recipeFilters": {
