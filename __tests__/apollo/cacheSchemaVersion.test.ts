@@ -68,6 +68,10 @@ const shapeFiles = (): string[] => {
  * redefinition are different reasons to purge, and only the first moves the
  * hash above. Without this, a bump made for the second reason is invisible.
  */
+// shape-14: the API's 5.0.0-d712610 renames the edit suggestion's types under
+// a field the client still reads (`ItemSuggestionSubmission` then,
+// `ItemEditSuggestionSubmission` now), which an old blob would hand My Reports
+// as a kind it does not know.
 // shape-13: the API's units release gives every figure its unit
 // (`PantryItem.heldQuantity` a number then, a Quantity now).
 // shape-12: the API's vocabulary release keeps field names with a new shape
@@ -81,7 +85,7 @@ const shapeFiles = (): string[] => {
 // shape-9: `StorageLocation` gained a `version` and every read selects it, so a
 // location cached without one reads as incomplete offline. Purges those rows,
 // which no local write may stand in for (a version is never invented).
-const REVIEWED_CACHE_VERSION = 'shape-13';
+const REVIEWED_CACHE_VERSION = 'shape-14';
 
 /**
  * The API contract the persisted cache and the stored queue were last reviewed
@@ -90,7 +94,7 @@ const REVIEWED_CACHE_VERSION = 'shape-13';
  * `QUEUE_FORMAT` (`src/apollo/offlineQueue/queueStore.ts`); then record the
  * package here.
  */
-const REVIEWED_API_SCHEMA = '5.0.0-b7d020b-s9bf0df7758234804';
+const REVIEWED_API_SCHEMA = '5.0.0-d712610-s2352acc6aa2cba25';
 
 it('the stored shapes were reviewed against the installed API contract', () => {
   const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {

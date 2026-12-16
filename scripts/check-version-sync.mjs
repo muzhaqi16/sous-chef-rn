@@ -1,24 +1,16 @@
 #!/usr/bin/env node
-// The release version has to read the same on every platform, because two
-// mechanisms key off the value the RUNNING BUILD reports rather than the value
-// in package.json:
+// The release version has to read the same on every platform, because
+// `clientVersion()` in `src/apollo/clientIdentity.ts`, what the server matches
+// against its minimum-version gate, reads the value the RUNNING BUILD reports
+// rather than the value in package.json.
 //
-//   - `CURRENT_CACHE_VERSION = getVersion()` in
-//     `src/apollo/offline/ApolloCachePersistence.ts` purges the persisted MMKV
-//     cache when the version changes. A platform whose native version does not
-//     advance keeps a cache written by the previous release — including
-//     entities missing fields the new queries select.
-//   - `clientVersion()` in `src/apollo/clientIdentity.ts` is what the server
-//     matches against its minimum-version gate.
-//
-// `getVersion()` is native (`CFBundleShortVersionString` on iOS,
-// `versionName` on Android), so nothing in the JS build fails when one of them
-// drifts. That is what this script is for.
+// That value is native (`CFBundleShortVersionString` on iOS, `versionName` on
+// Android), so nothing in the JS build fails when one of them drifts. That is
+// what this script is for.
 //
 // NOT checked: iOS `CURRENT_PROJECT_VERSION` and Android `versionCode`. Those
-// are per-platform build counters on independent sequences, read by
-// `getBuildNumber()` rather than `getVersion()`, and neither mechanism above
-// looks at them.
+// are per-platform build counters on independent sequences, and the gate does
+// not look at them.
 //
 // Usage: node scripts/check-version-sync.mjs
 
