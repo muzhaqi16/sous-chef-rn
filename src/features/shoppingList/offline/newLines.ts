@@ -58,6 +58,7 @@ export function newLines(
         categoryName: line.categoryName,
         itemId: itemIdOf(item),
         unitId: line.unitId,
+        notes: line.notes,
         positionKey: line.positionKey,
       }),
     );

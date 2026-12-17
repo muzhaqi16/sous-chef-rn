@@ -17,6 +17,7 @@ import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPla
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useSetSelectedMealPlanId } from '#store/useAppStore';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
@@ -47,6 +48,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   items,
 }) => {
   const { t } = useTranslation();
+  const { toShoppingListMain } = useAppNavigation();
   const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const { activePlanId, mealPlan } = plan;
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
@@ -100,10 +102,13 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         visible={active?.type === 'shoppingList'}
         onClose={() => close('shoppingList')}
         onGenerate={async options => {
-          if (await generateShoppingList(options)) close('shoppingList');
+          if (!(await generateShoppingList(options))) return;
+          close('shoppingList');
+          toShoppingListMain();
         }}
         loading={generating}
         homeName={homeName}
+        generatedListIds={figures.generatedListIds}
       />
 
       <MealPlanSettingsSheet

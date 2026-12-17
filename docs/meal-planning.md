@@ -84,7 +84,7 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useAddRecipeToMealPlan`                                          | Adds a recipe to a chosen or current plan on a date clamped into its range                   |
 | `useAddToMealPlanSheet`                                           | Public entry point to `AddToMealPlanSheet`, used by `RecipeDetail`                           |
 | `useDuplicateMealPlan`                                            | Recreates a held plan under new dates                                                        |
-| `useGenerateShoppingList`                                         | Derives a shopping list from the plan's rows and the recipes held, and writes it local-first |
+| `useGenerateShoppingList`                                         | Derives a shopping list from the plan, its recipes and the pantry, and writes it local-first |
 | `useMealTemplates` / `useMealTemplate` / `useMealTemplateForEdit` | Held templates (search + category), one template grouped by day, the builder's edit read     |
 | `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
@@ -230,18 +230,48 @@ applied.
 ### Generating a shopping list
 
 The cart icon (or the settings sheet) opens `GenerateShoppingListSheet`: check pantry
-(default on), new list with an optional name, or an existing list.
-`useGenerateShoppingList` derives the lines on the client
-(`utils/deriveShoppingListFromMealPlan.ts`) from the plan's rows and each recipe's
+(default on), new list with an optional name, or an existing list. It names the lists
+the plan made before (from the figures, read online), since generating again repeats
+their items. `useGenerateShoppingList` derives the lines on the client
+(`domain/deriveShoppingListFromMealPlan.ts`) from the plan's rows and each recipe's
 held lines. A recipe the feed has not read yet, planned a moment ago, is waited for
-once while the API is up (`feedEngine.catchUp`):
+once while the API is up (`feedEngine.catchUp`).
 
-- ingredients are scaled by meal servings ÷ recipe servings;
-- lines aggregate on catalog item + exact unit;
-- custom meals, recipes with no ingredients, and ingredients without a catalog item or
-  unit are skipped and reported;
-- pantry coverage uses the selected pantry's rows; with none held it is not checked
-  and a toast says so.
+**What is shopped for** (`mealsToShopFor`): the meals dated today or later that nobody
+has cooked, in day order. With none, the person is told and no list is made. An
+ingredient is scaled by the meal's servings, else the plan's, over the recipe's; a
+recipe that states no servings is taken as written. Optional ingredients are left out,
+and one with no catalog item is listed by its name.
+
+**What the pantry covers** (`domain/pantryCover.ts`):
+
+- Online, `usePlanPantryMatches` asks `recipeIngredientMatches` once for each recipe
+  and number of servings, so two products of one food match. The same request reads
+  `missingIngredientsConnection`: a line with no stock that is not in it is a pantry
+  basic (salt, oil), which is named to check rather than listed.
+- With the API out of reach, or when any of those reads fails, the whole list uses the
+  device's own match, the stacks of the exact item. It knows no basics. The two are
+  never mixed in one list.
+- A stack covers a meal only if its date has not passed on the meal's day; a long-life
+  estimate never passes. Meals take their share of each stack in day order, so one pack
+  covers an amount once.
+- A stack whose amount cannot be compared with the need (a loaf against grams) covers
+  nothing, and the line carries the note "You have some at home", which its row shows.
+  A few spoons of such food (olive oil from a bottle) are named to check instead,
+  unless a meal needs them after the bottle's date.
+- With the check off, or no pantry held, everything is listed.
+
+**What is listed**: an item is one line, summed over units that convert by their own
+factors (`src/entities/unit/domain/conversion.ts`), with a line for each unit that does
+not. `buyableAmount` then rounds once, always up: a count or package to a whole one, a
+measure to a readable step, and 15 g, 4 tbsp or less to no measure: the line is sent
+with no amount, which the app and the API both read as one to buy.
+
+The derive answers three groups: the lines to buy, the ingredients at home and those to
+check. The list opens on the Shopping tab under one toast with the two counts and, below
+them, what to check and, when the check was partial, that it was. The counts are of
+ingredients: one in two units is two lines, which the API merges into one with the
+second amount in its note.
 
 The derive runs on a WHOLE source only. A plan the device does not hold, or one naming
 a recipe it cannot read, is refused with a toast and nothing is sent, and so is a plan

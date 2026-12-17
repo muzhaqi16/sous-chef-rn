@@ -11,6 +11,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   answerReach,
@@ -23,10 +24,13 @@ import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { PlanPantryMatchesDocument } from '#features/mealPlan/offline/planPantryMatches.generated';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
+import { addDaysToKey } from '#domain/dateKey';
+import { todayKey } from '#utils/dateUtils';
 import { t } from '#i18n';
 import { useGenerateShoppingList } from '../useGenerateShoppingList';
 
@@ -39,6 +43,9 @@ import { useGenerateShoppingList } from '../useGenerateShoppingList';
 const PLAN_ID = 'plan-1';
 const PLAN_NAME = 'Week One';
 const RECIPE_NAME = 'Sunday Stew';
+const TODAY = todayKey();
+const YESTERDAY = addDaysToKey(TODAY, -1);
+const TOMORROW = addDaysToKey(TODAY, 1);
 
 const PLAN_SCOPE = { kind: SyncScopeKind.MealPlan, id: PLAN_ID };
 const RECIPE_SCOPE = { kind: SyncScopeKind.Recipe, id: 'recipe-1' };
@@ -71,20 +78,35 @@ const manyLines = (count: number) =>
     ingredient(`ri-${i}`, `item-${i}`, 1),
   );
 
+/** A meal of a recipe planned for today, for the plan's servings unless stated. */
+const aMealOf = (
+  recipeId: string,
+  fields: Partial<Parameters<typeof aPlannedMeal>[0]> = {},
+) =>
+  aPlannedMeal({
+    id: `meal-${recipeId}`,
+    plannedOn: TODAY,
+    recipe: { id: recipeId },
+    customMealName: null,
+    ...fields,
+  });
+
 /** The plan holding a meal of `recipe-1` for `servings`, and one custom meal. */
-const thePlan = (servings = 4) =>
-  aMealPlan({
-    id: PLAN_ID,
-    name: PLAN_NAME,
-    homeId: 'home-1',
-    meals: [
-      aPlannedMeal({
-        id: 'mpi-1',
-        servings,
-        recipe: { id: 'recipe-1' },
-        customMealName: null,
-      }),
-      aPlannedMeal({ id: 'mpi-2', mealType: 'LUNCH' }),
+const thePlan = (
+  servings = 4,
+  meals = [
+    aMealOf('recipe-1', { id: 'mpi-1', servings }),
+    aPlannedMeal({ id: 'mpi-2', plannedOn: TODAY, mealType: 'LUNCH' }),
+  ],
+) => aMealPlan({ id: PLAN_ID, name: PLAN_NAME, homeId: 'home-1', meals });
+
+/** The selected pantry, holding two pieces of `item-1`. */
+const thePantry = () =>
+  aPantry({
+    id: 'pantry-1',
+    selected: true,
+    items: [
+      aPantryItem({ id: 'stack-1', item: { id: 'item-1' }, quantity: 2 }),
     ],
   });
 
@@ -255,7 +277,7 @@ describe('generating a shopping list from a meal plan', () => {
     expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  it('makes one list for the planned meals, naming the plan, and skips the one with no recipe', async () => {
+  it('makes one list for the planned meals, naming the plan, and takes nothing from one with no recipe', async () => {
     const { generate, server } = renderGenerate([thePlan(), stew(twoLines())]);
 
     const response = await generate();
@@ -310,7 +332,7 @@ describe('generating a shopping list from a meal plan', () => {
 
   // Straight after an import a recipe's lines name no item; the server links
   // them on a background job, and the feed brings the links.
-  it('builds from a held recipe as it stands, leaving out a line not linked yet', async () => {
+  it('builds from a held recipe as it stands, naming a line not linked yet', async () => {
     const { generate, server } = renderGenerate(
       [
         thePlan(),
@@ -326,7 +348,11 @@ describe('generating a shopping list from a meal plan', () => {
     const response = await generate();
 
     expect(reachReads(server)).toHaveLength(1);
-    expect(response).toMatchObject({ lineCount: 1 });
+    expect(response).toMatchObject({ lineCount: 2 });
+    expect(sentLines(server)[0]?.map(line => line.item)).toEqual([
+      { itemId: 'item-1' },
+      { inline: expect.objectContaining({ name: 'Ingredient ri-2' }) },
+    ]);
   });
 
   it('sends 50 of 63 lines with the create, the rest as an add, and reports all of them', async () => {
@@ -340,18 +366,12 @@ describe('generating a shopping list from a meal plan', () => {
     expect(sentLines(server).map(lines => lines.length)).toEqual([50, 13]);
     expect(response).toMatchObject({ lineCount: 63 });
     expect(jest.mocked(toastService.success).mock.calls).toEqual([
-      [
-        t('generateShoppingList.createdSuccess', {
-          name: t('generateShoppingList.defaultName', { name: PLAN_NAME }),
-          count: 63,
-          shared: '',
-        }),
-      ],
+      ['63 items to buy', { detail: undefined }],
     ]);
   });
 
   describe('into a list the person picked', () => {
-    it('adds the lines to it and names it, rather than a list it made', async () => {
+    it('adds the lines to it, rather than to a list it made', async () => {
       const { generate, server } = renderGenerate([
         thePlan(),
         stew(twoLines()),
@@ -360,29 +380,16 @@ describe('generating a shopping list from a meal plan', () => {
       const response = await generate({
         checkPantry: false,
         shoppingListId: 'list-9',
-        shoppingListName: 'Weekly shop',
       });
 
       expect(response).toEqual({ shoppingListId: 'list-9', lineCount: 2 });
+      expect(useStore.getState().selectedShoppingListId).toBe('list-9');
       expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
       expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
         expect.objectContaining({
           input: expect.objectContaining({ shoppingListId: 'list-9' }),
         }),
       ]);
-      expect(toastService.success).toHaveBeenCalledWith(
-        t('toasts.addedItemsToList', { count: 2, listName: 'Weekly shop' }),
-      );
-    });
-
-    it('says the lines went to the shopping list when its name is not held', async () => {
-      const { generate } = renderGenerate([thePlan(), stew(twoLines())]);
-
-      await generate({ checkPantry: false, shoppingListId: 'list-9' });
-
-      expect(toastService.success).toHaveBeenCalledWith(
-        t('toasts.addedItems', { count: 2 }),
-      );
     });
 
     it('shows the lines on their way, and takes them back when the add is refused', async () => {
@@ -421,48 +428,302 @@ describe('generating a shopping list from a meal plan', () => {
     });
   });
 
-  it('deducts nothing and says the pantry was not checked when none of it is held', async () => {
-    const { generate, server } = renderGenerate([thePlan(), stew(twoLines())]);
+  describe('the meals it shops for', () => {
+    it('leaves out a past meal and a cooked one, whose recipes it never reads', async () => {
+      const { generate, server } = renderGenerate([
+        thePlan(4, [
+          aMealOf('recipe-past', { plannedOn: YESTERDAY }),
+          aMealOf('recipe-cooked', { isCompleted: true }),
+          aMealOf('recipe-1', { plannedOn: TOMORROW }),
+        ]),
+        stew(twoLines()),
+      ]);
 
-    await generate({});
+      await generate();
 
-    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
-      { value: 6, unit: { id: 'unit-pc' } },
-      { value: 2, unit: { id: 'unit-pc' } },
-    ]);
-    expect(toastService.info).toHaveBeenCalledWith(
-      t('generateShoppingList.pantryNotChecked'),
-    );
-    expect(toastService.info).not.toHaveBeenCalledWith(
-      t('generateShoppingList.pantryPartlyChecked'),
-    );
+      // The plan is for four and the recipe for two.
+      expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
+        { value: 6, unit: { id: 'unit-pc' } },
+        { value: 2, unit: { id: 'unit-pc' } },
+      ]);
+    });
+
+    it('says nothing is left to shop for once every meal is past or cooked', async () => {
+      const { generate, server } = renderGenerate([
+        thePlan(4, [
+          aMealOf('recipe-1', { plannedOn: YESTERDAY }),
+          aMealOf('recipe-1', { id: 'mpi-2', isCompleted: true }),
+        ]),
+        stew(twoLines()),
+      ]);
+
+      expect(await generate()).toBeNull();
+      sendsNothing(server);
+      expect(toastService.info).toHaveBeenCalledWith(
+        t('generateShoppingList.nothingLeft'),
+      );
+    });
   });
 
-  // A pantry the device holds is held whole, so the check is complete offline.
-  it('deducts the stock the pantry holds', async () => {
-    const { generate, server } = renderGenerate([
-      thePlan(),
-      stew(twoLines()),
-      aPantry({
-        id: 'pantry-1',
-        selected: true,
-        items: [
-          aPantryItem({ id: 'stack-1', item: { id: 'item-1' }, quantity: 2 }),
+  describe('looking in the pantry', () => {
+    const named = (id: string) => ({ ingredient: { id } });
+    const unmatched = {
+      availableQuantity: { value: 0, unitId: 'unit-pc' },
+      matchedPantryItem: null,
+      alternativeMatches: [],
+    };
+    /** The server matching `ri-1` to the pantry's stack of two, and `ri-2` to none. */
+    const matching = ({ missing }: { missing: readonly string[] }) =>
+      serving().answersFrom(PlanPantryMatchesDocument, ({ recipeId }) => ({
+        recipeIngredientMatches: [
+          {
+            ...named('ri-1'),
+            availableQuantity: { value: 2, unitId: 'unit-pc' },
+            matchedPantryItem: { id: 'stack-1' },
+            alternativeMatches: [],
+          },
+          { ...named('ri-2'), ...unmatched },
         ],
-      }),
-    ]);
+        recipe: {
+          id: String(recipeId),
+          missingIngredientsConnection: {
+            edges: missing.map(id => ({ node: { id } })),
+          },
+        },
+      }));
+    const summary = () => jest.mocked(toastService.success).mock.calls;
 
-    await generate({});
+    it('asks the server once for each recipe and number of servings', async () => {
+      const server = matching({ missing: ['ri-2'] });
+      const { generate } = renderGenerate(
+        [
+          thePlan(4, [
+            aMealOf('recipe-1'),
+            aMealOf('recipe-1', { id: 'again', plannedOn: TOMORROW }),
+            aMealOf('recipe-1', { id: 'for-two', servings: 2 }),
+            aMealOf('recipe-2'),
+          ]),
+          stew(twoLines()),
+          aRecipe({
+            id: 'recipe-2',
+            servings: 2,
+            lines: [ingredient('ri-3', 'item-3', 1)],
+          }),
+          thePantry(),
+        ],
+        { server },
+      );
 
-    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
-      { value: 4, unit: { id: 'unit-pc' } },
-      { value: 2, unit: { id: 'unit-pc' } },
-    ]);
-    expect(toastService.info).not.toHaveBeenCalledWith(
-      t('generateShoppingList.pantryPartlyChecked'),
+      await generate({});
+
+      expect(
+        server
+          .requestsFor(PlanPantryMatchesDocument)
+          .map(
+            ({ pantryId, recipeId, servingsToCook }) =>
+              `${pantryId} ${recipeId} for ${servingsToCook}`,
+          )
+          .sort(),
+      ).toEqual([
+        'pantry-1 recipe-1 for 2',
+        'pantry-1 recipe-1 for 4',
+        'pantry-1 recipe-2 for 4',
+      ]);
+    });
+
+    it('takes off what the server matches, and names a basic to check', async () => {
+      const server = matching({ missing: [] });
+      const { generate } = renderGenerate(
+        [thePlan(), stew(twoLines()), thePantry()],
+        { server },
+      );
+
+      await generate({});
+
+      expect(sentLines(server)).toEqual([
+        [
+          expect.objectContaining({
+            item: { itemId: 'item-1' },
+            quantity: { value: 4, unit: { id: 'unit-pc' } },
+          }),
+        ],
+      ]);
+      expect(summary()).toEqual([
+        ['1 item to buy', { detail: 'Check that you have: Ingredient ri-2' }],
+      ]);
+    });
+
+    it('says how many ingredients are at home', async () => {
+      const server = matching({ missing: ['ri-2'] });
+      const seed = [
+        thePlan(2),
+        stew([
+          ingredient('ri-1', 'item-1', 1),
+          ingredient('ri-2', 'item-2', 1),
+        ]),
+        thePantry(),
+      ];
+      const { generate } = renderGenerate(seed, { server });
+
+      await generate({});
+
+      expect(summary()).toEqual([
+        ['1 item to buy · 1 already at home', { detail: undefined }],
+      ]);
+    });
+
+    it('makes no list when the pantry covers the plan', async () => {
+      const server = matching({ missing: [] });
+      const { generate } = renderGenerate(
+        [thePlan(2), stew([ingredient('ri-1', 'item-1', 2)]), thePantry()],
+        { server },
+      );
+
+      expect(await generate({})).toBeNull();
+      sendsNothing(server);
+      expect(toastService.info).toHaveBeenCalledWith(
+        t('generateShoppingList.nothingToBuy'),
+        { detail: undefined },
+      );
+    });
+
+    it.each<[string, () => EdgeServer]>([
+      [
+        'with the API out of reach',
+        () => {
+          useStore.setState({ apiReachable: false });
+          return serving();
+        },
+      ],
+      [
+        'when one recipe cannot be matched',
+        () =>
+          matching({ missing: [] }).fails(
+            PlanPantryMatchesDocument,
+            new Error('timeout'),
+            { when: ({ recipeId }) => recipeId === 'recipe-2' },
+          ),
+      ],
+    ])(
+      'takes off its exact items %s, and says the check was partial',
+      async (_, reach) => {
+        const server = reach();
+        const { generate } = renderGenerate(
+          [
+            thePlan(4, [aMealOf('recipe-1'), aMealOf('recipe-2')]),
+            stew(twoLines()),
+            aRecipe({
+              id: 'recipe-2',
+              servings: 2,
+              lines: [ingredient('ri-3', 'item-3', 1)],
+            }),
+            thePantry(),
+          ],
+          { server },
+        );
+
+        await generate({});
+
+        // Two of the six pieces are held.
+        expect(
+          sentLines(server)[0]?.map(line => [line.item, line.quantity]),
+        ).toEqual([
+          [{ itemId: 'item-1' }, { value: 4, unit: { id: 'unit-pc' } }],
+          [{ itemId: 'item-2' }, { value: 2, unit: { id: 'unit-pc' } }],
+          [{ itemId: 'item-3' }, { value: 2, unit: { id: 'unit-pc' } }],
+        ]);
+        expect(summary()).toEqual([
+          [
+            '3 items to buy',
+            { detail: t('generateShoppingList.pantryPartlyChecked') },
+          ],
+        ]);
+      },
     );
-    expect(toastService.info).not.toHaveBeenCalledWith(
-      t('generateShoppingList.pantryNotChecked'),
-    );
+
+    it('names what to check beside a partial check', async () => {
+      useStore.setState({ apiReachable: false });
+      const { generate } = renderGenerate([
+        theReference({
+          units: [
+            {
+              id: 'unit-tbsp',
+              symbol: 'tbsp',
+              type: 'VOLUME',
+              conversionFactor: 14.79,
+            },
+            { id: 'unit-pc', symbol: 'pc', type: 'COUNT', conversionFactor: 1 },
+          ],
+        }),
+        thePlan(2),
+        stew([
+          { ...ingredient('ri-1', 'item-1', 1), unit: 'tbsp' },
+          ingredient('ri-2', 'item-2', 1),
+        ]),
+        thePantry(),
+      ]);
+
+      await generate({});
+
+      expect(summary()).toEqual([
+        [
+          '1 item to buy',
+          {
+            detail: `Check that you have: Ingredient ri-1\n${t(
+              'generateShoppingList.pantryPartlyChecked',
+            )}`,
+          },
+        ],
+      ]);
+    });
+
+    it('says it was not looked in when the device does not hold it', async () => {
+      const { generate, server } = renderGenerate([
+        thePlan(),
+        stew(twoLines()),
+      ]);
+
+      await generate({});
+
+      expect(server.requestsFor(PlanPantryMatchesDocument)).toEqual([]);
+      expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
+        { value: 6, unit: { id: 'unit-pc' } },
+        { value: 2, unit: { id: 'unit-pc' } },
+      ]);
+      expect(summary()).toEqual([
+        [
+          '2 items to buy',
+          { detail: t('generateShoppingList.pantryNotChecked') },
+        ],
+      ]);
+    });
+
+    it('counts an ingredient listed in two units as one item', async () => {
+      const { generate, server } = renderGenerate([
+        thePlan(2),
+        stew([
+          ingredient('ri-1', 'item-1', 1),
+          { ...ingredient('ri-2', 'item-1', 1), unit: 'bunch' },
+        ]),
+      ]);
+
+      await generate({ checkPantry: false });
+
+      expect(sentLines(server)[0]).toHaveLength(2);
+      expect(summary()).toEqual([['1 item to buy', { detail: undefined }]]);
+    });
+
+    it('is left out when the person turns it off', async () => {
+      const { generate, server } = renderGenerate([
+        thePlan(),
+        stew(twoLines()),
+        thePantry(),
+      ]);
+
+      await generate({ checkPantry: false });
+
+      expect(server.requestsFor(PlanPantryMatchesDocument)).toEqual([]);
+      expect(summary()).toEqual([['2 items to buy', { detail: undefined }]]);
+    });
   });
 });

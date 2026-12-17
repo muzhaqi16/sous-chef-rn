@@ -33,6 +33,7 @@ import {
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
+import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
@@ -160,6 +161,50 @@ describe('the meal plan tab', () => {
     expect(
       screen.getByText(standInText('RecipeDetail', { recipeId: 'recipe-1' })),
     ).toBeVisible();
+  });
+
+  it('makes a shopping list from the plan, and opens it', async () => {
+    const server = new EdgeServer().answersFrom(
+      CreateShoppingListDocument,
+      variables => ({
+        createShoppingList: {
+          __typename: 'CreateShoppingListPayload',
+          shoppingList: { id: mintedIdOf(variables), name: 'Lasagna shop' },
+        },
+      }),
+    );
+    await openPlans(server, {
+      seed: [
+        aRecipe({
+          id: 'recipe-1',
+          name: 'Lasagna',
+          servings: 3,
+          lines: [
+            {
+              id: 'ri-1',
+              name: 'Passata',
+              quantity: 0.4,
+              unit: 'can',
+              item: { id: 'item-passata' },
+            },
+          ],
+        }),
+      ],
+    });
+    const user = userEvent.setup();
+
+    await user.press(
+      screen.getByLabelText(t('mealPlanMain.generateShoppingListLabel')),
+    );
+    await user.press(
+      screen.getByRole('button', { name: t('generateShoppingList.generate') }),
+    );
+
+    expect(await screen.findByText('Lasagna shop')).toBeVisible();
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('generateShoppingList.toBuy', { count: 1 }),
+      expect.anything(),
+    );
   });
 
   it('points at starting a plan when there is none', async () => {

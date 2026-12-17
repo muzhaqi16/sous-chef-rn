@@ -11,6 +11,7 @@ export interface NewLineShown {
   /** The item it names; omitted, the one the request's item names. */
   readonly itemId?: string | null;
   readonly unitId?: string | null;
+  readonly notes?: string | null;
   /** The place the add asks for; none puts it on top. */
   readonly positionKey?: string | null;
 }

@@ -130,7 +130,7 @@ function completeLine(
     quantityInput: line.quantityInput ?? null,
     unitLabel: line.unitLabel ?? null,
     categoryName: line.categoryName ?? null,
-    notes: null,
+    notes: line.notes ?? null,
     positionKey: line.positionKey ?? '',
     storeDepartment: item?.storeDepartment ?? StoreDepartment.Other,
     storeDepartmentOverride: null,

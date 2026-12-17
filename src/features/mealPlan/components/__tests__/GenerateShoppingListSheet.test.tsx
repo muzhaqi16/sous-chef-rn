@@ -36,6 +36,7 @@ const defaultProps = {
   onClose: jest.fn(),
   onGenerate: jest.fn(),
   loading: false,
+  generatedListIds: [],
 };
 
 describe('GenerateShoppingListSheet', () => {
@@ -86,6 +87,20 @@ describe('GenerateShoppingListSheet', () => {
   it('does not show home sharing info when homeName is not provided', () => {
     renderSheet();
     expect(screen.queryByText(/shared with/)).toBeNull();
+  });
+
+  it('names the lists the plan made before, and says their items would repeat', () => {
+    renderSheet({ generatedListIds: ['sl-1', 'sl-2'] });
+    expect(
+      screen.getByText(
+        /already has lists: (?=.*Weekly Groceries)(?=.*Party Supplies).*repeats their items/,
+      ),
+    ).toBeVisible();
+  });
+
+  it('warns of no repeat for a plan that made no list', () => {
+    renderSheet();
+    expect(screen.queryByText(/already has/)).toBeNull();
   });
 
   it('shows custom name input in "new" mode', () => {
@@ -151,7 +166,7 @@ describe('GenerateShoppingListSheet', () => {
     });
   });
 
-  it('generates into the list picked, and names it', async () => {
+  it('generates into the list picked', async () => {
     const user = userEvent.setup();
     renderSheet();
     await user.press(screen.getByText('Existing List'));
@@ -161,7 +176,6 @@ describe('GenerateShoppingListSheet', () => {
       checkPantry: true,
       name: undefined,
       shoppingListId: 'sl-2',
-      shoppingListName: 'Party Supplies',
     });
   });
 
