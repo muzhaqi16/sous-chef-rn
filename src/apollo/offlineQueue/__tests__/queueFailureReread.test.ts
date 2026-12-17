@@ -23,6 +23,7 @@ import { queueManager } from '../queueManager';
 import { queueStore } from '../queueStore';
 import { makeQueuedMutation } from '#/test-utils/queuedMutation';
 import { operationLog } from '#/test-utils/operationLog';
+import type { FailedMutationInfo } from '../types';
 
 const mockClientHolder: { client: ApolloClient | null } = { client: null };
 // The handler reads the client at call time, so each test's holds.
@@ -55,7 +56,7 @@ const rowNames = (client: ApolloClient) =>
     ?.home?.invitesConnection.edges.map(edge => edge.node.email);
 
 /** The server would not take the revoke: the invite still stands. */
-const refusedRevoke = {
+const refusedRevoke: FailedMutationInfo = {
   mutationId: 'q-1',
   operationName: operationNameOf(DeleteHomeInviteDocument),
   entityType: 'HomeInvite',
@@ -63,7 +64,7 @@ const refusedRevoke = {
   subjectType: 'HomeInvite',
   variables: { input: { id: 'invite-1' } },
   error: {
-    type: 'server' as const,
+    type: 'server',
     message: 'refused',
     code: 'VALIDATION_ERROR',
     timestamp: 0,

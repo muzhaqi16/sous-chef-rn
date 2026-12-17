@@ -82,6 +82,7 @@ function renderPantryTab({
   params,
   noHome = false,
   homesUnread = false,
+  pantriesUnread = false,
   pantries = [kitchen],
   role = 'OWNER',
   layout,
@@ -96,6 +97,8 @@ function renderPantryTab({
   noHome?: boolean;
   /** The feed has not read the homes yet: none of them is held. */
   homesUnread?: boolean;
+  /** The feed has read the home but not its pantries yet. */
+  pantriesUnread?: boolean;
   pantries?: readonly PantrySeed[];
   role?: 'OWNER' | 'GUEST';
   /** Where the device lays out each view as it mounts. */
@@ -124,6 +127,7 @@ function renderPantryTab({
     name: 'Smith Home',
     role,
     pantries: pantries.map(({ id }) => id),
+    pantriesRead: !pantriesUnread,
   });
   renderTabOnDevice(
     'Pantry',
@@ -135,7 +139,9 @@ function renderPantryTab({
         : [
             account,
             noHome ? noHomes : home,
-            ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'h1' })),
+            ...(pantriesUnread ? [] : pantries).map(pantry =>
+              aPantry({ ...pantry, homeId: 'h1' }),
+            ),
           ],
       layout,
       ...(server && { link: server.link, feed: true }),
@@ -304,24 +310,30 @@ describe('the list', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('online, with no home downloaded yet, waits rather than calling it empty', () => {
-    useStore.setState({ selectedPantryId: null });
-    renderPantryTab({ homesUnread: true });
+  it.each([
+    ['no home', { homesUnread: true }],
+    ['a home but not its pantries', { pantriesUnread: true }],
+  ])(
+    'online, with %s downloaded yet, waits rather than calling it empty',
+    (_, unread) => {
+      useStore.setState({ selectedPantryId: null });
+      renderPantryTab(unread);
 
-    expect(pantryScreen().getByText(t('labels.pantry'))).toBeVisible();
-    expect(
-      screen.queryByTestId(pantryTestIDs.emptyState),
-    ).not.toBeOnTheScreen();
-    expect(screen.queryByTestId(kitTestIDs.stateError)).not.toBeOnTheScreen();
-    // Nothing is held yet, so no location has a count, not a count of 0.
-    expect(
-      within(
-        screen.getByTestId(
-          kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, 'all'),
-        ),
-      ).queryByText('0'),
-    ).not.toBeOnTheScreen();
-  });
+      expect(pantryScreen().getByText(t('labels.pantry'))).toBeVisible();
+      expect(
+        screen.queryByTestId(pantryTestIDs.emptyState),
+      ).not.toBeOnTheScreen();
+      expect(screen.queryByTestId(kitTestIDs.stateError)).not.toBeOnTheScreen();
+      // Nothing is held yet, so no location has a count, not a count of 0.
+      expect(
+        within(
+          screen.getByTestId(
+            kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, 'all'),
+          ),
+        ).queryByText('0'),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('online, when the homes cannot be read, says so and reads them again on a retry', async () => {
     const server = new EdgeServer();

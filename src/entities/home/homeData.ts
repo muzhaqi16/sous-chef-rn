@@ -242,6 +242,8 @@ export function useHomeListings({
 }): {
   homes: readonly HomeListing[] | undefined;
   loading: boolean;
+  /** Not every pantry the person reaches is held, and the rest are on their way. */
+  pantriesLoading: boolean;
   refetch: () => Promise<void>;
 } {
   const store = heldReplica();
@@ -268,6 +270,13 @@ export function useHomeListings({
   return {
     homes: active ? homes : undefined,
     loading: active && heldReadLoading({ held, offline, stalled }),
+    pantriesLoading:
+      active &&
+      heldReadLoading({
+        held: homes?.every(home => home.pantriesComplete) ?? false,
+        offline,
+        stalled,
+      }),
     refetch: readFeedAgain,
   };
 }

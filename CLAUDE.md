@@ -166,9 +166,9 @@ reasoning: `docs/architecture.md`.
 
 - **Transport and storage types come from codegen**, never hand-written; the
   app's domain types are written in `domain/`.
-- **Never hard-code an operation, `__typename`, entity, field name or error
-  code**: derive it from the generated `*Document`, `schemaTypes`, `ErrorCode`
-  or `TopLevelErrorCode`, in fixtures too.
+- **Never write a contract value (an operation, `__typename`, field name or
+  error code) where no generated type checks it**: type it with the generated
+  type, or derive it from `*Document`, `ErrorCode` or `TopLevelErrorCode`.
 - **A condition the types say cannot matter is an error**
   (`no-unnecessary-condition`, all production `src/`). **Never delete a runtime
   guard to satisfy it**: delete a dead branch, or widen the type where DECLARED

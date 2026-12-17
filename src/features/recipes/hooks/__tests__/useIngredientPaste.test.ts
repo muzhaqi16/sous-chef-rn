@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -78,14 +79,13 @@ describe('useIngredientPaste', () => {
     {
       name: 'says a plan is needed, and adds nothing, when the server refuses for one',
       server: () =>
-        new EdgeServer().fails(ParsedIngredientLinesDocument, {
-          message: 'refused',
-          extensions: {
-            code: TopLevelErrorCode.PremiumRequired,
+        new EdgeServer().fails(
+          ParsedIngredientLinesDocument,
+          aRefusal(TopLevelErrorCode.PremiumRequired, {
             feature: 'INGREDIENT_PASTE',
             plan: 'PREMIUM',
-          },
-        }),
+          }),
+        ),
       copy: 'This needs a Premium plan.',
     },
   ])('$name', async ({ server, copy }) => {

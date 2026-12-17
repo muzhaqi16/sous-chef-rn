@@ -29,7 +29,6 @@ import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/Spo
 import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
-import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { GUIDE_TOURS } from '#domain/guides';
 import {
   useHasOwnRecipe,
@@ -42,7 +41,6 @@ import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
 import { RecipeFilterSheet } from '#features/recipes/components/RecipeFilterSheet';
 import { ActiveFilterChipsRow } from '#features/recipes/components/ActiveFilterChipsRow';
 import { Text } from '#components/atoms/Text';
-import { RecipeDiscoveryHeader } from '#features/recipes/components/RecipeDiscoveryHeader';
 import { useDiscoveryPantry } from '#features/recipes/hooks/useCatalogDiscovery';
 import { Screen } from '#components/templates/Screen';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -111,7 +109,7 @@ const RecipeMainInner: React.FC = () => {
     | 'savedButton'
     | 'myRecipesButton'
     | 'pantryButton'
-    | 'discoveryHeader';
+    | 'firstRecipe';
 
   // Single state for all layout rects — avoids 4 separate re-renders
   const [buttonRects, setButtonRects] = useState<
@@ -139,11 +137,6 @@ const RecipeMainInner: React.FC = () => {
     GUIDE_TOURS.cook,
   );
   const offline = useIsApiUnavailable();
-  const { ref: discoveryRef, measure: measureDiscovery } = useMeasuredRect(
-    cookGuideStarted
-      ? rect => setButtonRect('discoveryHeader', rect)
-      : undefined,
-  );
   const cookGuide = useTutorialSequence({
     tourId: GUIDE_TOURS.cook,
     steps: [
@@ -154,7 +147,7 @@ const RecipeMainInner: React.FC = () => {
         subtitle: offline
           ? t('recipes.cookGuideOffline')
           : t('recipes.cookGuideSuggestions'),
-        rectKey: 'discoveryHeader',
+        rectKey: 'firstRecipe',
       },
       // The tab's own pantry tip: seeing either counts for both.
       {
@@ -170,13 +163,13 @@ const RecipeMainInner: React.FC = () => {
         featureId: 'cook_guide_cook',
         title: t('recipes.cookGuideCook', { tab: t('labels.mealPlan') }),
         subtitle: '',
-        rectKey: 'discoveryHeader',
+        rectKey: 'firstRecipe',
         presentation: 'inline',
         advanceOn: { event: 'recipe.cooked' },
       },
     ],
     targetRects: {
-      discoveryHeader: buttonRects.discoveryHeader ?? null,
+      firstRecipe: buttonRects.firstRecipe ?? null,
       pantryButton: buttonRects.pantryButton ?? null,
     },
     canStart: cookGuideStarted,
@@ -294,22 +287,6 @@ const RecipeMainInner: React.FC = () => {
     },
   ];
 
-  // `measured` for the one copy the cook guide points at: the list's cover
-  // repeats the header, and two views cannot share one ref.
-  const discoveryHeader = (measured: boolean) =>
-    screen.showDiscovery ? (
-      <RecipeDiscoveryHeader
-        fromPantry={screen.discovery.mode === 'pantry'}
-        busy={screen.discovery.loading || screen.discovery.refreshing}
-        onRefresh={screen.discovery.refresh}
-        measured={
-          measured
-            ? { ref: discoveryRef, measure: measureDiscovery }
-            : undefined
-        }
-      />
-    ) : null;
-
   const SearchResultsHeader = (() => {
     if (!screen.showSearchResults) return null;
     return (
@@ -338,7 +315,7 @@ const RecipeMainInner: React.FC = () => {
     );
   })();
 
-  const recipeListHeader = (measured: boolean) => (
+  const recipeListHeader = (
     <>
       {capture.enabled ? <CaptureRows /> : null}
       {/* Only text search takes filters, so the active-filter row shows only
@@ -350,9 +327,7 @@ const RecipeMainInner: React.FC = () => {
           onClearAll={screen.clearFiltersAndSearchAgain}
         />
       ) : null}
-      {screen.showSearchResults
-        ? SearchResultsHeader
-        : discoveryHeader(measured)}
+      {SearchResultsHeader}
       {cookGuide.inlineStep ? (
         <InlineTourHint
           text={cookGuide.inlineStep.title}
@@ -431,11 +406,11 @@ const RecipeMainInner: React.FC = () => {
         (screen.discovery.loading &&
           !screen.showSearchResults &&
           screen.items.length === 0) ? (
-          <RecipeSkeleton header={recipeListHeader(true)} />
+          <RecipeSkeleton header={recipeListHeader} />
         ) : (
           <ItemList
             items={screen.items}
-            cover={<RecipeSkeleton header={recipeListHeader(false)} />}
+            cover={<RecipeSkeleton header={recipeListHeader} />}
             onItemPress={handleItemPress}
             onRefresh={screen.handleRefresh}
             emptyState={screen.emptyStateConfig}
@@ -446,7 +421,16 @@ const RecipeMainInner: React.FC = () => {
             onMomentumScrollEnd={momentumEndHandler}
             scrollEventThrottle={16}
             ListHeaderComponent={
-              <View style={styles.listHeader}>{recipeListHeader(true)}</View>
+              <View style={styles.listHeader}>
+                {recipeListHeader}
+                {/* The gap down to the first row, taken only under a block. */}
+                <View />
+              </View>
+            }
+            onFirstRowMeasure={
+              cookGuideStarted
+                ? rect => setButtonRect('firstRecipe', rect)
+                : undefined
             }
             onEndReached={
               screen.searchHasMore
@@ -556,7 +540,7 @@ const noop = () => {};
 // it mounts; discovery is assumed to answer, as it does online.
 const RecipeMainFallback: React.FC = () => {
   const { t } = useTranslation();
-  const { pantryItems, ingredients } = useDiscoveryPantry();
+  const { pantryItems } = useDiscoveryPantry();
   return (
     <Screen
       header={{
@@ -603,15 +587,7 @@ const RecipeMainFallback: React.FC = () => {
           </>
         }
       >
-        <RecipeSkeleton
-          header={
-            <RecipeDiscoveryHeader
-              fromPantry={ingredients.length > 0}
-              busy={false}
-              onRefresh={noop}
-            />
-          }
-        />
+        <RecipeSkeleton />
       </ListWithControls>
     </Screen>
   );
@@ -628,7 +604,6 @@ const styles = StyleSheet.create(theme => ({
   // The row rhythm between the list's header blocks and down to the first row;
   // the controls above hold the gap to it.
   listHeader: {
-    paddingBottom: theme.layout.rowGap,
     gap: theme.layout.rowGap,
   },
   searchResultsHeader: {

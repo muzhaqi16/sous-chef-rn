@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { usePantryState } from '#store/useAppStore';
+import { readFeedAgain } from '#hooks/data/feedState';
 import { defaultPantryOf } from '#domain/homePantries';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import type { Pantry } from '#entities/pantryItem/domain/pantry';
@@ -15,7 +16,7 @@ export function useCurrentPantry() {
   const {
     currentHome,
     homeCount,
-    homesLoading,
+    pantriesLoading,
     selectedHomeId,
     isHomeSelectionReady,
   } = useCurrentHome();
@@ -56,6 +57,8 @@ export function useCurrentPantry() {
     const isValid =
       selectedPantryId && pantries.some(p => p.id === selectedPantryId);
     if (isValid) return;
+    // A home's pantries arrive after it: one not held yet is not gone.
+    if (selectedPantryId && !currentHome.pantriesComplete) return;
     const next = defaultPantry?.id ?? null;
     if (next !== selectedPantryId) {
       setSelectedPantryId(next);
@@ -77,10 +80,19 @@ export function useCurrentPantry() {
       currentHome: null,
       selectedHomeId: null,
       homeCount,
-      homesLoading,
+      noPantry: false,
+      pantriesUnheld: false,
+      pantriesLoading,
+      pantryLoading: true,
+      retry: readFeedAgain,
       isReady: false,
     };
   }
+
+  const pantriesComplete = currentHome?.pantriesComplete ?? false;
+  const noPantry = pantriesComplete && pantries.length === 0;
+  const pantriesUnheld =
+    !pantry && (homeCount === null || (!!currentHome && !pantriesComplete));
 
   return {
     pantry,
@@ -89,7 +101,19 @@ export function useCurrentPantry() {
     currentHome,
     selectedHomeId,
     homeCount,
-    homesLoading,
+    /** The home is held with every pantry the person reaches, and has none. */
+    noPantry,
+    /**
+     * No pantry resolves because the homes or their pantries are not held:
+     * loading while `pantriesLoading`, else offline or failed, never "none".
+     */
+    pantriesUnheld,
+    pantriesLoading,
+    /** Which pantry it is has no answer yet, and one is on its way. */
+    pantryLoading:
+      !pantry && !noPantry && !(pantriesUnheld && !pantriesLoading),
+    /** Asks again for the homes and pantries that could not be read. */
+    retry: readFeedAgain,
     isReady: true,
   };
 }

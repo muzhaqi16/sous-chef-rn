@@ -1,4 +1,5 @@
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   appForegrounded,
   EdgeServer,
@@ -96,10 +97,7 @@ describe('useFeatureFlag', () => {
 
     // An error answer: a transport failure is retried, and the query keeps
     // its data while it waits.
-    server.fails(MyFeatureFlagsDocument, {
-      message: 'Internal server error',
-      extensions: { code: 'INTERNAL_SERVER_ERROR' },
-    });
+    server.fails(MyFeatureFlagsDocument, aRefusal('INTERNAL_SERVER_ERROR'));
     await appForegrounded();
 
     await server.answered(MyFeatureFlagsDocument, 2);

@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -335,9 +336,10 @@ describe('useDietaryProfile', () => {
     [
       'the server says is already gone as a top-level code',
       () =>
-        new EdgeServer().fails(RemoveDietaryRestrictionDocument, [
-          { message: 'gone', extensions: { code: 'NOT_FOUND' } },
-        ]),
+        new EdgeServer().fails(
+          RemoveDietaryRestrictionDocument,
+          aRefusal('NOT_FOUND'),
+        ),
     ],
     [
       'the server says is already gone as data',

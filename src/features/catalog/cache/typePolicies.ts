@@ -1,4 +1,4 @@
-import type { TypePolicies } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 import type { StoreValue } from '@apollo/client/utilities';
 import { readByIdFromCache } from '#apollo/cacheFieldPolicies';
 
@@ -8,7 +8,7 @@ import { readByIdFromCache } from '#apollo/cacheFieldPolicies';
  * Merged into the cache by `makeCache()`, which throws rather than let two
  * features silently overwrite each other on the same field.
  */
-export const catalogTypePolicies: TypePolicies = {
+export const catalogTypePolicies: StrictTypedTypePolicies = {
   Item: {
     merge: true, // Enable automatic field-level merging for partial data
     fields: {
@@ -43,10 +43,6 @@ export const catalogTypePolicies: TypePolicies = {
   HouseholdUsualPrice: { merge: true },
   Query: {
     fields: {
-      // Item lookups by filters (barcode/UPC, etc.) - cache separately per filter
-      items: {
-        keyArgs: ['filters'],
-      },
       // A scan's lookup stores the item whole, so a by-id read off it asks nothing.
       item: readByIdFromCache('Item'),
     },

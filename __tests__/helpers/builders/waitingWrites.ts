@@ -16,6 +16,7 @@ import type { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { attachReplicaForSeeds } from '../listRowSeed';
+import { aRefusal } from './edgeServer';
 import type { EdgeServer } from './renderOnDevice';
 import { openDevice } from './seed';
 
@@ -124,10 +125,7 @@ export async function aRefusedWrite(
   } finally {
     clock.mockRestore();
   }
-  server.fails(UpdateBrandListDocument, {
-    message: code,
-    extensions: { code },
-  });
+  server.fails(UpdateBrandListDocument, aRefusal(code));
   await queueManager.whenIdle();
 }
 

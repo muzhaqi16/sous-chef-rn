@@ -5,6 +5,7 @@ import type {
   OperationVariables,
 } from '@apollo/client';
 import type { LocalInputs } from '#replica/pendingWrite';
+import type { Typename } from '#apollo/utils/entityKey';
 
 export enum QueueStatus {
   PENDING = 'pending',
@@ -147,7 +148,7 @@ export interface ProcessingResult {
 export interface FailedMutationInfo {
   mutationId: string;
   operationName: string;
-  entityType: string | null;
+  entityType: Typename | null;
   entityId: string | null;
   /**
    * The type the write's input names its subject as: what the user is told was
@@ -171,7 +172,7 @@ export type FailureHandler = (info: FailedMutationInfo) => void;
  * Told when a queued removal is dropped because the entry it named merged into
  * one that already existed; `entityType` is the surviving entry's, if known.
  */
-export type RemovalKeptHandler = (entityType: string | null) => void;
+export type RemovalKeptHandler = (entityType: Typename | null) => void;
 
 /**
  * A create the server merged into a row it already held (`outcome: MERGED`):

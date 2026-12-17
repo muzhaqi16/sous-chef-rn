@@ -9,6 +9,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { DEVICE_REFRESH_TOKEN } from '#/test-utils/builders/deviceClient';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   queueDrained,
@@ -86,11 +87,7 @@ describe('useOnlineQueueSync', () => {
         new NetworkRequestError('Network request failed'),
         { times: 1 },
       )
-      .fails(
-        UpdateBrandListDocument,
-        { message: 'Token invalid', extensions: { code: 'UNAUTHENTICATED' } },
-        { times: 1 },
-      )
+      .fails(UpdateBrandListDocument, aRefusal('UNAUTHENTICATED'), { times: 1 })
       .answers(UpdateBrandListDocument, { updateBrandList: null });
     const { result } = renderHookOnDevice(() => useBrandLists(), {
       seed: [

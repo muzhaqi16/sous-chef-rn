@@ -15,9 +15,10 @@ import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import { useTranslation } from '#i18n';
 import { updateMealPlanItemWrite, updateMealPlanWrite } from './localWrites';
 import { heldMealPlan, heldPlanMeal } from './useRowMealPlans';
+import type { EntityKey, Typename } from '#apollo/utils/entityKey';
 
 /** A write on a row the device holds no version of: it fails unsent. */
-export const unread = (typename: string, settle: SettleOptions) =>
+export const unread = (typename: Typename, settle: SettleOptions) =>
   settleMutation(
     () => Promise.reject(new UnreadVersionError(typename)),
     settle,
@@ -50,7 +51,10 @@ export function useUpdateMealPlan() {
         entity: { __typename: 'MealPlan', id },
         fields: {
           dietaryProfile: dietaryProfileId
-            ? { __typename: 'DietaryProfile', id: dietaryProfileId }
+            ? ({
+                __typename: 'DietaryProfile',
+                id: dietaryProfileId,
+              } satisfies EntityKey)
             : null,
           updatedAt: new Date().toISOString(),
         },

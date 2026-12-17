@@ -3,6 +3,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Kind, valueFromASTUntyped, visit } from 'graphql';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderOnDevice,
@@ -280,10 +281,10 @@ describe('AvoidFoodSheet search', () => {
 
   it('says why a search failed', async () => {
     jest.useFakeTimers();
-    const server = new EdgeServer().fails(SearchAvoidableFoodsDocument, {
-      message: 'Too many requests',
-      extensions: { code: 'OPERATION_RATE_LIMITED' },
-    });
+    const server = new EdgeServer().fails(
+      SearchAvoidableFoodsDocument,
+      aRefusal('OPERATION_RATE_LIMITED'),
+    );
     renderOnDevice(sheet(true), { link: server.link });
 
     await search(server, 'bacon');

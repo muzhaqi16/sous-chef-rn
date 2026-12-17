@@ -9,6 +9,7 @@ export const todayTestIDs = {
   notificationsButton: 'today-notifications-button',
   statCard: (status: 'expired' | 'expiring' | 'lowStock') =>
     `today-stat-${status}`,
+  statCardSkeleton: 'today-stat-skeleton',
   mealRow: (id: string) => `today-meal-${id}`,
   nothingPlanned: 'today-nothing-planned',
   nothingLeft: 'today-nothing-left',

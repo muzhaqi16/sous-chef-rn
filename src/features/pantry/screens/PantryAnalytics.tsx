@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
+import { useDataState } from '#hooks/app/useDataState';
+import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import type { AnalyticsRange } from '#features/pantry/domain/analytics';
 import { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { ModeTabs } from '#components/molecules/ModeTabs';
@@ -15,7 +18,10 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { SubScreen } from '#components/templates/SubScreen';
 
 type PantryAnalyticsProps = StaticScreenProps<{
-  pantryId: string;
+  /** The pantry the app is on when none is named, as from a notification. */
+  pantryId?: string;
+  /** The range it opens on. */
+  dateRange?: AnalyticsRange;
 }>;
 
 type AnalyticsTab = 'usage' | 'waste' | 'ledger';
@@ -31,7 +37,16 @@ const TAB_LABEL_KEYS: Record<AnalyticsTab, TranslationKey> = {
 export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
   useScreenTransition('PantryAnalytics');
   const { t } = useTranslation();
-  const { pantryId } = route.params;
+  const { dateRange: openedOn } = route.params;
+  const current = useCurrentPantry();
+  const pantryId = route.params.pantryId ?? current.pantry?.id;
+  const noPantry = current.noPantry || current.homeCount === 0;
+  const pantryState = useDataState({
+    loading: current.pantryLoading && !noPantry,
+    hasResult: !!pantryId,
+    isEmpty: false,
+    skipped: noPantry,
+  });
 
   const {
     usageData,
@@ -51,7 +66,10 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
     ledgerGranularity,
     setLedgerGranularity,
     refetch,
-  } = usePantryAnalytics({ pantryId });
+  } = usePantryAnalytics({
+    pantryId,
+    initialDateRange: openedOn,
+  });
 
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<AnalyticsTab>('usage');
@@ -111,11 +129,26 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
       // gutter would clip it and double the inset.
       scroll="list"
       gutter="none"
+      state={{
+        value: pantryState,
+        onRetry: () => {
+          void current.retry();
+        },
+        empty: {
+          icon: 'basket-outline',
+          title: t('pantryScreen.noPantriesTitle'),
+          description: t('pantryScreen.noPantriesDescription'),
+        },
+      }}
     >
       <ListWithControls
         controls={
           <>
-            <DateRangeFilter selected={dateRange} onSelect={setDateRange} />
+            <DateRangeFilter
+              selected={dateRange}
+              days={typeof openedOn === 'object' ? openedOn : undefined}
+              onSelect={setDateRange}
+            />
             <ModeTabs
               options={ANALYTICS_TABS}
               value={tab}

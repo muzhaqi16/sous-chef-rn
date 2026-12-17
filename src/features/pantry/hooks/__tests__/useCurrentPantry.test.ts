@@ -118,7 +118,30 @@ describe('useCurrentPantry', () => {
     const { result } = renderCurrent([]);
 
     expect(result.current.pantry).toBeNull();
+    expect(result.current.noPantry).toBe(true);
     expect(useStore.getState().selectedPantryId).toBeNull();
+  });
+
+  it('waits, keeping the selection, while the home’s pantries are still to be read', () => {
+    useStore.setState({ selectedPantryId: 'pantry-2' });
+    const { result } = renderHookOnDevice(() => useCurrentPantry(), {
+      seed: [
+        anAccount(),
+        aHome({
+          id: 'home-1',
+          pantries: ['pantry-1', 'pantry-2'],
+          pantriesRead: false,
+        }),
+      ],
+    });
+
+    expect(result.current).toMatchObject({
+      pantry: null,
+      noPantry: false,
+      pantriesUnheld: true,
+      pantriesLoading: true,
+    });
+    expect(useStore.getState().selectedPantryId).toBe('pantry-2');
   });
 
   it("lists the current home's pantries", () => {

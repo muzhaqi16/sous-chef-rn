@@ -49,12 +49,12 @@ export const isRetryableServerEnd = (error: unknown): boolean => {
  * Narrow, since a permanent rejection disables a stream for the session:
  * `SUBSCRIPTION_LIMIT_EXCEEDED` frees up and `SUBSCRIPTION_ERROR` is retryable.
  */
-const PERMANENT_REJECTION_CODES = new Set([
+const PERMANENT_REJECTION_CODES = new Set<string>([
   'BAD_USER_INPUT',
   'GRAPHQL_VALIDATION_FAILED',
   'GRAPHQL_PARSE_FAILED',
-  'VALIDATION_FAILED',
-  'BAD_REQUEST',
+  TopLevelErrorCode.ValidationFailed,
+  TopLevelErrorCode.BadRequest,
 ]);
 
 /**

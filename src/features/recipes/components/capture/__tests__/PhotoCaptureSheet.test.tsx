@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   EdgeServer,
@@ -168,14 +169,13 @@ describe('PhotoCaptureSheet', () => {
   });
 
   it('says a plan is needed when the server refuses for one, staying open', async () => {
-    server.fails(CreateRecipeCaptureDocument, {
-      message: 'refused',
-      extensions: {
-        code: TopLevelErrorCode.PremiumRequired,
+    server.fails(
+      CreateRecipeCaptureDocument,
+      aRefusal(TopLevelErrorCode.PremiumRequired, {
         feature: 'RECIPE_CAPTURE_PHOTO',
         plan: 'PREMIUM',
-      },
-    });
+      }),
+    );
     const onDismiss = jest.fn();
     renderOnDevice(<SheetSendingACapture onDismiss={onDismiss} />, {
       link: server.link,

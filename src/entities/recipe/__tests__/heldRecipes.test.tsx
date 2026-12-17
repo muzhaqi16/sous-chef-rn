@@ -1,4 +1,5 @@
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   answerReach,
   answerScope,
@@ -24,10 +25,7 @@ describe('useHoldsSaves', () => {
     // the whole reach first: that full read, with no save, is its last write.
     server.fails(
       UserFeedSnapshotDocument,
-      {
-        message: 'Query cost exceeds the maximum',
-        extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
-      },
+      aRefusal('GRAPHQL_VALIDATION_FAILED'),
       { times: 1 },
     );
     const { result } = renderHookOnDevice(() => useHoldsSaves(), {

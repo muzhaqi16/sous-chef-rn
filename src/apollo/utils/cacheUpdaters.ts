@@ -2,6 +2,7 @@ import type { Cache, InMemoryCache, Reference } from '@apollo/client';
 import type { ModifierDetails } from '@apollo/client/cache';
 import { serializeError } from '#utils/errorSerialization';
 import { logger } from '#utils/environment';
+import type { EntityKey, Typename } from './entityKey';
 
 /**
  * Drops the retain `writeFragment`/`writeQuery` adds per explicitly written id;
@@ -21,7 +22,7 @@ export function releaseEntity(cache: InMemoryCache, cacheId: string): void {
 /** Evict one entity, drop its retains and gc. False when the id is unknown. */
 function evictEntity(
   cache: InMemoryCache,
-  typename: string,
+  typename: Typename,
   id: string,
 ): boolean {
   const cacheId = cache.identify({ __typename: typename, id });
@@ -34,7 +35,7 @@ function evictEntity(
 
 function identifyParent(
   cache: InMemoryCache,
-  typename: string,
+  typename: Typename,
   id: string,
 ): string | undefined {
   const cacheId = cache.identify({ __typename: typename, id });
@@ -89,7 +90,7 @@ interface RemoveOptions {
  * lacks is written from the object.
  */
 /** What an edge is built from: without `__typename` there is no reference. */
-type ConnectionItem = { __typename: string; id: string };
+type ConnectionItem = EntityKey;
 
 function entityRef(
   newItem: ConnectionItem,
@@ -106,7 +107,7 @@ function entityRef(
  */
 function addEdgeModifier<T extends ConnectionItem>(
   newItem: T,
-  itemTypename: string,
+  itemTypename: Typename,
   { position = 'start' }: AddToConnectionOptions,
 ) {
   return (existing: StoredConnection, details: ModifierDetails) => {
@@ -158,9 +159,9 @@ function removeEdgeModifier(itemId: string, onRemoved: () => void) {
  * one's `orderBy`.
  */
 export function createAddToParentConnectionUpdater<T extends ConnectionItem>(
-  parentTypename: string,
+  parentTypename: Typename,
   connectionField: string,
-  itemTypename: string,
+  itemTypename: Typename,
 ) {
   return (
     cache: InMemoryCache,
@@ -187,9 +188,9 @@ export function createAddToParentConnectionUpdater<T extends ConnectionItem>(
  * dangling edge then resolves to a row missing every field.
  */
 export function createRemoveFromParentConnectionUpdater(
-  parentTypename: string,
+  parentTypename: Typename,
   connectionField: string,
-  itemTypename: string,
+  itemTypename: Typename,
 ) {
   return (
     cache: InMemoryCache,
@@ -225,7 +226,7 @@ export function createRemoveFromParentConnectionUpdater(
 /** Evict one entity, release its retains and gc; use instead of evict + gc. */
 export function safeEvict(
   cache: InMemoryCache,
-  typename: string,
+  typename: Typename,
   itemId: string,
 ): void {
   try {
@@ -241,7 +242,7 @@ export function safeEvict(
 /** Evict several entities, releasing each one's retains, with a single gc pass. */
 export function safeEvictMany(
   cache: InMemoryCache,
-  items: ReadonlyArray<{ typename: string; id: string }>,
+  items: ReadonlyArray<{ typename: Typename; id: string }>,
 ): void {
   try {
     for (const { typename, id } of items) {

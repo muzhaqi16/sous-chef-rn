@@ -1,4 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -52,12 +53,10 @@ beforeEach(() => {
 
 describe('JoinByShareCodeScreen', () => {
   it('tells a throttled join how long to wait, not that the code is bad', async () => {
-    const server = new EdgeServer().fails(JoinShoppingListByShareCodeDocument, [
-      {
-        message: 'Too many requests',
-        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-      },
-    ]);
+    const server = new EdgeServer().fails(
+      JoinShoppingListByShareCodeDocument,
+      aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+    );
 
     await join(server);
 

@@ -319,8 +319,9 @@ and the write path are the app's own.
 - **What the server answers**: `new EdgeServer().answers(Document, data)`
   answers that operation, typed by its document and completed from the SDL:
   a payload of `null` is a write the server queued, a `ValidationError` one a
-  refusal. Pass another fake's link (a `ListServer`'s) when the test needs a
-  server that keeps state.
+  refusal. `fails(Document, aRefusal('FORBIDDEN'))` refuses it top-level, its
+  code typed by the schema's. Pass another fake's link (a `ListServer`'s) when
+  the test needs a server that keeps state.
 - **A fake API over the SDL**, one that keeps state and answers writes, is
   built only when a converted feature's sending is under test and neither
   `EdgeServer` nor `ListServer` can serve it.
@@ -433,10 +434,13 @@ code relies on.
    `normalize*` helper, or (b) update the production hook to read the
    connection edges directly.
 
-6. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
-   can't normalize/cache the entity. The schema-driven path adds it
-   automatically; literal `operationMocks` must include it explicitly. Use the
-   generated TypeScript types as a structural reference.
+6. **A fixture's `__typename` or error code is a literal its type checks.**
+   Type the fixture by its document (`AnswerOf<typeof Doc>`,
+   `MockDataFor<typeof Doc>`, `QueryDataFor<typeof Doc>`): nothing checks an
+   untyped one, and the helpers accept a name the schema lacks. An answer
+   completed from the SDL states `__typename` only to choose a union or
+   interface member; one handed to a bare `MockLink` states it on every entity,
+   or Apollo can't normalize it.
 
 **Helper shortcuts (`#/test-utils/apolloMockProvider`):**
 

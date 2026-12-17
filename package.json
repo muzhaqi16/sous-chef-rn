@@ -1,6 +1,6 @@
 {
   "name": "sous-chef-app",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "private": true,
   "scripts": {
     "android": "bash scripts/run-android.sh",
@@ -171,12 +171,13 @@
     "@graphql-codegen/schema-ast": "^7.0.0",
     "@graphql-codegen/typed-document-node": "^8.0.0",
     "@graphql-codegen/typescript": "^7.0.2",
+    "@graphql-codegen/typescript-apollo-client-helpers": "^5.0.0",
     "@graphql-codegen/typescript-operations": "^7.0.5",
     "@graphql-eslint/eslint-plugin": "^5.0.0",
     "@graphql-tools/mock": "^10.1.5",
     "@jest/test-sequencer": "^29.7.0",
     "@jest/types": "^29.6.3",
-    "@muzhaqi16/api-schema": "5.0.1-3e81294-s2352acc6aa2cba25",
+    "@muzhaqi16/api-schema": "5.0.2-fe3cc9a-s03580904cf7e09da",
     "@react-native-community/cli": "^20.2.0",
     "@react-native/babel-preset": "0.88.2",
     "@react-native/eslint-config": "0.88.2",

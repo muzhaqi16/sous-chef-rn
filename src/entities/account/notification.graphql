@@ -125,6 +125,8 @@ fragment notification_row on Notification {
       }
     }
     ... on PantryWeeklyDigestNotificationData {
+      periodStartsOn
+      periodEndsOn
       itemsAdded
       itemsUsed
       itemsWasted

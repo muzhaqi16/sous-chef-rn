@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   aPantry,
   aPantryItem,
@@ -35,13 +36,6 @@ const holdingIt = () =>
 /** A server that holds nothing for the stack. */
 const holdingNothing = () =>
   new EdgeServer().answers(GetPantryItemDocument, { pantryItem: null });
-
-/** A server that refuses the read top-level with `code`. */
-const refusing = (code: string) =>
-  new EdgeServer().fails(GetPantryItemDocument, {
-    message: 'refused',
-    extensions: { code },
-  });
 
 /** The id the device minted for the stack its first create sent. */
 const mintedBy = (server: EdgeServer): string => {
@@ -141,7 +135,10 @@ describe('usePantryItemDetailData: a stack the server holds nothing for', () => 
   });
 
   it('reads a NOT_FOUND refusal as removed', async () => {
-    const server = refusing('NOT_FOUND');
+    const server = new EdgeServer().fails(
+      GetPantryItemDocument,
+      aRefusal('NOT_FOUND'),
+    );
     const { result } = detailOver(server);
     await server.answered(GetPantryItemDocument);
 
@@ -151,7 +148,10 @@ describe('usePantryItemDetailData: a stack the server holds nothing for', () => 
   // A pantry the caller may not view refuses its stacks: the stack is there,
   // just not theirs to see, so it is neither removed nor worth retrying.
   it('reads a FORBIDDEN refusal as hidden, not removed, and keeps the stack', async () => {
-    const server = refusing('FORBIDDEN');
+    const server = new EdgeServer().fails(
+      GetPantryItemDocument,
+      aRefusal('FORBIDDEN'),
+    );
     const { result } = detailOver(server);
     await server.answered(GetPantryItemDocument);
 

@@ -12,6 +12,7 @@ import { logger } from '#utils/environment';
 import type { HomeListing } from '#entities/home/domain/home';
 import { pantryInHome } from '#entities/home/homeData';
 import { useHomesRead } from './useHomesRead';
+import type { Typename } from '#apollo/utils/entityKey';
 
 const NO_HOMES: readonly HomeListing[] = [];
 
@@ -132,7 +133,7 @@ export const useDefaultHome = () => {
 
       // Evict stale Home and Pantry entities from Apollo cache
       // This prevents cache-only queries from returning deleted entities
-      const itemsToEvict: Array<{ typename: string; id: string }> = [
+      const itemsToEvict: Array<{ typename: Typename; id: string }> = [
         { typename: 'Home', id: selectedHomeId },
       ];
       if (selectedPantryId) {

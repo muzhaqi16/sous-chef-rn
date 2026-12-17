@@ -25,6 +25,12 @@ export const isCalendarDayInstant = (iso: string): boolean =>
 export const purchaseDay = (iso: string): Date =>
   isCalendarDayInstant(iso) ? fromDateKey(iso.slice(0, 10)) : new Date(iso);
 
+/** A run of calendar days by its first and last `LocalDate` key, both included. */
+export interface DaySpan {
+  readonly startsOn: string;
+  readonly endsOn: string;
+}
+
 /** Whole days from one `LocalDate` key to another; negative when `to` is earlier. */
 export const daysBetweenKeys = (from: string, to: string): number =>
   differenceInCalendarDays(fromDateKey(to), fromDateKey(from));

@@ -120,6 +120,14 @@ const config: CodegenConfig = {
       },
     },
 
+    // Each type's cache policy by typename, its fields and key fields named. The
+    // app reads `StrictTypedTypePolicies`: the plugin's `TypedTypePolicies`
+    // takes any typename, so it checks none.
+    'src/graphql/generated/typePolicies.generated.ts': {
+      plugins: ['typescript-apollo-client-helpers'],
+      config: { useTypeImports: true },
+    },
+
     // Every mutation by operation name: the offline queue sends a stored write
     // as this build's document for its operation.
     'src/graphql/generated/mutationDocuments.generated.ts': {

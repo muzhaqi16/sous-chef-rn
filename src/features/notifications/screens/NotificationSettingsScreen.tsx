@@ -348,7 +348,7 @@ export const NotificationSettingsScreen: React.FC = () => {
         {renderSettings(QUIET_HOURS_SETTINGS, settings, handleSettingChange, t)}
         {!!settings.isQuietHoursEnabled && (
           <View style={styles.quietHoursInfo}>
-            <Text role="bodyStrong" style={styles.quietHoursText}>
+            <Text role="body" style={styles.quietHoursText}>
               {t('notifications.quietHoursLabel', {
                 start: settings.quietHoursStart ?? '22:00',
                 end: settings.quietHoursEnd ?? '08:00',
@@ -386,14 +386,10 @@ const styles = StyleSheet.create(theme => ({
   quietTimeText: {
     color: theme.colors.info,
   },
+  // On the card's own fill, inset as `SettingPressRow`'s `indent` is.
   quietHoursInfo: {
-    marginLeft: theme.spacing.xl,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.md,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    marginBottom: theme.spacing.sm,
+    padding: theme.spacing.md,
+    paddingLeft: theme.spacing.md + theme.spacing.xl,
   },
   quietHoursText: {
     marginBottom: theme.spacing.xs,

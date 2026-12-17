@@ -153,26 +153,35 @@ describe('ChangePasswordScreen', () => {
 
   // The server's `message` is English by construction, so the copy comes from
   // the field key, on the input rather than in a toast that names none.
-  it('reports a refused password on the field, in the reader’s language', async () => {
-    const SERVER_PROSE = 'Password must contain an uppercase letter';
-    await submitChange(
-      new EdgeServer().answers(ChangePasswordDocument, {
-        changePassword: {
-          __typename: 'ValidationError',
-          code: 'VALIDATION_FAILED',
-          message: SERVER_PROSE,
-          issues: [{ path: 'newPassword' }],
-        },
-      }),
-    );
+  it.each([
+    {
+      path: 'currentPassword',
+      prose: 'Current password is incorrect',
+      copy: 'That current password isn’t right. Check it and try again.',
+    },
+    {
+      path: 'newPassword',
+      prose: 'Password must contain an uppercase letter',
+      copy: 'That password doesn’t meet the rules: 8–72 characters, with an uppercase letter, a lowercase letter and a number.',
+    },
+  ])(
+    'reports a refused $path on its field, in the reader’s language',
+    async ({ path, prose, copy }) => {
+      await submitChange(
+        new EdgeServer().answers(ChangePasswordDocument, {
+          changePassword: {
+            __typename: 'ValidationError',
+            code: 'VALIDATION_FAILED',
+            message: prose,
+            issues: [{ path }],
+          },
+        }),
+      );
 
-    expect(
-      screen.getByText(
-        'That password doesn’t meet the rules: 8–72 characters, with an uppercase letter, a lowercase letter and a number.',
-      ),
-    ).toBeVisible();
-    expect(mockToastError).not.toHaveBeenCalledWith(SERVER_PROSE);
-  });
+      expect(screen.getByText(copy)).toBeVisible();
+      expect(mockToastError).not.toHaveBeenCalled();
+    },
+  );
 
   // The change keeps this device signed in; every other one is signed out.
   it('says other devices were signed out when this one stays signed in, and leaves', async () => {

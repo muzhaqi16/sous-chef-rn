@@ -24,6 +24,8 @@ import { preloadImages } from '#components/atoms/CachedImage';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { StyleSheet } from 'react-native-unistyles';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
+import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
+import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import {
@@ -33,6 +35,7 @@ import {
 import {
   ItemListActionsProvider,
   useItemListActions,
+  useItemListFirstRowMeasure,
   useItemListTestIDPrefix,
   type ItemListActions,
 } from './ItemListActionsContext';
@@ -63,6 +66,10 @@ const ItemListRenderItemComponent: React.FC<ListRenderItemInfo<Item>> = ({
 }) => {
   const { onItemPress, onSwipeableWillOpen } = useItemListActions();
   const testIDPrefix = useItemListTestIDPrefix();
+  const onFirstRowMeasure = useItemListFirstRowMeasure();
+  const { ref, measure } = useMeasuredRect(
+    index === 0 ? onFirstRowMeasure : undefined,
+  );
   // A derivation, so it comes from its own context and is always the current
   // one — the command bag stabilises behind a ref that publishes too late.
   const itemSwipeActions = useItemSwipeActions();
@@ -86,6 +93,7 @@ const ItemListRenderItemComponent: React.FC<ListRenderItemInfo<Item>> = ({
       leftActions={swipe?.left}
       rightActions={swipe?.right}
       onSwipeableWillOpen={onSwipeableWillOpen}
+      measure={{ ref, onLayout: measure }}
       testID={
         testIDPrefix ? kitTestIDs.listItem(testIDPrefix, index) : undefined
       }
@@ -138,6 +146,8 @@ interface ItemListProps {
     | React.ReactElement
     | null;
   testIDPrefix?: string;
+  /** Told where the first row sits, for a spotlight to point at. */
+  onFirstRowMeasure?: (rect: TargetRect) => void;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onScrollBeginDrag?: () => void;
   onScrollEndDrag?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -173,6 +183,7 @@ export const ItemList: React.FC<ItemListProps> = ({
   ListHeaderComponent,
   ListFooterComponent,
   testIDPrefix,
+  onFirstRowMeasure,
   onScroll,
   onScrollBeginDrag,
   onScrollEndDrag,
@@ -285,7 +296,14 @@ export const ItemList: React.FC<ItemListProps> = ({
   }
 
   return (
-    <ItemListActionsProvider actions={actions} testIDPrefix={testIDPrefix}>
+    <ItemListActionsProvider
+      actions={actions}
+      testIDPrefix={testIDPrefix}
+      // FlashList moves its rows until its first layout is done.
+      onFirstRowMeasure={
+        perfCallbacks.hasContentLayout ? onFirstRowMeasure : undefined
+      }
+    >
       <ItemSwipeActionsProvider value={itemSwipeActions}>
         <View style={styles.host}>
           {/* An earlier sibling with no zIndex, so the rows paint over it the

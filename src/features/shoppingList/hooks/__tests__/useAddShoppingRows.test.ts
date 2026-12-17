@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -54,10 +55,7 @@ describe('useAddShoppingRows reports a batch once', () => {
   });
 
   it.each([
-    [
-      'the answer carries a top-level error',
-      { message: 'Refused', extensions: { code: ErrorCode.Forbidden } },
-    ],
+    ['the answer carries a top-level error', aRefusal(ErrorCode.Forbidden)],
     ['the send fails', new Error('Network request failed')],
   ])('when %s', async (_, refusal) => {
     const reported = await addAnswered(

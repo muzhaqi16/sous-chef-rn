@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react-native';
-import type { GraphQLFormattedError } from 'graphql';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   aRecipe,
   aRemovedRecipe,
@@ -56,11 +56,6 @@ const network = (pageFor: (after: unknown) => ReturnType<typeof page>) =>
   new EdgeServer().answersFrom(SearchRecipesConnectionDocument, ({ after }) =>
     pageFor(after),
   );
-
-const refusal = (code: TopLevelErrorCode): GraphQLFormattedError => ({
-  message: 'refused',
-  extensions: { code },
-});
 
 const renderSearch = (server: EdgeServer, seed: Seed[] = []) =>
   renderHookOnDevice(() => useRecipeSearch(), { link: server.link, seed });
@@ -307,7 +302,7 @@ describe('useRecipeSearch', () => {
   it.each([
     {
       failure: 'rateLimited',
-      error: refusal(TopLevelErrorCode.RateLimitExceeded),
+      error: aRefusal(TopLevelErrorCode.RateLimitExceeded),
     },
     { failure: 'failed', error: new Error('boom') },
   ])(
@@ -429,7 +424,7 @@ describe('useRecipeSearch', () => {
     await stewToItsThirdPage(result);
     server.fails(
       SearchRecipesConnectionDocument,
-      refusal(TopLevelErrorCode.ValidationFailed),
+      aRefusal(TopLevelErrorCode.ValidationFailed),
       { when: ({ after }) => after === 'cursor-3' },
     );
 

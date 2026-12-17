@@ -1,4 +1,5 @@
-import type { FieldPolicy, StoreObject, TypePolicies } from '@apollo/client';
+import type { FieldPolicy, StoreObject } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 import {
   mergeConnectionByNodeId,
   readByIdFromCache,
@@ -24,7 +25,7 @@ const catalogPage: FieldPolicy<StoreObject> = {
  * A recipe merges field-wise. Ingredients are ONE list whatever arguments read
  * them: two selections paging it differently hold the same rows.
  */
-export const recipesTypePolicies: TypePolicies = {
+export const recipesTypePolicies: StrictTypedTypePolicies = {
   Recipe: {
     merge: true, // Enable automatic field-level merging for partial data
     fields: {

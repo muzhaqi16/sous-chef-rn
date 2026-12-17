@@ -102,7 +102,7 @@ describe('completeLocalStack', () => {
         shelfLifeDays: 14,
         categories: [
           {
-            __typename: 'ItemCategoryLink',
+            __typename: 'ItemCategory',
             category: { __typename: 'Category', id: 'cat-1', name: 'Dairy' },
           },
         ],

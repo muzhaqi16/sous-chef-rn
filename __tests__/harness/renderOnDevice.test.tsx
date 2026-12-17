@@ -7,6 +7,7 @@ import { Pressable } from '#components/atoms/themedComponents';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { anAccount } from '#/test-utils/builders/account';
 import { deviceStore } from '#/test-utils/builders/deviceClient';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   aFeedPage,
   answerReach,
@@ -291,11 +292,9 @@ describe('EdgeServer', () => {
   it('refuses the requests it names with GraphQL errors until it recovers', async () => {
     const server = new EdgeServer()
       .answers(SearchUnitsDocument, { searchUnits: [pound] })
-      .fails(
-        SearchUnitsDocument,
-        { message: 'refused', extensions: { code: 'RATE_LIMITED' } },
-        { when: ({ query }) => query !== 'pound' },
-      );
+      .fails(SearchUnitsDocument, aRefusal('RATE_LIMIT_EXCEEDED'), {
+        when: ({ query }) => query !== 'pound',
+      });
     const result = searchUnits(server);
 
     await type(result, server, 'po');
@@ -548,10 +547,10 @@ describe("on the app's links", () => {
     await act(async () => {
       await result.current.write.openBatch('b1');
     });
-    server.fails(OpenPantryItemBatchDocument, {
-      message: 'Not yours',
-      extensions: { code: 'FORBIDDEN', disposition: 'FAIL' },
-    });
+    server.fails(
+      OpenPantryItemBatchDocument,
+      aRefusal('FORBIDDEN', { disposition: 'FAIL' }),
+    );
 
     expect(result.current.batch?.isOpened).toBe(true);
 

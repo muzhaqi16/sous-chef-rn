@@ -1,8 +1,12 @@
 'use no memo';
 
+import type { ComponentProps } from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { DeepPartial } from '@apollo/client/utilities';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome, noHomes } from '#/test-utils/builders/home';
+import { aPantry } from '#/test-utils/builders/pantry';
+import type { Seed } from '#/test-utils/builders/seed';
 import { namedUnit, theUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
@@ -18,6 +22,7 @@ import {
   type GetPantryLedgerAnalyticsQuery,
   type GetPantryWasteAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
+import { kitTestIDs } from '#components/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { PantryAnalytics } from '../PantryAnalytics';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
@@ -109,15 +114,20 @@ interface Open {
   ledgerAnswer?: LedgerAnswer;
   wasteAnswer?: WasteAnswer;
   pricesOn?: boolean;
+  /** What opened it: a pantry, unless a notification's range. */
+  params?: ComponentProps<typeof PantryAnalytics>['route']['params'];
+  /** The homes and pantries the device holds. */
+  household?: readonly Seed[];
   /** States what the server does beyond answering each tab's period. */
   server?: (server: EdgeServer) => EdgeServer;
 }
 
-/** The screen once every tab's period has been read. */
-async function openAnalytics({
+function renderAnalytics({
   ledgerAnswer = ledger(),
   wasteAnswer = waste(),
   pricesOn = true,
+  params = { pantryId: 'p1' },
+  household = [],
   server: stating = server => server,
 }: Open = {}) {
   const server = stating(
@@ -141,12 +151,22 @@ async function openAnalytics({
   // The screen itself: its registration loads it lazily, which Jest can't.
   renderScreenOnDevice(
     PantryAnalytics,
-    { name: 'PantryAnalytics', params: { pantryId: 'p1' } },
+    { name: 'PantryAnalytics', params },
     {
-      seed: [anAccount({ pricesOn }), theUnits('g', 'l', 'cup', 'kg', 'pc')],
+      seed: [
+        anAccount({ pricesOn }),
+        theUnits('g', 'l', 'cup', 'kg', 'pc'),
+        ...household,
+      ],
       link: server.link,
     },
   );
+  return server;
+}
+
+/** The screen once every tab's period has been read. */
+async function openAnalytics(open: Open = {}) {
+  const server = renderAnalytics(open);
   for (const read of READS) await server.answered(read);
   return server;
 }
@@ -156,7 +176,13 @@ const openTab = (title: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useStore.setState({ isOnline: true, apiReachable: true });
+  useStore.setState({
+    isOnline: true,
+    apiReachable: true,
+    selectedHomeId: null,
+    selectedPantryId: null,
+    isHomeSelectionReady: true,
+  });
 });
 
 describe('the screen', () => {
@@ -169,6 +195,82 @@ describe('the screen', () => {
         filter: { dateRangePreset: 'LAST_MONTH', topItemsLimit: 10 },
       },
     ]);
+  });
+
+  it('opened on a range alone, reads the pantry the app is on', async () => {
+    const server = await openAnalytics({
+      params: { dateRange: 'LAST_WEEK' },
+      household: [
+        aHome({ id: 'h1', pantries: ['p1', 'p2'] }),
+        aPantry({ id: 'p2', homeId: 'h1', selected: true }),
+      ],
+    });
+
+    for (const read of READS) {
+      expect(server.requestsFor(read)).toEqual([
+        expect.objectContaining({
+          pantryId: 'p2',
+          filter: { dateRangePreset: 'LAST_WEEK', topItemsLimit: 10 },
+        }),
+      ]);
+    }
+  });
+
+  it('opened on stated days, reads them whole and keeps them beside the ranges', async () => {
+    const server = await openAnalytics({
+      params: {
+        pantryId: 'p1',
+        dateRange: { startsOn: '2026-12-07', endsOn: '2026-12-13' },
+      },
+    });
+    const days = {
+      customRange: {
+        startsAt: new Date(2026, 11, 7).toISOString(),
+        endsAt: new Date(2026, 11, 13, 23, 59, 59, 999).toISOString(),
+      },
+      topItemsLimit: 10,
+    };
+    const daysChip = () =>
+      screen.getByRole('button', { name: /Dec 7 – Dec 13/ });
+
+    for (const read of READS) {
+      expect(server.requestsFor(read)).toEqual([
+        expect.objectContaining({ filter: days }),
+      ]);
+    }
+    expect(daysChip()).toBeSelected();
+
+    fireEvent.press(screen.getByText(t('dateRange.month')));
+    for (const read of READS) await server.answered(read, 2);
+
+    expect(daysChip()).not.toBeSelected();
+    fireEvent.press(daysChip());
+    expect(daysChip()).toBeSelected();
+  });
+
+  it.each([
+    {
+      held: 'a home whose pantries are still to be read',
+      household: [aHome({ id: 'h1', pantries: ['p1'], pantriesRead: false })],
+      shows: () => screen.getByTestId(kitTestIDs.stateLoading),
+    },
+    {
+      held: 'a home with no pantry',
+      household: [aHome({ id: 'h1' })],
+      shows: () => screen.getByText(t('pantryScreen.noPantriesTitle')),
+    },
+    {
+      held: 'no home',
+      household: [noHomes],
+      shows: () => screen.getByText(t('pantryScreen.noPantriesTitle')),
+    },
+  ])('states no figures with $held', ({ household, shows }) => {
+    renderAnalytics({ params: { dateRange: 'LAST_WEEK' }, household });
+
+    expect(shows()).toBeVisible();
+    expect(
+      screen.queryByText(t('pantryAnalytics.totalUsage')),
+    ).not.toBeOnTheScreen();
   });
 
   it('reads every tab again over a picked range', async () => {

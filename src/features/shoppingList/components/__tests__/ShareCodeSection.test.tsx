@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderOnDevice,
@@ -53,12 +54,10 @@ describe('ShareCodeSection', () => {
   });
 
   it('tells a throttled toggle how long to wait, not that sharing failed', async () => {
-    const server = new EdgeServer().fails(ShareShoppingListDocument, [
-      {
-        message: 'Too many requests',
-        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-      },
-    ]);
+    const server = new EdgeServer().fails(
+      ShareShoppingListDocument,
+      aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+    );
     renderPrivate(server);
 
     await sharePublicly(server);

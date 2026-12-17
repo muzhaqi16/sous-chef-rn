@@ -1,3 +1,4 @@
+import type { DaySpan } from '#domain/dateKey';
 import type { Money } from '#domain/money';
 import type {
   UsagePurpose,
@@ -11,6 +12,9 @@ export type DateRange =
   | 'LAST_QUARTER'
   | 'LAST_WEEK'
   | 'LAST_YEAR';
+
+/** What the analytics cover: a range back from today, or the days stated. */
+export type AnalyticsRange = DateRange | DaySpan;
 
 /** How the ledger groups its periods. */
 export type PeriodGranularity = 'DAILY' | 'MONTHLY' | 'WEEKLY';

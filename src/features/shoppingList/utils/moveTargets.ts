@@ -5,6 +5,7 @@ interface HomeWithPantries {
   name: string;
   myMembership: { role: MembershipRole; canAddItems: boolean } | null;
   pantries: readonly MoveTarget[];
+  pantriesComplete: boolean;
 }
 
 export interface MoveTarget {
@@ -16,6 +17,8 @@ export interface MoveTarget {
 export type MoveTargets =
   | { status: 'ready'; pantries: readonly MoveTarget[] }
   | { status: 'noPantry' }
+  /** The home's pantries are not held yet, which is not having none. */
+  | { status: 'unheld' }
   | { status: 'notAllowed'; homeName: string };
 
 // Mirrors the API's ADD_ITEMS capability: an owner or admin always has it,
@@ -41,6 +44,9 @@ export function moveTargets(
 ): MoveTargets {
   const home = homes.find(candidate => candidate.id === selectedHomeId);
   const pantries = home?.pantries ?? [];
+  if (home && pantries.length === 0 && !home.pantriesComplete) {
+    return { status: 'unheld' };
+  }
   if (!home || pantries.length === 0) return { status: 'noPantry' };
   if (!canAddTo(home)) return { status: 'notAllowed', homeName: home.name };
   return { status: 'ready', pantries };

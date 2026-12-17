@@ -1,7 +1,10 @@
 import React from 'react';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Card } from '#components/atoms/Card';
+import { SkeletonLine } from '#components/atoms/Skeleton/SkeletonLine';
 import { Text } from '#components/atoms/Text';
+import { type } from '#theme/foundations/type';
 
 /** How urgent the figure is; it colours the number. */
 export type StatTone = 'error' | 'warning' | 'info';
@@ -39,22 +42,44 @@ export const StatCard: React.FC<StatCardProps> = ({
       <Text role="title" tone={empty ? 'tertiary' : tone}>
         {String(Math.max(count, 0))}
       </Text>
-      {/* Wraps as far as large text needs; the row stretches the cards alike.
-          A word wider than the card breaks at a hyphen, not between letters. */}
-      <Text
-        role="caption"
-        tone="secondary"
-        android_hyphenationFrequency="normal"
-      >
-        {label}
-      </Text>
+      <StatLabel>{label}</StatLabel>
     </Card>
   );
 };
+
+/**
+ * A `StatCard` whose figure is on its way: the same card and label, so it
+ * keeps the card's height at every text size.
+ */
+export const StatCardSkeleton: React.FC<{ label: string; testID?: string }> = ({
+  label,
+  testID,
+}) => (
+  <Card radius="xl" style={styles.card} testID={testID}>
+    <View style={styles.figure}>
+      <SkeletonLine width="40%" height={type.title.fontSize} />
+    </View>
+    <StatLabel>{label}</StatLabel>
+  </Card>
+);
+
+/**
+ * Wraps as far as large text needs; the row stretches the cards alike. A word
+ * wider than the card breaks at a hyphen, not between letters.
+ */
+const StatLabel: React.FC<{ children: string }> = ({ children }) => (
+  <Text role="caption" tone="secondary" android_hyphenationFrequency="normal">
+    {children}
+  </Text>
+);
 
 const styles = StyleSheet.create(theme => ({
   card: {
     flex: 1,
     gap: theme.spacing['2xs'],
+  },
+  figure: {
+    minHeight: theme.type.title.lineHeight,
+    justifyContent: 'center',
   },
 }));

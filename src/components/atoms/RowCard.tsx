@@ -1,5 +1,10 @@
 import React from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  View,
+  type StyleProp,
+  type ViewInstance,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   type CSSTransitionProperties,
@@ -11,10 +16,12 @@ import { createValueContext } from '#hooks/utils/createValueContext';
 import { motion } from '#theme/motion';
 import { kitTestIDs } from '#components/testIDs';
 
-interface RowCardProps {
+export interface RowCardProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Measures the card for a spotlight: `useMeasuredRect`'s ref and `measure`. */
+  measure?: { ref: React.Ref<ViewInstance>; onLayout: () => void };
   /**
    * A card that lights up, such as a home just joined: the brand tint fades
    * over the whole card, and its rows draw no fill of their own so it shows.
@@ -68,9 +75,16 @@ export const RowCard: React.FC<RowCardProps> = ({
   children,
   style,
   testID,
+  measure,
   highlighted,
 }) => (
-  <View style={[styles.card, style]} testID={testID}>
+  <View
+    ref={measure?.ref}
+    onLayout={measure?.onLayout}
+    collapsable={!measure}
+    style={[styles.card, style]}
+    testID={testID}
+  >
     <View style={styles.clip}>
       {highlighted === undefined ? (
         children

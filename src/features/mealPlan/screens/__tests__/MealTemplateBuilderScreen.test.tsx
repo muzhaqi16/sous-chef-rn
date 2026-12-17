@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import {
@@ -293,10 +294,10 @@ describe('a new template', () => {
 
   it('stays open when the server refuses it', async () => {
     const { server } = openBuilder({
-      server: new EdgeServer().fails(CreateMealTemplateDocument, {
-        message: 'raw server English',
-        extensions: { code: 'FORBIDDEN' },
-      }),
+      server: new EdgeServer().fails(
+        CreateMealTemplateDocument,
+        aRefusal('FORBIDDEN'),
+      ),
     });
     await userEvent
       .setup()
@@ -363,10 +364,10 @@ describe('an edited template', () => {
   });
 
   it('shows the template as held when a save made elsewhere refuses it', async () => {
-    const server = new EdgeServer().fails(UpdateMealTemplateDocument, {
-      message: 'raw server English',
-      extensions: { code: 'VERSION_CONFLICT' },
-    });
+    const server = new EdgeServer().fails(
+      UpdateMealTemplateDocument,
+      aRefusal('VERSION_CONFLICT'),
+    );
     openBuilder({ template: weekA(), server });
     await userEvent.setup().type(screen.getByDisplayValue('Week A'), ' plus');
 

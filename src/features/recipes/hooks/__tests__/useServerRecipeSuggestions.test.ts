@@ -249,16 +249,10 @@ describe('useServerRecipeSuggestions', () => {
       })
       .fails(RecipeSuggestionsDocument, new Error('network down'));
 
-    let refreshed: Promise<void> = Promise.resolve();
-    act(() => {
-      refreshed = result.current.refresh();
-    });
-    expect(result.current.refreshing).toBe(true);
-    await act(() => refreshed);
+    await act(() => result.current.refresh());
 
     expect(server.requestsFor(RecipeSuggestionsDocument)).toHaveLength(2);
     expect(listed(result.current.rows)).toEqual(['r-1']);
-    expect(result.current.refreshing).toBe(false);
     expect(result.current.unanswered).toBe(false);
   });
 
@@ -272,7 +266,6 @@ describe('useServerRecipeSuggestions', () => {
     expect(result.current).toMatchObject({
       rows: [],
       loading: false,
-      refreshing: false,
       unanswered: false,
     });
   });

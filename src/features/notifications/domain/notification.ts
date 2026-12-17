@@ -1,3 +1,4 @@
+import type { DaySpan } from '#domain/dateKey';
 import type { ExpiryKind } from '#domain/expiry';
 import type { NotificationCategory } from './notificationCategory';
 
@@ -162,6 +163,8 @@ export type NotificationData =
       readonly itemsExpiringSoon: number;
       readonly itemsUsed: number;
       readonly itemsWasted: number;
+      /** The days the added, used and wasted figures cover. */
+      readonly week: DaySpan;
     }
   | {
       readonly kind: 'recipeRecommendations';

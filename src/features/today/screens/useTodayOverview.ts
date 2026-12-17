@@ -25,15 +25,15 @@ export const SUGGESTION_PREVIEW = 3;
 /** How many of the day's meals still ahead Today lists. */
 const MEAL_PREVIEW = 3;
 
+/** A section that answered, with what it holds or with nothing to hold. */
+const isHeld = (section: DataState): boolean =>
+  section !== 'loading' && section !== 'offline' && section !== 'error';
+
 /**
  * Today's overview of the household. Its one network read, the suggestions,
  * stands down while Today is hidden and answers from the cache on return; the
  * rest are the device's rows.
  */
-/** A section that answered, with what it holds or with nothing to hold. */
-const isHeld = (section: DataState): boolean =>
-  section !== 'loading' && section !== 'offline' && section !== 'error';
-
 export function useTodayOverview() {
   const { t } = useTranslation();
   const savedIds = useSavedRecipeIds();
@@ -42,22 +42,14 @@ export function useTodayOverview() {
 
   const {
     pantry,
-    pantries,
+    noPantry,
+    pantryLoading,
     currentHome,
     selectedHomeId,
     homeCount,
-    homesLoading,
     isReady,
   } = useCurrentPantry();
   const unreadCount = useUnreadNotificationCount();
-  // Only once the home itself has loaded: before that, no pantries means
-  // nothing has arrived, not that there are none.
-  const noPantry =
-    !pantry &&
-    isReady &&
-    !!selectedHomeId &&
-    !!currentHome &&
-    pantries.length === 0;
 
   // The pantry's stacks are counted on the device, by the API's rules.
   const held = useHeldPantryCounts(pantry?.id ?? null, today);
@@ -112,9 +104,6 @@ export function useTodayOverview() {
   const activeList = lists.find(list => list.id === activeListId);
 
   const hasNoHousehold = isReady && !selectedHomeId && homeCount === 0;
-  // The homes are not held: loading while they are on their way, and a failed
-  // read, not "none", once they are not.
-  const homesUnanswered = isReady && homeCount === null && !homesLoading;
   const householdIsEmpty =
     (noPantry || stats?.totalItems === 0) &&
     plansHaveResult &&
@@ -126,7 +115,7 @@ export function useTodayOverview() {
   // Until the pantry resolves there is nothing to ask, which is not an answer;
   // a home with no pantry has no counts to wait for.
   const countsState = useDataState({
-    loading: held.loading || (!pantry && !noPantry && !homesUnanswered),
+    loading: held.loading || pantryLoading,
     hasResult: noPantry || stats !== null,
     isEmpty: false,
   });
@@ -148,6 +137,8 @@ export function useTodayOverview() {
       : null,
     /** `empty` is the first run: no household, or one with nothing in it yet. */
     state,
+    /** The home is held and its counts are on their way: the tiles hold their place. */
+    countsLoading: state === 'loading' && !!currentHome,
     /** The pantry's counts, the lists and today's plan are all held. */
     dataHeld: isHeld(state) && isHeld(listsState) && isHeld(mealsState),
     /** The first run starts by creating or joining a household. */
@@ -179,9 +170,9 @@ export function useTodayOverview() {
         : [],
       /** Asked and not yet answered: the section holds its rows' place. */
       loading: suggestions?.loading ?? false,
-      /** Until they answer, whether the pantry holds anything decides. */
+      /** Until they answer, the pantry decides: stocked unless it is known not to be. */
       fromPantry: suggestions?.loading
-        ? (stats?.totalItems ?? 0) > 0
+        ? !noPantry && stats?.totalItems !== 0
         : suggestions?.fromPantry ?? false,
     },
     shopping: activeList

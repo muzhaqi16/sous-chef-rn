@@ -6,7 +6,7 @@ import type {
 } from '#components/organisms/SwipeableItem/types';
 import { ListItem } from '../molecules/ListItem';
 import type { BadgeContent } from '#components/atoms/Badge';
-import { RowCard } from '#components/atoms/RowCard';
+import { RowCard, type RowCardProps } from '#components/atoms/RowCard';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 /**
@@ -28,6 +28,7 @@ interface ItemCardProps {
   leftElement?: React.ReactNode; // Optional left element for image or icon
   /** The row's spoken label, when `rightElement` shows text: title, subtitle and badge otherwise. */
   accessibilityLabel?: string;
+  measure?: RowCardProps['measure'];
   testID?: string;
 }
 
@@ -48,10 +49,11 @@ const SwipeableItemCard: React.FC<ItemCardProps> = ({
   rightElement,
   leftElement,
   accessibilityLabel,
+  measure,
   testID,
 }) => {
   return (
-    <RowCard testID={testID}>
+    <RowCard measure={measure} testID={testID}>
       <SwipeableItem
         itemId={id}
         accessibilityLabel={
@@ -94,6 +96,7 @@ const ItemCardComponent: React.FC<ItemCardProps> = props => {
     rightElement,
     leftElement,
     accessibilityLabel,
+    measure,
     testID,
   } = props;
 
@@ -103,7 +106,7 @@ const ItemCardComponent: React.FC<ItemCardProps> = props => {
   // and the `Animated.View` wrapper entirely.
   if (!hasSwipeActions) {
     return (
-      <RowCard testID={testID}>
+      <RowCard measure={measure} testID={testID}>
         <ListItem
           title={title}
           subtitle={subtitle}

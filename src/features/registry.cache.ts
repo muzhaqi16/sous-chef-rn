@@ -1,4 +1,4 @@
-import type { TypePolicies } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 import type { AnswerNote } from '#apollo/links/answerNotesLink';
 import { noteCatalogAnswer } from './recipes/cache/catalogAnswerNote';
 import { pantryTypePolicies } from './pantry/cache/typePolicies';
@@ -18,7 +18,7 @@ import { homeTypePolicies } from './home/cache/typePolicies';
 /** What a feature records from a read the server answered, beside its cache shape. */
 export const FEATURE_ANSWER_NOTES: readonly AnswerNote[] = [noteCatalogAnswer];
 
-export const FEATURE_TYPE_POLICIES: TypePolicies[] = [
+export const FEATURE_TYPE_POLICIES: StrictTypedTypePolicies[] = [
   pantryTypePolicies,
   shoppingListTypePolicies,
   recipesTypePolicies,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome, type HomeSeed } from '#/test-utils/builders/home';
 import {
   aPantry,
@@ -364,10 +365,10 @@ describe('the states it can be in', () => {
   it('says a stack the viewer may no longer see is hidden, with no retry', async () => {
     await openDetail({
       stack: null,
-      server: new EdgeServer().fails(GetPantryItemDocument, {
-        message: 'Not a member',
-        extensions: { code: 'FORBIDDEN' },
-      }),
+      server: new EdgeServer().fails(
+        GetPantryItemDocument,
+        aRefusal('FORBIDDEN'),
+      ),
     });
 
     expect(screen.getByTestId(pantryTestIDs.itemHidden)).toBeVisible();
@@ -378,10 +379,10 @@ describe('the states it can be in', () => {
   it('shows the shared failure view, with a retry, when its read fails', async () => {
     await openDetail({
       stack: null,
-      server: new EdgeServer().fails(GetPantryItemDocument, {
-        message: 'Boom',
-        extensions: { code: 'INTERNAL_SERVER_ERROR' },
-      }),
+      server: new EdgeServer().fails(
+        GetPantryItemDocument,
+        aRefusal('INTERNAL_SERVER_ERROR'),
+      ),
     });
 
     expect(screen.getByTestId(kitTestIDs.stateError)).toBeVisible();

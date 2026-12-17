@@ -49,8 +49,9 @@ export function useMoveToPantryModal(
     homes,
     selectedPantryId: globalPantryId,
     isLoaded: homeDataLoaded,
-    state: homesState,
+    pantriesState,
     fetchHomeData,
+    retry,
   } = useLazyHomeData();
   const selectedHomeId = useSelectedHomeId();
 
@@ -115,8 +116,10 @@ export function useMoveToPantryModal(
     visible,
     selectedItemId,
     pantries,
-    pantriesState: homesState,
-    retryPantries: fetchHomeData,
+    pantriesState: targets.status === 'ready' ? 'ready' : pantriesState,
+    retryPantries: () => {
+      void retry();
+    },
     selectedPantryId,
     openForItem,
     close,

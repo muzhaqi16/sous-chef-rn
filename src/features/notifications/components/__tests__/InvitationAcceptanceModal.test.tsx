@@ -5,6 +5,7 @@ import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderOnDevice,
@@ -319,10 +320,10 @@ describe('InvitationAcceptanceModal', () => {
 
   it('tells a throttled accept how long to wait, not that accepting failed', async () => {
     const server = openInvite({
-      server: new EdgeServer().fails(AcceptHomeInviteDocument, {
-        message: 'Too many requests',
-        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-      }),
+      server: new EdgeServer().fails(
+        AcceptHomeInviteDocument,
+        aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+      ),
     });
 
     await accept(server, AcceptHomeInviteDocument);

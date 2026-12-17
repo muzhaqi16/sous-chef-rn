@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -424,10 +425,10 @@ describe('useSuggestItemEdit', () => {
   // The 10/hour limit is a top-level GraphQL error, not a union member.
   it('recognises the rate limit even though it is not a union member', async () => {
     const outcome = await submit(
-      new EdgeServer().fails(CreateItemEditSuggestionDocument, {
-        message: 'Too many requests',
-        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-      }),
+      new EdgeServer().fails(
+        CreateItemEditSuggestionDocument,
+        aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+      ),
     );
 
     expect(outcome).toEqual({ status: 'failed' });

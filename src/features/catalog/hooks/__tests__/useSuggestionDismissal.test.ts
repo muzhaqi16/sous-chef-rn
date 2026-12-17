@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
@@ -274,10 +275,10 @@ describe('useSuggestionDismissal', () => {
 
 describe('useSuggestionDismissal while the API cannot take it', () => {
   it('keeps a rate-limited dismissal quietly, the item still left out', async () => {
-    const server = serving().fails(DOCUMENT, {
-      message: 'Too many requests',
-      extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-    });
+    const server = serving().fails(
+      DOCUMENT,
+      aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+    );
     const sheet = sheetOver(server, { realLinks: true });
 
     dismissMilk(sheet);

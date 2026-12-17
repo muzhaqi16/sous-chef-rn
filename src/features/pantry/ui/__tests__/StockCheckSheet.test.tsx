@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aPantry,
@@ -235,10 +236,10 @@ it('puts a stack answered Used up back on the check when the server refuses the 
   await server.answered(RecordPantryStockCheckDocument);
   expect(answerOf('eggs', 'USED_UP')).toBeNull();
 
-  server.fails(RecordPantryStockCheckDocument, {
-    message: 'Not yours',
-    extensions: { code: 'FORBIDDEN', disposition: 'FAIL' },
-  });
+  server.fails(
+    RecordPantryStockCheckDocument,
+    aRefusal('FORBIDDEN', { disposition: 'FAIL' }),
+  );
   await queueDrained();
 
   expect(answerOf('eggs', 'USED_UP')).toBeVisible();

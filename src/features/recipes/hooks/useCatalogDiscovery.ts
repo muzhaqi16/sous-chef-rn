@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { defaultPantryOf } from '#domain/homePantries';
@@ -25,8 +24,6 @@ export interface CatalogDiscoveryResult {
   /** Any discovery's rows, so another source can stand in for these. */
   rows: readonly RecipeResult[];
   loading: boolean;
-  /** A refresh is in flight. */
-  refreshing: boolean;
   /** Nothing to show because the API failed or could not ask the catalog. */
   failed: boolean;
   refresh: () => Promise<void>;
@@ -149,22 +146,19 @@ export function useCatalogDiscovery(
     found.length === 0 &&
     (page ? isDegraded(page) : ideas.failed);
 
-  // Set by `refresh` only: a resync refetches the same page unseen.
-  const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     if (mode === 'none') return;
     if (mode === 'random' && page && !isDegraded(page)) {
       setShuffle({ of: page, order: shuffledIndices(answered.length) });
       return;
     }
-    await executeRefreshWithFinally(ideas.refetch, setRefreshing);
+    await ideas.refetch();
   };
 
   return {
     mode,
     rows: found.slice(0, visible.count),
     loading,
-    refreshing: mode !== 'none' && refreshing,
     failed,
     refresh,
     pantryItems: pantryItems.map(choiceOf),

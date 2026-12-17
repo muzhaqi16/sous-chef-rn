@@ -83,6 +83,7 @@ import {
   conflictOutcome,
   readServerRow,
 } from '#apollo/pendingWrites/conflictRead';
+import type { Typename } from '#apollo/utils/entityKey';
 
 const DEFAULT_CONFIG: QueueConfig = {
   retryDelayMs: 1000,
@@ -948,7 +949,7 @@ export class QueueManager {
   /** Withdraws a pending write the server would take over a state it never saw. */
   private withdrawAsConflict(
     mutation: QueuedMutation,
-    entityType: string | undefined,
+    entityType: Typename | undefined,
   ): void {
     const queueError: QueueError = {
       type: 'conflict',
@@ -1097,7 +1098,7 @@ export class QueueManager {
    * unique cuids, so the cache key yields the typename.
    */
   private extractEntityInfo(mutation: QueuedMutation): {
-    entityType: string | null;
+    entityType: Typename | null;
     entityId: string | null;
   } {
     const entityId = this.getEntityId(mutation);
@@ -1126,11 +1127,13 @@ export class QueueManager {
    * The cache's `TypeName:id` keys indexed by id. Client ids are globally
    * unique cuids and typenames hold no colon, so the first colon splits them.
    */
-  private typenamesById(): Map<string, string> {
-    const index = new Map<string, string>();
+  private typenamesById(): Map<string, Typename> {
+    const index = new Map<string, Typename>();
     for (const key of Object.keys(this.extractCacheSnapshot())) {
       const colon = key.indexOf(':');
-      if (colon > 0) index.set(key.slice(colon + 1), key.slice(0, colon));
+      if (colon <= 0) continue;
+      // The cache keys a record by the `__typename` the server answered.
+      index.set(key.slice(colon + 1), key.slice(0, colon) as Typename);
     }
     return index;
   }
@@ -1168,7 +1171,7 @@ export class QueueManager {
   private invokeFailureHandler(
     mutation: QueuedMutation,
     error: QueueError,
-    knownType?: string,
+    knownType?: Typename,
   ): void {
     if (!this.failureHandler) {
       logger.debug(

@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal, type Refusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -164,7 +165,7 @@ describe('useCreateShoppingList', () => {
     expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
   });
 
-  it.each<[string, Error, () => string]>([
+  it.each<[string, Refusal, () => string]>([
     [
       'the request never reaches the server',
       new Error('network down'),
@@ -172,21 +173,14 @@ describe('useCreateShoppingList', () => {
     ],
     [
       'the server turns it away for a while',
-      Object.assign(new Error('rate limited'), {
-        errors: [
-          {
-            message: 'Too many requests',
-            extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-          },
-        ],
-      }),
+      aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
       () => t('errors.rateLimitMinutes', { count: 10 }),
     ],
   ])(
     'leaves nothing, in the copy that says why, when %s',
-    async (_label, error, said) => {
+    async (_label, refusal, said) => {
       const result = signedIn(
-        new EdgeServer().fails(CreateShoppingListDocument, error),
+        new EdgeServer().fails(CreateShoppingListDocument, refusal),
       );
 
       const outcome = await create(result);

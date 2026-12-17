@@ -1,11 +1,5 @@
-import { gql, type StoreObject } from '@apollo/client';
+import { gql } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
-
-/** A normalized entity, intersected with `StoreObject` to satisfy `cache.identify`. */
-export type FieldsEntityRef = StoreObject & {
-  __typename: string;
-  id: string;
-};
 
 /**
  * The runtime fragment for one (type, field-shape) pair, memoized. Content varies

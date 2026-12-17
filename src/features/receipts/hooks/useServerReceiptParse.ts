@@ -169,7 +169,7 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
       // A finished parse (a resend, or a fast worker) is settled from what
       // the payload wrote to the cache, without a poll.
       const parse = client.cache.readFragment({
-        id: client.cache.identify({ __typename: 'ReceiptParse', id }),
+        from: { __typename: 'ReceiptParse', id },
         fragment: ReceiptParseReadersFragmentDoc,
       });
       const result = classifyCreateResult({

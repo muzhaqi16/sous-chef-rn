@@ -3,7 +3,11 @@
 // answer alone. Answered by a fake API through the app's own client.
 
 import { deviceClient } from '#/test-utils/builders/deviceClient';
-import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import {
+  aRefusal,
+  EdgeServer,
+  type AnswerOf,
+} from '#/test-utils/builders/edgeServer';
 import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { ExchangeDeviceCredentialDocument } from '#operations/auth/auth.generated';
 import { authService } from '#services/authService';
@@ -111,13 +115,10 @@ describe('authService.exchangeDeviceCredential', () => {
   });
 
   it('carries the server’s own deadline on a rate limit', async () => {
-    server.fails(ExchangeDeviceCredentialDocument, {
-      message: 'refused',
-      extensions: {
-        code: TopLevelErrorCode.OperationRateLimited,
-        retryAfter: 90,
-      },
-    });
+    server.fails(
+      ExchangeDeviceCredentialDocument,
+      aRefusal(TopLevelErrorCode.OperationRateLimited, { retryAfter: 90 }),
+    );
 
     await expect(exchange()).resolves.toEqual({
       status: 'failed',

@@ -23,6 +23,7 @@ import { Telemetry } from '#services/telemetry';
 import { SessionError } from '#apollo/utils/sessionError';
 import { TimeoutError } from '#utils/errors/timeoutError';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import type { MockDataFor } from '#/test-utils/apolloMockProvider';
 import { queuedMutationFor } from '#/test-utils/queuedMutation';
 import {
   AddRecipeToFavoritesDocument,
@@ -2241,33 +2242,32 @@ describe('QueueManager', () => {
       async code => {
         const failureHandler = jest.fn();
         manager.setFailureHandler(failureHandler);
-        mockClient.mutate.mockResolvedValue({
-          data: {
-            batchAddShoppingListItems: {
-              __typename: 'BatchAddShoppingListItemsPayload',
-              results: [
-                {
-                  __typename: 'AddShoppingListItemOutcome',
-                  index: 0,
-                  didSucceed: true,
-                  failure: null,
-                  item: { __typename: 'ShoppingListItem', id: 'row-1' },
+        const data: MockDataFor<typeof AddItemToShoppingListDocument> = {
+          addItemsToShoppingList: {
+            __typename: 'AddItemsToShoppingListPayload',
+            results: [
+              {
+                __typename: 'AddShoppingListItemOutcome',
+                index: 0,
+                didSucceed: true,
+                failure: null,
+                item: { __typename: 'ShoppingListItem', id: 'row-1' },
+              },
+              {
+                __typename: 'AddShoppingListItemOutcome',
+                index: 1,
+                didSucceed: false,
+                failure: {
+                  __typename: 'BatchElementFailure',
+                  code,
+                  disposition: 'RETRY',
                 },
-                {
-                  __typename: 'AddShoppingListItemOutcome',
-                  index: 1,
-                  didSucceed: false,
-                  failure: {
-                    __typename: 'BatchElementFailure',
-                    code,
-                    disposition: 'RETRY',
-                  },
-                  item: null,
-                },
-              ],
-            },
+                item: null,
+              },
+            ],
           },
-        });
+        };
+        mockClient.mutate.mockResolvedValue({ data });
 
         jest.useRealTimers();
         const result = await manager['processMutation'](
@@ -2299,21 +2299,19 @@ describe('QueueManager', () => {
       },
     );
 
-    const answerWithRow = (disposition: string) => ({
-      data: {
-        batchAddShoppingListItems: {
-          __typename: 'BatchAddShoppingListItemsPayload',
-          results: [
-            { index: 0, didSucceed: true, failure: null },
-            {
-              index: 1,
-              didSucceed: false,
-              failure: { code: 'VALIDATION_FAILED', disposition },
-            },
-          ],
-        },
+    const refusedRow: MockDataFor<typeof AddItemToShoppingListDocument> = {
+      addItemsToShoppingList: {
+        __typename: 'AddItemsToShoppingListPayload',
+        results: [
+          { index: 0, didSucceed: true, failure: null },
+          {
+            index: 1,
+            didSucceed: false,
+            failure: { code: 'VALIDATION_FAILED', disposition: 'FAIL' },
+          },
+        ],
       },
-    });
+    };
     const batchEntry = (id: string) =>
       makeMutation({
         id,
@@ -2329,7 +2327,7 @@ describe('QueueManager', () => {
     it('reports a batch whose row the server refused, not as a success', async () => {
       const failureHandler = jest.fn();
       manager.setFailureHandler(failureHandler);
-      mockClient.mutate.mockResolvedValue(answerWithRow('FAIL'));
+      mockClient.mutate.mockResolvedValue({ data: refusedRow });
 
       jest.useRealTimers();
       const result = await manager['processMutation'](batchEntry('batch-row'));

@@ -1,4 +1,4 @@
-import type { TypePolicies } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 import {
   mergeConnectionByNodeId,
   readByIdFromCache,
@@ -8,7 +8,7 @@ import {
  * A home's connections merge by node id, so `fetchMore` appends. `makeCache()`
  * throws rather than let two features overwrite each other on one field.
  */
-export const homeTypePolicies: TypePolicies = {
+export const homeTypePolicies: StrictTypedTypePolicies = {
   Home: {
     fields: {
       invitesConnection: mergeConnectionByNodeId(),

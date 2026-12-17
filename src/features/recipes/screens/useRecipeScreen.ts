@@ -286,7 +286,6 @@ export function useRecipeScreen() {
 
     // Display
     showSearchResults,
-    showDiscovery,
     emptyStateConfig,
 
     // Filters

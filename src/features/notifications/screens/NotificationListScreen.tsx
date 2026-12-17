@@ -80,10 +80,15 @@ const NotificationFeed: React.FC<{
       return;
     }
     toNotificationDestination(
-      notificationDestination(
-        notification.notificationCategory,
-        notification.id,
-      ),
+      notificationDestination({
+        type: notification.type,
+        category: notification.notificationCategory,
+        id: notification.id,
+        week:
+          notification.data.kind === 'pantryWeeklyDigest'
+            ? notification.data.week
+            : null,
+      }),
     );
   };
 

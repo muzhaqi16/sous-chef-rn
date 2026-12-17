@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -144,10 +145,10 @@ describe('useReportItem', () => {
   // Per-operation limits arrive as a top-level GraphQL error, not a union
   // member, carrying the retryAfter the copy states.
   it('recognises the rate limit even though it is not a union member', async () => {
-    const server = new EdgeServer().fails(CreateItemReportDocument, {
-      message: 'Too many requests',
-      extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-    });
+    const server = new EdgeServer().fails(
+      CreateItemReportDocument,
+      aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+    );
 
     const succeeded = await report(server, REASON);
 

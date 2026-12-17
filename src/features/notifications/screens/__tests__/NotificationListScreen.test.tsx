@@ -87,6 +87,7 @@ function openList(
       screens: {
         Notifications: standIn,
         Home: standIn,
+        PantryAnalytics: standIn,
         NotificationSettings: standIn,
       },
       seed: [anAccount({ id: 'user-1', held }), ...notifications],
@@ -231,6 +232,37 @@ describe('pressing a notification', () => {
         standInText('Home', {
           screen: 'Pantry',
           params: { screen: 'PantryMain' },
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('opens the pantry over the week a weekly digest sums up', async () => {
+    openList([
+      aNotification({
+        id: 'digest',
+        type: 'WEEKLY_DIGEST',
+        data: {
+          kind: 'pantryWeeklyDigest',
+          itemsAdded: 26,
+          itemsUsed: 8,
+          itemsWasted: 0,
+          itemsExpiringSoon: 9,
+          week: { startsOn: '2026-12-07', endsOn: '2026-12-13' },
+        },
+        sentAt: new Date().toISOString(),
+        read: true,
+      }),
+    ]);
+
+    fireEvent.press(
+      screen.getByText(t('notifications.copy.title.WEEKLY_DIGEST')),
+    );
+
+    expect(
+      screen.getByText(
+        standInText('PantryAnalytics', {
+          dateRange: { startsOn: '2026-12-07', endsOn: '2026-12-13' },
         }),
       ),
     ).toBeVisible();

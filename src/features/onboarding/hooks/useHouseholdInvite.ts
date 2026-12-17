@@ -18,7 +18,7 @@ export function useHouseholdInvite(homeId: string) {
     const home = client.cache.readFragment({
       fragment: UseHouseholdInvite_HomeFragmentDoc,
       fragmentName: 'useHouseholdInvite_home',
-      id: client.cache.identify({ __typename: 'Home', id: homeId }),
+      from: { __typename: 'Home', id: homeId },
     });
     if (!home?.joinCode) return null;
     return home.joinLink?.universal ?? buildJoinHomeUrl(home.joinCode);

@@ -1132,7 +1132,7 @@ const TEST_SYNTAX = [
     selector:
       "Property[key.name='__typename'] > TSAsExpression > TSTypeReference[typeName.name='const']",
     message:
-      "Do not assert `__typename` with `as const`. Annotate the fixture with its document's type instead — `MockDataFor<typeof XDocument>`, `QueryDataFor<typeof XDocument>` or the generated fragment — which narrows every `__typename` inside it AND fails when the selection gains a field the fixture omits.",
+      '`as const` makes this `__typename` its own type, so no generated type checks it. Type the fixture by its document instead — `AnswerOf<typeof XDocument>`, `MockDataFor<typeof XDocument>`, `QueryDataFor<typeof XDocument>` or the generated fragment — which checks every `__typename` literal inside it AND fails when the selection gains a field the fixture omits. An answer completed from the SDL states `__typename` only to choose a union or interface member.',
   },
   {
     id: 'apolloReactMock',

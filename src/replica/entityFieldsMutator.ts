@@ -1,5 +1,6 @@
 import { columnFieldsOf, type RowTable } from './rowTables';
 import type { RowMutator } from './rowWrites';
+import type { EntityKey } from '#apollo/utils/entityKey';
 
 /**
  * A row's fields as an edit states them, by the row's own names: a name the
@@ -12,7 +13,7 @@ export type RowFieldEdits<TRow> = TRow extends unknown
 
 export type EntityFieldsInputs<TRow = Record<string, unknown>> = {
   /** Absent when the device holds no row: the server still takes the write. */
-  entity?: { __typename: string; id: string };
+  entity?: EntityKey;
   /** What the row shows meanwhile, in its own field names. */
   fields: RowFieldEdits<TRow>;
   /** The row as the person saw it, for a write that settles its conflicts. */

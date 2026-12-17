@@ -1,5 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
 import { rootFieldOf } from '#apollo/utils/documentOperation';
+import type { EntityKey } from '#apollo/utils/entityKey';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { ReceiptResolutionDocument } from '../hooks/useReceiptMatches.generated';
 import { ReceiptParseDocument } from '../hooks/useServerReceiptParse.generated';
@@ -19,7 +20,10 @@ export function forgetReceipt(
     }
     if (parseId) {
       cache.evict({
-        id: cache.identify({ __typename: 'ReceiptParse', id: parseId }),
+        id: cache.identify({
+          __typename: 'ReceiptParse',
+          id: parseId,
+        } satisfies EntityKey),
       });
     }
     cache.gc();

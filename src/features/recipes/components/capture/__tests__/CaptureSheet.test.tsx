@@ -1,6 +1,7 @@
 import React from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderOnDevice,
@@ -182,10 +183,10 @@ describe('CaptureSheet: from a link', () => {
   ])(
     'says $code in its own words, staying open',
     async ({ code, extensions, copy }) => {
-      const server = new EdgeServer().fails(CreateRecipeCaptureDocument, {
-        message: 'refused',
-        extensions: { code, ...extensions },
-      });
+      const server = new EdgeServer().fails(
+        CreateRecipeCaptureDocument,
+        aRefusal(code, extensions),
+      );
       const onDismiss = jest.fn();
       renderOnDevice(<SheetSendingACapture onDismiss={onDismiss} />, {
         link: server.link,

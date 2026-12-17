@@ -11,6 +11,7 @@ import {
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { listensForPokes, workSettled } from '#/test-utils/builders/feed';
 import {
   EdgeServer,
@@ -345,13 +346,10 @@ describe('useServerReceiptParse', () => {
   const overTheLimit = (retryAfter?: number) =>
     server.fails(
       CreateReceiptParseDocument,
-      {
-        message: 'Too many receipt parses today',
-        extensions: {
-          code: TopLevelErrorCode.RateLimitExceeded,
-          ...(retryAfter === undefined ? {} : { retryAfter }),
-        },
-      },
+      aRefusal(
+        TopLevelErrorCode.RateLimitExceeded,
+        retryAfter === undefined ? {} : { retryAfter },
+      ),
       { times: 1 },
     );
 

@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -92,13 +93,10 @@ describe('useOpenCatalogRecipe', () => {
   it('says why when the day’s new-recipe allowance is spent', async () => {
     const opened = await open(
       HINT,
-      new EdgeServer().fails(OpenCatalogRecipeDocument, {
-        message: 'Too many new recipes today',
-        extensions: {
-          code: TopLevelErrorCode.RateLimitExceeded,
-          retryAfter: 3600,
-        },
-      }),
+      new EdgeServer().fails(
+        OpenCatalogRecipeDocument,
+        aRefusal(TopLevelErrorCode.RateLimitExceeded, { retryAfter: 3600 }),
+      ),
     );
 
     expect(opened).toEqual({

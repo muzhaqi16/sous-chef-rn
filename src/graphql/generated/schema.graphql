@@ -1530,8 +1530,9 @@ type ChangePasswordPayload implements MutationPayload {
   """
   session: SessionTokens
   """
-  COMPLETED when the password changed. INVALID_OR_EXPIRED when the change was
-  refused: the current password was wrong, or newPassword equals it.
+  COMPLETED when the password changed. INVALID_OR_EXPIRED when the account
+  has no password to change. A wrong currentPassword, or a newPassword equal
+  to it, answers ValidationError naming that field instead.
   """
   status: PasswordActionStatus!
 }
@@ -10023,7 +10024,9 @@ type Mutation {
     input: ChangePantryItemUnitInput!
   ): ChangePantryItemUnitResult!
   """
-  Change password for authenticated user (requires current password verification)
+  Change the signed-in user's password. A wrong currentPassword answers
+  ValidationError with an issue whose path is currentPassword; a newPassword
+  that is weak or equal to the current one, an issue whose path is newPassword.
   """
   changePassword(
     """The current password and the one to replace it"""
@@ -13236,6 +13239,14 @@ type PantryWeeklyDigestNotificationData {
   itemsUsed: Int!
   """Items wasted during the week."""
   itemsWasted: Int!
+  """
+  The last day those counts cover, included: the day before the digest was sent, six days after periodStartsOn.
+  """
+  periodEndsOn: LocalDate!
+  """
+  The first day the added, used and wasted counts cover, on the recipient's own calendar when the digest was sent.
+  """
+  periodStartsOn: LocalDate!
 }
 
 """
@@ -13388,7 +13399,9 @@ of whether the email exists.
 enum PasswordActionStatus {
   """The action completed (changePassword / resetPassword)."""
   COMPLETED
-  """The token was missing, invalid, or expired."""
+  """
+  The token was missing, invalid or expired; for changePassword, the account has no password to change.
+  """
   INVALID_OR_EXPIRED
   """
   A reset email was sent (requestPasswordReset — always this, existence-blind).

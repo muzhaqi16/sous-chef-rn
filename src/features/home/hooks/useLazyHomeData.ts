@@ -14,12 +14,24 @@ export function useLazyHomeData() {
   const selectedPantryId = useSelectedPantryId();
 
   const [requested, setRequested] = useState(false);
-  const { homes: held, loading } = useHomesRead({ skip: !requested });
+  const {
+    homes: held,
+    loading,
+    pantriesLoading,
+    refetch,
+  } = useHomesRead({ skip: !requested });
 
   const homes = held ?? NO_HOMES;
   const state = useDataState({
     loading,
     hasResult: held !== undefined,
+    isEmpty: homes.length === 0,
+    skipped: !requested,
+  });
+  // The homes' pantries, which arrive after them.
+  const pantriesState = useDataState({
+    loading: pantriesLoading,
+    hasResult: held?.every(home => home.pantriesComplete) ?? false,
     isEmpty: homes.length === 0,
     skipped: !requested,
   });
@@ -33,6 +45,9 @@ export function useLazyHomeData() {
     selectedPantryId,
     isLoaded: held !== undefined,
     state,
+    pantriesState,
     fetchHomeData,
+    /** Asks again for what could not be read. */
+    retry: refetch,
   };
 }
