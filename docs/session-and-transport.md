@@ -182,6 +182,19 @@ decision lives in one place, and the socket's 4403 handling routes through it
 rather than reconnecting straight into a second rotation attempt — the
 reconnect backoff crosses the ten-second window by its fourth attempt.
 
+**Nothing presents the refresh token while the app is in the background.** The
+pair it buys could be lost there. Android runs no JS timers behind a paused
+activity except while a headless task runs, so a push that wakes a process
+still in memory fires every overdue timer at once: the scheduled refresh, a
+socket's re-dial, a retry's backoff. The push is handled in moments and the
+timers stop again, and React Native's `fetch` hands its answer over in a
+`setTimeout(0)`, so the rotated pair waits, unstored, for the app to return. A
+process killed before that relaunches on the spent token, long past the ten
+seconds. So an HTTP refresh waits in `performTokenRefresh` until the app is
+back, holding the gate below, and a handshake dialled in the background is
+given no refresh token. A refresh already sent as the person leaves keeps that
+risk.
+
 **Only one exchange presents the refresh token at a time.** Both transports
 can rotate the pair: the HTTP `refresh`, and the socket's handshake, which
 sends the refresh token in `connectionParams` and gets the rotated pair back in

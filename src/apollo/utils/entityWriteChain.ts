@@ -1,4 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
+import type { RowTable } from '#replica/rowTables';
+import { heldRow } from '#replica/useRow';
 import { isRecord } from '#utils/isRecord';
 import type { EntityKey, Typename } from './entityKey';
 import { fieldsFragment } from './fieldsFragment';
@@ -32,21 +34,29 @@ export function readVersion(
 }
 
 /**
- * Sends once every earlier write through here settles, at the `version` the
- * cache then holds: two writes in one round trip must not both send N. Only the
- * send waits, and a queued write settles at once, as the queue rebases its own.
+ * An online write of a row the feed keeps, sent once every earlier one through
+ * here settles, at the newest version the device holds: the last answer's,
+ * which only Apollo has until the feed catches up, or the row's. A row it does
+ * not hold fails unsent.
  */
-export function chainEntityWrite<T>(
+export function chainEntityWrite<TRow extends { version: number }, T>(
   cache: ApolloCache,
   entity: EntityKey,
-  send: (version: number | undefined) => Promise<T>,
+  table: RowTable<TRow, unknown>,
+  send: (version: number) => Promise<T>,
 ): Promise<T> {
   const id = cache.identify(entity);
-  if (!id) return send(undefined);
+  if (!id) return Promise.reject(new UnreadVersionError(entity.__typename));
   const chains = tails.get(cache) ?? new Map<string, Promise<void>>();
   tails.set(cache, chains);
 
-  const run = () => send(cachedVersion(cache, id, entity.__typename));
+  const run = () => {
+    const answered = cachedVersion(cache, id, entity.__typename);
+    const held = heldRow(table, entity.id)?.version;
+    return answered === undefined && held === undefined
+      ? Promise.reject(new UnreadVersionError(entity.__typename))
+      : send(Math.max(answered ?? 0, held ?? 0));
+  };
   const previous = chains.get(id);
   const sent = previous ? previous.then(run) : run();
   const tail = sent.then(noop, noop);

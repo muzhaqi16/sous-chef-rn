@@ -100,4 +100,22 @@ describe('ShareCodeSection', () => {
     expect(server.requestsFor(ShareShoppingListDocument)).toHaveLength(1);
     expect(alertService.alert).not.toHaveBeenCalled();
   });
+
+  it('sends the next change at the version the last one answered, before the feed brings it', async () => {
+    const server = new EdgeServer().answers(ShareShoppingListDocument, {
+      shareShoppingList: {
+        __typename: 'ShareShoppingListPayload',
+        shoppingList: { id: 'list-1', version: 5 },
+      },
+    });
+    renderPrivate(server);
+
+    await sharePublicly(server);
+    await sharePublicly(server);
+
+    expect(server.requestsFor(ShareShoppingListDocument)).toEqual([
+      { input: { id: 'list-1', version: 4, isPublic: true } },
+      { input: { id: 'list-1', version: 5, isPublic: true } },
+    ]);
+  });
 });
