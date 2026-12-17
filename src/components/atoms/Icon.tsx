@@ -101,6 +101,7 @@ interface IconProps {
    * brand color or theme. Mutually exclusive with `color` — `tone` wins. */
   tone?: IconTone;
   library?: IconLibrary;
+  testID?: string;
 }
 
 export const Icon: React.FC<IconProps> = ({
@@ -108,6 +109,7 @@ export const Icon: React.FC<IconProps> = ({
   size = 'md',
   color,
   tone,
+  testID,
 }) => {
   // A step resolves from the THEME, not the foundation module, so density
   // scales it; resolving it here would freeze it as a literal does.
@@ -120,6 +122,7 @@ export const Icon: React.FC<IconProps> = ({
     return (
       <Glyph
         {...DECORATIVE}
+        testID={testID}
         width={px}
         height={px}
         uniProps={t => ({
@@ -138,6 +141,7 @@ export const Icon: React.FC<IconProps> = ({
     return (
       <ThemedIonicons
         {...DECORATIVE}
+        testID={testID}
         name={name as IoniconsIconName}
         size={px}
         color={color}
@@ -150,6 +154,7 @@ export const Icon: React.FC<IconProps> = ({
     return (
       <ThemedIonicons
         {...DECORATIVE}
+        testID={testID}
         name={name as IoniconsIconName}
         size={px}
         uniProps={t => ({
@@ -164,6 +169,7 @@ export const Icon: React.FC<IconProps> = ({
   return (
     <ThemedIonicons
       {...DECORATIVE}
+      testID={testID}
       name={name as IoniconsIconName}
       size={px}
       uniProps={t => ({

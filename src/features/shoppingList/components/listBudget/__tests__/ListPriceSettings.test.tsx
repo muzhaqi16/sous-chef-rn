@@ -6,8 +6,6 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { ListPriceSettings } from '../ListPriceSettings';
 
-jest.mock('#services/errorService');
-
 type Props = ComponentProps<typeof ListPriceSettings>;
 
 const STORE = { id: 'store-1', name: 'Giant Eagle' };

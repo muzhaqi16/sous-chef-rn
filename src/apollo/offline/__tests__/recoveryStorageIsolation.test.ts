@@ -33,6 +33,8 @@ function makeMutation(): QueuedMutation {
 describe('recovery storage keeps data off disk', () => {
   beforeEach(() => {
     storage.clearAll();
+    // Drops the last snapshot too, which would let a save skip as unchanged.
+    apolloCachePersistence.clear();
     jest.clearAllMocks();
     recoveryMode.mockReturnValue(false);
   });
@@ -72,7 +74,9 @@ describe('recovery storage keeps data off disk', () => {
       recoveryMode.mockReturnValue(true);
 
       apolloCachePersistence.scheduleExtractAndSave(() => cache);
-      jest.runAllTimers();
+      // Past the 3s debounce and the idle save it sets mid-tick, 1 ms later.
+      jest.advanceTimersByTime(3000);
+      jest.advanceTimersByTime(1);
 
       expect(setSpy).not.toHaveBeenCalled();
       jest.useRealTimers();

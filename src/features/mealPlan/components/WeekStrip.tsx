@@ -191,6 +191,7 @@ const ScrollingDays: React.FC<ScrollingDaysProps> = ({
       contentContainerStyle={styles.daysScrolling}
       onLayout={onLayout}
       onContentSizeChange={onContentSizeChange}
+      testID={mealPlanTestIDs.weekStripDays}
     >
       {days.map(day =>
         renderDay(day, event => onItemLayout(toDateKey(day), event)),

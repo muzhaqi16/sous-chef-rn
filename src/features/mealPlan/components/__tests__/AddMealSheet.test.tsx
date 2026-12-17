@@ -1,12 +1,16 @@
 'use no memo';
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { theSaves, type SaveSeed } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -16,50 +20,9 @@ import {
   SearchRecipesConnectionDocument,
   type SearchRecipesConnectionQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
-import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
-import { kitTestIDs } from '#components/testIDs';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { AddMealSheet } from '../AddMealSheet';
-import { RecipePreviewSheet } from '../RecipePreviewSheet';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
-jest.mock('#components/atoms/CachedImage', () => ({
-  CachedImage: () => null,
-}));
-jest.mock('#components/molecules/SearchBar', () => {
-  const R = require('react');
-  const { TextInput } = require('react-native');
-  return {
-    SearchBar: (props: {
-      ref?: React.Ref<{ getValue: () => string }>;
-      placeholder?: string;
-      onChangeText?: (text: string) => void;
-      onSubmitEditing?: () => void;
-      maxLength?: number;
-    }) => {
-      const text = R.useRef('');
-      R.useImperativeHandle(props.ref, () => ({
-        getValue: () => text.current,
-      }));
-      return (
-        <TextInput
-          placeholder={props.placeholder}
-          onChangeText={(next: string) => {
-            text.current = next;
-            props.onChangeText?.(next);
-          }}
-          onSubmitEditing={props.onSubmitEditing}
-          maxLength={props.maxLength}
-          testID="search-bar"
-        />
-      );
-    },
-  };
-});
 
 /** Two saves the device holds, the newest first. */
 const PASTA: SaveSeed = {
@@ -115,13 +78,31 @@ function openSheet(
 const searchField = () =>
   screen.getByPlaceholderText('Search recipes or add a custom meal...');
 
-const typeAndSearch = (text: string) => {
-  fireEvent.changeText(searchField(), text);
-  fireEvent(searchField(), 'submitEditing');
+/** The person, on the test's clock. */
+let user: ReturnType<typeof userEvent.setup>;
+
+/** The field reports what was typed once typing has paused this long. */
+const SEARCH_QUIET_MS = 500;
+
+/** Types `text` and waits out the field's pause, so the sheet filters by it. */
+const typeQuery = async (text: string) => {
+  await user.type(searchField(), text);
+  act(() => jest.advanceTimersByTime(SEARCH_QUIET_MS));
 };
+
+/** Types `text` and presses the keyboard's Search. */
+const typeAndSearch = (text: string) =>
+  user.type(searchField(), text, { submitEditing: true });
+
+/** A button, by what it is called. */
+const button = (name: string) => screen.getByRole('button', { name });
+
+/** What the open preview's add is called, for the recipe it shows. */
+const previewAdd = (name: string) => t('labels.addNamed', { name });
 
 beforeEach(() => {
   jest.useFakeTimers();
+  user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 });
 
 afterEach(() => {
@@ -137,7 +118,7 @@ describe('AddMealSheet', () => {
     it('says there are none when the device holds none', () => {
       openSheet(undefined, undefined, []);
 
-      expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeTruthy();
+      expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeVisible();
     });
 
     afterEach(() => {
@@ -159,7 +140,7 @@ describe('AddMealSheet', () => {
         link: searching().link,
       });
 
-      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
+      expect(screen.getByText(t('errors.notAvailableOffline'))).toBeVisible();
       expect(
         screen.queryByText(t('addMealSheet.noSavedRecipes')),
       ).not.toBeOnTheScreen();
@@ -190,7 +171,7 @@ describe('AddMealSheet', () => {
         openSheet(undefined, server);
         await act(() => server.answered(MealTimesDocument));
 
-        fireEvent.press(screen.getByLabelText('Quick add Pasta Carbonara'));
+        await user.press(button('Quick add Pasta Carbonara'));
 
         expect(defaultProps.onAddRecipe).toHaveBeenCalledWith('r1', meal);
       },
@@ -207,110 +188,100 @@ describe('AddMealSheet', () => {
       );
       await act(() => server.answered(MealTimesDocument));
 
-      fireEvent.press(screen.getByLabelText('Quick add Pasta Carbonara'));
+      await user.press(button('Quick add Pasta Carbonara'));
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith('r1', 'DESSERT');
     });
   });
 
-  it('stops the search at the longest query the API takes', () => {
+  it('stops the search at the longest query the API takes', async () => {
     openSheet();
-    expect(screen.getByTestId('search-bar').props.maxLength).toBe(200);
+
+    await user.type(searchField(), 'a'.repeat(201));
+
+    expect(searchField()).toHaveDisplayValue('a'.repeat(200));
   });
 
   it('shows its title and every meal type', () => {
     openSheet();
-    expect(screen.getByText('Add a meal')).toBeTruthy();
-    expect(screen.getByText('Breakfast')).toBeTruthy();
-    expect(screen.getByText('Lunch')).toBeTruthy();
-    expect(screen.getByText('Dinner')).toBeTruthy();
-    expect(screen.getByText('Snack')).toBeTruthy();
-    expect(screen.getByText('Brunch')).toBeTruthy();
-    expect(screen.getByText('Dessert')).toBeTruthy();
+    expect(screen.getByText('Add a meal')).toBeVisible();
+    expect(screen.getByText('Breakfast')).toBeVisible();
+    expect(screen.getByText('Lunch')).toBeVisible();
+    expect(screen.getByText('Dinner')).toBeVisible();
+    expect(screen.getByText('Snack')).toBeVisible();
+    expect(screen.getByText('Brunch')).toBeVisible();
+    expect(screen.getByText('Dessert')).toBeVisible();
   });
 
   it('renders recipe servings and time metadata', () => {
     openSheet();
-    expect(screen.getByText(/30 min • 4 servings/)).toBeTruthy();
-    expect(screen.getByText(/15 min • 2 servings/)).toBeTruthy();
+    expect(screen.getByText(/30 min • 4 servings/)).toBeVisible();
+    expect(screen.getByText(/15 min • 2 servings/)).toBeVisible();
   });
 
-  it('leaves an unpublished recipe out of the picker, searching included', () => {
+  it('leaves an unpublished recipe out of the picker, searching included', async () => {
     openSheet(undefined, undefined, [
       PASTA,
       SALAD,
       { recipeId: 'r-gone', card: null },
     ]);
 
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search recipes or add a custom meal...'),
-      'Pasta',
-    );
+    await typeQuery('Pasta');
 
-    expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
-    expect(screen.queryByText('Chicken Salad')).toBeNull();
+    expect(screen.getByText('Pasta Carbonara')).toBeVisible();
+    expect(screen.queryByText('Chicken Salad')).not.toBeOnTheScreen();
   });
 
-  it('shows custom meal option when search query has text', () => {
+  it('shows custom meal option when search query has text', async () => {
     openSheet();
-    const searchInput = screen.getByPlaceholderText(
-      'Search recipes or add a custom meal...',
-    );
-    fireEvent.changeText(searchInput, 'Tacos');
-    expect(screen.getByText(/Add "Tacos" as custom meal/)).toBeTruthy();
+    await typeQuery('Tacos');
+    expect(screen.getByText(/Add "Tacos" as custom meal/)).toBeVisible();
   });
 
-  it('keeps "Your Recipes" section header while searching with matches', () => {
+  it('keeps "Your Recipes" section header while searching with matches', async () => {
     openSheet();
-    expect(screen.getByText('Your Recipes')).toBeTruthy();
-    const searchInput = screen.getByPlaceholderText(
-      'Search recipes or add a custom meal...',
-    );
-    fireEvent.changeText(searchInput, 'Pasta');
+    expect(screen.getByText('Your Recipes')).toBeVisible();
+    await typeQuery('Pasta');
     // The header labels the saved-recipe matches, separating them from the
     // API results rendered below.
-    expect(screen.getByText('Your Recipes')).toBeTruthy();
+    expect(screen.getByText('Your Recipes')).toBeVisible();
   });
 
-  it('drops "Your Recipes" section header when no saved recipe matches', () => {
+  it('drops "Your Recipes" section header when no saved recipe matches', async () => {
     openSheet();
-    expect(screen.getByText('Your Recipes')).toBeTruthy();
-    const searchInput = screen.getByPlaceholderText(
-      'Search recipes or add a custom meal...',
-    );
-    fireEvent.changeText(searchInput, 'zzz');
-    expect(screen.queryByText('Your Recipes')).toBeNull();
+    expect(screen.getByText('Your Recipes')).toBeVisible();
+    await typeQuery('zzz');
+    expect(screen.queryByText('Your Recipes')).not.toBeOnTheScreen();
   });
 
-  it('narrows the saved-recipe rows to search matches', () => {
+  it('narrows the saved-recipe rows to search matches', async () => {
     openSheet();
-    expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
-    expect(screen.getByText('Chicken Salad')).toBeTruthy();
+    expect(screen.getByText('Pasta Carbonara')).toBeVisible();
+    expect(screen.getByText('Chicken Salad')).toBeVisible();
 
-    const searchInput = screen.getByPlaceholderText(
-      'Search recipes or add a custom meal...',
-    );
-    fireEvent.changeText(searchInput, 'pasta');
+    await typeQuery('pasta');
 
     // Matching is case-insensitive and drops non-matching rows from the list
     // itself, rather than rendering them as empty cells.
-    expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
-    expect(screen.queryByText('Chicken Salad')).toBeNull();
+    expect(screen.getByText('Pasta Carbonara')).toBeVisible();
+    expect(screen.queryByText('Chicken Salad')).not.toBeOnTheScreen();
   });
 
   it('shows the no-results message once the catalog search settles empty', async () => {
     const server = openSheet();
-    fireEvent.changeText(searchField(), 'zzz');
+    await typeQuery('zzz');
 
-    expect(screen.queryByText('Pasta Carbonara')).toBeNull();
-    expect(screen.queryByText('Chicken Salad')).toBeNull();
-    expect(screen.queryByText('No recipes match your search')).toBeNull();
+    expect(screen.queryByText('Pasta Carbonara')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Chicken Salad')).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText('No recipes match your search'),
+    ).not.toBeOnTheScreen();
 
-    fireEvent.press(screen.getByText('Search all recipes for "zzz"'));
+    await user.press(button('Search all recipes for "zzz"'));
 
-    await drainTimers();
+    await server.answered(SearchRecipesConnectionDocument);
     expect(server.requestsFor(SearchRecipesConnectionDocument)).toHaveLength(1);
-    expect(screen.getByText('No recipes match your search')).toBeTruthy();
+    expect(screen.getByText('No recipes match your search')).toBeVisible();
   });
 
   describe('offline', () => {
@@ -322,54 +293,58 @@ describe('AddMealSheet', () => {
       useStore.setState({ isOnline: true, apiReachable: null });
     });
 
-    it('offers no catalog search, and says a wider one needs a connection', () => {
+    it('offers no catalog search, and says a wider one needs a connection', async () => {
       openSheet();
-      fireEvent.changeText(searchField(), 'zzz');
+      await typeQuery('zzz');
 
-      expect(screen.queryByText('Search all recipes for "zzz"')).toBeNull();
-      expect(screen.queryByText('No recipes match your search')).toBeNull();
+      expect(
+        screen.queryByText('Search all recipes for "zzz"'),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByText('No recipes match your search'),
+      ).not.toBeOnTheScreen();
       expect(
         screen.getByText(t('empty.noHeldMatchFor', { query: 'zzz' })),
-      ).toBeTruthy();
+      ).toBeVisible();
       expect(
         screen.getByText(t('empty.widerSearchNeedsConnection')),
-      ).toBeTruthy();
+      ).toBeVisible();
     });
 
-    it('keeps the matches it holds, and says the rest needs a connection', () => {
+    it('keeps the matches it holds, and says the rest needs a connection', async () => {
       openSheet();
-      fireEvent.changeText(searchField(), 'pasta');
+      await typeQuery('pasta');
 
-      expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
+      expect(screen.getByText('Pasta Carbonara')).toBeVisible();
       expect(
         screen.getByText(t('errors.offlineSearchUnavailable')),
-      ).toBeTruthy();
+      ).toBeVisible();
     });
   });
 
   it('asks the catalog only when Search is pressed, never while typing', async () => {
     const server = openSheet();
 
-    for (const text of ['Lasa', 'Lasag', 'Lasagn', 'Lasagna']) {
-      fireEvent.changeText(searchField(), text);
-    }
-    await drainTimers();
-    expect(screen.getByText('Search all recipes for "Lasagna"')).toBeTruthy();
+    await typeQuery('Lasagna');
+    expect(button('Search all recipes for "Lasagna"')).toBeVisible();
     expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([]);
 
+    // The keyboard's Search, which `userEvent` sends only at the end of typing.
     fireEvent(searchField(), 'submitEditing');
 
-    await drainTimers();
+    await server.answered(SearchRecipesConnectionDocument);
     expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([
       expect.objectContaining({ query: 'Lasagna' }),
     ]);
-    expect(screen.queryByText('Search all recipes for "Lasagna"')).toBeNull();
+    expect(
+      screen.queryByText('Search all recipes for "Lasagna"'),
+    ).not.toBeOnTheScreen();
   });
 
   describe('a saved recipe', () => {
-    it('is planned by its +, and the sheet closes', () => {
+    it('is planned by its +, and the sheet closes', async () => {
       openSheet();
-      fireEvent.press(screen.getByLabelText('Quick add Pasta Carbonara'));
+      await user.press(button('Quick add Pasta Carbonara'));
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
         'r1',
@@ -378,41 +353,35 @@ describe('AddMealSheet', () => {
       expect(defaultProps.onClose).toHaveBeenCalled();
     });
 
-    it('opens its preview on a tap, and plans nothing', () => {
+    it('opens its preview on a tap, and plans nothing', async () => {
       openSheet();
-      fireEvent.press(screen.getByText('Pasta Carbonara'));
+      await user.press(screen.getByText('Pasta Carbonara'));
 
-      expect(
-        screen.getByLabelText(
-          t('labels.addNamed', { name: 'Pasta Carbonara' }),
-        ),
-      ).toBeTruthy();
+      expect(button(previewAdd('Pasta Carbonara'))).toBeVisible();
       expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
       expect(defaultProps.onClose).not.toHaveBeenCalled();
     });
 
-    it('is planned from its preview, on the meal picked', () => {
+    it('is planned from its preview, on the meal picked', async () => {
       openSheet(<AddMealSheet {...defaultProps} initialMealType="LUNCH" />);
-      fireEvent.press(screen.getByText('Pasta Carbonara'));
-      fireEvent.press(
-        screen.getByTestId(mealPlanTestIDs.recipePreviewAddButton),
-      );
+      await user.press(screen.getByText('Pasta Carbonara'));
+      await user.press(button(previewAdd('Pasta Carbonara')));
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith('r1', 'LUNCH');
       expect(defaultProps.onClose).toHaveBeenCalled();
     });
 
-    it('leaves the search as it was when the preview goes back', () => {
+    it('leaves the search as it was when the preview goes back', async () => {
       openSheet();
-      fireEvent.changeText(searchField(), 'pasta');
-      fireEvent.press(screen.getByText('Pasta Carbonara'));
-      fireEvent.press(screen.getByTestId(kitTestIDs.headerBackButton));
+      await typeQuery('pasta');
+      await user.press(screen.getByText('Pasta Carbonara'));
+      await user.press(button(t('labels.goBack')));
 
-      expect(screen.UNSAFE_getByType(RecipePreviewSheet).props.recipe).toBe(
-        null,
-      );
+      expect(
+        screen.queryByRole('button', { name: previewAdd('Pasta Carbonara') }),
+      ).not.toBeOnTheScreen();
       expect(screen.getAllByText('Pasta Carbonara')).not.toHaveLength(0);
-      expect(screen.queryByText('Chicken Salad')).toBeNull();
+      expect(screen.queryByText('Chicken Salad')).not.toBeOnTheScreen();
       expect(defaultProps.onClose).not.toHaveBeenCalled();
     });
   });
@@ -447,16 +416,16 @@ describe('AddMealSheet', () => {
 
     const searchLasagna = async (server: EdgeServer) => {
       openSheet(undefined, server);
-      typeAndSearch('Lasagna');
-      await drainTimers();
+      await typeAndSearch('Lasagna');
+      await server.answered(SearchRecipesConnectionDocument);
     };
 
     it('is opened through the API by its provider and id, then planned', async () => {
       const server = opening();
       await searchLasagna(server);
-      fireEvent.press(screen.getByLabelText('Quick add Lasagna'));
+      await user.press(button('Quick add Lasagna'));
 
-      await drainTimers();
+      await server.answered(OpenCatalogRecipeDocument);
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
         'recipe-42',
         expect.anything(),
@@ -477,17 +446,13 @@ describe('AddMealSheet', () => {
     it('opens its preview on a tap, planning nothing until its add, by the id its open recorded', async () => {
       const server = opening();
       await searchLasagna(server);
-      fireEvent.press(screen.getByText('Lasagna'));
+      await user.press(screen.getByText('Lasagna'));
       await server.answered(OpenCatalogRecipeDocument);
 
-      expect(
-        screen.getByLabelText(t('labels.addNamed', { name: 'Lasagna' })),
-      ).toBeTruthy();
+      expect(button(previewAdd('Lasagna'))).toBeVisible();
       expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
 
-      fireEvent.press(
-        screen.getByTestId(mealPlanTestIDs.recipePreviewAddButton),
-      );
+      await user.press(button(previewAdd('Lasagna')));
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
         'recipe-42',
@@ -501,9 +466,9 @@ describe('AddMealSheet', () => {
         upsertExternalRecipe: { __typename: 'NotFoundError' },
       });
       await searchLasagna(server);
-      fireEvent.press(screen.getByLabelText('Quick add Lasagna'));
+      await user.press(button('Quick add Lasagna'));
 
-      await drainTimers();
+      await server.answered(OpenCatalogRecipeDocument);
       expect(toastService.error).toHaveBeenCalledWith('Recipe not found');
       expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
       expect(defaultProps.onClose).not.toHaveBeenCalled();
@@ -524,9 +489,9 @@ describe('AddMealSheet', () => {
 
     it('is planned by its id, with no open', async () => {
       const server = openSheet(undefined, searching([held('r9', 'Beef Stew')]));
-      typeAndSearch('Stew');
-      await drainTimers();
-      fireEvent.press(screen.getByLabelText('Quick add Beef Stew'));
+      await typeAndSearch('Stew');
+      await server.answered(SearchRecipesConnectionDocument);
+      await user.press(button('Quick add Beef Stew'));
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
         'r9',
@@ -536,23 +501,26 @@ describe('AddMealSheet', () => {
     });
 
     it('is listed once when it is also saved', async () => {
-      openSheet(
+      const server = openSheet(
         undefined,
         searching([held('r1', 'Pasta Carbonara'), held('r10', 'Pasta Bake')]),
       );
-      typeAndSearch('Pasta');
+      await typeAndSearch('Pasta');
 
-      await drainTimers();
-      expect(screen.getByText('Pasta Bake')).toBeTruthy();
+      await server.answered(SearchRecipesConnectionDocument);
+      expect(screen.getByText('Pasta Bake')).toBeVisible();
       expect(screen.getAllByText('Pasta Carbonara')).toHaveLength(1);
     });
 
     it('is listed once when it is saved but its name does not hold the search', async () => {
-      openSheet(undefined, searching([held('r2', 'Chicken Salad')]));
-      typeAndSearch('chiken');
+      const server = openSheet(
+        undefined,
+        searching([held('r2', 'Chicken Salad')]),
+      );
+      await typeAndSearch('chiken');
 
-      await drainTimers();
-      expect(screen.getByText('Chicken Salad')).toBeTruthy();
+      await server.answered(SearchRecipesConnectionDocument);
+      expect(screen.getByText('Chicken Salad')).toBeVisible();
       expect(screen.getAllByText('Chicken Salad')).toHaveLength(1);
     });
   });

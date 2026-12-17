@@ -4,7 +4,6 @@ import {
   renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
@@ -37,21 +36,23 @@ const openRefusing = (code: ErrorCode) => {
     },
   });
   openLogin({ link: server.link, realLinks: true });
+  return server;
 };
 
 /** Types a well-formed sign-in and sends it. */
-async function signIn() {
+function signIn() {
   fireEvent.changeText(screen.getByTestId(authTestIDs.loginEmailInput), EMAIL);
   fireEvent.changeText(
     screen.getByTestId(authTestIDs.loginPasswordInput),
     'Secret123',
   );
   fireEvent.press(screen.getByTestId(authTestIDs.loginSubmitButton));
-  await drainTimers();
 }
 
+/** Lets what the screen started resolve: none of it waits on a timer. */
+const promisesSettled = () => act(async () => undefined);
+
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
 });
 
@@ -69,7 +70,8 @@ describe('LoginScreen', () => {
       useStore.setState({ isOnline: false, apiReachable: null });
     });
 
-    await signIn();
+    signIn();
+    await promisesSettled();
 
     expect(toastService.error).toHaveBeenCalledWith(
       t('errors.codes.needsConnection'),
@@ -130,12 +132,13 @@ describe('LoginScreen', () => {
     useStore.getState().setHasStoredCredentials(true);
 
     openLogin();
-    await drainTimers();
+    await promisesSettled();
     expect(screen.getByLabelText(BIOMETRIC)).toBeTruthy();
 
     // What `forgetBiometricSlot` writes when a slot is proven unusable.
-    useStore.getState().setHasStoredCredentials(false);
-    await drainTimers();
+    act(() => {
+      useStore.getState().setHasStoredCredentials(false);
+    });
 
     expect(screen.queryByLabelText(BIOMETRIC)).toBeNull();
   });
@@ -144,25 +147,28 @@ describe('LoginScreen', () => {
   // emailed code is what clears it. Left as a toast on this form, the only
   // thing the reader can do is submit the same password again.
   it('offers code entry when the mailbox is unverified, with a way back', async () => {
-    openRefusing(ErrorCode.AuthEmailNotVerified);
+    const server = openRefusing(ErrorCode.AuthEmailNotVerified);
 
-    await signIn();
+    signIn();
+    await server.answered(LoginDocument);
     expect(screen.getByTestId(authTestIDs.codeVerificationScreen)).toBeTruthy();
     expect(screen.getByText(EMAIL)).toBeTruthy();
 
     // Every exit navigates to Login, the route already focused, so the screen
     // swapped in takes itself away.
     fireEvent.press(screen.getByTestId(authTestIDs.codeVerificationSignInLink));
-    await drainTimers();
 
     expect(screen.getByTestId(authTestIDs.loginScreen)).toBeTruthy();
     expect(screen.queryByTestId(authTestIDs.codeVerificationScreen)).toBeNull();
   });
 
   it('keeps wrong credentials on the form, without a toast, until a field changes', async () => {
-    openRefusing(ErrorCode.AuthCredentialsInvalid);
+    // The case lets 10 s pass with the refusal shown.
+    jest.useFakeTimers();
+    const server = openRefusing(ErrorCode.AuthCredentialsInvalid);
 
-    await signIn();
+    signIn();
+    await server.answered(LoginDocument);
     expect(screen.getByText('Invalid email or password')).toBeTruthy();
     expect(screen.queryByTestId(authTestIDs.codeVerificationScreen)).toBeNull();
     expect(Telemetry.trackActivity).toHaveBeenCalledWith('login_attempt', {
@@ -189,7 +195,8 @@ describe('LoginScreen', () => {
     jest.spyOn(authService, 'login').mockResolvedValue(true);
     openLogin();
 
-    await signIn();
+    signIn();
+    await promisesSettled();
 
     expect(jest.mocked(Telemetry.trackActivity).mock.calls).toEqual([
       ['login_attempt', { method: 'email_password' }],
@@ -206,7 +213,7 @@ describe('LoginScreen remembering the sign-in', () => {
       .setPostLoginCredentials({ email: EMAIL, offer: 'rememberSignIn' });
 
     openLogin();
-    await drainTimers();
+    await promisesSettled();
 
     expect(alertService.alert).not.toHaveBeenCalled();
   });

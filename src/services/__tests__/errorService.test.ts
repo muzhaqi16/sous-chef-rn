@@ -1,21 +1,8 @@
-jest.mock('#utils/errorSerialization', () => ({
-  serializeError: jest.fn((e: unknown) => ({ message: String(e) })),
-}));
-
-jest.mock('#utils/errors/queryComplexity', () => ({
-  isQueryComplexityError: jest.fn(),
-  describeQueryComplexity: jest.fn(),
-}));
-
 import { errorService, localizedErrorMessage } from '../errorService';
 import { GraphQLNetworkError } from '#apollo/utils/graphqlErrors';
 import { Telemetry } from '#services/telemetry';
 import { logger } from '#utils/environment';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
-import {
-  isQueryComplexityError,
-  describeQueryComplexity,
-} from '#utils/errors/queryComplexity';
 import {
   CombinedGraphQLErrors,
   ServerError,
@@ -180,8 +167,6 @@ describe('errorService', () => {
     });
 
     it('labels a fault with its code', () => {
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-
       errorService.reportError(new Error('broke'), { operation: 'FaultOp' });
 
       expect(Telemetry.trackError).toHaveBeenCalledWith(
@@ -222,11 +207,13 @@ describe('errorService', () => {
     });
 
     it('detects a page limit refusal first', () => {
-      const error = new Error('page limit');
-      (isQueryComplexityError as jest.Mock).mockReturnValue(true);
-      (describeQueryComplexity as jest.Mock).mockReturnValue(
-        'Page limit message',
-      );
+      const error = Object.assign(new Error('page limit'), {
+        extensions: {
+          code: 'PAGINATION_LIMIT_EXCEEDED',
+          maxPagination: 100,
+          requestedPagination: 500,
+        },
+      });
 
       const result = errorService.classifyError(error);
 
@@ -238,7 +225,6 @@ describe('errorService', () => {
       const error = Object.assign(new Error('conflict'), {
         extensions: { code: 'VERSION_CONFLICT' },
       });
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -247,7 +233,6 @@ describe('errorService', () => {
 
     it('handles CombinedGraphQLErrors with extensions code', () => {
       const error = refused('Not authorized', { code: 'FORBIDDEN' });
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -262,7 +247,6 @@ describe('errorService', () => {
         code: 'VALIDATION_FAILED',
         validationErrors: { name: 'Name is required' },
       });
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -274,7 +258,6 @@ describe('errorService', () => {
 
     it('defaults to GRAPHQL_ERROR when no extensions code', () => {
       const error = refused('Something went wrong', {});
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -293,7 +276,6 @@ describe('errorService', () => {
       'handles ServerError with status %i as %s',
       (statusCode, expectedCode) => {
         const error = httpStatus(statusCode, `Error ${statusCode}`);
-        (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
         const result = errorService.classifyError(error);
 
@@ -303,7 +285,6 @@ describe('errorService', () => {
 
     it('uses fallback message for ServerError when message is empty', () => {
       const error = httpStatus(502, '');
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -315,7 +296,6 @@ describe('errorService', () => {
         response: new Response('<html>', { status: 200 }),
         bodyText: '<html>',
       });
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -327,7 +307,6 @@ describe('errorService', () => {
 
     it('handles CombinedProtocolErrors as NETWORK_ERROR', () => {
       const error = new CombinedProtocolErrors([{ message: 'protocol error' }]);
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -336,7 +315,6 @@ describe('errorService', () => {
 
     it('handles plain Error instances', () => {
       const error = new Error('Something unexpected');
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -346,8 +324,6 @@ describe('errorService', () => {
     });
 
     it('handles string errors', () => {
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-
       const result = errorService.classifyError('a string error');
 
       expect(result.error?.code).toBe('UNKNOWN_ERROR');
@@ -356,7 +332,6 @@ describe('errorService', () => {
 
     it('respects customMessage in config', () => {
       const error = new Error('original');
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error, {
         customMessage: 'Custom user message',
@@ -368,7 +343,6 @@ describe('errorService', () => {
     // Classifying is how a caller decides; recording is reportError's, once.
     it('records nothing while classifying', () => {
       const error = new Error('quiet');
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
 
       errorService.classifyError(error);
 
@@ -379,12 +353,18 @@ describe('errorService', () => {
     });
 
     it('returns ERROR_HANDLER_FAILED when internal parsing throws', () => {
-      // Force an internal throw by making isQueryComplexityError throw
-      (isQueryComplexityError as jest.Mock).mockImplementation(() => {
-        throw new Error('Internal failure');
-      });
+      // An error whose fields cannot be read.
+      const unreadable = Object.defineProperty(
+        new Error('anything'),
+        'extensions',
+        {
+          get: () => {
+            throw new Error('Internal failure');
+          },
+        },
+      );
 
-      const result = errorService.classifyError(new Error('anything'));
+      const result = errorService.classifyError(unreadable);
 
       expect(result.error?.code).toBe('ERROR_HANDLER_FAILED');
       expect(result.error?.message).toBe(
@@ -399,8 +379,6 @@ describe('errorService', () => {
   // -----------------------------------------------------------------------
   describe('handleApolloError', () => {
     it('returns a flat ApolloErrorResult', () => {
-      (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-
       const result = errorService.handleApolloError(new Error('flat error'));
 
       expect(result.code).toBe('UNKNOWN_ERROR');
@@ -417,7 +395,6 @@ describe('errorService', () => {
 describe('localizedErrorMessage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (isQueryComplexityError as jest.Mock).mockReturnValue(false);
   });
 
   it("never returns the server's own message", () => {

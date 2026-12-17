@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { ReceiptMatchMethod } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useStore } from '#store';
@@ -14,7 +14,8 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
+import { labelledField } from '#/test-utils/labelledField';
+import { localizeNumericHint } from '#utils/formatters/number';
 import { ReceiptLineSheet } from '../ReceiptLineSheet';
 import { useEarlierPurchases } from '../../hooks/useEarlierPurchases';
 import { EarlierPurchasesOfItemDocument } from '../../hooks/useEarlierPurchases.generated';
@@ -24,77 +25,6 @@ import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
 import { checkInLineToSend } from '../../offline/checkInLine';
 import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
 import { seedChoice } from '../../utils/receiptReviewLines';
-
-// The real slot, so the form's bar renders where the sheet holds it.
-jest.mock('#components/templates/Sheet', () => {
-  const { View } = require('react-native');
-  const slot = jest.requireActual('#components/templates/SheetHeaderSlot');
-  return {
-    Sheet: ({ children }: { children?: React.ReactNode }) => {
-      const store = slot.useSheetHeaderStore();
-      return (
-        <slot.SheetHeaderStoreProvider value={store}>
-          <View>
-            <slot.SheetHeaderOutlet store={store} />
-            {children}
-          </View>
-        </slot.SheetHeaderStoreProvider>
-      );
-    },
-  };
-});
-
-jest.mock('#components/organisms/Header', () => {
-  const { Pressable, View } = require('react-native');
-  return {
-    Header: ({
-      rightActions = [],
-    }: {
-      rightActions?: { onPress: () => void; testID?: string }[];
-    }) => (
-      <View>
-        {rightActions.map(action => (
-          <Pressable
-            key={action.testID}
-            testID={action.testID}
-            onPress={action.onPress}
-          />
-        ))}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/molecules/FractionInput', () => ({
-  FractionInput: () => null,
-}));
-
-jest.mock('#components/atoms/FormInput', () => {
-  const { Text, TextInput, View } = require('react-native');
-  return {
-    FormInput: ({
-      label,
-      value,
-      onChangeText,
-      error,
-    }: {
-      label: string;
-      value?: string;
-      onChangeText?: (text: string) => void;
-      error?: string;
-    }) => (
-      <View>
-        <Text>{label}</Text>
-        <TextInput
-          testID={`field-${label}`}
-          value={value}
-          onChangeText={onChangeText}
-        />
-        {error ? <Text testID={`field-${label}-error`}>{error}</Text> : null}
-      </View>
-    ),
-  };
-});
 
 // The units the device holds: "lb", "fl oz" and "carton" resolve; anything
 // else is asked of the API, which knows none.
@@ -233,13 +163,26 @@ const sentAsReceiptFor = (choice: ReceiptLineChoice) => {
   return 'line' in built ? built.line.input.existingPurchase : built.needs;
 };
 
+const totalPaid = () => labelledField(t('labels.totalPaid'));
 const typeTotal = (text: string) =>
-  fireEvent.changeText(screen.getByTestId('field-Total paid'), text);
+  fireEvent.changeText(
+    within(totalPaid()).getByPlaceholderText(localizeNumericHint('0.00')),
+    text,
+  );
 
 const unitField = () => screen.getByPlaceholderText(t('labels.pcsKgEtc'));
 
+/** Presses Save, and waits for the form's check and the save it hands over. */
+const save = async () => {
+  fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+  await act(async () => undefined);
+};
+
+/** Waits for the `nth` read of the buyer's earlier purchases to land. */
+const purchasesRead = (nth = 1) =>
+  server.answered(EarlierPurchasesOfItemDocument, nth);
+
 beforeEach(() => {
-  jest.useFakeTimers();
   server = new EdgeServer()
     .answers(EarlierPurchasesOfItemDocument, earlierPurchases())
     .answers(GetUnitBySymbolDocument, { unitBySymbol: null });
@@ -260,12 +203,9 @@ describe('the total paid on a receipt line', () => {
       const { onSave } = renderSheet();
 
       typeTotal(typed);
-      fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+      await save();
 
-      await drainTimers();
-      expect(screen.getByTestId('field-Total paid-error')).toHaveTextContent(
-        TOTAL_NEEDED,
-      );
+      expect(within(totalPaid()).getByText(TOTAL_NEEDED)).toBeVisible();
       expect(onSave).not.toHaveBeenCalled();
     },
   );
@@ -274,9 +214,8 @@ describe('the total paid on a receipt line', () => {
     const { onSave, onClose } = renderSheet();
 
     typeTotal('3.49');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ price: 3.49 }),
     );
@@ -287,12 +226,9 @@ describe('the total paid on a receipt line', () => {
     const { onSave } = renderSheet();
 
     typeTotal('0');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
-    expect(screen.getByTestId('field-Total paid-error')).toHaveTextContent(
-      TOTAL_NEEDED,
-    );
+    expect(within(totalPaid()).getByText(TOTAL_NEEDED)).toBeVisible();
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -302,9 +238,8 @@ describe('the total paid on a receipt line', () => {
     const { onSave } = renderSheet();
 
     typeTotal('');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ price: null }),
     );
@@ -314,9 +249,8 @@ describe('the total paid on a receipt line', () => {
     const { onSave } = renderSheet({ ...MILK, price: 0, discount: 2.5 });
 
     typeTotal('0');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ price: 0 }));
   });
 });
@@ -358,7 +292,7 @@ describe('the receipt for an earlier purchase', () => {
     server.answers(EarlierPurchasesOfItemDocument, earlierPurchases(3));
     arrange();
     renderSheet();
-    await drainTimers();
+    await server.receives(EarlierPurchasesOfItemDocument);
 
     expect(screen.getByText(t(copy))).toBeOnTheScreen();
     expect(screen.queryByTestId(EGGS_CHIP)).toBeNull();
@@ -368,12 +302,11 @@ describe('the receipt for an earlier purchase', () => {
   it('saves the line as the receipt for the purchase picked, at the version it read', async () => {
     server.answers(EarlierPurchasesOfItemDocument, earlierPurchases(3));
     const { onSave } = renderSheet();
-    await drainTimers();
+    await purchasesRead();
 
     fireEvent.press(screen.getByTestId(EGGS_CHIP));
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(saved(onSave)).toMatchObject({ notStocked: true });
     expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 3 });
   });
@@ -386,16 +319,15 @@ describe('the receipt for an earlier purchase', () => {
       earlierPurchases(held.version, held.quantity),
     );
     const { onSave, alsoRender } = renderSheet();
-    await drainTimers();
+    await purchasesRead();
     fireEvent.press(screen.getByTestId(EGGS_CHIP));
 
     held = { version: 4, quantity: 6 };
     alsoRender(<AnotherRead />);
-    await drainTimers();
+    await purchasesRead(2);
     expect(screen.getByTestId(EGGS_CHIP)).toHaveTextContent(/^6 pc/);
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 3 });
   });
 
@@ -410,26 +342,25 @@ describe('the receipt for an earlier purchase', () => {
       }),
       refusal: { message: t('receipts.review.purchaseChanged') },
     });
-    await drainTimers();
+    await purchasesRead();
 
     expect(screen.getByTestId(receiptsTestIDs.lineRefusal)).toHaveTextContent(
       t('receipts.review.purchaseChanged'),
     );
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 4 });
   });
 
   // A conflicting fact fails the line on that field, for review, never by the
-  // purchase. The quantity input renders nothing here (mocked above).
+  // purchase.
   it.each([
-    ['quantity', t('receipts.review.purchaseDiffersAmount'), false],
-    ['price', t('receipts.review.purchaseDiffersPaid'), true],
-    ['item', t('receipts.review.purchaseDiffersItem'), true],
+    ['quantity', t('receipts.review.purchaseDiffersAmount')],
+    ['price', t('receipts.review.purchaseDiffersPaid')],
+    ['item', t('receipts.review.purchaseDiffersItem')],
   ] as const)(
     'shows a refusal on its %s under that field',
-    async (on, message, fieldShown) => {
+    async (on, message) => {
       renderSheet(MILK, {
         choice: lineChoice({
           price: MILK.price,
@@ -439,9 +370,9 @@ describe('the receipt for an earlier purchase', () => {
         refusal: { message, on },
       });
 
-      await drainTimers();
+      await purchasesRead();
       expect(screen.queryByTestId(receiptsTestIDs.lineRefusal)).toBeNull();
-      expect(screen.queryByText(message) !== null).toBe(fieldShown);
+      expect(screen.getByText(message)).toBeVisible();
     },
   );
 
@@ -479,14 +410,12 @@ describe('the receipt for an earlier purchase', () => {
           },
         ],
       });
-      await drainTimers();
+      await purchasesRead();
       fireEvent.press(screen.getByTestId(EGGS_CHIP));
 
       makeCream();
-      await drainTimers();
-      fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+      await save();
 
-      await drainTimers();
       expect(saved(onSave)).toMatchObject({ itemName: 'Heavy cream' });
       expect(sentAsReceiptFor(saved(onSave))).toBeUndefined();
       expect(saved(onSave)).not.toHaveProperty('notStocked');
@@ -497,13 +426,12 @@ describe('the receipt for an earlier purchase', () => {
   it('keeps the line a new purchase unless one is picked', async () => {
     server.answers(EarlierPurchasesOfItemDocument, earlierPurchases(3));
     const { onSave } = renderSheet();
-    await drainTimers();
+    await purchasesRead();
 
     expect(screen.getByTestId(EGGS_CHIP)).toBeOnTheScreen();
     expect(screen.getByText('A new purchase')).toBeOnTheScreen();
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(saved(onSave)).not.toHaveProperty('existingPurchase');
   });
 });
@@ -513,9 +441,8 @@ describe('the unit of a receipt line', () => {
     const { onSave } = renderSheet();
 
     fireEvent.changeText(unitField(), 'lb');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ unitId: 'unit-lb', unitText: 'lb' }),
     );
@@ -525,16 +452,20 @@ describe('the unit of a receipt line', () => {
     const { onSave } = renderSheet();
 
     fireEvent.changeText(unitField(), 'tin');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
+    await server.answered(GetUnitBySymbolDocument);
 
-    await drainTimers();
     expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 });
 
 describe('a receipt line that counts packages', () => {
-  const EACH_HOLDS = `field-${t('packageSize.eachHolds')}`;
+  const EACH_HOLDS = t('packageSize.eachHolds');
+  const sizeInput = () =>
+    within(labelledField(EACH_HOLDS)).getByPlaceholderText(
+      localizeNumericHint(t('labels.eG145')),
+    );
   const SIZE_UNIT = receiptsTestIDs.lineSizeUnit;
   const MILK_CARTON = {
     index: 0,
@@ -556,11 +487,10 @@ describe('a receipt line that counts packages', () => {
   it('opens a printed size as one package holding it, and saves it so', async () => {
     const { onSave } = renderCarton();
 
-    expect(screen.getByTestId(EACH_HOLDS)).toHaveProp('value', '64');
-    expect(screen.getByTestId(SIZE_UNIT)).toHaveProp('value', 'fl oz');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    expect(sizeInput()).toHaveDisplayValue('64');
+    expect(screen.getByTestId(SIZE_UNIT)).toHaveDisplayValue('fl oz');
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         quantity: 1,
@@ -574,9 +504,9 @@ describe('a receipt line that counts packages', () => {
     const { onSave } = renderCarton();
 
     fireEvent.changeText(screen.getByTestId(SIZE_UNIT), 'tin');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
+    await server.answered(GetUnitBySymbolDocument);
 
-    await drainTimers();
     expect(screen.getByText(t('errors.unknownUnit'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -585,9 +515,8 @@ describe('a receipt line that counts packages', () => {
     const { onSave } = renderCarton();
 
     fireEvent.changeText(screen.getByTestId(SIZE_UNIT), '');
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(screen.getByText(t('packageSize.unitRequired'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -597,9 +526,8 @@ describe('a receipt line that counts packages', () => {
 
     fireEvent.changeText(unitField(), 'fl oz');
 
-    expect(screen.queryByTestId(EACH_HOLDS)).toBeNull();
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
-    await drainTimers();
+    expect(screen.queryByLabelText(EACH_HOLDS)).toBeNull();
+    await save();
     expect(onSave).toHaveBeenCalledWith(
       expect.not.objectContaining({ packageSize: expect.anything() }),
     );
@@ -610,7 +538,7 @@ describe('a receipt line that counts packages', () => {
 
     fireEvent.changeText(unitField(), 'carton');
 
-    expect(screen.getByTestId(EACH_HOLDS)).toBeOnTheScreen();
+    expect(sizeInput()).toBeVisible();
   });
 
   // The sheet sizes to its content: a unit's suggestions get room under the
@@ -619,9 +547,11 @@ describe('a receipt line that counts packages', () => {
     ['its unit', () => unitField()],
     ['its size unit', () => screen.getByTestId(SIZE_UNIT)],
   ])('reserves room for the suggestions under %s', (_, field) => {
+    jest.useFakeTimers();
     renderCarton();
 
     fireEvent.changeText(field(), 'l');
+    // The suggestions wait out `useAutocompleteSearch`'s 300 ms.
     act(() => {
       jest.advanceTimersByTime(300);
     });
@@ -639,9 +569,8 @@ describe('a receipt line not for the pantry', () => {
       'valueChange',
       true,
     );
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ notStocked: true, itemName: 'Whole milk' }),
     );
@@ -669,9 +598,8 @@ describe('a receipt line not for the pantry', () => {
       'valueChange',
       true,
     );
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         notStocked: true,
@@ -691,9 +619,8 @@ describe('a line whose amount is asked', () => {
     });
     expect(unitField()).toHaveProp('value', 'btl');
 
-    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+    await save();
 
-    await drainTimers();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         quantity: 2,

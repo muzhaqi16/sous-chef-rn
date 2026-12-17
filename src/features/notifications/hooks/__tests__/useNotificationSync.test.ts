@@ -21,8 +21,6 @@ import { useUnreadNotificationCount } from '../useUnreadNotificationCount';
 import { useNotificationSync } from '../useNotificationSync';
 import { useMarkPushOpenedRead } from '../useMarkPushOpenedRead';
 
-jest.mock('#services/errorService');
-
 const unread = (id: string) => aNotification({ id });
 const read = (id: string) => aNotification({ id, read: true });
 

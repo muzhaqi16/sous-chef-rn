@@ -42,6 +42,7 @@ export interface BaseItemCardProps {
 
 export interface CardLeftSlotProps {
   imageUrl?: string | null;
+  testID?: string;
 }
 
 export interface CardContentProps {

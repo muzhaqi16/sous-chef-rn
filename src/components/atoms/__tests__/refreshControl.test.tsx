@@ -1,6 +1,7 @@
 import React from 'react';
-import { RefreshControl, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 
 /**
@@ -9,6 +10,7 @@ import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
  */
 const list = (refreshing: boolean, onRefresh: () => void) => (
   <ScrollView
+    testID="list"
     refreshControl={
       <PlainScrollRefreshControl
         refreshing={refreshing}
@@ -18,23 +20,28 @@ const list = (refreshing: boolean, onRefresh: () => void) => (
   />
 );
 
-// React Native's jest mock renders the control with none of its props.
-const control = () =>
-  screen.UNSAFE_getByType(RefreshControl).props as {
-    refreshing: boolean;
-    onRefresh: () => void;
-  };
-
+// React Native's jest mock renders the control with none of its props, so the
+// list's host carries it.
 describe('the themed refresh control', () => {
-  it('shows the refreshing its screen gives, and hands a pull to the screen', () => {
+  it('shows the refreshing its screen gives, and hands a pull to the screen', async () => {
     const onRefresh = jest.fn();
+    const showing = (refreshing: boolean) =>
+      expect.objectContaining({
+        props: expect.objectContaining({ refreshing }),
+      });
     const { rerender } = render(list(true, onRefresh));
-    expect(control().refreshing).toBe(true);
+    expect(screen.getByTestId('list')).toHaveProp(
+      'refreshControl',
+      showing(true),
+    );
 
     rerender(list(false, onRefresh));
-    expect(control().refreshing).toBe(false);
+    expect(screen.getByTestId('list')).toHaveProp(
+      'refreshControl',
+      showing(false),
+    );
 
-    control().onRefresh();
+    await pullToRefresh(screen.getByTestId('list'));
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 });

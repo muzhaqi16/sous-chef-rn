@@ -10,10 +10,6 @@ import {
 import { t } from '#i18n';
 import { FolderPicker } from '#features/recipes/components/FolderPicker';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
 const defaultProps = {
   visible: true,
   folders: ['Dinner', 'Lunch', 'Quick Meals'],

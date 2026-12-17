@@ -1,11 +1,6 @@
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
-// Registering the device runs in the background over native device APIs;
-// `deviceRegistration.test.ts` covers it.
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
 jest.mock('react-native-launch-arguments', () => ({
   LaunchArguments: { value: jest.fn(() => ({})) },
 }));
@@ -18,7 +13,9 @@ import { Telemetry } from '#services/telemetry';
 import { HapticService } from '#services/haptic/HapticService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import { MemoryMonitor } from '#services/performance/MemoryMonitor';
-import { registerDeviceInBackground } from '#services/device/deviceRegistration';
+import { RegisterDeviceDocument } from '#operations/auth/device.generated';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { saveLastBiometricEmail } from '#native/storage/keychain';
@@ -40,6 +37,11 @@ const start = () => {
   });
   return renderHook(() => useStartupInit());
 };
+
+/** What start-up began has landed: the stored-sign-in check, the device's registration. */
+const startedUp = () => settledInAct(async () => undefined);
+
+let server: EdgeServer;
 
 const SIGNED_IN = {
   user: {
@@ -69,46 +71,58 @@ beforeEach(() => {
   jest.spyOn(MemoryMonitor, 'stop').mockImplementation(() => undefined);
   useStore.getState().clearAuth();
   useStore.setState({ isHydrated: true, hasStoredCredentials: null });
+  server = new EdgeServer().answers(RegisterDeviceDocument, {
+    registerDevice: {
+      __typename: 'RegisterDevicePayload',
+      device: { __typename: 'Device', id: 'srv-1' },
+    },
+  });
+  deviceClient({ server });
 });
 
+// Each case waits the same settle, which the first shows a registration lands in.
 describe('a restored session', () => {
-  it('registers the device', () => {
+  it('registers the device', async () => {
     useStore.setState(SIGNED_IN);
 
     start();
+    await startedUp();
 
-    expect(registerDeviceInBackground).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
   });
 
-  it('is not registered from a signed-out start', () => {
+  it('is not registered from a signed-out start', async () => {
     start();
+    await startedUp();
 
-    expect(registerDeviceInBackground).not.toHaveBeenCalled();
+    expect(server.requestsFor(RegisterDeviceDocument)).toEqual([]);
   });
 
-  it('is not registered from a stale user with no token', () => {
+  it('is not registered from a stale user with no token', async () => {
     useStore.setState({ user: SIGNED_IN.user });
 
     start();
+    await startedUp();
 
-    expect(registerDeviceInBackground).not.toHaveBeenCalled();
+    expect(server.requestsFor(RegisterDeviceDocument)).toEqual([]);
   });
 
-  it('is not registered on an end-to-end run with background services off', () => {
+  it('is not registered on an end-to-end run with background services off', async () => {
     jest.mocked(Environment.allowsLaunchArgAuth).mockReturnValue(true);
     launchedWith({ detoxDisableBackgroundServices: 1 });
     useStore.setState(SIGNED_IN);
 
     start();
+    await startedUp();
 
-    expect(registerDeviceInBackground).not.toHaveBeenCalled();
+    expect(server.requestsFor(RegisterDeviceDocument)).toEqual([]);
   });
 });
 
 describe('the stored sign-in button', () => {
   it('is taken down when no biometric sign-in is held', async () => {
     start();
-    await settledInAct(async () => undefined);
+    await startedUp();
 
     expect(useStore.getState().hasStoredCredentials).toBe(false);
   });
@@ -118,7 +132,7 @@ describe('the stored sign-in button', () => {
     memoryKeychain.hold('cook@example.com', 'dc1:secret');
 
     start();
-    await settledInAct(async () => undefined);
+    await startedUp();
 
     expect(useStore.getState().hasStoredCredentials).toBe(true);
   });

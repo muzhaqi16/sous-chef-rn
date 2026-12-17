@@ -2,10 +2,6 @@ import { render, screen } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { ModalPicker } from '../ModalPicker';
 
-jest.mock('#components/templates/ActionTray/ActionTray', () => ({
-  ActionTray: ({ children }: { children: unknown }) => children,
-}));
-
 const OPTIONS = [{ label: 'Personal', value: 'personal' }];
 
 describe('ModalPicker', () => {

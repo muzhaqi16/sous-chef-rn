@@ -1,5 +1,6 @@
 import React from 'react';
 import { RowCard } from '#components/atoms/RowCard';
+import { kitTestIDs } from '#components/testIDs';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { SkeletonLine } from '#components/atoms/Skeleton/SkeletonLine';
@@ -25,7 +26,7 @@ export const ItemCardSkeleton: React.FC<ItemCardSkeletonProps> = ({
   animated = true,
 }) => {
   return (
-    <RowCard>
+    <RowCard testID={kitTestIDs.itemCardSkeleton}>
       <ListItem>
         <SkeletonRectangle
           width={48}

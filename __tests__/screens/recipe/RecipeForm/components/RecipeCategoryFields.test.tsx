@@ -10,19 +10,6 @@ import {
   RecipeStatus,
 } from '#graphql/generated/schemaTypes';
 
-jest.mock('#components/molecules/Chip', () => ({
-  Chip: ({ label, onPress }: { label?: string; onPress?: () => void }) => {
-    const { Text } = require('react-native');
-    return <Text onPress={onPress}>{label}</Text>;
-  },
-}));
-jest.mock('../../../../../src/components/molecules/SegmentedControl', () => ({
-  SegmentedControl: (props: { label?: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{props.label}</Text>;
-  },
-}));
-
 describe('RecipeCategoryFields', () => {
   const defaultState: RecipeFormState = {
     name: 'Test Recipe',

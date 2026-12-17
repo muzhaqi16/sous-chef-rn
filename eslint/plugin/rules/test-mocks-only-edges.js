@@ -1,11 +1,11 @@
 const { targetOf } = require('../importBanRule');
 const { TRANSPORT, isJestModuleCall } = require('../jestModuleCalls');
 
-// The app's own modules a test outside the data layer runs for real.
-const APP = /^src\/(?:features|entities|hooks)\//;
-// The edge inside them: the performance hooks that report to telemetry,
-// which `jest.setup.js` already fakes.
-const EDGE = /^src\/hooks\/performance\//;
+// The app's own modules, which a test outside the data layer runs for real.
+const APP = /^src\//;
+// The edges among them: the device's native modules and platform ports, and
+// its locale, which the process reads once.
+const EDGE = /^src\/(?:native|platform)(?:\/|$)|^src\/utils\/deviceLocale$/;
 // React Navigation runs for real in a test, as its testing guide advises.
 const NAVIGATION = /^@react-navigation\//;
 
@@ -30,13 +30,13 @@ module.exports = {
     type: 'problem',
     docs: {
       description:
-        "Outside the data layer a test mocks only an edge, never the app's own feature, entity or hook modules, nor React Navigation.",
+        'Outside the data layer a test fakes only an edge (the network, the clock, native modules, platform ports, the device locale), never another module of the app, nor React Navigation.',
       url: 'docs/rules/test-mocks-only-edges.md',
     },
     schema: [],
     messages: {
       appModule:
-        "Outside the data layer a test runs the app's own modules and fakes only its edges: seed the device through the builders (`#/test-utils/builders/*`), render with `renderOnDevice` / `renderHookOnDevice`, and answer the network with `EdgeServer`. A mock of a feature, entity or hook module checks the mock. Native modules and the clock stay mockable.",
+        "Outside the data layer a test runs every module of the app and fakes only its edges: the network (`EdgeServer`), the clock, `src/native/`, `src/platform/` and `src/utils/deviceLocale`. Seed the device through the builders (`#/test-utils/builders/*`) and render with `renderOnDevice` / `renderHookOnDevice`. What `jest.setup.js` fakes for every test (Environment, Telemetry, toasts, alerts) is adjusted with `jest.mocked(…)`, never mocked again. A mock of the app's own module checks the mock.",
       navigationLibrary:
         'React Navigation runs for real in a test (https://reactnavigation.org/docs/testing/): render with `renderOnDevice`, `renderScreenOnDevice` or `renderTabOnDevice`, put a `standIn` where the subject navigates, and assert the screen that shows. A mock of the navigator checks the mock.',
     },

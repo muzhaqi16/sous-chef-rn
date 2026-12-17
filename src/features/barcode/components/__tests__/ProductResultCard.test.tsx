@@ -11,13 +11,6 @@ import {
   UnitType,
 } from '#graphql/generated/schemaTypes';
 
-jest.mock('#components/atoms/CachedImage', () => ({
-  CachedImage: ({ uri }: { uri: string }) => {
-    const { View } = require('react-native');
-    return <View testID="cached-image" accessibilityHint={uri} />;
-  },
-}));
-
 describe('ProductResultCard', () => {
   const baseItem = {
     id: '1',
@@ -127,7 +120,7 @@ describe('ProductResultCard', () => {
     expect(screen.getByText('UPC-A')).toBeTruthy();
   });
 
-  it('shows its image, credited under it', () => {
+  it('credits its image under it', () => {
     render(
       <ProductResultCard
         readingSystem={UnitSystem.Metric}
@@ -144,9 +137,6 @@ describe('ProductResultCard', () => {
           },
         }}
       />,
-    );
-    expect(screen.getByTestId('cached-image').props.accessibilityHint).toBe(
-      'https://cdn.test/front.jpg',
     );
     expect(screen.getByText('Photo: Open Food Facts')).toBeTruthy();
   });

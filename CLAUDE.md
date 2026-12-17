@@ -22,8 +22,9 @@ the device's rows immediately and replay through an offline queue.
   `jest.config.js`, workflows, `.github/actions/`, `scripts/check-*.mjs`,
   `scripts/lib/tooling.mjs`, `fastlane/` and `.claude/` settings and hooks are
   `ask`-gated; a command that skips git hooks (`--no-verify`, `commit -n` or
-  `am -n`, `HUSKY=0`, `core.hooksPath`) is refused. Disable comments, exempted
-  file sets and bulk suppressions: `docs/rules/README.md`.
+  `am -n`, `HUSKY=0`, `core.hooksPath`) is refused. A disable comment silences
+  nothing (`noInlineConfig`), and a new rule lands with its findings fixed;
+  exempted file sets: `docs/rules/README.md`.
 - **A rule resting on a library's behaviour names its probe**: a test that runs
   the installed package, so an upgrade that changes the behaviour fails CI.
   What only a device shows is stated at the code it shapes. An exact version

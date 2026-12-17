@@ -13,8 +13,6 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
-import { CachedImage } from '#components/atoms/CachedImage';
-import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import {
@@ -25,6 +23,8 @@ import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { changeLanguage, t } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { pantryTestIDs } from '#features/pantry/testIDs';
+import { lightTheme } from '#theme/themes';
 import { useRecordPantryUsage } from '../../hooks/mutations/useRecordPantryUsage';
 import {
   PantryActionsProvider,
@@ -52,6 +52,8 @@ const rowActions = (): string[] =>
   (actionsHostOf()?.props.accessibilityActions ?? []).map(
     (action: { name: string }) => action.name,
   );
+
+const photo = () => screen.queryByTestId(pantryTestIDs.itemPhoto('pantry-1'));
 
 const inDays = (days: number) => {
   const date = new Date();
@@ -238,9 +240,9 @@ describe('PantryItemCard', () => {
 
   it('leads with the item photo', () => {
     renderCard({ image: { originalUrl: 'https://example.com/milk.jpg' } });
-    expect(screen.UNSAFE_getByType(CachedImage).props.uri).toBe(
-      'https://example.com/milk.jpg',
-    );
+    expect(photo()).toHaveProp('source', {
+      uri: 'https://example.com/milk.jpg',
+    });
   });
 
   // The household overrides the item photo on its own entries.
@@ -254,15 +256,15 @@ describe('PantryItemCard', () => {
         },
       },
     });
-    expect(screen.UNSAFE_getByType(CachedImage).props.uri).toBe(
-      'https://example.com/our-milk.jpg',
-    );
+    expect(photo()).toHaveProp('source', {
+      uri: 'https://example.com/our-milk.jpg',
+    });
   });
 
   // Its photo or nothing: no placeholder tile, no stand-in icon.
   it('shows nothing in place of a photo it does not have', () => {
     renderCard();
-    expect(screen.UNSAFE_queryByType(CachedImage)).toBeNull();
+    expect(photo()).not.toBeOnTheScreen();
   });
 
   it('opens its detail on a press', () => {
@@ -342,8 +344,17 @@ describe('PantryItemCard', () => {
   });
 
   describe('row status', () => {
-    // The status line is the row's only status signal.
-    const statusTone = () => screen.UNSAFE_queryByType(StatusLine)?.props.tone;
+    // The status line is the row's only status signal; its tone is its colour.
+    const TONE_COLOR = {
+      warning: lightTheme.colors.warning,
+      error: lightTheme.colors.error,
+      info: lightTheme.colors.info,
+      neutral: lightTheme.colors.textSecondary,
+    };
+    const statusLine = () =>
+      screen.queryByTestId(pantryTestIDs.itemStatus('pantry-1'));
+    const readsIn = (tone: keyof typeof TONE_COLOR) =>
+      expect(statusLine()).toHaveStyle({ color: TONE_COLOR[tone] });
 
     // The header badge counts today through seven days on; a row it counts
     // must be marked, and one it does not count shows no date.
@@ -351,27 +362,34 @@ describe('PantryItemCard', () => {
       [0, 'warning'],
       [5, 'warning'],
       [7, 'warning'],
-      [8, undefined],
       [-1, 'error'],
-    ])('an item expiring in %s days reads in the %s tone', (days, tone) => {
-      renderCard({ expiresOn: inDays(days) });
-      expect(statusTone()).toBe(tone);
+    ] as const)(
+      'an item expiring in %s days reads in the %s tone',
+      (days, tone) => {
+        renderCard({ expiresOn: inDays(days) });
+        readsIn(tone);
+      },
+    );
+
+    it('marks no item expiring past the badge window', () => {
+      renderCard({ expiresOn: inDays(8) });
+      expect(statusLine()).not.toBeOnTheScreen();
     });
 
     it('shows no status line when nothing is due and stock is fine', () => {
       renderCard({ expiresOn: inDays(30) });
-      expect(statusTone()).toBeUndefined();
+      expect(statusLine()).not.toBeOnTheScreen();
     });
 
     it('marks a low item and says so', () => {
       renderCard({ isLowStock: true });
-      expect(statusTone()).toBe('info');
+      readsIn('info');
       expect(screen.getByText('Running low')).toBeTruthy();
     });
 
     it('lets expiry outrank low stock', () => {
       renderCard({ isLowStock: true, expiresOn: inDays(2) });
-      expect(statusTone()).toBe('warning');
+      readsIn('warning');
       expect(screen.queryByText('Running low')).toBeNull();
     });
 
@@ -382,7 +400,7 @@ describe('PantryItemCard', () => {
       });
       expect(screen.getByText(t('labels.expiryDueCheck'))).toBeTruthy();
       expect(screen.queryByText(/expired/i)).toBeNull();
-      expect(statusTone()).toBe('neutral');
+      readsIn('neutral');
     });
 
     it('shows nothing for flour nearing its long-life estimate', () => {
@@ -393,13 +411,13 @@ describe('PantryItemCard', () => {
     it('warns of chicken on its perishable estimate, as an estimate', () => {
       renderCard({ expiresOn: inDays(0), expiryKind: 'PERISHABLE_ESTIMATE' });
       expect(screen.getByText('≈ Expires today')).toBeTruthy();
-      expect(statusTone()).toBe('warning');
+      readsIn('warning');
     });
 
     it('reads yogurt past its label date as expired', () => {
       renderCard({ expiresOn: inDays(-1), expiryKind: 'LABEL' });
       expect(screen.getByText('Expired 1 day ago')).toBeTruthy();
-      expect(statusTone()).toBe('error');
+      readsIn('error');
     });
 
     it('says running low over a check, never over an alerting date', () => {
@@ -413,7 +431,7 @@ describe('PantryItemCard', () => {
 
     it('reads an empty stack as low stock whatever its date', () => {
       renderCard({ quantity: 0, isLowStock: true, expiresOn: inDays(-3) });
-      expect(statusTone()).toBe('info');
+      readsIn('info');
       expect(screen.getByText('Out of stock')).toBeTruthy();
     });
   });

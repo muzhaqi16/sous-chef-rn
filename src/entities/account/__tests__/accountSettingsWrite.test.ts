@@ -4,9 +4,9 @@ import {
   EdgeServer,
   queueDrained,
   renderHookOnDevice,
+  settled,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { isRecord } from '#utils/isRecord';
 import { mirroredSettings } from '#store/accessors';
 import { useStore } from '#store';
@@ -61,17 +61,9 @@ async function renderWriter(server: EdgeServer) {
       link: server.link,
     },
   );
-  await drainTimers();
+  await settled();
   return rendered;
 }
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe("the account's settings write", () => {
   // Offline: the switch is off at once and the change is sent on reconnect.
@@ -174,10 +166,6 @@ describe("the account's settings write", () => {
 
 // `profile/saved-settings` § A change applies at once and is saved when online.
 describe('settings changed offline', () => {
-  beforeEach(() => {
-    jest.useRealTimers();
-  });
-
   afterEach(() => {
     useStore.setState({ isOnline: true, apiReachable: null });
   });

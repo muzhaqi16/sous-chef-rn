@@ -5,6 +5,7 @@ import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation, type TranslateFn } from '#i18n';
 import { Badge } from '#components/atoms/Badge';
 import { CachedImage } from '#components/atoms/CachedImage';
+import { recipesTestIDs } from '#features/recipes/testIDs';
 import { Card } from '#components/atoms/Card';
 import { SkeletonLine } from '#components/atoms/Skeleton/SkeletonLine';
 import { SkeletonRectangle } from '#components/atoms/Skeleton/SkeletonRectangle';
@@ -144,6 +145,9 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
           uri={imageUrl}
           style={variantStyles.image}
           displaySize={compact ? COMPACT_IMAGE_SIZE : IMAGE_SIZE}
+          {...(testID
+            ? { testID: recipesTestIDs.ingredientPhoto(testID) }
+            : {})}
         />
       )}
       <View style={variantStyles.text}>

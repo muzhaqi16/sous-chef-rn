@@ -9,44 +9,9 @@ import type {
   Intolerance,
 } from '#graphql/generated/schemaTypes';
 
-jest.mock(
-  '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet',
-  () => ({
-    MultiSelectChipSheet: ({
-      visible,
-      title,
-      onSelect,
-      onClose,
-      onDone,
-    }: {
-      visible: boolean;
-      title: string;
-      onSelect: (items: string[]) => void;
-      onClose: () => void;
-      onDone: () => void;
-    }) => {
-      const { View, Text, Pressable } = require('react-native');
-      if (!visible) return null;
-      return (
-        <View testID={`sheet-${title}`}>
-          <Text>{title}</Text>
-          <Pressable testID={`close-${title}`} onPress={onClose}>
-            <Text>Close</Text>
-          </Pressable>
-          <Pressable testID={`done-${title}`} onPress={onDone}>
-            <Text>Done</Text>
-          </Pressable>
-          <Pressable
-            testID={`select-${title}`}
-            onPress={() => onSelect(['VEGAN'])}
-          >
-            <Text>Select</Text>
-          </Pressable>
-        </View>
-      );
-    },
-  }),
-);
+/** The open sheet titled `title`, by its heading. */
+const sheetTitled = (title: string) =>
+  screen.queryByRole('header', { name: title });
 
 const mockOnDietsChange = jest.fn();
 const mockOnHealthGoalsChange = jest.fn();
@@ -92,11 +57,11 @@ describe('RecipeTagsSection', () => {
     const user = userEvent.setup();
     render(<RecipeTagsSection {...defaultProps} />);
 
-    expect(screen.queryByTestId('sheet-Diets')).toBeNull();
+    expect(sheetTitled('Diets')).not.toBeOnTheScreen();
 
     await user.press(screen.getByText('Diets'));
 
-    expect(screen.getByTestId('sheet-Diets')).toBeTruthy();
+    expect(sheetTitled('Diets')).toBeVisible();
   });
 
   it('opens health goals sheet when pressed', async () => {
@@ -104,7 +69,7 @@ describe('RecipeTagsSection', () => {
     render(<RecipeTagsSection {...defaultProps} />);
 
     await user.press(screen.getByText('Health Goals'));
-    expect(screen.getByTestId('sheet-Health Goals')).toBeTruthy();
+    expect(sheetTitled('Health Goals')).toBeVisible();
   });
 
   it('opens intolerances sheet when pressed', async () => {
@@ -112,7 +77,7 @@ describe('RecipeTagsSection', () => {
     render(<RecipeTagsSection {...defaultProps} />);
 
     await user.press(screen.getByText('Intolerances'));
-    expect(screen.getByTestId('sheet-Intolerances')).toBeTruthy();
+    expect(sheetTitled('Intolerances')).toBeVisible();
   });
 
   it('labels an enum value from its key', () => {

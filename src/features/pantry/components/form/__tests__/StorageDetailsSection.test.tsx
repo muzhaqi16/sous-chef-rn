@@ -1,49 +1,16 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
-import { useForm, type FieldValues } from 'react-hook-form';
+import { screen } from '@testing-library/react-native';
+import { useForm } from 'react-hook-form';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
+import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
+import { t } from '#i18n';
 import { StorageDetailsSection } from '../StorageDetailsSection';
-import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import type { PantryItemFormValues } from '../pantryItemFormConfig';
 import { StorageState, ItemCondition } from '#graphql/generated/schemaTypes';
 
-jest.mock('#components/molecules/DynamicFormFields', () => {
-  const { View, Text } = require('react-native');
-  return {
-    DynamicFormFields: ({ fields }: { fields: FieldDef<FieldValues>[] }) => (
-      <View testID="dynamic-fields">
-        {fields.map((f: FieldDef<FieldValues>) => (
-          <Text key={String(f.name)}>{f.label}</Text>
-        ))}
-      </View>
-    ),
-    FieldDef: {},
-  };
-});
-
-jest.mock('#components/atoms/FormTextArea', () => ({
-  FormTextArea: 'FormTextArea',
-}));
-
-jest.mock('#components/molecules/DatePickerField', () => {
-  const { View, Text } = require('react-native');
-  return {
-    DatePickerField: ({
-      label,
-      placeholder,
-    }: {
-      label?: string;
-      placeholder?: string;
-    }) => (
-      <View testID="date-picker">
-        <Text>{label}</Text>
-        <Text>{placeholder}</Text>
-      </View>
-    ),
-  };
-});
-
 function Wrapper(
-  overrides: Partial<React.ComponentProps<typeof StorageDetailsSection>>,
+  overrides: Partial<React.ComponentProps<typeof StorageDetailsSection>> = {},
 ) {
   const {
     control,
@@ -70,32 +37,40 @@ function Wrapper(
   );
 }
 
+/** The section as the app mounts it, under its named field renderers. */
+const renderSection = () =>
+  renderOnDevice(
+    <FieldRendererProvider renderers={catalogFieldRenderers}>
+      <Wrapper />
+    </FieldRendererProvider>,
+  );
+
 describe('StorageDetailsSection', () => {
   it('renders section title', () => {
-    render(<Wrapper />);
+    renderSection();
     expect(screen.getByText('Storage Details')).toBeTruthy();
   });
 
   it('renders storage state options', () => {
-    render(<Wrapper />);
+    renderSection();
     expect(screen.getByText('Storage State')).toBeTruthy();
     // Each StorageState value renders as a selectable pill.
     expect(screen.getByText('Refrigerated')).toBeTruthy();
   });
 
   it('renders date picker', () => {
-    render(<Wrapper />);
-    expect(screen.getByTestId('date-picker')).toBeTruthy();
+    renderSection();
     expect(screen.getByText('Expiration Date')).toBeTruthy();
+    expect(screen.getByText(t('labels.selectDate'))).toBeTruthy();
   });
 
   it('renders location field', () => {
-    render(<Wrapper />);
+    renderSection();
     expect(screen.getByText('Location')).toBeTruthy();
   });
 
   it('renders the notes field label', () => {
-    render(<Wrapper />);
+    renderSection();
     expect(screen.getByText('Storage Notes')).toBeTruthy();
   });
 });

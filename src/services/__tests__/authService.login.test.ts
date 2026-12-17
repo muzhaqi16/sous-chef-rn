@@ -4,8 +4,6 @@
 // transport error, so success keys off `__typename`, and a refusal's `code`
 // resolves to the shared user-facing copy.
 
-jest.mock('#services/auth/deviceId');
-
 const mockClearCredentials = jest.fn().mockResolvedValue(undefined);
 const mockHasCredentials = jest.fn().mockResolvedValue(true);
 const mockLoadCredentials = jest.fn();
@@ -18,6 +16,8 @@ jest.mock('#native/storage/keychain', () => ({
   getBiometricCapability: jest.fn(),
 }));
 
+import { ApolloLink } from '@apollo/client';
+import { getOperationAST } from 'graphql';
 import {
   ExchangeDeviceCredentialDocument,
   LoginDocument,
@@ -26,7 +26,7 @@ import type { SignInCredentials } from '#features/auth/domain/credentials';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { ensureDeviceId } from '#services/auth/deviceId';
+import { getDeviceId } from '#services/auth/deviceId';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { toastService } from '#services/toastService';
@@ -61,6 +61,17 @@ const STORED_CREDENTIAL = 'dc1:issued-secret';
 
 let server: EdgeServer;
 
+/** The device id each sign-in presented, as its `x-device-id` header. */
+const presented: unknown[] = [];
+const SIGN_IN = getOperationAST(LoginDocument)?.name?.value;
+const recordDeviceId = new ApolloLink((operation, forward) => {
+  if (operation.operationName === SIGN_IN) {
+    const { headers } = operation.getContext();
+    presented.push(headers?.['x-device-id']);
+  }
+  return forward(operation);
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   // A refusal holds the biometric button off; each case starts with none.
@@ -71,8 +82,29 @@ beforeEach(() => {
     username: INPUT.email,
     password: STORED_CREDENTIAL,
   });
+  presented.length = 0;
   server = new EdgeServer();
-  deviceClient({ server });
+  deviceClient({
+    server: { link: ApolloLink.from([recordDeviceId, server.link]) },
+  });
+});
+
+// The server pushes only to a session bound to the device, and `authLink`
+// sends the id it already holds — none on a cold identity. First in the file,
+// as the identity, once held, stays held for the process.
+describe('authService.login — device binding', () => {
+  it('resolves the device id before the session is minted', async () => {
+    expect(getDeviceId()).toBeNull();
+    server.answers(
+      LoginDocument,
+      loginRefusal(ErrorCode.AuthCredentialsInvalid, 'x'),
+    );
+
+    await authService.login(INPUT);
+
+    expect(presented).toEqual([expect.stringMatching(/^device_/)]);
+    expect(presented).toEqual([getDeviceId()]);
+  });
 });
 
 describe('authService.login — LoginResult union', () => {
@@ -162,26 +194,6 @@ describe('authService.login — LoginResult union', () => {
     expect(toastService.error).toHaveBeenCalledWith(
       'Invalid email or password',
     );
-  });
-});
-
-// The server pushes only to a session bound to the device, and `authLink`
-// sends the id it already holds — null on a cold identity.
-describe('authService.login — device binding', () => {
-  it('resolves the device id before the session is minted', async () => {
-    const order: string[] = [];
-    jest.mocked(ensureDeviceId).mockImplementationOnce(() => {
-      order.push('ensureDeviceId');
-      return Promise.resolve('device_test');
-    });
-    server.answersFrom(LoginDocument, () => {
-      order.push('Login');
-      return loginRefusal(ErrorCode.AuthCredentialsInvalid, 'x');
-    });
-
-    await authService.login(INPUT);
-
-    expect(order).toEqual(['ensureDeviceId', 'Login']);
   });
 });
 

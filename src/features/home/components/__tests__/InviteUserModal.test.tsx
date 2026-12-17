@@ -8,17 +8,11 @@ import {
 } from '@testing-library/react-native';
 import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
 import { getI18n } from '#i18n/config';
 
 beforeEach(() => {
-  jest.useFakeTimers();
   useStore.setState({ isOnline: true, apiReachable: true });
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 describe('InviteUserModal', () => {
@@ -128,7 +122,6 @@ describe('InviteUserModal', () => {
     const user = userEvent.setup();
     render(<InviteUserModal {...defaultProps} />);
     await user.press(screen.getByText('Send Invite'));
-    await drainTimers();
     expect(screen.getByText('Email is required')).toBeTruthy();
   });
 

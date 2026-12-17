@@ -69,7 +69,9 @@ const ItemListRenderItemComponent: React.FC<ListRenderItemInfo<Item>> = ({
   const swipe = itemSwipeActions?.(item.id);
 
   // Render the image from imageUrl data — avoids creating JSX in parent transforms
-  const leftElement = item.leftElement ?? <RowThumbnail uri={item.imageUrl} />;
+  const leftElement = item.leftElement ?? (
+    <RowThumbnail uri={item.imageUrl} testID={kitTestIDs.itemListPhoto} />
+  );
 
   const card = (
     <ItemCard
@@ -259,6 +261,7 @@ export const ItemList: React.FC<ItemListProps> = ({
   if (items.length === 0 && emptyState) {
     return (
       <SwipeAwareScrollComponent
+        testID={kitTestIDs.itemList}
         contentContainerStyle={[styles.listContent, emptyContentStyle]}
         onScroll={onScroll}
         onScrollBeginDrag={onScrollBeginDrag}
@@ -298,6 +301,7 @@ export const ItemList: React.FC<ItemListProps> = ({
             </View>
           ) : null}
           <FlashList
+            testID={kitTestIDs.itemList}
             renderScrollComponent={SwipeAwareScrollComponent}
             ref={flashListRef}
             data={items}

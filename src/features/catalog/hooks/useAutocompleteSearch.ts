@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useIsApiUnavailable } from '#store/useAppStore';
 
+/** How long a typed term stands before an autocomplete searches for it. */
+export const AUTOCOMPLETE_QUIET_MS = 300;
+
 export interface AutocompleteSearchConfig<TItem> {
   /** Trigger the query (lazy query call or setState for skip-based) */
   search: (term: string) => void;
@@ -12,7 +15,7 @@ export interface AutocompleteSearchConfig<TItem> {
   keyExtractor: (item: TItem) => string;
   /** Minimum characters before triggering search. Default: 2 */
   minChars?: number;
-  /** Debounce delay in milliseconds. Default: 300 */
+  /** Debounce delay in milliseconds. Default: `AUTOCOMPLETE_QUIET_MS` */
   debounceMs?: number;
   /** Whether to check network status. Default: true. False for client-side-only (storage locations) */
   requiresNetwork?: boolean;
@@ -61,7 +64,7 @@ export function useAutocompleteSearch<TItem>(
     getResults,
     loading,
     minChars = 2,
-    debounceMs = 300,
+    debounceMs = AUTOCOMPLETE_QUIET_MS,
     requiresNetwork = true,
     fallbackItems = [],
     fallbackBeforeSearch = true,

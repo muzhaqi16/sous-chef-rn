@@ -1,11 +1,12 @@
 import { act } from '@testing-library/react-native';
+import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { toastService } from '#services/toastService';
+import { isRecord } from '#utils/isRecord';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
@@ -15,12 +16,18 @@ import {
 } from '../useBrandLists.generated';
 import { useBrandLists } from '../useBrandLists';
 
-jest.mock('#utils/generateEntityId', () => ({
-  generateEntityId: jest.fn(() => 'minted-1'),
-}));
+/** The id the device minted for its first `document`, as the server received it. */
+function sentId(server: EdgeServer, document: DocumentNode): string {
+  const [first] = server.requestsFor(document);
+  const input = first?.input;
+  if (!isRecord(input) || typeof input.id !== 'string') {
+    throw new Error('The device sent no id');
+  }
+  return input.id;
+}
 
 /** The hook over the account's two lists; the server answers as `server` does. */
-async function renderLists(server = new EdgeServer()) {
+function renderLists(server = new EdgeServer()) {
   const rendered = renderHookOnDevice(() => useBrandLists(), {
     seed: [
       anAccount({
@@ -45,7 +52,6 @@ async function renderLists(server = new EdgeServer()) {
     ],
     link: server.link,
   });
-  await drainTimers();
   expect(rendered.result.current.lists).toHaveLength(2);
   return rendered;
 }
@@ -54,18 +60,16 @@ const listOf = (lists: ReturnType<typeof useBrandLists>['lists'], id: string) =>
   lists.find(list => list.id === id);
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.spyOn(toastService, 'error').mockImplementation();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
 describe('useBrandLists', () => {
   it('reads the user’s own lists, each with its brands and notes', async () => {
-    const { result } = await renderLists();
+    const { result } = renderLists();
 
     // By name: neither row carries when it was made.
     expect(result.current.lists).toEqual([
@@ -88,56 +92,60 @@ describe('useBrandLists', () => {
 
   it('makes a list at once, switched on, under the id it sends', async () => {
     const server = new EdgeServer()
-      .answers(CreateBrandListDocument, {
+      .answersFrom(CreateBrandListDocument, ({ input }) => ({
         createBrandList: {
           __typename: 'CreateBrandListPayload',
           brandList: {
-            id: 'minted-1',
+            id: input.id,
             name: 'Snacks',
             isEnabled: true,
             version: 1,
           },
         },
-      })
+      }))
       .holds(CreateBrandListDocument);
-    const { result } = await renderLists(server);
+    const { result } = renderLists(server);
 
     let made: Promise<string | null> | undefined;
     act(() => {
       made = result.current.createList('Snacks');
     });
 
-    await drainTimers();
-    expect(listOf(result.current.lists, 'minted-1')).toEqual({
-      id: 'minted-1',
+    await server.receives(CreateBrandListDocument);
+    const minted = sentId(server, CreateBrandListDocument);
+    expect(listOf(result.current.lists, minted)).toEqual({
+      id: minted,
       name: 'Snacks',
       isEnabled: true,
       brands: [],
     });
     expect(server.requestsFor(CreateBrandListDocument)).toEqual([
-      { input: { id: 'minted-1', name: 'Snacks', isEnabled: true } },
+      { input: { id: minted, name: 'Snacks', isEnabled: true } },
     ]);
     await server.release(CreateBrandListDocument);
-    await drained(() => expect(made).resolves.toBe('minted-1'));
+    await act(async () => {
+      await expect(made).resolves.toBe(minted);
+    });
   });
 
   it('takes a refused list back out', async () => {
-    const { result } = await renderLists(
-      new EdgeServer().answers(CreateBrandListDocument, {
-        createBrandList: {
-          __typename: 'NotFoundError',
-          code: 'NOT_FOUND',
-          message: 'No such list',
-        },
-      }),
-    );
+    const server = new EdgeServer().answers(CreateBrandListDocument, {
+      createBrandList: {
+        __typename: 'NotFoundError',
+        code: 'NOT_FOUND',
+        message: 'No such list',
+      },
+    });
+    const { result } = renderLists(server);
 
     let made: string | null = 'unset';
-    made = await drained(() => result.current.createList('Snacks'));
+    made = await act(() => result.current.createList('Snacks'));
 
     expect(made).toBeNull();
-    await drainTimers();
-    expect(listOf(result.current.lists, 'minted-1')).toBeUndefined();
+    expect(
+      listOf(result.current.lists, sentId(server, CreateBrandListDocument)),
+    ).toBeUndefined();
+    expect(result.current.lists).toHaveLength(2);
   });
 
   // `sync/versioned-overwrites`: the queue moves a later waiting switch on to
@@ -146,9 +154,9 @@ describe('useBrandLists', () => {
     const server = new EdgeServer().answers(UpdateBrandListDocument, {
       updateBrandList: null,
     });
-    const { result } = await renderLists(server);
+    const { result } = renderLists(server);
 
-    await drained(() => result.current.setEnabled('list-avoid', true));
+    await act(() => result.current.setEnabled('list-avoid', true));
 
     expect(listOf(result.current.lists, 'list-avoid')?.isEnabled).toBe(true);
     expect(server.requestsFor(UpdateBrandListDocument)).toEqual([
@@ -163,7 +171,7 @@ describe('useBrandLists', () => {
   });
 
   it('puts a refused switch back', async () => {
-    const { result } = await renderLists(
+    const { result } = renderLists(
       new EdgeServer().answers(UpdateBrandListDocument, {
         updateBrandList: {
           __typename: 'NotFoundError',
@@ -173,7 +181,7 @@ describe('useBrandLists', () => {
       }),
     );
 
-    await drained(() => result.current.setEnabled('list-boycott', false));
+    await act(() => result.current.setEnabled('list-boycott', false));
     expect(listOf(result.current.lists, 'list-boycott')?.isEnabled).toBe(true);
   });
 
@@ -181,9 +189,9 @@ describe('useBrandLists', () => {
     const server = new EdgeServer().answers(AddBrandToListDocument, {
       addBrandToList: null,
     });
-    const { result } = await renderLists(server);
+    const { result } = renderLists(server);
 
-    await drained(() =>
+    await act(() =>
       result.current.addBrand(
         'list-avoid',
         { id: 'brand-chips', name: 'ChipCo' },
@@ -191,9 +199,10 @@ describe('useBrandLists', () => {
       ),
     );
 
+    const entryId = sentId(server, AddBrandToListDocument);
     expect(listOf(result.current.lists, 'list-avoid')?.brands).toEqual([
       {
-        entryId: 'minted-1',
+        entryId,
         brandId: 'brand-chips',
         name: 'ChipCo',
         reason: 'too salty',
@@ -202,7 +211,7 @@ describe('useBrandLists', () => {
     expect(server.requestsFor(AddBrandToListDocument)).toEqual([
       {
         input: {
-          id: 'minted-1',
+          id: entryId,
           brandListId: 'list-avoid',
           brandId: 'brand-chips',
           reason: 'too salty',
@@ -211,15 +220,15 @@ describe('useBrandLists', () => {
     ]);
 
     // A brand the list already holds sends nothing.
-    await drained(() =>
-      expect(
+    await act(async () => {
+      await expect(
         result.current.addBrand(
           'list-boycott',
           { id: 'brand-soda', name: 'SodaCo' },
           null,
         ),
-      ).resolves.toBe(true),
-    );
+      ).resolves.toBe(true);
+    });
     expect(server.requestsFor(AddBrandToListDocument)).toHaveLength(1);
   });
 
@@ -227,11 +236,9 @@ describe('useBrandLists', () => {
     const server = new EdgeServer().answers(RemoveBrandFromListDocument, {
       removeBrandFromList: null,
     });
-    const { result } = await renderLists(server);
+    const { result } = renderLists(server);
 
-    await drained(() =>
-      result.current.removeBrand('list-boycott', 'entry-soda'),
-    );
+    await act(() => result.current.removeBrand('list-boycott', 'entry-soda'));
 
     expect(listOf(result.current.lists, 'list-boycott')?.brands).toEqual([]);
     expect(server.requestsFor(RemoveBrandFromListDocument)).toEqual([
@@ -240,7 +247,7 @@ describe('useBrandLists', () => {
   });
 
   it('deletes a list at once, and puts a refused one back where it was', async () => {
-    const { result } = await renderLists(
+    const { result } = renderLists(
       new EdgeServer().answers(DeleteBrandListDocument, {
         deleteBrandList: {
           __typename: 'NotFoundError',
@@ -250,7 +257,7 @@ describe('useBrandLists', () => {
       }),
     );
 
-    await drained(() => result.current.deleteList('list-boycott'));
+    await act(() => result.current.deleteList('list-boycott'));
     expect(result.current.lists.map(list => list.id)).toEqual([
       'list-avoid',
       'list-boycott',

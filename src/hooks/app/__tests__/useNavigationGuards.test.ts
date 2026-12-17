@@ -1,4 +1,6 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import { useStore } from '#store';
+import type { NavigationState } from '#store/slices/appSlice';
 import {
   useIsAuth,
   useIsVerification,
@@ -6,30 +8,34 @@ import {
   useIsMainApp,
 } from '../useNavigationGuards';
 
-let mockNavigationState = 'auth';
-
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: (selector: (state: { navigationState: string }) => unknown) =>
-    selector({
-      navigationState: mockNavigationState,
-    }),
-  useNavigationState: () => mockNavigationState,
-}));
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockNavigationState = 'auth';
-});
+/** The app at `state`: signed out for `auth`, else a signed-in person's. */
+const at = (state: NavigationState) => {
+  act(() => {
+    if (state !== 'auth') {
+      useStore.getState().setAuth(
+        {
+          id: 'u1',
+          email: 'cook@example.com',
+          isEmailVerified: true,
+          isOnboarded: true,
+        },
+        'access',
+        'refresh',
+      );
+    }
+    useStore.getState().setNavigationState(state);
+  });
+};
 
 describe('useIsAuth', () => {
   it('returns true when navigationState is auth', () => {
-    mockNavigationState = 'auth';
+    at('auth');
     const { result } = renderHook(() => useIsAuth());
     expect(result.current).toBe(true);
   });
 
   it('returns false when navigationState is not auth', () => {
-    mockNavigationState = 'main_app';
+    at('main_app');
     const { result } = renderHook(() => useIsAuth());
     expect(result.current).toBe(false);
   });
@@ -37,13 +43,13 @@ describe('useIsAuth', () => {
 
 describe('useIsVerification', () => {
   it('returns true when navigationState is verification', () => {
-    mockNavigationState = 'verification';
+    at('verification');
     const { result } = renderHook(() => useIsVerification());
     expect(result.current).toBe(true);
   });
 
   it('returns false when navigationState is not verification', () => {
-    mockNavigationState = 'auth';
+    at('auth');
     const { result } = renderHook(() => useIsVerification());
     expect(result.current).toBe(false);
   });
@@ -51,13 +57,13 @@ describe('useIsVerification', () => {
 
 describe('useIsOnboarding', () => {
   it('returns true when navigationState is onboarding', () => {
-    mockNavigationState = 'onboarding';
+    at('onboarding');
     const { result } = renderHook(() => useIsOnboarding());
     expect(result.current).toBe(true);
   });
 
   it('returns false when navigationState is not onboarding', () => {
-    mockNavigationState = 'main_app';
+    at('main_app');
     const { result } = renderHook(() => useIsOnboarding());
     expect(result.current).toBe(false);
   });
@@ -65,13 +71,13 @@ describe('useIsOnboarding', () => {
 
 describe('useIsMainApp', () => {
   it('returns true when navigationState is main_app', () => {
-    mockNavigationState = 'main_app';
+    at('main_app');
     const { result } = renderHook(() => useIsMainApp());
     expect(result.current).toBe(true);
   });
 
   it('returns false when navigationState is not main_app', () => {
-    mockNavigationState = 'auth';
+    at('auth');
     const { result } = renderHook(() => useIsMainApp());
     expect(result.current).toBe(false);
   });

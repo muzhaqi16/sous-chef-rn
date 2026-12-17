@@ -46,7 +46,7 @@ export const HomeCard: React.FC<HomeCardProps> = ({
   )}`;
 
   return (
-    <RowCard highlighted={isHighlighted}>
+    <RowCard highlighted={isHighlighted} testID={homeTestIDs.card(home.id)}>
       <ListItem
         title={home.name}
         subtitle={counts}

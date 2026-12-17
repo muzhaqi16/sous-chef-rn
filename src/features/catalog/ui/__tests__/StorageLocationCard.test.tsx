@@ -3,25 +3,7 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { StorageLocationCard } from '#features/catalog/ui/StorageLocationCard';
 import { StorageType } from '#graphql/generated/schemaTypes';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: ({ name }: { name: string }) => {
-    const { Text } = require('react-native');
-    return require('react').createElement(Text, null, `icon-${name}`);
-  },
-}));
-
-jest.mock('#styles/commonStyles', () => ({
-  commonStyles: {
-    shadow: {},
-    row: {},
-    rowSpaceBetween: {},
-    title: {},
-    badge: {},
-    badgeText: {},
-    caption: {},
-  },
-}));
+import { t } from '#i18n';
 
 describe('StorageLocationCard', () => {
   const defaultLocation = {
@@ -49,14 +31,11 @@ describe('StorageLocationCard', () => {
     expect(screen.getByText('Kitchen Fridge')).toBeTruthy();
   });
 
-  it('renders SVG icon for storage type', () => {
-    const { UNSAFE_queryByType } = render(
-      <StorageLocationCard {...defaultProps} />,
-    );
-    const {
-      StorageLocationIcon,
-    } = require('#features/catalog/ui/StorageLocationIcon');
-    expect(UNSAFE_queryByType(StorageLocationIcon)).toBeTruthy();
+  it('names its storage type', () => {
+    render(<StorageLocationCard {...defaultProps} />);
+    expect(
+      screen.getByText(`${t('storageLocationForm.typeRefrigerator')} • `),
+    ).toBeVisible();
   });
 
   it('renders item count with correct pluralization', () => {

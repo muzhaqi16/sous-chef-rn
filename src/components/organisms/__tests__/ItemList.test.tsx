@@ -1,64 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import type { ItemCard as ItemCardComponent } from '../ItemCard';
-import type { EmptyStateProps } from '#components/molecules/EmptyState';
+import { t } from '#i18n';
 import { ItemList } from '../ItemList';
-
-type ItemCardProps = React.ComponentProps<typeof ItemCardComponent>;
-
-jest.mock('#hooks/performance/useFlashListPerformance', () => ({
-  useFlashListPerformance: () => ({
-    onLoad: jest.fn(),
-    onViewableItemsChanged: jest.fn(),
-    onDataReferenceChange: jest.fn(),
-  }),
-}));
-jest.mock('#hooks/performance/useDataReferenceTracker', () => ({
-  useDataReferenceTracker: jest.fn(),
-}));
-jest.mock('#components/atoms/CachedImage', () => ({
-  CachedImage: () => null,
-  preloadImages: jest.fn(),
-}));
-
-jest.mock('../ItemCard', () => {
-  const { Text, View } = require('react-native');
-  return {
-    ItemCard: ({
-      title,
-      subtitle,
-      testID,
-      rightActions,
-    }: Pick<
-      ItemCardProps,
-      'title' | 'subtitle' | 'testID' | 'rightActions'
-    >) => (
-      <View testID={testID}>
-        <Text>{title}</Text>
-        <Text>{subtitle}</Text>
-        {/* Surfaced so a test can see which swipe actions reached the row. */}
-        {(rightActions ?? []).map(action => (
-          <Text key={action.key}>{`action:${action.key}`}</Text>
-        ))}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/molecules/EmptyState', () => {
-  const { Text } = require('react-native');
-  return {
-    EmptyState: ({
-      title,
-      description,
-    }: Pick<EmptyStateProps, 'title' | 'description'>) => (
-      <>
-        <Text>{title}</Text>
-        {description ? <Text>{description}</Text> : null}
-      </>
-    ),
-  };
-});
 
 describe('ItemList', () => {
   const items = [
@@ -195,9 +138,16 @@ describe('ItemList', () => {
     expect(onMomentumScrollEnd).toHaveBeenCalled();
   });
 
+  const rows = () =>
+    items.map(item =>
+      screen.getByRole('button', { name: `${item.title}, ${item.subtitle}` }),
+    );
+
   it('picks up swipe actions that appear after the first render', () => {
     const { rerender } = render(<ItemList {...defaultProps} />);
-    expect(screen.queryByText('action:delete')).toBeNull();
+    for (const row of rows()) {
+      expect(row).not.toHaveProp('accessibilityActions');
+    }
 
     // The swipe-action factory travels on its own context, which each row
     // subscribes to directly. Context propagation does not go through the cells'
@@ -219,6 +169,10 @@ describe('ItemList', () => {
       />,
     );
 
-    expect(screen.getAllByText('action:delete')).toHaveLength(items.length);
+    for (const row of rows()) {
+      expect(row).toHaveProp('accessibilityActions', [
+        { name: 'delete', label: t('labels.delete') },
+      ]);
+    }
   });
 });

@@ -6,6 +6,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { anAccount } from '#/test-utils/builders/account';
+import { dueForReview } from '#/test-utils/reviewPrompt';
 import { aHome } from '#/test-utils/builders/home';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
@@ -15,14 +16,9 @@ import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
-import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { onTutorialEvent } from '#domain/tutorialEvents';
 import { MovePurchasedItemsToPantryDocument } from '../useBatchMoveToPantry.generated';
 import { useBatchMoveToPantry } from '../useBatchMoveToPantry';
-
-// The OS review sheet waits out four seconds of quiet toasts, a clock this
-// test does not run; `reviewPrompt.test.ts` holds that wait.
-jest.mock('#services/telemetry/reviewPrompt');
 
 type Line = {
   __typename: 'MovePurchasedLineOutcome';
@@ -108,7 +104,7 @@ async function moveAll({
         purchasedItems: onScreen.map(id => ({ id })),
         onSuccess,
       }),
-    { link: server.link },
+    { seed: [anAccount({ id: 'user-1' })], link: server.link },
   );
   await act(async () => {
     await result.current.batchMoveToPantry();
@@ -119,8 +115,12 @@ async function moveAll({
   };
 }
 
+/** The OS's rating prompt, on a device due to ask for one. */
+let reviewAsked: jest.SpyInstance;
+
 beforeEach(() => {
   jest.clearAllMocks();
+  reviewAsked = dueForReview();
 });
 
 describe('moving every bought line to the pantry', () => {
@@ -245,7 +245,7 @@ describe('moving every bought line to the pantry', () => {
     stop();
 
     expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
+    expect(reviewAsked).toHaveBeenCalledTimes(1);
     expect(heard).toHaveBeenCalledWith('list.movedToPantry');
   });
 
@@ -253,7 +253,7 @@ describe('moving every bought line to the pantry', () => {
     const { onSuccess } = await moveAll({ answer: answered({}) });
 
     expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(askForReviewAfterSuccess).not.toHaveBeenCalled();
+    expect(reviewAsked).not.toHaveBeenCalled();
   });
 
   it('stays open on a refusal, which it alerts, changing nothing', async () => {
@@ -270,7 +270,7 @@ describe('moving every bought line to the pantry', () => {
 
     expect(alertService.alert).toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
-    expect(askForReviewAfterSuccess).not.toHaveBeenCalled();
+    expect(reviewAsked).not.toHaveBeenCalled();
   });
 
   // The input names only the list, and the lines on screen are one page of it,
@@ -285,7 +285,7 @@ describe('moving every bought line to the pantry', () => {
 
     expect(toastService.success).toHaveBeenCalledWith(t('moveToPantry.queued'));
     expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
+    expect(reviewAsked).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 });

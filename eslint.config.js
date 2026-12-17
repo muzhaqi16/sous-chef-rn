@@ -55,7 +55,9 @@ module.exports = [
     ],
   },
   {
-    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    // No comment changes lint: a disable comment silences nothing and is
+    // itself reported (`noInlineConfig.library.test.ts`).
+    linterOptions: { noInlineConfig: true },
   },
   ...reactNativeConfig.map(errorsOnly),
   errorsOnly(reactHooksPlugin.configs.flat['recommended-latest']),

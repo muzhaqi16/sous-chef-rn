@@ -37,9 +37,14 @@ export const recipesTestIDs = {
   pasteIngredientsButton: 'recipe-form-paste-ingredients',
   pasteIngredientsInput: 'recipe-form-paste-ingredients-input',
   pasteIngredientsAdd: 'recipe-form-paste-ingredients-add',
+  /** The ingredient and step sheets' saves, beside the form's own. */
+  ingredientEditorSave: 'recipe-form-ingredient-save',
+  stepEditorSave: 'recipe-form-step-save',
 
   recipeDetail: 'recipe-detail',
   recipeDetailSkeleton: 'recipe-detail-skeleton',
+  /** The recipe page's hero photo. */
+  heroImage: 'recipe-hero-image',
   mealPlanButton: 'recipe-mealplan-button',
   /** The sheets a cook goes through. */
   cookServings: 'recipe-cook-servings',
@@ -60,6 +65,8 @@ export const recipesTestIDs = {
   householdStale: 'recipe-household-stale',
   /** An ingredient's tile on the recipe page, keyed by its place in the list. */
   ingredientTile: (index: number) => `recipe-ingredient-${index}`,
+  /** An ingredient tile's photo, by the tile's id. */
+  ingredientPhoto: (tileTestID: string) => `${tileTestID}-photo`,
   /** A flagged ingredient's sheet: who it affects, what can stand in, add. */
   ingredientSheet: 'recipe-ingredient-sheet',
   ingredientSheetAdd: 'recipe-ingredient-sheet-add',

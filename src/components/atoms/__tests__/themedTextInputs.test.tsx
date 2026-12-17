@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import {
+  render,
+  renderHook,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { ANIMATION_STATUS, useBottomSheetInternal } from '@gorhom/bottom-sheet';
 import { useAnimatedReaction } from 'react-native-reanimated';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
@@ -8,30 +13,42 @@ import { ThemedTextInput, type ThemedTextInputRef } from '../themedComponents';
 
 // Gorhom's keyboard handling waits for its own input's focus, so inside any
 // sheet the field is gorhom's; anywhere else gorhom's throws.
+const fieldIn = (mode: SheetMode) =>
+  function SheetHoldingField({ children }: { children: React.ReactNode }) {
+    return (
+      <Sheet mode={mode} visible onDismiss={() => undefined}>
+        <ThemedTextInput testID="input" />
+        {children}
+      </Sheet>
+    );
+  };
+
 describe('ThemedTextInput in a sheet', () => {
-  // The suite's gorhom mock names its input, which nothing else imports.
-  const { BottomSheetTextInput } = jest.requireMock<{
-    BottomSheetTextInput: React.ComponentType;
-  }>('@gorhom/bottom-sheet');
-
   it.each<SheetMode>(['view', 'form', 'list'])(
-    "is gorhom's input in a %s sheet",
-    mode => {
-      renderOnDevice(
-        <Sheet mode={mode} visible onDismiss={jest.fn()}>
-          <ThemedTextInput testID="input" />
-        </Sheet>,
-      );
+    "hands its focus to a %s sheet's keyboard handling",
+    async mode => {
+      const user = userEvent.setup();
+      const { result } = renderHook(() => useBottomSheetInternal(), {
+        wrapper: fieldIn(mode),
+      });
+      const keyboardTarget = () =>
+        result.current.animatedKeyboardState.get().target;
+      expect(keyboardTarget()).toBeUndefined();
 
-      expect(screen.UNSAFE_getByType(BottomSheetTextInput)).toBeTruthy();
+      await user.type(screen.getByTestId('input'), 'milk', { skipBlur: true });
+      expect(keyboardTarget()).toBeDefined();
+
+      // Clearing it ends in a blur, which takes the focus back.
+      await user.clear(screen.getByTestId('input'));
+      expect(keyboardTarget()).toBeUndefined();
     },
   );
 
+  // Gorhom's input reads the sheet it sits in, and throws outside one.
   it("is React Native's input outside one", () => {
     render(<ThemedTextInput testID="input" />);
 
     expect(screen.getByTestId('input')).toBeOnTheScreen();
-    expect(screen.UNSAFE_queryByType(BottomSheetTextInput)).toBeNull();
   });
 });
 

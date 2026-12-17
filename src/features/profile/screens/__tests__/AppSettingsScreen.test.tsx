@@ -4,7 +4,6 @@ import {
   fireEvent,
   screen,
   userEvent,
-  within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
@@ -115,22 +114,15 @@ describe('app settings', () => {
     });
   });
 
-  // A row that opens a choice ends in a chevron; one that acts in place, in
-  // the glyph of what it does.
-  it('shows its pressable rows as pressable', async () => {
+  it('offers its pressable rows as buttons', async () => {
     await openSettings();
-    const glyphIn = (
-      row: ReturnType<typeof screen.getByTestId>,
-      name: string,
-    ) => within(row).UNSAFE_queryAllByProps({ name }).length > 0;
 
-    const unitRow = screen.getByTestId(profileTestIDs.settingsUnitSystemPicker);
-    expect(unitRow).toHaveProp('accessibilityRole', 'button');
-    expect(glyphIn(unitRow, 'chevron-forward')).toBe(true);
-
-    const replayRow = screen.getByTestId(profileTestIDs.settingsReplayTips);
-    expect(replayRow).toHaveProp('accessibilityRole', 'button');
-    expect(glyphIn(replayRow, 'refresh')).toBe(true);
+    expect(
+      screen.getByRole('button', { name: t('settings.preferredUnitSystem') }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: t('settings.replayTips') }),
+    ).toBeVisible();
   });
 
   // The row is the switch: a press on its title flips it, and the row reads

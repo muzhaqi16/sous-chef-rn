@@ -12,7 +12,6 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import {
-  barTitle,
   EdgeServer,
   renderOnDevice,
   standIn,
@@ -151,7 +150,7 @@ describe('which rows each view lists', () => {
   it('opens on low stock when no view is named', async () => {
     openScreen();
 
-    expect(barTitle()).toBe(t('filteredPantry.lowStockTitle'));
+    expect(names()).toEqual(['Eggs']);
   });
 
   // What the badge counts, not the `isLowStockAlertEnabled` notification opt-in.

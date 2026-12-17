@@ -1,6 +1,10 @@
 'use no memo';
+jest.mock('#native/storage/keychain', () =>
+  jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
+);
+
 import { toastService } from '#services/toastService';
-import { authService } from '#services/authService';
+import { alertService } from '#services/alertService';
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import {
@@ -10,62 +14,23 @@ import {
   standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { ChangePasswordDocument } from '#operations/auth/auth.generated';
-import { executeWithLoadingState } from '#utils/finallyHelpers';
+import {
+  ChangePasswordDocument,
+  IssueDeviceCredentialDocument,
+} from '#operations/auth/auth.generated';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import type { PasswordInputProps } from '#components/molecules/PasswordInput';
 import { kitTestIDs } from '#components/testIDs';
+import { memoryKeychain } from '#/test-utils/memoryKeychain';
+import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
+
+// The change renews the stored sign-in through the step the app registers.
+registerMobileSessionHost();
 
 const mockToastError = jest.mocked(toastService.error);
 const mockToastSuccess = jest.mocked(toastService.success);
 const mockToastWarning = jest.mocked(toastService.warning);
-
-jest.mock('#utils/finallyHelpers');
-
-jest.mock('#utils/validation/auth', () => ({
-  changePasswordSchema: {
-    __isYupSchema: true,
-    validate: jest.fn().mockResolvedValue({}),
-    validateSync: jest.fn(),
-    cast: jest.fn((v: unknown) => v),
-    describe: jest.fn(() => ({ type: 'object', fields: {} })),
-  },
-}));
-
-// Accepts the form as filled, so the change sends what was typed.
-jest.mock('@hookform/resolvers/yup', () => ({
-  yupResolver: () => (values: unknown) =>
-    Promise.resolve({ values, errors: {} }),
-}));
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
-
-jest.mock('#components/molecules/PasswordInput', () => {
-  const { TextInput } = require('react-native');
-  return {
-    PasswordInput: ({
-      value,
-      onChangeText,
-      placeholder,
-      errorMessage,
-    }: Pick<
-      PasswordInputProps,
-      'value' | 'onChangeText' | 'placeholder' | 'errorMessage'
-    >) => (
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        testID={`password-input-${placeholder}`}
-        accessibilityHint={errorMessage}
-      />
-    ),
-  };
-});
 
 const signedIn = {
   user: {
@@ -91,34 +56,34 @@ const changed = (): AnswerOf<typeof ChangePasswordDocument> => ({
 const changing = () =>
   new EdgeServer().answers(ChangePasswordDocument, changed());
 
-/** Fills the form and sends it to `server`. */
+/** Profile, which the screen was opened from, beneath it. */
+const profile = () =>
+  screen.getByText(standInText('Profile'), { includeHiddenElements: true });
+
+/** Fills the form, sends it to `server`, and waits for the change's answer. */
 const submitChange = async (server: EdgeServer) => {
-  jest
-    .mocked(executeWithLoadingState)
-    .mockImplementation(async (fn, setLoading, onError) => {
-      setLoading(true);
-      try {
-        await fn();
-      } catch (error) {
-        onError?.(error);
-      }
-      setLoading(false);
-    });
   const user = userEvent.setup();
-  renderOnDevice(<ChangePasswordScreen />, { link: server.link });
+  renderOnDevice(<ChangePasswordScreen />, {
+    link: server.link,
+    realLinks: true,
+    from: { name: 'Profile' },
+    // Laid out, so a field's error opens to its height.
+    layout: { x: 16, y: 120, width: 343, height: 44 },
+  });
   await user.type(
-    screen.getByTestId('password-input-Enter your current password'),
+    screen.getByPlaceholderText('Enter your current password'),
     'OldPass1',
   );
   await user.type(
-    screen.getByTestId('password-input-Enter your new password'),
+    screen.getByPlaceholderText('Enter your new password'),
     'NewPass1',
   );
   await user.type(
-    screen.getByTestId('password-input-Confirm your new password'),
+    screen.getByPlaceholderText('Confirm your new password'),
     'NewPass1',
   );
-  await user.press(screen.getByRole('button', { name: 'Change Password' }));
+  await user.press(screen.getByRole('button', { name: 'Save' }));
+  await server.answered(ChangePasswordDocument);
 };
 
 /** Sends the change; the server does `during` before it answers. */
@@ -129,20 +94,12 @@ const submitWhile = async (during: () => void) => {
       return changed();
     }),
   );
-  await drainTimers();
 };
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe('ChangePasswordScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    memoryKeychain.reset();
     useStore.setState(signedIn);
   });
 
@@ -161,21 +118,37 @@ describe('ChangePasswordScreen', () => {
     ]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
-    expect(
-      screen.getByRole('button', { name: 'Change Password' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 
-  // Over Profile the platform draws the back; opened alone by its email link,
-  // the screen draws its own, which leaves for the screen the app starts on.
-  it('goes back from the header when its link opened it alone', async () => {
+  // Opened alone by its email link, nothing is beneath it: close leaves for
+  // the screen the app starts on.
+  it('closes to the screen the app starts on when its link opened it alone', async () => {
     renderOnDevice(<ChangePasswordScreen />, { screens: { Home: standIn } });
 
     await userEvent
       .setup()
-      .press(screen.getByTestId(kitTestIDs.headerBackButton));
+      .press(screen.getByTestId(kitTestIDs.headerCloseButton));
 
     expect(screen.getByText(standInText('Home'))).toBeVisible();
+  });
+
+  it('asks before dropping a typed password', async () => {
+    const user = userEvent.setup();
+    renderOnDevice(<ChangePasswordScreen />, { from: { name: 'Profile' } });
+    await user.type(
+      screen.getByPlaceholderText('Enter your current password'),
+      'OldPass1',
+    );
+
+    await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      'Discard changes?',
+      'Are you sure you want to discard your changes?',
+      expect.anything(),
+    );
+    expect(profile()).not.toBeVisible();
   });
 
   // The server's `message` is English by construction, so the copy comes from
@@ -193,39 +166,46 @@ describe('ChangePasswordScreen', () => {
       }),
     );
 
-    // The mocked PasswordInput surfaces its errorMessage as the a11y hint.
-    await drainTimers();
     expect(
-      screen.getByTestId('password-input-Enter your new password').props
-        .accessibilityHint,
-    ).toBe(
-      'That password doesn’t meet the rules: 8–72 characters, with an uppercase letter, a lowercase letter and a number.',
-    );
+      screen.getByText(
+        'That password doesn’t meet the rules: 8–72 characters, with an uppercase letter, a lowercase letter and a number.',
+      ),
+    ).toBeVisible();
     expect(mockToastError).not.toHaveBeenCalledWith(SERVER_PROSE);
   });
 
   // The change keeps this device signed in; every other one is signed out.
-  it('says other devices were signed out when this one stays signed in', async () => {
+  it('says other devices were signed out when this one stays signed in, and leaves', async () => {
     await submitChange(changing());
 
-    await drainTimers();
     expect(mockToastSuccess).toHaveBeenCalledWith(
       'Password changed. Your other devices have been signed out.',
     );
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(profile()).toBeVisible();
   });
 
   // The biometric sign-in the change revoked could not be renewed.
   it('says biometric sign-in is off when it could not be kept', async () => {
-    jest
-      .spyOn(authService, 'adoptPasswordChangeSession')
-      .mockResolvedValueOnce('dropped');
+    memoryKeychain.hold('test@example.com', 'dc1:before-the-change');
 
-    await submitChange(changing());
+    const server = changing().answers(IssueDeviceCredentialDocument, {
+      issueDeviceCredential: {
+        __typename: 'ForbiddenError',
+        code: ErrorCode.Forbidden,
+        disposition: ErrorDisposition.Fail,
+        message: 'No',
+      },
+    });
 
-    await drainTimers();
+    await submitChange(server);
+    await server.answered(IssueDeviceCredentialDocument);
+
+    expect(server.requestsFor(IssueDeviceCredentialDocument)).toHaveLength(1);
     expect(mockToastWarning).toHaveBeenCalledWith(
       'Password changed. Your other devices have been signed out, and biometric sign-in is now off. Turn it back on in Settings.',
     );
+    expect(memoryKeychain.slotOf('test@example.com')).toBeUndefined();
   });
 
   // The change revoked every earlier token, the rotated one included.

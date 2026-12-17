@@ -1,10 +1,9 @@
 import React from 'react';
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { CollaboratorRole } from '#graphql/generated/schemaTypes';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
@@ -12,14 +11,6 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { PendingListInvites } from '../PendingListInvites';
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 const verified = () => true;
 
@@ -86,9 +77,10 @@ afterEach(() => {
 
 describe('PendingListInvites', () => {
   it('shows each invite with its sender, role, and both answers', async () => {
-    renderInvites(twoInvites());
+    const server = twoInvites();
+    renderInvites(server);
 
-    await drainTimers();
+    await server.answered(GetPendingListInvitesDocument);
     expect(screen.getByText('Pending Invitations')).toBeTruthy();
     expect(screen.getByText('Weekly groceries')).toBeTruthy();
     expect(screen.getByText('Alice invited you · Editor')).toBeTruthy();
@@ -116,12 +108,13 @@ describe('PendingListInvites', () => {
     const user = userEvent.setup();
     renderInvites(server, onAccepted);
 
-    await drainTimers();
+    await server.answered(GetPendingListInvitesDocument);
     await user.press(
       screen.getByTestId(shoppingListTestIDs.pendingInviteAccept('inv-1')),
     );
 
-    await drainTimers();
+    await server.answered(AcceptShoppingListInviteDocument);
+    await act(async () => undefined);
     expect(onAccepted).toHaveBeenCalledWith('list-1');
     expect(server.requestsFor(AcceptShoppingListInviteDocument)).toEqual([
       { input: { id: 'inv-1' } },
@@ -130,9 +123,10 @@ describe('PendingListInvites', () => {
 
   it('asks before declining', async () => {
     const user = userEvent.setup();
-    renderInvites(twoInvites());
+    const server = twoInvites();
+    renderInvites(server);
 
-    await drainTimers();
+    await server.answered(GetPendingListInvitesDocument);
     await user.press(
       screen.getByTestId(shoppingListTestIDs.pendingInviteDecline('inv-2')),
     );
@@ -154,7 +148,7 @@ describe('PendingListInvites', () => {
     });
     renderInvites(server);
 
-    await drainTimers();
+    await server.answered(GetPendingListInvitesDocument);
 
     expect(server.requestsFor(GetPendingListInvitesDocument)).toHaveLength(1);
     expect(screen.queryByTestId(shoppingListTestIDs.pendingInvites)).toBeNull();

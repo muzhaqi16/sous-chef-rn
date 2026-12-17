@@ -31,8 +31,6 @@ import {
 } from '../useServerReceiptParse.generated';
 import { useServerReceiptParse } from '../useServerReceiptParse';
 
-jest.mock('#services/errorService');
-
 const PAGES = ['WALMART\nGV WHOLE MILK 007874235186 F  3.48 N\nTOTAL  3.48'];
 
 const seedMilkDraft = (draft: Partial<ReceiptDraft> = {}) =>

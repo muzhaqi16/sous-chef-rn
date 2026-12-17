@@ -46,7 +46,10 @@ const urlRule = string()
 // date of birth rule - simplified
 const bornOnRule = string()
   .transform(normalizeSmartPunctuation)
-  .matches(/^\d{4}-\d{2}-\d{2}$/, msg('dateFormat'))
+  .matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: msg('dateFormat'),
+    excludeEmptyString: true,
+  })
   .test('valid-date', msg('dateInvalid'), value => {
     if (!value) return true;
 

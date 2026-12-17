@@ -27,10 +27,6 @@ jest.mock('react-native-worklets', () => ({
   ),
 }));
 
-jest.mock('#constants/animations', () => ({
-  SHEET: { BACKDROP_FADE_IN: 200, BACKDROP_FADE_OUT: 150 },
-}));
-
 const ImperativeConsumer: React.FC = () => {
   const { claim, release } = useOverlayBackdropOptional();
   const idRef = React.useRef<string | null>(null);

@@ -2,60 +2,8 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { DetailTemplate } from '../DetailTemplate';
-import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import type { IconName } from '#components/atoms/Icon';
-
-jest.mock('#components/organisms/Header', () => {
-  const { View, Text: RNText, Pressable } = require('react-native');
-  return {
-    Header: ({
-      title,
-      onBack,
-      rightActions,
-    }: {
-      title?: string;
-      onBack?: () => void;
-      rightActions?: HeaderAction[];
-    }) => (
-      <View testID="header">
-        <Pressable onPress={onBack} testID="header-back">
-          <RNText>Back</RNText>
-        </Pressable>
-        {title ? <RNText>{title}</RNText> : null}
-        {rightActions?.map((action: HeaderAction, i: number) => (
-          <Pressable
-            key={i}
-            onPress={action.onPress}
-            testID={`header-action-${i}`}
-          >
-            <RNText>{action.icon || 'action'}</RNText>
-          </Pressable>
-        ))}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/molecules/Button', () => {
-  const { Pressable, Text: RNText } = require('react-native');
-  return {
-    Button: ({
-      children,
-      onPress,
-    }: {
-      children?: React.ReactNode;
-      onPress: () => void;
-    }) => (
-      <Pressable onPress={onPress} testID="primary-action-button">
-        <RNText>{children}</RNText>
-      </Pressable>
-    ),
-  };
-});
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
+import { t } from '#i18n';
 
 describe('DetailTemplate', () => {
   const defaultProps = {
@@ -90,7 +38,7 @@ describe('DetailTemplate', () => {
   it('calls onBack when back is pressed', async () => {
     const user = userEvent.setup();
     render(<DetailTemplate {...defaultProps} />);
-    await user.press(screen.getByTestId('header-back'));
+    await user.press(screen.getByRole('button', { name: t('labels.goBack') }));
     expect(defaultProps.onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -103,14 +51,15 @@ describe('DetailTemplate', () => {
         primaryAction={{ label: 'Save', onPress }}
       />,
     );
-    expect(screen.getByText('Save')).toBeTruthy();
-    await user.press(screen.getByTestId('primary-action-button'));
+    await user.press(screen.getByRole('button', { name: 'Save' }));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('does not render primary action when not provided', () => {
     render(<DetailTemplate {...defaultProps} />);
-    expect(screen.queryByTestId('primary-action-button')).toBeNull();
+    expect(screen.getAllByRole('button')).toEqual([
+      screen.getByRole('button', { name: t('labels.goBack') }),
+    ]);
   });
 
   it('renders header actions', async () => {
@@ -121,7 +70,7 @@ describe('DetailTemplate', () => {
       onPress: jest.fn(),
     };
     render(<DetailTemplate {...defaultProps} headerActions={[headerAction]} />);
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(screen.getByRole('button', { name: 'Edit' }));
     expect(headerAction.onPress).toHaveBeenCalledTimes(1);
   });
 });

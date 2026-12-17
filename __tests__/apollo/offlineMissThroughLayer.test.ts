@@ -1,7 +1,6 @@
 import { makeCache } from '#apollo/cache';
 import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
@@ -20,16 +19,14 @@ describe('a list made offline, opened offline', () => {
   holdListsInReplica();
 
   beforeEach(() => {
-    jest.useFakeTimers();
     useStore.setState({ apiReachable: false, isOnline: false });
   });
 
   afterEach(() => {
-    jest.useRealTimers();
     useStore.setState({ apiReachable: true, isOnline: true });
   });
 
-  it('reads through its layer, with no error shown', async () => {
+  it('reads through its layer, with no error shown', () => {
     const cache = makeCache();
     attachReplicaForSeeds(cache);
     const inputs: CreateListInputs = {
@@ -48,7 +45,6 @@ describe('a list made offline, opened offline', () => {
       () => usePaginatedShoppingItems({ listId: 'minted-list' }),
       { cache, operationMocks: [], links: [createOfflineReadLink()] },
     );
-    await drainTimers();
 
     const { state } = result.current;
     expect(state.unpurchased.items.map(item => item.id)).toEqual(['line-1']);

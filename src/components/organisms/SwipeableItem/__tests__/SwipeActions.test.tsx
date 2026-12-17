@@ -2,25 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { makeMutable, useAnimatedStyle } from 'react-native-reanimated';
 import { SwipeActions } from '#components/organisms/SwipeableItem/SwipeActions';
-import { HapticService } from '#services/haptic/HapticService';
+import { trigger as buzz } from 'react-native-haptic-feedback';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
-
-jest.mock('#services/haptic/HapticService', () => ({
-  HapticService: { light: jest.fn() },
-}));
-
-jest.mock('#components/organisms/SwipeableItem/SwipeActionButton', () => ({
-  SwipeActionButton: ({
-    onPress,
-    testID,
-  }: {
-    onPress: () => void;
-    testID?: string;
-  }) => {
-    const { Pressable } = require('react-native');
-    return require('react').createElement(Pressable, { onPress, testID });
-  },
-}));
 
 const action = (over: Partial<SwipeAction> = {}): SwipeAction => ({
   key: 'consume',
@@ -37,13 +20,14 @@ describe('SwipeActions haptics', () => {
   it('buzzes for an action that does not opt out', () => {
     render(<SwipeActions actions={[action()]} side="left" />);
     fireEvent.press(screen.getByTestId('action'));
-    expect(HapticService.light).toHaveBeenCalledTimes(1);
+    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(buzz).toHaveBeenCalledWith('impactLight', expect.anything());
   });
 
   it('stays silent for an action that opts out', () => {
     render(<SwipeActions actions={[action({ haptic: false })]} side="left" />);
     fireEvent.press(screen.getByTestId('action'));
-    expect(HapticService.light).not.toHaveBeenCalled();
+    expect(buzz).not.toHaveBeenCalled();
   });
 
   it('runs the action either way', () => {
@@ -72,7 +56,9 @@ describe('SwipeActions reveal', () => {
         progress={makeMutable(progress)}
       />,
     );
-    return jest.mocked(useAnimatedStyle).mock.lastCall?.[0]().opacity;
+    // The tray asks for its style before each of its buttons asks for theirs.
+    const [trayStyle] = jest.mocked(useAnimatedStyle).mock.calls[0] ?? [];
+    return trayStyle?.().opacity;
   };
 
   it('paints nothing while its side is closed', () => {

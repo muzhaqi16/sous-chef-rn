@@ -20,10 +20,8 @@ import {
   act,
   render,
   renderHook,
-  screen,
   type RenderOptions,
 } from '@testing-library/react-native';
-import { ScreenStackHeaderConfig } from 'react-native-screens';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { Text } from '#components/atoms/Text';
@@ -434,15 +432,6 @@ export function standIn({ route }: { route: Route }) {
         : `${route.name} ${orderedJson(route.params)}`}
     </Text>
   );
-}
-
-/**
- * The title the top screen puts on the platform's bar, which a native stack
- * hands its native header as a prop rather than drawing it as text.
- */
-export function barTitle(): unknown {
-  return screen.UNSAFE_getAllByType(ScreenStackHeaderConfig).at(-1)?.props
-    .title;
 }
 
 /** What the subject's screen renders: `ui`, as each render hands it over. */

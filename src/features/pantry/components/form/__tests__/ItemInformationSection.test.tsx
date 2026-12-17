@@ -1,30 +1,12 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { screen, userEvent } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
+import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
+import { t } from '#i18n';
 import { ItemInformationSection } from '../ItemInformationSection';
 import type { PantryItemFormValues } from '../pantryItemFormConfig';
-
-jest.mock('#components/molecules/DynamicFormFields', () => {
-  const { View, Text } = require('react-native');
-  return {
-    DynamicFormFields: ({
-      fields,
-    }: {
-      fields: Array<{ name: string; label: string }>;
-    }) => (
-      <View testID="dynamic-fields">
-        {fields.map(f => (
-          <Text key={f.name}>{f.label}</Text>
-        ))}
-      </View>
-    ),
-    FieldDef: {},
-  };
-});
-
-jest.mock('#components/atoms/FormInput', () => ({
-  FormInput: 'FormInput',
-}));
 
 // Helper wrapper to provide react-hook-form control
 function Wrapper(
@@ -45,29 +27,44 @@ function Wrapper(
   );
 }
 
+/** The section as the app mounts it, under its named field renderers. */
+const renderSection = (
+  overrides: Partial<React.ComponentProps<typeof ItemInformationSection>> = {},
+) =>
+  renderOnDevice(
+    <FieldRendererProvider renderers={catalogFieldRenderers}>
+      <Wrapper {...overrides} />
+    </FieldRendererProvider>,
+  );
+
 describe('ItemInformationSection', () => {
   it('renders section title', () => {
-    render(<Wrapper />);
+    renderSection();
     expect(screen.getByText('Item Information')).toBeTruthy();
   });
 
   it('renders the edit fields', () => {
     // There is no `add` variant: the form this section belongs to is
     // edit-only.
-    render(<Wrapper />);
-    expect(screen.getByTestId('dynamic-fields')).toBeTruthy();
+    renderSection();
     expect(screen.getByText('Item Name')).toBeTruthy();
     expect(screen.getByText('Brand (optional)')).toBeTruthy();
     // A category is the catalog item's: a stack's edit cannot write one.
     expect(screen.queryByText('Category')).toBeNull();
   });
 
-  it('renders with suggested brands', () => {
+  it('offers the suggested brands as the brand is typed', async () => {
     const suggestedBrands = [
       { id: 'b1', name: 'Brand A' },
       { id: 'b2', name: 'Brand B' },
     ];
-    render(<Wrapper suggestedBrands={suggestedBrands} />);
-    expect(screen.getByTestId('dynamic-fields')).toBeTruthy();
+    renderSection({ suggestedBrands });
+
+    await userEvent
+      .setup()
+      .type(screen.getByPlaceholderText(t('itemForm.placeholderBrand')), 'B');
+
+    expect(screen.getByText('Brand A')).toBeVisible();
+    expect(screen.getByText('Brand B')).toBeVisible();
   });
 });

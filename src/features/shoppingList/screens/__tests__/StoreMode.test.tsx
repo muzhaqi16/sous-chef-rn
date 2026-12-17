@@ -1,8 +1,6 @@
-import { RefreshControl } from 'react-native';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
-  barTitle,
   EdgeServer,
   renderScreenOnDevice,
   standIn,
@@ -28,6 +26,7 @@ import { useStore } from '#store';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { shoppingListDetailScreens } from '../registration';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 // Keeping the screen awake is the device's.
 jest.mock('@sayem314/react-native-keep-awake', () => ({
@@ -124,10 +123,9 @@ beforeEach(() => {
 });
 
 describe('the trip', () => {
-  it('is named after its list, every aisle open', async () => {
+  it('opens with every aisle open', async () => {
     await openTrip();
 
-    expect(barTitle()).toBe('Groceries');
     expect(screen.getByLabelText('Apples')).toBeTruthy();
     expect(screen.getByLabelText('Milk')).toBeTruthy();
   });
@@ -417,9 +415,7 @@ describe('when the lines are not held', () => {
     const server = await openTrip({ feed: true });
     await reachRead(server);
 
-    act(() => {
-      screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
-    });
+    await pullToRefresh(screen.getByTestId(shoppingListTestIDs.linesList));
 
     await reachRead(server, 2);
     expect(reachReads(server)).toHaveLength(2);

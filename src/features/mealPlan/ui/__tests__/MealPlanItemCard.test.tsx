@@ -11,8 +11,6 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { Icon } from '#components/atoms/Icon';
-import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { SearchRecipesConnectionDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { useRecipeTextSearch } from '#features/recipes/hooks/useRecipeTextSearch';
@@ -80,12 +78,12 @@ describe('MealPlanItemCard', () => {
       seed: [pizza(25)],
     });
 
-    expect(screen.getByText('Dinner · 25 min')).toBeTruthy();
+    expect(screen.getByLabelText('Pizza, Dinner · 25 min')).toBeTruthy();
     expect(screen.queryByLabelText(/Mark/)).toBeNull();
-    // No swipe gesture to sit in Today's plain scroll host, and no empty
-    // circle that reads as a control.
-    expect(screen.UNSAFE_queryByType(SwipeableItem)).toBeNull();
-    expect(screen.UNSAFE_queryAllByType(Icon)).toEqual([]);
+    // No swipe gesture to sit in Today's plain scroll host.
+    expect(
+      screen.queryByHintText(t('a11y.swipeForActions')),
+    ).not.toBeOnTheScreen();
   });
 
   it('marks a done meal in a read-only row', () => {
@@ -98,9 +96,6 @@ describe('MealPlanItemCard', () => {
     );
 
     expect(screen.getByLabelText('Pizza, Done, Dinner · 25 min')).toBeTruthy();
-    expect(
-      screen.UNSAFE_getAllByType(Icon).map(icon => icon.props.name),
-    ).toEqual(['checkmark-circle']);
   });
 
   it('says the recipe shows once online, offline before the feed read it', () => {

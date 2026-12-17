@@ -4,11 +4,9 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { errorService } from '#services/errorService';
+import { Telemetry } from '#services/telemetry';
 import { useStore } from '#store';
 import { usePagination, type PaginationConfig } from '../usePagination';
-
-jest.mock('#services/errorService');
 
 /** A page as the list asks for it; its variables are what the hook sends. */
 const PAGE: TypedDocumentNode<
@@ -154,7 +152,8 @@ describe('offline', () => {
     await server.release(PAGE);
     await act(() => loading);
 
-    expect(errorService.reportError).not.toHaveBeenCalled();
+    expect(Telemetry.trackError).not.toHaveBeenCalled();
+    expect(Telemetry.warn).not.toHaveBeenCalled();
     expect(result.current.loadMoreError).toBe(false);
 
     comeBack();
@@ -169,7 +168,7 @@ describe('offline', () => {
 
     await act(() => result.current.loadMore());
 
-    expect(errorService.reportError).toHaveBeenCalledTimes(1);
+    expect(Telemetry.trackError).toHaveBeenCalledTimes(1);
     expect(result.current.loadMoreError).toBe(true);
   });
 });

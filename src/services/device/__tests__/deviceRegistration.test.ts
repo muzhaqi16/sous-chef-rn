@@ -1,61 +1,50 @@
 // Device-lifecycle behaviors of device registration and the sign-out:
-//  - P2-13: the getToken-timeout dead window — a push token that materializes
-//    after acquirePushToken timed out (null) but before the refresh listener
-//    subscribed is re-checked after subscribe and pushed to the server.
+//  - A push token that materializes after the acquire timed out (null) but
+//    before the refresh listener subscribed is re-checked after subscribe and
+//    pushed to the server.
 //  - A session end writes nothing to the device row: the server pushes only to
 //    a live session bound to the device, so the refresh-token revoke ends
 //    delivery. It unsubscribes the rotation listener and resets local state.
 //
 // The app's client sends to a fake API; the device's own services (its
-// information, notification permission and push tokens) are its edge.
+// information, its notification permission, its push-token provider and its
+// secure store) are its edge, and the clock paces the retries.
 
-const mockCollect = jest.fn().mockResolvedValue({ deviceId: 'local-1' });
+const mockCollect = jest.fn();
 jest.mock('#native/deviceInfo', () => ({
   collectDeviceInformation: () => mockCollect(),
   validateDeviceInformation: jest.fn().mockReturnValue(true),
 }));
 
-const mockPermissionCheck = jest.fn().mockResolvedValue('granted');
-jest.mock('#services/permissions/PermissionService', () => ({
-  PermissionService: { check: (...a: unknown[]) => mockPermissionCheck(...a) },
-}));
-
-const mockAcquireToken = jest.fn();
-const mockGetToken = jest.fn();
-const mockUnsubscribe = jest.fn();
-const mockOnRefresh = jest.fn<
-  typeof mockUnsubscribe,
-  [((token: string) => void)?]
->(() => mockUnsubscribe);
-jest.mock('#services/push/pushTokenProvider', () => ({
-  acquirePushToken: () => mockAcquireToken(),
-  getPushTokenProvider: () => ({ getToken: () => mockGetToken() }),
-  onPushTokenRefresh: (listener: (token: string) => void) =>
-    mockOnRefresh(listener),
-}));
-
-jest.mock('#services/auth/deviceId');
-
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
 
+import { act } from '@testing-library/react-native';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
+import {
+  osNotificationPermission,
+  type OsNotificationPermission,
+} from '#/test-utils/osNotificationPermission';
+import { requirePlatform } from '#platform/install';
 import { useStore } from '#store';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { registerDeviceInBackground } from '#services/device/deviceRegistration';
+import {
+  noopPushTokenProvider,
+  setPushTokenProvider,
+  type PushTokenProvider,
+} from '#services/push/pushTokenProvider';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { logger } from '#utils/environment';
 import {
-  clearRegisteredLocale,
   ensureDeviceId,
+  getDeviceId,
   recordRegisteredLocale,
 } from '#services/auth/deviceId';
-import { MOCK_DEVICE_ID } from '#services/auth/__mocks__/deviceId';
-import * as backoff from '#utils/backoff';
 import { isRecord } from '#utils/isRecord';
 import {
   registerSessionTeardown,
@@ -153,9 +142,47 @@ const registration = () => {
 const updatesWith = (key: keyof UpdateDeviceInput) =>
   inputsWith(UpdateDeviceDocument, key);
 
+/** The language the device reads, and registers its locale as. */
+const LANGUAGE = 'en-US';
+
+/**
+ * The device's push-token provider, the native one's stand-in: each `getToken`
+ * answers the next of `tokens` (the acquire first, then the re-check after
+ * subscribing), and each rotation listener is kept for a test to call.
+ */
+const rotationListeners: ((token: string) => void)[] = [];
+const unsubscribe = jest.fn();
+const provider = {
+  requestPermission: jest.fn(() => Promise.resolve(true)),
+  getToken: jest.fn<Promise<string | null>, []>(),
+  onTokenRefresh: jest.fn((listener: (token: string) => void) => {
+    rotationListeners.push(listener);
+    return unsubscribe;
+  }),
+} satisfies PushTokenProvider;
+
+/** The provider answers each `getToken` with the next of `tokens`. */
+const tokens = (...answers: (string | null)[]) => {
+  for (const answer of answers) provider.getToken.mockResolvedValueOnce(answer);
+};
+
+let permission: OsNotificationPermission;
+
+/** The backoff before a registration's second attempt, then its third. */
+const FIRST_BACKOFF_MS = 2000;
+
+/** Every promise the work started has run, as far as no clock holds it. */
+const settledWork = () => act(async () => undefined);
+
+/** A new session after the last one ended. */
+const signedInAgain = () => {
+  useStore.setState({ accessToken: 'access-2', refreshToken: 'refresh-2' });
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   listening.length = 0;
+  rotationListeners.length = 0;
   for (const level of ['info', 'warn', 'error'] as const) {
     jest.mocked(logger[level]).mockImplementation((...args: unknown[]) => {
       const [message] = args;
@@ -171,11 +198,12 @@ beforeEach(() => {
       }
     });
   }
-  // `clearAllMocks` clears calls, not implementations, so a case that stands the
-  // identity down has to be undone here or it leaks into every case after it.
-  jest.mocked(ensureDeviceId).mockResolvedValue(MOCK_DEVICE_ID);
-  jest.mocked(recordRegisteredLocale).mockReturnValue(false);
-  mockCollect.mockResolvedValue({ deviceId: 'local-1' });
+  // The device's last registration landed under the language it reads.
+  mockCollect.mockResolvedValue({ deviceId: 'local-1', language: LANGUAGE });
+  recordRegisteredLocale(LANGUAGE);
+  permission = osNotificationPermission({ allowed: true });
+  provider.getToken.mockReset().mockResolvedValue(null);
+  setPushTokenProvider(provider);
   memoryKeychain.reset();
   useStore.setState({
     isOnline: true,
@@ -190,21 +218,38 @@ beforeEach(() => {
     .answers(UpdateDeviceDocument, UPDATED)
     .answers(MyDeviceCredentialsDocument, {
       me: { __typename: 'User', id: USER.id, deviceCredentials: [] },
-    });
+    })
+    .answers(AccountRowDocument, { me: { __typename: 'User', id: USER.id } });
   deviceClient({ server });
 });
 
 afterEach(() => {
-  if (jest.isMockFunction(backoff.sleep)) {
-    jest.mocked(backoff.sleep).mockRestore();
-  }
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+  setPushTokenProvider(noopPushTokenProvider);
 });
 
-/** A registration's retries wait for ever, so a refused one sends once. */
-const noRetries = () =>
-  jest
-    .spyOn(backoff, 'sleep')
-    .mockImplementation(() => new Promise<void>(() => undefined));
+// The collection is ~34 native round trips, one of them instantiating a WebView
+// on Android. Running it for an identity that is not there, three times behind
+// an exponential backoff, spends all of that on a guaranteed refusal. First in
+// the file: once the device holds an identity, it holds it for the process.
+describe('registerDeviceInBackground — no identity to register under', () => {
+  it('collects nothing and does not retry', async () => {
+    expect(getDeviceId()).toBeNull();
+    // The secure store cannot be read, so nothing says which identity it holds.
+    const load = jest
+      .spyOn(requirePlatform('secureStore'), 'loadDeviceId')
+      .mockResolvedValue({ status: 'error' });
+    const gaveUp = says('warn', 'Background device registration failed');
+
+    registerDeviceInBackground();
+    await gaveUp;
+
+    expect(mockCollect).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(RegisterDeviceDocument)).toEqual([]);
+  });
+});
 
 /**
  * Revoking OS notifications leaves the FCM token valid, so nothing server-side
@@ -213,9 +258,7 @@ const noRetries = () =>
  */
 describe('registerDeviceInBackground — push token write intent', () => {
   it('sends the token it acquired when permission is granted', async () => {
-    mockPermissionCheck.mockResolvedValueOnce('granted');
-    mockAcquireToken.mockResolvedValueOnce('apns-1');
-    mockGetToken.mockResolvedValueOnce('apns-1');
+    tokens('apns-1', 'apns-1');
     const landed = registered();
 
     registerDeviceInBackground();
@@ -225,7 +268,7 @@ describe('registerDeviceInBackground — push token write intent', () => {
   });
 
   it('clears the stored token when permission is not granted', async () => {
-    mockPermissionCheck.mockResolvedValueOnce('blocked');
+    permission.set(false);
     const landed = registered();
 
     registerDeviceInBackground();
@@ -233,7 +276,7 @@ describe('registerDeviceInBackground — push token write intent', () => {
 
     expect(registration().pushToken).toBeNull();
     // The provider is never consulted — a blocked permission cannot yield one.
-    expect(mockAcquireToken).not.toHaveBeenCalled();
+    expect(provider.getToken).not.toHaveBeenCalled();
   });
 
   /**
@@ -242,9 +285,7 @@ describe('registerDeviceInBackground — push token write intent', () => {
    * re-check below is what delivers the token if it turns up late.
    */
   it('leaves the stored token alone when acquisition fails under a grant', async () => {
-    mockPermissionCheck.mockResolvedValueOnce('granted');
-    mockAcquireToken.mockResolvedValueOnce(null);
-    mockGetToken.mockResolvedValueOnce(null);
+    tokens(null, null);
     const landed = registered();
 
     registerDeviceInBackground();
@@ -260,10 +301,7 @@ describe('registerDeviceInBackground — push token write intent', () => {
 describe('registerDeviceInBackground — a new locale', () => {
   // The account's row, landed over the one the device holds.
   it("re-reads what the new locale means for the device's unit system", async () => {
-    jest.mocked(recordRegisteredLocale).mockReturnValueOnce(true);
-    server.answers(AccountRowDocument, {
-      me: { __typename: 'User', id: USER.id },
-    });
+    mockCollect.mockResolvedValue({ deviceId: 'local-1', language: 'fr-FR' });
 
     registerDeviceInBackground();
     await server.receives(AccountRowDocument);
@@ -276,20 +314,27 @@ describe('registerDeviceInBackground — a new locale', () => {
 
     registerDeviceInBackground();
     await landed;
+    await settledWork();
 
-    expect(recordRegisteredLocale).toHaveBeenCalled();
     expect(server.requestsFor(AccountRowDocument)).toEqual([]);
   });
 
   it('records nothing when the registration did not land', async () => {
-    noRetries();
+    // Its retry waits on a clock that never moves, so it sends once.
+    jest.useFakeTimers();
+    mockCollect.mockResolvedValue({ deviceId: 'local-1', language: 'fr-FR' });
     server.answers(RegisterDeviceDocument, REGISTER_REFUSED);
     const refused = says('error', 'Device registration failed:');
-
     registerDeviceInBackground();
     await refused;
 
-    expect(recordRegisteredLocale).not.toHaveBeenCalled();
+    // The next one that lands, under the same locale, still re-reads.
+    server.answers(RegisterDeviceDocument, REGISTERED);
+    registerDeviceInBackground();
+    await server.receives(AccountRowDocument);
+
+    expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(2);
+    expect(server.requestsFor(AccountRowDocument)).toHaveLength(1);
   });
 
   // Null, not left out: the server keeps a stored locale for a missing field,
@@ -311,6 +356,7 @@ describe('registerDeviceInBackground — a new locale', () => {
   it('sends the battery as the fraction the device read', async () => {
     mockCollect.mockResolvedValueOnce({
       deviceId: 'local-1',
+      language: LANGUAGE,
       batteryLevel: 0.42,
       isBatteryCharging: true,
     });
@@ -336,43 +382,16 @@ describe('registerDeviceInBackground — a new locale', () => {
   });
 });
 
-// The collection is ~34 native round trips, one of them instantiating a WebView
-// on Android. Running it for an identity that is not there, three times behind
-// an exponential backoff, spends all of that on a guaranteed refusal.
-describe('registerDeviceInBackground — no identity to register under', () => {
-  it('collects nothing and does not retry', async () => {
-    jest.mocked(ensureDeviceId).mockResolvedValue(null);
-    const gaveUp = says('warn', 'Background device registration failed');
-
-    registerDeviceInBackground();
-    await gaveUp;
-
-    expect(mockCollect).not.toHaveBeenCalled();
-    expect(ensureDeviceId).toHaveBeenCalledTimes(1);
-    expect(server.requestsFor(RegisterDeviceDocument)).toEqual([]);
-  });
-});
-
 // A restored session can turn out to be expired: the sign-out then lands while
 // the registration it started is still retrying. Each retry would go out with no
 // credential and set off a refresh that has no token to present.
 describe('registerDeviceInBackground — a session that ends', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     server.answers(RegisterDeviceDocument, REGISTER_REFUSED);
   });
 
   it('stops retrying once the session ends', async () => {
-    // The backoff ends when this test says, after the session has ended.
-    let wake = () => undefined;
-    jest.spyOn(backoff, 'sleep').mockImplementation(
-      () =>
-        new Promise<void>(resolve => {
-          wake = () => {
-            resolve();
-            return undefined;
-          };
-        }),
-    );
     const refused = says('error', 'Device registration failed:');
 
     registerDeviceInBackground();
@@ -380,44 +399,42 @@ describe('registerDeviceInBackground — a session that ends', () => {
     expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
 
     await runSessionTeardown();
-    wake();
-    // The retry loop resumes in the turn the wake queued, ahead of this one.
-    await Promise.resolve();
+    await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
+    await settledWork();
 
-    expect(ensureDeviceId).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
   });
 
-  it('does not start once the session has already ended', () => {
+  it('does not start once the session has already ended', async () => {
     useStore.setState({ accessToken: null, refreshToken: null });
 
     registerDeviceInBackground();
+    await settledWork();
 
-    expect(ensureDeviceId).not.toHaveBeenCalled();
+    expect(mockCollect).not.toHaveBeenCalled();
+    expect(server.requestsFor(RegisterDeviceDocument)).toEqual([]);
     expect(logger.warn).not.toHaveBeenCalledWith(
       'Background device registration failed',
     );
   });
 
   it('still retries a refusal while the session lasts', async () => {
-    // The first backoff ends at once; the second never does.
-    jest
-      .spyOn(backoff, 'sleep')
-      .mockResolvedValueOnce(undefined)
-      .mockImplementation(() => new Promise<void>(() => undefined));
-    const refusedTwice = says('error', 'Device registration failed:', 2);
+    const refused = says('error', 'Device registration failed:');
 
     registerDeviceInBackground();
-    await refusedTwice;
+    await refused;
+    await jest.advanceTimersByTimeAsync(FIRST_BACKOFF_MS);
+    await settledWork();
 
+    // The second backoff never passes.
     expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(2);
   });
 });
 
-describe('registerDeviceInBackground — getToken dead-window re-check (P2-13)', () => {
+describe('registerDeviceInBackground — a token that arrives after the acquire gave up', () => {
   it('sends a token that materialized after the acquire timeout', async () => {
-    // acquirePushToken timed out (null); the token arrives before the re-check.
-    mockAcquireToken.mockResolvedValueOnce(null);
-    mockGetToken.mockResolvedValueOnce('apns-late');
+    // The acquire timed out (null); the token arrives before the re-check.
+    tokens(null, 'apns-late');
     const landed = registered();
 
     registerDeviceInBackground();
@@ -430,8 +447,7 @@ describe('registerDeviceInBackground — getToken dead-window re-check (P2-13)',
   });
 
   it('does not send a spurious update when the token is unchanged', async () => {
-    mockAcquireToken.mockResolvedValueOnce('apns-1');
-    mockGetToken.mockResolvedValueOnce('apns-1');
+    tokens('apns-1', 'apns-1');
     const landed = registered();
 
     registerDeviceInBackground();
@@ -466,6 +482,7 @@ describe('logout — session teardown and pacing', () => {
 
 describe('revoking this device’s credential', () => {
   it('is sent when the API answers although the network flag reads offline', async () => {
+    const thisDevice = await ensureDeviceId();
     useStore.setState({ isOnline: false, apiReachable: true });
     server
       .answers(MyDeviceCredentialsDocument, {
@@ -476,7 +493,7 @@ describe('revoking this device’s credential', () => {
             {
               __typename: 'DeviceCredential',
               id: 'dc-1',
-              deviceId: MOCK_DEVICE_ID,
+              deviceId: thisDevice,
             },
           ],
         },
@@ -509,8 +526,7 @@ describe('revoking this device’s credential', () => {
 
 describe('a device update is judged by its result, not by not throwing', () => {
   it('does not report a refused token rotation as delivered', async () => {
-    mockAcquireToken.mockResolvedValueOnce('apns-1');
-    mockGetToken.mockResolvedValueOnce('apns-2');
+    tokens('apns-1', 'apns-2');
     server.answers(UpdateDeviceDocument, {
       updateDevice: {
         __typename: 'NotFoundError',
@@ -551,8 +567,13 @@ describe('a session end leaves the push registration to the server', () => {
 
   it('forgets the registered locale, which the next account has not sent', async () => {
     await runSessionTeardown();
+    signedInAgain();
 
-    expect(clearRegisteredLocale).toHaveBeenCalled();
+    // The next session registers under the same locale, and re-reads.
+    registerDeviceInBackground();
+    await server.receives(AccountRowDocument);
+
+    expect(server.requestsFor(AccountRowDocument)).toHaveLength(1);
   });
 
   it('cannot skip the rest of the teardown', async () => {
@@ -567,37 +588,28 @@ describe('a session end leaves the push registration to the server', () => {
 
 describe('logout — push/notification teardown', () => {
   it('unsubscribes the rotation listener and resets the session state', async () => {
-    mockAcquireToken.mockResolvedValueOnce('apns-1');
-    mockGetToken.mockResolvedValueOnce('apns-1');
+    tokens('apns-1', 'apns-1');
     const landed = registered();
     registerDeviceInBackground();
     await landed;
-    expect(mockOnRefresh).toHaveBeenCalledTimes(1);
+    expect(provider.onTokenRefresh).toHaveBeenCalledTimes(1);
 
     useStore.setState({ user: USER });
-    mockUnsubscribe.mockClear(); // count only logout's unsubscribe
+    unsubscribe.mockClear(); // count only logout's unsubscribe
 
     await authService.logout({ keepBiometricCredentials: true });
 
     // No clear: the row carries the device credential biometric sign-in
     // exchanges after a deliberate sign-out.
     expect(updatesWith('shouldClearPushToken')).toEqual([]);
-    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
     expect(useStore.getState().user).toBeNull();
   });
 });
 
 describe('a rotated push token', () => {
   it('is not sent when blank, which the server would store as no token', async () => {
-    const rotationListeners: ((token: string) => void)[] = [];
-    mockOnRefresh.mockImplementationOnce(
-      (listener?: (token: string) => void) => {
-        if (listener) rotationListeners.push(listener);
-        return mockUnsubscribe;
-      },
-    );
-    mockAcquireToken.mockResolvedValueOnce('apns-1');
-    mockGetToken.mockResolvedValueOnce('apns-1');
+    tokens('apns-1', 'apns-1');
     const landed = registered();
     registerDeviceInBackground();
     await landed;

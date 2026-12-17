@@ -1,7 +1,6 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   EdgeServer,
@@ -42,7 +41,6 @@ let server: EdgeServer;
 let storage: ObjectStorage;
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
   mockStart.mockResolvedValue({ kind: 'started' });
   jest
@@ -58,7 +56,6 @@ beforeEach(() => {
 
 afterEach(() => {
   storage.restore();
-  jest.useRealTimers();
 });
 
 const renderSheet = () => {
@@ -87,8 +84,22 @@ const choose = async (...uris: string[]) => {
     })),
   });
   fireEvent.press(screen.getByTestId(recipesTestIDs.captureChoosePhotos));
-  await drainTimers();
+  await act(async () => {
+    await jest.mocked(launchImageLibrary).mock.results.at(-1)?.value;
+  });
 };
+
+/** Sends, and waits for the pages' upload. */
+const send = async (pages: number) => {
+  fireEvent.press(sendButton());
+  await server.answered(CreateImageUploadUrlDocument, pages);
+};
+
+/** Waits for the send the sheet handed over to settle. */
+const handedOver = () =>
+  act(async () => {
+    await mockStart.mock.results.at(-1)?.value;
+  });
 
 // Wired as the screen wires it: the sheet sends through the capture hook.
 const SheetSendingACapture = ({ onDismiss }: { onDismiss: () => void }) => {
@@ -108,7 +119,8 @@ describe('PhotoCaptureSheet', () => {
     renderSheet();
 
     fireEvent.press(sendButton());
-    await drainTimers();
+    // What a send would start resolves without a timer.
+    await act(async () => undefined);
 
     expect(screen.getByText(t('recipes.capturePhotosRequired'))).toBeTruthy();
     expect(storage.posted).not.toHaveBeenCalled();
@@ -119,9 +131,9 @@ describe('PhotoCaptureSheet', () => {
     const onDismiss = renderSheet();
     await choose('p1', 'p2');
 
-    fireEvent.press(sendButton());
+    await send(2);
+    await handedOver();
 
-    await drainTimers();
     expect(storage.posted).toHaveBeenCalledTimes(2);
     expect(onDismiss).toHaveBeenCalled();
     expect(mockStart).toHaveBeenCalledWith({
@@ -135,9 +147,8 @@ describe('PhotoCaptureSheet', () => {
     await choose('p1');
     storage.answersNext(400);
 
-    fireEvent.press(sendButton());
+    await send(1);
 
-    await drainTimers();
     expect(
       screen.getByText(
         "The photos didn't upload. Check your connection and try again.",
@@ -171,9 +182,9 @@ describe('PhotoCaptureSheet', () => {
     });
     await choose('p1');
 
-    fireEvent.press(sendButton());
+    await send(1);
+    await server.answered(CreateRecipeCaptureDocument);
 
-    await drainTimers();
     expect(screen.getByText('This needs a Premium plan.')).toBeTruthy();
     expect(server.requestsFor(CreateRecipeCaptureDocument)).toHaveLength(1);
     expect(onDismiss).not.toHaveBeenCalled();

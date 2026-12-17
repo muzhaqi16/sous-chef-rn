@@ -301,9 +301,21 @@ and the write path are the app's own.
   every request and answers none, so a write shows as the device made it.
 - **A hook**: `renderHookOnDevice(() => useThing(id), { seed, link })` returns
   what it returns, on the same device (`useOpenPantryItemBatch.test.ts`).
+- **What the person sees**: query in RNTL's order: `getByRole`, then the
+  text-input queries, then `getByText`; a testID from the app's `*testIDs`
+  module last. Drive it with `userEvent` (`fireEvent` only for an event it
+  lacks), and assert with the specific matcher (`toBeVisible`,
+  `toBeDisabled`, `toHaveStyle`; `toHaveProp` last). A test never reads the
+  component tree (`UNSAFE_*`, `findAll`: `componentTreeRead`). An icon is
+  decorative, so a glyph that alone carries a meaning is an accessibility gap
+  in its component. A pull is `pullToRefresh(scrollView)`, RNTL 14.1's
+  `user.pullToRefresh`; what a sheet was handed is `modalsPresented()`
+  (`gorhomEdge.ts`), read as what the server received. A native stack's bar
+  title is drawn by the platform, so a test tells screens apart by what they
+  show, never by the navigator's state (`navigatorStateRead`).
 - **What the server received**: `await server.receives(Document)` waits inside
   `act` for the request, then `server.requestsFor(Document)` gives each
-  request's variables. Never `findBy*` or `waitFor`, which wait on a clock.
+  request's variables.
 - **What the server answers**: `new EdgeServer().answers(Document, data)`
   answers that operation, typed by its document and completed from the SDL:
   a payload of `null` is a write the server queued, a `ValidationError` one a
@@ -439,14 +451,27 @@ code relies on.
   only makes the window likely, and a loaded CI runner closes it. A hand-built
   mock (top-level `errors`) is held with `holdMock(mock)`; a test that builds
   its own client takes `testMockLink(responses)`.
-- **A wait ends on its signal, never on a clock, real or fake** (`fixedSleep`,
-  `realTimeWait`). Await the thing itself inside `act`, then read with a plain
-  query: the write's promise, `loadMore`, `whenIdle()`; an operation's
-  `requested(Doc, n)` or `answered(Doc, n)` from `operationLog()`
-  (`__tests__/helpers/operationLog.ts`, passed in `links`); a read in flight,
-  joined with `client.query` (`renderWithApollo` returns `client`); a schema
-  resolver's call, for what a screen sent. `waitFor` and `findBy*` owe a
-  timeout, and a fake clock ties the test to the code's timers.
+- **A wait ends on what it waits for** (`fixedSleep`). What the person sees
+  after async work is found with `findBy*`, Testing Library's async query;
+  `waitFor` holds an assertion no query reaches. What was sent is awaited with
+  `requested` or `receives`; a hook's result or an absence follows its answer:
+  `answered(Doc, n)` from `EdgeServer` or `operationLog()`
+  (`__tests__/helpers/operationLog.ts`, passed in `links`), a read in flight
+  joined with `client.query`, or the handler's own promise inside `act`.
+  `EdgeServer` answers a request through promises, so these hold on either
+  clock, and RNTL's 5 s timeout (`__tests__/setup/globals.js`) outlasts a
+  loaded worker. On the fake clock two deliveries wait for a step, a press or a
+  `findBy*` poll: Apollo hands a cache change to what shows on a 0 ms timer
+  (@apollo/client 4.3.11), and `EdgeServer`'s socket opens, closes and pushes
+  through `queueMicrotask`, which Jest fakes too.
+- **A delay the code sets runs on the fake clock** (a debounce, a countdown, a
+  backoff): `jest.useFakeTimers()`, then
+  `await act(() => jest.advanceTimersByTimeAsync(DEBOUNCE_MS))` with the code's
+  own constant, asserting what stands before the step first
+  ([Using Fake Timers](https://testing-library.com/docs/using-fake-timers/)).
+  `userEvent` advances that clock itself. `runAllTimers` only finishes an
+  animation: it passes whatever comes before the end, and a timer that re-arms
+  never ends.
 - **A read's first answer is not always its last.** Two reads of one entity
   (`me`, a stack and its batches) race: when one writes the entity while the
   other is in flight, Apollo sends the other again once it answers, and a
@@ -454,17 +479,13 @@ code relies on.
   `settled(Doc)`, all its requests answered. A test of a failed read answers
   the sibling after it: MockLink's answers wait 20 to 50 ms at random, so
   their order is not the order sent.
-- **`act` holds the updates made while it is awaited.** A debounced term's
-  update must render before its request goes, so await `requested` outside
-  `act`, then `answered` in it; inside, the two wait on each other.
+- **`act` holds the updates made while it is awaited.** A timer's update
+  renders when its step's `act` ends, so a timer that update sets (a search's
+  own debounce after a field's pause) is stepped in a second `act`, and the
+  request it sends is awaited with `requested` after that `act`, never in it.
 - **An absence is shown by a signal.** A row with no `button` role offers no
   tap; a request that would have gone is in `fired` once a later answer has
   come; a held answer keeps a window open until `release()`.
-- **The suites that still drain a fake clock** (`drainTimers`) are left until
-  they are touched; a new test adds none. A drain runs past what comes before
-  the end (a countdown, a state before an answer, the read fence's 30 s
-  `MOST_WAITED_MS`), and a timer that re-arms never drains: one ran a worker
-  out of memory.
 - **`seedCache(entries)`** — pre-writes entities into a fresh PRODUCTION cache
   (`makeCache()`, not a bare `InMemoryCache`) so hooks that call
   `useApolloClient().cache.readFragment(…)` find them, and find them through the
@@ -656,12 +677,6 @@ A concern with one canonical mechanism is a `no-restricted-imports` entry in
 `eslint/restrictedImports.js`, whose message names what to use instead. The
 files exempt from each are the overrides `ALLOWED_DROPS` lists in
 `__tests__/lint/restrictedImportsAreNotDropped.test.ts`.
-
-### Bulk suppressions
-
-`eslint-suppressions.json` is read by `npm run lint`, lint-staged and CI.
-When a rule may record findings there, and how the file shrinks:
-`docs/rules/README.md`.
 
 ### Dependency vulnerabilities
 

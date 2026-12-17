@@ -1,16 +1,7 @@
 import React from 'react';
-import type { ViewProps } from 'react-native';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
-
-jest.mock('#components/atoms/BottomSheetKeyboardAwareScrollView', () => {
-  const RN = require('react-native');
-  return {
-    BottomSheetKeyboardAwareScrollView: (props: ViewProps) =>
-      require('react').createElement(RN.View, props),
-  };
-});
 
 jest.mock('@react-native-vector-icons/ionicons', () => ({
   __esModule: true,

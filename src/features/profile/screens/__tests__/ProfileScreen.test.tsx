@@ -16,12 +16,9 @@ import { changeLanguage, getResolvedLanguage, t } from '#i18n';
 import { Environment } from '#utils/environment';
 import { authService } from '#services/authService';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { isRecord } from '#utils/isRecord';
 import { alertService } from '#services/alertService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { authoritativeBiometryName } from '#components/organisms/biometric/biometryLabel';
-import { SettingsSection } from '#components/organisms/SettingsSection';
-import { BiometricSetupModal } from '#features/profile/components/BiometricSetupModal';
 import { theReference } from '#/test-utils/builders/reference';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { ProfileScreen } from '../ProfileScreen';
@@ -73,23 +70,12 @@ async function openProfile({
   return server;
 }
 
-/** A settings row as its section is handed it, by its key. */
-const row = (key: string) => {
-  const items: unknown[] = screen
-    .UNSAFE_getAllByType(SettingsSection)
-    .flatMap(section => section.props.items);
-  const found = items.find(item => isRecord(item) && item.key === key);
-  if (!isRecord(found)) throw new Error(`no row ${key}`);
-  return found;
-};
-
-const call = async (key: string, handler: string, ...args: unknown[]) => {
-  const fn = row(key)[handler];
-  if (typeof fn !== 'function') throw new Error(`row ${key} has no ${handler}`);
-  await act(async () => {
-    fn(...args);
-  });
-};
+/** Opens a choice row's sheet and picks an option in it. */
+async function pick(row: RegExp, option: RegExp | string) {
+  const user = userEvent.setup();
+  await user.press(screen.getByRole('button', { name: row }));
+  await user.press(screen.getByRole('button', { name: option }));
+}
 
 /** The device's biometrics, as the credential service reports them. */
 const device = ({
@@ -183,10 +169,10 @@ describe('the profile screen', () => {
   it('switches to a language picked at once', async () => {
     await openProfile();
 
-    await call('language', 'onSave', 'es');
+    await pick(/^Language, /, 'Español');
 
-    expect(row('language').value).toBe('es');
     expect(getResolvedLanguage()).toBe('es');
+    expect(screen.getByText('Español')).toBeVisible();
   });
 
   it('saves a currency picked', async () => {
@@ -194,7 +180,7 @@ describe('the profile screen', () => {
       server: new EdgeServer().holds(UpdateUserPreferencesDocument),
     });
 
-    await call('currency', 'onSave', 'EUR');
+    await pick(/^Currency, /, /^EUR — Euro/);
     // It asks first: prices already held keep their own currency.
     await answerAlert(t('labels.confirm'));
     await server.receives(UpdateUserPreferencesDocument);
@@ -208,7 +194,11 @@ describe('the profile screen', () => {
     useStore.setState({ isOnline: false, apiReachable: null });
     await openProfile({ holdsCurrencies: false });
 
-    expect(row('currency').unavailable).toBeTruthy();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: /^Currency, / }));
+
+    expect(screen.getByText(t('dataState.offlineBody'))).toBeVisible();
   });
 });
 
@@ -307,28 +297,32 @@ describe('leaving', () => {
 });
 
 describe('biometric sign-in', () => {
-  const setup = () => screen.UNSAFE_getByType(BiometricSetupModal);
+  /** The row, which is the switch. */
+  const biometric = () =>
+    screen.getByRole('switch', {
+      name: new RegExp(`^${t('profile.labels.biometricAuthentication')}, `),
+    });
+  const enable = () =>
+    screen.queryByRole('button', { name: t('labels.enableNow') });
 
   it('is offered by name once the device says it has it', async () => {
     await openProfile();
 
-    expect(row('biometricAuthentication')).toMatchObject({
-      value: false,
-      disabled: false,
-      subtitle: t('biometrics.useToLogin', { method: FACE_ID }),
-    });
+    expect(biometric()).not.toBeChecked();
+    expect(biometric()).toBeEnabled();
+    expect(
+      screen.getByText(t('biometrics.useToLogin', { method: FACE_ID })),
+    ).toBeVisible();
   });
 
   it('says the device has none, and does nothing on a tap', async () => {
     device({ available: false });
     await openProfile();
 
-    expect(row('biometricAuthentication')).toMatchObject({
-      disabled: true,
-      subtitle: t('biometrics.notAvailable'),
-    });
-    await call('biometricAuthentication', 'onPress');
-    expect(setup().props.visible).toBe(false);
+    expect(biometric()).toBeDisabled();
+    expect(screen.getByText(t('biometrics.notAvailable'))).toBeVisible();
+    await userEvent.setup().press(biometric());
+    expect(enable()).not.toBeOnTheScreen();
   });
 
   it('is offered again to someone who once declined it', async () => {
@@ -337,24 +331,30 @@ describe('biometric sign-in', () => {
     });
     await openProfile();
 
-    expect(row('biometricAuthentication').subtitle).toBe(
-      t('biometrics.tapToEnable', { method: FACE_ID }),
-    );
+    expect(
+      screen.getByText(t('biometrics.tapToEnable', { method: FACE_ID })),
+    ).toBeVisible();
   });
 
   it('is set up on a tap, and on once done, no longer counted declined', async () => {
     useStore.getState().setUserNavigationState(ME, {
       biometricDeclinedPermanently: true,
     });
+    jest
+      .spyOn(biometricService, 'enrolDeviceCredential')
+      .mockResolvedValue('enrolled');
     await openProfile();
+    const user = userEvent.setup();
 
-    await call('biometricAuthentication', 'onPress');
-    expect(setup().props.visible).toBe(true);
-    await act(async () => {
-      await setup().props.onComplete(true);
+    await user.press(biometric());
+    const enableNow = screen.getByRole('button', {
+      name: t('labels.enableNow'),
     });
+    expect(enableNow).toBeVisible();
+    await user.press(enableNow);
 
-    expect(row('biometricAuthentication').value).toBe(true);
+    expect(enable()).not.toBeOnTheScreen();
+    expect(biometric()).toBeChecked();
     expect(
       useStore.getState().getUserNavigationState(ME)
         ?.biometricDeclinedPermanently,
@@ -363,39 +363,41 @@ describe('biometric sign-in', () => {
 
   it('stays off when its setup is cancelled', async () => {
     await openProfile();
-    await call('biometricAuthentication', 'onPress');
+    const user = userEvent.setup();
+    await user.press(biometric());
 
-    await act(async () => {
-      await setup().props.onComplete(false);
-    });
+    await user.press(
+      screen.getByRole('button', { name: t('biometricSetup.setupLater') }),
+    );
 
-    expect(row('biometricAuthentication').value).toBe(false);
+    expect(enable()).not.toBeOnTheScreen();
+    expect(biometric()).not.toBeChecked();
   });
 
   it('is turned off once confirmed', async () => {
     const forget = device({ stored: true });
     await openProfile();
-    expect(row('biometricAuthentication').value).toBe(true);
+    expect(biometric()).toBeChecked();
 
-    await call('biometricAuthentication', 'onPress');
+    await userEvent.setup().press(biometric());
     await answerAlert(t('biometrics.disable'));
 
     expect(forget).toHaveBeenCalledWith('cook@example.com');
-    expect(row('biometricAuthentication').value).toBe(false);
+    expect(biometric()).not.toBeChecked();
   });
 
   it('says so when it cannot be turned off', async () => {
     device({ stored: true, forgets: false });
     await openProfile();
 
-    await call('biometricAuthentication', 'onPress');
+    await userEvent.setup().press(biometric());
     await answerAlert(t('biometrics.disable'));
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
       t('biometrics.disableFailed'),
     );
-    expect(row('biometricAuthentication').value).toBe(true);
+    expect(biometric()).toBeChecked();
   });
 });
 

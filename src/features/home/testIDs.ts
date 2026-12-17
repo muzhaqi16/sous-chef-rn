@@ -4,6 +4,9 @@
  */
 export const homeTestIDs = {
   managementScroll: 'home-management-scroll',
+  /** One home's card on the homes screen, its members and invite included. */
+  card: (homeId: string) => `home-card-${homeId}`,
+  detailScroll: 'home-detail-scroll',
   setDefaultButton: (homeId: string) => `home-set-default-${homeId}`,
   managementAddButton: 'home-management-add-button',
   createHomeNameInput: 'create-home-name-input',

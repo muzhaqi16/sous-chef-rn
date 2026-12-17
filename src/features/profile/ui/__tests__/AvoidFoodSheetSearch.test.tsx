@@ -1,13 +1,12 @@
 'use no memo';
 
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Kind, valueFromASTUntyped, visit } from 'graphql';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -17,10 +16,7 @@ import {
 } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
+import { SEARCH_QUIET_MS } from '../AvoidFoodSearch';
 
 const BACON = { id: 'bacon', name: 'Bacon' };
 const TURKEY_BACON = { id: 'turkey-bacon', name: 'Turkey Bacon' };
@@ -56,6 +52,24 @@ const type = (text: string) => {
     text,
   );
 };
+
+/**
+ * Steps what a typed term waits on: the field's pause, then the search's 0 ms
+ * timer (`debounceMs: 0`).
+ */
+const typingPaused = async () => {
+  await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
+  await act(() => jest.advanceTimersByTimeAsync(0));
+};
+
+/** Types a term, steps its pause, and waits for its search to answer. */
+const search = async (server: EdgeServer, text: string) => {
+  type(text);
+  await typingPaused();
+  await server.requested(SearchAvoidableFoodsDocument);
+  await server.answered(SearchAvoidableFoodsDocument);
+};
+
 const row = (id: string) =>
   screen.queryByTestId(profileTestIDs.avoidCandidate(id));
 
@@ -80,16 +94,13 @@ beforeEach(() => {
   useStore.setState({ isOnline: true, apiReachable: null });
 });
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
 afterEach(() => {
   jest.useRealTimers();
 });
 
 describe('AvoidFoodSheet search', () => {
   it('lists nothing and asks nothing for an empty or short term', async () => {
+    jest.useFakeTimers();
     const server = finding([BACON]);
     renderOnDevice(sheet(true), { link: server.link });
 
@@ -97,7 +108,7 @@ describe('AvoidFoodSheet search', () => {
 
     // Three characters only before the API trims it.
     type('  ba  ');
-    await drainTimers();
+    await typingPaused();
 
     expect(searches(server)).toEqual([]);
     expect(row(BACON.id)).toBeNull();
@@ -107,11 +118,11 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('searches public foods only, never products, from three characters', async () => {
+    jest.useFakeTimers();
     const server = finding([BACON, TURKEY_BACON]);
     renderOnDevice(sheet(true), { link: server.link });
 
-    type('bac');
-    await drainTimers();
+    await search(server, 'bac');
 
     expect(row(BACON.id)).toBeTruthy();
     expect(screen.getByText('Bacon')).toBeTruthy();
@@ -123,10 +134,11 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('says when nothing matched', async () => {
-    renderOnDevice(sheet(true), { link: finding([]).link });
+    jest.useFakeTimers();
+    const server = finding([]);
+    renderOnDevice(sheet(true), { link: server.link });
 
-    type('zzz');
-    await drainTimers();
+    await search(server, 'zzz');
 
     expect(
       screen.getByText(t('empty.noResultsFor', { query: 'zzz' })),
@@ -134,25 +146,26 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('lists nothing once the search is cleared', async () => {
-    renderOnDevice(sheet(true), { link: finding([BACON]).link });
+    jest.useFakeTimers();
+    const server = finding([BACON]);
+    renderOnDevice(sheet(true), { link: server.link });
 
-    type('bacon');
-    await drainTimers();
+    await search(server, 'bacon');
     expect(row(BACON.id)).toBeTruthy();
 
+    // A cleared term sends nothing: the case steps only the field's pause.
     type('');
-    await drainTimers();
+    await typingPaused();
 
     expect(row(BACON.id)).toBeNull();
   });
 
   it('lists nothing when opened again after a search', async () => {
-    const { rerender } = renderOnDevice(sheet(true), {
-      link: finding([BACON]).link,
-    });
+    jest.useFakeTimers();
+    const server = finding([BACON]);
+    const { rerender } = renderOnDevice(sheet(true), { link: server.link });
 
-    type('bacon');
-    await drainTimers();
+    await search(server, 'bacon');
     expect(row(BACON.id)).toBeTruthy();
 
     rerender(sheet(false));
@@ -162,6 +175,7 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('says the search needs a connection while offline, and asks nothing', async () => {
+    jest.useFakeTimers();
     useStore.setState({ isOnline: false, apiReachable: null });
     const server = finding([BACON]);
     renderOnDevice(sheet(true), { link: server.link });
@@ -171,7 +185,7 @@ describe('AvoidFoodSheet search', () => {
     ).toBeTruthy();
 
     type('bacon');
-    await drainTimers();
+    await typingPaused();
 
     expect(searches(server)).toEqual([]);
     expect(row(BACON.id)).toBeNull();
@@ -181,11 +195,12 @@ describe('AvoidFoodSheet search', () => {
   describe('with nothing typed', () => {
     it('lists the foods people commonly avoid, and a tap picks one', async () => {
       const onPick = jest.fn(() => Promise.resolve(true));
+      const server = suggesting([MILK, PEANUTS]);
       renderOnDevice(
         <AvoidFoodSheet visible onDismiss={jest.fn()} onPick={onPick} />,
-        { link: suggesting([MILK, PEANUTS]).link },
+        { link: server.link },
       );
-      await drainTimers();
+      await server.answered(CommonlyAvoidedFoodsDocument);
 
       expect(
         screen.getByText(t('dietaryProfile.avoidSuggestionsTitle')),
@@ -194,7 +209,9 @@ describe('AvoidFoodSheet search', () => {
       expect(row(PEANUTS.id)).toBeTruthy();
 
       fireEvent.press(screen.getByText('Milk'));
-      await drainTimers();
+      await act(async () => {
+        await onPick.mock.results.at(-1)?.value;
+      });
 
       expect(onPick).toHaveBeenCalledWith(
         expect.objectContaining({ id: MILK.id, name: 'Milk' }),
@@ -203,6 +220,7 @@ describe('AvoidFoodSheet search', () => {
     });
 
     it('leaves out a food already avoided', async () => {
+      const server = suggesting([MILK, PEANUTS]);
       renderOnDevice(
         <AvoidFoodSheet
           visible
@@ -210,23 +228,22 @@ describe('AvoidFoodSheet search', () => {
           avoided={new Set([MILK.id])}
           onPick={jest.fn()}
         />,
-        { link: suggesting([MILK, PEANUTS]).link },
+        { link: server.link },
       );
-      await drainTimers();
+      await server.answered(CommonlyAvoidedFoodsDocument);
 
       expect(row(MILK.id)).toBeNull();
       expect(row(PEANUTS.id)).toBeTruthy();
     });
 
     it('gives way to the results once a search is typed', async () => {
-      renderOnDevice(sheet(true), {
-        link: suggesting([MILK, PEANUTS], finding([BACON])).link,
-      });
-      await drainTimers();
+      jest.useFakeTimers();
+      const server = suggesting([MILK, PEANUTS], finding([BACON]));
+      renderOnDevice(sheet(true), { link: server.link });
+      await server.answered(CommonlyAvoidedFoodsDocument);
       expect(row(MILK.id)).toBeTruthy();
 
-      type('bac');
-      await drainTimers();
+      await search(server, 'bac');
 
       expect(row(MILK.id)).toBeNull();
       expect(
@@ -236,8 +253,9 @@ describe('AvoidFoodSheet search', () => {
     });
 
     it('shows no title while the list is empty', async () => {
-      renderOnDevice(sheet(true), { link: suggesting([]).link });
-      await drainTimers();
+      const server = suggesting([]);
+      renderOnDevice(sheet(true), { link: server.link });
+      await server.answered(CommonlyAvoidedFoodsDocument);
 
       expect(
         screen.queryByText(t('dietaryProfile.avoidSuggestionsTitle')),
@@ -247,12 +265,10 @@ describe('AvoidFoodSheet search', () => {
     it('asks for nothing while the sheet is closed or the device is offline', async () => {
       const server = suggesting([MILK]);
       const { rerender } = renderOnDevice(sheet(false), { link: server.link });
-      await drainTimers();
       expect(server.requestsFor(CommonlyAvoidedFoodsDocument)).toEqual([]);
 
       useStore.setState({ isOnline: false, apiReachable: null });
       rerender(sheet(true));
-      await drainTimers();
 
       expect(server.requestsFor(CommonlyAvoidedFoodsDocument)).toEqual([]);
       expect(row(MILK.id)).toBeNull();
@@ -263,15 +279,14 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('says why a search failed', async () => {
-    renderOnDevice(sheet(true), {
-      link: new EdgeServer().fails(SearchAvoidableFoodsDocument, {
-        message: 'Too many requests',
-        extensions: { code: 'OPERATION_RATE_LIMITED' },
-      }).link,
+    jest.useFakeTimers();
+    const server = new EdgeServer().fails(SearchAvoidableFoodsDocument, {
+      message: 'Too many requests',
+      extensions: { code: 'OPERATION_RATE_LIMITED' },
     });
+    renderOnDevice(sheet(true), { link: server.link });
 
-    type('bacon');
-    await drainTimers();
+    await search(server, 'bacon');
 
     expect(screen.getByText(t('errors.codes.rateLimitExceeded'))).toBeTruthy();
   });

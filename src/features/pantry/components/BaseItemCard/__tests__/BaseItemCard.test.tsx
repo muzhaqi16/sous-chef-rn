@@ -2,30 +2,27 @@
 
 import React from 'react';
 import { Dimensions } from 'react-native';
-import { render, userEvent, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  userEvent,
+  screen,
+} from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { CardContent } from '#features/pantry/components/BaseItemCard/CardContent';
 import { CardRightSlot } from '#features/pantry/components/BaseItemCard/CardRightSlot';
 import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemCard';
 
-// The swipe hands the row its press, as `SwipeableItem` does.
-jest.mock('#components/organisms/SwipeableItem/SwipeableItem', () => ({
-  SwipeableItem: ({
-    children,
-    accessibilityLabel,
-  }: {
-    children: (press: object) => React.ReactNode;
-    accessibilityLabel: string;
-  }) =>
-    children({
-      accessibilityLabel,
-      accessibilityHint: '',
-      accessibilityActions: [],
-      onAccessibilityAction: () => undefined,
-    }),
-}));
+// What the row's swipe actions run.
+const edit = jest.fn();
+const remove = jest.fn();
 
 describe('BaseItemCard', () => {
+  beforeEach(() => {
+    edit.mockReset();
+    remove.mockReset();
+  });
+
   it('renders children content', () => {
     render(
       <BaseItemCard accessibilityLabel="Row">
@@ -90,7 +87,7 @@ describe('BaseItemCard', () => {
     });
   });
 
-  it('uses SwipeableItem when swipe actions provided', () => {
+  it('offers its swipe actions to assistive tech', () => {
     render(
       <BaseItemCard
         accessibilityLabel="Row"
@@ -99,13 +96,13 @@ describe('BaseItemCard', () => {
             key: 'edit',
             icon: 'create-outline',
             labelKey: 'labels.edit',
-            onPress: jest.fn(),
+            onPress: edit,
           },
           {
             key: 'delete',
             icon: 'trash-outline',
             labelKey: 'labels.delete',
-            onPress: jest.fn(),
+            onPress: remove,
           },
         ]}
       >
@@ -113,6 +110,13 @@ describe('BaseItemCard', () => {
       </BaseItemCard>,
     );
     expect(screen.getByText('Swipeable')).toBeTruthy();
+
+    fireEvent(screen.getByLabelText('Row'), 'accessibilityAction', {
+      nativeEvent: { actionName: 'delete' },
+    });
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(edit).not.toHaveBeenCalled();
   });
 });
 

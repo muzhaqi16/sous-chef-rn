@@ -1,12 +1,16 @@
 'use no memo';
 import React from 'react';
 import { t } from '#i18n';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import {
   Diet,
   Intolerance,
@@ -15,59 +19,8 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
-import type { MultiSelectChipSheetProps } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
+import { SEARCH_QUIET_MS } from '#features/profile/ui/AvoidFoodSearch';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
-
-jest.mock(
-  '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet',
-  () => {
-    const R = require('react');
-    const { View, Text, Pressable } = require('react-native');
-    const { useOpening } = require('#hooks/ui/useOpening');
-    // One opening's picks, toggled as the real sheet's are, handed to Done.
-    const Picks = ({
-      title,
-      items,
-      initialSelected,
-      toggle,
-      onDone,
-    }: MultiSelectChipSheetProps<string>) => {
-      const [picked, setPicked] = R.useState([...initialSelected]);
-      return (
-        <View testID="multi-select-sheet">
-          <Text>{title}</Text>
-          {items.map(item => (
-            <Pressable
-              key={item.id}
-              onPress={() =>
-                setPicked((prev: string[]) =>
-                  toggle
-                    ? toggle(prev, item.id)
-                    : prev.includes(item.id)
-                    ? prev.filter(id => id !== item.id)
-                    : [...prev, item.id],
-                )
-              }
-            >
-              <Text>{item.label}</Text>
-            </Pressable>
-          ))}
-          <Pressable testID="sheet-done" onPress={() => onDone(picked)}>
-            <Text>Done</Text>
-          </Pressable>
-        </View>
-      );
-    };
-    return {
-      MultiSelectChipSheet: (props: MultiSelectChipSheetProps<string>) => {
-        const opening = useOpening(props.visible);
-        return props.visible && opening ? (
-          <Picks key={opening.id} {...props} />
-        ) : null;
-      },
-    };
-  },
-);
 
 const add = (section: string) =>
   screen.getByLabelText(t('labels.addNamed', { name: section }));
@@ -155,7 +108,7 @@ describe('DietaryRestrictionSelector', () => {
     await user.press(add('Diet'));
     await user.press(screen.getByText(t('recipes.diet.KETO')));
     await user.press(screen.getByText(t('labels.vegan')));
-    await user.press(screen.getByTestId('sheet-done'));
+    await user.press(screen.getByRole('button', { name: t('labels.done') }));
 
     // Keto sits beside the diet held; Vegan replaces Vegetarian.
     expect(defaultProps.onChangeDiets).toHaveBeenCalledWith(
@@ -295,15 +248,14 @@ describe('DietaryRestrictionSelector', () => {
   it('adds a picked food as an avoided item at the chosen severity', async () => {
     jest.useFakeTimers();
     const onAdd = jest.fn().mockResolvedValue(true);
+    const server = new EdgeServer().answers(SearchAvoidableFoodsDocument, {
+      searchItemsConnection: {
+        edges: [{ node: { id: 'bacon', name: 'Bacon' } }],
+      },
+    });
     renderOnDevice(
       <DietaryRestrictionSelector {...defaultProps} onAdd={onAdd} />,
-      {
-        link: new EdgeServer().answers(SearchAvoidableFoodsDocument, {
-          searchItemsConnection: {
-            edges: [{ node: { id: 'bacon', name: 'Bacon' } }],
-          },
-        }).link,
-      },
+      { link: server.link },
     );
 
     fireEvent.press(add(t('dietaryProfile.avoidTitle')));
@@ -314,9 +266,15 @@ describe('DietaryRestrictionSelector', () => {
       screen.getByTestId(profileTestIDs.avoidSearchInput),
       'bacon',
     );
-    await drainTimers();
+    // The field's pause, then the 0 ms timer the term it reports sets.
+    await act(() => jest.advanceTimersByTimeAsync(SEARCH_QUIET_MS));
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    await server.requested(SearchAvoidableFoodsDocument);
+    await server.answered(SearchAvoidableFoodsDocument);
     fireEvent.press(screen.getByText('Bacon'));
-    await drainTimers();
+    await act(async () => {
+      await onAdd.mock.results.at(-1)?.value;
+    });
 
     expect(onAdd).toHaveBeenCalledWith(
       [{ item: 'bacon' }],

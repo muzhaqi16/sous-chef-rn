@@ -34,8 +34,6 @@ import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { catalogScreens } from '../registration';
 
-jest.mock('#hooks/performance/useScreenTransition');
-
 const banksville = {
   id: 's-ge-b',
   name: 'Giant Eagle Banksville',

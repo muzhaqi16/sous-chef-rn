@@ -17,6 +17,7 @@ import { galleryPhotos, photoDisplayUrl } from '#utils/imageUtils';
 import type { ItemPhoto } from '#domain/image';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
 import { photoCaption } from '#features/catalog/ui/photoCaption';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 
 // The current page's dot; the credit clears the pill it sets the height of.
 const ACTIVE_DOT_SIZE = 10;
@@ -130,6 +131,7 @@ export const ItemPhotoCarousel: React.FC<ItemPhotoCarouselProps> = ({
   return (
     <View style={[styles.container, style]} onLayout={handleLayout}>
       <FlatList
+        testID={catalogTestIDs.photoCarouselPages}
         data={pages}
         horizontal
         pagingEnabled

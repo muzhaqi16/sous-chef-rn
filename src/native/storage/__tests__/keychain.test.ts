@@ -719,7 +719,8 @@ describe('keychain storage', () => {
       mockGetGenericPassword.mockRejectedValue(new Error('keychain dead'));
 
       const resultPromise = loadSessionTokens();
-      await jest.runAllTimersAsync();
+      // Its two retries wait 200 ms, then 400 ms (`SESSION_LOAD_RETRY_BASE_MS`).
+      await jest.advanceTimersByTimeAsync(600);
       await expect(resultPromise).resolves.toEqual({ status: 'error' });
       expect(mockGetGenericPassword).toHaveBeenCalledTimes(3);
       jest.useRealTimers();
@@ -743,7 +744,7 @@ describe('keychain storage', () => {
 
       expect(mockSetGenericPassword).toHaveBeenCalled();
 
-      await jest.runAllTimersAsync();
+      await jest.advanceTimersByTimeAsync(600);
       await expect(writing).resolves.toBe(true);
       await expect(reading).resolves.toEqual({ status: 'error' });
       jest.useRealTimers();
@@ -759,7 +760,8 @@ describe('keychain storage', () => {
         });
 
       const resultPromise = loadSessionTokens();
-      await jest.runAllTimersAsync();
+      // The retry waits 200 ms (`SESSION_LOAD_RETRY_BASE_MS`).
+      await jest.advanceTimersByTimeAsync(200);
       await expect(resultPromise).resolves.toEqual({
         status: 'ok',
         tokens,

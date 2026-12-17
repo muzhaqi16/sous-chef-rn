@@ -13,6 +13,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import type { StepFormState } from '#features/recipes/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { stepSchema, type StepFormValues } from './stepFormConfig';
+import { recipesTestIDs } from '#features/recipes/testIDs';
 
 interface RecipeStepEditorProps {
   visible: boolean;
@@ -61,6 +62,7 @@ const StepForm: React.FC<StepFormProps> = ({ step, onSave, onClose }) => {
             onPress: () => {
               void save();
             },
+            testID: recipesTestIDs.stepEditorSave,
           }}
         />
       </SheetHeaderSlot>

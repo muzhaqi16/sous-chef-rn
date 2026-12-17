@@ -916,9 +916,9 @@ HomeDetail`) pauses the tabs from the second push down.
   keep `useMemo` and `useCallback` for control over what is memoized, such as
   a value an effect depends on
   ([React Compiler](https://react.dev/learn/react-compiler/introduction#what-should-i-do-about-usememo-usecallback-and-reactmemo)).
-  The lint ban (`no-restricted-imports` and `no-restricted-properties`) is
-  lifted by a disable comment only for the two cases `.claude/rules/react.md`
-  names. A bailout `check-compiler-bailouts` reports is a regression to fix,
+  The lint ban (`no-restricted-imports` and `no-restricted-properties`) has
+  no exception in code: lifting it for a case `.claude/rules/react.md` names
+  is a config change, the user's decision. A bailout `check-compiler-bailouts` reports is a regression to fix,
   not a licence to memoize. A stable reference for a **dependency array** is
   a function hoisted to module scope that takes what it needs as arguments.
 - **Two `try` shapes bail the compiler out of the whole function** (silently

@@ -1,7 +1,12 @@
 import React from 'react';
-import { View, type ViewStyle } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { Header } from '#components/organisms/Header';
 import { UnistylesRuntime } from 'react-native-unistyles';
 import {
@@ -28,47 +33,31 @@ const GLYPH_SLACK = (sizes.touchTarget.md - sizes.icon.md) / 2;
 const flat = (style: unknown): ViewStyle =>
   StyleSheet.flatten(style as ViewStyle) ?? {};
 
-/**
- * The nearest ancestor that declares a horizontal padding, past the target's
- * own component wrappers, which carry its testID and its style.
- */
-const barOf = (node: ReturnType<typeof screen.getByTestId>) => {
-  let current = node.parent;
-  while (current) {
-    const style = flat(current.props.style);
-    const isOwnWrapper =
-      !!node.props.testID && current.props.testID === node.props.testID;
-    if (!isOwnWrapper && style.paddingHorizontal !== undefined) return style;
-    current = current.parent;
-  }
-  throw new Error('no bar ancestor declares a horizontal inset');
+/** The style of `Header`'s bar, whose inset holds its targets' slack. */
+const headerBar = () =>
+  flat(screen.getByTestId(kitTestIDs.headerBar).props.style);
+
+/** The group of bar actions that holds the action `testID`. */
+const groupHolding = (testID: string) => {
+  const group = screen
+    .getAllByTestId(kitTestIDs.barActions)
+    .find(candidate => within(candidate).queryByTestId(testID));
+  if (!group) throw new Error(`no group of bar actions holds ${testID}`);
+  return group;
 };
 
 describe('header bars put the back glyph on the page gutter', () => {
   it('Header', () => {
     render(<Header title="Title" onBack={jest.fn()} />);
-    const back = screen.getByTestId(kitTestIDs.headerBackButton);
-    const target = flat(back.props.style);
-    const bar = barOf(back);
 
-    expect(target.minWidth).toBe(sizes.touchTarget.md);
-    expect(Number(bar.paddingHorizontal) + GLYPH_SLACK).toBe(layout.pageGutter);
+    expect(screen.getByTestId(kitTestIDs.headerBackButton)).toHaveStyle({
+      minWidth: sizes.touchTarget.md,
+    });
+    expect(Number(headerBar().paddingHorizontal) + GLYPH_SLACK).toBe(
+      layout.pageGutter,
+    );
   });
 });
-
-/** The nearest ancestor whose style declares `key`. */
-const ancestorStyleWith = (
-  node: ReturnType<typeof screen.getByTestId>,
-  key: keyof ViewStyle,
-) => {
-  let current = node.parent;
-  while (current) {
-    const style = flat(current.props.style);
-    if (style[key] !== undefined) return style;
-    current = current.parent;
-  }
-  throw new Error(`no ancestor declares ${key}`);
-};
 
 /**
  * A trailing action obeys the same rule as the back glyph, whether it is an
@@ -89,15 +78,15 @@ describe('bar actions put their outermost glyph on the page gutter', () => {
 
   it('Header: every target is whole, a label padded like an icon', () => {
     render(<Header title="Title" rightActions={ACTIONS} />);
-    const icon = screen.getByTestId('icon-action');
     const text = screen.getByTestId('text-action');
-    const textTarget = flat(text.props.style);
 
-    expect(flat(icon.props.style).minWidth).toBe(sizes.touchTarget.md);
-    expect(textTarget.minHeight).toBe(sizes.touchTarget.md);
+    expect(screen.getByTestId('icon-action')).toHaveStyle({
+      minWidth: sizes.touchTarget.md,
+    });
+    expect(text).toHaveStyle({ minHeight: sizes.touchTarget.md });
     expect(
-      Number(barOf(text).paddingHorizontal) +
-        Number(textTarget.paddingHorizontal),
+      Number(headerBar().paddingHorizontal) +
+        Number(flat(text.props.style).paddingHorizontal),
     ).toBe(layout.pageGutter);
   });
 
@@ -107,14 +96,14 @@ describe('bar actions put their outermost glyph on the page gutter', () => {
     const { pull } = gutterTargetGeometry(lightTheme);
 
     const icon = screen.getByTestId('icon-action');
-    expect(flat(icon.props.style).minWidth).toBe(sizes.touchTarget.min);
+    expect(icon).toHaveStyle({ minWidth: sizes.touchTarget.min });
     expect(icon.props.hitSlop).toBeUndefined();
-    expect(
-      Number(ancestorStyleWith(icon, 'marginHorizontal').marginHorizontal),
-    ).toBe(-pull);
-    expect(
-      flat(screen.getByTestId('text-action').props.style).paddingHorizontal,
-    ).toBe(pull);
+    expect(groupHolding('icon-action')).toHaveStyle({
+      marginHorizontal: -pull,
+    });
+    expect(screen.getByTestId('text-action')).toHaveStyle({
+      paddingHorizontal: pull,
+    });
   });
 
   // A sheet's title row holds one whether or not it has actions, and an empty
@@ -122,14 +111,14 @@ describe('bar actions put their outermost glyph on the page gutter', () => {
   it('a gutter bar with nothing in it takes no room from the title beside it', () => {
     render(<BarActions placement="gutter" />);
 
-    expect(
-      flat(screen.UNSAFE_getByType(View).props.style).marginHorizontal,
-    ).toBeUndefined();
+    expect(screen.getByTestId(kitTestIDs.barActions)).not.toHaveStyle({
+      marginHorizontal: expect.anything(),
+    });
   });
 
   it('glyphs sit the same distance apart in either bar', () => {
     const gapOf = () =>
-      Number(ancestorStyleWith(screen.getByTestId('icon-action'), 'gap').gap);
+      Number(flat(groupHolding('icon-action').props.style).gap);
 
     render(<Header title="Title" rightActions={ACTIONS} />);
     const barGap = gapOf();
@@ -181,19 +170,19 @@ describe('standard header titles', () => {
       <Screen header={{ title: 'Appearance', back: jest.fn() }}>{null}</Screen>,
     );
 
-    expect(screen.UNSAFE_getByType(Header).props.centerTitle).toBe(true);
+    expect(screen.getByRole('header', { name: 'Appearance' })).toHaveStyle({
+      textAlign: 'center',
+    });
   });
 
   it('sit on the bar centre when only one side has actions', () => {
     render(<Header title="Home Details" onBack={jest.fn()} centerTitle />);
 
-    // The two action groups are the header's only measured host views.
-    const [left, right, ...rest] = screen.UNSAFE_root.findAll(
-      node => typeof node.type === 'string' && !!node.props.onLayout,
-    );
-    if (!left || !right || rest.length > 0) {
-      throw new Error('expected exactly one action group per side');
-    }
+    // One group of actions per side, each measured as it lays out.
+    const groups = screen.getAllByTestId(kitTestIDs.barActions);
+    expect(groups).toHaveLength(2);
+    const [left, right] = groups;
+    if (!left || !right) throw new Error('expected a group on each side');
     const layoutOfWidth = (width: number) => ({
       nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } },
     });

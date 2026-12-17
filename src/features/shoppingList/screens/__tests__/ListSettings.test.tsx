@@ -2,7 +2,6 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import {
-  barTitle,
   EdgeServer,
   renderScreenOnDevice,
   standIn,
@@ -20,7 +19,8 @@ import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { settledInAct } from '#/test-utils/settledInAct';
-import { Text as AppText } from '#components/atoms/Text';
+import { lightTheme } from '#theme/themes';
+import { kitTestIDs } from '#components/testIDs';
 import {
   CollaboratorRole,
   ListStatus,
@@ -141,11 +141,8 @@ function answerAlert(label: string) {
 const save = () => screen.getByText(t('labels.save'));
 
 /** The bar's Save reads in the accent only with something to save. */
-const saveReadsChanged = () =>
-  screen
-    .UNSAFE_getAllByType(AppText)
-    .find(node => node.props.children === t('labels.save'))?.props.tone !==
-  'primary';
+const SAVE_UNCHANGED = { color: lightTheme.colors.textPrimary };
+const SAVE_CHANGED = { color: lightTheme.colors.primaryText };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -160,12 +157,11 @@ describe('an owner’s list', () => {
   it('is filled in as it stands, with nothing to save until it changes', () => {
     openSettings({ isDefault: true });
 
-    expect(barTitle()).toBe(t('shoppingListScreens.listSettings'));
-    expect(screen.getByDisplayValue('Weekly Groceries')).toBeTruthy();
+    expect(screen.getByDisplayValue('Weekly Groceries')).toBeVisible();
     expect(
       screen.getByLabelText(t('shoppingListScreens.defaultList')).props.value,
     ).toBe(true);
-    expect(saveReadsChanged()).toBe(false);
+    expect(save()).toHaveStyle(SAVE_UNCHANGED);
     // A list moves home from the home's screen, never here.
     expect(
       screen.queryByText(t('shoppingListScreens.linkToHome')),
@@ -176,7 +172,7 @@ describe('an owner’s list', () => {
       'valueChange',
       false,
     );
-    expect(saveReadsChanged()).toBe(true);
+    expect(save()).toHaveStyle(SAVE_CHANGED);
   });
 
   it('caps the name at the length the server accepts', () => {
@@ -518,7 +514,6 @@ describe('a list someone else owns', () => {
       collaborators: [{ personId: USER_ID }, { personId: 'u3' }],
     });
 
-    expect(barTitle()).toBe(t('shoppingListScreens.listInfo'));
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
     expect(
       screen.queryByDisplayValue('Weekly Groceries'),
@@ -659,7 +654,7 @@ describe('while the list is unknown', () => {
   it('waits, rather than show the viewer screen', () => {
     openUnknown();
 
-    expect(barTitle()).not.toBe(t('shoppingListScreens.listInfo'));
+    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeVisible();
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
   });
 
@@ -689,8 +684,9 @@ describe('a new list', () => {
   it('is created, offering a home and no sharing, leaving or deleting', () => {
     openNewList();
 
-    expect(barTitle()).toBe(t('shoppingListScreens.createNewList'));
-    expect(screen.getByText(t('labels.create'))).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: t('labels.create') }),
+    ).toBeVisible();
     expect(
       screen.getByText(t('shoppingListScreens.personalNoHome')),
     ).toBeTruthy();

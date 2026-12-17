@@ -1,19 +1,13 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { RecipeSearchInput } from '../RecipeSearchInput';
 
-type SearchBarProps = {
-  maxLength?: number;
-  accessory?: unknown;
-  onSubmitEditing?: () => void;
-};
-const mockSearchBar = jest.fn<null, [SearchBarProps]>(() => null);
-jest.mock('#components/molecules/SearchBar', () => ({
-  SearchBar: (props: SearchBarProps) => mockSearchBar(props),
-}));
+const searchField = () =>
+  screen.getByPlaceholderText(t('recipes.searchPlaceholder'));
 
 describe('RecipeSearchInput', () => {
-  it('stops at the longest query the API takes', () => {
+  it('stops at the longest query the API takes', async () => {
     render(
       <RecipeSearchInput
         onSearch={jest.fn()}
@@ -22,13 +16,13 @@ describe('RecipeSearchInput', () => {
       />,
     );
 
-    expect(mockSearchBar).toHaveBeenLastCalledWith(
-      expect.objectContaining({ maxLength: 200 }),
-    );
+    await userEvent.setup().type(searchField(), 'a'.repeat(201));
+
+    expect(searchField()).toHaveDisplayValue('a'.repeat(200));
   });
 
   // The keyboard's Search key runs it; nothing beside the field repeats that.
-  it('searches from the keyboard with no submit button beside the field', () => {
+  it('searches from the keyboard with no submit button beside the field', async () => {
     const onSearch = jest.fn();
     render(
       <RecipeSearchInput
@@ -38,9 +32,12 @@ describe('RecipeSearchInput', () => {
       />,
     );
 
-    const props = mockSearchBar.mock.lastCall?.[0];
-    expect(props?.accessory).toBeUndefined();
-    props?.onSubmitEditing?.();
+    expect(screen.getAllByRole('button')).toEqual([
+      screen.getByRole('button', { name: t('labels.clearInput') }),
+    ]);
+
+    await userEvent.setup().type(searchField(), '', { submitEditing: true });
+
     expect(onSearch).toHaveBeenCalledWith('eggs');
   });
 });

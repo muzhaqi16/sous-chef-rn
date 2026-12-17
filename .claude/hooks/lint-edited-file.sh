@@ -44,7 +44,7 @@ findings=$(node -e '
 
 if [ -n "$findings" ]; then
   {
-    echo "ESLint findings in the file just edited (every rule blocks; fix each at its defect, and disable a rule only as docs/rules/README.md allows):"
+    echo "ESLint findings in the file just edited (every rule blocks; fix each at its defect: a disable comment silences nothing):"
     echo "$findings"
   } >&2
   exit 2

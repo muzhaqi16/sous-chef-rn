@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { createRef } from 'react';
 import { Keyboard } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
-import { BottomSheetModal } from '../useStandardBottomSheet';
+import {
+  BottomSheetModal,
+  type BottomSheetModalRef,
+} from '../useStandardBottomSheet';
 
 type OnAnimate = (
   fromIndex: number,
@@ -11,16 +14,18 @@ type OnAnimate = (
   toPosition: number,
 ) => void;
 
+/** An open sheet, and gorhom reporting a move as it starts. */
 const renderSheet = (onAnimate?: OnAnimate) => {
+  const sheet = createRef<BottomSheetModalRef>();
   render(
-    <BottomSheetModal name="sheet" onAnimate={onAnimate}>
+    <BottomSheetModal ref={sheet} onAnimate={onAnimate}>
       <Text>content</Text>
     </BottomSheetModal>,
   );
-  // The deepest match is the mock's host, which gorhom's wrapper props reach.
-  const matches = screen.UNSAFE_getAllByProps({ name: 'sheet' });
-  return (matches[matches.length - 1]!.props as { onAnimate: OnAnimate })
-    .onAnimate;
+  act(() => sheet.current?.present());
+  // gorhom reports it on the sheet, which holds the content.
+  return (...move: Parameters<OnAnimate>) =>
+    fireEvent(screen.getByText('content'), 'animate', ...move);
 };
 
 describe('BottomSheetModal', () => {

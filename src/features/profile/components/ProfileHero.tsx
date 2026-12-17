@@ -14,6 +14,7 @@ import { Icon } from '#components/atoms/Icon';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { Text } from '#components/atoms/Text';
+import { profileTestIDs } from '#features/profile/testIDs';
 
 const AVATAR_SIZE = 80;
 const AVATAR_SCALE_MIN = 0.55;
@@ -112,6 +113,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           {avatarUrl ? (
             <CachedImage
               uri={avatarUrl}
+              testID={profileTestIDs.heroPhoto}
               style={styles.avatarImage}
               displaySize={AVATAR_SIZE}
               onError={() =>

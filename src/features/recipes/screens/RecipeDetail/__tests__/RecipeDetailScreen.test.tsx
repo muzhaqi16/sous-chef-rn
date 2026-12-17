@@ -1,5 +1,4 @@
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { RefreshControl } from 'react-native';
 import {
   act,
   fireEvent,
@@ -48,9 +47,6 @@ import {
   UpdateFavoriteRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { SaveRecipeSheet } from '#features/recipes/components/modals/SaveRecipeSheet/SaveRecipeSheet';
-import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
-import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { RecipeDietaryAlertsDocument } from '#features/recipes/hooks/useRecipeDietaryAlerts.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
@@ -58,6 +54,7 @@ import { isRecord } from '#utils/isRecord';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { kitTestIDs } from '#components/testIDs';
 import { recipeDetailScreens } from '../../registration';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const ME = 'user-1';
 
@@ -180,11 +177,14 @@ function headerOffers(testID: string) {
   return screen.queryByTestId(testID) !== null;
 }
 
-/** Pulls the screen down to refresh it. */
+/**
+ * Pulls the screen down to refresh it. Jest cannot pull, so this calls what a
+ * pull ends in: the page's refresh control's `onRefresh`.
+ */
 function pull() {
-  act(() => {
-    screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
-  });
+  return pullToRefresh(
+    screen.getByTestId(kitTestIDs.detailScroll(recipesTestIDs.recipeDetail)),
+  );
 }
 
 describe('a recipe', () => {
@@ -280,7 +280,8 @@ describe('cooking it', () => {
   it('offers no cook of its own, and no saved details', async () => {
     await openRecipe();
 
-    expect(screen.UNSAFE_queryByType(MarkCookedModal)).toBeNull();
+    expect(screen.queryByText(/mark cooked/i)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/mark cooked/i)).not.toBeOnTheScreen();
     expect(screen.queryByText(t('recipes.none'))).not.toBeOnTheScreen();
   });
 
@@ -423,18 +424,26 @@ describe('saving it', () => {
   });
 
   it.each([
-    ['saves one not saved, with a folder', null, 'save'],
-    ['manages a saved one', { folder: 'Weeknights' }, 'manage'],
-  ] as const)('from its folder, %s', async (_, saved, sheet) => {
+    [
+      'saves one not saved, with a folder',
+      null,
+      'saveRecipe.title',
+      'manageRecipe.title',
+    ],
+    [
+      'manages a saved one',
+      { folder: 'Weeknights' },
+      'manageRecipe.title',
+      'saveRecipe.title',
+    ],
+  ] as const)('from its folder, %s', async (_, saved, opens, stays) => {
     await openRecipe({ saved });
 
     await pressHeaderAction(recipesTestIDs.folderButton);
 
     // Only the sheet belonging to the recipe's current saved state opens.
-    expect({
-      save: screen.UNSAFE_getByType(SaveRecipeSheet).props.visible,
-      manage: screen.UNSAFE_getByType(ManageRecipeSheet).props.visible,
-    }).toEqual({ save: sheet === 'save', manage: sheet === 'manage' });
+    expect(screen.getByText(t(opens))).toBeVisible();
+    expect(screen.queryByText(t(stays))).not.toBeOnTheScreen();
   });
 
   it('manages a favorite from its heart rather than saving it again', async () => {
@@ -471,7 +480,7 @@ describe('a recipe it cannot read', () => {
     const server = await openRecipe();
     server.holds(GetRecipeDocument);
 
-    pull();
+    await pull();
     await server.receives(GetRecipeDocument, 2);
 
     expect(screen.getAllByText('Lasagna').length).toBeGreaterThan(0);
@@ -749,9 +758,9 @@ describe('a catalog recipe', () => {
     );
     await server.requested(OpenCatalogRecipeDocument);
 
-    expect(
-      screen.UNSAFE_getByProps({ sharedTransitionTag: 'recipe-image-999' }),
-    ).toBeTruthy();
+    const hero = screen.getByTestId(recipesTestIDs.heroImage);
+    expect(hero).toHaveProp('source', { uri: 'https://img.example/pho.jpg' });
+    expect(hero).toHaveProp('sharedTransitionTag', 'recipe-image-999');
   });
 
   it.each([
@@ -785,7 +794,7 @@ describe('a catalog recipe', () => {
     // The open settles a few promise turns after its answer lands.
     await act(async () => undefined);
 
-    pull();
+    await pull();
 
     await server.answered(OpenCatalogRecipeDocument, 2);
     await act(async () => undefined);
@@ -801,7 +810,7 @@ describe('a catalog recipe', () => {
     await act(async () => undefined);
 
     cannotOpen(server);
-    pull();
+    await pull();
     await server.answered(OpenCatalogRecipeDocument, 2);
     await act(async () => undefined);
 
@@ -815,7 +824,7 @@ describe('a catalog recipe', () => {
       recipe: pho('PENDING'),
     });
 
-    pull();
+    await pull();
     await server.answered(GetRecipeDocument, 2);
 
     expect(server.requestsFor(OpenCatalogRecipeDocument)).toEqual([]);

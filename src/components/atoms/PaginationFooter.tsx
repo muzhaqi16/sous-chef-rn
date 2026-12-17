@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
 
 export interface PaginationFooterProps {
   /** Fallback indicator trigger when `isFetchingMore` is not supplied. */
@@ -59,7 +60,10 @@ export const PaginationFooter: React.FC<PaginationFooterProps> = ({
 
   return (
     <View style={styles.footerLoader}>
-      <ThemedActivityIndicator size="small" />
+      <ThemedActivityIndicator
+        size="small"
+        testID={kitTestIDs.paginationLoading}
+      />
     </View>
   );
 };

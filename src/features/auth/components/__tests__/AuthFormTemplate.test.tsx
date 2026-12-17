@@ -3,51 +3,10 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
 import { AuthFormTemplate } from '../AuthFormTemplate';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
+import { EmailInput } from '#components/molecules/EmailInput';
+import { PasswordInput } from '#components/molecules/PasswordInput';
 
 type AuthFormValues = { email: string; password: string };
-
-jest.mock('#components/molecules/DynamicFormFields', () => {
-  const { View, Text } = require('react-native');
-  return {
-    DynamicFormFields: ({
-      fields,
-    }: {
-      fields: Array<{ name: string; label?: string }>;
-    }) => (
-      <View testID="dynamic-form-fields">
-        {fields.map(f => (
-          <Text key={f.name}>{f.label || f.name}</Text>
-        ))}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/molecules/Button', () => {
-  const { Pressable, Text } = require('react-native');
-  return {
-    Button: ({
-      title,
-      onPress,
-      disabled,
-      testID,
-    }: {
-      title?: string;
-      onPress: () => void;
-      disabled?: boolean;
-      testID?: string;
-    }) => (
-      <Pressable
-        onPress={onPress}
-        disabled={disabled}
-        testID={testID}
-        accessibilityRole="button"
-      >
-        <Text>{title}</Text>
-      </Pressable>
-    ),
-  };
-});
 
 // Helper wrapper to provide react-hook-form control
 interface WrapperProps {
@@ -73,8 +32,18 @@ function Wrapper({ children: _children, ...overrides }: WrapperProps) {
   });
 
   const fields: FieldDef<AuthFormValues>[] = [
-    { name: 'email', label: 'Email', placeholder: 'Enter email' },
-    { name: 'password', label: 'Password', placeholder: 'Enter password' },
+    {
+      name: 'email',
+      label: 'Email',
+      placeholder: 'Enter email',
+      component: EmailInput,
+    },
+    {
+      name: 'password',
+      label: 'Password',
+      placeholder: 'Enter password',
+      component: PasswordInput,
+    },
   ];
 
   return (
@@ -113,9 +82,10 @@ describe('AuthFormTemplate', () => {
 
   it('renders form fields', () => {
     render(<Wrapper />);
-    expect(screen.getByTestId('dynamic-form-fields')).toBeTruthy();
-    expect(screen.getByText('Email')).toBeTruthy();
-    expect(screen.getByText('Password')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Enter email')).toBeVisible();
+    expect(screen.getByPlaceholderText('Enter password')).toBeVisible();
+    expect(screen.getByText('Email')).toBeVisible();
+    expect(screen.getByText('Password')).toBeVisible();
   });
 
   it('carries no back control — the screen header owns it', () => {

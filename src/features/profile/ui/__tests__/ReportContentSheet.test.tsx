@@ -1,11 +1,10 @@
 import { toastService } from '#services/toastService';
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { ReportType } from '#graphql/generated/schemaTypes';
 import type { ReportReason } from '#features/profile/domain/report';
 import { t } from '#i18n';
@@ -35,6 +34,7 @@ function renderSheet(server: EdgeServer = accepting('CREATED')) {
   );
   return {
     sent: () => server.requestsFor(CreateUserReportDocument),
+    answered: () => server.answered(CreateUserReportDocument),
     onDismiss,
   };
 }
@@ -46,16 +46,11 @@ const describeIt = (text: string) =>
     screen.getByTestId(profileTestIDs.reportDescriptionInput),
     text,
   );
-const send = () =>
+/** Presses send, and lets the form's async validation of what was written run. */
+const send = async () => {
   fireEvent.press(screen.getByTestId(profileTestIDs.reportSendButton));
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+  await act(async () => undefined);
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -75,21 +70,20 @@ describe('ReportContentSheet', () => {
   it('asks for a reason before sending anything', async () => {
     const { sent, onDismiss } = renderSheet();
 
-    send();
+    await send();
 
-    await drainTimers();
     expect(screen.getByText(t('reports.reasonRequired'))).toBeTruthy();
     expect(sent()).toEqual([]);
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('sends a listed reason with no description', async () => {
-    const { sent, onDismiss } = renderSheet();
+    const { sent, answered, onDismiss } = renderSheet();
 
     pick('SPAM');
-    send();
+    await send();
+    await answered();
 
-    await drainTimers();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(sent()).toEqual([{ input: { ...TARGET, type: 'SPAM' } }]);
     expect(mockToastSuccess).toHaveBeenCalledWith(t('reports.sent'));
@@ -100,22 +94,21 @@ describe('ReportContentSheet', () => {
 
     pick('OTHER');
     describeIt('   ');
-    send();
+    await send();
 
-    await drainTimers();
     expect(screen.getByText(t('reports.descriptionRequired'))).toBeTruthy();
     expect(sent()).toEqual([]);
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('sends "other" once it says what happened', async () => {
-    const { sent, onDismiss } = renderSheet();
+    const { sent, answered, onDismiss } = renderSheet();
 
     pick('OTHER');
     describeIt('  Posted my address in the comments.  ');
-    send();
+    await send();
+    await answered();
 
-    await drainTimers();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(sent()).toEqual([
       {
@@ -132,30 +125,30 @@ describe('ReportContentSheet', () => {
     renderSheet();
 
     pick('OTHER');
-    send();
-    await drainTimers();
+    await send();
     expect(screen.getByText(t('reports.descriptionRequired'))).toBeTruthy();
 
     pick('HARASSMENT');
+    // The new reason re-runs the description's rule, which resolves async.
+    await act(async () => undefined);
 
-    await drainTimers();
     expect(screen.queryByText(t('reports.descriptionRequired'))).toBeNull();
   });
 
   it('says a repeat is already under review instead of implying a second report', async () => {
-    const { onDismiss } = renderSheet(accepting('MERGED'));
+    const { answered, onDismiss } = renderSheet(accepting('MERGED'));
 
     pick('SPAM');
-    send();
+    await send();
+    await answered();
 
-    await drainTimers();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(mockToastInfo).toHaveBeenCalledWith(t('reports.alreadyOpen'));
     expect(mockToastSuccess).not.toHaveBeenCalled();
   });
 
   it('shows a refusal and stays open with what was written', async () => {
-    const { onDismiss } = renderSheet(
+    const { answered, onDismiss } = renderSheet(
       new EdgeServer().answers(CreateUserReportDocument, {
         createUserReport: {
           __typename: 'ForbiddenError',
@@ -167,9 +160,9 @@ describe('ReportContentSheet', () => {
 
     pick('OTHER');
     describeIt('They copied my recipe.');
-    send();
+    await send();
+    await answered();
 
-    await drainTimers();
     expect(screen.getByTestId(profileTestIDs.reportFailure)).toHaveTextContent(
       t('errors.codes.forbidden'),
     );

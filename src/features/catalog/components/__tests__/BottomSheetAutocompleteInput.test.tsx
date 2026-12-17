@@ -5,40 +5,6 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheetAutocompleteInput } from '#features/catalog/components/BottomSheetAutocompleteInput';
 
-// Mock iconUtils
-jest.mock('#components/atoms/Icon', () => {
-  const R = require('react');
-  const RN = require('react-native');
-  return {
-    Icon: ({ name }: { name: string }) =>
-      R.createElement(RN.Text, { testID: `icon-${name}` }, name),
-  };
-});
-
-// Mock FormFieldWrapper
-jest.mock('#components/atoms/FormFieldWrapper', () => {
-  const R = require('react');
-  const RN = require('react-native');
-  return {
-    FormFieldWrapper: ({
-      children,
-      label,
-      error,
-    }: {
-      children?: React.ReactNode;
-      label?: string;
-      error?: string;
-    }) =>
-      R.createElement(
-        RN.View,
-        { testID: 'form-field-wrapper' },
-        label && R.createElement(RN.Text, { testID: 'field-label' }, label),
-        error && R.createElement(RN.Text, { testID: 'field-error' }, error),
-        children,
-      ),
-  };
-});
-
 interface TestItem {
   id: string;
   name: string;
@@ -96,14 +62,14 @@ describe('BottomSheetAutocompleteInput', () => {
 
   it('renders with label', () => {
     render(<BottomSheetAutocompleteInput {...defaultProps} />);
-    expect(screen.getByTestId('field-label')).toBeTruthy();
+    expect(screen.getByText('Ingredient')).toBeVisible();
   });
 
   it('renders error state', () => {
     render(
       <BottomSheetAutocompleteInput {...defaultProps} error="Required field" />,
     );
-    expect(screen.getByTestId('field-error')).toBeTruthy();
+    expect(screen.getByText('Required field')).toBeVisible();
   });
 
   it('calls onChangeText when typing', () => {
@@ -124,10 +90,9 @@ describe('BottomSheetAutocompleteInput', () => {
     expect(screen.getByTestId('ingredient-input')).toBeTruthy();
   });
 
-  it('renders with required prop', () => {
+  it('marks a required field beside its label', () => {
     render(<BottomSheetAutocompleteInput {...defaultProps} required={true} />);
-    // FormFieldWrapper receives required, just verify it renders
-    expect(screen.getByTestId('form-field-wrapper')).toBeTruthy();
+    expect(screen.getByText('Ingredient *')).toBeVisible();
   });
 
   it('renders the bottom sheet modal title', () => {
@@ -142,14 +107,16 @@ describe('BottomSheetAutocompleteInput', () => {
     // `bottom`, so anything inside it is never height-bounded: a FlashList
     // wrapped in one grows to every row and cannot scroll. The picker must
     // wrap its list in a plain flex View.
-    const { BottomSheetView } = jest.requireMock<{
-      BottomSheetView: React.ComponentType;
+    const gorhom = jest.requireMock<{
+      BottomSheetView: React.FunctionComponent;
     }>('@gorhom/bottom-sheet');
+    const bottomSheetView = jest.spyOn(gorhom, 'BottomSheetView');
     openPicker(data => (
       <BottomSheetAutocompleteInput {...defaultProps} data={data} />
     ));
     expect(screen.getByText('Search Ingredients')).toBeTruthy();
-    expect(screen.UNSAFE_queryByType(BottomSheetView)).toBeNull();
+    expect(bottomSheetView).not.toHaveBeenCalled();
+    bottomSheetView.mockRestore();
   });
 
   it('closes via the header close button without rewriting the field', () => {

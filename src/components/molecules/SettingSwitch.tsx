@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
 import { useInBottomSheet } from '#hooks/ui/useInBottomSheet';
 import { HapticService } from '#services/haptic/HapticService';
 import { useInSettingsCard } from './settingsCard';
@@ -66,6 +67,7 @@ export const SettingSwitch: React.FC<SettingSwitchProps> = ({
   };
   const row = ({ pressed }: { pressed: boolean }) => (
     <View
+      testID={kitTestIDs.settingSwitchSurface}
       style={[
         styles.container,
         inCard && styles.containerInCard,

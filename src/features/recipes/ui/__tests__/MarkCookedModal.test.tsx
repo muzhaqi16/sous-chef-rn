@@ -1,34 +1,28 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { t } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { MarkCookedModal } from '../MarkCookedModal';
 
-jest.mock('#components/molecules/FractionInput', () => {
-  const { TextInput, Text, View } = require('react-native');
-  return {
-    FractionInput: ({
-      value,
-      onChangeText,
-      error,
-    }: {
-      value?: string;
-      onChangeText?: (next: string) => void;
-      error?: string;
-    }) => (
-      <View>
-        <TextInput
-          testID="servings"
-          value={value}
-          onChangeText={onChangeText}
-        />
-        {error ? <Text testID="servings-error">{error}</Text> : null}
-      </View>
-    ),
-  };
-});
+/** The servings field, by the default its placeholder offers. */
+const servingsField = () =>
+  screen.getByPlaceholderText(
+    t('markCookedModal.servingsPlaceholderPrefix', { count: 4 }),
+  );
+
+/** Replaces what the servings field holds with `text`. */
+async function enterServings(text: string) {
+  const user = userEvent.setup();
+  await user.clear(servingsField());
+  if (text) await user.type(servingsField(), text);
+}
 
 // The form validates, then awaits the cook's answer; the press settles both.
 const confirm = () =>
@@ -56,16 +50,17 @@ const renderModal = (
 describe('MarkCookedModal servings', () => {
   // The parser reports a value it cannot read with the same `null` the empty
   // field uses, so the guard against it has to separate the two — otherwise
-  // the pantry is deducted for a serving count nobody entered.
-  it.each(['1 1/', '1/2/3', 'a pinch', '3/0'])(
+  // the pantry is deducted for a serving count nobody entered. Each is a start
+  // of a quantity, which the field lets the person type.
+  it.each(['1 1/', '1/', '3/0'])(
     'reports %s on the field instead of cooking the default',
     async unreadable => {
       const onConfirm = renderModal();
 
-      fireEvent.changeText(screen.getByTestId('servings'), unreadable);
+      await enterServings(unreadable);
       await confirm();
 
-      expect(screen.getByTestId('servings-error')).toBeTruthy();
+      expect(screen.getByText(t('errors.field.servings'))).toBeVisible();
       expect(onConfirm).not.toHaveBeenCalled();
     },
   );
@@ -73,7 +68,7 @@ describe('MarkCookedModal servings', () => {
   it('cooks the recipe default when the field is left empty', async () => {
     const onConfirm = renderModal();
 
-    fireEvent.changeText(screen.getByTestId('servings'), '');
+    await enterServings('');
     await confirm();
 
     expect(onConfirm).toHaveBeenCalledWith(
@@ -81,12 +76,12 @@ describe('MarkCookedModal servings', () => {
     );
   });
 
-  // A sloppy separator run is READ, not refused: the locale-aware normalizer
-  // settles it, so this is not the unreadable case.
+  // A sloppy separator run is READ, not refused: the field keeps one
+  // separator, so this is not the unreadable case.
   it('reads a doubled decimal separator rather than refusing it', async () => {
     const onConfirm = renderModal();
 
-    fireEvent.changeText(screen.getByTestId('servings'), '2..0');
+    await enterServings('2..0');
     await confirm();
 
     expect(onConfirm).toHaveBeenCalledWith(
@@ -97,7 +92,7 @@ describe('MarkCookedModal servings', () => {
   it('cooks the entered amount when it can be read', async () => {
     const onConfirm = renderModal();
 
-    fireEvent.changeText(screen.getByTestId('servings'), '3');
+    await enterServings('3');
     await confirm();
 
     expect(onConfirm).toHaveBeenCalledWith(
@@ -112,7 +107,7 @@ describe('MarkCookedModal servings', () => {
   ])('cooks %s servings of a recipe', async (fractional, servings) => {
     const onConfirm = renderModal();
 
-    fireEvent.changeText(screen.getByTestId('servings'), fractional);
+    await enterServings(fractional);
     await confirm();
 
     expect(onConfirm).toHaveBeenCalledWith(
@@ -123,10 +118,10 @@ describe('MarkCookedModal servings', () => {
   it('refuses zero servings on the field', async () => {
     const onConfirm = renderModal();
 
-    fireEvent.changeText(screen.getByTestId('servings'), '0');
+    await enterServings('0');
     await confirm();
 
-    expect(screen.getByTestId('servings-error')).toBeTruthy();
+    expect(screen.getByText(t('errors.field.servings'))).toBeVisible();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -137,11 +132,11 @@ describe('MarkCookedModal servings', () => {
     async fractional => {
       const onConfirm = renderModal(jest.fn(), { wholeServings: true });
 
-      fireEvent.changeText(screen.getByTestId('servings'), fractional);
+      await enterServings(fractional);
       expect(screen.getByTestId(recipesTestIDs.cookConfirm)).toBeEnabled();
       await confirm();
 
-      expect(screen.getByTestId('servings-error')).toBeTruthy();
+      expect(screen.getByText(t('errors.field.servingsMade'))).toBeVisible();
       expect(onConfirm).not.toHaveBeenCalled();
     },
   );
@@ -178,12 +173,12 @@ describe('MarkCookedModal while the cook settles', () => {
     const onConfirm = jest.fn().mockResolvedValue('retry');
     const onClose = renderWith(onConfirm);
 
-    fireEvent.changeText(screen.getByTestId('servings'), '3');
+    await enterServings('3');
     await confirm();
 
     expect(onConfirm).toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByTestId('servings').props.value).toBe('3');
+    expect(servingsField()).toHaveDisplayValue('3');
   });
 
   // Confirmed again, the cook deducts unreviewed, as the sheet then says.

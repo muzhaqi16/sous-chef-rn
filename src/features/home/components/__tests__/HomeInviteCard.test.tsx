@@ -1,8 +1,8 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import { Text } from '#components/atoms/Text';
 import type { HomeInvite, InviteStatus } from '#entities/home/domain/home';
 import { t } from '#i18n';
+import { lightTheme } from '#theme/themes';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeInviteCard } from '../HomeInviteCard';
 
@@ -46,20 +46,13 @@ describe('HomeInviteCard', () => {
   );
 
   it.each<[InviteStatus, string, string]>([
-    ['PENDING', 'Invited', 'warning'],
-    ['ACCEPTED', 'Accepted', 'success'],
-    ['DECLINED', 'Declined', 'danger'],
-    ['EXPIRED', 'Expired', 'tertiary'],
-  ])(
-    'colours the %s status through tone, not a style',
-    (status, label, tone) => {
-      renderCard(status, false);
+    ['PENDING', 'Invited', lightTheme.colors.warning],
+    ['ACCEPTED', 'Accepted', lightTheme.colors.success],
+    ['DECLINED', 'Declined', lightTheme.colors.danger],
+    ['EXPIRED', 'Expired', lightTheme.colors.textTertiary],
+  ])('paints the %s status in its tone', (status, label, color) => {
+    renderCard(status, false);
 
-      const statusText = screen
-        .UNSAFE_getAllByType(Text)
-        .find(node => node.props.children === label);
-      expect(statusText?.props.tone).toBe(tone);
-      expect(statusText?.props.style).toBeUndefined();
-    },
-  );
+    expect(screen.getByText(label)).toHaveStyle({ color });
+  });
 });

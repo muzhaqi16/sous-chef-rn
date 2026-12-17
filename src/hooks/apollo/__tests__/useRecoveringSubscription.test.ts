@@ -1,8 +1,8 @@
 import { ApolloLink } from '@apollo/client';
+import { act } from '@testing-library/react-native';
 import { skipToken } from '@apollo/client/react';
 import { Observable } from 'rxjs';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useRecoveringSubscription } from '../useRecoveringSubscription';
@@ -26,16 +26,13 @@ function closedOnce(): { link: ApolloLink; subscribed: () => number } {
 
 const variables = { kinds: [SyncScopeKind.Home] };
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
 afterEach(() => {
   jest.useRealTimers();
 });
 
 describe('a subscription the transport ended', () => {
   it('is subscribed again', async () => {
+    jest.useFakeTimers();
     const server = closedOnce();
 
     renderHookWithApollo(
@@ -46,21 +43,21 @@ describe('a subscription the transport ended', () => {
         }),
       { operationMocks: [], links: [server.link] },
     );
-    await drainTimers();
+    // The first restart waits 1 s plus up to 25% (`RESTART_BACKOFF`).
+    await act(() => jest.advanceTimersByTimeAsync(1_250));
 
     expect(server.subscribed()).toBe(2);
   });
 });
 
 describe('a skipped subscription', () => {
-  it('subscribes to nothing', async () => {
+  it('subscribes to nothing', () => {
     const server = closedOnce();
 
     renderHookWithApollo(
       () => useRecoveringSubscription(FeedPokesDocument, skipToken),
       { operationMocks: [], links: [server.link] },
     );
-    await drainTimers();
 
     expect(server.subscribed()).toBe(0);
   });

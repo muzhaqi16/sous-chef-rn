@@ -4,10 +4,6 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { lightTheme } from '#theme/themes';
 import { FormCheckbox } from '../FormCheckbox';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
-
 describe('FormCheckbox', () => {
   const defaultProps = {
     label: 'Accept terms',

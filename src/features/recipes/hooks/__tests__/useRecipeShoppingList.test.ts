@@ -31,19 +31,8 @@ import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { useRecipeShoppingList } from '../useRecipeShoppingList';
 
-// `gen-id-1`, `gen-id-2`, … in the order they are minted: a batch mints one id
-// per row, and a constant would fold every row onto one line.
-let mockMinted = 0;
-jest.mock('#utils/generateEntityId', () => ({
-  generateEntityId: jest.fn(() => {
-    mockMinted += 1;
-    return `gen-id-${mockMinted}`;
-  }),
-}));
-
 beforeEach(() => {
   jest.clearAllMocks();
-  mockMinted = 0;
 });
 
 const range = (from: number, to: number) =>
@@ -182,20 +171,16 @@ async function renderShopping({
 type Hook = Awaited<ReturnType<typeof renderShopping>>['result'];
 
 /**
- * The id the `n`th ingredient with no catalog item is added under: each mints
- * its row's id, then the id its typed name is sent under.
+ * The `n`th row as the batch input carries it, for an ingredient with no
+ * catalog item: under an id the device minted, its typed name under another.
  */
-const rowId = (n: number) => `gen-id-${2 * n - 1}`;
-const typedItemId = (n: number) => `gen-id-${2 * n}`;
-
-/** The `n`th row as the batch input carries it, for an ingredient with no catalog item. */
 const sentRow = (
   n: number,
   recipeIngredientId = `ing-${n}`,
   name = 'Flour',
 ) => ({
-  id: rowId(n),
-  item: { inline: { id: typedItemId(n), name } },
+  id: expect.any(String),
+  item: { inline: { id: expect.any(String), name } },
   quantity: { value: 2, unit: { id: 'unit-cup' } },
   recipeContext: {
     recipeId: 'recipe-1',
@@ -239,6 +224,23 @@ const accepted = (
 /** Every row a request carried, accepted as created. */
 const acceptEach = (variables: OperationVariables) =>
   itemsOf(variables).map((row, index) => accepted(index, row.id));
+
+/** The ids the device minted for the rows of its `nth` add, in order. */
+const sentRowIds = (server: EdgeServer, nth = 0) => {
+  const sent = server.requestsFor(AddItemToShoppingListDocument)[nth];
+  return sent ? itemsOf(sent).map(row => row.id) : [];
+};
+
+/** The id the device sent the `index`th row's typed name under. */
+const sentItemId = (server: EdgeServer, index = 0) => {
+  const [sent] = server.requestsFor(AddItemToShoppingListDocument);
+  const input: unknown = sent?.input;
+  const items = isRecord(input) ? input.items : undefined;
+  const row: unknown = Array.isArray(items) ? items[index] : undefined;
+  const item = isRecord(row) ? row.item : undefined;
+  const inline = isRecord(item) ? item.inline : undefined;
+  return isRecord(inline) ? inline.id : undefined;
+};
 
 /** One entry the service refused inside a batch it otherwise applied. */
 const refusedEntry = (index: number) => ({
@@ -292,6 +294,22 @@ const REFUSED: AddAnswer = {
 
 const applies = (...args: Parameters<typeof appliedData>) =>
   new EdgeServer().answers(AddItemToShoppingListDocument, appliedData(...args));
+
+/**
+ * An applied batch whose entries `answer` builds from the ids of the rows it
+ * carried, as the device minted them.
+ */
+const appliesTo = (
+  answer: (rows: string[]) => Entry[],
+  list?: ReturnType<typeof listHolding>,
+) =>
+  new EdgeServer().answersFrom(AddItemToShoppingListDocument, variables =>
+    appliedData(answer(itemsOf(variables).map(row => row.id)), list),
+  );
+
+/** Each row a batch carried, accepted as created. */
+const acceptsEach = (list?: ReturnType<typeof listHolding>) =>
+  appliesTo(rows => rows.map((row, index) => accepted(index, row)), list);
 
 const refuses = () =>
   new EdgeServer().answers(AddItemToShoppingListDocument, REFUSED);
@@ -375,14 +393,15 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
     // Offline no answer lands it: the line is the one written as it was sent,
     // under the id the replay merges onto.
+    const [row] = sentRowIds(server);
     expect(result.current.toBuy).toEqual([
       expect.objectContaining({
-        id: rowId(1),
+        id: row,
         itemName: 'Flour',
         quantity: 2,
         unitLabel: 'cup',
         // The item the request sends the typed name under.
-        item: expect.objectContaining({ id: typedItemId(1) }),
+        item: expect.objectContaining({ id: sentItemId(server) }),
       }),
     ]);
   });
@@ -402,7 +421,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
       batchOf([
         {
-          id: 'gen-id-1',
+          id: expect.any(String),
           item: { itemId: 'item-salt' },
           recipeContext: {
             recipeId: 'recipe-1',
@@ -422,15 +441,15 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
       name: 'counts a row queued offline once, even from a recipe over the ingredient limit',
       server: queued,
       recipe: recipeWith(ingredients(1), { linesUnread: true }),
-      rows: [rowId(1)],
+      rows: (sent: string[]) => sent,
       total: 1,
       said: ADDED,
     },
     {
       // The added line counts once; the answer only confirms it.
       name: 'counts an added row ONCE in the list stats',
-      server: () => applies([accepted(0, rowId(1))]),
-      rows: [rowId(1)],
+      server: () => acceptsEach(),
+      rows: (sent: string[]) => sent,
       total: 1,
       said: ADDED,
     },
@@ -439,21 +458,21 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
       // was sent never became one of its own, so its count goes back with it.
       name: 'withdraws the line written as it was sent, and its count, when the server merges it',
       server: () => applies([accepted(0, 'sli-server', CreateOutcome.Merged)]),
-      rows: ['sli-server'],
+      rows: () => ['sli-server'],
       total: 0,
       said: ADDED,
     },
     {
       name: 'takes the row back and says why when the add is refused as data',
       server: refuses,
-      rows: [],
+      rows: () => [],
       total: 0,
       said: failed(QUANTITY_COPY),
     },
     {
       name: 'takes back the row of an entry the service refused',
       server: () => applies([refusedEntry(0)]),
-      rows: [],
+      rows: () => [],
       total: 0,
       said: FAILED,
     },
@@ -464,7 +483,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
           AddItemToShoppingListDocument,
           new Error('network down'),
         ),
-      rows: [],
+      rows: () => [],
       total: 0,
       said: FAILED,
     },
@@ -477,7 +496,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     await addOne(result);
 
     expect(server.requestsFor(AddItemToShoppingListDocument)).toHaveLength(1);
-    expect(allLineIds(result)).toEqual(rows);
+    expect(allLineIds(result)).toEqual(rows(sentRowIds(server)));
     expect(totalOf(result)).toBe(total);
     expect(toasts()).toEqual(said);
     // Marked exactly when the add is reported.
@@ -597,12 +616,16 @@ describe('useRecipeShoppingList — Add All', () => {
     ]);
     // No response to count: every row sent replays on reconnect.
     expect(toasts()).toEqual(succeeded('Added 2 items to "My List"'));
+    const [flour, butter] = sentRowIds(server);
+    expect(new Set([flour, butter]).size).toBe(2);
     expect(
       result.current.toBuy.map(line => [line.id, line.itemName]).sort(),
-    ).toEqual([
-      [rowId(1), 'Flour'],
-      [rowId(2), 'Butter'],
-    ]);
+    ).toEqual(
+      [
+        [flour, 'Flour'],
+        [butter, 'Butter'],
+      ].sort(),
+    );
     expect(totalOf(result)).toBe(2);
     expect(marked(result)).toEqual(['ing-1', 'ing-3']);
   });
@@ -610,8 +633,8 @@ describe('useRecipeShoppingList — Add All', () => {
   it('folds each merged row onto the line the server names, and reports only a line the list showed as updated', async () => {
     // One created, one merged onto a listed line, one onto a bought line.
     const { result, server } = await renderShopping({
-      server: applies([
-        accepted(0, rowId(1)),
+      server: appliesTo(([first]) => [
+        accepted(0, first ?? ''),
         accepted(1, 'sli-live', CreateOutcome.Merged),
         accepted(2, 'sli-bought', CreateOutcome.Merged),
       ]),
@@ -628,8 +651,9 @@ describe('useRecipeShoppingList — Add All', () => {
 
     // The merged rows never came to exist under their minted ids, and the
     // bought line the server reused is back among the lines to buy.
+    const [created] = sentRowIds(server);
     expect(lineIds(result)).toEqual({
-      toBuy: [rowId(1), 'sli-bought', 'sli-live'],
+      toBuy: [created, 'sli-bought', 'sli-live'].sort(),
       bought: [],
     });
     expect(toasts()).toEqual(
@@ -642,12 +666,12 @@ describe('useRecipeShoppingList — Add All', () => {
     {
       name: "reports the plain count when nothing the list showed was updated, and takes the list's count from the response",
       server: () =>
-        applies([accepted(0, rowId(1)), accepted(1, rowId(2))], {
+        acceptsEach({
           ...listHolding(7),
           remainingItems: 5,
           completedItems: 2,
         }),
-      rows: [rowId(1), rowId(2)],
+      rows: (sent: string[]) => sent,
       total: 7,
       said: succeeded('Added 2 items to "My List"'),
       marks: ['ing-1', 'ing-2'],
@@ -655,8 +679,9 @@ describe('useRecipeShoppingList — Add All', () => {
     {
       // Unmarked, so it can be added on its own.
       name: 'leaves an entry the service refused out of the count and the list',
-      server: () => applies([accepted(0, rowId(1)), refusedEntry(1)]),
-      rows: [rowId(1)],
+      server: () =>
+        appliesTo(([first]) => [accepted(0, first ?? ''), refusedEntry(1)]),
+      rows: ([first]: string[]) => [first],
       total: 1,
       said: succeeded('Added 1 item to "My List"'),
       marks: ['ing-1'],
@@ -664,7 +689,7 @@ describe('useRecipeShoppingList — Add All', () => {
     {
       name: 'reports a failure when the service refused every entry',
       server: () => applies([refusedEntry(0), refusedEntry(1)]),
-      rows: [],
+      rows: () => [],
       total: 0,
       said: failed('Failed to add ingredients to shopping list.'),
       marks: [],
@@ -672,7 +697,7 @@ describe('useRecipeShoppingList — Add All', () => {
     {
       name: 'reports a refused add as a failure, takes its rows back and marks nothing',
       server: refuses,
-      rows: [],
+      rows: () => [],
       total: 0,
       said: failed(QUANTITY_COPY),
       marks: [],
@@ -685,7 +710,7 @@ describe('useRecipeShoppingList — Add All', () => {
 
     await addAllTo(result, server);
 
-    expect(allLineIds(result)).toEqual(rows);
+    expect(allLineIds(result)).toEqual(rows(sentRowIds(server)).sort());
     expect(totalOf(result)).toBe(total);
     expect(toasts()).toEqual(said);
     expect(marked(result)).toEqual(marks);
@@ -762,7 +787,7 @@ describe('useRecipeShoppingList — Add All', () => {
     expect(toasts()).toEqual(failed(QUANTITY_COPY));
     // The 50 that landed are on the list and marked; the refused one is neither.
     expect(totalOf(result)).toBe(50);
-    expect(allLineIds(result)).toEqual(range(1, 50).map(rowId).sort());
+    expect(allLineIds(result)).toEqual(sentRowIds(server).sort());
     expect(marked(result)).toEqual(range(1, 50).map(n => `ing-${n}`));
   });
 
@@ -900,10 +925,10 @@ describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
     await act(async () => undefined);
 
     // The picker's lists leave templates out.
-    expect(result.current.shoppingLists.map(list => list.id).sort()).toEqual([
-      'gen-id-1',
-      'sl-1',
-    ]);
+    const [created] = server.requestsFor(CreateShoppingListDocument);
+    expect(result.current.shoppingLists.map(list => list.id).sort()).toEqual(
+      [isRecord(created?.input) ? created.input.id : undefined, 'sl-1'].sort(),
+    );
   });
 
   it('makes the new list the one the person works in, and adds the recipe to it', async () => {

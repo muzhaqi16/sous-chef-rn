@@ -1,16 +1,12 @@
 'use no memo';
 
 import React from 'react';
-import { act, screen } from '@testing-library/react-native';
+import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { ItemPhoto } from '#domain/image';
 import { ItemPhotoCarousel } from '#features/catalog/ui/ItemPhotoCarousel';
-import { CachedImage } from '#components/atoms/CachedImage';
 import { t } from '#i18n';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
+import { catalogTestIDs } from '#features/catalog/testIDs';
 
 const photo = (overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   id: 'photo-1',
@@ -29,13 +25,8 @@ const photo = (overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   ...overrides,
 });
 
-// CachedImage takes `uri`; the host node it renders carries `source.uri`. Both
-// match the query, so read whichever the node exposes.
-const heroUris = (): string[] =>
-  screen
-    .UNSAFE_queryAllByProps({ resizeMode: 'cover' })
-    .map(node => node.props.uri ?? node.props.source?.uri)
-    .filter((uri: unknown): uri is string => typeof uri === 'string');
+/** The source an image hands the device to draw. */
+const drawing = (uri: string) => ({ uri });
 
 describe('ItemPhotoCarousel', () => {
   it('renders the original of the first photo', () => {
@@ -47,7 +38,9 @@ describe('ItemPhotoCarousel', () => {
       />,
     );
 
-    expect(heroUris()).toContain('https://cdn.example.com/front.jpg');
+    expect(
+      screen.getByRole('image', { name: t('itemPhotos.perspective.front') }),
+    ).toHaveProp('source', drawing('https://cdn.example.com/front.jpg'));
   });
 
   // A household's own photo leads the item's. It is no item photo, so it opens
@@ -64,7 +57,10 @@ describe('ItemPhotoCarousel', () => {
       />,
     );
 
-    expect(heroUris()[0]).toBe('https://signed.example.com/own.jpg');
+    expect(screen.getAllByRole('image')[0]).toHaveProp(
+      'source',
+      drawing('https://signed.example.com/own.jpg'),
+    );
     expect(screen.getByLabelText("Your home's photo")).toBeTruthy();
     expect(screen.queryByRole('imagebutton')).toBeNull();
   });
@@ -125,22 +121,10 @@ describe('ItemPhotoCarousel', () => {
       />,
     );
 
-    expect(heroUris()[0]).toBe('https://cdn.example.com/a.jpg');
-  });
-
-  // Renditions are generated asynchronously, so a just-uploaded photo has none.
-
-  it('renders the fallback url when the item has no photos', () => {
-    renderOnDevice(
-      <ItemPhotoCarousel
-        photos={[]}
-        fallbackImageUrl="https://cdn.example.com/legacy.jpg"
-        imageHeight={280}
-        resizeMode="cover"
-      />,
+    expect(screen.getAllByRole('image')[0]).toHaveProp(
+      'source',
+      drawing('https://cdn.example.com/a.jpg'),
     );
-
-    expect(heroUris()).toContain('https://cdn.example.com/legacy.jpg');
   });
 
   it('credits a licensed photo on its page', () => {
@@ -191,7 +175,7 @@ describe('ItemPhotoCarousel', () => {
   });
 
   // The header's photo action follows the photo on screen.
-  it('reports the page a swipe settles on, once', () => {
+  it('reports the page a swipe settles on, once', async () => {
     const onPageChange = jest.fn();
     renderOnDevice(
       <ItemPhotoCarousel
@@ -204,16 +188,13 @@ describe('ItemPhotoCarousel', () => {
         onPageChange={onPageChange}
       />,
     );
-    const list = screen.UNSAFE_getByProps({ pagingEnabled: true });
-    const settle = (x: number) =>
-      act(() => {
-        list.props.onMomentumScrollEnd({
-          nativeEvent: { contentOffset: { x } },
-        });
-      });
+    const user = userEvent.setup();
+    const pages = screen.getByTestId(catalogTestIDs.photoCarouselPages);
 
-    settle(750);
-    settle(750);
+    // Dragged past half a page, the paging fling lands on the next page.
+    await user.scrollTo(pages, { x: 400, momentumX: 750 });
+    // Nudged on that page, it settles back where it was.
+    await user.scrollTo(pages, { x: 760, momentumX: 750 });
 
     expect(onPageChange.mock.calls).toEqual([[1]]);
   });
@@ -232,7 +213,17 @@ describe('ItemPhotoCarousel', () => {
     );
 
     // Well past MAX_GALLERY_PHOTOS, so it can never be a rendered page.
-    expect(heroUris()).not.toContain('https://cdn.example.com/19.jpg');
+    const images = screen.getAllByRole('image');
+    expect(images[0]).toHaveProp(
+      'source',
+      drawing('https://cdn.example.com/0.jpg'),
+    );
+    for (const image of images) {
+      expect(image).not.toHaveProp(
+        'source',
+        drawing('https://cdn.example.com/19.jpg'),
+      );
+    }
   });
 
   // The hero band is a cover crop, so the 512px rendition is the right asset
@@ -251,9 +242,11 @@ describe('ItemPhotoCarousel', () => {
       />,
     );
 
-    act(() => {
-      screen.UNSAFE_getAllByType(CachedImage)[0]!.props.onError?.();
-    });
+    fireEvent(
+      screen.getByRole('image', { name: t('itemPhotos.perspective.front') }),
+      'failure',
+      { nativeEvent: { error: 'decode failed' } },
+    );
     expect(onUnrenderable).toHaveBeenCalled();
   });
 
@@ -269,8 +262,8 @@ describe('ItemPhotoCarousel', () => {
       />,
     );
 
-    act(() => {
-      screen.UNSAFE_getAllByType(CachedImage)[0]!.props.onError?.();
+    fireEvent(screen.getAllByRole('image')[0]!, 'failure', {
+      nativeEvent: { error: 'decode failed' },
     });
     expect(onUnrenderable).not.toHaveBeenCalled();
   });

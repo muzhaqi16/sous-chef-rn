@@ -5,7 +5,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { useSettingsMirror } from '#bootstrap/useSettingsMirror';
 import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 import { useAccount } from '#entities/account/accountData';
@@ -18,7 +17,6 @@ import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useCurrencyPreference } from '../useCurrencyPreference';
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
   useStore.setState({
     user: {
@@ -32,7 +30,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
   useStore.setState({
     user: null,
     preferredCurrency: DEFAULT_CURRENCY,
@@ -135,6 +132,7 @@ function renderCurrency(update: Update, { realLinks = false } = {}) {
   return {
     ...rendered,
     sent: () => server.requestsFor(UpdateUserPreferencesDocument),
+    answered: () => server.answered(UpdateUserPreferencesDocument),
   };
 }
 
@@ -214,13 +212,13 @@ describe('useCurrencyPreference', () => {
   });
 
   it("shows the pick at once and writes it to the account's settings", async () => {
-    const { result, sent } = renderCurrency('applied');
+    const { result, sent, answered } = renderCurrency('applied');
 
     pickEuros(result);
     // Ahead of the round trip: the money on screen re-denominates at once.
     expect(result.current.preferredCurrency).toBe('EUR');
 
-    await drainTimers();
+    await answered();
 
     // The settings' own currency, sent as is.
     expect(sent()).toEqual([
@@ -236,7 +234,7 @@ describe('useCurrencyPreference', () => {
     const first = renderCurrency('applied');
 
     pickEuros(first.result);
-    await drainTimers();
+    await first.answered();
 
     // The answer is the account's row, which every launch reads.
     expect(first.result.current.onRow).toBe('EUR');
@@ -254,10 +252,10 @@ describe('useCurrencyPreference', () => {
   });
 
   it('puts the currency back and says so when the server refuses the pick', async () => {
-    const { result, sent } = renderCurrency('refused');
+    const { result, sent, answered } = renderCurrency('refused');
 
     pickEuros(result);
-    await drainTimers();
+    await answered();
 
     // The prompt, then the failure.
     expect(alertService.alert).toHaveBeenCalledTimes(2);
@@ -268,12 +266,12 @@ describe('useCurrencyPreference', () => {
   });
 
   it('puts the currency back and says so when the write cannot reach the server', async () => {
-    const { result, sent } = renderCurrency('unreachable', {
+    const { result, sent, answered } = renderCurrency('unreachable', {
       realLinks: true,
     });
 
     pickEuros(result);
-    await drainTimers();
+    await answered();
 
     // Never queued for later: the send failed, so the pick is undone.
     expect(sent()).toHaveLength(1);
@@ -292,7 +290,8 @@ describe('useCurrencyPreference', () => {
     });
 
     pickEuros(result);
-    await drainTimers();
+    // Offline the write is refused before it sends: its continuation runs.
+    await act(async () => undefined);
 
     expect(sent()).toEqual([]);
     expect(result.current.onRow).toBe('USD');

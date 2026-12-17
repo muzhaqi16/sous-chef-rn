@@ -98,6 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
         commonStyles.barInset,
         variantStyles.headerOverrides,
       ]}
+      testID={kitTestIDs.headerBar}
     >
       <BarActions actions={leading} onLayout={trackSide('left')} />
       {/* Title */}

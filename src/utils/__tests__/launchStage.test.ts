@@ -1,22 +1,18 @@
 import { requirePlatform } from '#platform/install';
-import { emitHistogram } from '#utils/emitHistogram';
+import { Telemetry } from '#services/telemetry';
 import { launchStage, resetLaunchStages } from '#utils/launchStage';
-
-// Jest runs no dynamic `import()`, so the telemetry the emitter loads lazily
-// never arrives here; the emit itself is the contract.
-jest.mock('#utils/emitHistogram');
 
 const environment = requirePlatform('environment');
 const start = globalThis as { __APP_START_TIMESTAMP?: number };
 
 const stagesSent = () =>
   jest
-    .mocked(emitHistogram)
+    .mocked(Telemetry.histogram)
     .mock.calls.filter(([name]) => name === 'app_launch_stage_ms');
 
 beforeEach(() => {
   resetLaunchStages();
-  jest.mocked(emitHistogram).mockClear();
+  jest.mocked(Telemetry.histogram).mockClear();
   start.__APP_START_TIMESTAMP = Date.now() - 250;
 });
 

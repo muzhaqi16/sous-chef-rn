@@ -6,6 +6,7 @@ import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { Text } from '#components/atoms/Text';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import type { PeriodGranularity } from '#features/pantry/domain/analytics';
@@ -109,6 +110,7 @@ export const LedgerTab: React.FC<
 
   return (
     <ScrollView
+      testID={pantryTestIDs.analyticsTab}
       style={styles.tabContent}
       contentContainerStyle={styles.tabScrollContent}
       refreshControl={

@@ -1,7 +1,5 @@
-import { errorService } from '#services/errorService';
+import { Telemetry } from '#services/telemetry';
 import { uploadTogether } from '../uploadTogether';
-
-jest.mock('#services/errorService');
 
 const options = { limitMs: 1000, operation: 'Upload test photo' };
 
@@ -36,7 +34,11 @@ describe('uploadTogether', () => {
 
     expect(keys).toBeNull();
     expect(stopped).toEqual([true]);
-    expect(errorService.reportError).toHaveBeenCalledTimes(1);
+    expect(Telemetry.trackError).toHaveBeenCalledTimes(1);
+    expect(Telemetry.trackError).toHaveBeenCalledWith(
+      'upload refused',
+      expect.objectContaining({ operation: 'Upload test photo' }),
+    );
   });
 
   it('gives up at the time limit and says so', async () => {
@@ -55,7 +57,7 @@ describe('uploadTogether', () => {
 
     expect(await pending).toBeNull();
     expect(onTimeout).toHaveBeenCalledTimes(1);
-    expect(errorService.reportError).not.toHaveBeenCalled();
+    expect(Telemetry.trackError).not.toHaveBeenCalled();
     jest.useRealTimers();
   });
 });

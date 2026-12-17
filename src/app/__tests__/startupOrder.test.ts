@@ -1,11 +1,6 @@
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
-// Registering the device runs in the background over native device APIs;
-// `deviceRegistration.test.ts` covers it.
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
 jest.mock('react-native-launch-arguments', () => ({
   LaunchArguments: { value: jest.fn() },
 }));
@@ -17,9 +12,11 @@ import { Environment } from '#utils/environment';
 import { Telemetry } from '#services/telemetry';
 import { HapticService } from '#services/haptic/HapticService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
-import { registerDeviceInBackground } from '#services/device/deviceRegistration';
-import * as deviceIdentity from '#services/auth/deviceId';
+import { getDeviceId } from '#services/auth/deviceId';
+import { RegisterDeviceDocument } from '#operations/auth/device.generated';
 import * as keychain from '#native/storage/keychain';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { useCoreStartup } from '#bootstrap/useCoreStartup';
 import { useMobileStartupHost } from '../mobileStartupHost';
 
@@ -29,10 +26,12 @@ const useStartupInit = () => useCoreStartup(useMobileStartupHost());
 /**
  * The order start-up depends on, whichever side of the core a step sits on:
  * launch-argument injection first (it signs an end-to-end run in and turns its
- * telemetry off), the device identity before what reports or registers, and
- * telemetry configured, then started, then reporting. Each step runs once.
+ * telemetry off), and telemetry configured, then started, then reporting. Each
+ * step runs once, and the device registers once, in the background.
  */
 const calls: string[] = [];
+let server: EdgeServer;
+
 const record =
   <T>(name: string, result: T) =>
   (...args: unknown[]): T => {
@@ -63,9 +62,6 @@ beforeEach(() => {
     .mockImplementation(record('launchArguments', {}));
   jest.mocked(Environment.allowsLaunchArgAuth).mockReturnValue(true);
   jest
-    .spyOn(deviceIdentity, 'ensureDeviceId')
-    .mockImplementation(record('deviceId', Promise.resolve('device-1')));
-  jest
     .spyOn(keychain, 'getLastBiometricEmail')
     .mockImplementation(record('storedCredentialCheck', Promise.resolve(null)));
   jest
@@ -95,13 +91,17 @@ beforeEach(() => {
   jest
     .spyOn(NativePerformanceService, 'cleanup')
     .mockImplementation(record('nativePerformance.stop', undefined));
-  jest
-    .mocked(registerDeviceInBackground)
-    .mockImplementation(record('deviceRegistration', undefined));
   jest.spyOn(globalThis, 'requestIdleCallback').mockImplementation(callback => {
     callback({ didTimeout: false, timeRemaining: () => 50 });
     return 0;
   });
+  server = new EdgeServer().answers(RegisterDeviceDocument, {
+    registerDevice: {
+      __typename: 'RegisterDevicePayload',
+      device: { __typename: 'Device', id: 'srv-1' },
+    },
+  });
+  deviceClient({ server });
 });
 
 const before = (first: string, second: string) => {
@@ -110,14 +110,8 @@ const before = (first: string, second: string) => {
   expect(steps().indexOf(first)).toBeLessThan(steps().indexOf(second));
 };
 
-// `app_startup_duration_ms` reports once per process, not per mount, so only
-// the first render here would see it: its own suite holds it.
-const steps = () =>
-  calls.filter(call => call !== 'telemetry.app_startup_duration_ms');
-
 const START_UP = [
   'launchArguments',
-  'deviceId',
   'storedCredentialCheck',
   'telemetry.configure',
   'telemetry.start',
@@ -125,16 +119,21 @@ const START_UP = [
   'telemetry.app_launched',
   'haptics',
   'nativePerformance',
-  'deviceRegistration',
 ].sort();
 
-it('runs each start-up step once', () => {
+// What the app's client reports for its requests is not a start-up step, nor
+// `app_startup_duration_ms`, which reports once per process: its own suite holds it.
+const steps = () => calls.filter(call => START_UP.includes(call));
+
+it('runs each start-up step once', async () => {
   renderHook(() => useStartupInit());
+  await server.receives(RegisterDeviceDocument);
 
   expect([...steps()].sort()).toEqual(START_UP);
+  expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
 });
 
-it('waits for the store to hydrate', () => {
+it('waits for the store to hydrate', async () => {
   useStore.setState({ isHydrated: false });
   renderHook(() => useStartupInit());
   expect(steps()).toEqual([]);
@@ -142,8 +141,10 @@ it('waits for the store to hydrate', () => {
   act(() => {
     useStore.setState({ isHydrated: true });
   });
+  await server.receives(RegisterDeviceDocument);
 
   expect([...steps()].sort()).toEqual(START_UP);
+  expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
 });
 
 it('stops the host when the root goes', () => {
@@ -151,13 +152,12 @@ it('stops the host when the root goes', () => {
 
   unmount();
 
-  expect(steps()).toContain('nativePerformance.stop');
+  expect(calls).toContain('nativePerformance.stop');
 });
 
 it('injects launch arguments before the core reads the session or telemetry', () => {
   renderHook(() => useStartupInit());
 
-  before('launchArguments', 'deviceId');
   before('launchArguments', 'telemetry.configure');
 });
 
@@ -171,8 +171,11 @@ it('configures telemetry, then starts it, then reports through it', () => {
   before('telemetry.start', 'nativePerformance');
 });
 
-it('settles the device identity before registering the device', () => {
+it('registers the device under the identity start-up settled', async () => {
   renderHook(() => useStartupInit());
+  await server.receives(RegisterDeviceDocument);
 
-  before('deviceId', 'deviceRegistration');
+  const [registration] = server.requestsFor(RegisterDeviceDocument);
+  expect(registration?.input).toMatchObject({ deviceId: getDeviceId() });
+  expect(getDeviceId()).toEqual(expect.stringMatching(/^device_/));
 });

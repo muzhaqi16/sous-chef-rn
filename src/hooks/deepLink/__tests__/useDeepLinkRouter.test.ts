@@ -9,6 +9,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { useInstallReferralStore } from '#store/installReferralStore';
+import { toastService } from '#services/toastService';
 
 /** The router on a screen that can open either join screen. */
 const renderRouter = () =>
@@ -133,7 +134,6 @@ describe('useDeepLinkRouter', () => {
   });
 
   it('discards a stale action with localized copy', () => {
-    const { toastService } = jest.requireMock('#services/toastService');
     useStore.setState({
       pendingDeepLinkAction: {
         type: 'join_home',

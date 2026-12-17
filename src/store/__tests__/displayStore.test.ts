@@ -12,9 +12,8 @@ import {
 const reopened = (): typeof useDisplayStore => {
   let store: typeof useDisplayStore | undefined;
   jest.isolateModules(() => {
-    ({ useDisplayStore: store } = jest.requireActual<
-      typeof import('#store/displayStore')
-    >('#store/displayStore'));
+    ({ useDisplayStore: store } =
+      require('#store/displayStore') as typeof import('#store/displayStore'));
   });
   if (!store) throw new Error('the display store did not load');
   return store;

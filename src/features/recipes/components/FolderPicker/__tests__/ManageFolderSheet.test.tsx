@@ -1,10 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { ManageFolderSheet } from '../ManageFolderSheet';
-
-jest.mock('#components/atoms/Icon', () => ({ Icon: () => null }));
 
 const renderSheet = (
   overrides: Partial<React.ComponentProps<typeof ManageFolderSheet>> = {},
@@ -34,7 +31,8 @@ const renameTo = async (name: string) => {
   );
   fireEvent.changeText(field, name);
   fireEvent(field, 'submitEditing');
-  await drainTimers();
+  // The form's validation resolves without a timer.
+  await act(async () => undefined);
 };
 
 describe('ManageFolderSheet delete confirmation', () => {
@@ -45,9 +43,6 @@ describe('ManageFolderSheet delete confirmation', () => {
 });
 
 describe('ManageFolderSheet rename', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
-
   it('says on the field that a name is needed, and renames nothing', async () => {
     const onRenameConfirm = jest.fn();
     renderSheet({ onRenameConfirm });

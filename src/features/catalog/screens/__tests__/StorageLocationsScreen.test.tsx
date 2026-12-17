@@ -18,7 +18,7 @@ import {
   type StorageLocationSeed,
 } from '#/test-utils/builders/storageLocation';
 import { kitTestIDs } from '#components/testIDs';
-import { DetailTemplate } from '#components/templates/DetailTemplate';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
@@ -29,6 +29,7 @@ import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { catalogScreens } from '../registration';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const HOME_ID = 'h1';
 
@@ -163,9 +164,9 @@ describe('the storage locations', () => {
     const server = openLocations({ feed: true });
     await reachRead(server);
 
-    act(() => {
-      screen.UNSAFE_getByType(DetailTemplate).props.onRefresh();
-    });
+    await pullToRefresh(
+      screen.getByTestId(catalogTestIDs.storageLocationsScroll),
+    );
     await reachRead(server, 2);
 
     expect(reachReads(server)).toHaveLength(2);

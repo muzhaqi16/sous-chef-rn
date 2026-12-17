@@ -1,21 +1,13 @@
 'use no memo';
 
-jest.mock('#services/permissions/PermissionService', () => ({
-  PermissionService: {
-    check: jest.fn().mockResolvedValue('granted'),
-    request: jest.fn().mockResolvedValue('granted'),
-    openSettings: jest.fn().mockResolvedValue(undefined),
-  },
-}));
-
 import { renderHook, act } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Linking, type AppStateStatus } from 'react-native';
+import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { usePermission } from '../usePermission';
-import {
-  PermissionService,
-  type AppPermission,
-} from '#services/permissions/PermissionService';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+import type { AppPermission } from '#services/permissions/PermissionService';
+
+const CAMERA = PERMISSIONS.IOS.CAMERA;
+const PHOTO_LIBRARY = PERMISSIONS.IOS.PHOTO_LIBRARY;
 
 /**
  * The RN jest mock leaves `AppState.addEventListener` as a jest.fn returning a
@@ -42,19 +34,17 @@ function findAppStateChangeCall() {
   };
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** Waits for the hook's latest check to answer, and its answer to render. */
+const checked = () =>
+  act(async () => {
+    await jest.mocked(check).mock.results.at(-1)?.value;
+  });
 
 describe('usePermission', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (PermissionService.check as jest.Mock).mockResolvedValue('granted');
-    (PermissionService.request as jest.Mock).mockResolvedValue('granted');
+    jest.mocked(check).mockResolvedValue(RESULTS.GRANTED);
+    jest.mocked(request).mockResolvedValue(RESULTS.GRANTED);
   });
 
   it('reports neither granted nor blocked before the check resolves', () => {
@@ -68,105 +58,106 @@ describe('usePermission', () => {
   it('checks permission on mount', async () => {
     renderHook(() => usePermission('camera'));
 
-    await drainTimers();
-    expect(PermissionService.check).toHaveBeenCalledWith('camera');
+    await checked();
+    expect(check).toHaveBeenCalledWith(CAMERA);
   });
 
   it('updates status after check resolves', async () => {
-    (PermissionService.check as jest.Mock).mockResolvedValue('granted');
+    jest.mocked(check).mockResolvedValue(RESULTS.GRANTED);
 
     const { result } = renderHook(() => usePermission('camera'));
 
-    await drainTimers();
+    await checked();
     expect(result.current.isGranted).toBe(true);
   });
 
   it('isBlocked is true when status is blocked', async () => {
-    (PermissionService.check as jest.Mock).mockResolvedValue('blocked');
+    jest.mocked(check).mockResolvedValue(RESULTS.BLOCKED);
 
     const { result } = renderHook(() => usePermission('camera'));
 
-    await drainTimers();
+    await checked();
     expect(result.current.isBlocked).toBe(true);
     expect(result.current.isGranted).toBe(false);
   });
 
-  it('request calls PermissionService.request and updates status', async () => {
-    (PermissionService.check as jest.Mock).mockResolvedValue('denied');
-    (PermissionService.request as jest.Mock).mockResolvedValue('granted');
+  it('asks the system for the permission and takes its answer', async () => {
+    jest.mocked(check).mockResolvedValue(RESULTS.DENIED);
+    jest.mocked(request).mockResolvedValue(RESULTS.GRANTED);
 
     const { result } = renderHook(() => usePermission('camera'));
 
-    await drainTimers();
+    await checked();
     expect(result.current.isChecking).toBe(false);
     expect(result.current.isGranted).toBe(false);
 
-    await drained(async () => {
+    await act(async () => {
       const requestResult = await result.current.request();
       expect(requestResult).toBe('granted');
     });
 
-    expect(PermissionService.request).toHaveBeenCalledWith('camera');
+    expect(request).toHaveBeenCalledWith(CAMERA);
     expect(result.current.isGranted).toBe(true);
   });
 
-  it('openSettings calls PermissionService.openSettings', async () => {
+  it("opens the app's page in system settings", async () => {
     const { result } = renderHook(() => usePermission('camera'));
 
-    await drained(() => result.current.openSettings());
+    await act(async () => {
+      await result.current.openSettings();
+    });
 
-    expect(PermissionService.openSettings).toHaveBeenCalled();
+    expect(Linking.openURL).toHaveBeenCalledWith('app-settings:');
   });
 
   it('re-checks permission when permission parameter changes', async () => {
-    (PermissionService.check as jest.Mock)
-      .mockResolvedValueOnce('granted')
-      .mockResolvedValueOnce('denied');
+    jest
+      .mocked(check)
+      .mockResolvedValueOnce(RESULTS.GRANTED)
+      .mockResolvedValueOnce(RESULTS.DENIED);
 
     const { result, rerender } = renderHook(
       ({ perm }: { perm: AppPermission }) => usePermission(perm),
       { initialProps: { perm: 'camera' } },
     );
 
-    await drainTimers();
+    await checked();
     expect(result.current.isGranted).toBe(true);
 
-    rerender({ perm: 'photos' as AppPermission });
+    rerender({ perm: 'photoLibrary' });
 
-    await drainTimers();
-    expect(PermissionService.check).toHaveBeenCalledWith('photos');
+    await checked();
+    expect(check).toHaveBeenCalledWith(PHOTO_LIBRARY);
   });
 
   it('re-checks the permission when the app returns to the foreground', async () => {
-    (PermissionService.check as jest.Mock).mockResolvedValue('blocked');
+    jest.mocked(check).mockResolvedValue(RESULTS.BLOCKED);
 
     const { result } = renderHook(() => usePermission('camera'));
 
-    await drainTimers();
+    await checked();
     expect(result.current.isBlocked).toBe(true);
 
     // The person grants the permission in system settings and comes back.
-    (PermissionService.check as jest.Mock)
-      .mockClear()
-      .mockResolvedValue('granted');
+    jest.mocked(check).mockClear().mockResolvedValue(RESULTS.GRANTED);
     const { notify } = findAppStateChangeCall();
 
     await act(async () => {
       notify('active');
     });
 
-    expect(PermissionService.check).toHaveBeenCalledWith('camera');
-    await drainTimers();
+    expect(check).toHaveBeenCalledWith(CAMERA);
+    await checked();
     expect(result.current.isGranted).toBe(true);
   });
 
   it('does not re-check while the app is leaving the foreground', async () => {
     const { result } = renderHook(() => usePermission('camera'));
 
-    await drainTimers();
+    await checked();
     expect(result.current.isChecking).toBe(false);
 
-    (PermissionService.check as jest.Mock).mockClear();
+    jest.mocked(check).mockClear();
     const { notify } = findAppStateChangeCall();
 
     await act(async () => {
@@ -174,40 +165,40 @@ describe('usePermission', () => {
       notify('inactive');
     });
 
-    expect(PermissionService.check).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
   });
 
   it('re-checks the newly requested permission after a permission change', async () => {
-    (PermissionService.check as jest.Mock).mockResolvedValue('denied');
+    jest.mocked(check).mockResolvedValue(RESULTS.DENIED);
 
     const { result, rerender } = renderHook(
       ({ perm }: { perm: AppPermission }) => usePermission(perm),
       { initialProps: { perm: 'camera' } },
     );
 
-    await drainTimers();
+    await checked();
     expect(result.current.isChecking).toBe(false);
 
-    rerender({ perm: 'photos' as AppPermission });
+    rerender({ perm: 'photoLibrary' });
 
-    await drainTimers();
-    expect(PermissionService.check).toHaveBeenCalledWith('photos');
+    await checked();
+    expect(check).toHaveBeenCalledWith(PHOTO_LIBRARY);
 
-    (PermissionService.check as jest.Mock).mockClear();
+    jest.mocked(check).mockClear();
     const { notify } = findAppStateChangeCall();
 
     await act(async () => {
       notify('active');
     });
 
-    expect(PermissionService.check).toHaveBeenCalledWith('photos');
-    expect(PermissionService.check).not.toHaveBeenCalledWith('camera');
+    expect(check).toHaveBeenCalledWith(PHOTO_LIBRARY);
+    expect(check).not.toHaveBeenCalledWith(CAMERA);
   });
 
   it('tears down the AppState subscription on unmount', async () => {
     const { result, unmount } = renderHook(() => usePermission('camera'));
 
-    await drainTimers();
+    await checked();
     expect(result.current.isChecking).toBe(false);
 
     const { subscription } = findAppStateChangeCall();

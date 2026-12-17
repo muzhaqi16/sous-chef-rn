@@ -1,19 +1,28 @@
 import React from 'react';
-import {
-  fireEvent,
-  render,
-  screen,
-  userEvent,
-} from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
+import { logger } from '#utils/environment';
 import {
   ProfileHero,
   type ProfileHeroProps,
 } from '#features/profile/components/ProfileHero';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
+// The device cannot load a picture: the native image view fails as it mounts.
+jest.mock('react-native-turbo-image', () => {
+  const R = jest.requireActual<typeof import('react')>('react');
+  const { View } = require('react-native');
+  class FailingImage extends R.Component<{
+    onFailure?: (event: object) => void;
+  }> {
+    override componentDidMount() {
+      this.props.onFailure?.({ nativeEvent: { error: 'unreachable' } });
+    }
+    override render() {
+      return R.createElement(View, this.props);
+    }
+  }
+  return { __esModule: true, default: FailingImage };
+});
 
 const Hero = (props: Omit<ProfileHeroProps, 'scrollY'>) => {
   const scrollY = useSharedValue(0);
@@ -32,8 +41,8 @@ describe('ProfileHero', () => {
 
   it('renders the name and the subtitle', () => {
     render(<Hero {...defaultProps} subtitle="john@example.com" />);
-    expect(screen.getByText('John Doe')).toBeTruthy();
-    expect(screen.getByText('john@example.com')).toBeTruthy();
+    expect(screen.getByText('John Doe')).toBeVisible();
+    expect(screen.getByText('john@example.com')).toBeVisible();
   });
 
   it('omits the subtitle when none is given', () => {
@@ -50,21 +59,19 @@ describe('ProfileHero', () => {
   it('opens the photo flow from the avatar', async () => {
     const user = userEvent.setup();
     render(<Hero {...defaultProps} />);
-    await user.press(screen.getByLabelText('Change photo'));
+    await user.press(screen.getByRole('button', { name: 'Change photo' }));
     expect(defaultProps.onAvatarPress).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the fallback icon when the avatar fails to load', () => {
+  it('reports an avatar that fails to load, and still offers a new photo', () => {
     render(
       <Hero {...defaultProps} avatarUrl="https://example.com/broken.jpg" />,
     );
-    const [image] = screen.UNSAFE_root.findAll(
-      node => typeof node.props.onFailure === 'function',
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Avatar image failed to load:',
+      'https://example.com/broken.jpg',
     );
-    if (!image) throw new Error('no avatar image rendered');
-    fireEvent(image, 'failure');
-    expect(
-      screen.UNSAFE_getAllByProps({ name: 'image-outline' }).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Change photo' })).toBeVisible();
   });
 });

@@ -11,33 +11,35 @@ import {
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
+import { isRecord } from '#utils/isRecord';
 import { CreateRecipeCaptureDocument } from '../useRecipeCapture.generated';
 import { useRecipeCapture, type CaptureStart } from '../useRecipeCapture';
 
-jest.mock('#utils/generateEntityId', () => ({
-  generateEntityId: () => 'capture-1',
-}));
 jest.mock('#utils/deviceLocale', () => ({
   getDeviceLocale: () => 'en-AU',
 }));
-// A resend waits a backoff first; the wait itself is not under test.
-jest.mock('#utils/backoff', () => ({
-  ...jest.requireActual('#utils/backoff'),
-  sleep: () => Promise.resolve(),
-}));
+
+/** How long the device waits before it first resends. */
+const FIRST_RESEND_MS = 2000;
 
 beforeEach(() => {
   jest.clearAllMocks();
   useRecipeCaptureStore.getState().reset();
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+/** The capture the server took in: the id the device minted, as `status`. */
 const accepted = (
+  id: string,
   status: RecipeCaptureStatus = RecipeCaptureStatus.Pending,
 ): AnswerOf<typeof CreateRecipeCaptureDocument> => ({
   createRecipeCapture: {
     __typename: 'CreateRecipeCapturePayload',
     recipeCapture: {
-      id: 'capture-1',
+      id,
       status,
       wasAlreadySaved: false,
       recipe: status === RecipeCaptureStatus.Saved ? { id: 'recipe-1' } : null,
@@ -49,14 +51,27 @@ const accepted = (
 
 /** A server that takes the capture in, as `status`. */
 const takesIn = (status?: RecipeCaptureStatus) =>
-  new EdgeServer().answers(CreateRecipeCaptureDocument, accepted(status));
+  new EdgeServer().answersFrom(CreateRecipeCaptureDocument, ({ input }) =>
+    accepted(String(input.id), status),
+  );
+
+/** The id the device minted for the capture, as the server received it. */
+const sentId = (server: EdgeServer) => {
+  const [first] = server.requestsFor(CreateRecipeCaptureDocument);
+  const input: unknown = first?.input;
+  return isRecord(input) ? input.id : undefined;
+};
+
+const URL_REQUEST = {
+  source: 'url',
+  url: 'https://www.example-cooking.com/miso-salmon/',
+} as const;
 
 async function startWith(
   server: EdgeServer,
-  request: Parameters<ReturnType<typeof useRecipeCapture>['start']>[0] = {
-    source: 'url',
-    url: 'https://www.example-cooking.com/miso-salmon/',
-  },
+  request: Parameters<
+    ReturnType<typeof useRecipeCapture>['start']
+  >[0] = URL_REQUEST,
 ) {
   const { result } = renderHookOnDevice(() => useRecipeCapture(), {
     link: server.link,
@@ -78,7 +93,7 @@ describe('useRecipeCapture', () => {
     expect(server.requestsFor(CreateRecipeCaptureDocument)).toEqual([
       {
         input: {
-          id: 'capture-1',
+          id: expect.any(String),
           url: 'https://www.example-cooking.com/miso-salmon/',
           language: 'en-AU',
         },
@@ -86,7 +101,7 @@ describe('useRecipeCapture', () => {
     ]);
     expect(useRecipeCaptureStore.getState().entries).toEqual([
       expect.objectContaining({
-        id: 'capture-1',
+        id: sentId(server),
         source: 'url',
         label: 'example-cooking.com',
         state: 'reading',
@@ -108,7 +123,7 @@ describe('useRecipeCapture', () => {
     expect(server.requestsFor(CreateRecipeCaptureDocument)).toEqual([
       {
         input: {
-          id: 'capture-1',
+          id: expect.any(String),
           text: 'Miso salmon for two\n2 tbsp white miso',
           sourceUrl: 'https://www.instagram.com/p/post/',
           language: 'en-AU',
@@ -118,17 +133,26 @@ describe('useRecipeCapture', () => {
   });
 
   it('resends a lost answer under the same id', async () => {
+    jest.useFakeTimers();
     const server = takesIn().fails(
       CreateRecipeCaptureDocument,
       new Error('Network request failed'),
       { times: 1 },
     );
+    const { result } = renderHookOnDevice(() => useRecipeCapture(), {
+      link: server.link,
+    });
 
-    const outcome = await startWith(server);
+    let outcome: CaptureStart | undefined;
+    await act(async () => {
+      const starting = result.current.start(URL_REQUEST);
+      await jest.advanceTimersByTimeAsync(FIRST_RESEND_MS);
+      outcome = await starting;
+    });
 
     expect(outcome).toEqual({ kind: 'started' });
     // Every attempt names the one capture, so the server queues it once.
-    const once = { input: expect.objectContaining({ id: 'capture-1' }) };
+    const once = { input: expect.objectContaining({ id: sentId(server) }) };
     expect(server.requestsFor(CreateRecipeCaptureDocument)).toEqual([
       once,
       once,
@@ -164,7 +188,8 @@ describe('useRecipeCapture', () => {
   });
 
   it('reports a capture a replay found already saved', async () => {
-    await startWith(takesIn(RecipeCaptureStatus.Saved));
+    const server = takesIn(RecipeCaptureStatus.Saved);
+    await startWith(server);
 
     expect(toastService.success).toHaveBeenCalledWith(
       '“Miso salmon” is saved to your recipes as a draft.',
@@ -173,7 +198,10 @@ describe('useRecipeCapture', () => {
       }),
     );
     expect(useRecipeCaptureStore.getState().held).toEqual([
-      expect.objectContaining({ captureId: 'capture-1', recipeId: 'recipe-1' }),
+      expect.objectContaining({
+        captureId: sentId(server),
+        recipeId: 'recipe-1',
+      }),
     ]);
   });
 });

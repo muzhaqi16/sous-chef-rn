@@ -1,5 +1,3 @@
-jest.mock('#services/errorService');
-
 import { act } from '@testing-library/react-native';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {

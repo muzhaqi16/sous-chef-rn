@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { anAccount, type BrandListSeed } from '#/test-utils/builders/account';
 import {
   EdgeServer,
@@ -9,64 +9,13 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
 import { profileTestIDs } from '#features/profile/testIDs';
 import {
   CreateBrandListDocument,
   UpdateBrandListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
 import { BrandListsScreen } from '../BrandListsScreen';
-import { drainTimers } from '#/test-utils/drainTimers';
-
-jest.mock('#components/templates/SubScreen', () => {
-  const { View, Pressable, Text } = require('react-native');
-  return {
-    SubScreen: ({
-      children,
-      actions = [],
-    }: {
-      children?: React.ReactNode;
-      actions?: { accessibilityLabel: string; onPress: () => void }[];
-    }) => (
-      <View>
-        {actions.map(action => (
-          <Pressable
-            key={action.accessibilityLabel}
-            accessibilityLabel={action.accessibilityLabel}
-            onPress={action.onPress}
-          >
-            <Text>{action.accessibilityLabel}</Text>
-          </Pressable>
-        ))}
-        {children}
-      </View>
-    ),
-  };
-});
-// The sheet's own form is the kit's; here, what the screen does with a name.
-jest.mock(
-  '#components/organisms/TextEditBottomSheet/TextEditBottomSheet',
-  () => {
-    const { Pressable, Text } = require('react-native');
-    return {
-      TextEditBottomSheet: ({
-        visible,
-        onSave,
-      }: {
-        visible: boolean;
-        onSave: (value: string) => void;
-      }) =>
-        visible ? (
-          <Pressable testID="name-sheet" onPress={() => onSave(' Snacks ')}>
-            <Text>name sheet</Text>
-          </Pressable>
-        ) : null,
-    };
-  },
-);
-
-jest.mock('#utils/generateEntityId', () => ({
-  generateEntityId: jest.fn(() => 'l-new'),
-}));
 
 const BOYCOTT: BrandListSeed = {
   id: 'l-boycott',
@@ -91,12 +40,10 @@ const openLists = (
 };
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
   useStore.setState({ isOnline: true, apiReachable: null });
 });
 
@@ -138,31 +85,40 @@ describe('BrandListsScreen', () => {
   it('makes a list from the name typed and opens it', async () => {
     const server = openLists(
       [],
-      new EdgeServer().answers(CreateBrandListDocument, {
+      new EdgeServer().answersFrom(CreateBrandListDocument, ({ input }) => ({
         createBrandList: {
           __typename: 'CreateBrandListPayload',
           brandList: {
-            id: 'l-new',
+            id: input.id,
             name: 'Snacks',
             isEnabled: true,
             version: 1,
           },
         },
-      }),
+      })),
     );
+    const user = userEvent.setup();
 
     expect(screen.getByText(t('brandLists.emptyTitle'))).toBeTruthy();
     // The header's action and the empty state's both make one.
-    const [headerAction] = screen.getAllByLabelText(t('brandLists.newList'));
-    fireEvent.press(headerAction!);
-    fireEvent.press(screen.getByTestId('name-sheet'));
+    const [headerAction] = screen.getAllByRole('button', {
+      name: t('brandLists.newList'),
+    });
+    await user.press(headerAction!);
+    await user.type(
+      screen.getByPlaceholderText(t('brandLists.namePlaceholder')),
+      ' Snacks ',
+    );
+    await user.press(screen.getByRole('button', { name: t('labels.save') }));
 
-    await drainTimers();
-    expect(server.requestsFor(CreateBrandListDocument)).toEqual([
-      { input: { id: 'l-new', name: 'Snacks', isEnabled: true } },
-    ]);
+    await server.answered(CreateBrandListDocument);
+    const [made] = server.requestsFor(CreateBrandListDocument);
+    expect(made).toEqual({
+      input: { id: expect.any(String), name: 'Snacks', isEnabled: true },
+    });
+    const listId = isRecord(made?.input) ? String(made.input.id) : '';
     expect(
-      screen.getByText(standInText('BrandList', { listId: 'l-new' })),
+      screen.getByText(standInText('BrandList', { listId })),
     ).toBeVisible();
   });
 });

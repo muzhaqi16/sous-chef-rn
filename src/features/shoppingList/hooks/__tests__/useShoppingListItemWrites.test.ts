@@ -5,7 +5,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
-import { drained } from '#/test-utils/drainTimers';
+import { settledInAct } from '#/test-utils/settledInAct';
 import type {
   LineEdit,
   ShownLabels,
@@ -25,8 +25,6 @@ jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
-
-jest.mock('#services/errorService');
 
 /** Milk on `list-1`, as the edit form opens on it. */
 const groceries = aShoppingList({
@@ -62,16 +60,13 @@ const editing = (server: EdgeServer) =>
 type Writes = ReturnType<typeof editing>;
 
 const edit = (writes: Writes, change: LineEdit, labels = NO_LABELS) =>
-  drained(() => writes.current.updateItem('item-1', change, labels, jest.fn()));
+  settledInAct(() =>
+    writes.current.updateItem('item-1', change, labels, jest.fn()),
+  );
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
   jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.');
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 describe('useShoppingListItemWrites.updateItem', () => {
@@ -276,7 +271,7 @@ describe('useShoppingListItemWrites.createItem', () => {
   it('says so when an add leaves the line it joined with no package size', async () => {
     const add = adding(adds(new EdgeServer(), { wasPackageSizeCleared: true }));
 
-    await drained(() =>
+    await settledInAct(() =>
       add.current.writes.createItem(
         { itemName: 'Pasta sauce', quantity: 1 },
         { ...sauce, netWeight: { netWeight: 22, netWeightUnitId: 'u-oz' } },
@@ -291,7 +286,7 @@ describe('useShoppingListItemWrites.createItem', () => {
   it('says nothing when the line keeps its size', async () => {
     const add = adding(adds(new EdgeServer()));
 
-    await drained(() =>
+    await settledInAct(() =>
       add.current.writes.createItem(
         { itemName: 'Pasta sauce', quantity: 1 },
         sauce,
@@ -335,7 +330,7 @@ describe('useShoppingListItemWrites.createItem, for a typed name', () => {
   it('keeps the item the API created under the minted id', async () => {
     const add = adding(adds(new EdgeServer(), { servedItemId: 'item-minted' }));
 
-    await drained(() =>
+    await settledInAct(() =>
       add.current.writes.createItem(
         { itemName: 'Cubanelle pepper', quantity: 1 },
         { item: typed, quantity: '1' },

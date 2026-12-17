@@ -322,6 +322,7 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
         presentationStyle="overFullScreen"
         onRequestClose={handleRequestClose}
         onDismiss={handleClosed}
+        testID={kitTestIDs.alertWindow}
       >
         <AlertStack
           alerts={alerts}

@@ -1,11 +1,6 @@
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
-// Registering the device runs in the background over native device APIs;
-// `deviceRegistration.test.ts` covers it.
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
 // Whether a mail app opens is the device's to say.
 jest.mock('#native/mailApp', () => ({
   canOpenMailApp: () => Promise.resolve(false),

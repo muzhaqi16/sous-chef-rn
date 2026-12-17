@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { anAccount } from '#/test-utils/builders/account';
 import {
@@ -8,7 +8,6 @@ import {
   type PantryItemBatchSeed,
 } from '#/test-utils/builders/pantry';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   usePantryItem,
   usePantryItemBatch,
@@ -41,14 +40,6 @@ const twoPantries = () => [
   }),
   aPantry({ id: 'p2', items: [aPantryItem({ id: 'oats' })] }),
 ];
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe('pantry item data', () => {
   it('reads an item and its batch the device holds, in the app’s terms', () => {
@@ -137,14 +128,13 @@ describe('pantry item data', () => {
 
   // A column the row never filled (an update added it before the row was
   // read in full) would show what it does not have.
-  it('reads nothing of a row missing a field it reads', async () => {
+  it('reads nothing of a row missing a field it reads', () => {
     seedDevice();
     landListSeed({ __typename: 'PantryItem', id: 'i1', itemName: 'Milk' });
     landListSeed({ __typename: 'PantryItem', id: 'i1', quantity: null });
 
     expect(renderHook(() => usePantryItem('i1')).result.current).toBeNull();
     const { result } = renderHook(() => usePantryItems(['i1']));
-    await drainTimers();
     expect(result.current).toEqual([]);
   });
 
@@ -157,7 +147,7 @@ describe('pantry item data', () => {
     ).toBeNull();
   });
 
-  it("lists a stack's own batches", async () => {
+  it("lists a stack's own batches", () => {
     seedDevice(
       pantryWith(
         [aPantryItemBatch({ id: 'r1' }), aPantryItemBatch({ id: 'r2' })],
@@ -165,47 +155,41 @@ describe('pantry item data', () => {
       ),
     );
     const { result } = renderHook(() => usePantryItemBatches('rice'));
-    await drainTimers();
 
     expect(result.current.map(batch => batch.id).sort()).toEqual(['r1', 'r2']);
   });
 
-  it("keeps a batch's value while another stack's batch changes", async () => {
+  it("keeps a batch's value while another stack's batch changes", () => {
     const rice = [aPantryItemBatch({ id: 'r1', quantity: 2 })];
     seedDevice(pantryWith(rice, [aPantryItemBatch({ id: 'b1', quantity: 1 })]));
     const { result } = renderHook(() => usePantryItemBatches('rice'));
-    await drainTimers();
     const [before] = result.current;
 
-    await drained(async () => {
+    act(() => {
       seedDevice(
         pantryWith(rice, [aPantryItemBatch({ id: 'b1', quantity: 4 })]),
       );
-      await Promise.resolve();
     });
 
     expect(result.current[0]).toBe(before);
   });
 
-  it('reads a changed batch anew', async () => {
+  it('reads a changed batch anew', () => {
     seedDevice(pantryWith([aPantryItemBatch({ id: 'r1', quantity: 2 })], []));
     const { result } = renderHook(() => usePantryItemBatches('rice'));
-    await drainTimers();
 
-    await drained(async () => {
+    act(() => {
       seedDevice(pantryWith([aPantryItemBatch({ id: 'r1', quantity: 5 })], []));
-      await Promise.resolve();
     });
 
     expect(result.current[0]?.quantity).toBe(5);
   });
 
-  it('lists the stacks of the ids it holds, in their order', async () => {
+  it('lists the stacks of the ids it holds, in their order', () => {
     seedDevice(...twoPantries());
     const { result } = renderHook(() =>
       usePantryItems(['oats', 'lentils', 'rice']),
     );
-    await drainTimers();
 
     expect(result.current.map(({ id, itemId }) => [id, itemId])).toEqual([
       ['oats', 'item-oats'],
@@ -213,21 +197,19 @@ describe('pantry item data', () => {
     ]);
   });
 
-  it("keeps a stack's value while another stack changes", async () => {
+  it("keeps a stack's value while another stack changes", () => {
     seedDevice(...twoPantries());
     const { result } = renderHook(() => usePantryItems(['beans', 'rice']));
-    await drainTimers();
     const rice = () => result.current.find(stack => stack.id === 'rice');
     const before = rice();
 
-    await drained(async () => {
+    act(() => {
       seedDevice(
         aPantry({
           id: 'p1',
           items: [aPantryItem({ id: 'beans', quantity: 4 })],
         }),
       );
-      await Promise.resolve();
     });
 
     expect(result.current.find(stack => stack.id === 'beans')?.quantity).toBe(
@@ -236,7 +218,7 @@ describe('pantry item data', () => {
     expect(rice()).toBe(before);
   });
 
-  it("lists a pantry's stacks, newest added first", async () => {
+  it("lists a pantry's stacks, newest added first", () => {
     seedDevice(
       aPantry({
         id: 'p1',
@@ -248,42 +230,37 @@ describe('pantry item data', () => {
       aPantry({ id: 'p2', items: [aPantryItem({ id: 'oats' })] }),
     );
     const { result } = renderHook(() => usePantryItemsIn('p1'));
-    await drainTimers();
 
     expect(result.current?.map(stack => stack.id)).toEqual(['rice', 'beans']);
   });
 
-  it('reads a pantry the feed has not read in full as not held', async () => {
+  it('reads a pantry the feed has not read in full as not held', () => {
     seedDevice(anAccount());
     const { result } = renderHook(() => usePantryItemsIn('p1'));
-    await drainTimers();
 
     expect(result.current).toBeUndefined();
   });
 
-  it('lists nothing in a pantry the person no longer reaches', async () => {
+  it('lists nothing in a pantry the person no longer reaches', () => {
     seedDevice(...twoPantries());
     const { result } = renderHook(() => usePantryItemsIn('p9'));
-    await drainTimers();
 
     expect(result.current).toEqual([]);
   });
 
-  it("keeps a pantry's list while another pantry changes", async () => {
+  it("keeps a pantry's list while another pantry changes", () => {
     seedDevice(...twoPantries());
     const { result, rerender } = renderHook(() => usePantryItemsIn('p1'));
-    await drainTimers();
     const before = result.current;
     rerender({});
 
-    await drained(async () => {
+    act(() => {
       seedDevice(
         aPantry({
           id: 'p2',
           items: [aPantryItem({ id: 'oats', quantity: 4 })],
         }),
       );
-      await Promise.resolve();
     });
 
     expect(before).toHaveLength(2);

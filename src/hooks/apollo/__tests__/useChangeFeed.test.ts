@@ -2,7 +2,6 @@ import { ApolloLink } from '@apollo/client';
 import { Observable } from 'rxjs';
 import { act } from '@testing-library/react-native';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { errorService } from '#services/errorService';
 import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
@@ -146,8 +145,7 @@ describe('what a poke reaches', () => {
 
 describe('a failure of the live channel', () => {
   // The device's only subscription: refused, it gets no live updates at all.
-  it('is reported when the transport did not cause it', async () => {
-    jest.useFakeTimers();
+  it('is reported when the transport did not cause it', () => {
     const report = jest.spyOn(errorService, 'reportError').mockImplementation();
     const refusing = new ApolloLink(
       () =>
@@ -168,7 +166,6 @@ describe('a failure of the live channel', () => {
       operationMocks: [],
       links: [refusing],
     });
-    await drainTimers();
 
     expect(report).toHaveBeenCalledWith(
       expect.any(Error),
@@ -178,6 +175,5 @@ describe('a failure of the live channel', () => {
       }),
     );
     report.mockRestore();
-    jest.useRealTimers();
   });
 });

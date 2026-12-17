@@ -1,27 +1,5 @@
 'use no memo';
 
-jest.mock('#services/performance/types', () => ({
-  DEFAULT_PERFORMANCE_CONFIG: {
-    enabled: true,
-    trackRenders: true,
-    trackMemory: false,
-    trackScreens: true,
-    sampleRate: 1.0,
-    flashListInstrumentationSampleRate: 1.0,
-    memoryWarningThreshold: 80,
-    maxMemorySnapshots: 100,
-  },
-}));
-
-const mockRecordScreenTransition = jest.fn();
-jest.mock('#store/performanceStore', () => ({
-  usePerformanceStore: {
-    getState: jest.fn(() => ({
-      recordScreenTransition: mockRecordScreenTransition,
-    })),
-  },
-}));
-
 import { CommonActions } from '@react-navigation/native';
 import { act } from '@testing-library/react-native';
 import {
@@ -32,6 +10,7 @@ import { navigationRef } from '#services/NavigationService';
 import { useScreenTransition } from '../useScreenTransition';
 import performance from 'react-native-performance';
 import { Telemetry } from '#services/telemetry';
+import { usePerformanceStore } from '#store/performanceStore';
 
 describe('useScreenTransition', () => {
   beforeEach(() => {
@@ -89,17 +68,17 @@ describe('useScreenTransition', () => {
 
     try {
       renderHookOnDevice(() => useScreenTransition('SlowScreen'));
-      jest.runAllTimers();
+      // React Native's Jest preset runs a frame as a 0 ms `setTimeout`.
+      jest.advanceTimersByTime(0);
 
       const call = (Telemetry.increment as jest.Mock).mock.calls.find(
         c => c[0] === 'slow_screen_transitions_total',
       );
       expect(call).toBeDefined();
       expect(call![2]).toEqual({ screen: 'SlowScreen' });
-      expect(mockRecordScreenTransition).toHaveBeenCalledWith(
-        'SlowScreen',
-        600,
-      );
+      expect(
+        usePerformanceStore.getState().getScreenMetrics('SlowScreen'),
+      ).toMatchObject({ transitionCount: 1, lastInteractiveTime: 600 });
     } finally {
       jest.useRealTimers();
       (performance.measure as jest.Mock).mockReset();

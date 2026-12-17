@@ -77,6 +77,11 @@ export const pantryTestIDs = {
   /** A row by its item id; it is also the row's swipe-action prefix. */
   item: (itemId: string) => `${ITEM}-${itemId}`,
   itemQuantity: (itemId: string) => `${ITEM}-${itemId}-quantity`,
+  /** The analytics tab shown, which a pull refreshes. */
+  analyticsTab: 'pantry-analytics-tab',
+  /** A row's photo, and the status line under its name. */
+  itemPhoto: (itemId: string) => `${ITEM}-${itemId}-photo`,
+  itemStatus: (itemId: string) => `${ITEM}-${itemId}-status`,
   /** A swipe action on any row, for a test that cannot know the item id. */
   anyItemSwipeAction: (actionKey: string) =>
     new RegExp(`^${ITEM}-.+-${actionKey}$`),

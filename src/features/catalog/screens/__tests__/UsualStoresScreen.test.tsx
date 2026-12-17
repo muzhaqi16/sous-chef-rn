@@ -24,8 +24,6 @@ import {
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { catalogScreens } from '../registration';
 
-jest.mock('#hooks/performance/useScreenTransition');
-
 const BANKSVILLE: UsualStoreSeed = {
   store: { id: 's1', name: 'Giant Eagle Banksville' },
   addedVia: 'RECEIPT',

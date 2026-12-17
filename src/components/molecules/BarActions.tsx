@@ -14,6 +14,7 @@ import { sizes } from '#theme/foundations/sizes';
 import type { Theme } from '#theme/themes';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { commonStyles } from '#styles/commonStyles';
+import { kitTestIDs } from '#components/testIDs';
 
 type MeasureHandler = NonNullable<HeaderAction['onMeasure']>;
 
@@ -136,7 +137,11 @@ export const BarActions: React.FC<BarActionsProps> = ({
   // An empty group pulled out would hand its pull to the title beside it.
   const pulled = placement === 'gutter' && (actions.length > 0 || !!leading);
   return (
-    <View style={styles.group(pulled)} onLayout={onLayout}>
+    <View
+      style={styles.group(pulled)}
+      onLayout={onLayout}
+      testID={kitTestIDs.barActions}
+    >
       {leading}
       {actions.map((action, index) => (
         <BarActionButton

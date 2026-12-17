@@ -1,10 +1,17 @@
-import React, { useEffect, useRef } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import React from 'react';
+import {
+  act,
+  render,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import { withSpring } from 'react-native-reanimated';
 import { Text } from '#components/atoms/Text';
 import { scheduleOnRN } from 'react-native-worklets';
+import { trigger as buzz } from 'react-native-haptic-feedback';
 import { ToastProvider } from '../Toast';
 import type {
   ToastOptions,
@@ -14,41 +21,40 @@ import type {
 import { toastHoldMs } from '#platform/presenters';
 import { requirePlatform } from '#platform/install';
 import { TOUCH_TARGET_MIN } from '#theme/touchTarget';
+import { lightTheme } from '#theme/themes';
+import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
 import { TOAST } from '#constants/animations';
-import { HapticService } from '#services/haptic/HapticService';
-import { _setToastsShowing } from '#services/toastService';
+import { _setToastDispatch, _setToastsShowing } from '#services/toastService';
 
-// `_setToastDispatch` is the ONLY way into the provider, so the mock captures
-// what it registers rather than discarding it; the helpers below fire through
-// that, the same path `toastService` takes in production. A child's effects run
-// BEFORE its parent's, so a helper firing on mount fires before the provider has
-// registered — those toasts queue here and the registration drains them, which
-// is what the real `toastService` does with a pre-mount toast (minus the drop).
-let registered: ToastPresenter | null = null;
-const pending: ToastOptions[] = [];
-const dispatchToast: ToastPresenter = opts => {
-  if (registered) registered(opts);
-  else pending.push(opts);
+/**
+ * What the mounted provider registered with the toast service, which
+ * `jest.setup.js` fakes: the path every toast takes in production.
+ */
+const presenter = (): ToastPresenter => {
+  const [present] = jest.mocked(_setToastDispatch).mock.lastCall ?? [];
+  if (!present) throw new Error('No ToastProvider has registered');
+  return present;
 };
-jest.mock('#services/toastService', () => ({
-  _setToastDispatch: jest.fn((fn: ToastPresenter) => {
-    registered = fn;
-    while (pending.length) fn(pending.shift() as ToastOptions);
-  }),
-  _setToastsShowing: jest.fn(),
-  toastService: {
-    success: jest.fn(),
-    error: jest.fn(),
-    info: jest.fn(),
-  },
-}));
 
-// Each test mounts its own provider; without this the dispatch still points at
-// the previous test's unmounted one.
+/** Mounts the provider, then shows a toast through it. */
+const showToast = (opts: ToastOptions) => {
+  render(
+    <ToastProvider>
+      <Text>Trigger</Text>
+    </ToastProvider>,
+  );
+  act(() => {
+    presenter()(opts);
+  });
+};
+
+/** The toast card of `type`; it stays mounted after it leaves. */
+const card = (type: ToastType = 'success') =>
+  screen.getByTestId(kitTestIDs.toast(type));
+
 beforeEach(() => {
-  registered = null;
-  pending.length = 0;
+  jest.mocked(buzz).mockClear();
 });
 
 const usePanGestureMock = usePanGesture as unknown as jest.Mock;
@@ -61,33 +67,6 @@ const getLatestPanGesture = () => {
   return results[results.length - 1]!.value;
 };
 
-// Helper component that triggers a toast once on mount
-const ToastTrigger: React.FC<{
-  message: string;
-  detail?: string;
-  type?: ToastType;
-  action?: { label: string; onPress: () => void };
-}> = ({ message, detail, type, action }) => {
-  const triggered = useRef(false);
-  useEffect(() => {
-    if (!triggered.current) {
-      triggered.current = true;
-      dispatchToast({ message, detail, type, action });
-    }
-  }, [message, detail, type, action]);
-  return <Text>Trigger</Text>;
-};
-
-// Hands the registered dispatch back out so a test can fire toasts on demand.
-const ToastCapture: React.FC<{ onReady: (show: ToastPresenter) => void }> = ({
-  onReady,
-}) => {
-  useEffect(() => {
-    onReady(dispatchToast);
-  }, [onReady]);
-  return null;
-};
-
 describe('ToastProvider', () => {
   it('renders children', () => {
     render(
@@ -95,139 +74,94 @@ describe('ToastProvider', () => {
         <Text>Child Content</Text>
       </ToastProvider>,
     );
-    expect(screen.getByText('Child Content')).toBeTruthy();
+    expect(screen.getByText('Child Content')).toBeOnTheScreen();
   });
 
   it.each([
-    ['success', 'success'],
-    ['error', 'error'],
-    ['warning', 'warning'],
+    ['success', 'notificationSuccess'],
+    ['error', 'notificationError'],
+    ['warning', 'notificationWarning'],
   ] as const)('pairs a %s toast with its haptic', (type, haptic) => {
-    const fired = jest.spyOn(HapticService, haptic).mockImplementation();
-    render(
-      <ToastProvider>
-        <ToastTrigger message="Outcome" type={type} />
-      </ToastProvider>,
-    );
+    showToast({ message: 'Outcome', type });
 
-    expect(fired).toHaveBeenCalledTimes(1);
-    fired.mockRestore();
+    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(buzz).toHaveBeenCalledWith(haptic, expect.anything());
   });
 
   it('keeps an info toast silent', () => {
-    const haptics = (['success', 'error', 'warning'] as const).map(type =>
-      jest.spyOn(HapticService, type).mockImplementation(),
-    );
-    render(
-      <ToastProvider>
-        <ToastTrigger message="FYI" type="info" />
-      </ToastProvider>,
-    );
+    showToast({ message: 'FYI', type: 'info' });
 
-    for (const haptic of haptics) {
-      expect(haptic).not.toHaveBeenCalled();
-      haptic.mockRestore();
-    }
+    expect(buzz).not.toHaveBeenCalled();
   });
 
   it('shows a toast fired through the registered dispatch', () => {
-    render(
-      <ToastProvider>
-        <ToastTrigger message="Hello" />
-      </ToastProvider>,
-    );
-    expect(screen.getByText('Trigger')).toBeTruthy();
+    showToast({ message: 'Hello' });
+    expect(screen.getByText('Trigger')).toBeOnTheScreen();
+    expect(screen.getByRole('alert', { name: 'Hello' })).toBeOnTheScreen();
   });
 
   it('displays toast message', () => {
-    render(
-      <ToastProvider>
-        <ToastTrigger message="Toast message" />
-      </ToastProvider>,
+    showToast({ message: 'Toast message' });
+    expect(screen.getByTestId(kitTestIDs.toastMessage)).toHaveTextContent(
+      'Toast message',
     );
-    expect(screen.getByTestId('toast-message')).toBeTruthy();
-    expect(screen.getByText('Toast message')).toBeTruthy();
   });
 
   it('displays toast with success type', () => {
-    render(
-      <ToastProvider>
-        <ToastTrigger message="Saved!" type="success" />
-      </ToastProvider>,
-    );
-    expect(screen.getByTestId('toast-success')).toBeTruthy();
+    showToast({ message: 'Saved!', type: 'success' });
+    expect(card('success')).toBeOnTheScreen();
   });
 
   it('displays toast with error type', () => {
-    render(
-      <ToastProvider>
-        <ToastTrigger message="Failed!" type="error" />
-      </ToastProvider>,
-    );
-    expect(screen.getByTestId('toast-error')).toBeTruthy();
+    showToast({ message: 'Failed!', type: 'error' });
+    expect(card('error')).toBeOnTheScreen();
   });
 
   it('renders toast with warning type without crashing', () => {
-    render(
-      <ToastProvider>
-        <ToastTrigger message="Warning!" type="warning" />
-      </ToastProvider>,
-    );
-    expect(screen.getByTestId('toast-warning')).toBeTruthy();
-    expect(screen.getByText('Warning!')).toBeTruthy();
+    showToast({ message: 'Warning!', type: 'warning' });
+    expect(card('warning')).toBeOnTheScreen();
+    expect(screen.getByText('Warning!')).toBeOnTheScreen();
   });
 
   it('renders action button when action is provided', () => {
     const onPress = jest.fn();
-    render(
-      <ToastProvider>
-        <ToastTrigger
-          message="Failed!"
-          type="error"
-          action={{ label: 'Retry', onPress }}
-        />
-      </ToastProvider>,
-    );
-    expect(screen.getByText('Retry')).toBeTruthy();
+    showToast({
+      message: 'Failed!',
+      type: 'error',
+      action: { label: 'Retry', onPress },
+    });
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeOnTheScreen();
   });
 
   describe('detail', () => {
     it('renders the detail under the message, in the smaller role', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger
-            message="Can't reach the server"
-            detail="Changes will sync when it's back"
-            type="warning"
-          />
-        </ToastProvider>,
-      );
+      showToast({
+        message: "Can't reach the server",
+        detail: "Changes will sync when it's back",
+        type: 'warning',
+      });
 
-      const message = screen.getByTestId('toast-message');
-      const detail = screen.getByTestId('toast-detail');
-      expect(message).toHaveTextContent("Can't reach the server");
-      expect(detail).toHaveTextContent("Changes will sync when it's back");
-      const texts = screen.UNSAFE_getAllByType(Text);
-      const [title, body] = ['toast-message', 'toast-detail'].map(id =>
-        texts.find(text => text.props.testID === id),
+      const alert = screen.getByRole('alert', {
+        name: "Can't reach the server, Changes will sync when it's back",
+      });
+      const message = within(alert).getByText("Can't reach the server");
+      const detail = within(alert).getByText(
+        "Changes will sync when it's back",
       );
-      expect(title?.props.role).toBe('bodyStrong');
-      expect(body?.props.role).toBe('caption');
-      // One column, message first: the detail sits under it, left-aligned.
-      expect(body?.parent).toBe(title?.parent);
-      expect(texts.indexOf(title!)).toBeLessThan(texts.indexOf(body!));
+      expect(message).toHaveStyle(lightTheme.type.bodyStrong);
+      expect(detail).toHaveStyle(lightTheme.type.caption);
+      // Message first, the detail under it.
+      expect(alert).toHaveTextContent(
+        "Can't reach the serverChanges will sync when it's back",
+      );
     });
 
     it('labels the card with the message and the detail', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger
-            message="You're offline"
-            detail="2 changes will sync when you're back online"
-            type="warning"
-          />
-        </ToastProvider>,
-      );
+      showToast({
+        message: "You're offline",
+        detail: "2 changes will sync when you're back online",
+        type: 'warning',
+      });
 
       expect(
         screen.getByRole('alert', {
@@ -237,14 +171,12 @@ describe('ToastProvider', () => {
     });
 
     it('leaves a toast without one as it was', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Saved" type="success" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Saved', type: 'success' });
 
-      expect(screen.queryByTestId('toast-detail')).toBeNull();
-      expect(screen.getByTestId('toast-message')).toHaveTextContent('Saved');
+      expect(screen.queryByTestId(kitTestIDs.toastDetail)).toBeNull();
+      expect(screen.getByTestId(kitTestIDs.toastMessage)).toHaveTextContent(
+        'Saved',
+      );
       expect(screen.getByRole('alert', { name: 'Saved' })).toBeOnTheScreen();
     });
   });
@@ -256,21 +188,13 @@ describe('ToastProvider', () => {
     });
 
     it('configures the pan gesture with a 10pt activation threshold', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Hello" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Hello' });
       const gesture = getLatestPanGesture();
       expect(gesture.minDistance).toBe(10);
     });
 
     it('dismisses on upward swipe past threshold', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Hello" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Hello' });
       const gesture = getLatestPanGesture();
       const onEnd = gesture.onDeactivate;
 
@@ -281,11 +205,7 @@ describe('ToastProvider', () => {
     });
 
     it('dismisses on horizontal swipe past threshold', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Hello" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Hello' });
       const gesture = getLatestPanGesture();
       const onEnd = gesture.onDeactivate;
 
@@ -295,11 +215,7 @@ describe('ToastProvider', () => {
     });
 
     it('does not dismiss on small swipe below threshold', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Hello" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Hello' });
       const gesture = getLatestPanGesture();
       const onEnd = gesture.onDeactivate;
 
@@ -309,11 +225,7 @@ describe('ToastProvider', () => {
     });
 
     it('does not dismiss on downward swipe (top-positioned toast)', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Hello" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Hello' });
       const gesture = getLatestPanGesture();
       const onEnd = gesture.onDeactivate;
 
@@ -348,42 +260,22 @@ describe('ToastProvider', () => {
       withSpringMock.mockImplementation(passThrough);
     });
 
-    /** `pointerEvents` tracks whether a toast is still the live one. */
-    const isLive = () =>
-      screen.getByTestId('toast-success').props.pointerEvents === 'auto';
-
-    const showToastNow = (opts: Parameters<ToastPresenter>[0]) => {
-      let show: ToastPresenter | undefined;
-      render(
-        <ToastProvider>
-          <ToastCapture
-            onReady={fn => {
-              show = fn;
-            }}
-          />
-        </ToastProvider>,
-      );
-      act(() => {
-        show?.(opts);
-      });
-    };
-
     /** Live just before its hold ends, gone just after. */
     const expectHeldFor = (ms: number) => {
       act(() => {
         jest.advanceTimersByTime(ms - 50);
       });
-      expect(isLive()).toBe(true);
+      expect(card()).toHaveProp('pointerEvents', 'auto');
 
       act(() => {
         jest.advanceTimersByTime(100);
       });
-      expect(isLive()).toBe(false);
+      expect(card()).toHaveProp('pointerEvents', 'none');
     };
 
     it('holds a toast for the time it takes to read', () => {
       const toast: ToastOptions = { message: 'Saved', type: 'success' };
-      showToastNow(toast);
+      showToast(toast);
 
       expectHeldFor(toastHoldMs(toast));
     });
@@ -397,7 +289,7 @@ describe('ToastProvider', () => {
       expect(toastHoldMs(toast)).toBeGreaterThan(
         toastHoldMs({ message: 'Saved' }) + 3000,
       );
-      showToastNow(toast);
+      showToast(toast);
 
       expectHeldFor(toastHoldMs(toast));
     });
@@ -411,7 +303,7 @@ describe('ToastProvider', () => {
       expect(toastHoldMs(toast)).toBeGreaterThan(
         toastHoldMs({ message: 'Saved Undo' }),
       );
-      showToastNow(toast);
+      showToast(toast);
 
       expectHeldFor(toastHoldMs(toast));
     });
@@ -429,7 +321,7 @@ describe('ToastProvider', () => {
           return () => {};
         });
       try {
-        showToastNow({
+        showToast({
           message: 'Item removed',
           type: 'success',
           action: { label: 'Undo', onPress: jest.fn() },
@@ -444,7 +336,7 @@ describe('ToastProvider', () => {
     describe('under a screen reader', () => {
       const closeButton = () =>
         screen.queryByRole('button', { name: t('labels.close') });
-      const withReader = (run: () => void) => {
+      const withReader = async (run: () => Promise<void> | void) => {
         const reader = jest
           .spyOn(requirePlatform('screenReader'), 'subscribe')
           .mockImplementation(listener => {
@@ -452,15 +344,17 @@ describe('ToastProvider', () => {
             return () => {};
           });
         try {
-          run();
+          await run();
         } finally {
           reader.mockRestore();
         }
       };
+      const user = () =>
+        userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
-      it('keeps a toast with an action until the person closes it', () => {
-        withReader(() => {
-          showToastNow({
+      it('keeps a toast with an action until the person closes it', async () => {
+        await withReader(async () => {
+          showToast({
             message: 'Item removed',
             type: 'success',
             action: { label: 'Undo', onPress: jest.fn() },
@@ -469,16 +363,16 @@ describe('ToastProvider', () => {
           act(() => {
             jest.advanceTimersByTime(60_000);
           });
-          expect(isLive()).toBe(true);
+          expect(card()).toHaveProp('pointerEvents', 'auto');
 
-          fireEvent.press(closeButton()!);
-          expect(isLive()).toBe(false);
+          await user().press(closeButton()!);
+          expect(card()).toHaveProp('pointerEvents', 'none');
         });
       });
 
-      it('takes a close at the platform floor around its glyph', () => {
-        withReader(() => {
-          showToastNow({
+      it('takes a close at the platform floor around its glyph', async () => {
+        await withReader(() => {
+          showToast({
             message: 'Item removed',
             type: 'success',
             action: { label: 'Undo', onPress: jest.fn() },
@@ -491,26 +385,26 @@ describe('ToastProvider', () => {
         });
       });
 
-      it('lets its action dismiss it', () => {
-        withReader(() => {
+      it('lets its action dismiss it', async () => {
+        await withReader(async () => {
           const onPress = jest.fn();
-          showToastNow({
+          showToast({
             message: 'Item removed',
             type: 'success',
             action: { label: 'Undo', onPress },
           });
 
-          fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+          await user().press(screen.getByRole('button', { name: 'Undo' }));
 
           expect(onPress).toHaveBeenCalledTimes(1);
-          expect(isLive()).toBe(false);
+          expect(card()).toHaveProp('pointerEvents', 'none');
         });
       });
 
-      it('still lets a toast with no action leave on its own', () => {
-        withReader(() => {
+      it('still lets a toast with no action leave on its own', async () => {
+        await withReader(() => {
           const toast: ToastOptions = { message: 'Saved', type: 'success' };
-          showToastNow(toast);
+          showToast(toast);
 
           expect(closeButton()).toBeNull();
           expectHeldFor(toastHoldMs(toast));
@@ -519,7 +413,7 @@ describe('ToastProvider', () => {
     });
 
     it('offers no close control with no screen reader on', () => {
-      showToastNow({
+      showToast({
         message: 'Item removed',
         type: 'success',
         action: { label: 'Undo', onPress: jest.fn() },
@@ -555,19 +449,10 @@ describe('ToastProvider', () => {
     });
 
     const mountProvider = (): ToastPresenter => {
-      let show: ToastPresenter | undefined;
-      render(
-        <ToastProvider>
-          <ToastCapture
-            onReady={fn => {
-              show = fn;
-            }}
-          />
-        </ToastProvider>,
-      );
+      render(<ToastProvider />);
       return opts => {
         act(() => {
-          show?.(opts);
+          presenter()(opts);
         });
       };
     };
@@ -584,15 +469,12 @@ describe('ToastProvider', () => {
       advance(toastHoldMs({ message: 'Removed A', action: undo() }) + 50);
     const outlastQueueDelay = () => advance(TOAST.QUEUE_DELAY + 50);
 
-    const isLive = (type: ToastType) =>
-      screen.getByTestId(`toast-${type}`).props.pointerEvents === 'auto';
-
     it('replaces a displayed toast carrying an action with a newer one of its type', () => {
       const show = mountProvider();
       show({ message: 'Removed A', type: 'success', action: undo() });
       show({ message: 'Removed B', type: 'success', action: undo() });
 
-      expect(screen.getByText('Removed B')).toBeTruthy();
+      expect(screen.getByText('Removed B')).toBeOnTheScreen();
       expect(screen.queryByText('Removed A')).toBeNull();
     });
 
@@ -605,7 +487,7 @@ describe('ToastProvider', () => {
       outlastQueueDelay();
 
       expect(screen.queryByText('Removed A')).toBeNull();
-      expect(isLive('success')).toBe(false);
+      expect(card('success')).toHaveProp('pointerEvents', 'none');
     });
 
     it('drops a queued toast of the same type', () => {
@@ -616,12 +498,12 @@ describe('ToastProvider', () => {
 
       outlastHold();
       outlastQueueDelay();
-      expect(screen.getByText('Removed B')).toBeTruthy();
+      expect(screen.getByText('Removed B')).toBeOnTheScreen();
 
       outlastHold();
       outlastQueueDelay();
       expect(screen.queryByText('Removed A')).toBeNull();
-      expect(isLive('success')).toBe(false);
+      expect(card('success')).toHaveProp('pointerEvents', 'none');
     });
 
     // What a request that would interrupt (the App Store rating) waits on.
@@ -636,7 +518,7 @@ describe('ToastProvider', () => {
 
       outlastHold();
       outlastQueueDelay();
-      expect(screen.getByText('Could not remove')).toBeTruthy();
+      expect(screen.getByText('Could not remove')).toBeOnTheScreen();
       expect(showing).toHaveBeenLastCalledWith(true);
 
       advance(toastHoldMs({ message: 'Could not remove' }) + 50);
@@ -648,23 +530,25 @@ describe('ToastProvider', () => {
       show({ message: 'Removed A', type: 'success', action: undo() });
       show({ message: 'Could not remove', type: 'error' });
 
-      expect(isLive('success')).toBe(true);
+      expect(card('success')).toHaveProp('pointerEvents', 'auto');
       expect(screen.queryByText('Could not remove')).toBeNull();
 
       outlastHold();
       outlastQueueDelay();
-      expect(screen.getByText('Could not remove')).toBeTruthy();
-      expect(isLive('error')).toBe(true);
+      expect(screen.getByText('Could not remove')).toBeOnTheScreen();
+      expect(card('error')).toHaveProp('pointerEvents', 'auto');
     });
 
-    it("runs the replacement's action, not the replaced toast's", () => {
+    it("runs the replacement's action, not the replaced toast's", async () => {
       const first = jest.fn();
       const second = jest.fn();
       const show = mountProvider();
       show({ message: 'Removed A', type: 'success', action: undo(first) });
       show({ message: 'Removed B', type: 'success', action: undo(second) });
 
-      fireEvent.press(screen.getByText('Undo'));
+      await userEvent
+        .setup({ advanceTimers: jest.advanceTimersByTime })
+        .press(screen.getByRole('button', { name: 'Undo' }));
 
       expect(second).toHaveBeenCalledTimes(1);
       expect(first).not.toHaveBeenCalled();
@@ -704,36 +588,20 @@ describe('ToastProvider', () => {
     });
 
     it('keeps the message and type rendered after dismissal completes', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Saved!" type="success" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Saved!', type: 'success' });
 
       swipeAway();
 
       // The container never unmounts — it only animates away. Clearing its
       // content here would drop the success variant and expose the base
       // style, which is a near-white box in the dark theme.
-      expect(screen.getByText('Saved!')).toBeTruthy();
-      expect(screen.getByTestId('toast-success')).toBeTruthy();
-      expect(screen.queryByTestId('toast-default')).toBeNull();
+      expect(screen.getByText('Saved!')).toBeOnTheScreen();
+      expect(card('success')).toBeOnTheScreen();
+      expect(screen.queryByTestId(kitTestIDs.toast('default'))).toBeNull();
     });
 
     it('ignores a dismissal that lands after a newer toast took over', () => {
-      let show: ToastPresenter | undefined;
-      render(
-        <ToastProvider>
-          <ToastCapture
-            onReady={fn => {
-              show = fn;
-            }}
-          />
-        </ToastProvider>,
-      );
-      act(() => {
-        show?.({ message: 'First', type: 'success' });
-      });
+      showToast({ message: 'First', type: 'success' });
 
       // Capture each hop instead of running it, so the second toast can slot
       // into the gap between the spring settling and its callback reaching JS.
@@ -749,67 +617,52 @@ describe('ToastProvider', () => {
         scheduleOnRNMock.mock.calls[1];
 
       act(() => {
-        show?.({ message: 'Second', type: 'success' });
+        presenter()({ message: 'Second', type: 'success' });
       });
       act(() => {
         onDismissComplete(completedGeneration);
       });
 
-      expect(screen.getByText('Second')).toBeTruthy();
+      expect(screen.getByText('Second')).toBeOnTheScreen();
       // Clearing here would cancel the second toast's own auto-dismiss timer
       // via the enter effect's cleanup, stranding it on screen. `pointerEvents`
       // tracks whether a toast is still live.
-      expect(screen.getByTestId('toast-success').props.pointerEvents).toBe(
-        'auto',
-      );
+      expect(card('success')).toHaveProp('pointerEvents', 'auto');
     });
   });
 
   describe('accessibility', () => {
     it('marks the toast as a polite live region for Android', () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger message="Saved" type="success" />
-        </ToastProvider>,
-      );
+      showToast({ message: 'Saved', type: 'success' });
 
       const alert = screen.getByRole('alert', { name: 'Saved' });
-      expect(alert.props.accessibilityLiveRegion).toBe('polite');
+      expect(alert).toHaveProp('accessibilityLiveRegion', 'polite');
     });
 
     // Inside an accessible card, VoiceOver never reaches the action.
-    it('keeps its action a button of its own, outside the message', () => {
+    it('keeps its action a button of its own, outside the message', async () => {
       const onPress = jest.fn();
-      render(
-        <ToastProvider>
-          <ToastTrigger
-            message="Item removed"
-            type="success"
-            action={{ label: 'Undo', onPress }}
-          />
-        </ToastProvider>,
-      );
+      showToast({
+        message: 'Item removed',
+        type: 'success',
+        action: { label: 'Undo', onPress },
+      });
 
-      const card = screen.getByTestId('toast-success');
       const message = screen.getByRole('alert', { name: 'Item removed' });
       const action = screen.getByRole('button', { name: 'Undo' });
-      expect(card.props.accessible).not.toBe(true);
+      expect(card('success')).not.toHaveProp('accessible', true);
       expect(message).not.toContainElement(action);
 
-      fireEvent.press(action);
+      await userEvent.setup().press(action);
       expect(onPress).toHaveBeenCalledTimes(1);
     });
 
     it("takes its action's touch at the platform floor", () => {
-      render(
-        <ToastProvider>
-          <ToastTrigger
-            message="Item removed"
-            type="success"
-            action={{ label: 'Undo', onPress: jest.fn() }}
-          />
-        </ToastProvider>,
-      );
+      showToast({
+        message: 'Item removed',
+        type: 'success',
+        action: { label: 'Undo', onPress: jest.fn() },
+      });
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveStyle({
         minWidth: TOUCH_TARGET_MIN,
         minHeight: TOUCH_TARGET_MIN,
@@ -827,11 +680,7 @@ describe('ToastProvider', () => {
       });
 
       try {
-        render(
-          <ToastProvider>
-            <ToastTrigger message="Back online" type="success" />
-          </ToastProvider>,
-        );
+        showToast({ message: 'Back online', type: 'success' });
         expect(announce).toHaveBeenCalledWith('Back online');
       } finally {
         Object.defineProperty(Platform, 'OS', {
@@ -853,15 +702,11 @@ describe('ToastProvider', () => {
       });
 
       try {
-        render(
-          <ToastProvider>
-            <ToastTrigger
-              message="You're offline"
-              detail="Changes will sync when you're back online"
-              type="warning"
-            />
-          </ToastProvider>,
-        );
+        showToast({
+          message: "You're offline",
+          detail: "Changes will sync when you're back online",
+          type: 'warning',
+        });
         expect(announce).toHaveBeenCalledWith(
           "You're offline, Changes will sync when you're back online",
         );
@@ -886,11 +731,7 @@ describe('ToastProvider', () => {
       });
 
       try {
-        render(
-          <ToastProvider>
-            <ToastTrigger message="Saved" type="success" />
-          </ToastProvider>,
-        );
+        showToast({ message: 'Saved', type: 'success' });
         expect(announce).not.toHaveBeenCalled();
       } finally {
         Object.defineProperty(Platform, 'OS', {

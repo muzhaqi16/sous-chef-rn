@@ -1,7 +1,6 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { IngredientSelectorSheet } from '../IngredientSelectorSheet';
 
@@ -37,14 +36,21 @@ const sheet = (visible: boolean) => (
   />
 );
 
-const search = () =>
-  screen.getByPlaceholderText(t('recipes.searchIngredientsPlaceholder'));
+/** Types a term: the bar reports it after its 250 ms pause, and the list
+ * filters by it 150 ms later (`useDeferredSearch`). */
+const searchFor = async (term: string) => {
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('recipes.searchIngredientsPlaceholder')),
+    term,
+  );
+  await act(() => jest.advanceTimersByTimeAsync(250));
+  await act(() => jest.advanceTimersByTimeAsync(150));
+};
 const snapTo = (index: number) =>
   fireEvent(screen.getByText(t('recipes.selectIngredients')), 'change', index);
 
 beforeEach(() => {
   held = source();
-  jest.useFakeTimers();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -52,13 +58,12 @@ afterEach(() => {
 
 describe('IngredientSelectorSheet', () => {
   it('keeps its search through a snap change', async () => {
+    jest.useFakeTimers();
     renderOnDevice(sheet(true));
-    fireEvent.changeText(search(), 'garl');
-    await drainTimers();
+    await searchFor('garl');
     expect(screen.queryByText('Apples')).toBeNull();
 
     snapTo(2);
-    await drainTimers();
 
     expect(screen.getByText('Garlic')).toBeOnTheScreen();
     expect(screen.queryByText('Apples')).toBeNull();
@@ -67,21 +72,19 @@ describe('IngredientSelectorSheet', () => {
   it('announces each ingredient as a checkbox, ticked when picked', async () => {
     held.selectedIngredients = new Set(['Basil']);
     renderOnDevice(sheet(true));
-    await drainTimers();
 
     expect(screen.getByRole('checkbox', { name: 'Basil' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Apples' })).not.toBeChecked();
   });
 
   it('opens again with no search', async () => {
+    jest.useFakeTimers();
     const view = renderOnDevice(sheet(true));
-    fireEvent.changeText(search(), 'garl');
-    await drainTimers();
+    await searchFor('garl');
+    expect(screen.queryByText('Apples')).toBeNull();
 
     view.rerender(sheet(false));
-    await drainTimers();
     view.rerender(sheet(true));
-    await drainTimers();
 
     expect(screen.getByText('Apples')).toBeOnTheScreen();
   });

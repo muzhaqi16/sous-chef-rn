@@ -6,6 +6,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 import { Pressable } from '#components/atoms/themedComponents';
+import { kitTestIDs } from '#components/testIDs';
 
 /**
  * gorhom's `backdropComponent` for a sheet pushed over another: the global dim
@@ -24,7 +25,12 @@ export function createHostScrim(
     }));
     return (
       <Animated.View style={[style, animatedStyle]}>
-        <Pressable style={styles.scrim} onPress={onPress} accessible={false} />
+        <Pressable
+          style={styles.scrim}
+          onPress={onPress}
+          accessible={false}
+          testID={kitTestIDs.hostScrim}
+        />
       </Animated.View>
     );
   };

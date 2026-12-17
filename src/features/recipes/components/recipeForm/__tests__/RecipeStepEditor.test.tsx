@@ -9,8 +9,6 @@ import { t } from '#i18n';
 import type { StepFormState } from '#features/recipes/types';
 import { RecipeStepEditor } from '../RecipeStepEditor';
 
-jest.mock('#utils/generateId', () => ({ generateId: () => 'test-id' }));
-
 const onSave = jest.fn();
 
 const editor = (visible: boolean, step?: StepFormState) => (
@@ -39,7 +37,8 @@ describe('RecipeStepEditor', () => {
     fireEvent.changeText(instruction(), '  Whisk the eggs  ');
     await save();
     expect(onSave).toHaveBeenCalledWith({
-      id: 'temp-step-test-id',
+      // A step the form adds holds a temporary id until the recipe saves.
+      id: expect.stringMatching(/^temp-step-./),
       instruction: 'Whisk the eggs',
       sortOrder: 0,
     });

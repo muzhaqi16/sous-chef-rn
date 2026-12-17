@@ -21,15 +21,6 @@ import { theUnits } from '#/test-utils/builders/reference';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import { useRecipeFormWrites } from '#features/recipes/hooks/useRecipeFormWrites';
 import { useRecipeForm } from '../useRecipeForm';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -193,7 +184,9 @@ describe('useRecipeForm', () => {
   const submit = async (result: {
     current: ReturnType<typeof useRecipeForm>;
   }) => {
-    await drained(() => result.current.handleSubmit(async () => {})());
+    await act(async () => {
+      await result.current.handleSubmit(async () => {})();
+    });
   };
 
   it('attaches the missing-name refusal to `name`', async () => {
@@ -219,6 +212,9 @@ describe('useRecipeForm', () => {
 
   // A recipe holds at most 100 ingredients.
   describe('the ingredient limit', () => {
+    /** The check a list change starts resolves without a timer. */
+    const validated = () => act(async () => undefined);
+
     const fill = (
       result: { current: ReturnType<typeof useRecipeForm> },
       count: number,
@@ -259,13 +255,13 @@ describe('useRecipeForm', () => {
     it('reports the 101st ingredient as it is added, and clears on a removal', async () => {
       const { result } = renderHook(() => useRecipeForm());
       fill(result, MAX_RECIPE_INGREDIENTS);
-      await drainTimers();
+      await validated();
       expect(result.current.errors.ingredients).toBeUndefined();
 
       act(() => {
         result.current.addIngredient({ name: 'One too many' });
       });
-      await drainTimers();
+      await validated();
       expect(result.current.errors.ingredients?.message).toBe(
         'A recipe can have at most 100 ingredients',
       );
@@ -274,7 +270,7 @@ describe('useRecipeForm', () => {
       act(() => {
         result.current.removeIngredient(first!.id);
       });
-      await drainTimers();
+      await validated();
       expect(result.current.errors.ingredients).toBeUndefined();
     });
   });
@@ -453,12 +449,7 @@ describe('useRecipeForm', () => {
     expect(result.current.buildRecipeEdit().content.tags).toEqual([]);
   });
 
-  // The server answers on a real clock.
   describe('filled from the recipe an edit opens', () => {
-    beforeEach(() => {
-      jest.useRealTimers();
-    });
-
     it('populateFromRecipe fills form from recipe data', async () => {
       const result = await filledFrom(
         answerOf(

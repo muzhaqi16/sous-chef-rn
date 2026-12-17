@@ -5,10 +5,11 @@ import { StyleSheet } from 'react-native-unistyles';
 import { SkeletonBase } from '#components/atoms/Skeleton/SkeletonBase';
 import { commonStyles } from '#styles/commonStyles';
 import { rowType } from '#theme/foundations/type';
+import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 /** Uses the same row surface and slots as MealPlanItemCard. */
 export const MealPlanItemCardSkeleton: React.FC = () => (
-  <RowCard>
+  <RowCard testID={mealPlanTestIDs.itemCardSkeleton}>
     <View style={commonStyles.rowSurface}>
       <View style={commonStyles.rowContent}>
         <SkeletonBase width={24} height={24} borderRadius={12} />

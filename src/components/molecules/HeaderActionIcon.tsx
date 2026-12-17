@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 
 import { CachedImage } from '#components/atoms/CachedImage';
+import { kitTestIDs } from '#components/testIDs';
 import {
   ThemedActivityIndicator,
   ThemedIcon,
@@ -134,6 +135,9 @@ export const HeaderActionIcon: React.FC<HeaderActionIconProps> = ({
         style={styles.photo(size)}
         displaySize={sizes.icon[size]}
         accessible={false}
+        {...(action.testID
+          ? { testID: kitTestIDs.actionPhoto(action.testID) }
+          : {})}
       />
     );
   }

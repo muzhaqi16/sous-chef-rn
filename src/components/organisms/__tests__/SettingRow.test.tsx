@@ -4,15 +4,6 @@ import { object, string } from 'yup';
 import { SettingRow, type SettingItem } from '../SettingRow';
 import { Text } from '#components/atoms/Text';
 
-const mockTextEditSheet = jest.fn<null, [Record<string, unknown>]>(() => null);
-jest.mock(
-  '#components/organisms/TextEditBottomSheet/TextEditBottomSheet',
-  () => ({
-    TextEditBottomSheet: (props: Record<string, unknown>) =>
-      mockTextEditSheet(props),
-  }),
-);
-
 describe('SettingRow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -220,28 +211,33 @@ describe('SettingRow', () => {
     expect(row.props.accessibilityHint).toBe('Tap to edit');
   });
 
-  it('hands its edit sheet the keypad, lines and schema the row states', () => {
-    const schema = object({ phone: string() });
+  it('edits in a sheet with the keypad, lines and schema the row states', async () => {
+    const user = userEvent.setup();
+    const onSave = jest.fn();
     const item: SettingItem = {
       key: 'phone',
       label: 'Phone',
       type: 'text',
-      value: '',
+      value: '555',
       keyboardType: 'phone-pad',
       multiline: false,
-      validationSchema: schema,
-      onSave: jest.fn(),
+      validationSchema: object({
+        phone: string().matches(/^\d+$/, 'Digits only'),
+      }),
+      onSave,
     };
     render(<SettingRow item={item} isFirst={true} isLast={true} />);
 
-    expect(mockTextEditSheet.mock.calls.at(-1)?.[0]).toEqual(
-      expect.objectContaining({
-        fieldKey: 'phone',
-        keyboardType: 'phone-pad',
-        multiline: false,
-        validationSchema: schema,
-      }),
-    );
+    await user.press(screen.getByText('Phone'));
+    const field = screen.getByDisplayValue('555');
+    expect(field).toHaveProp('keyboardType', 'phone-pad');
+    expect(field).toHaveProp('multiline', false);
+
+    await user.type(field, 'x');
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText('Digits only')).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('renders text type with pencil edit indicator', () => {

@@ -20,6 +20,7 @@ import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { ModeTabs } from '#components/molecules/ModeTabs';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 
 const VIEW_MODES: ('flat' | 'tree')[] = ['flat', 'tree'];
 
@@ -264,6 +265,7 @@ const StorageLocationsScreenContent: React.FC<
         sections={sections}
         refreshing={refreshing}
         onRefresh={handleRefresh}
+        scrollTestID={catalogTestIDs.storageLocationsScroll}
       />
       <StorageLocationSheet
         visible={sheetVisible}

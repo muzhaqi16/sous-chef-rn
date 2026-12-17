@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { CachedImage } from '#components/atoms/CachedImage';
+import { recipesTestIDs } from '#features/recipes/testIDs';
 
 interface RecipeHeroImageProps {
   imageUrl: string;
@@ -23,6 +24,7 @@ export const RecipeHeroImage: React.FC<RecipeHeroImageProps> = ({
     uri={imageUrl}
     style={[styles.image, { height }]}
     sharedTransitionTag={externalId ? `recipe-image-${externalId}` : undefined}
+    testID={recipesTestIDs.heroImage}
   />
 );
 

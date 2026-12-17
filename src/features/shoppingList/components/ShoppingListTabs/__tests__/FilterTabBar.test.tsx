@@ -3,13 +3,6 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { FilterTabBar } from '../FilterTabBar';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: ({ name }: { name: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{name}</Text>;
-  },
-}));
-
 describe('FilterTabBar', () => {
   const navigationState = {
     index: 0,
@@ -67,6 +60,6 @@ describe('FilterTabBar', () => {
         actionButtons={actionButtons}
       />,
     );
-    expect(screen.getByText('filter')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
   });
 });

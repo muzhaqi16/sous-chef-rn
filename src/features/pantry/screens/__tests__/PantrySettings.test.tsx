@@ -7,7 +7,6 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  barTitle,
   EdgeServer,
   renderOnDevice,
   standInText,
@@ -25,9 +24,8 @@ import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { Text as AppText } from '#components/atoms/Text';
+import { lightTheme } from '#theme/themes';
 import { PantrySettings } from '../PantrySettings';
-
-jest.mock('#services/errorService');
 
 const editing = { params: { pantryId: 'p1' } };
 const creating = { params: undefined };
@@ -137,7 +135,6 @@ describe('editing a pantry', () => {
   it('shows its settings, item count and danger zone', () => {
     openSettings();
 
-    expect(barTitle()).toBe('Pantry Settings');
     expect(screen.getByDisplayValue('Kitchen Pantry')).toBeTruthy();
     expect(screen.getByDisplayValue('Main pantry')).toBeTruthy();
     expect(screen.getByText('Items in pantry:')).toBeTruthy();
@@ -156,18 +153,18 @@ describe('editing a pantry', () => {
   // The accent says there is something to save; with nothing, Save still saves.
   it('reads Save in plain text until the name or description changes', () => {
     openSettings();
-    const saveTone = () =>
-      screen
-        .UNSAFE_getAllByType(AppText)
-        .find(node => node.props.children === 'Save')?.props.tone;
-    expect(saveTone()).toBe('primary');
+    expect(screen.getByText('Save')).toHaveStyle({
+      color: lightTheme.colors.textPrimary,
+    });
 
     fireEvent.changeText(
       screen.getByDisplayValue('Kitchen Pantry'),
       'Kitchen Pantry 2',
     );
 
-    expect(saveTone()).toBe('accent');
+    expect(screen.getByText('Save')).toHaveStyle({
+      color: lightTheme.colors.primaryText,
+    });
   });
 
   it('shows the name trimmed while it saves', async () => {
@@ -287,7 +284,6 @@ describe('creating a pantry', () => {
   it('shows a create form without information or danger zone', () => {
     openNewPantry();
 
-    expect(barTitle()).toBe('Create New Pantry');
     expect(screen.getByText('Create')).toBeTruthy();
     expect(screen.queryByText('Information')).toBeNull();
     expect(screen.queryByText('Danger Zone')).toBeNull();

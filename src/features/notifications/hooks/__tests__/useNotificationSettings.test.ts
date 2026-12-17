@@ -10,8 +10,6 @@ import {
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { useNotificationSettings } from '../useNotificationSettings';
 
-jest.mock('#services/errorService');
-
 const CHOSEN = {
   id: 'prefs-1',
   isEmailEnabled: true,

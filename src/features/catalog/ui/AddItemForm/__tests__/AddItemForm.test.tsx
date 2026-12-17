@@ -19,7 +19,7 @@ import {
 import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
-import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
+import { SearchStoresDocument } from '#operations/store/store.generated';
 import type {
   AddItemFieldRefusal,
   AddItemSubmitPayload,
@@ -210,16 +210,25 @@ describe('the form', () => {
   });
 
   it('sends the store picked', async () => {
-    openForm();
+    const server = namesNoUnit().answers(SearchStoresDocument, {
+      storesConnection: {
+        edges: [{ node: { id: 'store-1', name: 'Corner shop' } }],
+        totalCount: 1,
+      },
+    });
+    openForm({}, server);
     named('Oat milk');
 
     await toPage(t('addItemForm.tabs.product'));
     await moreOptions();
-    act(() => {
-      screen
-        .UNSAFE_getByType(StoreAutocompleteField)
-        .props.onStoreSelected('store-1', 'Corner shop');
-    });
+    await userEvent
+      .setup()
+      .type(
+        screen.getByPlaceholderText(t('addItemForm.fields.store.placeholder')),
+        'Corner',
+      );
+    await server.answered(SearchStoresDocument);
+    await userEvent.setup().press(screen.getByText('Corner shop'));
     await save();
 
     expect(sent()).toMatchObject({ storeId: 'store-1' });

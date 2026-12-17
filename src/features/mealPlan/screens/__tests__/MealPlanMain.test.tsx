@@ -8,7 +8,7 @@ import {
   aPlannedMeal,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
-import { aRecipe } from '#/test-utils/builders/recipe';
+import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   standIn,
@@ -21,6 +21,7 @@ import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useStore } from '#store';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
@@ -32,13 +33,9 @@ import {
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
-import { MealPlanSettingsSheet } from '#features/mealPlan/components/MealPlanSettingsSheet';
-import { SaveAsTemplateSheet } from '#features/mealPlan/components/SaveAsTemplateSheet';
-import { DayMealList } from '#features/mealPlan/components/DayMealList';
-import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
-import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const ME = 'user-1';
 const TODAY = new Date();
@@ -125,6 +122,26 @@ const inputsSent = (server: EdgeServer, document: DocumentNode) =>
 const mintedIdOf = ({ input }: { input?: unknown }) =>
   isRecord(input) && typeof input.id === 'string' ? input.id : '';
 
+/** The add-meal sheet's search field, shown while the sheet is open. */
+const addMealSearch = () =>
+  screen.queryByPlaceholderText(t('addMealSheet.searchPlaceholder'));
+
+/** The cook sheet's confirm, shown while the sheet is open. */
+const cookConfirm = () =>
+  screen.queryByRole('button', { name: t('markCookedModal.markCooked') });
+
+/** The cook sheet's servings field, which offers the meal's three. */
+const cookServings = () =>
+  screen.getByPlaceholderText(
+    t('markCookedModal.servingsPlaceholderPrefix', { count: 3 }),
+  );
+
+/** Opens the plan's settings from its header. */
+const openSettings = () =>
+  userEvent
+    .setup()
+    .press(screen.getByLabelText(t('mealPlanMain.planSettingsLabel')));
+
 beforeEach(() => {
   jest.clearAllMocks();
   useStore.setState({
@@ -197,7 +214,7 @@ describe('its + action', () => {
 
     await pressAdd();
 
-    expect(screen.UNSAFE_getByType(AddMealSheet).props.visible).toBe(true);
+    expect(addMealSearch()).toBeVisible();
   });
 
   it('tells a viewer they cannot add', async () => {
@@ -247,14 +264,18 @@ describe('a meal', () => {
           mealPlan: null,
         },
       })),
+      { seed: [theSaves({ recipeId: 'recipe-1', card: { name: 'Lasagna' } })] },
     );
+    const user = userEvent.setup();
     await pressAdd();
 
-    await act(async () => {
-      await screen
-        .UNSAFE_getByType(AddMealSheet)
-        .props.onAddRecipe('recipe-1', 'LUNCH');
-    });
+    await user.press(screen.getByRole('button', { name: t('labels.lunch') }));
+    await user.press(
+      screen.getByRole('button', {
+        name: t('a11y.quickAdd', { name: 'Lasagna' }),
+      }),
+    );
+    await server.answered(CreateMealPlanItemDocument);
 
     expect(inputsSent(server, CreateMealPlanItemDocument)).toEqual([
       expect.objectContaining({
@@ -268,17 +289,19 @@ describe('a meal', () => {
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle(mintedIdOf(sent))),
     ).toBeTruthy();
-    expect(screen.UNSAFE_getByType(AddMealSheet).props.visible).toBe(false);
+    expect(addMealSearch()).not.toBeOnTheScreen();
   });
 
   it('keeps a custom meal its name', async () => {
     const server = await openPlans();
+    const user = userEvent.setup();
+    await pressAdd();
 
-    act(() => {
-      void screen
-        .UNSAFE_getByType(AddMealSheet)
-        .props.onAddCustomMeal('Leftovers', 'LUNCH');
-    });
+    // Search shows the field's text at once; typing alone waits out a pause.
+    await user.type(addMealSearch()!, 'Leftovers', { submitEditing: true });
+    await user.press(
+      screen.getByText(t('addMealSheet.addCustom', { query: 'Leftovers' })),
+    );
     await server.requested(CreateMealPlanItemDocument);
 
     expect(inputsSent(server, CreateMealPlanItemDocument)).toEqual([
@@ -293,9 +316,8 @@ describe('a meal', () => {
       .setup()
       .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
 
-    const cook = screen.UNSAFE_getByType(MarkCookedModal);
-    expect(cook.props.visible).toBe(true);
-    expect(cook.props.defaultServings).toBe(3);
+    expect(cookConfirm()).toBeVisible();
+    expect(cookServings()).toHaveDisplayValue('3');
   });
 
   it('is marked cooked as the cook sheet says, deducting from the pantry', async () => {
@@ -304,12 +326,7 @@ describe('a meal', () => {
       .setup()
       .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
 
-    act(() => {
-      screen.UNSAFE_getByType(MarkCookedModal).props.onConfirm({
-        servings: 3,
-        shouldDeductFromPantry: true,
-      });
-    });
+    await userEvent.setup().press(cookConfirm()!);
     await server.requested(UpdateMealPlanItemDocument);
 
     expect(inputsSent(server, UpdateMealPlanItemDocument)).toEqual([
@@ -333,7 +350,7 @@ describe('a meal', () => {
       .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
     await server.requested(UpdateMealPlanItemDocument);
 
-    expect(screen.UNSAFE_getByType(MarkCookedModal).props.visible).toBe(false);
+    expect(cookConfirm()).not.toBeOnTheScreen();
     expect(inputsSent(server, UpdateMealPlanItemDocument)).toEqual([
       {
         id: 'mpi-1',
@@ -377,21 +394,15 @@ describe('a meal', () => {
         }),
       { reviewedCook: true },
     );
-    await userEvent
-      .setup()
-      .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
-    const sheet = screen.UNSAFE_getByType(MarkCookedModal);
-    expect(sheet.props.visible).toBe(true);
-    expect(sheet.props.defaultServings).toBe(3);
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')),
+    );
+    expect(cookServings()).toHaveDisplayValue('3');
 
-    let cooked: unknown;
-    act(() => {
-      cooked = sheet.props.onConfirm({
-        servings: 4,
-        shouldDeductFromPantry: true,
-        useGranularDeduction: false,
-      });
-    });
+    await user.clear(cookServings());
+    await user.type(cookServings(), '4');
+    await user.press(cookConfirm()!);
     await server.receives(MarkRecipeAsCookedDocument);
 
     // In flight, the meal already shows done, and nothing says it was cooked.
@@ -412,9 +423,7 @@ describe('a meal', () => {
     expect(server.requestsFor(UpdateMealPlanItemDocument)).toEqual([]);
 
     await server.release(MarkRecipeAsCookedDocument);
-    await act(async () => {
-      await cooked;
-    });
+    await server.answered(MarkRecipeAsCookedDocument);
 
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props
@@ -431,41 +440,43 @@ describe('a plan', () => {
     const server = await openPlans(new EdgeServer(), { feed: true });
     await reachRead(server);
 
-    act(() => {
-      screen.UNSAFE_getByType(DayMealList).props.onRefresh();
-    });
+    await pullToRefresh(screen.getByTestId(mealPlanTestIDs.dayMealList));
 
     await reachRead(server, 2);
     expect(reachReads(server)).toHaveLength(2);
   });
 
   it('closes the template sheet once saved as a template', async () => {
-    await openPlans(
+    const server = await openPlans(
       new EdgeServer().answers(CreateMealTemplateDocument, {
         createMealTemplate: null,
       }),
     );
-    act(() => {
-      screen.UNSAFE_getByType(MealPlanSettingsSheet).props.onSaveAsTemplate();
-    });
-    expect(screen.UNSAFE_getByType(SaveAsTemplateSheet).props.visible).toBe(
-      true,
+    const user = userEvent.setup();
+    await openSettings();
+    await user.press(screen.getByText(t('labels.saveAsTemplate')));
+    const name = screen.getByPlaceholderText(
+      t('saveAsTemplate.templateNamePlaceholder'),
     );
+    expect(name).toBeVisible();
 
-    await act(async () => {
-      await screen.UNSAFE_getByType(SaveAsTemplateSheet).props.onSave({
-        mealPlanId: 'plan-1',
-        name: 'Our week',
-      });
-    });
+    await user.clear(name);
+    await user.type(name, 'Our week');
+    await user.press(screen.getByRole('button', { name: t('labels.save') }));
+    await server.answered(CreateMealTemplateDocument);
 
-    expect(screen.UNSAFE_getByType(SaveAsTemplateSheet).props.visible).toBe(
-      false,
-    );
+    expect(inputsSent(server, CreateMealTemplateDocument)).toEqual([
+      expect.objectContaining({ name: 'Our week' }),
+    ]);
+    expect(
+      screen.queryByPlaceholderText(
+        t('saveAsTemplate.templateNamePlaceholder'),
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('says so once deleted, and leaves it unselected', async () => {
-    await openPlans(
+    const server = await openPlans(
       new EdgeServer().answers(DeleteMealPlanDocument, {
         deleteMealPlan: {
           __typename: 'DeleteMealPlanPayload',
@@ -477,12 +488,16 @@ describe('a plan', () => {
     act(() => {
       useStore.setState({ selectedMealPlanId: 'plan-1' });
     });
+    await openSettings();
+    await userEvent
+      .setup()
+      .press(screen.getByText(t('mealPlanSettings.deletePlanLabel')));
 
+    const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
     await act(async () => {
-      await screen
-        .UNSAFE_getByType(MealPlanSettingsSheet)
-        .props.onDelete('plan-1');
+      buttons?.find(button => button.style === 'destructive')?.onPress?.();
     });
+    await server.answered(DeleteMealPlanDocument);
 
     expect(toastService.success).toHaveBeenCalledWith(
       t('mealPlanMain.mealPlanDeleted'),

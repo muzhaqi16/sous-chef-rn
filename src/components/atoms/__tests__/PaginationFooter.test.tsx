@@ -1,8 +1,9 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
 
 const MockSkeleton: React.FC<{ animated?: boolean }> = ({ animated }) => (
   <View testID="skeleton-item">
@@ -17,7 +18,7 @@ describe('PaginationFooter', () => {
         <PaginationFooter networkWithheld hasMore={true} itemCount={10} />,
       );
       expect(screen.getByText(/nothing more to load/)).toBeTruthy();
-      expect(screen.UNSAFE_queryByType(ActivityIndicator)).toBeNull();
+      expect(screen.queryByTestId(kitTestIDs.paginationLoading)).toBeNull();
     });
 
     it('stays silent when there is no further page', () => {
@@ -37,7 +38,9 @@ describe('PaginationFooter', () => {
           itemCount={10}
         />,
       );
-      expect(screen.UNSAFE_getByType(ActivityIndicator)).toBeTruthy();
+      expect(
+        screen.getByTestId(kitTestIDs.paginationLoading),
+      ).toBeOnTheScreen();
     });
 
     it('renders nothing when no more items', () => {
@@ -122,7 +125,7 @@ describe('PaginationFooter', () => {
           SkeletonComponent={MockSkeleton}
         />,
       );
-      expect(screen.UNSAFE_queryByType(ActivityIndicator)).toBeNull();
+      expect(screen.queryByTestId(kitTestIDs.paginationLoading)).toBeNull();
     });
   });
 
@@ -162,7 +165,9 @@ describe('PaginationFooter', () => {
           itemCount={10}
         />,
       );
-      expect(screen.UNSAFE_getByType(ActivityIndicator)).toBeTruthy();
+      expect(
+        screen.getByTestId(kitTestIDs.paginationLoading),
+      ).toBeOnTheScreen();
     });
   });
 });

@@ -3,23 +3,6 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { FormattedItemSubtitle } from '../FormattedItemSubtitle';
 
-jest.mock('#components/atoms/QuantityDisplay', () => ({
-  QuantityDisplay: ({
-    quantity,
-    unit,
-  }: {
-    quantity: number | null | undefined;
-    unit?: { symbol?: string | null } | null;
-  }) => {
-    const { Text } = require('react-native');
-    return require('react').createElement(
-      Text,
-      null,
-      `${quantity}${unit?.symbol ? ' ' + unit.symbol : ''}`,
-    );
-  },
-}));
-
 describe('FormattedItemSubtitle', () => {
   it('returns null when no data is provided', () => {
     const { toJSON } = render(<FormattedItemSubtitle />);

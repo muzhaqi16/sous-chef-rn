@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { anAccount } from '#/test-utils/builders/account';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
@@ -19,7 +19,7 @@ import {
 import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { kitTestIDs } from '#components/testIDs';
 import { navigationRef } from '#services/NavigationService';
-import { CachedImage } from '#components/atoms/CachedImage';
+import { profileTestIDs } from '#features/profile/testIDs';
 import { ProfilePhotoUploadScreen } from '../ProfilePhotoUploadScreen';
 import { ProfileScreen } from '../ProfileScreen';
 
@@ -65,11 +65,8 @@ async function openProfile(server: EdgeServer) {
   return server;
 }
 
-/** The photo the profile's hero shows, or null when it shows none. */
-const heroPhoto = (): unknown =>
-  within(screen.getByLabelText(t('a11y.changePhoto')))
-    .UNSAFE_queryAllByType(CachedImage)
-    .at(0)?.props.uri ?? null;
+/** The photo the profile's hero shows. */
+const heroPhoto = () => screen.queryByTestId(profileTestIDs.heroPhoto);
 
 async function pick(user: ReturnType<typeof userEvent.setup>) {
   jest.mocked(launchImageLibrary).mockResolvedValue({ assets: [PICKED] });
@@ -238,7 +235,7 @@ describe('the profile photo screen', () => {
     const storage = new ObjectStorage();
     const server = await openProfile(uploading());
     const user = userEvent.setup();
-    expect(heroPhoto()).toBeNull();
+    expect(heroPhoto()).not.toBeOnTheScreen();
     await user.press(screen.getByLabelText(t('a11y.changePhoto')));
     await pick(user);
 
@@ -247,7 +244,9 @@ describe('the profile photo screen', () => {
     await act(async () => undefined);
     storage.restore();
 
-    expect(heroPhoto()).toBe('https://cdn.example/avatars/user-1.jpg');
+    expect(heroPhoto()).toHaveProp('source', {
+      uri: 'https://cdn.example/avatars/user-1.jpg',
+    });
   });
 
   it('says so when the upload fails, and stays', async () => {

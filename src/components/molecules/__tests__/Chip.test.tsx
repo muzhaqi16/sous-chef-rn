@@ -1,12 +1,8 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { HapticService } from '#services/haptic/HapticService';
+import { trigger as buzz } from 'react-native-haptic-feedback';
 import { lightTheme } from '#theme/themes';
 import { Chip } from '../Chip';
-
-jest.mock('#services/haptic/HapticService', () => ({
-  HapticService: { light: jest.fn() },
-}));
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -28,7 +24,8 @@ describe('Chip', () => {
 
     fireEvent.press(screen.getByRole('button', { name: 'Vegan' }));
 
-    expect(HapticService.light).toHaveBeenCalledTimes(1);
+    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(buzz).toHaveBeenCalledWith('impactLight', expect.anything());
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -38,7 +35,7 @@ describe('Chip', () => {
 
     fireEvent.press(screen.getByRole('button', { name: 'Vegan' }));
 
-    expect(HapticService.light).not.toHaveBeenCalled();
+    expect(buzz).not.toHaveBeenCalled();
     expect(onPress).not.toHaveBeenCalled();
   });
 

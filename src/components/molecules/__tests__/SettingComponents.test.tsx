@@ -1,26 +1,11 @@
 import React from 'react';
-import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
-import {
-  render,
-  screen,
-  userEvent,
-  within,
-} from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { lightTheme } from '#theme/themes';
 import { Text } from '#components/atoms/Text';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { Sheet } from '#components/templates/Sheet';
+import { kitTestIDs } from '#components/testIDs';
 import { SettingSwitch } from '../SettingSwitch';
-
-jest.mock('#components/atoms/Icon', () => {
-  const R = require('react');
-  const RN = require('react-native');
-  return {
-    Icon: ({ name }: { name: string }) =>
-      R.createElement(RN.Text, { testID: `icon-${name}` }, name),
-  };
-});
 
 describe('SettingsSection', () => {
   it('renders title', () => {
@@ -29,7 +14,7 @@ describe('SettingsSection', () => {
         <Text>Content</Text>
       </SettingsSection>,
     );
-    expect(screen.getByText('General')).toBeTruthy();
+    expect(screen.getByText('General')).toBeOnTheScreen();
   });
 
   it('renders children', () => {
@@ -38,7 +23,7 @@ describe('SettingsSection', () => {
         <Text>Child Content</Text>
       </SettingsSection>,
     );
-    expect(screen.getByText('Child Content')).toBeTruthy();
+    expect(screen.getByText('Child Content')).toBeOnTheScreen();
   });
 
   it('renders description when provided', () => {
@@ -47,7 +32,7 @@ describe('SettingsSection', () => {
         <Text>Content</Text>
       </SettingsSection>,
     );
-    expect(screen.getByText('General settings')).toBeTruthy();
+    expect(screen.getByText('General settings')).toBeOnTheScreen();
   });
 
   it('does not render description when not provided', () => {
@@ -73,7 +58,7 @@ describe('SettingSwitch', () => {
 
   it('renders title', () => {
     render(<SettingSwitch {...defaultProps} />);
-    expect(screen.getByText('Push Notifications')).toBeTruthy();
+    expect(screen.getByText('Push Notifications')).toBeOnTheScreen();
   });
 
   it('renders description when provided', () => {
@@ -83,7 +68,7 @@ describe('SettingSwitch', () => {
         description="Receive push notifications"
       />,
     );
-    expect(screen.getByText('Receive push notifications')).toBeTruthy();
+    expect(screen.getByText('Receive push notifications')).toBeOnTheScreen();
   });
 
   it('does not render description when not provided', () => {
@@ -98,7 +83,7 @@ describe('SettingSwitch', () => {
       <SettingSwitch
         {...defaultProps}
         description="On this phone"
-        testID="my-switch"
+        testID={kitTestIDs.settingSwitch('push')}
       />,
     );
 
@@ -107,10 +92,18 @@ describe('SettingSwitch', () => {
     });
     expect(row).not.toBeChecked();
     expect(screen.getAllByRole('switch')).toHaveLength(1);
-    expect(screen.getByTestId('my-switch')).toBe(row);
+    expect(screen.getByTestId(kitTestIDs.settingSwitch('push'))).toBe(row);
 
-    rerender(<SettingSwitch {...defaultProps} value testID="my-switch" />);
-    expect(screen.getByTestId('my-switch')).toBeChecked();
+    rerender(
+      <SettingSwitch
+        {...defaultProps}
+        value
+        testID={kitTestIDs.settingSwitch('push')}
+      />,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Push Notifications' }),
+    ).toBeChecked();
   });
 
   it('toggles when its title is pressed, not only the switch', async () => {
@@ -155,25 +148,23 @@ describe('SettingSwitch', () => {
 // One settings card, one surface: a switch row inside a card draws the surface
 // `SettingRow` draws there; outside one it keeps its own.
 describe('SettingSwitch in a settings card', () => {
-  const surfaceOf = (testID: string) =>
-    within(screen.getByTestId(testID))
-      .UNSAFE_getAllByType(View)
-      .map(view => StyleSheet.flatten(view.props.style)?.backgroundColor)
-      .find(Boolean);
-
   const props = { title: 'Push', value: false, onValueChange: jest.fn() };
 
   it("takes the card's surface", () => {
     render(
       <SettingsSection title="General">
-        <SettingSwitch {...props} testID="in-card" />
+        <SettingSwitch {...props} />
       </SettingsSection>,
     );
-    expect(surfaceOf('in-card')).toBe(lightTheme.colors.surfaceVariant);
+    expect(screen.getByTestId(kitTestIDs.settingSwitchSurface)).toHaveStyle({
+      backgroundColor: lightTheme.colors.surfaceVariant,
+    });
   });
 
   it('keeps its own surface outside one', () => {
-    render(<SettingSwitch {...props} testID="alone" />);
-    expect(surfaceOf('alone')).toBe(lightTheme.colors.surface);
+    render(<SettingSwitch {...props} />);
+    expect(screen.getByTestId(kitTestIDs.settingSwitchSurface)).toHaveStyle({
+      backgroundColor: lightTheme.colors.surface,
+    });
   });
 });

@@ -28,9 +28,6 @@ import {
 } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { HomeCard } from '#features/home/components/HomeCard';
-import { CreateHomeForm } from '#features/home/components/CreateHomeForm';
-import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { isRecord } from '#utils/isRecord';
@@ -83,13 +80,11 @@ function openHomes({
   openScreen({ seed, link: server.link });
 }
 
-const cardOf = (homeId: string) => {
-  const card = screen
-    .UNSAFE_getAllByType(HomeCard)
-    .find(each => each.props.homeId === homeId);
-  if (!card) throw new Error(`no card for ${homeId}`);
-  return card;
-};
+const cardOf = (homeId: string) => screen.getByTestId(homeTestIDs.card(homeId));
+
+/** The tint a card lights up in, which shows at full opacity. */
+const tintOf = (homeId: string) =>
+  within(cardOf(homeId)).getByTestId(kitTestIDs.rowCardTint);
 
 /** Creates what it is asked to, under the id the client minted. */
 const creating = () =>
@@ -144,9 +139,11 @@ describe('the homes', () => {
       ],
     });
 
-    expect(
-      screen.UNSAFE_getAllByType(HomeCard).map(card => card.props.homeId),
-    ).toEqual([CABIN.id, KITCHEN.id]);
+    const [first, second] = screen.getAllByRole('button', {
+      name: /^(Kitchen|Cabin), /,
+    });
+    expect(first).toHaveAccessibleName(/^Cabin, /);
+    expect(second).toHaveAccessibleName(/^Kitchen, /);
     expect(
       within(cardOf(CABIN.id)).getByText(t('homeManagement.cardDefault')),
     ).toBeOnTheScreen();
@@ -192,17 +189,20 @@ describe('an invite', () => {
   it('goes out with the role picked', async () => {
     const server = new EdgeServer().holds(InviteToHomeDocument);
     openHomes({ server });
+    const user = userEvent.setup();
 
-    await userEvent
-      .setup()
-      .press(
-        within(cardOf(CABIN.id)).getByLabelText(t('labels.inviteMemberToHome')),
-      );
-    const modal = screen.UNSAFE_getByType(InviteUserModal);
-    expect(modal.props.visible).toBe(true);
-    act(() => {
-      void modal.props.onSubmit('sam@example.com', 'ADMIN');
-    });
+    await user.press(
+      within(cardOf(CABIN.id)).getByLabelText(t('labels.inviteMemberToHome')),
+    );
+    const email = screen.getByPlaceholderText(t('inviteUser.emailPlaceholder'));
+    expect(email).toBeVisible();
+    await user.type(email, 'sam@example.com');
+    await user.press(
+      screen.getByRole('radio', { name: new RegExp(`^${t('labels.admin')}`) }),
+    );
+    await user.press(
+      screen.getByRole('button', { name: t('inviteUser.submit') }),
+    );
     await server.receives(InviteToHomeDocument);
 
     expect(server.requestsFor(InviteToHomeDocument)).toEqual([
@@ -220,7 +220,9 @@ describe('an invite', () => {
       );
 
     askedToVerify();
-    expect(screen.UNSAFE_getByType(InviteUserModal).props.visible).toBe(false);
+    expect(
+      screen.queryByPlaceholderText(t('inviteUser.emailPlaceholder')),
+    ).not.toBeOnTheScreen();
   });
 });
 
@@ -285,8 +287,8 @@ describe('a new home', () => {
     await openForm(userEvent.setup());
 
     expect(
-      screen.UNSAFE_getByType(CreateHomeForm).props.joinCodeAvailable,
-    ).toBe(false);
+      screen.getByRole('checkbox', { name: t('createHome.allowJoinCode') }),
+    ).not.toBeChecked();
   });
 
   it('can be started before the homes are held', async () => {
@@ -403,11 +405,11 @@ describe('making a home the default', () => {
     await server.answered(MarkHomeAsDefaultDocument);
     await act(async () => undefined);
 
-    expect(cardOf(CABIN.id).props.isHighlighted).toBe(true);
+    expect(tintOf(CABIN.id)).toHaveStyle({ opacity: 1 });
 
     await act(() => jest.advanceTimersByTimeAsync(2000));
 
-    expect(cardOf(CABIN.id).props.isHighlighted).toBe(false);
+    expect(tintOf(CABIN.id)).toHaveStyle({ opacity: 0 });
   });
 
   it('does not highlight one refused, and says so', async () => {
@@ -430,7 +432,7 @@ describe('making a home the default', () => {
     await act(async () => undefined);
 
     expect(alertService.alert).toHaveBeenCalled();
-    expect(cardOf(CABIN.id).props.isHighlighted).toBe(false);
+    expect(tintOf(CABIN.id)).toHaveStyle({ opacity: 0 });
   });
 });
 

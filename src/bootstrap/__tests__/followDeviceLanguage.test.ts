@@ -1,6 +1,5 @@
 import { changeLanguage, getResolvedLanguage, onLanguageChanged } from '#i18n';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { followDeviceLanguage } from '../followDeviceLanguage';
 
 const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
@@ -22,26 +21,23 @@ function returnFromSettings() {
 let stop: (() => void) | undefined;
 
 beforeEach(async () => {
-  jest.useFakeTimers();
   await changeLanguage('en');
 });
 
 afterEach(async () => {
   stop?.();
   stop = undefined;
-  jest.useRealTimers();
   if (realNavigator)
     Object.defineProperty(globalThis, 'navigator', realNavigator);
   await changeLanguage('en');
 });
 
 describe('at start', () => {
-  it('speaks the language the phone sets for the app', async () => {
+  it('speaks the language the phone sets for the app', () => {
     phoneSetTo('es-ES');
 
     stop = followDeviceLanguage();
 
-    await drainTimers();
     expect(getResolvedLanguage()).toBe('es');
   });
 
@@ -51,32 +47,29 @@ describe('at start', () => {
 
     stop = followDeviceLanguage();
 
-    await drainTimers();
     expect(getResolvedLanguage()).toBe('en');
   });
 
-  it('announces the starting language even when it is English', async () => {
+  it('announces the starting language even when it is English', () => {
     phoneSetTo('en-US');
     const announced = jest.fn();
     const unsubscribe = onLanguageChanged(announced);
 
     stop = followDeviceLanguage();
 
-    await drainTimers();
     unsubscribe();
     expect(announced).toHaveBeenCalled();
   });
 });
 
 describe('on a return to the app', () => {
-  it("takes the phone's new language", async () => {
+  it("takes the phone's new language", () => {
     phoneSetTo('en-US');
     stop = followDeviceLanguage();
 
     phoneSetTo('it-IT');
     returnFromSettings();
 
-    await drainTimers();
     expect(getResolvedLanguage()).toBe('it');
   });
 
@@ -87,29 +80,26 @@ describe('on a return to the app', () => {
 
     returnFromSettings();
 
-    await drainTimers();
     expect(getResolvedLanguage()).toBe('es');
   });
 
-  it("falls back to English for a phone language the app doesn't ship", async () => {
+  it("falls back to English for a phone language the app doesn't ship", () => {
     phoneSetTo('es-ES');
     stop = followDeviceLanguage();
 
     phoneSetTo('de-DE');
     returnFromSettings();
 
-    await drainTimers();
     expect(getResolvedLanguage()).toBe('en');
   });
 
-  it('changes nothing while the app is away', async () => {
+  it('changes nothing while the app is away', () => {
     phoneSetTo('en-US');
     stop = followDeviceLanguage();
 
     phoneSetTo('it-IT');
     memoryLifecycle().moveTo('background');
 
-    await drainTimers();
     expect(getResolvedLanguage()).toBe('en');
   });
 });

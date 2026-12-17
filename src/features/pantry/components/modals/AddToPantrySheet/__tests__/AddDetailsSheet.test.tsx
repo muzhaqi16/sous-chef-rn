@@ -1,8 +1,13 @@
 import React from 'react';
 import { TextInput } from 'react-native';
 
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
-import { withDeadline } from '#/test-utils/cacheWaits';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  waitFor,
+} from '@testing-library/react-native';
 import { isRecord } from '#utils/isRecord';
 import { aPantry } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
@@ -27,6 +32,7 @@ import {
 } from '#operations/item/unit.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
+import { AUTOCOMPLETE_QUIET_MS } from '#features/catalog/hooks/useAutocompleteSearch';
 import { Sheet } from '#components/templates/Sheet';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
@@ -121,6 +127,7 @@ let searches = 0;
 async function pickUnit(fieldTestID: string, typed: string, name: string) {
   searches += 1;
   fireEvent.changeText(screen.getByTestId(fieldTestID), typed);
+  await act(() => jest.advanceTimersByTimeAsync(AUTOCOMPLETE_QUIET_MS));
   // Outside `act`: the debounced term sends its search once `act` lets go.
   await server.requested(SearchUnitsDocument, searches);
   await server.answered(SearchUnitsDocument, searches);
@@ -129,6 +136,7 @@ async function pickUnit(fieldTestID: string, typed: string, name: string) {
 }
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   server = new EdgeServer().holds(CreatePantryItemDocument);
   searches = 0;
@@ -136,6 +144,10 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('the sheet', () => {
@@ -186,18 +198,20 @@ const fieldOf = (input: unknown) => {
 };
 
 describe('the return key', () => {
-  /** Presses return on `field`, resolved once another input takes focus. */
-  const pressReturn = (field: ReturnType<typeof screen.getByTestId>) => {
-    const focus = jest.spyOn(TextInput.prototype, 'focus');
-    const focused = withDeadline(
-      done => {
-        focus.mockImplementation(() => done());
-        return () => undefined;
-      },
-      () => 'nothing took focus',
-    );
+  /**
+   * Presses return on `field`, resolved once another input takes focus:
+   * react-hook-form's `setFocus` focuses on a timer of its own.
+   */
+  const pressReturn = async (field: ReturnType<typeof screen.getByTestId>) => {
+    const focus = jest
+      .spyOn(TextInput.prototype, 'focus')
+      .mockImplementation(() => undefined);
+    const before = focus.mock.calls.length;
     fireEvent(field, 'submitEditing');
-    return focused.then(() => fieldOf(focus.mock.contexts.at(-1)));
+    await waitFor(() =>
+      expect(focus.mock.calls.length).toBeGreaterThan(before),
+    );
+    return fieldOf(focus.mock.contexts.at(-1));
   };
 
   it('moves from Item Name to Brand, then to Category', async () => {

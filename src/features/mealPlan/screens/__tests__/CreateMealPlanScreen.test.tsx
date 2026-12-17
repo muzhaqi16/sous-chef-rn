@@ -1,9 +1,9 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { Calendar } from 'react-native-calendars';
-import { addDays, addMonths } from 'date-fns';
+import { addDays, addMonths, format, startOfMonth } from 'date-fns';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
+import { aMealTemplate } from '#/test-utils/builders/mealPlan';
 import {
   EdgeServer,
   renderOnDevice,
@@ -17,8 +17,6 @@ import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
-import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
-import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { CreateMealPlanScreen } from '../CreateMealPlanScreen';
@@ -52,12 +50,15 @@ const creating = () =>
 
 function openCreate({
   homes = [HOME],
+  templates = [],
   cooksFor = 4,
   profile = true,
   profileHeld = false,
   server = creating(),
 }: {
   homes?: readonly Seed[];
+  /** The templates the device holds. */
+  templates?: readonly Seed[];
   cooksFor?: number | null;
   /** Whether the person has a dietary profile. */
   profile?: boolean;
@@ -67,7 +68,7 @@ function openCreate({
 } = {}) {
   const held = account(cooksFor, profile);
   renderOnDevice(<CreateMealPlanScreen />, {
-    seed: [...homes, ...(profileHeld ? [] : [held])],
+    seed: [...homes, ...templates, ...(profileHeld ? [] : [held])],
     link: server.link,
     from: { name: 'Home' },
   });
@@ -81,8 +82,8 @@ function openCreate({
   };
 }
 
-/** A week from now: inside the picker's range on any day the test runs. */
-const START = addDays(new Date(), 7);
+/** The first of next month: after today, a page on in the picker, whatever the day. */
+const START = startOfMonth(addMonths(new Date(), 1));
 
 async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.type(
@@ -91,15 +92,10 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
   );
   // The start date's field: the form's only expandable button.
   await user.press(screen.getByRole('button', { expanded: false, name: /./ }));
-  act(() => {
-    screen.UNSAFE_getByType(Calendar).props.onDayPress({
-      dateString: toDateKey(START),
-      day: START.getDate(),
-      month: START.getMonth() + 1,
-      year: START.getFullYear(),
-      timestamp: START.getTime(),
-    });
-  });
+  await user.press(screen.getByLabelText(t('a11y.nextMonth')));
+  await user.press(
+    screen.getByRole('button', { name: format(START, 'EEEE d MMMM yyyy') }),
+  );
 }
 
 const save = (user: ReturnType<typeof userEvent.setup>) =>
@@ -310,17 +306,16 @@ describe('a refused plan', () => {
 });
 
 describe('a template', () => {
-  it('opens its preview once picked', () => {
-    openCreate();
+  it('opens its preview in place of the browser once picked', async () => {
+    openCreate({ templates: [aMealTemplate({ id: 'template-1' })] });
+    const user = userEvent.setup();
 
-    act(() => {
-      screen
-        .UNSAFE_getByType(TemplateBrowserSheet)
-        .props.onSelectTemplate('template-1');
-    });
+    await user.press(screen.getByText(t('mealPlan.orCreateFromTemplate')));
+    await user.press(screen.getByText('Weeknights'));
 
-    expect(screen.UNSAFE_getByType(TemplatePreviewSheet).props.visible).toBe(
-      true,
-    );
+    expect(screen.getByText(t('templatePreview.configuration'))).toBeVisible();
+    expect(
+      screen.queryByText(t('templateBrowser.title')),
+    ).not.toBeOnTheScreen();
   });
 });

@@ -52,6 +52,11 @@ export const shoppingListTestIDs = {
   storeModeScan: 'store-mode-scan',
   storeModeChooseStore: 'store-mode-choose-store',
   storeModeStoreField: 'store-mode-store-field',
+  /** The lines' list, and the empty list's scroll: what a pull refreshes. */
+  linesList: 'shopping-list-lines',
+  emptyListScroll: 'shopping-list-empty-scroll',
+  /** The share screen's scroll, which a pull refreshes. */
+  shareListScroll: 'share-list-scroll',
   /** One aisle's heading, by its department. */
   aisleHeader: (department: string) => `shopping-list-aisle-${department}`,
   aisleRouteNote: 'shopping-list-aisle-route-note',
@@ -75,6 +80,7 @@ export const shoppingListTestIDs = {
   itemMoveToPantry: (itemId: string) =>
     `shopping-list-item-${itemId}-move-to-pantry`,
   itemStocked: (itemId: string) => `shopping-list-item-${itemId}-stocked`,
+  itemPhoto: (itemId: string) => `shopping-list-item-${itemId}-photo`,
   /** The row's "still waiting to sync" marker. */
   itemPendingSync: (itemId: string) =>
     `shopping-list-item-${itemId}-pending-sync`,

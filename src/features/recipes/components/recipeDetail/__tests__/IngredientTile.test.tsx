@@ -8,6 +8,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { HouseholdAlert } from '#domain/dietary';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
+import { recipesTestIDs } from '#features/recipes/testIDs';
 import { IngredientTile } from '../IngredientTile';
 
 const unitOf = (symbol: string) => ({
@@ -36,9 +37,9 @@ const ingredient = (
   ...overrides,
 });
 
-/** Every element drawing `uri`. */
-const photosOf = (uri: string) =>
-  screen.UNSAFE_root.findAll(node => node.props.source?.uri === uri);
+/** The tile's photo, beside its name and so passed by screen readers. */
+const photo = () =>
+  screen.queryByTestId(recipesTestIDs.ingredientPhoto('tile'));
 
 const renderRow = (value: RecipeIngredient, showPrice = true) =>
   render(
@@ -112,15 +113,13 @@ describe('IngredientTile', () => {
   });
 
   it('shows its photo, and none without one', () => {
-    const photo = 'https://example.com/item.jpg';
-    const { unmount } = renderRow(ingredient(1, 'cup', { imageUrl: photo }));
-    expect(photosOf(photo).length).toBeGreaterThan(0);
+    const uri = 'https://example.com/item.jpg';
+    const { unmount } = renderRow(ingredient(1, 'cup', { imageUrl: uri }));
+    expect(photo()).toHaveProp('source', { uri });
     unmount();
 
     renderRow(ingredient(1, 'cup'));
-    expect(
-      screen.UNSAFE_root.findAll(node => !!node.props.source?.uri),
-    ).toEqual([]);
+    expect(photo()).not.toBeOnTheScreen();
   });
 
   it('adds a plain ingredient on a tap', () => {

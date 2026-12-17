@@ -1,7 +1,8 @@
 import React from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { render, renderHook, screen } from '@testing-library/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { kitTestIDs } from '#components/testIDs';
 import { Screen } from '#components/templates/Screen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { lightTheme } from '#theme/themes';
@@ -13,6 +14,7 @@ import { lightTheme } from '#theme/themes';
  */
 
 const HOME_INDICATOR = 34;
+const PAGE = 'page';
 const CLEARED = HOME_INDICATOR + lightTheme.layout.pageBottom;
 
 const paddingsOf = (style: unknown) =>
@@ -40,13 +42,15 @@ describe('the scroll host reserves the bottom inset once', () => {
   });
 
   it('pads the content and turns the automatic inset off', () => {
-    const { UNSAFE_getByType } = render(
-      <Screen scroll="scroll">{null}</Screen>,
+    render(
+      <Screen scroll="scroll" scrollTestID={PAGE}>
+        {null}
+      </Screen>,
     );
-    const host = UNSAFE_getByType(ScrollView);
+    const host = screen.getByTestId(PAGE);
 
     expect(paddingsOf(host.props.contentContainerStyle)).toContain(CLEARED);
-    expect(host.props.contentInsetAdjustmentBehavior).toBe('never');
+    expect(host).toHaveProp('contentInsetAdjustmentBehavior', 'never');
   });
 
   it('gives a list child the same trailing space through the hook', () => {
@@ -56,19 +60,16 @@ describe('the scroll host reserves the bottom inset once', () => {
   });
 
   it('moves the inset to the footer when there is one', () => {
-    const { UNSAFE_getByType } = render(
-      <Screen scroll="scroll" footer={<View testID="footer" />}>
+    render(
+      <Screen scroll="scroll" scrollTestID={PAGE} footer={<View />}>
         {null}
       </Screen>,
     );
-    const host = UNSAFE_getByType(ScrollView);
-    let footerHost = screen.getByTestId('footer').parent;
-    while (footerHost && !footerHost.props.style)
-      footerHost = footerHost.parent;
+    const host = screen.getByTestId(PAGE);
 
     expect(paddingsOf(host.props.contentContainerStyle)).not.toContain(CLEARED);
-    expect(paddingsOf(footerHost?.props.style)).toContain(
-      HOME_INDICATOR + lightTheme.spacing.sm,
-    );
+    expect(screen.getByTestId(kitTestIDs.screenFooter)).toHaveStyle({
+      paddingBottom: HOME_INDICATOR + lightTheme.spacing.sm,
+    });
   });
 });

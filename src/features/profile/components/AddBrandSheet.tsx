@@ -15,6 +15,9 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import { commonStyles } from '#styles/commonStyles';
 import { RowGroup } from '#components/atoms/RowGroup';
 
+/** The pause in typing before the field reports its term. */
+export const BRAND_FIELD_QUIET_MS = 250;
+
 interface AddBrandSheetProps {
   visible: boolean;
   listName: string;
@@ -99,7 +102,7 @@ const AddBrandContent: React.FC<
         testID={profileTestIDs.addBrandSearchInput}
         placeholder={t('brandLists.searchBrands')}
         onChangeText={autocomplete.handleSearchTermChange}
-        debounceMs={250}
+        debounceMs={BRAND_FIELD_QUIET_MS}
         autoCapitalize="words"
         returnKeyType="search"
         isLoading={!!autocomplete.isLoading}

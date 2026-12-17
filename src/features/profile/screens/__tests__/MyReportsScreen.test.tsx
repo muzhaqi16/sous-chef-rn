@@ -1,29 +1,16 @@
 import React from 'react';
-import { FlashList } from '@shopify/flash-list';
-import { act, screen, within } from '@testing-library/react-native';
+import { screen, userEvent, within } from '@testing-library/react-native';
 import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { formatShortDate } from '#utils/formatters/date';
+import { kitTestIDs } from '#components/testIDs';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { MyReviewSubmissionsDocument } from '../useMyReports.generated';
 import { MyReportsScreen } from '../MyReportsScreen';
-
-// Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
-jest.mock('#hooks/performance/useFlashListPerformance', () => {
-  const actual = jest.requireActual(
-    '#hooks/performance/useFlashListPerformance',
-  );
-  return {
-    ...actual,
-    useFlashListPerformance: (list: unknown, options: object) =>
-      actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
-  };
-});
 
 const SENT_AT = '2026-10-03T09:00:00.000Z';
 
@@ -33,7 +20,7 @@ const row = (id: string) =>
 /** The person's list of reports, over what `server` answers. */
 async function openReports(server: EdgeServer, ...seed: Seed[]) {
   renderOnDevice(<MyReportsScreen />, { seed, link: server.link });
-  await drainTimers();
+  await server.answered(MyReviewSubmissionsDocument);
   return server;
 }
 
@@ -60,14 +47,6 @@ const reportingRecipe = (recipeId: string) =>
       },
     },
   });
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe('MyReportsScreen', () => {
   it('shows each thing sent for review: what, why, when, and where it stands', async () => {
@@ -167,7 +146,7 @@ describe('MyReportsScreen', () => {
     ];
     for (const [id, ...texts] of expected) {
       for (const text of [...texts, sent]) {
-        expect(row(id).getByText(text)).toBeTruthy();
+        expect(row(id).getByText(text)).toBeVisible();
       }
     }
   });
@@ -185,7 +164,7 @@ describe('MyReportsScreen', () => {
       }),
     );
 
-    expect(screen.getByText('Nothing sent for review yet')).toBeTruthy();
+    expect(screen.getByText('Nothing sent for review yet')).toBeVisible();
   });
 
   it('loads the next page when the list reaches its end', async () => {
@@ -210,15 +189,21 @@ describe('MyReportsScreen', () => {
         },
       })),
     );
-    expect(screen.getByTestId(profileTestIDs.reportRow('newer'))).toBeTruthy();
+    expect(screen.getByTestId(profileTestIDs.reportRow('newer'))).toBeVisible();
     expect(screen.queryByTestId(profileTestIDs.reportRow('older'))).toBeNull();
 
-    act(() => {
-      screen.UNSAFE_getByType(FlashList).props.onEndReached();
-    });
+    // A drag, then a fling that comes to rest at the end of the content.
+    await userEvent
+      .setup()
+      .scrollTo(screen.getByTestId(kitTestIDs.historyList), {
+        y: 250,
+        momentumY: 500,
+        contentSize: { width: 390, height: 900 },
+        layoutMeasurement: { width: 390, height: 400 },
+      });
 
-    await drainTimers();
-    expect(screen.getByTestId(profileTestIDs.reportRow('older'))).toBeTruthy();
+    await server.answered(MyReviewSubmissionsDocument, 2);
+    expect(screen.getByTestId(profileTestIDs.reportRow('older'))).toBeVisible();
     expect(server.requestsFor(MyReviewSubmissionsDocument)).toContainEqual({
       first: 20,
       after: 'cursor-1',
@@ -233,13 +218,13 @@ describe('MyReportsScreen', () => {
 
     expect(
       row('recipe-report').getByText('Easy Fruit Pie, less sugar'),
-    ).toBeTruthy();
+    ).toBeVisible();
   });
 
   it('names no recipe whose delete is waiting to be sent', async () => {
     await openReports(reportingRecipe('r-1'), aRemovedRecipe('r-1'));
 
     expect(row('recipe-report').queryByText('Easy Fruit Pie')).toBeNull();
-    expect(row('recipe-report').getByText('Sam')).toBeTruthy();
+    expect(row('recipe-report').getByText('Sam')).toBeVisible();
   });
 });

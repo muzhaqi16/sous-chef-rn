@@ -1,5 +1,3 @@
-import { RefreshControl } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
 import {
   act,
   fireEvent,
@@ -31,7 +29,6 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
-import { isRecord } from '#utils/isRecord';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
@@ -60,6 +57,7 @@ import {
 } from '#operations/item/item.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const USER_ID = 'user-1';
 
@@ -450,18 +448,6 @@ describe('the tabs', () => {
     screen.queryByTestId(shoppingListTestIDs.clearAllButton);
   const moveAllButton = () =>
     screen.queryByTestId(shoppingListTestIDs.batchMoveToPantryButton);
-  /** The list showing a line, as FlashList is handed it. */
-  const listShowing = (lineId: string) => {
-    const list = screen.UNSAFE_getAllByType(FlashList).find(candidate => {
-      const rows: unknown = candidate.props.data;
-      return (
-        Array.isArray(rows) &&
-        rows.some(row => isRecord(row) && row.id === lineId)
-      );
-    });
-    if (!list) throw new Error(`no list shows ${lineId}`);
-    return list;
-  };
 
   it('count each tab’s lines', async () => {
     await openListTab({
@@ -565,17 +551,6 @@ describe('the tabs', () => {
       screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
     ).toBeDisabled();
   });
-
-  // Reanimated's reaction is a stand-in, so the bar's hiding is not seen here:
-  // what the list on screen is handed to report its scrolling is.
-  it('let the list on screen report its scrolling, whichever tab it is', async () => {
-    await openListTab({ lines: [MILK, BOUGHT_OATS] });
-    expect(listShowing('line-1').props.onScroll).toEqual(expect.any(Function));
-
-    fireEvent.press(purchasedTab());
-
-    expect(listShowing('line-9').props.onScroll).toEqual(expect.any(Function));
-  });
 });
 
 describe('an empty list', () => {
@@ -602,9 +577,9 @@ describe('an empty list', () => {
     await reachRead(server);
     expect(listCalledEmpty()).toBeTruthy();
 
-    act(() => {
-      screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
-    });
+    await pullToRefresh(
+      screen.getByTestId(shoppingListTestIDs.emptyListScroll),
+    );
 
     await reachRead(server, 2);
     expect(reachReads(server)).toHaveLength(2);

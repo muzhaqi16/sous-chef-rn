@@ -1,16 +1,21 @@
-import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderScreenOnDevice,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
+import { AUTOCOMPLETE_QUIET_MS } from '#features/catalog/hooks/useAutocompleteSearch';
+import { BRAND_FIELD_QUIET_MS } from '#features/profile/components/AddBrandSheet';
 import {
   AddBrandToListDocument,
   DeleteBrandListDocument,
@@ -18,59 +23,6 @@ import {
   UpdateBrandListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
 import { BrandListScreen } from '../BrandListScreen';
-
-jest.mock('#components/templates/SubScreen', () => {
-  const { View, Pressable, Text } = require('react-native');
-  return {
-    SubScreen: ({
-      children,
-      title,
-      actions = [],
-    }: {
-      children?: React.ReactNode;
-      title?: string;
-      actions?: { accessibilityLabel: string; onPress: () => void }[];
-    }) => (
-      <View>
-        <Text>{title}</Text>
-        {actions.map(action => (
-          <Pressable
-            key={action.accessibilityLabel}
-            accessibilityLabel={action.accessibilityLabel}
-            onPress={action.onPress}
-          >
-            <Text>{action.accessibilityLabel}</Text>
-          </Pressable>
-        ))}
-        {children}
-      </View>
-    ),
-  };
-});
-jest.mock(
-  '#components/organisms/TextEditBottomSheet/TextEditBottomSheet',
-  () => {
-    const { Pressable, Text } = require('react-native');
-    return {
-      TextEditBottomSheet: ({
-        visible,
-        onSave,
-      }: {
-        visible: boolean;
-        onSave: (value: string) => void;
-      }) =>
-        visible ? (
-          <Pressable testID="name-sheet" onPress={() => onSave('Never')}>
-            <Text>name sheet</Text>
-          </Pressable>
-        ) : null,
-    };
-  },
-);
-
-jest.mock('#utils/generateEntityId', () => ({
-  generateEntityId: jest.fn(() => 'minted-1'),
-}));
 
 /**
  * A server that holds every list write unanswered, and whose catalog's brand
@@ -130,7 +82,6 @@ const openList = ({ held = true } = {}) => {
 
 describe('BrandListScreen', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
     jest.clearAllMocks();
   });
 
@@ -162,6 +113,7 @@ describe('BrandListScreen', () => {
   });
 
   it('adds the brand picked in its sheet, with its note', async () => {
+    jest.useFakeTimers();
     const server = openList();
 
     fireEvent.press(screen.getByLabelText(t('brandLists.addBrand')));
@@ -169,7 +121,10 @@ describe('BrandListScreen', () => {
       screen.getByPlaceholderText(t('brandLists.searchBrands')),
       'chip',
     );
-    await drainTimers();
+    await act(() => jest.advanceTimersByTimeAsync(BRAND_FIELD_QUIET_MS));
+    await act(() => jest.advanceTimersByTimeAsync(AUTOCOMPLETE_QUIET_MS));
+    await server.requested(SearchBrandsDocument);
+    await server.answered(SearchBrandsDocument);
     fireEvent.changeText(
       screen.getByPlaceholderText(t('brandLists.notePlaceholder')),
       'salty',
@@ -182,7 +137,7 @@ describe('BrandListScreen', () => {
     expect(server.requestsFor(AddBrandToListDocument)).toEqual([
       {
         input: {
-          id: 'minted-1',
+          id: expect.any(String),
           brandListId: 'l-boycott',
           brandId: 'b-chips',
           reason: 'salty',
@@ -194,8 +149,12 @@ describe('BrandListScreen', () => {
   it('renames the list', async () => {
     const server = openList();
 
-    fireEvent.press(screen.getByText(t('brandLists.rename')));
-    fireEvent.press(screen.getByTestId('name-sheet'));
+    const user = userEvent.setup();
+    await user.press(screen.getByText(t('brandLists.rename')));
+    const name = screen.getByDisplayValue('Boycott');
+    await user.clear(name);
+    await user.type(name, 'Never');
+    await user.press(screen.getByRole('button', { name: t('labels.save') }));
     await server.receives(UpdateBrandListDocument);
 
     expect(server.requestsFor(UpdateBrandListDocument)).toMatchObject([
@@ -208,7 +167,8 @@ describe('BrandListScreen', () => {
     const server = openList();
 
     fireEvent.press(screen.getByText(t('brandLists.deleteList')));
-    await drainTimers();
+    // A delete sent at the press reaches the server once its continuation runs.
+    await act(async () => undefined);
     expect(server.requestsFor(DeleteBrandListDocument)).toEqual([]);
 
     const buttons = alert.mock.calls[0]?.[2] ?? [];

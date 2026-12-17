@@ -369,6 +369,7 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
         pointerEvents={allowGesturePassthrough ? 'box-none' : undefined}
         // On the Modal path only the tip is reachable until it closes.
         accessibilityViewIsModal={!allowGesturePassthrough}
+        testID={kitTestIDs.spotlightOverlay}
       >
         {dimTaps.map((area, index) => (
           <Pressable
@@ -486,6 +487,7 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
           style={styles.passthroughMeasure}
           pointerEvents="box-none"
           onLayout={handleOverlayLayout}
+          testID={kitTestIDs.spotlightOverlay}
         />
       );
     }
@@ -493,7 +495,13 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   }
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      testID={kitTestIDs.spotlightModal}
+    >
       <GestureHandlerRootView style={styles.fullScreen}>
         {overlay}
       </GestureHandlerRootView>

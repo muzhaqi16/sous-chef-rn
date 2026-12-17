@@ -252,6 +252,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
       <RowThumbnail
         uri={imageUrl}
         style={isPurchased ? styles.dimmed : undefined}
+        testID={shoppingListTestIDs.itemPhoto(itemId)}
       />
     );
   })();

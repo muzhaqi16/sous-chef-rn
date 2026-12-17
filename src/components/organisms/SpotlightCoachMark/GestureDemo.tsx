@@ -79,11 +79,14 @@ export const GestureDemo = ({ kind, rect }: GestureDemoProps) => {
       testID={kitTestIDs.spotlightGestureDemo}
     >
       {motionEnabled ? (
-        <Animated.View style={[handFrame.hand, demo(kind, travel)]}>
+        <Animated.View
+          style={[handFrame.hand, demo(kind, travel)]}
+          testID={kitTestIDs.spotlightGestureHand}
+        >
           <HandMark />
         </Animated.View>
       ) : (
-        <View style={styles.still}>
+        <View style={styles.still} testID={kitTestIDs.spotlightGestureHand}>
           {kind === 'swipe' ? (
             <Icon name="chevron-back" size="sm" tone="onPrimary" />
           ) : null}

@@ -1,22 +1,18 @@
-import { View as HostView } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import type { SettingItem, SettingRowProps } from '../SettingRow';
+import { lightTheme } from '#theme/themes';
+import { kitTestIDs } from '#components/testIDs';
+import type { SettingItem } from '../SettingRow';
 import { SettingsSection } from '../SettingsSection';
 
-jest.mock('../SettingRow', () => {
-  const { Text, View } = require('react-native');
-  return {
-    SettingRow: ({ item, isFirst, isLast }: SettingRowProps) => (
-      <View testID={`setting-row-${item.key}`}>
-        <Text>{item.label}</Text>
-        {isFirst ? <Text>first</Text> : null}
-        {isLast ? <Text>last</Text> : null}
-      </View>
-    ),
-  };
-});
+const ROUNDED_TOP = {
+  borderTopLeftRadius: lightTheme.radii.lg,
+  borderTopRightRadius: lightTheme.radii.lg,
+};
+const ROUNDED_BOTTOM = {
+  borderBottomLeftRadius: lightTheme.radii.lg,
+  borderBottomRightRadius: lightTheme.radii.lg,
+};
 
 describe('SettingsSection', () => {
   const defaultItems: SettingItem[] = [
@@ -49,17 +45,17 @@ describe('SettingsSection', () => {
         ]}
       />,
     );
-    expect(screen.getByTestId('setting-row-logout')).toBeTruthy();
-    expect(screen.getAllByText(/./).map(node => node.props.children)).toEqual([
-      'Log Out',
-      'first',
-      'last',
-    ]);
+    expect(screen.getByRole('button', { name: 'Log Out' })).toHaveStyle({
+      ...ROUNDED_TOP,
+      ...ROUNDED_BOTTOM,
+    });
+    expect(screen.queryByRole('header')).toBeNull();
+    expect(screen.getAllByText(/./)).toEqual([screen.getByText('Log Out')]);
   });
 
   it('renders section title', () => {
     render(<SettingsSection title="Preferences" items={defaultItems} />);
-    expect(screen.getByText('Preferences')).toBeTruthy();
+    expect(screen.getByText('Preferences')).toBeOnTheScreen();
   });
 
   it('announces its title as a heading', () => {
@@ -81,41 +77,42 @@ describe('SettingsSection', () => {
   it('draws its rows on a rounded card inside the gutter', () => {
     render(<SettingsSection title="Preferences" items={defaultItems} />);
 
-    const [card, ...more] = screen
-      .UNSAFE_getAllByType(HostView)
-      .map(view => StyleSheet.flatten(view.props.style))
-      .filter(style => style?.overflow === 'hidden');
-    expect(more).toEqual([]);
-    expect(card?.borderRadius).toEqual(expect.any(Number));
-    expect(card?.marginHorizontal).toBeUndefined();
+    const card = screen.getByTestId(kitTestIDs.settingsCard);
+    expect(card).toHaveStyle({ borderRadius: lightTheme.radii.lg });
+    expect(card).not.toHaveStyle({ marginHorizontal: expect.anything() });
   });
 
   // Each row rules its bottom edge; the card's edge is not a rule.
   it('clips the rule under its last row', () => {
     render(<SettingsSection title="Preferences" items={defaultItems} />);
 
-    const pulled = screen
-      .UNSAFE_getAllByType(HostView)
-      .map(view => StyleSheet.flatten(view.props.style)?.marginBottom)
-      .filter(margin => typeof margin === 'number' && margin < 0);
-    expect(pulled).toHaveLength(1);
+    expect(screen.getByTestId(kitTestIDs.settingsCard)).toHaveStyle({
+      overflow: 'hidden',
+    });
+    expect(screen.getByTestId(kitTestIDs.settingsCardRows)).toHaveStyle({
+      marginBottom: -lightTheme.borderWidth.hairline,
+    });
   });
 
   it('renders all setting items', () => {
     render(<SettingsSection title="Preferences" items={defaultItems} />);
-    expect(screen.getByText('Theme')).toBeTruthy();
-    expect(screen.getByText('Language')).toBeTruthy();
-    expect(screen.getByText('Notifications')).toBeTruthy();
+    expect(screen.getByText('Theme')).toBeOnTheScreen();
+    expect(screen.getByText('Language')).toBeOnTheScreen();
+    expect(screen.getByText('Notifications')).toBeOnTheScreen();
   });
 
-  it('marks first and last items correctly', () => {
+  it('rounds the top of its first row and the bottom of its last', () => {
     render(<SettingsSection title="Settings" items={defaultItems} />);
-    // First item has isFirst=true
-    const firstRow = screen.getByTestId('setting-row-theme');
-    expect(firstRow).toBeTruthy();
-    // Last item has isLast=true
-    const lastRow = screen.getByTestId('setting-row-notifications');
-    expect(lastRow).toBeTruthy();
+    const first = screen.getByRole('button', { name: 'Theme' });
+    const middle = screen.getByRole('button', { name: 'Language' });
+    const last = screen.getByRole('switch', { name: 'Notifications' });
+
+    expect(first).toHaveStyle(ROUNDED_TOP);
+    expect(first).not.toHaveStyle(ROUNDED_BOTTOM);
+    expect(middle).not.toHaveStyle(ROUNDED_TOP);
+    expect(middle).not.toHaveStyle(ROUNDED_BOTTOM);
+    expect(last).not.toHaveStyle(ROUNDED_TOP);
+    expect(last).toHaveStyle(ROUNDED_BOTTOM);
   });
 
   it('renders a single item as both first and last', () => {
@@ -123,9 +120,10 @@ describe('SettingsSection', () => {
       { key: 'about', label: 'About', type: 'navigation', onPress: jest.fn() },
     ];
     render(<SettingsSection title="Info" items={singleItem} />);
-    expect(screen.getByText('About')).toBeTruthy();
-    // Single item should have both first and last markers
-    expect(screen.getByText('first')).toBeTruthy();
-    expect(screen.getByText('last')).toBeTruthy();
+
+    expect(screen.getByRole('button', { name: 'About' })).toHaveStyle({
+      ...ROUNDED_TOP,
+      ...ROUNDED_BOTTOM,
+    });
   });
 });

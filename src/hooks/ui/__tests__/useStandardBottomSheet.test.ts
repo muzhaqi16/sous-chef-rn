@@ -1,6 +1,6 @@
 import React from 'react';
 import { Keyboard, type KeyboardEvent } from 'react-native';
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook, act, screen } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import type { ParamListBase, NavigationProp } from '@react-navigation/native';
 import {
@@ -9,6 +9,11 @@ import {
 } from '../useStandardBottomSheet';
 import { createFakeBottomSheetModal } from '#/test-utils/gorhomModalStateMachine';
 import { hardwareBack } from '#/test-utils/hardwareBack';
+import {
+  GlobalBackdrop,
+  OverlayBackdropProvider,
+} from '#components/providers/OverlayBackdropProvider';
+import { kitTestIDs } from '#components/testIDs';
 
 // Track present/dismiss calls on the BottomSheetModal ref
 const mockPresent = jest.fn();
@@ -31,22 +36,13 @@ const attachRefMocks = (
 // a redundant dismiss() on a closed modal wedges it) that the plain jest.fn()
 // mocks above can't see. Reused across sheet tests via the reopen invariant.
 
-// The real backdrop-claim hook runs; only the provider it reads is stubbed, so
-// the claim/release sequence the sheet drives is observable.
-const mockBackdropClaim = jest.fn(() => 'claim-1');
-const mockBackdropRelease = jest.fn();
-jest.mock('#components/providers/OverlayBackdropProvider', () => ({
-  useOverlayBackdropOptional: () => ({
-    claim: mockBackdropClaim,
-    release: mockBackdropRelease,
-  }),
-}));
+/** Whether the app's dim covers the screen, taking every tap meant for it. */
+const dimmed = (): boolean =>
+  screen.queryByTestId(kitTestIDs.overlayBackdrop) !== null;
 
 beforeEach(() => {
   mockPresent.mockClear();
   mockDismiss.mockClear();
-  mockBackdropClaim.mockClear();
-  mockBackdropRelease.mockClear();
 });
 
 afterEach(() => {
@@ -422,18 +418,6 @@ describe('useStandardBottomSheet', () => {
     expect(result.current.modalProps.backdropComponent).toBeUndefined();
   });
 
-  it('claims the backdrop with the flag the scrim reads', () => {
-    const { result } = renderHook(() =>
-      useStandardBottomSheet({ ...defaultOptions, stackBehavior: 'push' }),
-    );
-
-    act(() => result.current.modalProps.onAnimate?.(-1, 0, 1000, 0));
-
-    expect(mockBackdropClaim).toHaveBeenCalledWith(
-      expect.objectContaining({ overHost: expect.anything() }),
-    );
-  });
-
   describe('auto present/dismiss', () => {
     it('calls present on ref when visible changes to true', () => {
       const { result, rerender } = renderHook(
@@ -515,13 +499,19 @@ describe('useStandardBottomSheet', () => {
       };
     };
 
+    // The screen's navigation, under the app's root with its dim.
     const navWrapper =
       (nav: MockNavigation) =>
       ({ children }: { children: React.ReactNode }) =>
         React.createElement(
-          NavigationContext.Provider,
-          { value: nav as NavigationProp<ParamListBase> },
-          children,
+          OverlayBackdropProvider,
+          null,
+          React.createElement(
+            NavigationContext.Provider,
+            { value: nav as NavigationProp<ParamListBase> },
+            children,
+          ),
+          React.createElement(GlobalBackdrop),
         );
 
     it('re-presents the sheet on focus after a blur dismiss when visible is true', () => {
@@ -624,11 +614,11 @@ describe('useStandardBottomSheet', () => {
 
       attachRefMocks(result.current.ref);
       act(() => result.current.modalProps.onAnimate?.(-1, 0, 0, 0));
-      expect(mockBackdropClaim).toHaveBeenCalledTimes(1);
+      expect(dimmed()).toBe(true);
 
       act(() => emit('blur'));
 
-      expect(mockBackdropRelease).toHaveBeenCalledWith('claim-1');
+      expect(dimmed()).toBe(false);
     });
 
     it('leaves the closing fade to gorhom when the consumer closes the sheet', () => {
@@ -645,7 +635,7 @@ describe('useStandardBottomSheet', () => {
       rerender({ visible: false });
 
       // Still on screen and fading; gorhom's onChange(-1) / onDismiss release it.
-      expect(mockBackdropRelease).not.toHaveBeenCalled();
+      expect(dimmed()).toBe(true);
     });
 
     it('leaves the back press alone for a sheet that is not open', () => {

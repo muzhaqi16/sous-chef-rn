@@ -6,7 +6,6 @@ import {
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { isRecord } from '#utils/isRecord';
 import { toastService } from '#services/toastService';
 import { UpdateDietarySharingDocument } from '../useDietarySharing.generated';
@@ -49,7 +48,7 @@ const sharedOf = (
 ) => homes.find(home => home.id === id)?.shared;
 
 /** The hook over two homes, home-2 already shared; the server as `server`. */
-async function renderSharing(server = new EdgeServer()) {
+function renderSharing(server = new EdgeServer()) {
   const rendered = renderHookOnDevice(() => useDietarySharing(), {
     seed: [
       anAccount({ id: 'user-1' }),
@@ -58,23 +57,17 @@ async function renderSharing(server = new EdgeServer()) {
     ],
     link: server.link,
   });
-  await drainTimers();
   expect(rendered.result.current.homes).toHaveLength(2);
   return { ...rendered, server };
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
 afterEach(() => {
-  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
 describe('useDietarySharing', () => {
   it('lists each home with the person’s own switch', async () => {
-    const { result } = await renderSharing();
+    const { result } = renderSharing();
 
     expect(result.current.homes).toEqual(
       expect.arrayContaining([
@@ -85,7 +78,7 @@ describe('useDietarySharing', () => {
   });
 
   it('flips the switch before the server answers, and sends the home', async () => {
-    const { result, server } = await renderSharing(
+    const { result, server } = renderSharing(
       new EdgeServer()
         .holds(UpdateDietarySharingDocument)
         .answers(UpdateDietarySharingDocument, applied('home-1', true)),
@@ -107,26 +100,28 @@ describe('useDietarySharing', () => {
       },
     ]);
     await server.release(UpdateDietarySharingDocument);
-    await drained(() => settled);
+    await act(async () => {
+      await settled;
+    });
     expect(sharedOf(result.current.homes, 'home-1')).toBe(true);
   });
 
   it('keeps the switch when the write queues offline', async () => {
     // What the offline queue resolves a held write with: no payload.
-    const { result } = await renderSharing(
+    const { result } = renderSharing(
       new EdgeServer().answers(UpdateDietarySharingDocument, {
         updateDietarySharing: null,
       }),
     );
 
-    await drained(() => result.current.setShared('home-2', false));
+    await act(() => result.current.setShared('home-2', false));
 
     expect(sharedOf(result.current.homes, 'home-2')).toBe(false);
   });
 
   it('shows the server’s state and says why when the home refuses', async () => {
     const toast = jest.spyOn(toastService, 'error').mockImplementation();
-    const { result } = await renderSharing(
+    const { result } = renderSharing(
       new EdgeServer().answers(UpdateDietarySharingDocument, {
         updateDietarySharing: {
           __typename: 'ForbiddenError',
@@ -137,7 +132,7 @@ describe('useDietarySharing', () => {
       }),
     );
 
-    await drained(() => result.current.setShared('home-1', true));
+    await act(() => result.current.setShared('home-1', true));
 
     expect(sharedOf(result.current.homes, 'home-1')).toBe(false);
     expect(toast).toHaveBeenCalledTimes(1);
@@ -150,7 +145,7 @@ describe('useDietarySharing', () => {
     jest.spyOn(toastService, 'error').mockImplementation();
     // Each toggle the server applies moves the row one version on.
     let version = 1;
-    const { result, server } = await renderSharing(
+    const { result, server } = renderSharing(
       new EdgeServer()
         .holds(UpdateDietarySharingDocument, { times: 1 })
         .answersFrom(UpdateDietarySharingDocument, ({ input }) =>
@@ -167,8 +162,8 @@ describe('useDietarySharing', () => {
       first = result.current.setShared('home-2', false);
     });
     await server.receives(UpdateDietarySharingDocument);
-    await drained(() => result.current.setShared('home-2', true));
-    await drained(() => result.current.setShared('home-2', false));
+    await act(() => result.current.setShared('home-2', true));
+    await act(() => result.current.setShared('home-2', false));
     // The held first toggle is answered last, refused.
     server.answers(UpdateDietarySharingDocument, {
       updateDietarySharing: {
@@ -179,7 +174,9 @@ describe('useDietarySharing', () => {
       },
     });
     await server.release(UpdateDietarySharingDocument);
-    await drained(() => first);
+    await act(async () => {
+      await first;
+    });
 
     expect(sharedOf(result.current.homes, 'home-2')).toBe(false);
   });

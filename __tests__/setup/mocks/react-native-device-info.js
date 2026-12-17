@@ -1,5 +1,9 @@
 'use no memo';
+// The library's own mock answers every call; the values the suites read are stated.
 jest.mock('react-native-device-info', () => ({
+  ...jest.requireActual(
+    'react-native-device-info/jest/react-native-device-info-mock',
+  ),
   getVersion: jest.fn(() => '1.0.0'),
   getBuildNumber: jest.fn(() => '1'),
   getUniqueId: jest.fn(() => Promise.resolve('test-device-id')),

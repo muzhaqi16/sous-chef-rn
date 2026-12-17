@@ -240,9 +240,8 @@ describe('environment', () => {
       // silently re-opening the gap.
       const real = Environment.allowsLaunchArgAuth();
 
-      const mocked = jest.requireActual<{
-        Environment: { allowsLaunchArgAuth: () => boolean };
-      }>('../__mocks__/environment');
+      const mocked =
+        require('../__mocks__/environment') as typeof import('../__mocks__/environment');
 
       expect(mocked.Environment.allowsLaunchArgAuth()).toBe(real);
     });

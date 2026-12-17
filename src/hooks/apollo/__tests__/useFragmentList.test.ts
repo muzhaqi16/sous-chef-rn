@@ -1,9 +1,9 @@
 import { gql, type TypedDocumentNode } from '@apollo/client';
+import { act } from '@testing-library/react-native';
 import {
   renderHookWithApollo,
   seedCache,
 } from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { useFragmentList } from '../useFragmentList';
 
 type Batch = {
@@ -50,10 +50,6 @@ function renderList(ids: string[], seeded: Batch[]) {
   return { cache, ...rendered };
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
 afterEach(() => {
   jest.useRealTimers();
 });
@@ -69,20 +65,21 @@ describe('useFragmentList', () => {
   });
 
   it("re-renders when one entry's own field changes", async () => {
+    jest.useFakeTimers();
     const { cache, result } = renderList(
       ['b1', 'b2'],
       [batch('b1', 1), batch('b2', 2)],
     );
 
-    await drained(async () => {
+    act(() => {
       cache.modify({
         id: cache.identify(key('b2')),
         fields: { batchNumber: () => 7 },
       });
-      await Promise.resolve();
     });
+    // `useFragment` hands a change to its reader on a 0 ms `setTimeout(update)`.
+    await act(() => jest.advanceTimersByTimeAsync(0));
 
-    await drainTimers();
     expect(result.current.map(b => b?.batchNumber)).toEqual([1, 7]);
   });
 
@@ -97,17 +94,18 @@ describe('useFragmentList', () => {
   });
 
   it('turns an entry null when a field it reads leaves the cache', async () => {
+    jest.useFakeTimers();
     const { cache, result } = renderList(
       ['b1', 'b2'],
       [batch('b1', 1), batch('b2', 2)],
     );
 
-    await drained(async () => {
+    act(() => {
       cache.evict({ id: cache.identify(key('b1')), fieldName: 'notes' });
-      await Promise.resolve();
     });
+    // `useFragment` hands a change to its reader on a 0 ms `setTimeout(update)`.
+    await act(() => jest.advanceTimersByTimeAsync(0));
 
-    await drainTimers();
     expect(result.current[0]).toBeNull();
     expect(result.current[1]?.batchNumber).toBe(2);
   });

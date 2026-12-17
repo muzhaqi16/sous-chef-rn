@@ -383,6 +383,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
       sections={sections}
       refreshing={refreshing}
       onRefresh={handleRefresh}
+      scrollTestID={homeTestIDs.detailScroll}
     />
   );
 };

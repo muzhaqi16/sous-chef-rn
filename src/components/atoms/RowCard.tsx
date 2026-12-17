@@ -9,6 +9,7 @@ import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
 import { createValueContext } from '#hooks/utils/createValueContext';
 import { motion } from '#theme/motion';
+import { kitTestIDs } from '#components/testIDs';
 
 interface RowCardProps {
   children: React.ReactNode;
@@ -47,6 +48,7 @@ const HighlightTint: React.FC<{ lit: boolean }> = ({ lit }) => {
   }));
   return (
     <Animated.View
+      testID={kitTestIDs.rowCardTint}
       style={[
         tintStyles.tint,
         tintThemeStyle,

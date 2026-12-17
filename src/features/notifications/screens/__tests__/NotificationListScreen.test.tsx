@@ -26,8 +26,6 @@ import {
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { notificationScreens } from '../registration';
 
-jest.mock('#hooks/performance/useScreenTransition');
-
 type More = Omit<NotificationSeed, 'id'>;
 
 /** A monthly report, sent now. */

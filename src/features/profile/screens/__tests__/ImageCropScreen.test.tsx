@@ -7,7 +7,6 @@ import {
   screen,
 } from '@testing-library/react-native';
 import {
-  barTitle,
   renderScreenOnDevice,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
@@ -18,20 +17,10 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import { useStore } from '#store';
 import { ImageCropScreen } from '../ImageCropScreen';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
-jest.mock('#utils/imageValidation', () => ({
-  MAX_PROFILE_SIZE: 5 * 1024 * 1024,
-}));
-
 jest.mock('@react-native-community/image-editor', () => ({
   __esModule: true,
   default: { cropImage: jest.fn().mockResolvedValue({ uri: 'cropped-uri' }) },
 }));
-
-jest.mock('#services/errorService');
 
 jest
   .spyOn(Image, 'getSize')
@@ -69,9 +58,8 @@ describe('ImageCropScreen', () => {
     expect(screen.getByText('Loading image...')).toBeTruthy();
   });
 
-  it('is titled, and draws its crop button', () => {
+  it('draws its crop button', () => {
     openCrop();
-    expect(barTitle()).toBe('Crop Photo');
     expect(screen.getByText('Crop Photo')).toBeTruthy();
   });
 

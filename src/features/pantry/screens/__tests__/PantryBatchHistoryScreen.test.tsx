@@ -9,18 +9,6 @@ import {
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { pantryDetailScreens } from '../registration';
 
-// Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
-jest.mock('#hooks/performance/useFlashListPerformance', () => {
-  const actual = jest.requireActual(
-    '#hooks/performance/useFlashListPerformance',
-  );
-  return {
-    ...actual,
-    useFlashListPerformance: (list: unknown, options: object) =>
-      actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
-  };
-});
-
 /** The oregano stack's batch history. */
 const openHistory = (options: Parameters<typeof renderScreenOnDevice>[2]) =>
   renderScreenOnDevice(
@@ -79,10 +67,11 @@ describe('PantryBatchHistoryScreen', () => {
     });
 
     expect(screen.getByText('2 active of 2')).toBeTruthy();
-    const rows = screen.getAllByText(/Batch #/);
+    const [first, second] = screen.getAllByText(/Batch #/);
 
     // #2 expires first, so it leads despite the lower batch number on #1.
-    expect(rows.map(r => r.props.children)).toEqual(['Batch #2', 'Batch #1']);
+    expect(first).toHaveTextContent('Batch #2');
+    expect(second).toHaveTextContent('Batch #1');
   });
 
   it('names the event that emptied the batch, not always depletion', () => {

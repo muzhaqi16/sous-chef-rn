@@ -14,7 +14,6 @@ import {
   theComparedReference,
   type ComparedStoreSeed,
 } from '#/test-utils/builders/storeSavings';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import { formatMonthDay } from '#utils/formatters/date';
 import { ListSavingsDocument } from '../useListSavings.generated';
@@ -82,24 +81,22 @@ const savingsOn = (server: EdgeServer, { pricesOn = true } = {}) =>
     link: server.link,
   }).result;
 
+/** The list's savings, once `server` has answered the comparison. */
+const answeredOn = async (server: EdgeServer) => {
+  const result = savingsOn(server);
+  await server.answered(ListSavingsDocument);
+  return result;
+};
+
 const storeAt = (
   result: { current: ReturnType<typeof useListSavings> },
   key: string,
 ) => result.current.savings?.stores.find(s => s.option.key === key);
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe('useListSavings', () => {
   it('compares three stores, with the list’s store marked', async () => {
-    const result = savingsOn(comparing(threeStores));
+    const result = await answeredOn(comparing(threeStores));
 
-    await drainTimers();
     expect(
       result.current.savings?.stores.map(s => [s.option.key, s.isTarget]),
     ).toEqual([
@@ -113,16 +110,14 @@ describe('useListSavings', () => {
     const server = comparing(threeStores);
     const result = savingsOn(server, { pricesOn: false });
 
-    await drainTimers();
     expect(result.current.loading).toBe(false);
     expect(server.requestsFor(ListSavingsDocument)).toEqual([]);
     expect(result.current.savings).toBeNull();
   });
 
   it('reads "milk" as Same, and Appleton Farms bacon as Similar at $5.99, 12 oz', async () => {
-    const result = savingsOn(comparing(threeStores));
+    const result = await answeredOn(comparing(threeStores));
 
-    await drainTimers();
     const [aldiMilk, aldiBacon] = storeAt(result, 'store:s-aldi')?.lines ?? [];
     expect(aldiMilk).toMatchObject({
       name: 'Milk',
@@ -138,9 +133,8 @@ describe('useListSavings', () => {
   });
 
   it('reads Estimated with its price, and No price with none', async () => {
-    const result = savingsOn(comparing(threeStores));
+    const result = await answeredOn(comparing(threeStores));
 
-    await drainTimers();
     expect(storeAt(result, 'store:s-aldi')?.lines[2]).toMatchObject({
       kind: 'estimated',
       price: '$8.49',
@@ -152,9 +146,8 @@ describe('useListSavings', () => {
   });
 
   it('gives no total where 2 of 10 lines are priced', async () => {
-    const result = savingsOn(comparing([{ store: ALDI, total: null }]));
+    const result = await answeredOn(comparing([{ store: ALDI, total: null }]));
 
-    await drainTimers();
     expect(result.current.savings?.stores[0]).toMatchObject({
       total: null,
       saving: null,
@@ -162,9 +155,8 @@ describe('useListSavings', () => {
   });
 
   it('states the lines the saving covers, and an Estimated line moves no difference', async () => {
-    const result = savingsOn(comparing(threeStores));
+    const result = await answeredOn(comparing(threeStores));
 
-    await drainTimers();
     const aldi = storeAt(result, 'store:s-aldi');
     expect(aldi?.saving).toEqual({
       kind: 'save',
@@ -183,9 +175,8 @@ describe('useListSavings', () => {
   });
 
   it('takes the server’s "About the same" for $1.20 on $60', async () => {
-    const result = savingsOn(comparing(threeStores));
+    const result = await answeredOn(comparing(threeStores));
 
-    await drainTimers();
     expect(storeAt(result, 'store:s-kroger')?.saving).toEqual({
       kind: 'aboutTheSame',
       coveredLines: 9,
@@ -193,7 +184,7 @@ describe('useListSavings', () => {
   });
 
   it('reads a price 11 days old as "Last seen"', async () => {
-    const result = savingsOn(
+    const result = await answeredOn(
       comparing([
         {
           store: ALDI,
@@ -202,14 +193,13 @@ describe('useListSavings', () => {
       ]),
     );
 
-    await drainTimers();
     expect(result.current.savings?.stores[0]?.lines[0]?.lastSeen).toBe(
       `Last seen ${formatMonthDay(new Date('2026-10-18T12:00:00.000Z'))}`,
     );
   });
 
   it('names a stand-in 4 mi away, and none for a chain beyond it', async () => {
-    const result = savingsOn(
+    const result = await answeredOn(
       comparing([
         {
           store: ALDI,
@@ -226,7 +216,6 @@ describe('useListSavings', () => {
       ]),
     );
 
-    await drainTimers();
     expect(result.current.savings?.stores.map(s => s.standIn)).toEqual([
       'Prices from ALDI Wilkinsburg, 4 mi away',
       null,
@@ -235,14 +224,13 @@ describe('useListSavings', () => {
 
   it('keeps the last answer when asking again fails, with when it was given', async () => {
     const server = comparing(threeStores);
-    const result = savingsOn(server);
-    await drainTimers();
+    const result = await answeredOn(server);
 
     server.fails(ListSavingsDocument, new Error('Network request failed'));
     act(() => {
       result.current.retry();
     });
-    await drainTimers();
+    await server.answered(ListSavingsDocument, 2);
 
     expect(server.requestsFor(ListSavingsDocument)).toHaveLength(2);
     expect(result.current.failed).toBe(true);
@@ -251,14 +239,13 @@ describe('useListSavings', () => {
   });
 
   it('has nothing to show when the first request fails', async () => {
-    const result = savingsOn(
+    const result = await answeredOn(
       new EdgeServer().fails(
         ListSavingsDocument,
         new Error('Network request failed'),
       ),
     );
 
-    await drainTimers();
     expect(result.current.failed).toBe(true);
     expect(result.current).toMatchObject({ savings: null, loading: false });
   });

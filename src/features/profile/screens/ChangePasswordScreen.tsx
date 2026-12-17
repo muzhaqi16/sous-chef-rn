@@ -8,16 +8,16 @@ import { useTranslation } from '#i18n';
 import { Icon } from '#components/atoms/Icon';
 import { localizedErrorMessage } from '#services/errorService';
 import { PasswordInput } from '#components/molecules/PasswordInput';
-import { Button } from '#components/molecules/Button';
 import {
   useChangePassword,
   type ChangePasswordOutcome,
 } from '#features/profile/hooks/useChangePassword';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import { changePasswordSchema } from '#utils/validation/auth';
 import { reportValidationErrors } from '#utils/validation/common';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import { SubScreen } from '#components/templates/SubScreen';
+import { FormScreen } from '#components/templates/FormScreen';
 import { toastService } from '#services/toastService';
 
 interface ChangePasswordForm {
@@ -47,7 +47,7 @@ const asFormField = (
  */
 function reportChangePassword(
   outcome: ChangePasswordOutcome,
-  goBack: () => void,
+  leave: () => void,
   successMessage: { signedIn: string; signedOut: string; biometricOff: string },
   setFieldError: (field: keyof ChangePasswordForm, message: string) => void,
 ): void {
@@ -61,9 +61,7 @@ function reportChangePassword(
           : successMessage.signedOut,
       );
     }
-    setTimeout(() => {
-      goBack();
-    }, 1500);
+    leave();
     return;
   }
 
@@ -92,6 +90,7 @@ export const ChangePasswordScreen: React.FC = () => {
     },
     mode: 'onChange',
   });
+  const { unsavedChanges, leave } = useFormScreenExit(form.formState.isDirty);
 
   const watchedValues = useWatch({ control: form.control });
 
@@ -103,7 +102,7 @@ export const ChangePasswordScreen: React.FC = () => {
             currentPassword: data.currentPassword,
             newPassword: data.newPassword,
           }),
-          goBack,
+          leave,
           {
             signedIn: t('changePassword.successOtherDevicesSignedOut'),
             signedOut: t('changePassword.success'),
@@ -129,7 +128,7 @@ export const ChangePasswordScreen: React.FC = () => {
   // feedback on nothing they did. Submit runs the whole schema and puts what
   // is missing on each field.
   const setField = (field: keyof ChangePasswordForm, value: string) => {
-    form.setValue(field, value, { shouldValidate: true });
+    form.setValue(field, value, { shouldValidate: true, shouldDirty: true });
     if (field !== 'newPassword' && form.getValues('newPassword') !== '') {
       void form.trigger('newPassword');
     }
@@ -142,7 +141,13 @@ export const ChangePasswordScreen: React.FC = () => {
   };
 
   return (
-    <SubScreen title={t('labels.changePassword')}>
+    <FormScreen
+      title={t('labels.changePassword')}
+      onClose={goBack}
+      onSave={form.handleSubmit(onSubmit, reportValidationErrors)}
+      loading={isSubmitting}
+      unsavedChanges={unsavedChanges}
+    >
       <View style={styles.contentContainer}>
         <View style={styles.iconContainer}>
           <Icon name="lock-closed-outline" size="2xl" tone="primary" />
@@ -197,17 +202,9 @@ export const ChangePasswordScreen: React.FC = () => {
               editable={!isSubmitting}
             />
           </View>
-
-          <Button
-            variant="primary"
-            onPress={form.handleSubmit(onSubmit, reportValidationErrors)}
-            loading={isSubmitting}
-          >
-            {t('labels.changePassword')}
-          </Button>
         </View>
       </View>
-    </SubScreen>
+    </FormScreen>
   );
 };
 

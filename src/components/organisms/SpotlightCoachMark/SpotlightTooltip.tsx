@@ -105,7 +105,11 @@ export const SpotlightTooltip: React.FC<SpotlightTooltipProps> = ({
     : null;
 
   return (
-    <View style={[styles.position, containerStyle]} onLayout={onLayout}>
+    <View
+      style={[styles.position, containerStyle]}
+      onLayout={onLayout}
+      testID={kitTestIDs.spotlightCard}
+    >
       {/* The fades sit on a style-less view: the card's own opacity, and the
           position's while unmeasured, would be overwritten. */}
       <Animated.View entering={entering} exiting={exiting} collapsable={false}>

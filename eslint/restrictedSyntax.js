@@ -1152,14 +1152,22 @@ const TEST_SYNTAX = [
     selector:
       "NewExpression[callee.name='Promise'] CallExpression[callee.name='setTimeout']",
     message:
-      "A promise a timer resolves makes the result depend on a clock. Await the thing itself: the mutation, `loadMore`, `whenIdle()`, or an operation through `operationLog()` from __tests__/helpers/operationLog; a held mock sets the order of answers. Never a fake clock either: it ties the test to the code's timers. docs/development.md § Testing.",
+      "A promise a timer resolves waits out real time. Await the thing itself: what the person sees with `findBy*`, the write's promise, `loadMore`, `whenIdle()`, or an operation through `EdgeServer` or `operationLog()` (__tests__/helpers/operationLog); a held answer sets the order of answers. A delay the code sets runs on the fake clock, stepped by the code's own constant: `await act(() => jest.advanceTimersByTimeAsync(DEBOUNCE_MS))`. docs/development.md § Testing.",
   },
   {
-    id: 'realTimeWait',
+    id: 'componentTreeRead',
     selector:
-      "ImportDeclaration[source.value='@testing-library/react-native'] ImportSpecifier[imported.name=/^waitFor/], CallExpression[callee.property.name=/^find(All)?By[A-Z]/], CallExpression[callee.name=/^find(All)?By[A-Z]/]",
+      'MemberExpression[property.name=/^UNSAFE_/], MemberExpression[property.name=/^(findAll|find(All)?By(Type|Props))$/]:not([object.property.name=/^UNSAFE_/]), ObjectPattern > Property[key.name=/^UNSAFE_/]',
     message:
-      "`waitFor` and `findBy*` wait on a timeout, so the worker can still decide the result. Await the thing itself inside `act`, then a plain query: an operation's `requested` or `answered` from `operationLog()` (__tests__/helpers/operationLog, passed in `links`), a read in flight joined with `client.query` (`renderWithApollo` returns `client`), or the write's promise. Never a fake clock instead: it ties the test to the code's timers, and one that re-arms never drains. docs/development.md § Testing.",
+      "`UNSAFE_*` and the renderer's `findAll` / `findByType` / `findByProps` read the component tree, which ties a test to how a component is built: RNTL 13 calls them against recommended testing practices, and RNTL 14 removes them. Query what the person perceives (`getByRole`, then the text-input queries, then `getByText`; a `*testIDs` id last), drive it with `userEvent`, and assert with the specific matcher (`toBeVisible`, `toBeDisabled`, `toHaveStyle`; `toHaveProp` last). A glyph alone carrying a meaning is an accessibility gap in the component. docs/development.md § Testing.",
+  },
+  {
+    // Navigating through the ref stays allowed: the guide does it.
+    id: 'navigatorStateRead',
+    selector:
+      'CallExpression > MemberExpression.callee[property.name=/^(getCurrentRoute|getCurrentOptions|getRootState)$/]',
+    message:
+      "A test that reads the navigator's state (`getCurrentRoute`, `getCurrentOptions`, `getRootState`) checks the action, not the result. React Navigation's testing guide says \"Test the result, not the action… check if the expected components are rendered\", and keeps the container ref for code with no navigation object. Assert the screen that shows with `toBeVisible`; a native stack's bar title is drawn by the platform, so tell screens apart by what they show. docs/development.md § Testing.",
   },
   {
     id: 'bareInMemoryCache',

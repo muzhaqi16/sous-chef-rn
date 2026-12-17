@@ -22,6 +22,7 @@ import {
   type SheetHeaderStore,
 } from './SheetHeaderSlot';
 import { SheetCloseGuardProvider, useSheetCloseGuard } from './SheetCloseGuard';
+import { kitTestIDs } from '#components/testIDs';
 
 export type SheetMode = 'view' | 'form' | 'list';
 
@@ -47,7 +48,7 @@ type SheetContentStyle = ViewStyle & {
 function createSheetBar(bar: SheetHeaderStore) {
   return function SheetBar(props: BottomSheetHandleProps) {
     return (
-      <View>
+      <View testID={kitTestIDs.sheetBar}>
         {/* Painted, but no TalkBack stop: a sheet closes by its controls or Back. */}
         <BottomSheetHandle {...props} accessible={false} />
         <SheetHeaderOutlet store={bar} />
@@ -174,7 +175,7 @@ export const Sheet: React.FC<SheetProps> = ({
     <SheetCloseGuardProvider value={closeGuard}>
       {headerFromContent ? <SheetHeaderOutlet store={headerStore} /> : header}
       {title || actions?.length ? (
-        <View style={styles.titleRow}>
+        <View style={styles.titleRow} testID={kitTestIDs.sheetTitleRow}>
           {!!title && <Title style={styles.title}>{title}</Title>}
           <BarActions actions={actions} placement="gutter" />
         </View>
@@ -215,6 +216,7 @@ export const Sheet: React.FC<SheetProps> = ({
       <BottomSheetScrollView
         {...scrollProps}
         contentContainerStyle={containerStyle}
+        testID={kitTestIDs.sheetScroll}
       >
         {children}
       </BottomSheetScrollView>

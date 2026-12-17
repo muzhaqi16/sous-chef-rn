@@ -8,6 +8,7 @@ import {
   render,
   userEvent,
   screen,
+  within,
 } from '@testing-library/react-native';
 import {
   makeMutable,
@@ -149,7 +150,7 @@ describe('WeekStrip', () => {
       expect(day).not.toHaveStyle({ flex: 1 });
       expect(day).not.toHaveStyle({ flexBasis: 0 });
     }
-    expect(screen.UNSAFE_queryByProps({ horizontal: true })).toBeNull();
+    expect(screen.queryByTestId(mealPlanTestIDs.weekStripDays)).toBeNull();
   });
 
   // At enlarged text seven days outgrow the row, so they scroll instead of
@@ -162,12 +163,13 @@ describe('WeekStrip', () => {
     it('scrolls the days', () => {
       render(<WeekStrip {...defaultProps} />);
 
+      const days = screen.getByTestId(mealPlanTestIDs.weekStripDays);
+      expect(days).toHaveProp('horizontal', true);
       expect(
-        screen.getAllByRole('button', {
+        within(days).getAllByRole('button', {
           name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/,
         }),
       ).toHaveLength(7);
-      expect(screen.UNSAFE_getByProps({ horizontal: true })).toBeTruthy();
     });
 
     // The mock runs no worklets, so this plays the UI thread: each reaction
@@ -219,7 +221,7 @@ describe('WeekStrip', () => {
           selectedDate={monday}
         />,
       );
-      const strip = screen.UNSAFE_getByProps({ horizontal: true });
+      const strip = screen.getByTestId(mealPlanTestIDs.weekStripDays);
       fireEvent(strip, 'layout', {
         nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 60 } },
       });

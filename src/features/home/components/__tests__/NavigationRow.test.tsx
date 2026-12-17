@@ -2,14 +2,6 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { NavigationRow } from '#features/home/components/NavigationRow';
 
-jest.mock('#services/haptic/HapticService', () => ({
-  HapticService: {
-    selection: jest.fn(),
-    impact: jest.fn(),
-    notification: jest.fn(),
-  },
-}));
-
 describe('NavigationRow', () => {
   const defaultProps = {
     icon: 'settings',

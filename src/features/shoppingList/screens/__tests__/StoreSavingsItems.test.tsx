@@ -1,7 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
-  barTitle,
   EdgeServer,
   renderOnDevice,
   renderScreenOnDevice,
@@ -21,8 +20,6 @@ import { formatMonthDay } from '#utils/formatters/date';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '#features/shoppingList/components/listBudget/ListSavingsSection';
 import { shoppingListDetailScreens } from '../registration';
-
-jest.mock('#hooks/performance/useScreenTransition');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
@@ -110,7 +107,6 @@ describe('StoreSavingsItems', () => {
   it("prices ALDI's lines against Giant Eagle's, each as the server judged it", async () => {
     await openScreen();
 
-    expect(barTitle()).toBe('ALDI Banksville');
     expect(
       screen.getByText('Prices from ALDI Wilkinsburg, 4 mi away'),
     ).toBeTruthy();

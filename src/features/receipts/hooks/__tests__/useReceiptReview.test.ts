@@ -65,8 +65,6 @@ import { useReceiptReview } from '../useReceiptReview';
 import { ReceiptResolutionDocument } from '../useReceiptMatches.generated';
 import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
 
-jest.mock('#services/errorService');
-
 type Review = ReturnType<typeof useReceiptReview>;
 type Added = Awaited<ReturnType<Review['addChosen']>>;
 type PrintedLine = Parameters<typeof parsedReceipt>[0][number];

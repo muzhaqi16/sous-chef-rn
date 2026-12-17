@@ -10,9 +10,7 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { t } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
-import { CachedImage } from '#components/atoms/CachedImage';
 import { kitTestIDs } from '#components/testIDs';
-import { Screen } from '#components/templates/Screen';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import * as tutorialSequence from '#hooks/ui/useTutorialSequence';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
@@ -56,10 +54,9 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
-import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
 import { Telemetry } from '#services/telemetry';
 import { startTodayClock } from '#services/telemetry/todayReady';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 /**
  * The routes Today opens beside the tabs. Its adds and "See all"s open the
@@ -398,9 +395,7 @@ describe('header', () => {
 
   it("shows the user's photo for Profile, and the glyph without one", async () => {
     const profilePhoto = () =>
-      within(screen.getByTestId(kitTestIDs.tab('Profile'))).UNSAFE_queryByType(
-        CachedImage,
-      )?.props.uri;
+      screen.queryByTestId(kitTestIDs.actionPhoto(kitTestIDs.tab('Profile')));
     useStore.setState({
       user: {
         id: ME,
@@ -411,13 +406,15 @@ describe('header', () => {
       },
     });
     await openToday();
-    expect(profilePhoto()).toBe('https://example.com/me.jpg');
+    expect(profilePhoto()).toHaveProp('source', {
+      uri: 'https://example.com/me.jpg',
+    });
 
     act(() => {
       useStore.setState({ user: null });
     });
 
-    expect(profilePhoto()).toBeUndefined();
+    expect(profilePhoto()).not.toBeOnTheScreen();
   });
 });
 
@@ -533,7 +530,7 @@ describe("today's meals", () => {
     await openToday({ plans: 'unread' });
     await everything();
 
-    expect(screen.UNSAFE_getByType(MealPlanItemCardSkeleton)).toBeTruthy();
+    expect(screen.getByTestId(mealPlanTestIDs.itemCardSkeleton)).toBeVisible();
     expect(
       screen.queryByTestId(todayTestIDs.nothingPlanned),
     ).not.toBeOnTheScreen();
@@ -677,7 +674,7 @@ describe('based on your pantry', () => {
     await server.requested(RecipeSuggestionsDocument);
 
     expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
-    expect(screen.UNSAFE_getAllByType(ItemCardSkeleton)).toHaveLength(3);
+    expect(screen.getAllByTestId(kitTestIDs.itemCardSkeleton)).toHaveLength(3);
   });
 
   it('calls them recipes to try when they use nothing the pantry holds', async () => {
@@ -697,9 +694,7 @@ describe('pull to refresh', () => {
     await everything();
     await reachRead(server);
 
-    act(() => {
-      screen.UNSAFE_getByType(Screen).props.refresh.onRefresh();
-    });
+    await pullToRefresh(screen.getByTestId(todayTestIDs.scroll));
     await server.requested(RecipeSuggestionsDocument, 2);
     // The counts and the lists are the feed's.
     await reachRead(server, 2);

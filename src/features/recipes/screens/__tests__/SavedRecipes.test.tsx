@@ -14,8 +14,6 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
-import { FolderPicker } from '#features/recipes/components/FolderPicker';
-import { TagPicker } from '#features/recipes/components/TagPicker';
 import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/recipe.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { t } from '#i18n';
@@ -243,9 +241,7 @@ describe('the folder filter', () => {
     expect(tab('folder')).not.toBeSelected();
 
     await user.press(tab('folder'));
-    await user.press(
-      within(screen.UNSAFE_getByType(FolderPicker)).getByText('Weeknights'),
-    );
+    await user.press(screen.getByRole('button', { name: 'Weeknights' }));
 
     expect(shown()).toEqual(['Apple pie', 'Carrot cake']);
     expect(within(tab('folder')).getByText('Weeknights')).toBeTruthy();
@@ -261,9 +257,7 @@ describe('the folder filter', () => {
     const user = userEvent.setup();
     await search('pie');
     await user.press(tab('folder'));
-    await user.press(
-      within(screen.UNSAFE_getByType(FolderPicker)).getByText('Weeknights'),
-    );
+    await user.press(screen.getByRole('button', { name: 'Weeknights' }));
 
     await user.press(tab('all'));
 
@@ -294,9 +288,8 @@ describe('the tag filter', () => {
     const user = userEvent.setup();
 
     await user.press(tab('tags'));
-    const picker = within(screen.UNSAFE_getByType(TagPicker));
-    await user.press(picker.getByText('Party'));
-    await user.press(picker.getByText('Vegan'));
+    await user.press(screen.getByRole('checkbox', { name: 'Party' }));
+    await user.press(screen.getByRole('checkbox', { name: 'Vegan' }));
 
     expect(shown()).toEqual(['Banana bread', 'Carrot cake']);
     expect(

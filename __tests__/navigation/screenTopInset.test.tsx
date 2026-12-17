@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { barTitle, renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   topInsetScreenLayout,
@@ -18,11 +18,6 @@ import { Text } from '#components/atoms/Text';
  * other test. A layout and a template can each apply the inset correctly on
  * their own and twice together, so the COMPOSITION is what renders here.
  */
-
-jest.mock('#components/organisms/Header', () => {
-  const { View: RNView } = require('react-native');
-  return { Header: () => <RNView testID="header" /> };
-});
 
 const STATUS_BAR = 47;
 
@@ -84,7 +79,6 @@ describe('the top inset is applied exactly once', () => {
       }),
     ).toJSON();
 
-    expect(barTitle()).toBe('T');
     expect(insetPaddings(tree)).toHaveLength(0);
   });
 

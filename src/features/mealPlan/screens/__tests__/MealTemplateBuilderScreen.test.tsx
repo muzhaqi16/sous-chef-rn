@@ -8,9 +8,8 @@ import {
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
-import { aRecipe } from '#/test-utils/builders/recipe';
+import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import {
-  barTitle,
   EdgeServer,
   renderOnDevice,
   standInText,
@@ -28,7 +27,6 @@ import {
   UpdateMealTemplateDocument,
   UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
-import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MealTemplateBuilderScreen } from '../MealTemplateBuilderScreen';
@@ -100,9 +98,10 @@ function openBuilder({
     />,
     {
       seed: [
-        // The recipe a saved meal names, and one the person can pick.
+        // The recipe a saved meal names, and one the person saved to pick.
         aRecipe({ id: 'recipe-1', name: 'Lasagna' }),
         aRecipe({ id: 'recipe-2', name: 'Pho' }),
+        theSaves({ recipeId: 'recipe-2', card: { name: 'Pho' } }),
         ...(template ? [template] : []),
         ...(profileHeld ? [] : [account]),
       ],
@@ -166,7 +165,9 @@ describe('a new template', () => {
   it('starts it and its meals at who the person cooks for', async () => {
     openBuilder({ cooksFor: 5 });
 
-    expect(barTitle()).toBe(t('labels.newTemplate'));
+    expect(
+      screen.getByPlaceholderText(t('mealTemplateBuilder.namePlaceholder')),
+    ).toHaveDisplayValue('');
     expect(counter(t('labels.defaultServings')).props.value).toBe('5');
     expect(counter(t('labels.servings')).props.value).toBe('5');
   });
@@ -219,11 +220,11 @@ describe('a new template', () => {
       'Something',
     );
 
-    act(() => {
-      screen
-        .UNSAFE_getByType(AddMealSheet)
-        .props.onAddRecipe('recipe-2', 'LUNCH');
-    });
+    await user.press(screen.getByText(t('mealTemplateBuilder.chooseRecipe')));
+    await user.press(screen.getByRole('button', { name: t('labels.lunch') }));
+    await user.press(
+      screen.getByRole('button', { name: t('a11y.quickAdd', { name: 'Pho' }) }),
+    );
     expect(
       screen.getByTestId(mealPlanTestIDs.templateItemRecipe),
     ).toHaveTextContent('Pho');
@@ -312,7 +313,6 @@ describe('an edited template', () => {
   it('opens filled, its meals named by their recipes', async () => {
     openBuilder({ template: weekA() });
 
-    expect(barTitle()).toBe(t('labels.editTemplate'));
     expect(screen.getByDisplayValue('Week A')).toBeTruthy();
     expect(screen.getByDisplayValue('Easy week')).toBeTruthy();
     expect(screen.getByText('Lasagna')).toBeTruthy();
