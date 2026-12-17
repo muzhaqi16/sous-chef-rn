@@ -1,4 +1,5 @@
-import type { Reference, StoreObject, TypePolicies } from '@apollo/client';
+import type { Reference, StoreObject } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 import { isReference } from '@apollo/client';
 import type { FieldMergeFunctionOptions } from '@apollo/client/cache';
 import type { StoreValue } from '@apollo/client/utilities';
@@ -8,7 +9,7 @@ import { mergeConnectionByNodeId } from '#apollo/cacheFieldPolicies';
  * What Apollo's cache still holds of a list: the server's reads beside the
  * rows the device holds (a line's purchases, a list's suggestions).
  */
-export const shoppingListTypePolicies: TypePolicies = {
+export const shoppingListTypePolicies: StrictTypedTypePolicies = {
   ShoppingListItem: {
     fields: {
       // Purchase history is a cursor-paginated connection; merge pages by

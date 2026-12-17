@@ -15,6 +15,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { useTranslation } from '#i18n';
 import { deleteStorageLocationWrite } from '#features/catalog/offline/localWrites';
+import type { EntityKey } from '#apollo/utils/entityKey';
 
 /** Flat storage-location node, as the replica holds it. */
 type FlatStorageLocation = StorageLocation;
@@ -129,7 +130,10 @@ export function useStorageLocationManagement(homeId: string | undefined) {
       ...locationFieldEdits(directFields),
       ...(nextParent !== undefined && {
         parentLocation: nextParent
-          ? { __typename: 'StorageLocation', id: nextParent.id }
+          ? ({
+              __typename: 'StorageLocation',
+              id: nextParent.id,
+            } satisfies EntityKey)
           : null,
       }),
     };

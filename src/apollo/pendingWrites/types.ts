@@ -1,6 +1,7 @@
 import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
+import type { Typename } from '#apollo/utils/entityKey';
 
 /**
  * The row a write's input names, where it is not `input.id` as a
@@ -62,7 +63,7 @@ export type WriteBody<TInputs extends LocalInputs = LocalInputs> = Pick<
 
 /** The row a stale write is compared with, on the device and on the server. */
 export interface ConflictRead<TInputs extends LocalInputs = LocalInputs> {
-  typename: string;
+  typename: Typename;
   /** Asks the server for the row, by `id`: its one root field is the row. */
   query: DocumentNode;
   /** What the write changed, in the row's own field names. */

@@ -19,12 +19,9 @@ export function newRestrictionRow(
   notes: string | undefined,
 ): DietaryRestrictionFields | undefined {
   const itemId = kind.item;
-  const cacheId = itemId
-    ? cache.identify({ __typename: 'Item', id: itemId })
-    : undefined;
-  const item = cacheId
+  const item = itemId
     ? cache.readFragment({
-        id: cacheId,
+        from: { __typename: 'Item', id: itemId },
         fragment: UseDietaryProfile_HeldItemFragmentDoc,
         fragmentName: 'useDietaryProfile_heldItem',
       })

@@ -18,6 +18,8 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { updateShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import { useStore } from '#store';
+import type { ShoppingListFields } from '#entities/shoppingList/listRows.generated';
+import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { useLocalWrite } from '../useLocalWrite';
 
 const LIST: ShoppingListNode = {
@@ -27,7 +29,7 @@ const LIST: ShoppingListNode = {
   version: 1,
 };
 const variables = { input: { id: 'list-1', version: 1, name: 'Party' } };
-const fields = {
+const fields: EntityFieldsInputs<ShoppingListFields> = {
   entity: { __typename: 'ShoppingList', id: 'list-1' },
   fields: { name: 'Party' },
 };

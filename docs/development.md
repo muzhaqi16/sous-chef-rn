@@ -434,10 +434,13 @@ code relies on.
    `normalize*` helper, or (b) update the production hook to read the
    connection edges directly.
 
-6. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
-   can't normalize/cache the entity. The schema-driven path adds it
-   automatically; literal `operationMocks` must include it explicitly. Use the
-   generated TypeScript types as a structural reference.
+6. **A fixture's `__typename` or error code is a literal its type checks.**
+   Type the fixture by its document (`AnswerOf<typeof Doc>`,
+   `MockDataFor<typeof Doc>`, `QueryDataFor<typeof Doc>`): nothing checks an
+   untyped one, and the helpers accept a name the schema lacks. An answer
+   completed from the SDL states `__typename` only to choose a union or
+   interface member; one handed to a bare `MockLink` states it on every entity,
+   or Apollo can't normalize it.
 
 **Helper shortcuts (`#/test-utils/apolloMockProvider`):**
 

@@ -69,11 +69,12 @@ import {
   updatePantryWrite,
   type SetStockInputs,
 } from './localWrites';
+import type { Typename } from '#apollo/utils/entityKey';
 
 /** A write on a stack the device holds no version of: it fails unsent. */
 const unread = (
   settle: SettleOptions,
-  typename = 'PantryItem',
+  typename: Typename = 'PantryItem',
 ): Promise<Settled<unknown>> =>
   settleMutation(
     () => Promise.reject(new UnreadVersionError(typename)),

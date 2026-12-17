@@ -10,6 +10,7 @@ import {
   safeEvict,
   safeEvictMany,
 } from '../cacheUpdaters';
+import type { EntityKey } from '../entityKey';
 import { logger } from '#utils/environment';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 
@@ -84,10 +85,13 @@ const edgeTo = (id: string): PantryItemEdge => ({
   node: { __typename: 'PantryItem', id },
 });
 
-const pantryItem = (id: string) => ({ __typename: 'PantryItem', id });
+const pantryItem = (id: string): EntityKey => ({
+  __typename: 'PantryItem',
+  id,
+});
 
 /** `SyncScope` is `keyFields: false`: the cache cannot identify one. */
-const unkeyable = { __typename: 'SyncScope', id: 'scope-1' };
+const unkeyable: EntityKey = { __typename: 'SyncScope', id: 'scope-1' };
 
 function seedPantry(
   cache: InMemoryCache,
@@ -511,16 +515,16 @@ describe('direct cache helpers', () => {
   });
 });
 
-interface Homes {
+interface Invites {
   me: {
     __typename: 'User';
     id: string;
-    homesConnection: {
-      __typename: 'HomeConnection';
+    pendingHomeInvitesConnection: {
+      __typename: 'HomeInviteConnection';
       totalCount: number;
       edges: Array<{
-        __typename: 'HomeEdge';
-        node: { __typename: 'Home'; id: string; name: string };
+        __typename: 'HomeInviteEdge';
+        node: { __typename: 'HomeInvite'; id: string; message: string };
       }>;
     };
   };
@@ -532,16 +536,16 @@ interface Homes {
  * and the whole list would read incomplete.
  */
 describe('an evicting removal', () => {
-  const HOMES: TypedDocumentNode<Homes> = gql`
+  const INVITES: TypedDocumentNode<Invites> = gql`
     query EvictingRemovalProbe {
       me {
         id
-        homesConnection {
+        pendingHomeInvitesConnection {
           totalCount
           edges {
             node {
               id
-              name
+              message
             }
           }
         }
@@ -549,56 +553,55 @@ describe('an evicting removal', () => {
     }
   `;
   const STUB = gql`
-    fragment EvictingRemovalStub on Home {
+    fragment EvictingRemovalStub on HomeInvite {
       id
     }
   `;
   const edge = (
     id: string,
-  ): Homes['me']['homesConnection']['edges'][number] => ({
-    __typename: 'HomeEdge',
-    node: { __typename: 'Home', id, name: id },
+  ): Invites['me']['pendingHomeInvitesConnection']['edges'][number] => ({
+    __typename: 'HomeInviteEdge',
+    node: { __typename: 'HomeInvite', id, message: id },
   });
 
   it('drops the edge too, so the response stub cannot bring the row back', () => {
     const cache = makeCache();
     seedQuery(cache, {
-      query: HOMES,
+      query: INVITES,
       data: {
         me: {
           __typename: 'User',
           id: 'user-1',
-          homesConnection: {
-            __typename: 'HomeConnection',
+          pendingHomeInvitesConnection: {
+            __typename: 'HomeInviteConnection',
             totalCount: 2,
-            edges: [edge('home-1'), edge('home-2')],
+            edges: [edge('invite-1'), edge('invite-2')],
           },
         },
       },
     });
 
-    createRemoveFromParentConnectionUpdater('User', 'homesConnection', 'Home')(
-      cache,
-      'user-1',
-      'home-2',
-      { evictItem: true },
-    );
+    createRemoveFromParentConnectionUpdater(
+      'User',
+      'pendingHomeInvitesConnection',
+      'HomeInvite',
+    )(cache, 'user-1', 'invite-2', { evictItem: true });
     seedFragment(cache, {
       fragment: STUB,
-      data: { __typename: 'Home', id: 'home-2' },
+      data: { __typename: 'HomeInvite', id: 'invite-2' },
     });
 
     const read = cache.diff({
-      query: HOMES,
+      query: INVITES,
       returnPartialData: false,
       optimistic: false,
     });
     expect(read.complete).toBe(true);
     expect(read.result).toMatchObject({
       me: {
-        homesConnection: {
+        pendingHomeInvitesConnection: {
           totalCount: 1,
-          edges: [{ node: { id: 'home-1' } }],
+          edges: [{ node: { id: 'invite-1' } }],
         },
       },
     });

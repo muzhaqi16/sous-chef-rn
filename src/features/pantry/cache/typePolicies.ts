@@ -1,4 +1,4 @@
-import type { TypePolicies } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 import {
   mergeConnectionByNodeId,
   readByIdFromCache,
@@ -8,7 +8,7 @@ import {
  * The cache shape of the pantry's online reads: its suggestions, its stock
  * check, and a stack's batches and uses. Its stacks are the replica's rows.
  */
-export const pantryTypePolicies: TypePolicies = {
+export const pantryTypePolicies: StrictTypedTypePolicies = {
   Pantry: {
     fields: {
       // `today` only moves the expiring window; keying on it would empty a warm

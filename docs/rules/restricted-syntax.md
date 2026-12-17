@@ -188,7 +188,7 @@ applies there.
 | `fixedSleep`         | A promise `setTimeout` resolves. Await the thing itself (`findBy*`, a signal); a delay the code sets steps the fake clock by its constant. |
 | `navigatorStateRead` | `getCurrentRoute` / `getCurrentOptions` / `getRootState` in a test. Assert the screen that shows.                                          |
 | `rawCacheSeed`       | `cache.writeQuery` / `writeFragment` in a test. Use `seedQuery` / `seedFragment`, which complete from the SDL.                             |
-| `typenameAsConst`    | `__typename: 'X' as const` in place of typing the fixture.                                                                                 |
+| `typenameAsConst`    | `__typename: 'X' as const`, which no generated type checks; type the fixture by its document.                                              |
 | `bareMockedResponse` | A `MockedResponse` annotation with no type argument; use `MockFor<typeof Doc>` or `recordMock`.                                            |
 
 ## Exemptions

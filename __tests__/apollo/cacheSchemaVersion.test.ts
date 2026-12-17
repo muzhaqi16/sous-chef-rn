@@ -38,8 +38,9 @@ import { createHash } from 'crypto';
 // handed now that no pending write's answer is marked: no purge. A full read
 // is batched (`syncSnapshots`), and no feed answer is cached: no purge. A
 // Quantity keeps the readings a narrower answer leaves out (`valueTypePolicies`),
-// which shape-12's purge covers.
-const REVIEWED_CACHE_POLICY_HASH = 'f5d6741069923dd2';
+// which shape-12's purge covers. The policies are typed by the schema, and the
+// one for a field it lacks is gone: no purge.
+const REVIEWED_CACHE_POLICY_HASH = '0939c749028dd116';
 
 const FEATURES = join('src', 'features');
 
@@ -94,7 +95,7 @@ const REVIEWED_CACHE_VERSION = 'shape-14';
  * `QUEUE_FORMAT` (`src/apollo/offlineQueue/queueStore.ts`); then record the
  * package here.
  */
-const REVIEWED_API_SCHEMA = '5.0.1-3e81294-s2352acc6aa2cba25';
+const REVIEWED_API_SCHEMA = '5.0.1-07fe934-sa0f2f50ab8ab4b1a';
 
 it('the stored shapes were reviewed against the installed API contract', () => {
   const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {

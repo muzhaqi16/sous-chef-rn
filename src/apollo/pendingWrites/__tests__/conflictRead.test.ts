@@ -120,7 +120,10 @@ describe('the changed fields of a shopping edit', () => {
         changed ?? {},
         { purchaseInfo: { isPurchased: false } },
         {
-          purchaseInfo: { __typename: 'PurchaseInfo', isPurchased: true },
+          purchaseInfo: {
+            __typename: 'ShoppingListItemPurchaseInfo',
+            isPurchased: true,
+          },
         },
       ),
     ).toBe('landed');

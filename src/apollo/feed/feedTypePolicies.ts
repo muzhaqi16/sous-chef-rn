@@ -1,10 +1,10 @@
-import type { TypePolicies } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 
 /**
  * A page is read once and evicted once applied, so these never become rows of
  * their own, and a replacing merge leaves one answer pinning what it names.
  */
-export const feedTypePolicies: TypePolicies = {
+export const feedTypePolicies: StrictTypedTypePolicies = {
   Query: {
     fields: {
       syncChanges: { keyArgs: false, merge: false },

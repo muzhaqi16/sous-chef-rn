@@ -17,7 +17,7 @@ export function localBrand(
 ): LocalBrand_BrandFragment {
   const brandId = id ?? generateEntityId();
   const held = cache.readFragment({
-    id: cache.identify({ __typename: 'Brand', id: brandId }),
+    from: { __typename: 'Brand', id: brandId },
     fragment: LocalBrand_BrandFragmentDoc,
     fragmentName: 'localBrand_brand',
   });

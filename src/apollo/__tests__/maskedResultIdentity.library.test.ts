@@ -214,7 +214,7 @@ const identifyHandedOnRow = async (query: typeof BEHIND_THE_SPREAD) => {
   );
   await client.refetchObservableQueries();
   const { probeList } = handedOn.at(-1) as {
-    probeList: { items: { __typename: string; id?: string }[] };
+    probeList: { items: { __typename: 'MaskProbeItem'; id: string }[] };
   };
   const [row] = probeList.items;
 

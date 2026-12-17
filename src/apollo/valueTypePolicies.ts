@@ -2,8 +2,8 @@ import type {
   FieldFunctionOptions,
   Reference,
   StoreObject,
-  TypePolicies,
 } from '@apollo/client';
+import type { StrictTypedTypePolicies } from '#graphql/generated/typePolicies.generated';
 
 type Figure = StoreObject | Reference;
 
@@ -23,7 +23,7 @@ const unitOf = (
  * readings follow from its figure: the same figure merges field-wise, and a
  * changed one replaces, keeping no reading of the old figure.
  */
-export const valueTypePolicies: TypePolicies = {
+export const valueTypePolicies: StrictTypedTypePolicies = {
   Quantity: {
     merge(existing: Figure | undefined, incoming: Figure, options) {
       if (!existing) return incoming;

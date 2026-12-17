@@ -1,6 +1,7 @@
 import type { ApolloCache } from '@apollo/client';
 import { isRecord } from '#utils/isRecord';
-import { fieldsFragment, type FieldsEntityRef } from './fieldsFragment';
+import type { EntityKey, Typename } from './entityKey';
+import { fieldsFragment } from './fieldsFragment';
 
 // Per cache, so a client torn down with a write in flight holds up no other.
 const tails = new WeakMap<ApolloCache, Map<string, Promise<void>>>();
@@ -24,7 +25,7 @@ const cachedVersion = (
 /** The `version` the cache holds for a row. */
 export function readVersion(
   cache: ApolloCache,
-  entity: FieldsEntityRef,
+  entity: EntityKey,
 ): number | undefined {
   const id = cache.identify(entity);
   return id ? cachedVersion(cache, id, entity.__typename) : undefined;
@@ -37,7 +38,7 @@ export function readVersion(
  */
 export function chainEntityWrite<T>(
   cache: ApolloCache,
-  entity: FieldsEntityRef,
+  entity: EntityKey,
   send: (version: number | undefined) => Promise<T>,
 ): Promise<T> {
   const id = cache.identify(entity);
@@ -58,7 +59,7 @@ export function chainEntityWrite<T>(
 
 /** An edit of a row whose version the device does not hold. */
 export class UnreadVersionError extends Error {
-  constructor(typename: string) {
+  constructor(typename: Typename) {
     super(`${typename}: no held version to state on this edit`);
     this.name = 'UnreadVersionError';
   }

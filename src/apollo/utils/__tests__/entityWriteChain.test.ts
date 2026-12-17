@@ -1,4 +1,5 @@
 import { type InMemoryCache, gql } from '@apollo/client';
+import type { EntityKey } from '../entityKey';
 import { chainEntityWrite } from '../entityWriteChain';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { makeCache } from '#apollo/cache';
@@ -10,7 +11,7 @@ const PlanVersion = gql`
   }
 `;
 
-const plan = { __typename: 'MealPlan', id: 'plan-1' };
+const plan: EntityKey = { __typename: 'MealPlan', id: 'plan-1' };
 
 const cacheAt = (version: number) => {
   const cache = makeCache();

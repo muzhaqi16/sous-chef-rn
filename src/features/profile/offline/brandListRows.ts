@@ -16,14 +16,11 @@ export const newBrandListRow = (id: string, name: string): BrandListFields => ({
 
 /** The brand's version as the cache holds it; 0 for one it has never read. */
 function heldBrandVersion(cache: ApolloCache, brandId: string): number {
-  const cacheId = cache.identify({ __typename: 'Brand', id: brandId });
-  const held = cacheId
-    ? cache.readFragment({
-        id: cacheId,
-        fragment: UseBrandLists_HeldBrandFragmentDoc,
-        fragmentName: 'useBrandLists_heldBrand',
-      })
-    : null;
+  const held = cache.readFragment({
+    from: { __typename: 'Brand', id: brandId },
+    fragment: UseBrandLists_HeldBrandFragmentDoc,
+    fragmentName: 'useBrandLists_heldBrand',
+  });
   return held?.version ?? 0;
 }
 

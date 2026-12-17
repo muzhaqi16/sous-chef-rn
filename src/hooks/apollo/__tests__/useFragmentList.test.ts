@@ -28,7 +28,10 @@ const batch = (id: string, batchNumber: number): Batch => ({
   notes: null,
 });
 
-const key = (id: string) => ({ __typename: 'PantryItemBatch', id });
+const key = (id: string): Pick<Batch, '__typename' | 'id'> => ({
+  __typename: 'PantryItemBatch',
+  id,
+});
 
 function renderList(ids: string[], seeded: Batch[]) {
   const cache = seedCache(

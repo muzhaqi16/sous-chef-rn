@@ -94,7 +94,7 @@ export function useRecipeCapture() {
     );
     // A replay, or a fast worker, may have answered with the outcome.
     const capture = client.cache.readFragment({
-      id: client.cache.identify({ __typename: 'RecipeCapture', id: input.id }),
+      from: { __typename: 'RecipeCapture', id: input.id },
       fragment: RecipeCaptureReadersFragmentDoc,
     });
     const accepted = !!appliedPayload(settled.data);

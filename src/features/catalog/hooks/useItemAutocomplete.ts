@@ -96,8 +96,8 @@ const complete = <T>(entries: ReadonlyArray<T | null>): T[] =>
   entries.flatMap(entry => (entry ? [entry] : []));
 
 const ref =
-  (__typename: 'ItemSuggestion' | 'Item') =>
-  (id: string): { __typename: 'ItemSuggestion' | 'Item'; id: string } => ({
+  <T extends 'ItemSuggestion' | 'Item'>(__typename: T) =>
+  (id: string): { __typename: T; id: string } => ({
     __typename,
     id,
   });

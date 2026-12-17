@@ -659,9 +659,11 @@ render body; a module-level helper called while rendering is not caught, so
 review holds that part.
 
 A write or handler reads the entity it changes by its own colocated fragment:
-`cache.readFragment({ fragment, fragmentName, from: { __typename, id } })`
-(`from` since 4.1; older writers pass `id: cache.identify(...)`, the same
-lookup).
+`cache.readFragment({ fragment, fragmentName, from: { __typename, id } })`.
+`from` takes only a row of the fragment's own type (`FromOptionValue` in
+`src/apollo/apollo-masking.d.ts`), where an `id: cache.identify({ … })` takes
+any name. `evict` and `modify` have no `from`: write theirs as
+`cache.identify({ __typename, id } satisfies EntityKey)`.
 
 ### Fragment locations
 
@@ -784,7 +786,7 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 | `dataMasking: true` + `useFragment`           | 3.12                    | **Adopted.** See [Fragment composition and data masking](#fragment-composition--data-masking).                                                                                |
 | `useFragment` with an array `from`            | 4.1                     | **Adopted** through `useFragmentList` for lists of masked refs.                                                                                                               |
 | `from: null` on `useFragment`                 | 3.12                    | **Adopted** for a fragment whose source may be absent (`from: x ?? null`), in place of a placeholder id.                                                                      |
-| `from` on `readFragment` / `updateFragment`   | 4.1                     | **Adopted** by newer writers; older ones pass `id: cache.identify(...)`.                                                                                                      |
+| `from` on `readFragment` / `updateFragment`   | 4.1                     | **Adopted**, and typed to the fragment's own type by `FromOptionValue` (4.3).                                                                                                 |
 | `skipToken` on `useQuery`                     | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)); the one subscription (the change feed) never skips.                                                              |
 | Modern signatures (`DeclareDefaultOptions`)   | 4.2                     | **Adopted.** `src/apollo/apollo-default-options.d.ts` declares `errorPolicy: 'all'` and `returnPartialData: false`, so result types carry them; manual generics are rejected. |
 | `RefetchEventManager` + `refetchOn`           | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                    |

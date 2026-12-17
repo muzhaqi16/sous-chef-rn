@@ -13,6 +13,7 @@ import type {
 } from '@apollo/client';
 import { logger } from '#utils/environment';
 import { isRecord } from '#utils/isRecord';
+import type { Typename } from '#apollo/utils/entityKey';
 
 // Minimal shape of a Relay-style connection as it lives in the normalized
 // cache: edges wrap normalized node references, plus pagination metadata.
@@ -171,7 +172,7 @@ const isMissingAtVersion = (value: unknown): value is MissingAtVersion =>
  * again only once a copy of another version is written, as when an add reuses
  * a line moved off the list under the same id.
  */
-export function readByIdFromCache(typename: string): FieldPolicy {
+export function readByIdFromCache(typename: Typename): FieldPolicy {
   return {
     // Stated: with both `read` and `merge`, Apollo defaults to `keyArgs: false`
     // and every id would share one entry.
