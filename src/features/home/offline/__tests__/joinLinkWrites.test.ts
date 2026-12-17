@@ -58,6 +58,29 @@ describe("a home's join link", () => {
     ]);
   });
 
+  it('closes at the version the opening answered, before the feed brings it', async () => {
+    const server = new EdgeServer()
+      .answers(EnableHomeJoinLinkDocument, {
+        enableHomeJoinLink: {
+          __typename: 'UpdateHomePayload',
+          home: { id: 'home-1', version: 2 },
+        },
+      })
+      .answers(DisableHomeJoinLinkDocument, {
+        disableHomeJoinLink: { __typename: 'UpdateHomePayload' },
+      });
+    const result = joinLinkOf('home-1', server);
+
+    await act(async () => {
+      await result.current.enableJoinLink();
+      await result.current.disableJoinLink();
+    });
+
+    expect(server.requestsFor(DisableHomeJoinLinkDocument)).toEqual([
+      { input: { id: 'home-1', version: 2 } },
+    ]);
+  });
+
   // § The record is not held.
   it('is not sent for a home the device does not hold, and says so', async () => {
     const server = new EdgeServer();

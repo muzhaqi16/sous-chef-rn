@@ -62,6 +62,7 @@ import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { classifyError } from '#apollo/offlineQueue/queueErrorPolicy';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
+import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 
 const client = new ApolloClient({
   cache: new InMemoryCache(),
@@ -1125,6 +1126,85 @@ describe('refreshToken', () => {
 
       expect(token).toBeNull();
       expect(mutate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('while the app is in the background', () => {
+    const storeHolding = (refreshToken: string) => {
+      (mockedUseStore.getState as jest.Mock).mockReturnValue({
+        accessToken: 'access',
+        refreshToken,
+        tokenRefreshFailed: jest.fn(),
+        setTokens: jest.fn(() => 'stored'),
+        setNeedsTokenRefresh: jest.fn(),
+      });
+    };
+    const rotated = {
+      data: {
+        refresh: {
+          __typename: 'RefreshTokenPayload',
+          session: { accessToken: 'new-access', refreshToken: 'new-refresh' },
+        },
+      },
+    };
+    /** Every promise a refresh waits on has run. */
+    const settled = () => new Promise(resolve => setImmediate(resolve));
+
+    beforeEach(() => {
+      mockedIsNetworkError.mockReturnValue(false);
+      storeHolding('stored-refresh');
+      mutate.mockResolvedValue(rotated);
+      memoryLifecycle().moveTo('background');
+    });
+
+    afterEach(() => {
+      memoryLifecycle().moveTo('active');
+    });
+
+    it('presents the refresh token once the person is back, once for every caller', async () => {
+      const refreshes = [proactiveTokenRefresh(), proactiveTokenRefresh()];
+      await settled();
+      memoryLifecycle().moveTo('inactive');
+      await settled();
+
+      expect(mutate).not.toHaveBeenCalled();
+
+      memoryLifecycle().moveTo('active');
+      refreshes.push(proactiveTokenRefresh());
+
+      await expect(Promise.all(refreshes)).resolves.toEqual([
+        'new-access',
+        'new-access',
+        'new-access',
+      ]);
+      expect(mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds back the next attempt of a refresh that lost the network', async () => {
+      memoryLifecycle().moveTo('active');
+      mockedIsNetworkError.mockReturnValue(true);
+      mutate.mockImplementationOnce(() => {
+        memoryLifecycle().moveTo('background');
+        return Promise.reject(new Error('Network down'));
+      });
+
+      const refreshed = proactiveTokenRefresh();
+      await settled();
+
+      expect(mutate).toHaveBeenCalledTimes(1);
+
+      memoryLifecycle().moveTo('active');
+
+      await expect(refreshed).resolves.toBe('new-access');
+      expect(mutate).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives a handshake no refresh token to present', () => {
+      expect(rotationGate.holdForHandshake('stored-refresh')).toBeNull();
+
+      memoryLifecycle().moveTo('active');
+
+      expect(rotationGate.holdForHandshake('stored-refresh')).not.toBeNull();
     });
   });
 

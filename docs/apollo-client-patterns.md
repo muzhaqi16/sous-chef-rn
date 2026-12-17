@@ -124,6 +124,9 @@ only what the response cannot state; `refetchQueries` comes last.
   write's rows ([A row write](#a-row-write)).
 - A row write takes no `update`: what its answer leaves out goes in its row
   mutator's `commit`.
+- An online write that states a held row's version goes through
+  `chainEntityWrite`: its answer lands in Apollo alone, so until the feed
+  brings the row the newest version is the answer's.
 
 ### The response updates the cache
 

@@ -3,6 +3,7 @@ import type { EntityKey } from '../entityKey';
 import { chainEntityWrite } from '../entityWriteChain';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { makeCache } from '#apollo/cache';
+import { MEAL_PLAN_TABLE } from '#entities/mealPlan/mealPlanRows.generated';
 
 const PlanVersion = gql`
   fragment EntityWriteChainVersion on MealPlan {
@@ -19,10 +20,14 @@ const cacheAt = (version: number) => {
   return cache;
 };
 
-const writeVersion = (cache: InMemoryCache, version: number) =>
+const writeVersion = (
+  cache: InMemoryCache,
+  version: number,
+  entity: EntityKey = plan,
+) =>
   seedFragment(cache, {
     fragment: PlanVersion,
-    data: { ...plan, version },
+    data: { ...entity, version },
   });
 
 const deferred = () => {
@@ -38,16 +43,21 @@ const deferred = () => {
 describe('chainEntityWrite', () => {
   it('sends a second write once the first settles, at the version its answer wrote', async () => {
     const cache = cacheAt(3);
-    const sent: Array<number | undefined> = [];
+    const sent: number[] = [];
     const answer = deferred();
 
-    const first = chainEntityWrite(cache, plan, async version => {
-      sent.push(version);
-      await answer.promise;
-      writeVersion(cache, 4);
-      return 'first';
-    });
-    const second = chainEntityWrite(cache, plan, version => {
+    const first = chainEntityWrite(
+      cache,
+      plan,
+      MEAL_PLAN_TABLE,
+      async version => {
+        sent.push(version);
+        await answer.promise;
+        writeVersion(cache, 4);
+        return 'first';
+      },
+    );
+    const second = chainEntityWrite(cache, plan, MEAL_PLAN_TABLE, version => {
       sent.push(version);
       return Promise.resolve('second');
     });
@@ -64,8 +74,13 @@ describe('chainEntityWrite', () => {
     const cache = cacheAt(3);
     const answer = deferred();
 
-    const first = chainEntityWrite(cache, plan, () => answer.promise);
-    const second = chainEntityWrite(cache, plan, version =>
+    const first = chainEntityWrite(
+      cache,
+      plan,
+      MEAL_PLAN_TABLE,
+      () => answer.promise,
+    );
+    const second = chainEntityWrite(cache, plan, MEAL_PLAN_TABLE, version =>
       Promise.resolve(version),
     );
     answer.reject(new Error('offline'));
@@ -75,18 +90,20 @@ describe('chainEntityWrite', () => {
   });
 
   it('holds no write to another entity', async () => {
+    const other: EntityKey = { ...plan, id: 'plan-2' };
     const cache = cacheAt(3);
+    writeVersion(cache, 7, other);
     const sent: string[] = [];
 
-    void chainEntityWrite(cache, plan, () => {
+    void chainEntityWrite(cache, plan, MEAL_PLAN_TABLE, () => {
       sent.push('plan-1');
       return new Promise(() => {});
     });
-    void chainEntityWrite(cache, { ...plan, id: 'plan-2' }, version => {
-      sent.push(`plan-2@${String(version)}`);
+    void chainEntityWrite(cache, other, MEAL_PLAN_TABLE, version => {
+      sent.push(`plan-2@${version}`);
       return Promise.resolve();
     });
 
-    expect(sent).toEqual(['plan-1', 'plan-2@undefined']);
+    expect(sent).toEqual(['plan-1', 'plan-2@7']);
   });
 });
