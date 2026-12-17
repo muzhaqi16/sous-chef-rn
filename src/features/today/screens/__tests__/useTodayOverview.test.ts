@@ -477,6 +477,28 @@ describe('a home with no pantry', () => {
     await server.answered(RecipeSuggestionsDocument);
 
     expect(result.current.overview.state).toBe('loading');
+    expect(result.current.overview.countsLoading).toBe(false);
+  });
+
+  it('is not what a home whose pantries are still to be read is', async () => {
+    const pantriesUnread = aHome({
+      id: 'h1',
+      name: 'Test Home',
+      pantries: ['p1'],
+      pantriesRead: false,
+    });
+    const { result } = emptyHousehold({ homes: [pantriesUnread], stock: null });
+
+    expect(result.current.overview.state).toBe('loading');
+    expect(result.current.overview.countsLoading).toBe(true);
+    expect(result.current.overview.dataHeld).toBe(false);
+
+    // Out of reach, they are not on their way either.
+    await act(async () => {
+      useStore.setState({ apiReachable: false });
+    });
+    expect(result.current.overview.state).toBe('offline');
+    expect(result.current.overview.countsLoading).toBe(false);
   });
 });
 

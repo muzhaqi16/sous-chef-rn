@@ -7,7 +7,10 @@ import type { BarAction } from '#components/molecules/BarActions';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
 import { RowGroup } from '#components/atoms/RowGroup';
-import { StatCard } from '#features/today/components/StatCard';
+import {
+  StatCard,
+  StatCardSkeleton,
+} from '#features/today/components/StatCard';
 import { GettingStartedCard } from '#features/today/components/GettingStartedCard';
 import {
   useGettingStarted,
@@ -214,7 +217,8 @@ export const TodayMain: React.FC = () => {
         onRefresh: overview.refresh,
       }}
       state={{
-        value: overview.state,
+        // The page draws itself while only the counts are still to come.
+        value: overview.countsLoading ? 'ready' : overview.state,
         onRetry: overview.retry,
         empty: firstRun,
       }}
@@ -259,6 +263,20 @@ export const TodayMain: React.FC = () => {
             })}
             testID={todayTestIDs.statCard('lowStock')}
           />
+        </View>
+      ) : overview.countsLoading ? (
+        <View style={styles.stats}>
+          {[
+            t('filteredPantry.expiredTitle'),
+            t('filteredPantry.expiringTitle'),
+            t('filteredPantry.lowStockTitle'),
+          ].map(label => (
+            <StatCardSkeleton
+              key={label}
+              label={label}
+              testID={todayTestIDs.statCardSkeleton}
+            />
+          ))}
         </View>
       ) : null}
 

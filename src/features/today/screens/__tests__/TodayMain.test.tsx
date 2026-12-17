@@ -247,8 +247,11 @@ interface Visit {
   /** This week's meals. */
   meals?: readonly PlannedMeal[];
   unread?: number;
-  /** The homes the device holds: the kitchen's, it and a cabin, none, or none read yet. */
-  homes?: 'kitchen' | 'two' | 'none' | 'unread';
+  /**
+   * The homes the device holds: the kitchen's, it and a cabin, none, none read
+   * yet, or the kitchen's with its pantry still to be read.
+   */
+  homes?: 'kitchen' | 'two' | 'none' | 'unread' | 'pantryUnread';
   /** The selected pantry's stacks. */
   stock?: Stock;
   /** The lists the device holds: the weekly list, or none. */
@@ -278,6 +281,14 @@ async function openToday({
     two: [CABIN, KITCHEN, stocked(stock)],
     none: [noHomes],
     unread: [],
+    pantryUnread: [
+      aHome({
+        id: 'h1',
+        name: 'Test Home',
+        pantries: ['p1'],
+        pantriesRead: false,
+      }),
+    ],
   };
   if (homes === 'unread') {
     useStore.setState({ selectedHomeId: 'h1', selectedPantryId: 'p1' });
@@ -460,6 +471,29 @@ describe('status counts', () => {
       todayTestIDs.statCard('lowStock'),
     ].map(id => within(screen.getByTestId(id)).getAllByText(/^\d+$/)[0]);
     expect(values.map(node => node?.props.children)).toEqual(['6', '3', '0']);
+  });
+
+  it('holds the tiles’ place, under their labels, until the pantry is read', async () => {
+    await openToday({ homes: 'pantryUnread' });
+
+    const held = screen.getAllByTestId(todayTestIDs.statCardSkeleton);
+    expect(
+      [
+        t('filteredPantry.expiredTitle'),
+        t('filteredPantry.expiringTitle'),
+        t('filteredPantry.lowStockTitle'),
+      ].map((label, at) => within(held[at]!).getByText(label)),
+    ).toHaveLength(held.length);
+    expect(screen.getByText(t('today.mealsTitle'))).toBeVisible();
+
+    await act(async () => {
+      seedDevice(KITCHEN, stocked(STOCKED));
+    });
+
+    expect(
+      screen.queryByTestId(todayTestIDs.statCardSkeleton),
+    ).not.toBeOnTheScreen();
+    expect(screen.getByTestId(todayTestIDs.statCard('expired'))).toBeVisible();
   });
 
   it('opens the expired items from their card, and nothing from one at zero', async () => {

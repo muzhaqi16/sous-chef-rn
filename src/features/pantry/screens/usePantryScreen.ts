@@ -34,7 +34,9 @@ export function usePantryScreen() {
     selectedHomeId,
     setSelectedPantryId,
     homeCount,
-    homesLoading,
+    noPantry: noPantries,
+    pantriesUnheld,
+    pantriesLoading,
     isReady,
   } = useCurrentPantry();
 
@@ -120,35 +122,23 @@ export function usePantryScreen() {
   const noHomeSelected =
     isReady && !selectedHomeId && homeCount !== null && homeCount > 0;
   const noHomes = isReady && !selectedHomeId && homeCount === 0;
-  // The homes are not held yet, so no pantry may resolve even with a home
-  // selected: loading while they are on their way, offline or failed when
-  // not — never "none".
-  const homesUnheld = isReady && homeCount === null;
-  const homesPending = homesUnheld && homesLoading;
-  // Requires the home itself to have resolved. `isReady` alone isn't enough:
-  // `useDefaultHome` flips it early off persisted home/pantry ids, before the
-  // homes are held, so there is a window where `pantries` is empty purely
-  // because nothing has loaded. Treating that as "this home has no pantries"
-  // flashed the create-a-pantry empty state and disabled the add button
-  // mid-load — "unknown" is not "none".
-  const noPantries =
-    isReady && !!selectedHomeId && !!currentHome && pantries.length === 0;
+  const pantriesPending = pantriesUnheld && pantriesLoading;
   // The API leaves out every pantry for a member whose pantry view is off, so
   // none then means hidden, not none to create.
   const pantriesHidden =
-    noPantries && currentHome.myMembership?.canViewPantry === false;
+    noPantries && currentHome?.myMembership?.canViewPantry === false;
 
   // Classified on the FETCHED set: a failed read must not reach the
   // "add your first item" empty state, which invites duplicates.
   const itemsState = useDataState({
-    loading: loading || homesPending,
+    loading: loading || pantriesPending,
     hasResult,
-    skipped: skipped && !homesUnheld,
+    skipped: skipped && !pantriesUnheld,
     isEmpty: rawPantryItems.length === 0,
   });
 
   const isLoadingInitial =
-    (!isReady || loading || homesPending) && pantryItems.length === 0;
+    (!isReady || loading || pantriesPending) && pantryItems.length === 0;
 
   // 7. Sort change handler
   const handleSortChange = (

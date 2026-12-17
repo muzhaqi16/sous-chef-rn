@@ -11,6 +11,7 @@ const home = (
   name: `Home ${id}`,
   myMembership: { role, canAddItems },
   pantries: pantries.map(p => ({ ...p, name: `Pantry ${p.id}` })),
+  pantriesComplete: true,
 });
 
 describe('moveTargets', () => {
@@ -49,6 +50,13 @@ describe('moveTargets', () => {
     const empty = [home('e', 'OWNER', true, [])];
 
     expect(moveTargets(empty, 'e')).toEqual({ status: 'noPantry' });
+    // Its pantries still to be read are not "none".
+    expect(
+      moveTargets(
+        empty.map(held => ({ ...held, pantriesComplete: false })),
+        'e',
+      ),
+    ).toEqual({ status: 'unheld' });
     expect(moveTargets(homes, null)).toEqual({ status: 'noPantry' });
   });
 });

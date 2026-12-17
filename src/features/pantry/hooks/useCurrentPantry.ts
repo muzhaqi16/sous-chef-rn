@@ -15,7 +15,7 @@ export function useCurrentPantry() {
   const {
     currentHome,
     homeCount,
-    homesLoading,
+    pantriesLoading,
     selectedHomeId,
     isHomeSelectionReady,
   } = useCurrentHome();
@@ -56,6 +56,8 @@ export function useCurrentPantry() {
     const isValid =
       selectedPantryId && pantries.some(p => p.id === selectedPantryId);
     if (isValid) return;
+    // A home's pantries arrive after it: one not held yet is not gone.
+    if (selectedPantryId && !currentHome.pantriesComplete) return;
     const next = defaultPantry?.id ?? null;
     if (next !== selectedPantryId) {
       setSelectedPantryId(next);
@@ -77,10 +79,14 @@ export function useCurrentPantry() {
       currentHome: null,
       selectedHomeId: null,
       homeCount,
-      homesLoading,
+      noPantry: false,
+      pantriesUnheld: false,
+      pantriesLoading,
       isReady: false,
     };
   }
+
+  const pantriesComplete = currentHome?.pantriesComplete ?? false;
 
   return {
     pantry,
@@ -89,7 +95,15 @@ export function useCurrentPantry() {
     currentHome,
     selectedHomeId,
     homeCount,
-    homesLoading,
+    /** The home is held with every pantry the person reaches, and has none. */
+    noPantry: pantriesComplete && pantries.length === 0,
+    /**
+     * No pantry resolves because the homes or their pantries are not held:
+     * loading while `pantriesLoading`, else offline or failed, never "none".
+     */
+    pantriesUnheld:
+      !pantry && (homeCount === null || (!!currentHome && !pantriesComplete)),
+    pantriesLoading,
     isReady: true,
   };
 }
