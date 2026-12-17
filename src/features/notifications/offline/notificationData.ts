@@ -158,6 +158,7 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
         itemsExpiringSoon: data.itemsExpiringSoon,
         itemsUsed: data.itemsUsed,
         itemsWasted: data.itemsWasted,
+        week: { startsOn: data.periodStartsOn, endsOn: data.periodEndsOn },
       };
     case 'RecipeRecommendationsNotificationData':
       return {

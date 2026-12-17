@@ -130,22 +130,24 @@ The mobile side is complete; pointers for future changes:
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Acquire token (per platform) | `iosPushProvider` (APNs) / `nativePushProvider` (FCM), injected in `App.tsx`; sent via `authService` → `registerDevice` |
 | iOS native forwarding        | `AppDelegate` → `PushNotificationForwarder` (+ `SousChef-Bridging-Header.h`) → `RNCPushNotificationIOS`                 |
-| Receive / tap → deep-link    | `iosPushMessaging` / `nativePushMessaging` → `routeNotificationTap` (routes on `data.category`)                         |
+| Receive / tap → deep-link    | `iosPushMessaging` / `nativePushMessaging` → `routeNotificationTap` (routes on `data.type`, then `data.category`)       |
 | OS app-icon badge            | `badgeSync` keeps it in sync with the unread count                                                                      |
 
 ## Payload contract
 
 A push standing for one notification carries `notificationId` (dedup key — must
 match the WebSocket notification id), `type` (the `NotificationType`, e.g.
-`LOW_STOCK`), `category` (the `NotificationCategory`: a category a feature
-claims opens that feature's tab, any other opens the notification's detail),
+`LOW_STOCK`; `WEEKLY_DIGEST` opens Pantry Analytics on the week it sums up),
+`category` (the `NotificationCategory`: otherwise, a category a feature claims
+opens that feature's tab, and any other opens the notification's detail),
 `sourceId` / `sourceType` when set (source correlation, not used for routing),
 and the display parameters `pushCopy` words the tray entry from.
 
 Where a tap leads is `notificationDestination`, and the navigation action is
 `notificationDestinationAction`: one action for a tapped push and for a row in
 the list, which returns to a screen already open beneath (`pop`) instead of
-stacking another. The detail reads `Query.notification` from the cache when the
+stacking another, Pantry Analytics aside: one already open may be on another
+pantry or range. The detail reads `Query.notification` from the cache when the
 feed holds the row, and from the server when it does not, as for a push opened
 from a closed app. Opening from a push marks the notification read even when the
 device did not hold it; the answer states the row and the badge.

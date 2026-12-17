@@ -60,7 +60,7 @@ const TYPENAME_OF: Record<
 
 /**
  * The payload as the server states it: a low stock's amount in pieces, a
- * recommended recipe's share under the server's name.
+ * recommended recipe's share and a digest's days under the server's names.
  */
 const statedPayload = (data: StatedNotificationData) => {
   if (data.kind === 'lowStock') {
@@ -83,6 +83,15 @@ const statedPayload = (data: StatedNotificationData) => {
         ...recipe,
         coveragePercent: matchPercentage,
       })),
+    };
+  }
+  if (data.kind === 'pantryWeeklyDigest') {
+    const { kind, week, ...fields } = data;
+    return {
+      __typename: TYPENAME_OF[kind],
+      ...fields,
+      periodStartsOn: week.startsOn,
+      periodEndsOn: week.endsOn,
     };
   }
   const { kind, ...fields } = data;

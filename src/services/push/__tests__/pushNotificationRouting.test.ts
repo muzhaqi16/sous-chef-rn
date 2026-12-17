@@ -55,7 +55,13 @@ describe('routeNotificationTap', () => {
     renderScreenOnDevice(
       standIn,
       { name: 'Profile' },
-      { screens: { Home: standIn, Notifications: standIn } },
+      {
+        screens: {
+          Home: standIn,
+          Notifications: standIn,
+          PantryAnalytics: standIn,
+        },
+      },
     );
   });
 
@@ -88,6 +94,37 @@ describe('routeNotificationTap', () => {
     tap({ category: 'PANTRY' });
 
     expect(tabShown('Pantry')).toBeVisible();
+  });
+
+  it('opens the weekly digest on the week it sums up, over analytics already open', () => {
+    const digest = {
+      category: 'PANTRY',
+      type: 'WEEKLY_DIGEST',
+      notificationId: 'n3',
+      periodStart: '2026-12-07',
+      periodEnd: '2026-12-14',
+    };
+    const week = standInText('PantryAnalytics', {
+      dateRange: { startsOn: '2026-12-07', endsOn: '2026-12-13' },
+    });
+
+    tap(digest);
+    expect(screen.getByText(week)).toBeVisible();
+    tap(digest);
+
+    expect(
+      screen.getAllByText(week, { includeHiddenElements: true }),
+    ).toHaveLength(2);
+  });
+
+  it('opens a weekly digest that states no days on the last week', () => {
+    tap({ category: 'PANTRY', type: 'WEEKLY_DIGEST' });
+
+    expect(
+      screen.getByText(
+        standInText('PantryAnalytics', { dateRange: 'LAST_WEEK' }),
+      ),
+    ).toBeVisible();
   });
 
   it('routes a RECIPE notification to the recipes tab', () => {

@@ -43,8 +43,7 @@ export function useTodayOverview() {
   const {
     pantry,
     noPantry,
-    pantriesUnheld,
-    pantriesLoading,
+    pantryLoading,
     currentHome,
     selectedHomeId,
     homeCount,
@@ -105,8 +104,6 @@ export function useTodayOverview() {
   const activeList = lists.find(list => list.id === activeListId);
 
   const hasNoHousehold = isReady && !selectedHomeId && homeCount === 0;
-  // What names the pantry is neither held nor on its way: a failed read, not "none".
-  const pantryUnanswered = pantriesUnheld && !pantriesLoading;
   const householdIsEmpty =
     (noPantry || stats?.totalItems === 0) &&
     plansHaveResult &&
@@ -118,7 +115,7 @@ export function useTodayOverview() {
   // Until the pantry resolves there is nothing to ask, which is not an answer;
   // a home with no pantry has no counts to wait for.
   const countsState = useDataState({
-    loading: held.loading || (!pantry && !noPantry && !pantryUnanswered),
+    loading: held.loading || pantryLoading,
     hasResult: noPantry || stats !== null,
     isEmpty: false,
   });

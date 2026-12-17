@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { endOfDay } from 'date-fns';
 import { skipToken, useQuery } from '@apollo/client/react';
+import { fromDateKey } from '#domain/dateKey';
 import type {
-  DateRange,
+  AnalyticsRange,
   LedgerAnalytics,
   PeriodGranularity,
   RankedFood,
@@ -179,9 +181,21 @@ const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
   };
 };
 
+const filterOf = (range: AnalyticsRange): AnalyticsFilters => ({
+  ...(typeof range === 'string'
+    ? { dateRangePreset: range }
+    : {
+        customRange: {
+          startsAt: fromDateKey(range.startsOn).toISOString(),
+          endsAt: endOfDay(fromDateKey(range.endsOn)).toISOString(),
+        },
+      }),
+  topItemsLimit: 10,
+});
+
 interface UsePantryAnalyticsOptions {
   pantryId: string | undefined;
-  initialDateRange?: DateRange;
+  initialDateRange?: AnalyticsRange;
   ledgerGranularity?: PeriodGranularity;
 }
 
@@ -200,8 +214,8 @@ interface UsePantryAnalyticsReturn {
   ledgerLoading: boolean;
   ledgerError: string | undefined;
   ledgerOffline: boolean;
-  dateRange: DateRange;
-  setDateRange: (range: DateRange) => void;
+  dateRange: AnalyticsRange;
+  setDateRange: (range: AnalyticsRange) => void;
   ledgerGranularity: PeriodGranularity;
   setLedgerGranularity: (granularity: PeriodGranularity) => void;
   refetch: () => Promise<void>;
@@ -214,17 +228,14 @@ export function usePantryAnalytics({
 }: UsePantryAnalyticsOptions): UsePantryAnalyticsReturn {
   const { t } = useTranslation();
   const units = useUnitIndex();
-  const [dateRange, setDateRange] = useState<DateRange>(initialDateRange);
+  const [dateRange, setDateRange] = useState<AnalyticsRange>(initialDateRange);
   const [ledgerGranularity, setLedgerGranularity] = useState<PeriodGranularity>(
     initialLedgerGranularity,
   );
 
   const validPantryId = pantryId?.trim() ? pantryId : null;
 
-  const filter: AnalyticsFilters = {
-    dateRangePreset: dateRange,
-    topItemsLimit: 10,
-  };
+  const filter = filterOf(dateRange);
 
   const {
     data: usageQueryData,

@@ -13239,6 +13239,14 @@ type PantryWeeklyDigestNotificationData {
   itemsUsed: Int!
   """Items wasted during the week."""
   itemsWasted: Int!
+  """
+  The last day those counts cover, included: the day before the digest was sent, six days after periodStartsOn.
+  """
+  periodEndsOn: LocalDate!
+  """
+  The first day the added, used and wasted counts cover, on the recipient's own calendar when the digest was sent.
+  """
+  periodStartsOn: LocalDate!
 }
 
 """

@@ -1,7 +1,15 @@
 import React from 'react';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import type { DateRange } from '#features/pantry/domain/analytics';
+import {
+  ChipScrollRow,
+  type ChipOption,
+} from '#components/molecules/ChipScrollRow';
+import { fromDateKey, type DaySpan } from '#domain/dateKey';
+import type {
+  AnalyticsRange,
+  DateRange,
+} from '#features/pantry/domain/analytics';
+import { formatDateRange } from '#utils/formatters/date';
 
 interface DateRangeOption {
   value: DateRange;
@@ -16,24 +24,44 @@ const DATE_RANGE_OPTIONS: DateRangeOption[] = [
   { value: 'LAST_YEAR', labelKey: 'dateRange.year' },
 ];
 
+/** What a chip picks: a range back from today, or the days stated. */
+type RangeChip = DateRange | 'DAYS';
+
 interface DateRangeFilterProps {
-  selected: DateRange;
-  onSelect: (range: DateRange) => void;
+  selected: AnalyticsRange;
+  /** Stated days to offer before the ranges, such as a weekly digest's. */
+  days?: DaySpan;
+  onSelect: (range: AnalyticsRange) => void;
 }
 
 export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   selected,
+  days,
   onSelect,
 }) => {
   const { t } = useTranslation();
+  const picked: RangeChip = typeof selected === 'string' ? selected : 'DAYS';
+  const options: ChipOption<RangeChip>[] = DATE_RANGE_OPTIONS.map(option => ({
+    key: option.value,
+    label: t(option.labelKey),
+  }));
+  if (days) {
+    options.unshift({
+      key: 'DAYS',
+      label: formatDateRange(
+        fromDateKey(days.startsOn),
+        fromDateKey(days.endsOn),
+      ),
+    });
+  }
   return (
     <ChipScrollRow
-      options={DATE_RANGE_OPTIONS.map(option => ({
-        key: option.value,
-        label: t(option.labelKey),
-      }))}
-      selected={selected}
-      onSelect={onSelect}
+      options={options}
+      selected={picked}
+      onSelect={key => {
+        if (key !== 'DAYS') onSelect(key);
+        else if (days) onSelect(days);
+      }}
     />
   );
 };
