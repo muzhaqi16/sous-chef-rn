@@ -5,6 +5,7 @@ import type { SettingRowProps } from './SettingRow';
 import { SettingRow } from './SettingRow';
 import { Text } from '#components/atoms/Text';
 import { SettingsCard } from '#components/molecules/settingsCard';
+import { kitTestIDs } from '#components/testIDs';
 
 export interface SettingsSectionProps {
   /** Omitted for a lone row that needs no heading. */
@@ -42,8 +43,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
         ) : null}
       </View>
     )}
-    <View style={styles.body}>
-      <View style={styles.rows}>
+    <View testID={kitTestIDs.settingsCard} style={styles.body}>
+      <View testID={kitTestIDs.settingsCardRows} style={styles.rows}>
         <SettingsCard.Provider value>
           {children ??
             items?.map((item, idx) => (

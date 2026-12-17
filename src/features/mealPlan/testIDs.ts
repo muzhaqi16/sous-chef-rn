@@ -9,9 +9,15 @@ export const mealPlanTestIDs = {
   addMealSearchInput: 'add-meal-search-input',
   recipePreviewAddButton: 'recipe-preview-add-button',
   itemCompleteToggle: (itemId: string) => `meal-plan-item-complete-${itemId}`,
+  /** The day's meals, the list a pull refreshes. */
+  dayMealList: 'meal-plan-day-meal-list',
+  /** A meal row's place while it loads. */
+  itemCardSkeleton: 'meal-plan-item-card-skeleton',
   /** The week strip, and one of its days by its `YYYY-MM-DD` key. */
   weekStrip: 'week-strip',
   weekStripDay: (dateKey: string) => `week-strip-day-${dateKey}`,
+  /** The days scrolling, as they do at an enlarged text size. */
+  weekStripDays: 'week-strip-days',
 
   createScreen: 'create-meal-plan-screen',
   createNameInput: 'meal-plan-name-input',

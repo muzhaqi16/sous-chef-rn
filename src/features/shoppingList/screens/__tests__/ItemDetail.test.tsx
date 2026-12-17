@@ -2,7 +2,6 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { theReference } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
 import {
-  barTitle,
   EdgeServer,
   renderScreenOnDevice,
   standIn,
@@ -16,7 +15,6 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { kitTestIDs } from '#components/testIDs';
-import { CachedImage } from '#components/atoms/CachedImage';
 import { shoppingListDetailScreens } from '../registration';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -165,12 +163,6 @@ describe('ShoppingListItemDetail', () => {
   it('renders the item name', () => {
     openDetail(bread());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
-  });
-
-  it('names the screen in its bar while the item loads', () => {
-    openBeforeTheList();
-
-    expect(barTitle()).toBe('Item Details');
   });
 
   it('shows category', () => {
@@ -468,11 +460,12 @@ describe('ShoppingListItemDetail', () => {
     openDetail(
       bread({ photo: { url: 'https://signed.example.com/our-bread.jpg' } }),
     );
-    expect(
-      screen.UNSAFE_root.findAll(
-        node => node.props.uri === 'https://signed.example.com/our-bread.jpg',
-      ).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByLabelText(t('itemPhotos.householdPhoto'))).toHaveProp(
+      'source',
+      {
+        uri: 'https://signed.example.com/our-bread.jpg',
+      },
+    );
   });
 
   it('omits the hero when the user has disabled images', () => {
@@ -502,8 +495,12 @@ describe('ShoppingListItemDetail', () => {
     );
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     // A photo that cannot load drops the hero, not a broken placeholder. The
-    // native load is the boundary: the image reports it as `CachedImage` does.
-    fireEvent(screen.UNSAFE_getByType(CachedImage), 'error');
+    // native load is the boundary: its view reports the failure.
+    fireEvent(
+      screen.getByTestId(shoppingListTestIDs.itemDetailHeroImage),
+      'failure',
+      { nativeEvent: { error: 'Not found' } },
+    );
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();
   });
 

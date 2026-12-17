@@ -1,14 +1,14 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
+import { AUTOCOMPLETE_QUIET_MS } from '#features/catalog/hooks/useAutocompleteSearch';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { AddBrandSheet } from '../AddBrandSheet';
+import { AddBrandSheet, BRAND_FIELD_QUIET_MS } from '../AddBrandSheet';
 
 /** A catalog whose every brand search finds ChipCo and SodaCo. */
 const catalog = () =>
@@ -24,6 +24,7 @@ const catalog = () =>
 /** The sheet for a list that already holds SodaCo. */
 const renderSheet = (onPick = jest.fn().mockResolvedValue(true)) => {
   const onDismiss = jest.fn();
+  const server = catalog();
   renderOnDevice(
     <AddBrandSheet
       visible
@@ -32,24 +33,38 @@ const renderSheet = (onPick = jest.fn().mockResolvedValue(true)) => {
       onDismiss={onDismiss}
       onPick={onPick}
     />,
-    { link: catalog().link },
+    { link: server.link },
   );
-  return { onPick, onDismiss };
+  return { onPick, onDismiss, server };
 };
 
-const search = async (term: string) => {
+const type = (term: string) => {
   fireEvent.changeText(
     screen.getByPlaceholderText(t('brandLists.searchBrands')),
     term,
   );
-  await drainTimers();
 };
 
-const pickChipCo = async () => {
+/**
+ * Types a term, steps the field's pause and then the search's own, and waits
+ * for the search to answer.
+ */
+const search = async (server: EdgeServer, term: string) => {
+  type(term);
+  await act(() => jest.advanceTimersByTimeAsync(BRAND_FIELD_QUIET_MS));
+  await act(() => jest.advanceTimersByTimeAsync(AUTOCOMPLETE_QUIET_MS));
+  await server.requested(SearchBrandsDocument);
+  await server.answered(SearchBrandsDocument);
+};
+
+/** Picks ChipCo, and waits for the add the sheet hands it to settle. */
+const pickChipCo = async (onPick: jest.Mock) => {
   fireEvent.press(
     screen.getByLabelText(t('labels.addNamed', { name: 'ChipCo' })),
   );
-  await drainTimers();
+  await act(async () => {
+    await onPick.mock.results.at(-1)?.value;
+  });
 };
 
 beforeEach(() => {
@@ -64,9 +79,11 @@ afterEach(() => {
 describe('AddBrandSheet', () => {
   it('says a wider search needs a connection when nothing held matches offline', async () => {
     useStore.setState({ isOnline: false, apiReachable: null });
-    renderSheet();
+    const { server } = renderSheet();
 
-    await search('kale');
+    type('kale');
+    // Offline nothing is sent: the bar reports the term after its pause.
+    await act(() => jest.advanceTimersByTimeAsync(BRAND_FIELD_QUIET_MS));
 
     expect(
       screen.getByText(t('empty.noHeldMatchFor', { query: 'kale' })),
@@ -74,27 +91,28 @@ describe('AddBrandSheet', () => {
     expect(
       screen.queryByText(t('empty.noResultsFor', { query: 'kale' })),
     ).toBeNull();
+    expect(server.received).toEqual([]);
   });
 
   it('lists brands only once the user searches, leaving out ones the list holds', async () => {
-    renderSheet();
+    const { server } = renderSheet();
     expect(screen.queryByText('ChipCo')).toBeNull();
 
-    await search('co');
+    await search(server, 'co');
 
     expect(screen.getByText('ChipCo')).toBeTruthy();
     expect(screen.queryByText('SodaCo')).toBeNull();
   });
 
   it('adds the brand picked with the note typed, then closes', async () => {
-    const { onPick, onDismiss } = renderSheet();
-    await search('chip');
+    const { onPick, onDismiss, server } = renderSheet();
+    await search(server, 'chip');
 
     fireEvent.changeText(
       screen.getByPlaceholderText(t('brandLists.notePlaceholder')),
       ' too salty ',
     );
-    await pickChipCo();
+    await pickChipCo(onPick);
 
     expect(onDismiss).toHaveBeenCalled();
     expect(onPick).toHaveBeenCalledWith(
@@ -104,12 +122,12 @@ describe('AddBrandSheet', () => {
   });
 
   it('stays open when the add is refused', async () => {
-    const { onPick, onDismiss } = renderSheet(
+    const { onPick, onDismiss, server } = renderSheet(
       jest.fn().mockResolvedValue(false),
     );
-    await search('chip');
+    await search(server, 'chip');
 
-    await pickChipCo();
+    await pickChipCo(onPick);
 
     expect(onPick).toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();

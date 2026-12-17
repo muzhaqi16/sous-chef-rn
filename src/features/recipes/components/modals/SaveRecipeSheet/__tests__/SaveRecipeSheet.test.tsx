@@ -4,10 +4,6 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { SaveRecipeSheet } from '../SaveRecipeSheet';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
 const defaultProps = {
   visible: true,
   onClose: jest.fn(),

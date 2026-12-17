@@ -2,7 +2,6 @@ import { renderHook } from '@testing-library/react-native';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { useShoppingLists } from '../shoppingListData';
 
 /** Groceries with oats bought and milk and eggs to buy; Party with crisps. */
@@ -23,21 +22,12 @@ const twoLists = () => [
   }),
 ];
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe('shopping list data', () => {
-  it('lists the lists of the ids it holds, in their order', async () => {
+  it('lists the lists of the ids it holds, in their order', () => {
     seedDevice(...twoLists());
     const { result } = renderHook(() =>
       useShoppingLists(['list-2', 'list-8', 'list-1']),
     );
-    await drainTimers();
 
     expect(result.current.map(({ id, name }) => [id, name])).toEqual([
       ['list-2', 'Party'],
@@ -47,7 +37,7 @@ describe('shopping list data', () => {
 
   // A column the row never filled (an update added it before the row was
   // read in full) would show what it does not have.
-  it('lists no list missing a field it reads', async () => {
+  it('lists no list missing a field it reads', () => {
     seedDevice();
     landListSeed({ __typename: 'ShoppingList', id: 'list-1', name: 'Mine' });
     landListSeed({
@@ -56,7 +46,6 @@ describe('shopping list data', () => {
       isPriceTrackingEnabled: null,
     });
     const { result } = renderHook(() => useShoppingLists(['list-1']));
-    await drainTimers();
 
     expect(result.current).toEqual([]);
   });

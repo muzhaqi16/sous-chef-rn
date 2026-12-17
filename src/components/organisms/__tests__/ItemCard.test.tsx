@@ -1,45 +1,8 @@
 import React from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 import { render, screen } from '@testing-library/react-native';
-import type { SwipeableItemProps } from '#components/organisms/SwipeableItem/types';
+import { t } from '#i18n';
 import { ItemCard } from '../ItemCard';
-
-type MockListItemProps = {
-  title?: string;
-  subtitle?: string | React.ReactNode;
-  badge?: { text: string };
-};
-
-jest.mock('#components/organisms/SwipeableItem/SwipeableItem', () => {
-  const { View } = require('react-native');
-  return {
-    SwipeableItem: ({
-      children,
-      onPress,
-      testIDPrefix,
-    }: Pick<SwipeableItemProps, 'children' | 'onPress' | 'testIDPrefix'>) => (
-      <View
-        testID={testIDPrefix ? `${testIDPrefix}-swipeable` : 'swipeable'}
-        onTouchEnd={onPress}
-      >
-        {children}
-      </View>
-    ),
-  };
-});
-
-jest.mock('../../molecules/ListItem', () => {
-  const { Text, View } = require('react-native');
-  return {
-    ListItem: ({ title, subtitle, badge }: MockListItemProps) => (
-      <View>
-        <Text>{title}</Text>
-        <Text>{subtitle}</Text>
-        {badge ? <Text>{badge.text}</Text> : null}
-      </View>
-    ),
-  };
-});
 
 describe('ItemCard', () => {
   const defaultProps = {
@@ -74,45 +37,34 @@ describe('ItemCard', () => {
     expect(screen.getByText('Expiring')).toBeTruthy();
   });
 
-  it('renders SwipeableItem when edit action is provided', () => {
-    render(
-      <ItemCard
-        {...defaultProps}
-        rightActions={[
-          {
-            key: 'edit',
-            icon: 'create-outline',
-            labelKey: 'labels.edit',
-            onPress: jest.fn(),
-          },
-        ]}
-        testID="item"
-      />,
-    );
-    expect(screen.getByTestId('item-swipeable')).toBeTruthy();
-  });
+  const row = () => screen.getByRole('button', { name: 'Milk, 2 gallons' });
 
-  it('renders SwipeableItem when delete action is provided', () => {
-    render(
-      <ItemCard
-        {...defaultProps}
-        rightActions={[
-          {
-            key: 'delete',
-            icon: 'trash-outline',
-            labelKey: 'labels.delete',
-            onPress: jest.fn(),
-          },
-        ]}
-        testID="item"
-      />,
-    );
-    expect(screen.getByTestId('item-swipeable')).toBeTruthy();
-  });
+  it.each([
+    ['edit', 'labels.edit', 'create-outline'],
+    ['delete', 'labels.delete', 'trash-outline'],
+  ] as const)(
+    'offers its %s swipe action to a screen reader',
+    (key, labelKey, icon) => {
+      render(
+        <ItemCard
+          {...defaultProps}
+          rightActions={[{ key, icon, labelKey, onPress: jest.fn() }]}
+          testID="item"
+        />,
+      );
 
-  it('renders without SwipeableItem when no swipe actions provided', () => {
+      expect(row()).toHaveProp('accessibilityActions', [
+        { name: key, label: t(labelKey) },
+      ]);
+      expect(row()).toHaveProp('accessibilityHint', t('a11y.swipeForActions'));
+    },
+  );
+
+  it('offers no swipe actions when it is given none', () => {
     render(<ItemCard {...defaultProps} testID="item" />);
-    expect(screen.queryByTestId('item-swipeable')).toBeNull();
+
+    expect(row()).not.toHaveProp('accessibilityActions');
+    expect(row()).toHaveProp('accessibilityHint', t('labels.tapToViewDetails'));
   });
 
   it('spins up no reanimated values on the lightweight (no-action) path', () => {

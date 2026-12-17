@@ -18,6 +18,7 @@ import { useFlashListPerformance } from '#hooks/performance/useFlashListPerforma
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { EmptyState } from '#components/molecules/EmptyState';
+import { kitTestIDs } from '#components/testIDs';
 import { SubScreen } from './SubScreen';
 import { useScreenListInset } from './useScreenListInset';
 
@@ -112,6 +113,7 @@ export function PaginatedHistoryScreen<T>({
       ) : (
         <FlashList
           ref={flashListRef}
+          testID={kitTestIDs.historyList}
           CellRendererComponent={perfCallbacks.CellRendererComponent}
           onLoad={perfCallbacks.onLoad}
           onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}

@@ -22,7 +22,7 @@ import {
   recordMock,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+import { operationLog } from '#/test-utils/operationLog';
 import { HOME_DEFAULTS } from '#entities/home/homeRows.generated';
 import { useHomeCard } from '../../components/useHomeCard';
 import { useHomeDietaryNeedsRead } from '../../hooks/useHomeDietaryNeedsRead';
@@ -129,7 +129,6 @@ const inviteSurface = () =>
   });
 
 beforeEach(() => {
-  jest.useFakeTimers();
   useStore.setState({
     user: {
       id: 'user-1',
@@ -209,13 +208,14 @@ afterEach(() => {
   resetSessionScopedStores();
   endReplicaProcess();
   useStore.setState({ user: null, isOnline: true, apiReachable: true });
-  jest.useRealTimers();
 });
 
 it("shows a home's card from its rows, and its invites once read online", async () => {
   const surface = inviteSurface();
+  const log = operationLog();
   const { result } = renderHookWithApollo(() => useHomeCard(HOME), {
     operationMocks: [surface.mock],
+    links: [log.link],
     cache: makeCache(),
   });
 
@@ -226,15 +226,17 @@ it("shows a home's card from its rows, and its invites once read online", async 
     invites: [],
   });
 
-  await drainTimers();
+  await log.landed(HomeInviteSurfaceDocument);
 
   expect(result.current?.invites.map(invite => invite.id)).toEqual(['inv-1']);
 });
 
 it("reads a home's detail with the viewer's membership, and its join code once read online", async () => {
   const surface = inviteSurface();
+  const log = operationLog();
   const { result } = renderHookWithApollo(() => useHomeDetailRead(HOME), {
     operationMocks: [surface.mock],
+    links: [log.link],
     cache: makeCache(),
   });
 
@@ -245,7 +247,7 @@ it("reads a home's detail with the viewer's membership, and its join code once r
   expect(result.current.inviteSurfaceHeld).toBe(false);
   expect(result.current.home?.isJoinLinkEnabled).toBe(false);
 
-  await drainTimers();
+  await log.landed(HomeInviteSurfaceDocument);
 
   expect(result.current.inviteSurfaceHeld).toBe(true);
   expect(result.current.home?.isJoinLinkEnabled).toBe(true);

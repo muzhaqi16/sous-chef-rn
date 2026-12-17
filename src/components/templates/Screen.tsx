@@ -27,6 +27,7 @@ import {
 } from '#components/templates/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { kitTestIDs } from '#components/testIDs';
 import { ScreenHeader } from './ScreenHeader';
 
 const NO_AUTOMATIC_INSET: ScrollViewProps['contentInsetAdjustmentBehavior'] =
@@ -240,13 +241,17 @@ export const Screen: React.FC<ScreenProps> = props => {
       {content}
       {footer && scroll === 'scroll' ? (
         // Open, the keyboard covers the home indicator, so its inset drops.
-        <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
+        <KeyboardStickyView
+          offset={{ closed: 0, opened: insets.bottom }}
+          testID={kitTestIDs.screenStickyFooter}
+        >
           <View
             style={[
               variantStyles.footer,
               variantStyles.footerBottom(insets.bottom),
             ]}
             onLayout={event => setFooterHeight(event.nativeEvent.layout.height)}
+            testID={kitTestIDs.screenFooter}
           >
             {footer}
           </View>
@@ -257,6 +262,7 @@ export const Screen: React.FC<ScreenProps> = props => {
             variantStyles.footer,
             variantStyles.footerBottom(insets.bottom),
           ]}
+          testID={kitTestIDs.screenFooter}
         >
           {footer}
         </View>

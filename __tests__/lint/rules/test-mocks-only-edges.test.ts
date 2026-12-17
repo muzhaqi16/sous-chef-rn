@@ -2,13 +2,13 @@ import { testRule } from '#/test-utils/eslintRuleTester';
 
 testRule('test-mocks-only-edges', {
   valid: [
-    // Edges: native modules, the device adapters, the clock.
+    // Edges: native modules, the platform ports, the device locale, the clock.
     "jest.mock('react-native-permissions');",
-    "jest.mock('#hooks/performance/useScreenTransition');",
     "jest.mock('#native/storage/mmkv');",
-    "jest.mock('#services/toastService');",
-    "jest.mock('#utils/environment');",
+    "jest.mock('#platform/requirePlatform');",
+    "jest.mock('#utils/deviceLocale');",
     'jest.useFakeTimers();',
+    "jest.unmock('#utils/environment');",
     "const actual = jest.requireActual('react-native');",
     "const tabs = jest.requireActual('@react-navigation/bottom-tabs');",
     "jest.unmock('#features/pantry/hooks/usePantryItems');",
@@ -35,6 +35,36 @@ testRule('test-mocks-only-edges', {
     },
     {
       code: "jest.mock('#hooks/navigation/useAppNavigation');",
+      errors: ['appModule'],
+    },
+    // Every other module of the app runs for real.
+    {
+      code: "jest.mock('#services/errorService');",
+      errors: ['appModule'],
+    },
+    {
+      code: "jest.mock('#utils/generateEntityId', () => ({ generateEntityId: () => 'id-1' }));",
+      errors: ['appModule'],
+    },
+    {
+      code: "jest.mock('#components/atoms/Icon', () => 'Icon');",
+      errors: ['appModule'],
+    },
+    {
+      code: "jest.mock('#store/useAppStore');",
+      errors: ['appModule'],
+    },
+    {
+      code: "jest.mock('#hooks/performance/useScreenTransition');",
+      errors: ['appModule'],
+    },
+    // `jest.setup.js` fakes these for every test; a test adjusts that fake.
+    {
+      code: "jest.mock('#utils/environment', () => ({ Environment: {} }));",
+      errors: ['appModule'],
+    },
+    {
+      code: "jest.mock('#services/toastService');",
       errors: ['appModule'],
     },
     {

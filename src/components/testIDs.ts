@@ -22,6 +22,13 @@ export const kitTestIDs = {
   /** Next, or Got it on a tour's last step. */
   spotlightPrimaryButton: 'spotlight-primary-button',
   spotlightGestureDemo: 'spotlight-gesture-demo',
+  /** The hand the gesture demo shows, moving or, with Reduce Motion, still. */
+  spotlightGestureHand: 'spotlight-gesture-hand',
+  /** The coach mark's window, its overlay (on a gesture step, first the view that
+   *  measures where it sits), and the card it points from. */
+  spotlightModal: 'spotlight-modal',
+  spotlightOverlay: 'spotlight-overlay',
+  spotlightCard: 'spotlight-card',
   splashScreen: 'splash-screen',
   tabBar: 'tab-bar',
   tabBarAddButton: 'tab-bar-add-button',
@@ -36,6 +43,36 @@ export const kitTestIDs = {
   stateOffline: 'state-offline',
   stateError: 'state-error',
   stateUnavailable: 'state-unavailable',
+  /** `PaginatedHistoryScreen`'s list. */
+  historyList: 'history-list',
+  /** `ItemList`'s scroll view, its rows or its empty state, and a row's photo. */
+  itemList: 'item-list',
+  itemListPhoto: 'item-list-photo',
+  /** `ItemCardSkeleton`, a row's place while it loads. */
+  itemCardSkeleton: 'item-card-skeleton',
+  /** A `HeaderActionIcon`'s photo, by its action's testID. */
+  actionPhoto: (actionTestID: string) => `${actionTestID}-photo`,
+  /** The brand tint a `RowCard` that can light up fades in under its rows. */
+  rowCardTint: 'row-card-tint',
+  /** The clear scrim a sheet pushed over another lays on the one beneath. */
+  hostScrim: 'host-scrim',
+  /** `PaginationFooter`'s spinner while the next page loads. */
+  paginationLoading: 'pagination-loading',
+  /** `ModeTabs`: the scroller its tabs sit in, and the controls after it. */
+  modeTabsScroller: 'mode-tabs-scroller',
+  modeTabsTrailing: 'mode-tabs-trailing',
+  /** `Screen`'s footer, and on a scrolling page the view keeping it above the keyboard. */
+  screenFooter: 'screen-footer',
+  screenStickyFooter: 'screen-sticky-footer',
+  /** A bar's group of actions (`BarActions`), and `Header`'s bar. */
+  barActions: 'bar-actions',
+  headerBar: 'header-bar',
+  /** The Modal every alert shows in, kept mounted while closed. */
+  alertWindow: 'alert-window',
+  /** `Sheet`: its bar in gorhom's handle slot, the title row in it, its content's scroll. */
+  sheetBar: 'sheet-bar',
+  sheetTitleRow: 'sheet-title-row',
+  sheetScroll: 'sheet-scroll',
 
   /** A floating tab bar button, by its route name. */
   tab: (routeName: string) =>
@@ -55,8 +92,15 @@ export const kitTestIDs = {
   /** `SettingRow`'s default ids, by the setting's key. */
   settingButton: (key: string) => `profile-${key}-button`,
   settingSwitch: (key: string) => `profile-${key}-switch`,
+  /** The surface a `SettingSwitch` row draws inside its press. */
+  settingSwitchSurface: 'setting-switch-surface',
+  /** A `SettingsSection`'s rounded card, and the rows it clips. */
+  settingsCard: 'settings-card',
+  settingsCardRows: 'settings-card-rows',
   /** `BaseInput`'s error text, under the input's id. */
   inputError: (inputID: string) => `${inputID}-error`,
+  /** `CollapsingHeroDetail`'s scroll view, by the detail's own testID. */
+  detailScroll: (detailTestID: string) => `${detailTestID}-scroll`,
 
   /** A `SegmentedControl`'s option, by the control's testID and its value. */
   segmentedOption: (controlTestID: string, value: string) =>

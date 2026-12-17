@@ -13,8 +13,6 @@ import { UpdateNotificationPreferencesDocument } from '#operations/user/user.gen
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useDeviceTimezoneSync } from '../useDeviceTimezoneSync';
 
-jest.mock('#services/errorService');
-
 // The account's settings hold New York unless a test says otherwise.
 const NEW_YORK = 'America/New_York';
 const ROME = 'Europe/Rome';

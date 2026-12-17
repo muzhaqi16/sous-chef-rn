@@ -3,60 +3,21 @@ import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
-import { drainTimers } from '#/test-utils/drainTimers';
-import type { PasswordInputProps } from '#components/molecules/PasswordInput';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
 
 /**
- * The rules run for real here — the sibling suite mocks the schema and the
- * resolver, which is what let a rule reporting on ANOTHER field go unnoticed.
  * react-hook-form writes back only the changed field's error, so a rule left
  * un-run is a message missing from the field it belongs to.
  */
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
+/** A password field, by the name a screen reader gives it. */
+const field = (
+  name: 'Current Password' | 'New Password' | 'Confirm New Password',
+) => screen.getByLabelText(name);
 
-jest.mock('#components/molecules/PasswordInput', () => {
-  const { TextInput } = require('react-native');
-  return {
-    PasswordInput: ({
-      value,
-      onChangeText,
-      placeholder,
-      errorMessage,
-    }: Pick<
-      PasswordInputProps,
-      'value' | 'onChangeText' | 'placeholder' | 'errorMessage'
-    >) => (
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        testID={`password-input-${placeholder}`}
-        accessibilityHint={errorMessage}
-      />
-    ),
-  };
-});
-
-const CURRENT = 'password-input-Enter your current password';
-const NEW = 'password-input-Enter your new password';
-const CONFIRM = 'password-input-Confirm your new password';
-
-const confirmError = () =>
-  screen.getByTestId(CONFIRM).props.accessibilityHint as string | undefined;
-const newError = () =>
-  screen.getByTestId(NEW).props.accessibilityHint as string | undefined;
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** The field a screen reader says `error` is wrong with, if any. */
+const fieldWith = (error: string) =>
+  screen.queryByHintText(t('a11y.fieldError', { error }));
 
 describe('ChangePasswordScreen — submitting', () => {
   // Submit stays pressable: what is missing is said on each field, never by a
@@ -65,16 +26,19 @@ describe('ChangePasswordScreen — submitting', () => {
     const user = userEvent.setup();
     renderOnDevice(<ChangePasswordScreen />);
 
-    const submit = screen.getByRole('button', { name: 'Change Password' });
+    const submit = screen.getByRole('button', { name: 'Save' });
     expect(submit).toBeEnabled();
     await user.press(submit);
-    await drainTimers();
 
-    expect(screen.getByTestId(CURRENT).props.accessibilityHint).toBe(
-      t('auth.currentPasswordRequired'),
+    expect(fieldWith(t('auth.currentPasswordRequired'))).toBe(
+      field('Current Password'),
     );
-    expect(newError()).toBe(t('commonValidation.passwordRequired'));
-    expect(confirmError()).toBe(t('auth.newPasswordConfirmRequired'));
+    expect(fieldWith(t('commonValidation.passwordRequired'))).toBe(
+      field('New Password'),
+    );
+    expect(fieldWith(t('auth.newPasswordConfirmRequired'))).toBe(
+      field('Confirm New Password'),
+    );
   });
 });
 
@@ -85,47 +49,46 @@ describe('ChangePasswordScreen — cross-field rules', () => {
     const user = userEvent.setup();
     renderOnDevice(<ChangePasswordScreen />);
 
-    await user.type(screen.getByTestId(CURRENT), 'O');
-    await drainTimers();
-    expect(screen.getByTestId(CURRENT).props.value).toBe('O');
+    await user.type(field('Current Password'), 'O');
+    expect(field('Current Password')).toHaveDisplayValue('O');
 
-    expect(newError()).toBeUndefined();
-    expect(confirmError()).toBeUndefined();
+    expect(fieldWith(t('commonValidation.passwordRequired'))).toBeNull();
+    expect(fieldWith(t('auth.newPasswordConfirmRequired'))).toBeNull();
   });
 
   it('clears the mismatch once the new password is edited to match', async () => {
     const user = userEvent.setup();
     renderOnDevice(<ChangePasswordScreen />);
 
-    await user.type(screen.getByTestId(CURRENT), 'OldPass123');
-    await user.type(screen.getByTestId(NEW), 'NewPass123');
-    await user.type(screen.getByTestId(CONFIRM), 'NewPass1234');
+    await user.type(field('Current Password'), 'OldPass123');
+    await user.type(field('New Password'), 'NewPass123');
+    await user.type(field('Confirm New Password'), 'NewPass1234');
 
-    await drainTimers();
-    expect(confirmError()).toBe('Passwords must match');
+    expect(fieldWith('Passwords must match')).toBe(
+      field('Confirm New Password'),
+    );
 
     // The fix belongs to the OTHER field: the rule reports on the confirmation
     // while reading the new password.
-    await user.clear(screen.getByTestId(NEW));
-    await user.type(screen.getByTestId(NEW), 'NewPass1234');
+    await user.clear(field('New Password'));
+    await user.type(field('New Password'), 'NewPass1234');
 
-    await drainTimers();
-    expect(confirmError()).toBeUndefined();
+    expect(fieldWith('Passwords must match')).toBeNull();
   });
 
   it('raises the mismatch when the new password is edited away from it', async () => {
     const user = userEvent.setup();
     renderOnDevice(<ChangePasswordScreen />);
 
-    await user.type(screen.getByTestId(CURRENT), 'OldPass123');
-    await user.type(screen.getByTestId(NEW), 'NewPass123');
-    await user.type(screen.getByTestId(CONFIRM), 'NewPass123');
-    await drainTimers();
-    expect(confirmError()).toBeUndefined();
+    await user.type(field('Current Password'), 'OldPass123');
+    await user.type(field('New Password'), 'NewPass123');
+    await user.type(field('Confirm New Password'), 'NewPass123');
+    expect(fieldWith('Passwords must match')).toBeNull();
 
-    await user.type(screen.getByTestId(NEW), '4');
+    await user.type(field('New Password'), '4');
 
-    await drainTimers();
-    expect(confirmError()).toBe('Passwords must match');
+    expect(fieldWith('Passwords must match')).toBe(
+      field('Confirm New Password'),
+    );
   });
 });

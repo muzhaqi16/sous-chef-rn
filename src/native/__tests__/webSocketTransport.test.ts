@@ -1,5 +1,6 @@
 import { LaunchArguments } from 'react-native-launch-arguments';
 import { changeLanguage, getResolvedLanguage } from '#i18n';
+import { requirePlatform } from '#platform/install';
 import { anAccount } from '#/test-utils/builders/account';
 import { listensForPokes } from '#/test-utils/builders/feed';
 import {
@@ -7,7 +8,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 
-jest.mock('#config/env', () => ({ env: { API_KEY: 'client-key' } }));
 jest.mock('react-native-launch-arguments', () => ({
   LaunchArguments: { value: jest.fn(() => ({})) },
 }));
@@ -27,11 +27,15 @@ class RecordingWebSocket {
 
 const realWebSocket = global.WebSocket;
 const startingLanguage = getResolvedLanguage();
+// The build's client key, as the host's environment carries it.
+const environment = requirePlatform('environment');
 beforeAll(() => {
   Object.assign(global, { WebSocket: RecordingWebSocket });
+  environment.API_KEY = 'client-key';
 });
 afterAll(async () => {
   Object.assign(global, { WebSocket: realWebSocket });
+  delete environment.API_KEY;
   await changeLanguage(startingLanguage);
 });
 

@@ -27,6 +27,7 @@ interface DetailTemplateProps {
   };
   refreshing?: boolean;
   onRefresh?: () => void | Promise<void>;
+  scrollTestID?: string;
 }
 
 export const DetailTemplate: React.FC<DetailTemplateProps> = ({
@@ -37,9 +38,11 @@ export const DetailTemplate: React.FC<DetailTemplateProps> = ({
   primaryAction,
   refreshing,
   onRefresh,
+  scrollTestID,
 }) => (
   <Screen
     header={{ title: title ?? '', back: onBack, actions: headerActions }}
+    scrollTestID={scrollTestID}
     refresh={
       onRefresh
         ? {

@@ -12,6 +12,7 @@ import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { HapticService } from '#services/haptic/HapticService';
 import { motion } from '#theme/motion';
+import { kitTestIDs } from '#components/testIDs';
 
 /** A view's on-screen rect. */
 type TabRect = { x: number; y: number; width: number; height: number };
@@ -104,6 +105,7 @@ export const ModeTabs = <T extends string>({
         style={styles.tabsScroller}
         showsHorizontalScrollIndicator={false}
         alwaysBounceHorizontal={false}
+        testID={kitTestIDs.modeTabsScroller}
       >
         <View style={styles.tabs} accessibilityRole="tablist">
           {options.map((option, index) => (
@@ -127,7 +129,11 @@ export const ModeTabs = <T extends string>({
           <Animated.View style={[styles.underline, underlineStyle]} />
         </View>
       </ScrollView>
-      {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+      {trailing ? (
+        <View style={styles.trailing} testID={kitTestIDs.modeTabsTrailing}>
+          {trailing}
+        </View>
+      ) : null}
     </View>
   );
 };

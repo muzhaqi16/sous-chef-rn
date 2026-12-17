@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { useTranslation } from '#i18n';
 import { SubScreen } from '#components/templates/SubScreen';
+import { devtoolsTestIDs } from '#features/devtools/testIDs';
 import { Environment } from '#utils/environment';
 import { useCanAccessDevTools } from '#store/useAppStore';
 import { Text } from '#components/atoms/Text';
@@ -58,6 +59,7 @@ export const PerformanceDashboard: React.FC = () => {
     <SubScreen
       title={t('labels.performanceDashboard')}
       refresh={{ refreshing, onRefresh }}
+      scrollTestID={devtoolsTestIDs.performanceScroll}
     >
       <View style={styles.lastUpdated}>
         <Text role="caption" tone="tertiary">

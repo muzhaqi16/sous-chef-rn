@@ -5,10 +5,8 @@ import { requirePlatform } from '#platform/install';
 import type { PendingRevocation } from '#platform/ports';
 import type * as Revocation from '../refreshTokenRevocation';
 
-const mockStoreState: Record<string, unknown> = {};
-jest.mock('#store', () => ({
-  useStore: { getState: () => mockStoreState },
-}));
+// The app's store as each test's fresh module registry loads it.
+const store = () => (require('#store') as typeof import('#store')).useStore;
 
 // The installed platform's secure store, backed by `parked`; it outlives the
 // module resets below the way the keychain outlives a relaunch.
@@ -45,7 +43,7 @@ const flush = async () => {
 // Loaded per test after `resetModules`: the module registers its teardown step
 // at init, into the fresh `sessionTeardown` registry `endSession` reads.
 const loadRevocation = (): typeof Revocation =>
-  jest.requireActual('../refreshTokenRevocation');
+  require('../refreshTokenRevocation');
 
 beforeEach(() => {
   jest.resetModules();
@@ -57,7 +55,7 @@ beforeEach(() => {
   (Environment.getApiConfig as jest.Mock).mockReturnValue({
     baseUrl: 'http://localhost:4000/graphql',
   });
-  Object.assign(mockStoreState, {
+  store().setState({
     isOnline: true,
     apiReachable: true,
     refreshToken: 'refresh-1',
@@ -111,8 +109,7 @@ describe('a session end', () => {
     respond(200);
     const { registerSessionTeardown } = require('#store/sessionTeardown');
     registerSessionTeardown('apollo', () => {
-      mockStoreState.refreshToken = null;
-      mockStoreState.accessToken = null;
+      store().setState({ refreshToken: null, accessToken: null });
     });
 
     await endSession();
@@ -124,8 +121,7 @@ describe('a session end', () => {
   });
 
   it('parks without a request while offline', async () => {
-    mockStoreState.isOnline = false;
-    mockStoreState.apiReachable = null;
+    store().setState({ isOnline: false, apiReachable: null });
 
     await endSession();
 
@@ -161,7 +157,7 @@ describe('a session end', () => {
   });
 
   it('does nothing when no session was held', async () => {
-    mockStoreState.refreshToken = null;
+    store().setState({ refreshToken: null });
 
     await endSession();
 
@@ -201,7 +197,7 @@ describe('drainPendingRevocations', () => {
 
   it('sends nothing while the API is unavailable', async () => {
     parked = [{ refreshToken: 'old-1', accessToken: null }];
-    mockStoreState.apiReachable = false;
+    store().setState({ apiReachable: false });
 
     await loadRevocation().drainPendingRevocations();
 

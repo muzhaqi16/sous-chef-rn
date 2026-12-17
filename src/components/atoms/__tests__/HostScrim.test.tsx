@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
-import { fireEvent, render } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
-import { Pressable } from '#components/atoms/themedComponents';
+import { kitTestIDs } from '#components/testIDs';
 import { createHostScrim } from '../HostScrim';
 
 const renderScrim = (onPress: () => void) => {
@@ -21,18 +21,20 @@ const renderScrim = (onPress: () => void) => {
 };
 
 describe('createHostScrim', () => {
-  it('closes the pushed sheet when the dimmed host is tapped', () => {
+  it('closes the pushed sheet when the dimmed host is tapped', async () => {
+    const user = userEvent.setup();
     const onPress = jest.fn();
-    const { UNSAFE_getByType } = renderScrim(onPress);
+    renderScrim(onPress);
 
-    fireEvent.press(UNSAFE_getByType(Pressable));
+    await user.press(screen.getByTestId(kitTestIDs.hostScrim));
 
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('is no stop for a screen reader', () => {
-    const { UNSAFE_getByType } = renderScrim(jest.fn());
+    renderScrim(jest.fn());
 
-    expect(UNSAFE_getByType(Pressable).props.accessible).toBe(false);
+    expect(screen.getByTestId(kitTestIDs.hostScrim)).toBeOnTheScreen();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

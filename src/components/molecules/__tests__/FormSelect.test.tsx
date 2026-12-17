@@ -3,10 +3,6 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { FormSelect } from '../FormSelect';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
-
 describe('FormSelect', () => {
   const options = [
     { label: 'Option A', value: 'a' },

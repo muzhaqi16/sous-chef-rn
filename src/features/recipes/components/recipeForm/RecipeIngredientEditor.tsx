@@ -31,6 +31,7 @@ import {
   valuesOf,
   type IngredientFormValues,
 } from './ingredientFormConfig';
+import { recipesTestIDs } from '#features/recipes/testIDs';
 
 interface RecipeIngredientEditorProps {
   visible: boolean;
@@ -134,6 +135,7 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
             onPress: () => {
               void save();
             },
+            testID: recipesTestIDs.ingredientEditorSave,
           }}
         />
       </SheetHeaderSlot>

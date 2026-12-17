@@ -8,11 +8,6 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
 
 const makeCollaborator = (): ListCollaborator => ({
   id: 'c-1',
@@ -28,14 +23,6 @@ const makeCollaborator = (): ListCollaborator => ({
   canInviteOthers: false,
   sentAt: '2024-01-01T00:00:00Z',
   collaborator: null,
-});
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 describe('CollaboratorPermissionsBottomSheet', () => {
@@ -113,7 +100,7 @@ describe('CollaboratorPermissionsBottomSheet', () => {
     );
     const switches = screen.getAllByRole('switch');
     fireEvent(switches[0]!, 'valueChange', false);
-    await drainTimers();
+    await server.requested(UpdateCollaboratorPermissionsDocument);
     expect(
       server.requestsFor(UpdateCollaboratorPermissionsDocument),
     ).toHaveLength(1);

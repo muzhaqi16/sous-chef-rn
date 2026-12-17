@@ -22,7 +22,6 @@ import { aUsualStore, type UsualStoreSeed } from '#/test-utils/builders/store';
 import { CompleteOnboardingDocument } from '#operations/auth/user.generated';
 import { EnableHomeJoinLinkDocument } from '#operations/home/home.generated';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
-import { deviceRegion } from '#domain/regionCurrency';
 import { shareUrl } from '#native/share';
 import {
   initialOnboardingProgress,
@@ -36,10 +35,18 @@ import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { onboardingScreens } from '../registration';
 
 jest.mock('#native/share');
-jest.mock('#domain/regionCurrency', () => ({
-  ...jest.requireActual('#domain/regionCurrency'),
-  deviceRegion: jest.fn(),
-}));
+
+// Read before any test spies on it, so a second spy never calls the first.
+const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+/** The device's locale, which names its region. */
+function deviceIn(locale: string) {
+  jest
+    .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+    .mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...resolved.call(this), locale };
+    });
+}
 
 const ME = 'user-1';
 const HOME = 'home-1';
@@ -191,7 +198,6 @@ const usualStore = (
 beforeEach(() => {
   jest.clearAllMocks();
   startTutorialSession();
-  jest.mocked(deviceRegion).mockReturnValue('US');
   jest.mocked(shareUrl).mockResolvedValue(true);
   useStore.setState({ isOnline: true, apiReachable: null });
 });
@@ -502,7 +508,7 @@ describe('the store card', () => {
   });
 
   it('is offered whatever the device region', async () => {
-    jest.mocked(deviceRegion).mockReturnValue('IT');
+    deviceIn('it-IT');
     await arrive();
 
     expect(offer()).toBeTruthy();

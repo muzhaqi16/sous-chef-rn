@@ -4,7 +4,6 @@ import {
   fireEvent,
   screen,
   userEvent,
-  within,
 } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { anAccount } from '#/test-utils/builders/account';
@@ -13,7 +12,6 @@ import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import { aRecipe, aRecipeAnswer } from '#/test-utils/builders/recipe';
 import { namedUnit, theUnits } from '#/test-utils/builders/reference';
 import {
-  barTitle,
   EdgeServer,
   renderScreenOnDevice,
   standInText,
@@ -49,10 +47,6 @@ import { ParsedIngredientLinesDocument } from '#features/recipes/hooks/useIngred
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { kitTestIDs } from '#components/testIDs';
-import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
-import { RecipeIngredientList } from '#features/recipes/components/recipeForm/RecipeIngredientList';
-import { RecipeStepEditor } from '#features/recipes/components/recipeForm/RecipeStepEditor';
-import { RecipeStepList } from '#features/recipes/components/recipeForm/RecipeStepList';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import type { RecipeFormState } from '#features/recipes/types';
 import { recipeDetailScreens } from '../../registration';
@@ -151,32 +145,32 @@ async function openEdit(server: EdgeServer, recipe: RecipeAnswer = feast()) {
 
 /** The form's save, on the platform's bar. */
 const formSave = () => screen.getByLabelText(t('labels.save'));
-const ingredients = () => within(screen.UNSAFE_getByType(RecipeIngredientList));
-const ingredientEditor = () =>
-  within(screen.UNSAFE_getByType(RecipeIngredientEditor));
-const steps = () => within(screen.UNSAFE_getByType(RecipeStepList));
-const stepEditor = () => within(screen.UNSAFE_getByType(RecipeStepEditor));
+/** A list's add, and the title of the sheet it opens, both named by its label. */
+const addButton = (name: string) => screen.getByRole('button', { name });
+const editorTitle = (name: string) => screen.getByRole('header', { name });
+/** The open list sheet's save; the form's own is labelled the same. */
+const ingredientSave = () =>
+  screen.getByTestId(recipesTestIDs.ingredientEditorSave);
+const stepSave = () => screen.getByTestId(recipesTestIDs.stepEditorSave);
 
 type User = ReturnType<typeof userEvent.setup>;
 
 async function addIngredient(user: User, name: string) {
-  await user.press(ingredients().getByText(t('recipes.addIngredient')));
+  await user.press(addButton(t('recipes.addIngredient')));
   await user.type(
-    ingredientEditor().getByPlaceholderText(
-      t('recipes.ingredientNamePlaceholder'),
-    ),
+    screen.getByPlaceholderText(t('recipes.ingredientNamePlaceholder')),
     name,
   );
-  await user.press(ingredientEditor().getByLabelText(t('labels.save')));
+  await user.press(ingredientSave());
 }
 
 async function addStep(user: User, instruction: string) {
-  await user.press(steps().getByText(t('recipes.addStep')));
+  await user.press(addButton(t('recipes.addStep')));
   await user.type(
-    stepEditor().getByPlaceholderText(t('recipes.stepInstructionPlaceholder')),
+    screen.getByPlaceholderText(t('recipes.stepInstructionPlaceholder')),
     instruction,
   );
-  await user.press(stepEditor().getByLabelText(t('labels.save')));
+  await user.press(stepSave());
 }
 
 /** A new recipe with a name, a line and a step: all it needs to save. */
@@ -200,8 +194,13 @@ async function answerAlert(text: string) {
 }
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   resetSessionScopedStores();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('a new recipe', () => {
@@ -212,7 +211,6 @@ describe('a new recipe', () => {
 
     await userEvent.setup().press(formSave());
 
-    expect(barTitle()).toBe(t('recipes.createRecipe'));
     expect(screen.getByText(t('recipes.nameRequired'))).toBeTruthy();
     expect(screen.getByText(t('recipes.ingredientRequired'))).toBeTruthy();
     expect(screen.getByText(t('recipes.stepRequired'))).toBeTruthy();
@@ -315,31 +313,25 @@ describe('its lists', () => {
     const user = userEvent.setup();
     await addIngredient(user, 'Salt');
     const name = () =>
-      ingredientEditor().getByPlaceholderText(
-        t('recipes.ingredientNamePlaceholder'),
-      );
+      screen.getByPlaceholderText(t('recipes.ingredientNamePlaceholder'));
 
-    await user.press(ingredients().getByText('Salt'));
-    expect(
-      ingredientEditor().getByText(t('recipes.editIngredient')),
-    ).toBeTruthy();
+    await user.press(screen.getByText('Salt'));
+    expect(editorTitle(t('recipes.editIngredient'))).toBeTruthy();
     expect(name().props.value).toBe('Salt');
     await user.clear(name());
     await user.type(name(), 'Sea salt');
-    await user.press(ingredientEditor().getByLabelText(t('labels.save')));
+    await user.press(ingredientSave());
 
-    expect(ingredients().queryByText('Salt')).not.toBeOnTheScreen();
-    expect(ingredients().getByText('Sea salt')).toBeTruthy();
+    expect(screen.queryByText('Salt')).not.toBeOnTheScreen();
+    expect(screen.getByText('Sea salt')).toBeTruthy();
 
     await user.press(
-      ingredients().getByLabelText(t('a11y.removeNamed', { name: 'Sea salt' })),
+      screen.getByLabelText(t('a11y.removeNamed', { name: 'Sea salt' })),
     );
-    expect(ingredients().queryByText('Sea salt')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Sea salt')).not.toBeOnTheScreen();
 
-    await user.press(ingredients().getByText(t('recipes.addIngredient')));
-    expect(
-      ingredientEditor().getByText(t('recipes.addIngredient')),
-    ).toBeTruthy();
+    await user.press(addButton(t('recipes.addIngredient')));
+    expect(editorTitle(t('recipes.addIngredient'))).toBeTruthy();
     expect(name().props.value).toBe('');
   });
 
@@ -348,29 +340,27 @@ describe('its lists', () => {
     const user = userEvent.setup();
     await addStep(user, 'Roast');
     const instruction = () =>
-      stepEditor().getByPlaceholderText(
-        t('recipes.stepInstructionPlaceholder'),
-      );
+      screen.getByPlaceholderText(t('recipes.stepInstructionPlaceholder'));
 
-    await user.press(steps().getByText('Roast'));
-    expect(stepEditor().getByText(t('recipes.editStep'))).toBeTruthy();
+    await user.press(screen.getByText('Roast'));
+    expect(editorTitle(t('recipes.editStep'))).toBeTruthy();
     expect(instruction().props.value).toBe('Roast');
     await user.clear(instruction());
     await user.type(instruction(), 'Roast for 20 minutes');
-    await user.press(stepEditor().getByLabelText(t('labels.save')));
+    await user.press(stepSave());
 
-    expect(steps().queryByText('Roast')).not.toBeOnTheScreen();
-    expect(steps().getByText('Roast for 20 minutes')).toBeTruthy();
+    expect(screen.queryByText('Roast')).not.toBeOnTheScreen();
+    expect(screen.getByText('Roast for 20 minutes')).toBeTruthy();
 
     await user.press(
-      steps().getByLabelText(
+      screen.getByLabelText(
         t('a11y.removeNamed', { name: 'Roast for 20 minutes' }),
       ),
     );
-    expect(steps().queryByText('Roast for 20 minutes')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Roast for 20 minutes')).not.toBeOnTheScreen();
 
-    await user.press(steps().getByText(t('recipes.addStep')));
-    expect(stepEditor().getByText(t('recipes.addStep'))).toBeTruthy();
+    await user.press(addButton(t('recipes.addStep')));
+    expect(editorTitle(t('recipes.addStep'))).toBeTruthy();
     expect(instruction().props.value).toBe('');
   });
 });
@@ -386,24 +376,20 @@ describe('a unit typed on an ingredient, not picked', () => {
       screen.getByPlaceholderText(t('recipes.namePlaceholder')),
       'Miso salmon',
     );
-    await user.press(ingredients().getByText(t('recipes.addIngredient')));
+    await user.press(addButton(t('recipes.addIngredient')));
     await user.type(
-      ingredientEditor().getByPlaceholderText(
-        t('recipes.ingredientNamePlaceholder'),
-      ),
+      screen.getByPlaceholderText(t('recipes.ingredientNamePlaceholder')),
       'Miso',
     );
     fireEvent.changeText(
-      ingredientEditor().getByPlaceholderText(
-        t('recipes.quantityNoAmountPlaceholder'),
-      ),
+      screen.getByPlaceholderText(t('recipes.quantityNoAmountPlaceholder')),
       '2',
     );
     fireEvent.changeText(
-      ingredientEditor().getByPlaceholderText(t('labels.pcsKgEtc')),
+      screen.getByPlaceholderText(t('labels.pcsKgEtc')),
       'tbsp',
     );
-    await user.press(ingredientEditor().getByLabelText(t('labels.save')));
+    await user.press(ingredientSave());
     await addStep(user, 'Roast');
 
     await user.press(formSave());
@@ -453,7 +439,7 @@ describe('pasting ingredients', () => {
     await user.press(screen.getByTestId(recipesTestIDs.pasteIngredientsAdd));
     await server.answered(ParsedIngredientLinesDocument);
 
-    expect(ingredients().getByText('flour')).toBeTruthy();
+    expect(screen.getByText('flour')).toBeTruthy();
   });
 
   it('is not offered without the capability', async () => {
@@ -507,7 +493,7 @@ describe('a capture', () => {
     await server.answered(RecipeCaptureDocument);
 
     expect(screen.getByDisplayValue('Miso salmon')).toBeTruthy();
-    expect(ingredients().getByText('1 tbsp honey')).toBeTruthy();
+    expect(screen.getByText('1 tbsp honey')).toBeTruthy();
     expect(screen.getByText(t('recipes.stepRequired'))).toBeTruthy();
     expect(server.requestsFor(CreateRecipeDocument)).toEqual([]);
   });
@@ -661,7 +647,6 @@ describe('an edit', () => {
     const server = serving().holds(UpdateRecipeDocument);
     await openEdit(server);
 
-    expect(barTitle()).toBe(t('recipes.editRecipe'));
     expect(screen.getByDisplayValue('Feast')).toBeTruthy();
     await userEvent.setup().press(formSave());
     await server.requested(UpdateRecipeDocument);

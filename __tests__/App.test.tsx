@@ -1,53 +1,25 @@
 /**
  * The app's shell: the splash until the core is ready, then the navigation
- * inside the app's providers, over the client the app started with. The
- * screens behind the navigator and the native services are its boundary;
- * Detox drives the rest.
+ * inside the app's providers, over the client the app started with. Detox
+ * drives the rest.
  */
 
-// What the navigator renders stands in for every screen behind it, reading
-// the form renderers the shell supplies.
-jest.mock('../src/navigation/RootNavigator', () => {
-  const { Text } = jest.requireActual('react-native');
-  const { useFieldRenderers } = jest.requireActual(
-    '../src/components/molecules/fieldRenderers',
-  );
-  return {
-    Navigation: () => (
-      <Text testID="navigation">
-        {Object.keys(useFieldRenderers()).sort().join(',')}
-      </Text>
-    ),
-  };
-});
-
-// Native SDKs: the app's boundary.
-jest.mock('../src/services/performance/MemoryMonitor', () => ({
-  MemoryMonitor: { start: jest.fn(), stop: jest.fn() },
-}));
-jest.mock('../src/services/performance/NativePerformanceService', () => ({
-  NativePerformanceService: {
-    initialize: jest.fn(),
-    cleanup: jest.fn(),
-    noteInteractiveGate: jest.fn(),
-  },
-}));
-jest.mock('react-native-screens', () => ({
-  enableScreens: jest.fn(),
-  enableFreeze: jest.fn(),
-}));
-
 import React from 'react';
+import { Linking } from 'react-native';
 import { act, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderOnDevice,
+  settled,
 } from '#/test-utils/builders/renderOnDevice';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
+import { t } from '#i18n';
+import NavigationService from '#services/NavigationService';
 import { useStore } from '../src/store';
 import { kitTestIDs } from '../src/components/testIDs';
-import { catalogFieldRenderers } from '../src/features/catalog/ui/catalogFieldRenderers';
 import App from '../App';
 
 /** The core is ready: device storage has hydrated. */
@@ -65,19 +37,47 @@ describe('the app', () => {
   it('shows the splash until the core is ready', () => {
     renderOnDevice(<App />, { realLinks: true, ownNavigation: true });
 
-    expect(screen.getByTestId(kitTestIDs.splashScreen)).toBeTruthy();
-    expect(screen.queryByTestId('navigation')).not.toBeOnTheScreen();
+    expect(screen.getByTestId(kitTestIDs.splashScreen)).toBeVisible();
   });
 
-  it('opens the navigation once ready, with the named form fields supplied', () => {
-    renderOnDevice(<App />, { realLinks: true, ownNavigation: true });
+  // A pantry item's form names its brand field, which the app supplies.
+  it('opens the navigation once ready, with the named form fields supplied', async () => {
+    renderOnDevice(<App />, {
+      seed: [
+        anAccount(),
+        aHome({ id: 'home-1' }),
+        aPantry({
+          id: 'pantry-1',
+          selected: true,
+          items: [
+            aPantryItem({
+              id: 'item-1',
+              name: 'Flour',
+              quantity: 5,
+              unit: { symbol: 'kg', type: 'WEIGHT' },
+            }),
+          ],
+        }),
+      ],
+      link: new EdgeServer().link,
+      realLinks: true,
+      ownNavigation: true,
+    });
 
+    const handedOver = Promise.resolve(null);
+    jest.mocked(Linking.getInitialURL).mockReturnValue(handedOver);
     ready();
+    // The navigation opens once the OS has handed over the link it opened from.
+    await act(() => handedOver);
+    act(() => {
+      NavigationService.navigate('PantryItem', { itemId: 'item-1' });
+    });
+    await settled();
 
     expect(screen.queryByTestId(kitTestIDs.splashScreen)).not.toBeOnTheScreen();
-    expect(screen.getByTestId('navigation')).toHaveTextContent(
-      Object.keys(catalogFieldRenderers).sort().join(','),
-    );
+    expect(
+      screen.getByPlaceholderText(t('itemForm.placeholderBrand')),
+    ).toBeVisible();
   });
 
   it('reads over the client the app started with', async () => {

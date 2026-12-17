@@ -6,44 +6,12 @@ import {
   fireEvent,
   userEvent,
 } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
 
-jest.mock('#components/atoms/FormInput', () => ({
-  FormInput: ({
-    label,
-    value,
-    onChangeText,
-    placeholder,
-  }: {
-    label?: string;
-    value?: string;
-    onChangeText?: (text: string) => void;
-    placeholder?: string;
-  }) => {
-    const RN = require('react-native');
-    const R = require('react');
-    return R.createElement(
-      RN.View,
-      null,
-      R.createElement(RN.Text, null, label),
-      R.createElement(RN.TextInput, {
-        value,
-        onChangeText,
-        placeholder,
-        testID: `input-${label}`,
-      }),
-    );
-  },
-}));
-
-jest.mock('#domain/dietary', () => ({
-  DIETARY_LIMITS: {
-    calories: { min: 500, max: 10000 },
-    protein: { min: 0, max: 500 },
-    carbs: { min: 0, max: 1000 },
-    fat: { min: 0, max: 500 },
-  },
-}));
+/** The calories field, by the hint it shows while empty. */
+const calories = () =>
+  screen.getByPlaceholderText(t('macroTargets.caloriesPlaceholder'));
 
 describe('MacroTargetsSheet', () => {
   const defaultProps = {
@@ -68,10 +36,7 @@ describe('MacroTargetsSheet', () => {
         />,
       );
 
-      fireEvent.changeText(
-        screen.getByTestId('input-Daily Calories (kcal)'),
-        '2500',
-      );
+      fireEvent.changeText(calories(), '2500');
 
       rerender(
         <MacroTargetsSheet
@@ -80,9 +45,7 @@ describe('MacroTargetsSheet', () => {
         />,
       );
 
-      expect(
-        screen.getByTestId('input-Daily Calories (kcal)').props.value,
-      ).toBe('2500');
+      expect(calories()).toHaveDisplayValue('2500');
     });
 
     it('seeds from the targets when it opens', () => {
@@ -102,9 +65,7 @@ describe('MacroTargetsSheet', () => {
         />,
       );
 
-      expect(
-        screen.getByTestId('input-Daily Calories (kcal)').props.value,
-      ).toBe('1800');
+      expect(calories()).toHaveDisplayValue('1800');
     });
   });
 

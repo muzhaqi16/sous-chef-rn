@@ -5,7 +5,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
-import { drained } from '#/test-utils/drainTimers';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import {
   AddedContext,
@@ -24,8 +23,8 @@ const addAnswered = async (server: EdgeServer) => {
   const { result } = renderHookOnDevice(() => useAddShoppingRows(), {
     link: server.link,
   });
-  await drained(() =>
-    result.current
+  await act(async () => {
+    await result.current
       .addRows(
         'list-1',
         items,
@@ -33,21 +32,13 @@ const addAnswered = async (server: EdgeServer) => {
         'Not added',
         batch => reported.push(batch),
       )
-      .catch(() => undefined),
-  );
+      .catch(() => undefined);
+  });
   return reported;
 };
 
 // One batch, as it ended: a surface counting refusals counts each once.
 describe('useAddShoppingRows reports a batch once', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
   it('when the server refuses it as a payload member', async () => {
     const reported = await addAnswered(
       new EdgeServer().answers(AddItemToShoppingListDocument, {

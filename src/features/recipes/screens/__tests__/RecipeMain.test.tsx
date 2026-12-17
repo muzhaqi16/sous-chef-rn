@@ -1,4 +1,3 @@
-import { RefreshControl } from 'react-native';
 import {
   act,
   fireEvent,
@@ -6,8 +5,6 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
-import { FlashList } from '@shopify/flash-list';
-import { isRecord } from '#utils/isRecord';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import type { LaidOut } from '#/test-utils/builders/layout';
@@ -49,9 +46,14 @@ import {
   tutorialSession,
 } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
+import {
+  DEFAULT_START_DELAY_MS,
+  USER_STARTED_DELAY_MS,
+} from '#hooks/ui/useTutorialSequence';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { kitTestIDs } from '#components/testIDs';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const ME = 'user-1';
 
@@ -210,30 +212,32 @@ function sheetOpened(title: string) {
   });
 }
 
-/** The list showing a row titled `title`, as FlashList is handed it. */
-const listShowing = (title: string) => {
-  const list = screen.UNSAFE_getAllByType(FlashList).find(candidate => {
-    const rows: unknown = candidate.props.data;
-    return (
-      Array.isArray(rows) &&
-      rows.some(row => isRecord(row) && row.title === title)
-    );
+/** The list of recipes, what a search found or the ideas. */
+const recipeList = () => screen.getByTestId(kitTestIDs.itemList);
+
+/**
+ * A drag, then a fling that comes to rest at `y` of the list's content, 2000
+ * tall in a 400 window.
+ */
+const scrollList = (y: number) =>
+  userEvent.setup().scrollTo(recipeList(), {
+    y: y / 2,
+    momentumY: y,
+    contentSize: { width: 390, height: 2000 },
+    layoutMeasurement: { width: 390, height: 400 },
   });
-  if (!list) throw new Error(`no list shows ${title}`);
-  return list;
-};
+const LIST_END = 1600;
 
 const searchFor = (query: string) => {
   fireEvent.changeText(screen.getByTestId(recipesTestIDs.searchInput), query);
   fireEvent(screen.getByTestId(recipesTestIDs.searchInput), 'submitEditing');
 };
 
-/** Pulls the list down to refresh it. */
-const pull = () => {
-  act(() => {
-    screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
-  });
-};
+/**
+ * Pulls the list down to refresh it. Jest cannot pull, so this calls what a
+ * pull ends in: the list's refresh control's `onRefresh`.
+ */
+const pull = () => pullToRefresh(recipeList());
 
 /** Recipes the API holds, found by name, best match first. */
 const searchAnswer = (
@@ -262,6 +266,7 @@ const searchAnswer = (
 });
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   useStore.setState({
     user: {
@@ -276,6 +281,10 @@ beforeEach(() => {
   });
   tutorialSession.endGuide(GUIDE_TOURS.cook);
   startTutorialSession();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('the recipes tab', () => {
@@ -425,12 +434,11 @@ describe('a search by name', () => {
     await server.answered(SearchRecipesConnectionDocument);
 
     expect(screen.getByText('Pho')).toBeTruthy();
-    // The image component and the host node it draws both carry the source.
-    const drawn = screen
-      .UNSAFE_queryAllByProps({ resizeMode: 'cover' })
-      .map(node => node.props.source?.uri)
-      .filter(uri => typeof uri === 'string');
-    expect([...new Set(drawn)]).toEqual(['https://img.example.com/8.jpg']);
+    const photos = screen.getAllByTestId(kitTestIDs.itemListPhoto);
+    expect(photos).toHaveLength(1);
+    expect(photos[0]).toHaveProp('source', {
+      uri: 'https://img.example.com/8.jpg',
+    });
   });
 
   it('shows neither the ideas nor the last search while one is out', async () => {
@@ -461,7 +469,7 @@ describe('a search by name', () => {
 
     searchFor('l');
     await server.answered(SearchRecipesConnectionDocument);
-    fireEvent(listShowing('Lasagna'), 'endReached');
+    await scrollList(LIST_END);
     await server.requested(SearchRecipesConnectionDocument, 2);
 
     expect(
@@ -529,7 +537,7 @@ describe('what the pantry can make', () => {
   it('is read again on a pull', async () => {
     const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
 
-    pull();
+    await pull();
 
     await expect(
       server.requested(CatalogRecipesByIngredientsDocument, 2),
@@ -541,11 +549,13 @@ describe('what the pantry can make', () => {
       hit(String(200 + index), `Recipe ${index}`),
     );
     await openRecipes({ pantry: ['Tomato'], found: many });
-    expect(listShowing('Recipe 0').props.data).toHaveLength(15);
+    await scrollList(100);
+    expect(screen.getByText('Recipe 14')).toBeVisible();
+    expect(screen.queryByText('Recipe 15')).not.toBeOnTheScreen();
 
-    fireEvent(listShowing('Recipe 0'), 'endReached');
+    await scrollList(LIST_END);
 
-    expect(listShowing('Recipe 0').props.data).toHaveLength(20);
+    expect(screen.getByText('Recipe 19')).toBeVisible();
   });
 });
 
@@ -639,6 +649,7 @@ describe('the tips', () => {
   it('point at Saved once a recipe is saved, and open it from there', async () => {
     const viewed = stepViewed('recipe_tutorial_saved');
     await openRecipes({ holding: [theSaves({ recipeId: 'saved-1' })] });
+    await act(() => jest.advanceTimersByTimeAsync(DEFAULT_START_DELAY_MS));
     await viewed;
 
     pressTarget();
@@ -651,6 +662,7 @@ describe('the tips', () => {
     await openRecipes({
       holding: [aRecipe({ id: 'mine-1', author: { id: ME } })],
     });
+    await act(() => jest.advanceTimersByTimeAsync(DEFAULT_START_DELAY_MS));
     await viewed;
 
     pressTarget();
@@ -661,6 +673,7 @@ describe('the tips', () => {
   it('point at the pantry search, and open its picker from there', async () => {
     const viewed = stepViewed('recipe_tutorial_pantry');
     await openRecipes({ pantry: ['Tomato', 'Beans'] });
+    await act(() => jest.advanceTimersByTimeAsync(DEFAULT_START_DELAY_MS));
     await viewed;
 
     pressTarget();
@@ -676,6 +689,7 @@ describe('the cook guide', () => {
     });
     const suggestions = stepViewed('cook_guide_suggestions');
     await openRecipes({ pantry: ['Tomato', 'Beans'] });
+    await act(() => jest.advanceTimersByTimeAsync(USER_STARTED_DELAY_MS));
     await suggestions;
     expect(screen.getByText(t('recipes.cookGuideSuggestions'))).toBeTruthy();
 
@@ -697,6 +711,7 @@ describe('the cook guide', () => {
     act(() => {
       tutorialSession.startGuide(GUIDE_TOURS.cook);
     });
+    await act(() => jest.advanceTimersByTimeAsync(USER_STARTED_DELAY_MS));
     await suggestions;
 
     expect(screen.getByText(t('recipes.cookGuideOffline'))).toBeTruthy();
@@ -792,7 +807,7 @@ describe('what a search says', () => {
     server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
     await searched(server, 'lasagna');
 
-    pull();
+    await pull();
     await server.requested(SearchRecipesConnectionDocument, 2);
 
     expect(server.requestsFor(RandomCatalogRecipesDocument)).toHaveLength(1);

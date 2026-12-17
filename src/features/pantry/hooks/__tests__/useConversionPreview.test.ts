@@ -1,10 +1,10 @@
+import { act } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { QuantityConversionDocument } from '#operations/item/conversions.generated';
-import { useConversionPreview } from '../useConversionPreview';
+import { DEBOUNCE_MS, useConversionPreview } from '../useConversionPreview';
 
 // 1 1/4 cup of this item weighs 177.4412 g.
 const CUP_PER_GRAM = 1.25 / 177.4412;
@@ -26,10 +26,6 @@ function preview(
   };
   return { result: hook.result, type };
 }
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
 
 afterEach(() => {
   jest.useRealTimers();
@@ -69,6 +65,7 @@ describe('useConversionPreview', () => {
   });
 
   it('asks the server once the input holds still, for the latest amount only', async () => {
+    jest.useFakeTimers();
     const server = new EdgeServer().answersFrom(
       QuantityConversionDocument,
       vars => ({
@@ -93,8 +90,11 @@ describe('useConversionPreview', () => {
     type(2);
     expect(result.current.previewLoading).toBe(true);
     expect(result.current.convertedValue).toBeNull();
+    expect(server.requestsFor(QuantityConversionDocument)).toEqual([]);
 
-    await drainTimers();
+    await act(() => jest.advanceTimersByTimeAsync(DEBOUNCE_MS));
+    await server.requested(QuantityConversionDocument);
+    await server.answered(QuantityConversionDocument);
     expect(result.current.previewText).toBe('2 tbsp ≈ 29.574 mL');
     expect(result.current.previewLoading).toBe(false);
     expect(server.requestsFor(QuantityConversionDocument)).toEqual([

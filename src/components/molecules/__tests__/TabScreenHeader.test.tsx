@@ -1,8 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { measuresAt } from '#/test-utils/builders/layout';
 import { TabScreenHeader } from '#components/molecules/TabScreenHeader';
-import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import type { BarAction } from '#components/molecules/BarActions';
 
 const RECT = { x: 16, y: 60, width: 140, height: 28 };
@@ -15,10 +19,10 @@ const action = (key: string): BarAction => ({
 });
 
 describe('TabScreenHeader', () => {
-  it('shows its title as its only text', () => {
+  it('shows its title, which opens nothing', () => {
     render(<TabScreenHeader title="Recipes" />);
-    expect(screen.getByText('Recipes')).toBeTruthy();
-    expect(screen.UNSAFE_queryByType(ExpandChevron)).toBeNull();
+    expect(screen.getByRole('header', { name: 'Recipes' })).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('holds two actions', () => {
@@ -42,7 +46,8 @@ describe('TabScreenHeader', () => {
     jest.restoreAllMocks();
   });
 
-  it('opens the picker from a title that names a switchable thing', () => {
+  it('opens the picker from a title that names a switchable thing', async () => {
+    const user = userEvent.setup();
     const onPress = jest.fn();
     render(
       <TabScreenHeader
@@ -54,10 +59,9 @@ describe('TabScreenHeader', () => {
         }}
       />,
     );
-    expect(screen.UNSAFE_getByType(ExpandChevron)).toBeTruthy();
-    const title = screen.getByTestId('title-switch');
-    expect(title.props.accessibilityHint).toBe('Switch plan');
-    fireEvent.press(title);
+    const title = screen.getByRole('button', { name: 'Weekly' });
+    expect(screen.getByHintText('Switch plan')).toBe(title);
+    await user.press(title);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -77,9 +81,8 @@ describe('TabScreenHeader', () => {
     );
     measuresAt(RECT);
 
-    const [titleRow] = screen.getByTestId('title-switch').children;
-    if (!titleRow || typeof titleRow === 'string') throw new Error('no title');
-    fireEvent(titleRow, 'layout');
+    // The title's row measures itself as it lays out.
+    fireEvent(screen.getByText('Test Home'), 'layout');
 
     expect(onMeasure).toHaveBeenCalledWith(RECT);
     frame.mockRestore();

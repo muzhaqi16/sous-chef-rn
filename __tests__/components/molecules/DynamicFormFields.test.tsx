@@ -6,13 +6,6 @@ import { useForm } from 'react-hook-form';
 import type { FieldDef } from '../../../src/components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '../../../src/components/molecules/DynamicFormFields';
 
-jest.mock('../../../src/components/atoms/FormInput', () => ({
-  FormInput: (props: { label: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{props.label}</Text>;
-  },
-}));
-
 type TestForm = { name: string };
 
 function Wrapper({ fields }: { fields: FieldDef<TestForm>[] }) {

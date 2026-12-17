@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import notifee from 'react-native-notify-kit';
 import { act } from '@testing-library/react-native';
 import {
   anAccount,
@@ -8,19 +9,19 @@ import { aNotification } from '#/test-utils/builders/notification';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
-import { showLocalNotification } from '#services/notifications/localNotificationHelper';
 import { useDrawArrivalsWhileAway } from '../useDrawArrivalsWhileAway';
 
-jest.mock('#services/notifications/localNotificationHelper');
-
-/** A low-stock alert a live pull brings. */
+/** A low-stock alert a live pull brings, and the draw it starts has reached the tray. */
 const lowStockArrives = () =>
-  act(() => {
+  act(async () => {
     seedDevice(aNotification({ id: 'n1', arrived: true }));
   });
 
+/** The titles the tray was handed to draw. */
 const drawn = () =>
-  jest.mocked(showLocalNotification).mock.calls.map(([shown]) => shown.title);
+  jest
+    .mocked(notifee.displayNotification)
+    .mock.calls.map(([shown]) => shown.title);
 
 /** Push and low-stock alerts on, and no quiet hours, unless `choices` says. */
 const drawingFor = (choices: NotificationPreferencesSeed = {}) =>
@@ -50,24 +51,24 @@ afterEach(() => {
 });
 
 describe('a notification arriving while the app is away', () => {
-  it('is drawn in the tray in the person’s words', () => {
+  it('is drawn in the tray in the person’s words', async () => {
     drawingFor();
 
-    lowStockArrives();
+    await lowStockArrives();
 
     expect(drawn()).toEqual(['Low stock']);
   });
 
-  it('is not drawn while the app is open', () => {
+  it('is not drawn while the app is open', async () => {
     memoryLifecycle().moveTo('active');
     drawingFor();
 
-    lowStockArrives();
+    await lowStockArrives();
 
     expect(drawn()).toEqual([]);
   });
 
-  it('is not drawn in quiet hours', () => {
+  it('is not drawn in quiet hours', async () => {
     drawingFor({
       isQuietHoursEnabled: true,
       quietHoursStart: '00:00',
@@ -75,25 +76,25 @@ describe('a notification arriving while the app is away', () => {
       quietHoursTimezone: 'UTC',
     });
 
-    lowStockArrives();
+    await lowStockArrives();
 
     expect(drawn()).toEqual([]);
   });
 
-  it('is not drawn when its toggle is off', () => {
+  it('is not drawn when its toggle is off', async () => {
     drawingFor({ isLowStockAlertsEnabled: false });
 
-    lowStockArrives();
+    await lowStockArrives();
 
     expect(drawn()).toEqual([]);
   });
 
   // The OS draws the APNs alert for the same notification.
-  it('is not drawn on iOS', () => {
+  it('is not drawn on iOS', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     drawingFor();
 
-    lowStockArrives();
+    await lowStockArrives();
 
     expect(drawn()).toEqual([]);
   });

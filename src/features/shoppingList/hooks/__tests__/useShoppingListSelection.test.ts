@@ -1,31 +1,8 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import { useStore } from '#store';
+import { useSelectedShoppingListId } from '#store/useAppStore';
 import { useShoppingListSelection } from '../useShoppingListSelection';
 import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
-
-const mockSetSelectedShoppingListId = jest.fn();
-let mockSelectedShoppingListId: string | null = null;
-
-type MockState = {
-  selectedShoppingListId: string | null;
-  setSelectedShoppingListId: typeof mockSetSelectedShoppingListId;
-};
-
-jest.mock('zustand/react/shallow', () => ({
-  useShallow: <S, U>(fn: (state: S) => U) => fn,
-}));
-
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: (selector: (state: MockState) => unknown) =>
-    selector({
-      selectedShoppingListId: mockSelectedShoppingListId,
-      setSelectedShoppingListId: mockSetSelectedShoppingListId,
-    }),
-  useShoppingListState: jest.fn(() => ({
-    selectedShoppingListId: mockSelectedShoppingListId,
-    setSelectedShoppingListId: mockSetSelectedShoppingListId,
-  })),
-  useSelectedShoppingListId: () => mockSelectedShoppingListId,
-}));
 
 function createList(
   overrides: Partial<ListSummary> & { id: string },
@@ -42,10 +19,16 @@ function createList(
   };
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockSelectedShoppingListId = null;
-});
+/** The person last chose `listId`, as the app keeps the choice. */
+const selected = (listId: string) =>
+  useStore.getState().setSelectedShoppingListId(listId);
+
+/** The selection over `lists`, and the list the app holds selected. */
+const renderSelection = (lists: ListSummary[]) =>
+  renderHook(() => ({
+    ...useShoppingListSelection(lists),
+    held: useSelectedShoppingListId(),
+  }));
 
 describe('useShoppingListSelection', () => {
   it('auto-selects the default list when no selection exists', () => {
@@ -55,53 +38,53 @@ describe('useShoppingListSelection', () => {
       createList({ id: 'list-3' }),
     ];
 
-    renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
-    expect(mockSetSelectedShoppingListId).toHaveBeenCalledWith('list-2');
+    expect(result.current.held).toBe('list-2');
   });
 
   it('auto-selects the first list when no default flag exists', () => {
     const lists = [createList({ id: 'list-1' }), createList({ id: 'list-2' })];
 
-    renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
-    expect(mockSetSelectedShoppingListId).toHaveBeenCalledWith('list-1');
+    expect(result.current.held).toBe('list-1');
   });
 
   it('preserves valid existing selection', () => {
-    mockSelectedShoppingListId = 'list-2';
+    selected('list-2');
     const lists = [
-      createList({ id: 'list-1' }),
+      createList({ id: 'list-1', isDefault: true }),
       createList({ id: 'list-2' }),
       createList({ id: 'list-3' }),
     ];
 
-    const { result } = renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
-    // Should NOT call setSelectedShoppingListId since selection is valid
-    expect(mockSetSelectedShoppingListId).not.toHaveBeenCalled();
+    expect(result.current.held).toBe('list-2');
     expect(result.current.currentListId).toBe('list-2');
   });
 
   it('returns currentListId from valid selection', () => {
-    mockSelectedShoppingListId = 'list-2';
+    selected('list-2');
     const lists = [createList({ id: 'list-1' }), createList({ id: 'list-2' })];
 
-    const { result } = renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
     expect(result.current.currentListId).toBe('list-2');
   });
 
   it('selects the default list when the selected id is not in lists', () => {
-    mockSelectedShoppingListId = 'deleted-list';
+    selected('deleted-list');
     const lists = [
       createList({ id: 'list-1' }),
       createList({ id: 'list-2', isDefault: true }),
     ];
 
-    renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
-    expect(mockSetSelectedShoppingListId).toHaveBeenCalledWith('list-2');
+    expect(result.current.held).toBe('list-2');
+    expect(result.current.currentListId).toBe('list-2');
   });
 
   it('shows the list with the isDefault flag before any selection', () => {
@@ -110,7 +93,7 @@ describe('useShoppingListSelection', () => {
       createList({ id: 'list-2', isDefault: true }),
     ];
 
-    const { result } = renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
     expect(result.current.currentList?.id).toBe('list-2');
   });
@@ -118,35 +101,40 @@ describe('useShoppingListSelection', () => {
   it('shows the first list before any selection when none is default', () => {
     const lists = [createList({ id: 'list-1' }), createList({ id: 'list-2' })];
 
-    const { result } = renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
     expect(result.current.currentList?.id).toBe('list-1');
   });
 
   it('does not auto-select when lists array is empty', () => {
-    renderHook(() => useShoppingListSelection([]));
+    const { result } = renderSelection([]);
 
-    expect(mockSetSelectedShoppingListId).not.toHaveBeenCalled();
+    expect(result.current.held).toBeNull();
   });
 
-  it('exposes setSelectedShoppingListId for manual selection', () => {
-    const lists = [createList({ id: 'list-1' })];
+  it('switches to a list picked by hand', () => {
+    const lists = [
+      createList({ id: 'list-1', isDefault: true }),
+      createList({ id: 'list-2' }),
+    ];
+    const { result } = renderSelection(lists);
 
-    const { result } = renderHook(() => useShoppingListSelection(lists));
+    act(() => {
+      result.current.setSelectedShoppingListId('list-2');
+    });
 
-    expect(result.current.setSelectedShoppingListId).toBe(
-      mockSetSelectedShoppingListId,
-    );
+    expect(result.current.currentListId).toBe('list-2');
+    expect(result.current.held).toBe('list-2');
   });
 
   it('returns currentList object matching currentListId', () => {
-    mockSelectedShoppingListId = 'list-2';
+    selected('list-2');
     const lists = [
       createList({ id: 'list-1', name: 'Groceries' }),
       createList({ id: 'list-2', name: 'Weekly' }),
     ];
 
-    const { result } = renderHook(() => useShoppingListSelection(lists));
+    const { result } = renderSelection(lists);
 
     expect(result.current.currentList?.name).toBe('Weekly');
   });

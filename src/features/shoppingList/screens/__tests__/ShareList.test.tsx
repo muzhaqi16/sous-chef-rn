@@ -1,4 +1,4 @@
-import { RefreshControl, Share } from 'react-native';
+import { Share } from 'react-native';
 import {
   act,
   fireEvent,
@@ -33,7 +33,9 @@ import {
   RemoveCollaboratorDocument,
   UpdateCollaboratorRoleDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { shoppingListDetailScreens } from '../registration';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 /** The list's settings, where sharing is opened from. */
 const SETTINGS = { name: 'ListSettings', params: { listId: 'sl1' } } as const;
@@ -148,15 +150,18 @@ describe('reading the list', () => {
       feed: true,
     });
     await reachRead(server);
-    const control = () => screen.UNSAFE_getByType(RefreshControl).props;
+    const page = () => screen.getByTestId(shoppingListTestIDs.shareListScroll);
 
-    act(() => {
-      control().onRefresh();
-    });
+    await pullToRefresh(page());
 
     await reachRead(server, 2);
     expect(reachReads(server)).toHaveLength(2);
-    expect(control().refreshing).toBe(false);
+    expect(page()).toHaveProp(
+      'refreshControl',
+      expect.objectContaining({
+        props: expect.objectContaining({ refreshing: false }),
+      }),
+    );
   });
 });
 

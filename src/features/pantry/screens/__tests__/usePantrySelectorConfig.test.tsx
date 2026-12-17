@@ -1,16 +1,6 @@
 'use no memo';
-import React from 'react';
 import { renderHook } from '@testing-library/react-native';
 import { usePantrySelectorConfig } from '../usePantrySelectorConfig';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: ({
-    name,
-  }: React.ComponentProps<typeof import('#components/atoms/Icon').Icon>) => {
-    const { Text } = require('react-native');
-    return <Text>{name}</Text>;
-  },
-}));
 
 describe('usePantrySelectorConfig', () => {
   const defaultOptions = {

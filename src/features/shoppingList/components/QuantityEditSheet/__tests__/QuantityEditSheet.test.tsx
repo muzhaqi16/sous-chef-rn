@@ -5,61 +5,19 @@ import {
   fireEvent,
   screen,
   userEvent,
+  within,
 } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { QuantityEditSheet } from '../QuantityEditSheet';
-import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import { t } from '#i18n';
 
 type QuantityEditSheetProps = React.ComponentProps<typeof QuantityEditSheet>;
 type QuantityEditSheetItem = NonNullable<QuantityEditSheetProps['item']>;
 
-interface ChildrenProps {
-  children?: React.ReactNode;
-}
-
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => '.'),
-}));
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
-jest.mock('#components/organisms/Header', () => ({
-  Header: ({
-    title,
-    rightActions,
-  }: {
-    title?: string;
-    rightActions?: HeaderAction[];
-  }) => {
-    const { Text, View, Pressable } = require('react-native');
-    return (
-      <View testID="header">
-        <Text>{title}</Text>
-        {rightActions?.map((action: HeaderAction, i: number) => (
-          <Pressable
-            key={i}
-            testID={`header-action-${i}`}
-            onPress={action.onPress}
-            disabled={action.disabled}
-          >
-            <Text>{action.loading ? 'Loading...' : 'Save'}</Text>
-          </Pressable>
-        ))}
-      </View>
-    );
-  },
-}));
-
-jest.mock('#components/atoms/BottomSheetFormScrollView', () => ({
-  BottomSheetFormScrollView: ({ children }: ChildrenProps) => {
-    const { View } = require('react-native');
-    return <View testID="form-scroll-view">{children}</View>;
-  },
 }));
 
 const makeItem = (
@@ -75,6 +33,9 @@ const makeItem = (
   itemUnits: [],
   ...overrides,
 });
+
+/** The header's confirm, which saves the quantity. */
+const saveButton = () => screen.getByRole('button', { name: t('labels.save') });
 
 const defaultProps = {
   visible: true,
@@ -123,11 +84,16 @@ describe('QuantityEditSheet', () => {
     expect(screen.getByText('1/2')).toBeTruthy();
   });
 
-  it('increments quantity when + button is pressed', () => {
+  it('increments quantity when + button is pressed', async () => {
+    const user = userEvent.setup();
     renderWithInit();
-    // The increment button has an Icon name="add" (mocked to null) but is a Pressable
-    // The quantityText initially shows '2'
     expect(screen.getByText('2')).toBeTruthy();
+
+    await user.press(
+      screen.getByRole('button', { name: t('editableCounter.increase') }),
+    );
+
+    expect(screen.getByText('3')).toBeVisible();
   });
 
   it('renders with item that has itemUnits for chip display', () => {
@@ -212,9 +178,10 @@ describe('QuantityEditSheet', () => {
     expect(screen.getByText('0')).toBeTruthy();
   });
 
-  it('renders with loading prop true', () => {
+  it('holds Save while the save is in flight', () => {
     renderOnDevice(<QuantityEditSheet {...defaultProps} loading={true} />);
     expect(screen.getByText('Edit Quantity')).toBeTruthy();
+    expect(saveButton()).toBeDisabled();
   });
 
   it('matches unitName case-insensitively with itemUnits', () => {
@@ -297,7 +264,7 @@ describe('QuantityEditSheet', () => {
       });
       expect(screen.getByText('1/3')).toBeTruthy();
 
-      await user.press(screen.getByTestId('header-action-0'));
+      await user.press(saveButton());
 
       expect(defaultProps.onSave).not.toHaveBeenCalled();
       expect(defaultProps.onClose).toHaveBeenCalled();
@@ -310,7 +277,7 @@ describe('QuantityEditSheet', () => {
         item: makeItem({ unitName: 'Bag', unitId: null }),
       });
 
-      await user.press(screen.getByTestId('header-action-0'));
+      await user.press(saveButton());
 
       expect(defaultProps.onSave).not.toHaveBeenCalled();
       expect(defaultProps.onClose).toHaveBeenCalled();
@@ -325,7 +292,7 @@ describe('QuantityEditSheet', () => {
 
       await user.press(screen.getByTestId('quantity-edit-value'));
       fireEvent.changeText(screen.getByTestId('quantity-edit-input'), '0.5');
-      await user.press(screen.getByTestId('header-action-0'));
+      await user.press(saveButton());
 
       expect(defaultProps.onSave).toHaveBeenCalledWith('0.5', 'unit-1');
     });
@@ -335,7 +302,7 @@ describe('QuantityEditSheet', () => {
     const user = userEvent.setup();
     renderWithInit();
     await user.press(screen.getByTestId('quantity-edit-increment'));
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(saveButton());
     expect(defaultProps.onSave).toHaveBeenCalledWith('3', 'unit-1');
   });
 
@@ -345,7 +312,7 @@ describe('QuantityEditSheet', () => {
     await user.press(screen.getByTestId('quantity-edit-value'));
     fireEvent.changeText(screen.getByTestId('quantity-edit-input'), '1.5');
     // No blur: the header action is pressed straight from the open keyboard.
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(saveButton());
     expect(defaultProps.onSave).toHaveBeenCalledWith('1.5', 'unit-1');
   });
 
@@ -354,7 +321,7 @@ describe('QuantityEditSheet', () => {
     renderWithInit();
     await user.press(screen.getByTestId('quantity-edit-value'));
     fireEvent.changeText(screen.getByTestId('quantity-edit-input'), '2 1/3');
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(saveButton());
     expect(defaultProps.onSave).toHaveBeenCalledWith('2 1/3', 'unit-1');
   });
 
@@ -364,20 +331,10 @@ describe('QuantityEditSheet', () => {
     renderWithInit();
     await user.press(screen.getByRole('button', { name: '2' }));
 
-    const enclosingButtons: unknown[] = [];
-    for (
-      let node = screen.getByTestId('quantity-edit-input').parent;
-      node;
-      node = node.parent
-    ) {
-      if (
-        typeof node.type === 'string' &&
-        node.props.accessibilityRole === 'button'
-      ) {
-        enclosingButtons.push(node);
-      }
+    expect(screen.getByDisplayValue('2')).toBeVisible();
+    for (const button of screen.getAllByRole('button')) {
+      expect(within(button).queryByDisplayValue('2')).toBeNull();
     }
-    expect(enclosingButtons).toEqual([]);
     expect(screen.queryByRole('button', { name: '2' })).toBeNull();
   });
 
@@ -406,7 +363,7 @@ describe('QuantityEditSheet', () => {
     await user.press(screen.getByTestId('quantity-edit-value'));
     fireEvent.changeText(screen.getByTestId('quantity-edit-input'), '1/0');
     expect(screen.getByTestId('quantity-edit-format-hint')).toBeTruthy();
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(saveButton());
     expect(defaultProps.onSave).not.toHaveBeenCalled();
     expect(screen.getByTestId('quantity-edit-error')).toHaveTextContent(
       t('errors.invalidQuantity'),
@@ -418,7 +375,7 @@ describe('QuantityEditSheet', () => {
     renderWithInit();
     await user.press(screen.getByTestId('quantity-edit-value'));
     fireEvent.changeText(screen.getByTestId('quantity-edit-input'), '');
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(saveButton());
     expect(defaultProps.onSave).not.toHaveBeenCalled();
     expect(screen.getByTestId('quantity-edit-error')).toBeTruthy();
   });
@@ -438,7 +395,7 @@ describe('QuantityEditSheet', () => {
     expect(screen.getByTestId('quantity-edit-input').props.value).toBe('1/0');
     // And the state stays refused rather than looking saveable.
     expect(screen.getByTestId('quantity-edit-format-hint')).toBeTruthy();
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(saveButton());
     expect(defaultProps.onSave).not.toHaveBeenCalled();
   });
 

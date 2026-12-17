@@ -22,11 +22,6 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   };
 });
 
-jest.mock('../SwipeActions', () => ({
-  SwipeActions: () => null,
-  swipeTrayWidth: () => 80,
-}));
-
 const renderItem = (props: Record<string, unknown> = {}) =>
   render(
     <SwipeableItem

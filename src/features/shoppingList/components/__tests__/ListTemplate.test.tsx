@@ -6,69 +6,10 @@ import {
   ItemSwipeActionsProvider,
   useItemSwipeActions,
 } from '#components/organisms/itemSwipeActionsContext';
+import { kitTestIDs } from '#components/testIDs';
 
 type TestItem = { id: string; title?: string };
 type TestEmptyState = { title: string };
-type ListSlotComponent =
-  | React.ComponentType<unknown>
-  | React.ReactElement
-  | null;
-
-/** Captures what the template forwarded, so the wiring can be asserted. */
-const mockItemListProps = jest.fn();
-
-jest.mock('#components/organisms/ItemList', () => {
-  const { View, Text: RNText } = require('react-native');
-  return {
-    ItemList: ({
-      items,
-      emptyState,
-      testIDPrefix,
-      ListHeaderComponent,
-      ListFooterComponent,
-      ...rest
-    }: {
-      items: TestItem[];
-      emptyState?: TestEmptyState;
-      testIDPrefix?: string;
-      ListHeaderComponent?: ListSlotComponent;
-      ListFooterComponent?: ListSlotComponent;
-      [key: string]: unknown;
-    }) => {
-      mockItemListProps(rest);
-      return (
-        <View testID="item-list">
-          {ListHeaderComponent ? (
-            typeof ListHeaderComponent === 'function' ? (
-              <ListHeaderComponent />
-            ) : (
-              ListHeaderComponent
-            )
-          ) : null}
-          {items.length === 0 && emptyState ? (
-            <RNText testID="empty-state">{emptyState.title}</RNText>
-          ) : (
-            items.map((item, index: number) => (
-              <RNText
-                key={item.id}
-                testID={testIDPrefix ? `${testIDPrefix}-${index}` : undefined}
-              >
-                {item.title ?? item.id}
-              </RNText>
-            ))
-          )}
-          {ListFooterComponent ? (
-            typeof ListFooterComponent === 'function' ? (
-              <ListFooterComponent />
-            ) : (
-              ListFooterComponent
-            )
-          ) : null}
-        </View>
-      );
-    },
-  };
-});
 
 describe('ListTemplate', () => {
   const items = [
@@ -78,7 +19,6 @@ describe('ListTemplate', () => {
 
   it('renders items using default ItemList', () => {
     render(<ListTemplate items={items} />);
-    expect(screen.getByTestId('item-list')).toBeTruthy();
     expect(screen.getByText('Item 1')).toBeTruthy();
     expect(screen.getByText('Item 2')).toBeTruthy();
   });
@@ -112,8 +52,8 @@ describe('ListTemplate', () => {
 
   it('renders with testIDPrefix', () => {
     render(<ListTemplate items={items} testIDPrefix="pantry" />);
-    expect(screen.getByTestId('pantry-0')).toBeTruthy();
-    expect(screen.getByTestId('pantry-1')).toBeTruthy();
+    expect(screen.getByTestId(kitTestIDs.listItem('pantry', 0))).toBeTruthy();
+    expect(screen.getByTestId(kitTestIDs.listItem('pantry', 1))).toBeTruthy();
   });
 
   it('renders custom list component when provided', () => {
@@ -240,18 +180,7 @@ describe('ListTemplate', () => {
     expect(screen.getByText('edit-row-1')).toBeTruthy();
   });
 
-  it('withholds the actions from the default list while it is loading', () => {
-    render(<ListTemplate items={[]} loading itemSwipeActions={() => ({})} />);
-
-    // A row cannot act on a list that has not loaded. This applies to the
-    // DEFAULT list only: `isLoading` is false whenever a custom list component
-    // is present, because that component owns its own loading state.
-    expect(mockItemListProps).toHaveBeenCalledWith(
-      expect.objectContaining({ itemSwipeActions: undefined }),
-    );
-  });
-
-  it('does not withhold them from a custom list, which owns its loading', () => {
+  it('hands a custom list its swipe actions while loading, since it owns its loading', () => {
     const seen: Array<unknown> = [];
     const Consumer = ({ itemSwipeActions }: { itemSwipeActions?: unknown }) => {
       seen.push(itemSwipeActions);

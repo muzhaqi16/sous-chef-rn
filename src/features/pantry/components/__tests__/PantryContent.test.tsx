@@ -26,6 +26,7 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 /** A sheet's claim on the backdrop, as every sheet makes it. */
 function Sheet({ open }: { open: boolean }) {
@@ -259,16 +260,11 @@ describe('the chrome', () => {
     expect(onAddLocation).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes on a pull', () => {
+  it('refreshes on a pull', async () => {
     const onRefresh = jest.fn();
     renderContent({ onRefresh }, MILK);
 
-    // Jest cannot pull: the gesture's outcome is the control's `onRefresh`.
-    act(() => {
-      screen
-        .getByTestId(pantryTestIDs.list)
-        .props.refreshControl.props.onRefresh();
-    });
+    await pullToRefresh(screen.getByTestId(pantryTestIDs.list));
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });

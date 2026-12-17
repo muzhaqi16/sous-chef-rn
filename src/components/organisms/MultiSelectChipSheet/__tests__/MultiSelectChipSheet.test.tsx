@@ -8,22 +8,6 @@ import {
 } from '@testing-library/react-native';
 import { MultiSelectChipSheet } from '../MultiSelectChipSheet';
 
-jest.mock('#components/molecules/Chip', () => ({
-  Chip: ({ label, onPress }: { label: string; onPress: () => void }) => {
-    const RN = require('react-native');
-    const R = require('react');
-    return R.createElement(
-      RN.Pressable,
-      { onPress, testID: `chip-${label}` },
-      R.createElement(RN.Text, null, label),
-    );
-  },
-}));
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
 describe('MultiSelectChipSheet', () => {
   const items = [
     { id: 'a', label: 'Alpha' },
@@ -77,7 +61,7 @@ describe('MultiSelectChipSheet', () => {
   it('hands Done the picks made', async () => {
     const user = userEvent.setup();
     render(<MultiSelectChipSheet {...defaultProps} initialSelected={['b']} />);
-    await user.press(screen.getByTestId('chip-Alpha'));
+    await user.press(screen.getByRole('button', { name: 'Alpha' }));
     expect(defaultProps.onDone).not.toHaveBeenCalled();
 
     await user.press(screen.getByRole('button', { name: 'Done' }));
@@ -88,7 +72,7 @@ describe('MultiSelectChipSheet', () => {
   it("opens again on what it is given, not on the last opening's picks", async () => {
     const user = userEvent.setup();
     const view = render(<MultiSelectChipSheet {...defaultProps} />);
-    await user.press(screen.getByTestId('chip-Alpha'));
+    await user.press(screen.getByRole('button', { name: 'Alpha' }));
     expect(screen.getByText('1 item selected')).toBeTruthy();
 
     view.rerender(<MultiSelectChipSheet {...defaultProps} visible={false} />);
@@ -106,7 +90,7 @@ describe('MultiSelectChipSheet', () => {
         toggle={(_selected, id) => [id]}
       />,
     );
-    await user.press(screen.getByTestId('chip-Alpha'));
+    await user.press(screen.getByRole('button', { name: 'Alpha' }));
     await user.press(screen.getByRole('button', { name: 'Done' }));
 
     expect(defaultProps.onDone).toHaveBeenCalledWith(['a']);

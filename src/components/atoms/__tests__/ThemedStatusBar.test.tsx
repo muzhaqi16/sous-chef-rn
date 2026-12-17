@@ -1,20 +1,19 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import { WindowBackground } from '#native/WindowBackground';
+import { useDisplayStore } from '#store/displayStore';
 import { ThemePreference } from '#store/slices/preferenceTypes';
 import { ThemedStatusBar } from '../ThemedStatusBar';
-
-let mockThemePreference = ThemePreference.SYSTEM;
 
 jest.mock('#native/WindowBackground', () => ({
   WindowBackground: { setTheme: jest.fn() },
 }));
-jest.mock('#store/useAppStore', () => ({
-  useIsHydrated: () => true,
-  useTheme: () => mockThemePreference,
-}));
 
 const setWindowTheme = jest.mocked(WindowBackground.setTheme);
+const choose = (theme: ThemePreference) =>
+  act(() => {
+    useDisplayStore.getState().setTheme(theme);
+  });
 
 beforeEach(() => {
   setWindowTheme.mockClear();
@@ -22,7 +21,7 @@ beforeEach(() => {
 
 describe('ThemedStatusBar', () => {
   it('lets the window follow the system on the system preference', () => {
-    mockThemePreference = ThemePreference.SYSTEM;
+    choose(ThemePreference.SYSTEM);
 
     render(<ThemedStatusBar />);
 
@@ -30,7 +29,7 @@ describe('ThemedStatusBar', () => {
   });
 
   it('pins the window to a chosen theme', () => {
-    mockThemePreference = ThemePreference.DARK;
+    choose(ThemePreference.DARK);
 
     render(<ThemedStatusBar />);
 
@@ -38,12 +37,11 @@ describe('ThemedStatusBar', () => {
   });
 
   it('unpins the window even when the system resolves to the same theme', () => {
-    mockThemePreference = ThemePreference.LIGHT;
-    const { rerender } = render(<ThemedStatusBar />);
+    choose(ThemePreference.LIGHT);
+    render(<ThemedStatusBar />);
     expect(setWindowTheme).toHaveBeenLastCalledWith('light', false);
 
-    mockThemePreference = ThemePreference.SYSTEM;
-    rerender(<ThemedStatusBar />);
+    choose(ThemePreference.SYSTEM);
 
     expect(setWindowTheme).toHaveBeenLastCalledWith('light', true);
   });

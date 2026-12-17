@@ -1,6 +1,7 @@
+import { logger } from '#utils/environment';
 import { TelemetryService } from '../TelemetryService';
 import { setTelemetryStateSource } from '../telemetryState';
-import { TransportSendError } from '../types';
+import type { TelemetryConfig } from '../types';
 
 // Mutable so individual tests can simulate consent being granted/denied, not
 // yet read, and the device going offline.
@@ -24,31 +25,142 @@ const readSavedConsent = (consent: boolean | null): void => {
   mockAnnounceConsentKnown?.();
 };
 
-const mockSendLogs = jest.fn().mockResolvedValue(undefined);
-const mockSendMetrics = jest.fn().mockResolvedValue(undefined);
-const mockIsAvailable = jest.fn(() => true);
+/** The OTLP collector at the other end of the network. */
+const collector = jest.fn();
+global.fetch = collector;
 
-jest.mock('../transports/ConsoleTransport', () => ({
-  ConsoleTransport: jest.fn().mockImplementation(() => ({
-    getName: () => 'console',
-    isAvailable: mockIsAvailable,
-    sendLogs: mockSendLogs,
-    sendMetrics: mockSendMetrics,
-  })),
-}));
+/** The collector's answer to a request: accepted below 300, else refused. */
+const answer = (status: number) => ({
+  ok: status < 300,
+  status,
+  statusText: '',
+  text: () => Promise.resolve(''),
+});
+const NETWORK_DOWN = new TypeError('Network request failed');
 
-jest.mock('../transports/HttpTransport', () => ({
-  HttpTransport: jest.fn().mockImplementation(() => ({
-    getName: () => 'http',
-    isAvailable: jest.fn(() => true),
-    sendLogs: jest.fn().mockResolvedValue(undefined),
-    sendMetrics: jest.fn().mockResolvedValue(undefined),
-  })),
-}));
+/** Where the service ships, over its HTTP transport alone. */
+const COLLECTOR = {
+  endpoints: {
+    logs: 'https://logs.collector.test',
+    metrics: 'https://metrics.collector.test',
+  },
+  transports: { http: true, console: false },
+} satisfies Partial<TelemetryConfig>;
+
+const telemetry = (config: Partial<TelemetryConfig>) =>
+  new TelemetryService({ ...COLLECTOR, ...config });
+
+interface OtlpAttribute {
+  key: string;
+  value: { stringValue: string };
+}
+interface OtlpLogs {
+  resourceLogs: {
+    scopeLogs: {
+      logRecords: {
+        body: { stringValue: string };
+        attributes: OtlpAttribute[];
+      }[];
+    }[];
+  }[];
+}
+interface OtlpDataPoint {
+  asDouble?: number;
+  sum?: number;
+  count?: string;
+  explicitBounds?: number[];
+  attributes: OtlpAttribute[];
+}
+interface OtlpMetrics {
+  resourceMetrics: {
+    scopeMetrics: {
+      metrics: {
+        name: string;
+        sum?: { dataPoints: OtlpDataPoint[] };
+        gauge?: { dataPoints: OtlpDataPoint[] };
+        histogram?: { dataPoints: OtlpDataPoint[] };
+      }[];
+    }[];
+  }[];
+}
+
+/** The bodies the collector received at `path`, one a request. */
+const received = (path: string): string[] =>
+  collector.mock.calls
+    .filter(([url]) => String(url).endsWith(path))
+    .map(([, init]) => String(init?.body));
+
+const attributesOf = (attributes: OtlpAttribute[]) =>
+  Object.fromEntries(
+    attributes.map(({ key, value }) => [key, value.stringValue]),
+  );
+
+/** Each log request's records: level, message, the fields beside them, and the exception. */
+const logBatches = () =>
+  received('/v1/logs').map(body => {
+    const payload: OtlpLogs = JSON.parse(body);
+    return payload.resourceLogs
+      .flatMap(({ scopeLogs }) => scopeLogs)
+      .flatMap(({ logRecords }) => logRecords)
+      .map(record => {
+        const { level, message, ...extra } = JSON.parse(
+          record.body.stringValue,
+        );
+        const {
+          'exception.type': type,
+          'exception.message': exceptionMessage,
+          'exception.stacktrace': stacktrace,
+        } = attributesOf(record.attributes);
+        const exception =
+          type === undefined
+            ? {}
+            : {
+                exception: {
+                  type,
+                  message: exceptionMessage,
+                  ...(stacktrace === undefined ? {} : { stacktrace }),
+                },
+              };
+        return { level, message, extra, ...exception };
+      });
+  });
+
+/** Each metrics request's series: running totals, as the collector reads them. */
+const metricBatches = () =>
+  received('/v1/metrics').map(body => {
+    const payload: OtlpMetrics = JSON.parse(body);
+    return payload.resourceMetrics
+      .flatMap(({ scopeMetrics }) => scopeMetrics)
+      .flatMap(({ metrics }) => metrics)
+      .flatMap(({ name, sum, gauge, histogram }) => [
+        ...(sum?.dataPoints ?? []).map(point => ({
+          name,
+          type: 'counter',
+          value: point.asDouble,
+          labels: attributesOf(point.attributes),
+        })),
+        ...(gauge?.dataPoints ?? []).map(point => ({
+          name,
+          type: 'gauge',
+          value: point.asDouble,
+          labels: attributesOf(point.attributes),
+        })),
+        ...(histogram?.dataPoints ?? []).map(point => ({
+          name,
+          type: 'histogram',
+          value: point.sum,
+          count: Number(point.count),
+          bounds: point.explicitBounds,
+          labels: attributesOf(point.attributes),
+        })),
+      ]);
+  });
 
 describe('TelemetryService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    collector.mockReset();
+    collector.mockResolvedValue(answer(200));
     jest.useFakeTimers();
     mockUserConsent = null; // default: consent not denied
     mockIsOnline = true; // default: device online
@@ -61,44 +173,66 @@ describe('TelemetryService', () => {
 
   // ------------------------------------------------------------------ constructor
   describe('constructor', () => {
-    it('uses the default config when no config is provided', () => {
+    it('uses the default config when no config is provided', async () => {
+      const printed = jest.spyOn(console, 'info').mockImplementation(() => {});
       const service = new TelemetryService();
       // Default has enabled: false, so logging should be a no-op
       service.log('info', 'should not buffer');
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      await service.flush();
+      expect(printed).not.toHaveBeenCalled();
+      expect(collector).not.toHaveBeenCalled();
+      printed.mockRestore();
     });
 
-    it('merges provided config with defaults', () => {
-      const service = new TelemetryService({ enabled: true, enableLogs: true });
+    it('merges provided config with defaults', async () => {
+      const service = telemetry({ enabled: true, enableLogs: true });
       service.log('info', 'buffered');
-      // The log is buffered, so sendLogs is not called until flush
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      // The log is buffered, so nothing is sent until flush
+      expect(logBatches()).toEqual([]);
+      await service.flush();
+      expect(logBatches()).toEqual([
+        [
+          expect.objectContaining({
+            message: 'buffered',
+            extra: expect.objectContaining({ env: 'development' }),
+          }),
+        ],
+      ]);
     });
 
-    it('sets up console transport when transports.console is true', () => {
-      const { ConsoleTransport } = jest.requireMock(
-        '../transports/ConsoleTransport',
+    it('prints to the console in development when transports.console is true', async () => {
+      const printed = jest.spyOn(console, 'info').mockImplementation(() => {});
+      const service = new TelemetryService({ enabled: true, enableLogs: true });
+      service.log('info', 'hello');
+      await service.flush();
+      expect(printed).toHaveBeenCalledWith(
+        expect.stringContaining('[TELEMETRY-INFO]'),
+        'hello',
+        expect.objectContaining({ platform: 'ios' }),
       );
-      const service = new TelemetryService();
-      // Verify that constructing the service triggered the ConsoleTransport constructor
-      expect(ConsoleTransport).toHaveBeenCalled();
-      expect(service).toBeDefined();
+      expect(collector).not.toHaveBeenCalled();
+      printed.mockRestore();
     });
 
-    it('sets up http transport when transports.http is true', () => {
-      const { HttpTransport } = jest.requireMock('../transports/HttpTransport');
+    it('sends to the collector when transports.http is true', async () => {
       const service = new TelemetryService({
-        transports: { http: true, console: false },
+        enabled: true,
+        enableLogs: true,
+        ...COLLECTOR,
       });
-      expect(HttpTransport).toHaveBeenCalled();
-      expect(service).toBeDefined();
+      service.log('warn', 'hello');
+      await service.flush();
+      expect(collector).toHaveBeenCalledWith(
+        `${COLLECTOR.endpoints.logs}/v1/logs`,
+        expect.objectContaining({ method: 'POST' }),
+      );
     });
   });
 
   // ------------------------------------------------------------------ initialize
   describe('initialize', () => {
     it('sets isInitialized and tracks app_telemetry_initialized event', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -106,12 +240,11 @@ describe('TelemetryService', () => {
       service.initialize();
       // Calling initialize again should be a no-op (guard against double init)
       service.initialize();
-      const { logger } = jest.requireMock('#utils/environment');
       // logger.info is called once during initialize
       expect(logger.info).toHaveBeenCalledTimes(1);
 
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'app_events_total',
@@ -130,7 +263,7 @@ describe('TelemetryService', () => {
       // `app_fully_drawn_ms` measure, on real devices only, biasing the
       // comparison the label exists to enable. `app_starts_total` now comes
       // from `useCoreStartup`'s idle callback instead.
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -139,14 +272,14 @@ describe('TelemetryService', () => {
       service.initialize();
       await service.flush();
 
-      const metricNames = mockSendMetrics.mock.calls
-        .flatMap(([metrics]) => metrics as { name: string }[])
+      const metricNames = metricBatches()
+        .flat()
         .map(m => m.name);
       expect(metricNames).not.toContain('app_starts_total');
     });
 
     it('starts flush timers when logs are enabled', () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         flushIntervals: { logs: 5000, metrics: 10000 },
@@ -155,11 +288,11 @@ describe('TelemetryService', () => {
       service.log('info', 'test message');
 
       jest.advanceTimersByTime(5000);
-      expect(mockSendLogs).toHaveBeenCalled();
+      expect(logBatches()).not.toEqual([]);
     });
 
     it('starts flush timers when metrics are enabled', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
         flushIntervals: { logs: 5000, metrics: 10000 },
@@ -170,27 +303,25 @@ describe('TelemetryService', () => {
       jest.advanceTimersByTime(10000);
       // Allow promises to resolve
       await Promise.resolve();
-      expect(mockSendMetrics).toHaveBeenCalled();
+      expect(metricBatches()).not.toEqual([]);
     });
   });
 
   // ------------------------------------------------------------------ updateConfig
   describe('updateConfig', () => {
-    it('merges new config and rebuilds transports', () => {
-      const { ConsoleTransport } = jest.requireMock(
-        '../transports/ConsoleTransport',
-      );
-      const service = new TelemetryService();
-      const callCountAfterCtor = ConsoleTransport.mock.calls.length;
-      service.updateConfig({ enabled: true });
-      // setupTransports is called again, so ConsoleTransport is re-instantiated
-      expect(ConsoleTransport.mock.calls.length).toBeGreaterThan(
-        callCountAfterCtor,
-      );
+    it('merges new config and rebuilds transports', async () => {
+      // On the console alone, until the update points it at the collector.
+      const service = new TelemetryService({ enabled: true, enableLogs: true });
+      service.updateConfig(COLLECTOR);
+      service.log('warn', 'after update');
+      await service.flush();
+      expect(logBatches()).toEqual([
+        [expect.objectContaining({ message: 'after update' })],
+      ]);
     });
 
     it('re-sets flush timers if already initialized', () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         flushIntervals: { logs: 5000, metrics: 10000 },
@@ -202,11 +333,11 @@ describe('TelemetryService', () => {
       });
       service.log('info', 'after update');
       jest.advanceTimersByTime(2000);
-      expect(mockSendLogs).toHaveBeenCalled();
+      expect(logBatches()).not.toEqual([]);
     });
 
     it('does not set flush timers if not yet initialized', () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
@@ -217,44 +348,44 @@ describe('TelemetryService', () => {
       service.log('info', 'test');
       jest.advanceTimersByTime(1000);
       // No timer-based flush should have occurred
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
     });
   });
 
   // ------------------------------------------------------------------ log
   describe('log', () => {
     it('is a no-op when enabled is false', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: false,
         enableLogs: true,
       });
       service.log('info', 'ignored');
       // Nothing buffered, flush should send nothing
       await service.flush();
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
     });
 
     it('is a no-op when enableLogs is false', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: false,
       });
       service.log('info', 'ignored');
       await service.flush();
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
     });
 
     it('carries the commit SHA so a log is traceable to code', async () => {
       // The counterpart to keeping the SHA off metric labels: on logs it is a
       // body field, searchable with `| json | git_sha="..."`, and it is what
       // ties a run to the build that produced it.
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
       service.log('info', 'hello');
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             extra: expect.objectContaining({ git_sha: expect.any(String) }),
@@ -264,13 +395,13 @@ describe('TelemetryService', () => {
     });
 
     it('names the build and the device type on every record, as the dashboards filter by them', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
       service.log('warn', 'Slow GraphQL query: GetPantry');
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledWith([
+      expect(logBatches()).toContainEqual([
         expect.objectContaining({
           extra: expect.objectContaining({
             app_version: expect.any(String),
@@ -281,13 +412,13 @@ describe('TelemetryService', () => {
     });
 
     it('buffers log entries when enabled', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
       service.log('info', 'hello');
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({ level: 'info', message: 'hello' }),
         ]),
@@ -295,12 +426,12 @@ describe('TelemetryService', () => {
     });
 
     it('auto-flushes on error level', () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
       service.log('error', 'critical failure');
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             level: 'error',
@@ -311,7 +442,7 @@ describe('TelemetryService', () => {
     });
 
     it('drops entries below minLogLevel before buffering', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         minLogLevel: 'warn',
@@ -319,11 +450,11 @@ describe('TelemetryService', () => {
       service.log('debug', 'dbg');
       service.log('info', 'nfo');
       await service.flush();
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
 
       service.log('warn', 'warning');
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({ level: 'warn', message: 'warning' }),
         ]),
@@ -336,7 +467,7 @@ describe('TelemetryService', () => {
     // directions are pinned here.
     describe('isLevelEnabled', () => {
       const prodLike = () =>
-        new TelemetryService({
+        telemetry({
           enabled: true,
           enableLogs: true,
           minLogLevel: 'warn',
@@ -353,25 +484,23 @@ describe('TelemetryService', () => {
       it('agrees with log() for every level', async () => {
         const service = prodLike();
         for (const level of ['debug', 'info', 'warn', 'error'] as const) {
-          mockSendLogs.mockClear();
+          collector.mockClear();
           service.log(level, `msg-${level}`);
           await service.flush();
-          expect(mockSendLogs.mock.calls.length > 0).toBe(
-            service.isLevelEnabled(level),
-          );
+          expect(logBatches().length > 0).toBe(service.isLevelEnabled(level));
         }
       });
 
       it('is false when logging is off entirely, whatever the level', () => {
         expect(
-          new TelemetryService({
+          telemetry({
             enabled: false,
             enableLogs: true,
             minLogLevel: 'debug',
           }).isLevelEnabled('error'),
         ).toBe(false);
         expect(
-          new TelemetryService({
+          telemetry({
             enabled: true,
             enableLogs: false,
             minLogLevel: 'debug',
@@ -382,7 +511,7 @@ describe('TelemetryService', () => {
       it('is false once the user has denied consent', () => {
         mockUserConsent = false;
         expect(
-          new TelemetryService({
+          telemetry({
             enabled: true,
             enableLogs: true,
             minLogLevel: 'debug',
@@ -393,7 +522,7 @@ describe('TelemetryService', () => {
 
     it('emits nothing when the user has denied consent', async () => {
       mockUserConsent = false;
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -403,13 +532,13 @@ describe('TelemetryService', () => {
       service.incrementCounter('should_not_ship_total');
       await service.flush();
 
-      expect(mockSendLogs).not.toHaveBeenCalled();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
+      expect(metricBatches()).toEqual([]);
     });
 
     describe('before the saved consent is read', () => {
       const createService = (): TelemetryService =>
-        new TelemetryService({
+        telemetry({
           enabled: true,
           enableLogs: true,
           enableMetrics: true,
@@ -421,12 +550,12 @@ describe('TelemetryService', () => {
 
         service.log('error', 'early failure'); // error would normally auto-flush
         await service.flush();
-        expect(mockSendLogs).not.toHaveBeenCalled();
+        expect(logBatches()).toEqual([]);
 
         readSavedConsent(null);
         await jest.runOnlyPendingTimersAsync();
 
-        expect(mockSendLogs).toHaveBeenCalledWith([
+        expect(logBatches()).toContainEqual([
           expect.objectContaining({ message: 'early failure' }),
         ]);
       });
@@ -439,14 +568,14 @@ describe('TelemetryService', () => {
           service.log('warn', `held ${at}`);
         }
         await service.flush();
-        expect(mockSendLogs).not.toHaveBeenCalled();
+        expect(logBatches()).toEqual([]);
         readSavedConsent(null);
         await service.flush();
 
-        const [[sent]] = mockSendLogs.mock.calls;
+        const [sent] = logBatches();
         expect(sent).toHaveLength(1000);
-        expect(sent[0].message).toBe('held 1');
-        expect(sent[999].message).toBe('held 1000');
+        expect(sent?.[0]?.message).toBe('held 1');
+        expect(sent?.[999]?.message).toBe('held 1000');
       });
 
       it('discards everything held once consent is read as declined', async () => {
@@ -460,8 +589,8 @@ describe('TelemetryService', () => {
 
         mockUserConsent = null;
         await service.flush();
-        expect(mockSendLogs).not.toHaveBeenCalled();
-        expect(mockSendMetrics).not.toHaveBeenCalled();
+        expect(logBatches()).toEqual([]);
+        expect(metricBatches()).toEqual([]);
       });
 
       // A push handled with the app closed: nothing else loads the store.
@@ -477,6 +606,7 @@ describe('TelemetryService', () => {
         const loadStore = jest.fn();
         state.registerTelemetryStateLoader(loadStore);
         const service = new Unconnected({
+          ...COLLECTOR,
           enabled: true,
           enableLogs: true,
           enableMetrics: true,
@@ -485,7 +615,7 @@ describe('TelemetryService', () => {
         service.log('error', 'background failure');
         service.incrementCounter('background_total');
         await service.flush();
-        expect(mockSendLogs).not.toHaveBeenCalled();
+        expect(logBatches()).toEqual([]);
         expect(loadStore).toHaveBeenCalledTimes(1);
 
         let announce: (() => void) | undefined;
@@ -501,16 +631,16 @@ describe('TelemetryService', () => {
         await jest.runOnlyPendingTimersAsync();
 
         expect(loadStore).toHaveBeenCalledTimes(1);
-        expect(mockSendLogs).toHaveBeenCalledWith([
+        expect(logBatches()).toContainEqual([
           expect.objectContaining({ message: 'background failure' }),
         ]);
-        expect(mockSendMetrics).toHaveBeenCalled();
+        expect(metricBatches()).not.toEqual([]);
       });
     });
 
     it('sends nothing it held once consent is withdrawn mid-session', async () => {
       mockIsOnline = false; // the flush keeps what it holds
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -526,12 +656,12 @@ describe('TelemetryService', () => {
       mockUserConsent = null;
       await service.flush();
 
-      expect(mockSendLogs).not.toHaveBeenCalled();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
+      expect(metricBatches()).toEqual([]);
     });
 
     it('redacts sensitive values before buffering', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
@@ -542,21 +672,21 @@ describe('TelemetryService', () => {
       });
       await service.flush();
 
-      const sent = mockSendLogs.mock.calls[0][0][0];
-      expect(sent.message).toBe('login for [REDACTED] failed');
-      expect(sent.extra.password).toBe('[REDACTED]');
-      expect(sent.extra.note).toBe('contact [REDACTED]');
+      const [[sent] = []] = logBatches();
+      expect(sent?.message).toBe('login for [REDACTED] failed');
+      expect(sent?.extra.password).toBe('[REDACTED]');
+      expect(sent?.extra.note).toBe('contact [REDACTED]');
     });
 
     it('includes platform and environment in extra', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         environment: 'test-env',
       });
       service.log('info', 'msg', { custom: 'data' });
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             extra: expect.objectContaining({
@@ -573,23 +703,23 @@ describe('TelemetryService', () => {
   // ------------------------------------------------------------------ incrementCounter
   describe('incrementCounter', () => {
     it('is a no-op when disabled', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: false,
         enableMetrics: true,
       });
       service.incrementCounter('test');
       await service.flush();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(metricBatches()).toEqual([]);
     });
 
     it('adds counter metric with default value of 1', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
       service.incrementCounter('requests_total');
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'requests_total',
@@ -601,14 +731,14 @@ describe('TelemetryService', () => {
     });
 
     it('includes platform and environment labels', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
         environment: 'production',
       });
       service.incrementCounter('test', 5, { region: 'us' });
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             labels: expect.objectContaining({
@@ -626,14 +756,14 @@ describe('TelemetryService', () => {
       // Without this label nothing on a metric says which build produced it:
       // the only other version-bearing dimension is `service.instance.id`, and
       // every Grafana startup panel collapses it with `sum(...) by (le)`.
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
         environment: 'production',
       });
       service.incrementCounter('test', 1);
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             labels: expect.objectContaining({ version: expect.any(String) }),
@@ -647,16 +777,15 @@ describe('TelemetryService', () => {
       // by histogram buckets. A commit SHA is unbounded — the textbook
       // cardinality bomb. It belongs on logs, where per-run identity already
       // lives as a body field, and this test is what stops it drifting back.
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
         environment: 'production',
       });
       service.incrementCounter('test', 1);
       await service.flush();
-      const [metrics] = mockSendMetrics.mock.calls.at(-1) as [
-        Array<{ labels: Record<string, string> }>,
-      ];
+      const metrics = metricBatches().at(-1) ?? [];
+      expect(metrics).not.toEqual([]);
       for (const metric of metrics) {
         expect(Object.keys(metric.labels)).not.toContain('git_sha');
       }
@@ -666,23 +795,23 @@ describe('TelemetryService', () => {
   // ------------------------------------------------------------------ recordGauge
   describe('recordGauge', () => {
     it('is a no-op when enableMetrics is false', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: false,
       });
       service.recordGauge('memory_usage', 42);
       await service.flush();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(metricBatches()).toEqual([]);
     });
 
     it('adds gauge metric', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
       service.recordGauge('memory_usage', 1024);
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'memory_usage',
@@ -697,38 +826,40 @@ describe('TelemetryService', () => {
   // ------------------------------------------------------------------ recordHistogram
   describe('recordHistogram', () => {
     it('creates a single histogram metric entry with the raw value', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
       service.recordHistogram('request_duration', 75);
       await service.flush();
 
-      const metrics = mockSendMetrics.mock.calls[0][0];
-      expect(metrics).toHaveLength(1);
-      expect(metrics[0]).toEqual(
-        expect.objectContaining({
-          name: 'request_duration',
-          value: 75,
-          type: 'histogram',
-        }),
-      );
+      expect(metricBatches()).toEqual([
+        [
+          expect.objectContaining({
+            name: 'request_duration',
+            value: 75,
+            count: 1,
+            type: 'histogram',
+          }),
+        ],
+      ]);
     });
 
     it('forwards explicit histogram bounds to the metric entry', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
       service.recordHistogram('ratio', 0.5, {}, [0.25, 0.5, 0.75, 1.0]);
       await service.flush();
 
-      const metrics = mockSendMetrics.mock.calls[0][0];
-      expect(metrics[0].bounds).toEqual([0.25, 0.5, 0.75, 1.0]);
+      expect(metricBatches()).toEqual([
+        [expect.objectContaining({ bounds: [0.25, 0.5, 0.75, 1.0] })],
+      ]);
     });
 
     it('includes platform and environment labels', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
         environment: 'production',
@@ -736,31 +867,34 @@ describe('TelemetryService', () => {
       service.recordHistogram('latency', 100, { host: 'api.test' });
       await service.flush();
 
-      const metrics = mockSendMetrics.mock.calls[0][0];
-      expect(metrics[0].labels).toEqual(
-        expect.objectContaining({
-          platform: 'ios',
-          env: 'production',
-          host: 'api.test',
-        }),
-      );
+      expect(metricBatches()).toEqual([
+        [
+          expect.objectContaining({
+            labels: expect.objectContaining({
+              platform: 'ios',
+              env: 'production',
+              host: 'api.test',
+            }),
+          }),
+        ],
+      ]);
     });
 
     it('is a no-op when disabled', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: false,
         enableMetrics: true,
       });
       service.recordHistogram('test', 50);
       await service.flush();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(metricBatches()).toEqual([]);
     });
   });
 
   // ------------------------------------------------------------------ trackError
   describe('trackError', () => {
     it('logs at error level and increments app_errors_total counter', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -773,7 +907,7 @@ describe('TelemetryService', () => {
       });
 
       // error-level log triggers auto-flush
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             level: 'error',
@@ -783,7 +917,7 @@ describe('TelemetryService', () => {
       );
 
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'app_errors_total',
@@ -798,7 +932,7 @@ describe('TelemetryService', () => {
     });
 
     it('attaches OTel exception fields to the error log record', () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
@@ -808,7 +942,7 @@ describe('TelemetryService', () => {
         stack: 'TypeError: x is not a function\n  at foo.js:1',
       });
 
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             exception: {
@@ -822,13 +956,13 @@ describe('TelemetryService', () => {
     });
 
     it('defaults exception.type to Error when no name is given', () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
       service.trackError({ message: 'plain failure' });
 
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             exception: { type: 'Error', message: 'plain failure' },
@@ -841,7 +975,7 @@ describe('TelemetryService', () => {
   // ------------------------------------------------------------------ trackEvent
   describe('trackActivity', () => {
     const prodLike = () =>
-      new TelemetryService({
+      telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -853,7 +987,7 @@ describe('TelemetryService', () => {
       service.trackActivity('app_launched', { cold: true });
       await service.flush();
 
-      expect(mockSendLogs).toHaveBeenCalledWith([
+      expect(logBatches()).toContainEqual([
         expect.objectContaining({
           level: 'info',
           message: 'Activity: app_launched',
@@ -872,7 +1006,7 @@ describe('TelemetryService', () => {
       service.trackActivity('app_foregrounded');
       await service.flush();
 
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'app_events_total',
@@ -890,12 +1024,12 @@ describe('TelemetryService', () => {
       service.trackActivity('app_launched');
       await service.flush();
 
-      expect(mockSendLogs).not.toHaveBeenCalled();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
+      expect(metricBatches()).toEqual([]);
     });
 
     it('ships no record when logs are switched off', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: false,
         minLogLevel: 'warn',
@@ -903,13 +1037,13 @@ describe('TelemetryService', () => {
       service.trackActivity('app_launched');
       await service.flush();
 
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
     });
   });
 
   describe('trackEvent', () => {
     it('ships its record past a warn floor and counts app_events_total', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -918,7 +1052,7 @@ describe('TelemetryService', () => {
       service.trackEvent('button_click', { screen: 'home' });
       await service.flush();
 
-      expect(mockSendLogs).toHaveBeenCalledWith([
+      expect(logBatches()).toContainEqual([
         expect.objectContaining({
           level: 'info',
           message: 'Event: button_click',
@@ -930,7 +1064,7 @@ describe('TelemetryService', () => {
           }),
         }),
       ]);
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'app_events_total',
@@ -941,14 +1075,14 @@ describe('TelemetryService', () => {
     });
 
     it('includes method label when method property is a string', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
       service.trackEvent('login_attempt', { method: 'google' });
       await service.flush();
 
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'app_events_total',
@@ -962,7 +1096,7 @@ describe('TelemetryService', () => {
     });
 
     it('labels an event with its install source, and nothing else it carries', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
@@ -973,7 +1107,7 @@ describe('TelemetryService', () => {
       });
       await service.flush();
 
-      const metrics: unknown = mockSendMetrics.mock.lastCall?.[0];
+      const metrics = metricBatches().at(-1);
       expect(metrics).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -993,7 +1127,7 @@ describe('TelemetryService', () => {
   // ------------------------------------------------------------------ trackScreenView
   describe('trackScreenView', () => {
     it('ships its record past a warn floor and counts screen_views_total', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -1002,7 +1136,7 @@ describe('TelemetryService', () => {
       service.trackScreenView('HomeScreen', { tab: 'recipes' });
       await service.flush();
 
-      expect(mockSendLogs).toHaveBeenCalledWith([
+      expect(logBatches()).toContainEqual([
         expect.objectContaining({
           level: 'info',
           message: 'Screen: HomeScreen',
@@ -1014,7 +1148,7 @@ describe('TelemetryService', () => {
         }),
       ]);
 
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'screen_views_total',
@@ -1028,7 +1162,7 @@ describe('TelemetryService', () => {
   // ------------------------------------------------------------------ flush
   describe('flush', () => {
     it('sends buffered logs and metrics to available transports', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -1037,29 +1171,29 @@ describe('TelemetryService', () => {
       service.incrementCounter('test_metric');
       await service.flush();
 
-      expect(mockSendLogs).toHaveBeenCalled();
-      expect(mockSendMetrics).toHaveBeenCalled();
+      expect(logBatches()).not.toEqual([]);
+      expect(metricBatches()).not.toEqual([]);
     });
 
     it('does not call transports when buffers are empty', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
       });
       await service.flush();
-      expect(mockSendLogs).not.toHaveBeenCalled();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
+      expect(metricBatches()).toEqual([]);
     });
 
     it('re-buffers logs for retry when a transport send fails (no data loss)', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
 
       // First flush rejects → the batch must be re-queued, not dropped.
-      mockSendLogs.mockRejectedValueOnce(new Error('gateway down'));
+      collector.mockRejectedValueOnce(NETWORK_DOWN);
       service.log('warn', 'keep me');
       await service.flush();
 
@@ -1067,10 +1201,10 @@ describe('TelemetryService', () => {
       jest.advanceTimersByTime(5000);
 
       // Next successful flush ships the re-buffered batch.
-      mockSendLogs.mockResolvedValue(undefined);
+      collector.mockResolvedValue(answer(200));
       await service.flush();
 
-      expect(mockSendLogs).toHaveBeenLastCalledWith(
+      expect(logBatches().at(-1)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ level: 'warn', message: 'keep me' }),
         ]),
@@ -1092,39 +1226,37 @@ describe('TelemetryService', () => {
 
     it('spreads the backoff window up to a quarter past its length', async () => {
       random.mockReturnValue(1);
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
-      mockSendLogs.mockRejectedValue(new Error('endpoint down'));
+      collector.mockRejectedValue(NETWORK_DOWN);
 
       service.log('warn', 'x');
       await service.flush(); // failure → a 5s window, 6.25s with full jitter
       jest.advanceTimersByTime(5000);
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledTimes(1);
+      expect(logBatches()).toHaveLength(1);
 
       jest.advanceTimersByTime(1250);
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledTimes(2);
-
-      mockSendLogs.mockResolvedValue(undefined);
+      expect(logBatches()).toHaveLength(2);
     });
 
     it('skips log flushes while the device is offline and drains after reconnect', async () => {
       mockIsOnline = false;
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
 
       service.log('warn', 'buffered offline');
       await service.flush();
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
 
       mockIsOnline = true;
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledWith(
+      expect(logBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({ message: 'buffered offline' }),
         ]),
@@ -1133,29 +1265,29 @@ describe('TelemetryService', () => {
 
     it('skips the error-triggered immediate flush while offline', () => {
       mockIsOnline = false;
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
 
       service.log('error', 'offline error');
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
     });
 
     it('skips metric flushes while offline without losing entries', async () => {
       mockIsOnline = false;
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
 
       service.incrementCounter('offline_counter');
       await service.flush();
-      expect(mockSendMetrics).not.toHaveBeenCalled();
+      expect(metricBatches()).toEqual([]);
 
       mockIsOnline = true;
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledWith(
+      expect(metricBatches()).toContainEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'offline_counter' }),
         ]),
@@ -1163,29 +1295,29 @@ describe('TelemetryService', () => {
     });
 
     it('backs off after a failed log flush instead of retrying on every tick', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
 
-      mockSendLogs.mockRejectedValueOnce(new Error('endpoint down'));
+      collector.mockRejectedValueOnce(NETWORK_DOWN);
       service.log('warn', 'first');
       await service.flush(); // fails → 5s backoff window opens
-      expect(mockSendLogs).toHaveBeenCalledTimes(1);
+      expect(logBatches()).toHaveLength(1);
 
       // Inside the window: neither a manual flush nor the error-triggered
       // immediate flush fires a request.
       jest.advanceTimersByTime(4000);
       await service.flush();
       service.log('error', 'during backoff');
-      expect(mockSendLogs).toHaveBeenCalledTimes(1);
+      expect(logBatches()).toHaveLength(1);
 
       // Past the window: the retry carries the re-buffered batch plus the
       // entries that arrived during the backoff.
       jest.advanceTimersByTime(1000);
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledTimes(2);
-      expect(mockSendLogs).toHaveBeenLastCalledWith(
+      expect(logBatches()).toHaveLength(2);
+      expect(logBatches().at(-1)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ message: 'first' }),
           expect.objectContaining({ message: 'during backoff' }),
@@ -1194,82 +1326,74 @@ describe('TelemetryService', () => {
     });
 
     it('doubles the backoff on consecutive failures', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
-      mockSendLogs.mockRejectedValue(new Error('endpoint down'));
+      collector.mockRejectedValue(NETWORK_DOWN);
 
       service.log('warn', 'x');
       await service.flush(); // failure 1 → 5s window
       jest.advanceTimersByTime(5000);
       await service.flush(); // failure 2 → 10s window
-      expect(mockSendLogs).toHaveBeenCalledTimes(2);
+      expect(logBatches()).toHaveLength(2);
 
       jest.advanceTimersByTime(5000); // only halfway through the 10s window
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledTimes(2);
+      expect(logBatches()).toHaveLength(2);
 
       jest.advanceTimersByTime(5000);
       await service.flush();
-      expect(mockSendLogs).toHaveBeenCalledTimes(3);
-
-      // clearAllMocks does not reset implementations — restore the default.
-      mockSendLogs.mockResolvedValue(undefined);
+      expect(logBatches()).toHaveLength(3);
     });
 
     it('drops the batch on a non-retryable transport error instead of retrying it forever', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
 
-      mockSendLogs.mockRejectedValueOnce(
-        new TransportSendError('OTLP logs HTTP 404', { retryable: false }),
-      );
+      collector.mockResolvedValueOnce(answer(404));
       service.log('warn', 'poisoned');
       await service.flush();
 
       jest.advanceTimersByTime(5000);
-      mockSendLogs.mockResolvedValue(undefined);
+      collector.mockResolvedValue(answer(200));
       service.log('warn', 'fresh');
       await service.flush();
 
       // Only the new entry ships — the poisoned batch was dropped.
-      expect(mockSendLogs).toHaveBeenLastCalledWith([
+      expect(logBatches().at(-1)).toEqual([
         expect.objectContaining({ message: 'fresh' }),
       ]);
     });
 
     it('retries metrics after a failed send without re-buffering (no double count)', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableMetrics: true,
       });
 
-      mockSendMetrics.mockRejectedValueOnce(
-        new TransportSendError('OTLP metrics HTTP 500', { retryable: true }),
-      );
+      collector.mockResolvedValueOnce(answer(500));
       service.incrementCounter('requests_total');
       await service.flush();
-      expect(mockSendMetrics).toHaveBeenCalledTimes(1);
+      expect(metricBatches()).toHaveLength(1);
 
       jest.advanceTimersByTime(5000);
       await service.flush();
-      // The retry flush fires with an EMPTY buffer: the cumulative totals
-      // live in the transport's accumulators — re-buffering the entries
-      // would double-count them.
-      expect(mockSendMetrics).toHaveBeenCalledTimes(2);
-      expect(mockSendMetrics).toHaveBeenLastCalledWith([]);
+      // The retry re-sends the running total, counted once.
+      expect(metricBatches()).toHaveLength(2);
+      expect(metricBatches().at(-1)).toEqual([
+        expect.objectContaining({ name: 'requests_total', value: 1 }),
+      ]);
     });
 
     it('logs the outage once and the recovery once (no per-attempt error wall)', async () => {
-      const { logger } = jest.requireMock('#utils/environment');
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
-      mockSendLogs.mockRejectedValue(new Error('endpoint down'));
+      collector.mockRejectedValue(NETWORK_DOWN);
 
       service.log('warn', 'x');
       await service.flush(); // failure 1
@@ -1279,7 +1403,7 @@ describe('TelemetryService', () => {
       await service.flush(); // failure 3
       expect(logger.error).toHaveBeenCalledTimes(1);
 
-      mockSendLogs.mockResolvedValue(undefined);
+      collector.mockResolvedValue(answer(200));
       jest.advanceTimersByTime(20000);
       await service.flush();
       expect(logger.info).toHaveBeenCalledWith(
@@ -1291,7 +1415,7 @@ describe('TelemetryService', () => {
   // ------------------------------------------------------------------ destroy
   describe('destroy', () => {
     it('clears flush timers and flushes remaining data', async () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
@@ -1302,21 +1426,20 @@ describe('TelemetryService', () => {
       service.destroy();
 
       // After destroy, advancing timers should not trigger additional flushes
-      mockSendLogs.mockClear();
+      collector.mockClear();
       jest.advanceTimersByTime(15000);
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(logBatches()).toEqual([]);
     });
 
     it('allows re-initialization after destroy', () => {
-      const service = new TelemetryService({
+      const service = telemetry({
         enabled: true,
         enableLogs: true,
       });
       service.initialize();
       service.destroy();
 
-      const { logger } = jest.requireMock('#utils/environment');
-      logger.info.mockClear();
+      jest.mocked(logger.info).mockClear();
 
       service.initialize();
       // logger.info should be called again for the second initialize

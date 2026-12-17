@@ -6,27 +6,9 @@ import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import type { EditedLine } from '#entities/shoppingList/domain/listLine';
 import { useShoppingListItemForm } from '../useShoppingListItemForm';
-import { drainTimers } from '#/test-utils/drainTimers';
 
-// Mock parseFractionalInput
-jest.mock('#utils/fractionUtils', () => ({
-  parseFractionalInput: jest.fn((input: string) => {
-    const trimmed = input.trim();
-    if (!trimmed) return null;
-    if (trimmed === '1/2') return 0.5;
-    if (trimmed === '1 1/4') return 1.25;
-    const result = parseFloat(trimmed);
-    return isNaN(result) ? null : result;
-  }),
-}));
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** Lets the validation a change started finish, and render what it found. */
+const validated = () => act(async () => undefined);
 
 describe('useShoppingListItemForm', () => {
   describe('initial state', () => {
@@ -617,7 +599,7 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('netWeight', '250');
       });
 
-      await drainTimers();
+      await validated();
       expect(result.current.errors.netWeightUnit?.message).toBe(
         'Please select a unit for the net weight.',
       );
@@ -629,14 +611,14 @@ describe('useShoppingListItemForm', () => {
       act(() => {
         result.current.setFieldValue('netWeight', '250');
       });
-      await drainTimers();
+      await validated();
       expect(result.current.errors.netWeightUnit).toBeDefined();
 
       act(() => {
         result.current.setFieldValue('netWeightUnitId', 'unit-g');
       });
 
-      await drainTimers();
+      await validated();
       expect(result.current.errors.netWeightUnit).toBeUndefined();
     });
   });

@@ -1,4 +1,5 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import { useStore } from '../index';
 import {
   useUser,
   useSelectedHomeId,
@@ -17,146 +18,135 @@ import {
   useSetHomeAndPantry,
   useSetIsHomeSelectionReady,
 } from '../useAppStore';
+import type { User } from '../slices/authSlice';
 
-// Mock state
-const mockState: Record<string, unknown> = {
-  user: {
-    id: 'u1',
-    email: 'test@example.com',
-    isEmailVerified: true,
-    isOnboarded: true,
-  },
-  accessToken: 'access-token-123',
-  refreshToken: 'refresh-token-456',
-  selectedHomeId: 'home-1',
-  selectedPantryId: 'pantry-1',
-  selectedShoppingListId: 'list-1',
-  isHydrated: true,
-  isOnline: true,
-  isHomeSelectionReady: true,
-  setHomeAndPantry: jest.fn(),
-  setIsHomeSelectionReady: jest.fn(),
-  // Actions for grouped selectors
-  setAuth: jest.fn(),
-  clearAuth: jest.fn(),
-  setTokens: jest.fn(),
-  updateUser: jest.fn(),
-  setEmailVerified: jest.fn(),
-  setOnboarded: jest.fn(),
-  setUserNavigationState: jest.fn(),
-  navigationState: 'main_app',
-  postLoginCredentials: null,
-  setNavigationState: jest.fn(),
-  setPostLoginCredentials: jest.fn(),
-  scannerSheetVisible: false,
-  hideBottomSheet: jest.fn(),
-  showBottomSheet: jest.fn(),
-  setSelectedPantryId: jest.fn(),
-  setSelectedHomeId: jest.fn(),
-  setSelectedShoppingListId: jest.fn(),
-  getUserNavigationState: jest.fn(),
-  setOnBoardingStep: jest.fn(),
+const user: User = {
+  id: 'u1',
+  email: 'test@example.com',
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
-// Mock the store module so hooks read from mockState
-jest.mock('../index', () => ({
-  storeApi: {
-    getState: () => mockState,
-    subscribe: jest.fn(() => jest.fn()),
-    getInitialState: () => mockState,
-  },
-}));
-
-function updateMockState(overrides: Record<string, unknown>) {
-  Object.assign(mockState, overrides);
-}
-
-afterEach(() => {
-  // Reset any state overrides after each test
-  updateMockState({
-    user: {
-      id: 'u1',
-      email: 'test@example.com',
-      isEmailVerified: true,
-      isOnboarded: true,
-    },
-    isOnline: true,
-    isHomeSelectionReady: true,
+const signIn = (overrides: Partial<User> = {}) =>
+  act(() => {
+    useStore
+      .getState()
+      .setAuth({ ...user, ...overrides }, 'access-token-123', 'refresh-token');
   });
-});
+
+const selectHomeAndPantry = () =>
+  act(() => {
+    useStore.getState().setHomeAndPantry('home-1', 'pantry-1');
+    useStore.getState().setSelectedShoppingListId('list-1');
+  });
 
 describe('atomic hooks', () => {
-  it('useUser returns user', () => {
+  it('useUser returns the signed-in user', () => {
+    signIn();
     const { result } = renderHook(() => useUser());
-    expect(result.current).toEqual(mockState.user);
+    expect(result.current).toMatchObject(user);
   });
 
-  it('useSelectedHomeId returns selectedHomeId', () => {
+  it('useSelectedHomeId returns the selected home', () => {
+    selectHomeAndPantry();
     const { result } = renderHook(() => useSelectedHomeId());
     expect(result.current).toBe('home-1');
   });
 
-  it('useSelectedPantryId returns selectedPantryId', () => {
+  it('useSelectedPantryId returns the selected pantry', () => {
+    selectHomeAndPantry();
     const { result } = renderHook(() => useSelectedPantryId());
     expect(result.current).toBe('pantry-1');
   });
 
-  it('useSelectedShoppingListId returns selectedShoppingListId', () => {
+  it('useSelectedShoppingListId returns the selected list', () => {
+    selectHomeAndPantry();
     const { result } = renderHook(() => useSelectedShoppingListId());
     expect(result.current).toBe('list-1');
   });
 
-  it('useIsOnline returns isOnline', () => {
+  it('useIsOnline follows the device connection', () => {
     const { result } = renderHook(() => useIsOnline());
     expect(result.current).toBe(true);
+
+    act(() => {
+      useStore.getState().setOffline();
+    });
+
+    expect(result.current).toBe(false);
   });
 
-  it('useIsHydrated returns isHydrated', () => {
+  it('useIsHydrated returns whether the store hydrated', () => {
+    act(() => {
+      useStore.getState().setHydrated(true);
+    });
     const { result } = renderHook(() => useIsHydrated());
     expect(result.current).toBe(true);
   });
 
-  it('useIsHomeSelectionReady returns flag', () => {
+  it('useIsHomeSelectionReady returns the flag', () => {
+    act(() => {
+      useStore.getState().setIsHomeSelectionReady(true);
+    });
     const { result } = renderHook(() => useIsHomeSelectionReady());
     expect(result.current).toBe(true);
   });
 
-  it('useSetHomeAndPantry returns setter', () => {
-    const { result } = renderHook(() => useSetHomeAndPantry());
-    expect(result.current).toBe(mockState.setHomeAndPantry);
+  it('useSetHomeAndPantry selects the home and pantry it is handed', () => {
+    const { result } = renderHook(() => ({
+      setHomeAndPantry: useSetHomeAndPantry(),
+      homeId: useSelectedHomeId(),
+      pantryId: useSelectedPantryId(),
+    }));
+
+    act(() => {
+      result.current.setHomeAndPantry('home-2', 'pantry-2');
+    });
+
+    expect(result.current.homeId).toBe('home-2');
+    expect(result.current.pantryId).toBe('pantry-2');
   });
 
-  it('useSetIsHomeSelectionReady returns setter', () => {
-    const { result } = renderHook(() => useSetIsHomeSelectionReady());
-    expect(result.current).toBe(mockState.setIsHomeSelectionReady);
+  it('useSetIsHomeSelectionReady sets the flag', () => {
+    const { result } = renderHook(() => ({
+      setReady: useSetIsHomeSelectionReady(),
+      ready: useIsHomeSelectionReady(),
+    }));
+    expect(result.current.ready).toBe(false);
+
+    act(() => {
+      result.current.setReady(true);
+    });
+
+    expect(result.current.ready).toBe(true);
   });
 });
 
 describe('computed hooks', () => {
   it('useCanAccessDevTools returns true when canAccessDevTools is true', () => {
-    updateMockState({ user: { canAccessDevTools: true } });
+    signIn({ canAccessDevTools: true });
     const { result } = renderHook(() => useCanAccessDevTools());
     expect(result.current).toBe(true);
   });
 
   it('useCanAccessDevTools returns false when canAccessDevTools is false', () => {
-    updateMockState({ user: { canAccessDevTools: false } });
+    signIn({ canAccessDevTools: false });
     const { result } = renderHook(() => useCanAccessDevTools());
     expect(result.current).toBe(false);
   });
 
   it('useCanAccessDevTools returns false when user is null', () => {
-    updateMockState({ user: null });
     const { result } = renderHook(() => useCanAccessDevTools());
     expect(result.current).toBeFalsy();
   });
 });
 
 describe('useNavigationState', () => {
-  afterEach(() => updateMockState({ navigationState: 'main_app' }));
-
   it('returns the stored state while a user is signed in', () => {
-    updateMockState({ navigationState: 'main_app' });
+    signIn();
+    act(() => {
+      useStore.getState().setNavigationState('main_app');
+    });
     const { result } = renderHook(() => useNavigationState());
     expect(result.current).toBe('main_app');
   });
@@ -164,56 +154,91 @@ describe('useNavigationState', () => {
   // The stored value catches up in RootNavigator's effect, one commit later;
   // reading `auth` here is what keeps the signed-in tree from rendering a
   // signed-out frame while the root stack tears it out.
-  it.each(['main_app', 'verification', 'onboarding', 'biometric_setup'])(
+  it.each([
+    'main_app',
+    'verification',
+    'onboarding',
+    'biometric_setup',
+  ] as const)(
     'reads auth in the same render the user disappears from %s',
     navigationState => {
-      updateMockState({ user: null, navigationState });
+      act(() => {
+        useStore.getState().setNavigationState(navigationState);
+      });
       const { result } = renderHook(() => useNavigationState());
       expect(result.current).toBe('auth');
     },
   );
 
   it('keeps loading before hydration resolves, user or not', () => {
-    updateMockState({ user: null, navigationState: 'loading' });
+    act(() => {
+      useStore.getState().setNavigationState('loading');
+    });
     const { result } = renderHook(() => useNavigationState());
     expect(result.current).toBe('loading');
   });
 });
 
 describe('grouped hooks', () => {
-  it('usePostLoginState returns grouped post-login state', () => {
+  it('usePostLoginState returns the navigation state and its setter', () => {
+    signIn();
     const { result } = renderHook(() => usePostLoginState());
+
+    act(() => {
+      result.current.setNavigationState('main_app');
+    });
+
     expect(result.current.navigationState).toBe('main_app');
-    expect(result.current.setNavigationState).toBe(
-      mockState.setNavigationState,
-    );
   });
 
-  it('usePantryState returns pantry-related state', () => {
+  it('usePantryState returns pantry-related state and selects a pantry', () => {
+    selectHomeAndPantry();
     const { result } = renderHook(() => usePantryState());
     expect(result.current.selectedPantryId).toBe('pantry-1');
     expect(result.current.selectedHomeId).toBe('home-1');
-    expect(result.current.setSelectedPantryId).toBe(
-      mockState.setSelectedPantryId,
-    );
+
+    act(() => {
+      result.current.setSelectedPantryId('pantry-2');
+    });
+
+    expect(result.current.selectedPantryId).toBe('pantry-2');
   });
 
   it('useShoppingListState returns shopping list state', () => {
+    selectHomeAndPantry();
     const { result } = renderHook(() => useShoppingListState());
     expect(result.current.selectedShoppingListId).toBe('list-1');
   });
 
-  it('useHomeState returns home state', () => {
+  it('useHomeState returns home state and selects a home', () => {
+    selectHomeAndPantry();
     const { result } = renderHook(() => useHomeState());
     expect(result.current.selectedHomeId).toBe('home-1');
-    expect(result.current.setSelectedHomeId).toBe(mockState.setSelectedHomeId);
+
+    act(() => {
+      result.current.setSelectedHomeId('home-2');
+    });
+
+    expect(result.current.selectedHomeId).toBe('home-2');
   });
 
-  it('useNavigationUtils returns navigation utility functions', () => {
-    const { result } = renderHook(() => useNavigationUtils());
-    expect(result.current.getUserNavigationState).toBe(
-      mockState.getUserNavigationState,
-    );
-    expect(result.current.setOnboarded).toBe(mockState.setOnboarded);
+  it('useNavigationUtils reads and writes the user navigation state', () => {
+    signIn();
+    const { result } = renderHook(() => ({
+      utils: useNavigationUtils(),
+      user: useUser(),
+    }));
+
+    act(() => {
+      result.current.utils.setUserNavigationState('u1', {
+        verificationSkipped: true,
+      });
+      result.current.utils.setOnboarded(false);
+    });
+
+    expect(result.current.utils.getUserNavigationState('u1')).toEqual({
+      verificationSkipped: true,
+    });
+    expect(result.current.user?.isOnboarded).toBe(false);
   });
 });

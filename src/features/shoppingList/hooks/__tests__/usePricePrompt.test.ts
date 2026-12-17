@@ -5,7 +5,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
@@ -13,7 +12,7 @@ import { usePricePrompt } from '../usePricePrompt';
 import { PricePromptReadinessDocument } from '../usePricePrompt.generated';
 
 /** The signed-in person working in `list-1`; the server says whether its prices are enough. */
-const given = async ({
+const given = ({
   account = [anAccount({ id: 'user-1', pricesOn: null })],
   readiness = { hasEnoughData: true },
   pricesOffered = true,
@@ -33,8 +32,14 @@ const given = async ({
     link: server.link,
     buildFlags: { budgetAndPrices: pricesOffered },
   });
-  await drainTimers();
   return { server, rendered };
+};
+
+/** As `given`, once the server has answered whether the prices are enough. */
+const givenRead = async (setup?: Parameters<typeof given>[0]) => {
+  const prompt = given(setup);
+  await prompt.server.answered(PricePromptReadinessDocument);
+  return prompt;
 };
 
 const asked = () => jest.mocked(alertService.alert).mock.calls;
@@ -45,32 +50,26 @@ const press = (label: string) => {
 };
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.mocked(alertService.alert).mockClear();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 describe('usePricePrompt', () => {
   it('asks once price data is enough and the account never answered', async () => {
-    await given();
+    await givenRead();
 
     expect(asked()).toHaveLength(1);
     expect(asked()[0]?.[0]).toBe('Show prices and savings?');
   });
 
   it('asks once, however often the list is read again', async () => {
-    const { rendered } = await given();
+    const { rendered } = await givenRead();
     rendered.rerender({});
-    await drainTimers();
 
     expect(asked()).toHaveLength(1);
   });
 
   it('does not ask before price data is enough', async () => {
-    await given({ readiness: { hasEnoughData: false } });
+    await givenRead({ readiness: { hasEnoughData: false } });
 
     expect(asked()).toHaveLength(0);
   });
@@ -79,8 +78,8 @@ describe('usePricePrompt', () => {
   // readiness costs the API about ten reads, so it is not asked for in vain.
   it.each([false, true])(
     'never asks an account that answered %s, nor reads readiness',
-    async pricesOn => {
-      const { server } = await given({
+    pricesOn => {
+      const { server } = given({
         account: [anAccount({ id: 'user-1', pricesOn })],
       });
 
@@ -90,34 +89,38 @@ describe('usePricePrompt', () => {
   );
 
   it('never asks a share-code reader, who has no readiness', async () => {
-    await given({ readiness: null });
+    await givenRead({ readiness: null });
 
     expect(asked()).toHaveLength(0);
   });
 
   // The mirror's null is a default until the account's answer is read.
-  it('waits for the account settings before asking', async () => {
-    await given({ account: [anAccount({ id: 'user-1', settings: null })] });
+  it('waits for the account settings before asking', () => {
+    const { server } = given({
+      account: [anAccount({ id: 'user-1', settings: null })],
+    });
 
     expect(asked()).toHaveLength(0);
+    expect(server.requestsFor(PricePromptReadinessDocument)).toEqual([]);
   });
 
-  it('does nothing where the build withholds prices', async () => {
-    await given({ pricesOffered: false });
+  it('does nothing where the build withholds prices', () => {
+    const { server } = given({ pricesOffered: false });
 
     expect(asked()).toHaveLength(0);
+    expect(server.requestsFor(PricePromptReadinessDocument)).toEqual([]);
   });
 
   it.each([
     ['Show prices', true],
     ['Not now', false],
   ])('answers "%s" for good', async (label, pricesOn) => {
-    const { server } = await given();
+    const { server } = await givenRead();
 
     press(label);
 
     expect(useStore.getState().isBudgetAndPricesEnabled).toBe(pricesOn);
-    await drainTimers();
+    await server.answered(UpdateUserPreferencesDocument);
     expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
       { input: { shopping: { isBudgetAndPricesEnabled: pricesOn } } },
     ]);

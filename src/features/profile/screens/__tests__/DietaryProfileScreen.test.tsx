@@ -17,10 +17,6 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
-import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
-import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
-import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
-import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
 
 const PROFILE: DietaryProfileSeed = { id: 'profile-1', cooksFor: 2 };
@@ -68,6 +64,16 @@ async function answerAlert(text: string) {
   await act(async () => {
     onPress();
   });
+}
+
+const press = async (name: string) =>
+  userEvent.setup().press(screen.getByRole('button', { name }));
+
+/** Opens a restriction section's sheet, toggles `chips` and presses Done. */
+async function pickIn(section: string, chips: string[]) {
+  await press(t('labels.addNamed', { name: section }));
+  for (const chip of chips) await press(chip);
+  await press(t('labels.done'));
 }
 
 /** A server that saves the profile as it stands. */
@@ -158,12 +164,7 @@ describe('a restriction', () => {
       server: new EdgeServer().holds(RemoveDietaryRestrictionDocument),
     });
 
-    act(() => {
-      screen.UNSAFE_getByType(DietaryRestrictionSelector).props.onRemove({
-        id: 'r-veg',
-        label: 'Vegetarian',
-      });
-    });
+    await press(t('a11y.removeNamed', { name: 'Vegetarian' }));
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.removeNamed', { name: 'Vegetarian' }),
       t('dietary.removeRestrictionConfirm'),
@@ -181,12 +182,7 @@ describe('a restriction', () => {
     const server = await openDietary({
       server: failing(RemoveDietaryRestrictionDocument),
     });
-    act(() => {
-      screen.UNSAFE_getByType(DietaryRestrictionSelector).props.onRemove({
-        id: 'r-veg',
-        label: 'Vegetarian',
-      });
-    });
+    await press(t('a11y.removeNamed', { name: 'Vegetarian' }));
 
     await answerAlert(t('labels.remove'));
     await server.answered(RemoveDietaryRestrictionDocument);
@@ -197,17 +193,24 @@ describe('a restriction', () => {
     );
   });
 
-  it('reads as not added when one of several fails', async () => {
-    await openDietary({ server: failing(AddDietaryRestrictionDocument) });
-
-    let added: unknown;
-    await act(async () => {
-      added = await screen
-        .UNSAFE_getByType(DietaryRestrictionSelector)
-        .props.onAdd([{ diet: 'GLUTEN_FREE' }], 'ALLERGY');
+  it('reads as not added when one of several fails, keeping its sheet open', async () => {
+    const server = await openDietary({
+      server: failing(AddDietaryRestrictionDocument),
     });
 
-    expect(added).toBe(false);
+    await pickIn(t('dietaryProfile.constraintsTitle'), [
+      t('recipes.diet.GLUTEN_FREE'),
+      t('labels.lowFodmap'),
+    ]);
+    await server.answered(AddDietaryRestrictionDocument);
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dietaryProfile.addConstraintsFailed'),
+    );
+    expect(
+      screen.getByRole('button', { name: t('labels.done') }),
+    ).toBeVisible();
   });
 });
 
@@ -219,25 +222,30 @@ describe('a diet change', () => {
       ),
     });
 
-    let changed: unknown;
-    await act(async () => {
-      changed = await screen
-        .UNSAFE_getByType(DietaryRestrictionSelector)
-        .props.onChangeDiets(['VEGAN'], ['r-veg']);
-    });
+    await pickIn(t('labels.diet'), [t('labels.vegan')]);
+    await server.answered(AddDietaryRestrictionDocument);
 
-    expect(changed).toBe(false);
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('dietaryProfile.updateDietFailed'),
+    );
     expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
   });
 
   it('says so when the old diet cannot be removed', async () => {
-    await openDietary({ server: failing(RemoveDietaryRestrictionDocument) });
-
-    await act(async () => {
-      await screen
-        .UNSAFE_getByType(DietaryRestrictionSelector)
-        .props.onChangeDiets([], ['r-veg']);
+    const server = await openDietary({
+      server: failing(RemoveDietaryRestrictionDocument),
     });
+
+    await press(t('labels.addNamed', { name: t('labels.diet') }));
+    await userEvent.setup().press(
+      screen.getByRole('button', {
+        name: t('labels.vegetarian'),
+        selected: true,
+      }),
+    );
+    await press(t('labels.done'));
+    await server.answered(RemoveDietaryRestrictionDocument);
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
@@ -250,9 +258,7 @@ describe('its settings', () => {
   it('saves a religious diet', async () => {
     const server = await openDietary({ server: savingProfile() });
 
-    act(() => {
-      screen.UNSAFE_getByType(ReligiousDietPicker).props.onChange('HALAL');
-    });
+    await press(t('recipes.religiousDiet.HALAL'));
     await server.receives(UpdateDietaryProfileDocument);
 
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toMatchObject([
@@ -264,24 +270,17 @@ describe('its settings', () => {
     [
       'cooking preferences',
       'labels.cookingPreferences',
-      () => screen.UNSAFE_getByType(CookingPreferencesSheet),
+      'cookingPreferences.cookTimePlaceholder',
     ],
-    [
-      'macro targets',
-      'macroTargets.title',
-      () => screen.UNSAFE_getByType(MacroTargetsSheet),
-    ],
-  ] as const)('closes the %s editor once saved', async (_, name, sheet) => {
-    await openDietary({ server: savingProfile() });
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('a11y.editNamed', { name: t(name) })));
-    expect(sheet().props.visible).toBe(true);
+    ['macro targets', 'macroTargets.title', 'macroTargets.caloriesPlaceholder'],
+  ] as const)('closes the %s editor once saved', async (_, name, field) => {
+    const server = await openDietary({ server: savingProfile() });
+    await press(t('a11y.editNamed', { name: t(name) }));
+    expect(screen.getByPlaceholderText(t(field))).toBeVisible();
 
-    await act(async () => {
-      await sheet().props.onSave({});
-    });
+    await press(t('labels.save'));
+    await server.answered(UpdateDietaryProfileDocument);
 
-    expect(sheet().props.visible).toBe(false);
+    expect(screen.queryByPlaceholderText(t(field))).not.toBeOnTheScreen();
   });
 });

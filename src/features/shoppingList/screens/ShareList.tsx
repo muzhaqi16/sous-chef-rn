@@ -30,6 +30,7 @@ import type {
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 /** Sharing is the owner's; a collaborator invites only as far as their own row allows. */
 function invitableRoles(
@@ -139,6 +140,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   return (
     <SubScreen
       title={t('shoppingListScreens.shareTitle')}
+      scrollTestID={shoppingListTestIDs.shareListScroll}
       refresh={{
         refreshing,
         onRefresh: () => {

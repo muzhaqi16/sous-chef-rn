@@ -1,9 +1,3 @@
-// A refresh's retries wait out a backoff; the clock is the device's to give.
-jest.mock('#utils/backoff', () => ({
-  ...jest.requireActual<typeof import('#utils/backoff')>('#utils/backoff'),
-  sleep: () => Promise.resolve(),
-}));
-
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { DEVICE_REFRESH_TOKEN } from '#/test-utils/builders/deviceClient';
@@ -30,6 +24,9 @@ import { usePendingRevocationDrain } from '../usePendingRevocationDrain';
 const USER = 'user-1';
 const LIST = { id: 'l-1', name: 'Boycott', brands: [] };
 const HOUR_MS = 60 * 60 * 1000;
+// A refresh failing on the network retries after 1 s, then 2 s, each up to a
+// quarter longer (`refreshToken.ts`'s `RETRY_BACKOFF`).
+const RETRY_WAITS_MS = [1250, 2500];
 
 /** A session's access token that stops working `inMs` from now. */
 const tokenExpiringIn = (inMs: number): string => {
@@ -67,6 +64,7 @@ function useOpenedApp() {
 const signedInAs = () => useStore.getState().user?.id ?? null;
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
   useStore.setState({ isOnline: true, apiReachable: null });
 });
@@ -108,8 +106,15 @@ it('stays signed in when renewing fails on the network, and renews once the serv
     storeSessionTokens({ accessToken: tokenExpiringIn(-HOUR_MS) });
   });
 
+  // The retries wait out their backoff on the clock.
+  jest.useFakeTimers();
   await appForegrounded();
-  await server.answered(RefreshTokenDocument, 3);
+  await server.answered(RefreshTokenDocument);
+  for (const [retry, waitMs] of RETRY_WAITS_MS.entries()) {
+    await act(() => jest.advanceTimersByTimeAsync(waitMs));
+    await server.answered(RefreshTokenDocument, retry + 2);
+  }
+  jest.useRealTimers();
 
   // Later, the server answering, the person changes something.
   const later = Date.now() + 60_000;

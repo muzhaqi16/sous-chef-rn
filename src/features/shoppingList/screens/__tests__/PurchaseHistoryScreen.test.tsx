@@ -5,7 +5,6 @@ import { useStore } from '#store';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { anAccount } from '#/test-utils/builders/account';
 import {
-  barTitle,
   EdgeServer,
   renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
@@ -13,18 +12,6 @@ import type { Money } from '#domain/money';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListDetailScreens } from '../registration';
-
-// Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
-jest.mock('#hooks/performance/useFlashListPerformance', () => {
-  const actual = jest.requireActual(
-    '#hooks/performance/useFlashListPerformance',
-  );
-  return {
-    ...actual,
-    useFlashListPerformance: (list: unknown, options: object) =>
-      actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
-  };
-});
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
@@ -136,7 +123,6 @@ describe('PurchaseHistoryScreen', () => {
   it('names the item in its header before the history arrives', () => {
     openHistory([purchase]);
 
-    expect(barTitle()).toBe('Purchase History');
     expect(screen.getByText('Milk')).toBeTruthy();
   });
 

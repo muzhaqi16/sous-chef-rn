@@ -1,6 +1,14 @@
 'use no memo';
 
 import { Platform } from 'react-native';
+import { act, screen } from '@testing-library/react-native';
+import { getI18n } from '#i18n/config';
+import { setupNotificationHandlers } from '#services/notifications/localNotificationHelper';
+import {
+  renderScreenOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 
 type NotifeeEvent = {
   type: number;
@@ -26,11 +34,15 @@ const mockOnBackgroundEvent = jest.fn(
 
 jest.mock('react-native-notify-kit', () => ({
   __esModule: true,
+  // Read at each call: the module loads before these are assigned.
   default: {
-    displayNotification: mockDisplayNotification,
-    createChannel: mockCreateChannel,
-    onForegroundEvent: mockOnForegroundEvent,
-    onBackgroundEvent: mockOnBackgroundEvent,
+    displayNotification: (...args: unknown[]) =>
+      mockDisplayNotification(...args),
+    createChannel: (...args: unknown[]) => mockCreateChannel(...args),
+    onForegroundEvent: (handler: (event: NotifeeEvent) => void) =>
+      mockOnForegroundEvent(handler),
+    onBackgroundEvent: (handler: (event: NotifeeEvent) => Promise<void>) =>
+      mockOnBackgroundEvent(handler),
   },
   EventType: {
     DISMISSED: 2,
@@ -45,33 +57,42 @@ jest.mock('react-native-notify-kit', () => ({
   },
 }));
 
-// Isolate the tray helper from the deep-link router — assert it's invoked with
-// the tapped notification's data, not that navigation actually happens.
-const mockRouteNotificationTap = jest.fn();
-jest.mock('#services/push/pushNotificationRouting', () => ({
-  routeNotificationTap: (...args: unknown[]) =>
-    mockRouteNotificationTap(...args),
-}));
+/** The pantry tab's main screen, where a PANTRY notification leads. */
+const pantryShown = () =>
+  screen.queryByText(
+    standInText('Home', { screen: 'Pantry', params: { screen: 'PantryMain' } }),
+  );
+const SHOPPING_SHOWN = standInText('Home', {
+  screen: 'ShoppingList',
+  params: { screen: 'ShoppingListMain' },
+});
 
 describe('localNotificationHelper', () => {
-  let showLocalNotification: (params: {
-    id?: string;
-    title: string;
-    body: string;
-    data?: Record<string, string>;
-  }) => Promise<void>;
-  let setupNotificationHandlers: () => () => void;
-
   beforeEach(() => {
     jest.clearAllMocks();
-    // Reset module to clear cached channel state
-    jest.resetModules();
-    const mod = require('#services/notifications/localNotificationHelper');
-    showLocalNotification = mod.showLocalNotification;
-    setupNotificationHandlers = mod.setupNotificationHandlers;
   });
 
   describe('showLocalNotification', () => {
+    let showLocalNotification: (params: {
+      id?: string;
+      title: string;
+      body: string;
+      data?: Record<string, string>;
+    }) => Promise<void>;
+    let i18n: ReturnType<typeof getI18n>;
+
+    // A fresh launch: no channel created yet, in the language it starts in.
+    beforeEach(() => {
+      jest.isolateModules(() => {
+        ({
+          showLocalNotification,
+        } = require('#services/notifications/localNotificationHelper'));
+        i18n = (
+          require('#i18n/config') as typeof import('#i18n/config')
+        ).getI18n();
+      });
+    });
+
     it('displays notification with required params', async () => {
       await showLocalNotification({
         id: 'test-1',
@@ -141,9 +162,6 @@ describe('localNotificationHelper', () => {
         value: 'android',
         writable: true,
       });
-      const { getI18n } = require('#i18n/config');
-      const i18n = getI18n();
-
       await showLocalNotification({ id: 'lang-1', title: 'T', body: 'B' });
       expect(mockCreateChannel).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'default', name: 'General' }),
@@ -324,8 +342,23 @@ describe('localNotificationHelper', () => {
   });
 
   describe('setupNotificationHandlers', () => {
+    let unsubscribe = () => {};
+
+    afterEach(() => {
+      unsubscribe();
+    });
+
+    /** The app is open on some screen when the tap arrives. */
+    const openApp = () => {
+      renderScreenOnDevice(
+        standIn,
+        { name: 'Profile' },
+        { screens: { Home: standIn, Notifications: standIn } },
+      );
+    };
+
     it('registers foreground and background handlers', () => {
-      const unsubscribe = setupNotificationHandlers();
+      unsubscribe = setupNotificationHandlers();
 
       expect(mockOnForegroundEvent).toHaveBeenCalled();
       expect(mockOnBackgroundEvent).toHaveBeenCalled();
@@ -343,10 +376,9 @@ describe('localNotificationHelper', () => {
         value: 'android',
         writable: true,
       });
-      const { getI18n } = require('#i18n/config');
       const i18n = getI18n();
 
-      setupNotificationHandlers();
+      unsubscribe = setupNotificationHandlers();
       mockCreateChannel.mockClear();
 
       await i18n.changeLanguage('it');
@@ -362,41 +394,47 @@ describe('localNotificationHelper', () => {
       });
     });
 
-    it('routes a foreground PRESS to the tapped notification data', () => {
-      setupNotificationHandlers();
+    it('opens where a notification tapped in the foreground leads', () => {
+      openApp();
+      unsubscribe = setupNotificationHandlers();
 
-      foregroundHandler?.({
-        type: 1, // EventType.PRESS
-        detail: { notification: { data: { category: 'PANTRY' } } },
+      act(() => {
+        foregroundHandler?.({
+          type: 1, // EventType.PRESS
+          detail: { notification: { data: { category: 'PANTRY' } } },
+        });
       });
 
-      expect(mockRouteNotificationTap).toHaveBeenCalledWith({
-        category: 'PANTRY',
-      });
+      expect(pantryShown()).toBeVisible();
     });
 
-    it('routes a background PRESS to the tapped notification data', async () => {
-      setupNotificationHandlers();
+    it('opens where a notification tapped in the background leads', async () => {
+      openApp();
+      unsubscribe = setupNotificationHandlers();
 
-      await backgroundHandler?.({
-        type: 1, // EventType.PRESS
-        detail: { notification: { data: { category: 'SHOPPING' } } },
+      await act(async () => {
+        await backgroundHandler?.({
+          type: 1, // EventType.PRESS
+          detail: { notification: { data: { category: 'SHOPPING' } } },
+        });
       });
 
-      expect(mockRouteNotificationTap).toHaveBeenCalledWith({
-        category: 'SHOPPING',
-      });
+      expect(screen.getByText(SHOPPING_SHOWN)).toBeVisible();
     });
 
-    it('ignores non-PRESS events', () => {
-      setupNotificationHandlers();
+    it('stays where it is on a dismissed notification', () => {
+      openApp();
+      unsubscribe = setupNotificationHandlers();
 
-      foregroundHandler?.({
-        type: 2, // EventType.DISMISSED
-        detail: { notification: { data: { category: 'PANTRY' } } },
+      act(() => {
+        foregroundHandler?.({
+          type: 2, // EventType.DISMISSED
+          detail: { notification: { data: { category: 'PANTRY' } } },
+        });
       });
 
-      expect(mockRouteNotificationTap).not.toHaveBeenCalled();
+      expect(screen.getByText(standInText('Profile'))).toBeVisible();
+      expect(pantryShown()).toBeNull();
     });
   });
 });

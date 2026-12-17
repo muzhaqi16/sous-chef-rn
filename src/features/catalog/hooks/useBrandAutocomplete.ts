@@ -72,7 +72,6 @@ export function useBrandAutocomplete(
     loading,
     keyExtractor: item => item.id,
     minChars: 2,
-    debounceMs: 300,
     requiresNetwork: true,
     fallbackItems,
     filterFallback: filterByName,

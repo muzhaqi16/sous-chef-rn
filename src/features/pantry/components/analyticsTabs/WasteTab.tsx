@@ -6,6 +6,7 @@ import { formatPercent, UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import { BreakdownPieChart } from '#features/pantry/components/charts/BreakdownPieChart';
 import {
@@ -61,6 +62,7 @@ export const WasteTab: React.FC<
 
   return (
     <ScrollView
+      testID={pantryTestIDs.analyticsTab}
       style={styles.tabContent}
       contentContainerStyle={styles.tabScrollContent}
       refreshControl={

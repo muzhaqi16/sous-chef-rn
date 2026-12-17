@@ -1,11 +1,10 @@
 import React from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { appConfig } from '#config/appConfig';
 import { t } from '#i18n';
@@ -32,14 +31,6 @@ const SheetSendingACapture = ({ onDismiss }: { onDismiss: () => void }) => {
 };
 
 beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
   jest.clearAllMocks();
   mockStart.mockResolvedValue({ kind: 'started' });
 });
@@ -61,17 +52,19 @@ const renderSheet = (kind: 'link' | 'text', textAllowed = true) => {
 
 const type = (testID: string, text: string) =>
   fireEvent.changeText(screen.getByTestId(testID), text);
-const send = () =>
+/** Sends, and waits for the form's check and the send it hands over. */
+const send = async () => {
   fireEvent.press(screen.getByTestId(recipesTestIDs.captureSend));
+  await act(async () => undefined);
+};
 
 describe('CaptureSheet: from a link', () => {
   it('sends a page link and closes', async () => {
     const onDismiss = renderSheet('link');
 
     type(recipesTestIDs.captureUrlInput, ' https://example-cooking.com/miso ');
-    send();
+    await send();
 
-    await drainTimers();
     expect(onDismiss).toHaveBeenCalled();
     expect(mockStart).toHaveBeenCalledWith({
       source: 'url',
@@ -89,9 +82,8 @@ describe('CaptureSheet: from a link', () => {
     renderSheet('link');
 
     type(recipesTestIDs.captureUrlInput, link);
-    send();
+    await send();
 
-    await drainTimers();
     expect(
       screen.getByText(
         'Enter the full link, starting with http:// or https://',
@@ -103,8 +95,7 @@ describe('CaptureSheet: from a link', () => {
   it('says on the field that a link is needed, and sends nothing', async () => {
     renderSheet('link');
 
-    send();
-    await drainTimers();
+    await send();
 
     expect(screen.getByText(t('recipes.captureLinkRequired'))).toBeTruthy();
     expect(mockStart).not.toHaveBeenCalled();
@@ -117,8 +108,10 @@ describe('CaptureSheet: from a link', () => {
     renderSheet('link');
 
     fireEvent.press(screen.getByText('Paste link'));
+    await act(async () => {
+      await jest.mocked(Clipboard.getString).mock.results.at(-1)?.value;
+    });
 
-    await drainTimers();
     expect(screen.getByTestId(recipesTestIDs.captureUrlInput).props.value).toBe(
       'https://example-cooking.com/miso',
     );
@@ -129,9 +122,8 @@ describe('CaptureSheet: from a link', () => {
     renderSheet('link');
 
     type(recipesTestIDs.captureUrlInput, 'https://www.tiktok.com/@chef/1');
-    send();
+    await send();
 
-    await drainTimers();
     expect(
       screen.getByText(
         "This link can't be read directly. Paste the post's text instead.",
@@ -150,9 +142,8 @@ describe('CaptureSheet: from a link', () => {
     renderSheet('link', false);
 
     type(recipesTestIDs.captureUrlInput, 'https://www.tiktok.com/@chef/1');
-    send();
+    await send();
 
-    await drainTimers();
     expect(screen.getByText("This link can't be read directly.")).toBeTruthy();
     expect(screen.queryByTestId(recipesTestIDs.captureUseText)).toBeNull();
   });
@@ -162,9 +153,8 @@ describe('CaptureSheet: from a link', () => {
     renderSheet('link');
 
     type(recipesTestIDs.captureUrlInput, 'https://example-cooking.com/miso');
-    send();
+    await send();
 
-    await drainTimers();
     expect(
       screen.getByText(
         "You've imported as many recipes as you can today. Try again tomorrow.",
@@ -202,9 +192,9 @@ describe('CaptureSheet: from a link', () => {
       });
 
       type(recipesTestIDs.captureUrlInput, 'https://example-cooking.com/miso');
-      send();
+      await send();
+      await server.answered(CreateRecipeCaptureDocument);
 
-      await drainTimers();
       expect(screen.getByText(copy)).toBeTruthy();
       expect(server.requestsFor(CreateRecipeCaptureDocument)).toHaveLength(1);
       expect(onDismiss).not.toHaveBeenCalled();
@@ -216,8 +206,7 @@ describe('CaptureSheet: from text', () => {
   it('says on the field that the text is needed, and sends nothing', async () => {
     renderSheet('text');
 
-    send();
-    await drainTimers();
+    await send();
 
     expect(screen.getByText(t('recipes.captureTextRequired'))).toBeTruthy();
     expect(mockStart).not.toHaveBeenCalled();
@@ -228,9 +217,8 @@ describe('CaptureSheet: from text', () => {
 
     type(recipesTestIDs.captureTextInput, 'Miso salmon\n2 tbsp miso');
     type(recipesTestIDs.captureSourceInput, 'https://www.instagram.com/p/1/');
-    send();
+    await send();
 
-    await drainTimers();
     expect(mockStart).toHaveBeenCalledWith({
       source: 'text',
       text: 'Miso salmon\n2 tbsp miso',

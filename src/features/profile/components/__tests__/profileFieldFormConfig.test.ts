@@ -97,9 +97,8 @@ describe('profile validation', () => {
       expect(await validate(schema, { bornOn: '1990-06-15' })).toBeNull();
     });
 
-    it('rejects empty string (matches format check runs first)', async () => {
-      const msg = await validate(schema, { bornOn: '' });
-      expect(msg).toBeTruthy();
+    it('accepts an empty date, which the screen sends as a clear', async () => {
+      expect(await validate(schema, { bornOn: '' })).toBeNull();
     });
 
     it('rejects invalid format', async () => {

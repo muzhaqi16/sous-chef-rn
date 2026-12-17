@@ -1,218 +1,209 @@
 'use no memo';
+jest.mock('#native/storage/keychain', () =>
+  jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
+);
+
 import React from 'react';
-import { Modal, Platform, TextInput } from 'react-native';
+import { Platform } from 'react-native';
 import {
+  act,
   fireEvent,
-  render,
   screen,
   userEvent,
 } from '@testing-library/react-native';
 import { BiometricSetupModal } from '#features/profile/components/BiometricSetupModal';
+import { IssueDeviceCredentialDocument } from '#operations/auth/auth.generated';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { memoryKeychain } from '#/test-utils/memoryKeychain';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
+const EMAIL = 'test@example.com';
 
-jest.mock('#services/biometric/deviceCredential', () => ({
-  biometricService: {
-    getBiometricInfo: jest.fn(),
-    enrolDeviceCredential: jest.fn(),
-    loadStoredCredentials: jest.fn(),
-    checkStoredCredentials: jest.fn(),
-  },
-}));
+/** The server issues this device a credential. */
+const issuing = () =>
+  new EdgeServer().answers(IssueDeviceCredentialDocument, {
+    issueDeviceCredential: {
+      __typename: 'DeviceCredentialPayload',
+      credential: 'issued',
+    },
+  });
 
-// Get references to mock functions after the module mock is created
-const { biometricService: mockBiometricService } = jest.requireMock(
-  '#services/biometric/deviceCredential',
-);
-const mockGetBiometricInfo = mockBiometricService.getBiometricInfo;
-const mockEnrol = mockBiometricService.enrolDeviceCredential;
-const mockCheckStoredCredentials = mockBiometricService.checkStoredCredentials;
-const mockLoadStoredCredentials = mockBiometricService.loadStoredCredentials;
+const onComplete = jest.fn();
 
-const defaultProps: {
-  visible: boolean;
-  onComplete: jest.Mock;
-  userEmail: string;
-  mode: 'onboarding' | 'settings';
-} = {
-  visible: true,
-  onComplete: jest.fn(),
-  userEmail: 'test@example.com',
-  mode: 'onboarding',
-};
+/** The modal, once the device has said what biometrics it offers. */
+async function open(
+  mode: 'onboarding' | 'settings' = 'onboarding',
+  server = issuing(),
+) {
+  renderOnDevice(
+    <BiometricSetupModal
+      visible
+      onComplete={onComplete}
+      userEmail={EMAIL}
+      mode={mode}
+    />,
+    { link: server.link, realLinks: true },
+  );
+  await act(async () => undefined);
+  return server;
+}
+
+const button = (name: 'Enable Now' | 'Set up later') =>
+  screen.getByRole('button', { name });
+
+/** Android back, which the OS hands the dialog's Modal, the title's ancestor. */
+const androidBack = () => fireEvent(screen.getByRole('header'), 'requestClose');
+
+/** What the enrolment stored, once the issue's answer has been handled. */
+async function enrolled(server: EdgeServer) {
+  await server.answered(IssueDeviceCredentialDocument);
+  await act(async () => undefined);
+  return memoryKeychain.slotOf(EMAIL);
+}
 
 beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
+  jest.clearAllMocks();
+  memoryKeychain.reset();
+  memoryKeychain.biometryIs('Face ID');
 });
 
 describe('BiometricSetupModal', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockGetBiometricInfo.mockResolvedValue({
-      isAvailable: true,
-      biometryType: 'Face ID',
-    });
-    mockCheckStoredCredentials.mockResolvedValue(false);
-    mockEnrol.mockResolvedValue('enrolled');
-  });
+  it('completes without enabling when biometrics are not available', async () => {
+    memoryKeychain.withoutBiometrics();
 
-  it('renders null when biometric is not available', async () => {
-    mockGetBiometricInfo.mockResolvedValue({
-      isAvailable: false,
-      biometryType: null,
-    });
+    await open();
 
-    render(<BiometricSetupModal {...defaultProps} />);
-
-    await drainTimers();
-    expect(defaultProps.onComplete).toHaveBeenCalledWith(false);
+    expect(onComplete).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('button', { name: 'Enable Now' })).toBeNull();
   });
 
   it('renders the title with Face ID when biometryType is Face ID', async () => {
-    render(<BiometricSetupModal {...defaultProps} />);
+    await open();
 
-    await drainTimers();
-    expect(screen.getByText('Enable Face ID sign-in')).toBeTruthy();
+    expect(
+      screen.getByRole('header', { name: 'Enable Face ID sign-in' }),
+    ).toBeVisible();
   });
 
   it('renders the description for Face ID', async () => {
-    render(<BiometricSetupModal {...defaultProps} />);
+    await open();
 
-    await drainTimers();
     expect(
       screen.getByText(
         /Use Face ID to sign in to your account quickly and securely/,
       ),
-    ).toBeTruthy();
+    ).toBeVisible();
   });
 
   it('renders Enable Now and Set up later buttons', async () => {
-    render(<BiometricSetupModal {...defaultProps} />);
+    await open();
 
-    await drainTimers();
-    expect(screen.getByText('Enable Now')).toBeTruthy();
-    expect(screen.getByText('Set up later')).toBeTruthy();
+    expect(button('Enable Now')).toBeVisible();
+    expect(button('Set up later')).toBeVisible();
   });
 
   it('calls onComplete(false) when Set up later is pressed', async () => {
     const user = userEvent.setup();
-    render(<BiometricSetupModal {...defaultProps} />);
+    await open();
 
-    await drainTimers();
-    expect(screen.getByText('Set up later')).toBeTruthy();
+    await user.press(button('Set up later'));
 
-    await user.press(screen.getByText('Set up later'));
-    expect(defaultProps.onComplete).toHaveBeenCalledWith(false);
+    expect(onComplete).toHaveBeenCalledWith(false);
   });
 
-  it('calls onComplete(true) when Enable Now succeeds', async () => {
+  it('stores an issued credential and calls onComplete(true) when Enable Now succeeds', async () => {
     const user = userEvent.setup();
-    render(<BiometricSetupModal {...defaultProps} />);
+    const server = await open();
 
-    await drainTimers();
-    expect(screen.getByText('Enable Now')).toBeTruthy();
+    await user.press(button('Enable Now'));
 
-    await user.press(screen.getByText('Enable Now'));
-
-    await drainTimers();
-    expect(mockEnrol).toHaveBeenCalledWith('test@example.com');
-    expect(defaultProps.onComplete).toHaveBeenCalledWith(true);
+    expect(await enrolled(server)).toBe('dc1:issued');
+    expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([
+      { input: { deviceId: expect.any(String) } },
+    ]);
+    expect(onComplete).toHaveBeenCalledWith(true);
   });
 
   describe('in settings, with a sign-in already stored', () => {
     const enableWithSlot = async () => {
-      mockCheckStoredCredentials.mockResolvedValue(true);
+      memoryKeychain.hold(EMAIL, 'dc1:secret');
       const user = userEvent.setup();
-      render(<BiometricSetupModal {...defaultProps} mode="settings" />);
-      await drainTimers();
-      expect(screen.getByText('Enable Now')).toBeTruthy();
-      await user.press(screen.getByText('Enable Now'));
+      const server = await open('settings');
+      expect(button('Enable Now')).toBeVisible();
+      await user.press(button('Enable Now'));
+      await act(async () => undefined);
+      return server;
     };
 
     it('turns it on once the prompt unlocks the slot', async () => {
-      mockLoadStoredCredentials.mockResolvedValue({
-        status: 'read',
-        email: 'test@example.com',
-        credential: 'dc1:secret',
-      });
-      await enableWithSlot();
+      const server = await enableWithSlot();
 
-      await drainTimers();
-      expect(defaultProps.onComplete).toHaveBeenCalledWith(true);
-      expect(mockEnrol).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalledWith(true);
+      expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([]);
     });
 
     // Dismissing the prompt is the person's answer, not a failure to explain.
     it('leaves it off without an alert when the prompt is dismissed', async () => {
-      mockLoadStoredCredentials.mockResolvedValue({ status: 'cancelled' });
+      memoryKeychain.promptAnswers('cancelled');
+
       await enableWithSlot();
 
-      await drainTimers();
-      expect(defaultProps.onComplete).toHaveBeenCalledWith(false);
+      expect(onComplete).toHaveBeenCalledWith(false);
       expect(alertService.alert).not.toHaveBeenCalled();
     });
 
     it('explains when the slot cannot be read', async () => {
-      mockLoadStoredCredentials.mockResolvedValue({ status: 'unavailable' });
+      memoryKeychain.promptAnswers('unavailable');
+
       await enableWithSlot();
 
-      await drainTimers();
       expect(alertService.alert).toHaveBeenCalled();
-      expect(defaultProps.onComplete).not.toHaveBeenCalled();
+      expect(onComplete).not.toHaveBeenCalled();
     });
   });
 
   // Back is the one dismissal the disabled Skip button does not cover: taken
   // mid-enrolment it completed false, then the enrolment completed true.
   it('ignores Android back while enrolment runs', async () => {
-    let finishEnrolment: (outcome: string) => void = () => {};
-    mockEnrol.mockReturnValue(
-      new Promise<string>(resolve => {
-        finishEnrolment = resolve;
-      }),
-    );
     const user = userEvent.setup();
-    render(<BiometricSetupModal {...defaultProps} mode="settings" />);
+    const server = await open(
+      'settings',
+      issuing().holds(IssueDeviceCredentialDocument),
+    );
 
-    await drainTimers();
-    await user.press(screen.getByText('Enable Now'));
-    fireEvent(screen.UNSAFE_getByType(Modal), 'requestClose');
-    expect(defaultProps.onComplete).not.toHaveBeenCalled();
+    await user.press(button('Enable Now'));
+    await server.receives(IssueDeviceCredentialDocument);
+    androidBack();
+    expect(onComplete).not.toHaveBeenCalled();
 
-    await drained(() => finishEnrolment('enrolled'));
-    expect(defaultProps.onComplete).toHaveBeenCalledTimes(1);
-    expect(defaultProps.onComplete).toHaveBeenCalledWith(true);
+    await server.release(IssueDeviceCredentialDocument);
+    await enrolled(server);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith(true);
   });
 
   it('takes Android back as a skip once nothing is running', async () => {
-    render(<BiometricSetupModal {...defaultProps} mode="settings" />);
+    await open('settings');
+    expect(button('Enable Now')).toBeVisible();
 
-    await drainTimers();
-    expect(screen.getByText('Enable Now')).toBeTruthy();
-    fireEvent(screen.UNSAFE_getByType(Modal), 'requestClose');
+    androidBack();
 
-    expect(defaultProps.onComplete).toHaveBeenCalledWith(false);
+    expect(onComplete).toHaveBeenCalledWith(false);
   });
 
   // The enrolment reports nothing itself, so this alert is the only message.
   it('says setup failed exactly once when the credential cannot be saved', async () => {
-    mockEnrol.mockResolvedValue('unsaved');
+    memoryKeychain.failNextSave(new Error('The keystore will not write'));
     const user = userEvent.setup();
-    render(<BiometricSetupModal {...defaultProps} mode="settings" />);
+    const server = await open('settings');
 
-    await drainTimers();
-    await user.press(screen.getByText('Enable Now'));
+    await user.press(button('Enable Now'));
 
-    await drainTimers();
+    expect(await enrolled(server)).toBeUndefined();
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(toastService.error).not.toHaveBeenCalled();
   });
@@ -223,25 +214,22 @@ describe('BiometricSetupModal', () => {
   it.each(['onboarding', 'settings'] as const)(
     'renders no text input in %s mode',
     async mode => {
-      mockCheckStoredCredentials.mockResolvedValue(false);
-      render(<BiometricSetupModal {...defaultProps} mode={mode} />);
+      await open(mode);
 
-      await drainTimers();
-      expect(screen.getByText('Enable Now')).toBeTruthy();
-      expect(screen.UNSAFE_queryAllByType(TextInput)).toHaveLength(0);
+      expect(button('Enable Now')).toBeVisible();
+      // Every text input shows a display value, an empty one included.
+      expect(screen.queryAllByDisplayValue(/.*/)).toEqual([]);
     },
   );
 
   it('renders Touch ID title when biometryType is Touch ID', async () => {
-    mockGetBiometricInfo.mockResolvedValue({
-      isAvailable: true,
-      biometryType: 'Touch ID',
-    });
+    memoryKeychain.biometryIs('Touch ID');
 
-    render(<BiometricSetupModal {...defaultProps} />);
+    await open();
 
-    await drainTimers();
-    expect(screen.getByText('Enable Touch ID sign-in')).toBeTruthy();
+    expect(
+      screen.getByRole('header', { name: 'Enable Touch ID sign-in' }),
+    ).toBeVisible();
   });
 
   // Android's `getSupportedBiometryType` answers with the first SENSOR it finds,
@@ -249,15 +237,15 @@ describe('BiometricSetupModal', () => {
   // prompt takes any strong biometric, and the copy has to say so.
   it('names no modality on Android, where the type is a guess', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    mockGetBiometricInfo.mockResolvedValue({
-      isAvailable: true,
-      biometryType: 'Fingerprint',
-    });
+    memoryKeychain.biometryIs('Fingerprint');
 
-    render(<BiometricSetupModal {...defaultProps} />);
+    await open();
 
-    await drainTimers();
-    expect(screen.getByText('Enable Biometric sign-in')).toBeTruthy();
-    expect(screen.queryByText('Enable Fingerprint sign-in')).toBeNull();
+    expect(
+      screen.getByRole('header', { name: 'Enable Biometric sign-in' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('header', { name: 'Enable Fingerprint sign-in' }),
+    ).toBeNull();
   });
 });

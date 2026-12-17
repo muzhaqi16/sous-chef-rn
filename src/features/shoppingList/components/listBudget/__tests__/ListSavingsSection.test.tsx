@@ -15,7 +15,6 @@ import {
   storesCompared,
   type ComparedStoreSeed,
 } from '#/test-utils/builders/storeSavings';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '../ListSavingsSection';
@@ -66,21 +65,25 @@ const renderSection = (server: EdgeServer, { pricesOn = true } = {}) => {
   };
 };
 
+/** The section, once `server` has answered the comparison. */
+const shown = async (server: EdgeServer) => {
+  const view = renderSection(server);
+  await server.answered(ListSavingsDocument);
+  return view;
+};
+
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
   useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('ListSavingsSection', () => {
   it("shows each store's total and saving, with the list's store marked", async () => {
-    renderSection(comparing());
+    await shown(comparing());
 
-    await drainTimers();
     expect(screen.getByText('Save about $8 on 7 items')).toBeTruthy();
     expect(screen.getByText("Your list's store")).toBeTruthy();
     expect(screen.getByText('About the same on 9 items')).toBeTruthy();
@@ -89,9 +92,8 @@ describe('ListSavingsSection', () => {
   });
 
   it('names where a store’s prices come from', async () => {
-    renderSection(comparing());
+    await shown(comparing());
 
-    await drainTimers();
     expect(
       screen.getByText('Prices from ALDI Wilkinsburg, 4 mi away'),
     ).toBeTruthy();
@@ -99,12 +101,11 @@ describe('ListSavingsSection', () => {
 
   it('shows the last answer when asking again fails, and when it was given', async () => {
     const server = comparing();
-    const view = renderSection(server);
-    await drainTimers();
+    const view = await shown(server);
 
     server.fails(ListSavingsDocument, new Error('Network request failed'));
     view.remount();
-    await drainTimers();
+    await server.answered(ListSavingsDocument, 2);
 
     expect(server.requestsFor(ListSavingsDocument)).toHaveLength(2);
     expect(screen.getByText(/^Prices as of /)).toBeTruthy();
@@ -112,8 +113,7 @@ describe('ListSavingsSection', () => {
   });
 
   it('says how old the prices are once the API is out of reach', async () => {
-    renderSection(comparing());
-    await drainTimers();
+    await shown(comparing());
 
     act(() => {
       useStore.setState({ isOnline: false, apiReachable: null });
@@ -124,22 +124,20 @@ describe('ListSavingsSection', () => {
   });
 
   it('says the comparison could not be read, and offers to try again', async () => {
-    renderSection(
+    await shown(
       new EdgeServer().fails(
         ListSavingsDocument,
         new Error('Network request failed'),
       ),
     );
 
-    await drainTimers();
     expect(screen.getByText(t('dataState.errorTitle'))).toBeTruthy();
     expect(screen.getByText(t('labels.tryAgain'))).toBeTruthy();
   });
 
   it('asks for stores when the household has none to compare', async () => {
-    renderSection(comparing([]));
+    await shown(comparing([]));
 
-    await drainTimers();
     expect(
       screen.getByText('No stores to compare yet. Add the stores you shop at.'),
     ).toBeTruthy();
@@ -149,7 +147,6 @@ describe('ListSavingsSection', () => {
     const server = comparing();
     renderSection(server, { pricesOn: false });
 
-    await drainTimers();
     expect(screen.queryByText('Could you save?')).toBeNull();
     expect(
       screen.queryByText('Comparing stores needs a connection'),
@@ -172,9 +169,8 @@ describe('ListSavingsSection', () => {
       standInText('UsualStores', { homeId: 'home-1' }),
     ],
   ])('opens %s', async (_what, press, opened) => {
-    renderSection(comparing());
+    await shown(comparing());
 
-    await drainTimers();
     fireEvent.press(screen.getByText(press));
 
     expect(screen.getByText(opened)).toBeVisible();

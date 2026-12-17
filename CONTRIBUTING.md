@@ -109,7 +109,7 @@ gate protects: `docs/development.md` § Git hooks.
   `CLAUDE.md` keeps the few every change needs. Claude Code loads the area
   files only in a folder it trusts or one inside it: start `claude` once in a
   new clone and accept the trust prompt. `npm run lint` must pass with zero
-  warnings; disable comments and exemptions: `docs/rules/README.md`.
+  warnings, and a disable comment silences nothing: `docs/rules/README.md`.
 - Add or update tests for behavior changes. A test asserts what the person
   sees, what a hook returns or what the server received:
   `docs/development.md` § Testing.

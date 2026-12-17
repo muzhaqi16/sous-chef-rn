@@ -1,9 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AddToBrandListSheet } from '../AddToBrandListSheet';
-import { drainTimers } from '#/test-utils/drainTimers';
 
 const BRAND = { id: 'b-jif', name: 'Jif' };
 const LISTS = [
@@ -15,14 +14,6 @@ const LISTS = [
   },
   { id: 'l-avoid', name: 'Avoid', isEnabled: true, brands: [] },
 ];
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe('AddToBrandListSheet', () => {
   it('does not call lists it never read none, and offers no new list', () => {
@@ -61,8 +52,10 @@ describe('AddToBrandListSheet', () => {
       ' too sweet ',
     );
     fireEvent.press(screen.getByText('Avoid'));
+    await act(async () => {
+      await onPick.mock.results.at(-1)?.value;
+    });
 
-    await drainTimers();
     expect(onDismiss).toHaveBeenCalled();
     expect(onPick).toHaveBeenCalledWith('l-avoid', 'too sweet');
   });

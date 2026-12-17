@@ -7,11 +7,6 @@
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
-// Registering the device runs in the background over native device APIs;
-// `deviceRegistration.test.ts` covers it.
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
 
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';

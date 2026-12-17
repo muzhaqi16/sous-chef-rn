@@ -30,6 +30,10 @@ export const memoryKeychain = {
   withoutBiometrics: () => {
     biometry = null;
   },
+  /** The biometry the device offers, as the module names it ('Face ID'). */
+  biometryIs: (type: string) => {
+    biometry = type;
+  },
   /** The next save throws `error`, as a keystore that will not write does. */
   failNextSave: (error: Error) => {
     failing.save = error;

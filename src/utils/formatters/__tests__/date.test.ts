@@ -1,4 +1,4 @@
-import { getI18n } from '#i18n/config';
+import { changeLanguage } from '#i18n';
 import {
   formatDateRange,
   formatDayOfMonth,
@@ -15,19 +15,14 @@ import {
  * assertions are the difference: they read the LIVE language, so a date shown
  * to a Spanish reader is Spanish.
  */
-jest.mock('#i18n/config', () => ({ getI18n: jest.fn() }));
-
-const speak = (language: string) =>
-  (getI18n as jest.Mock).mockReturnValue({
-    resolvedLanguage: language,
-    language,
-  });
+const speak = (language: string) => changeLanguage(language);
 
 // 4 November 2026 was a Wednesday.
 const date = new Date(2026, 10, 4);
 
 describe('display date formatters', () => {
   beforeEach(() => speak('en'));
+  afterAll(() => speak('en'));
 
   it('formats in English by default', () => {
     expect(formatMonthDay(date)).toBe('Nov 4');
@@ -38,36 +33,36 @@ describe('display date formatters', () => {
     expect(formatDayOfMonth(date)).toBe('4');
   });
 
-  it('follows a language change, which is the whole point', () => {
-    speak('es');
+  it('follows a language change, which is the whole point', async () => {
+    await speak('es');
     expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, noviembre 4');
     expect(formatWeekdayShort(date)).toBe('mié');
 
-    speak('it');
+    await speak('it');
     expect(formatFullWeekdayMonthDay(date)).toBe('mercoledì, novembre 4');
 
-    speak('sq');
+    await speak('sq');
     expect(formatFullWeekdayMonthDay(date)).not.toBe('Wednesday, November 4');
   });
 
-  it('reads the language on EVERY call, not once at import', () => {
+  it('reads the language on EVERY call, not once at import', async () => {
     // A formatter that captured the locale at module scope would return the
     // first language forever — which is what a module-level `format` bound to
     // a locale constant would do.
     expect(formatFullWeekdayMonthDay(date)).toBe('Wednesday, November 4');
-    speak('es');
+    await speak('es');
     expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, noviembre 4');
-    speak('en');
+    await speak('en');
     expect(formatFullWeekdayMonthDay(date)).toBe('Wednesday, November 4');
   });
 
-  it('falls back to English for a language it does not ship', () => {
-    speak('de');
+  it('falls back to English for a language it does not ship', async () => {
+    await speak('de');
     expect(formatMonthDay(date)).toBe('Nov 4');
   });
 
-  it('ignores a region suffix', () => {
-    speak('es-MX');
+  it('ignores a region suffix', async () => {
+    await speak('es-MX');
     expect(formatFullWeekdayMonthDay(date)).toBe('miércoles, noviembre 4');
   });
 

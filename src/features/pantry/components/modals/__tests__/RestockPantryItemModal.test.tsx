@@ -28,6 +28,7 @@ import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { RestockPantryItemModal } from '../RestockPantryItemModal';
+import { labelledField } from '#/test-utils/labelledField';
 
 /** Five pounds of flour, restocked by the pound. */
 const FLOUR: PantryItemSeed = {
@@ -105,15 +106,6 @@ function openRestock(
   return server;
 }
 
-/**
- * A field, by the label a user reads above it: its wrapper, which holds the
- * error. A `FormInput` labels its input as well, after the wrapper.
- */
-const field = (label: string) => {
-  const [wrapper] = screen.getAllByLabelText(label);
-  if (!wrapper) throw new Error(`no field labelled ${label}`);
-  return wrapper;
-};
 const QUANTITY = () => t('restockItem.quantityToAdd');
 const COST_PER_UNIT = () => t('restockItem.costPerUnit');
 const TOTAL_PAID = () => t('labels.totalPaid');
@@ -126,7 +118,7 @@ const TITLE = () => t('restockItem.title');
 
 const typeInto = (label: string, placeholder: string, text: string) =>
   fireEvent.changeText(
-    within(field(label)).getByPlaceholderText(placeholder),
+    within(labelledField(label)).getByPlaceholderText(placeholder),
     text,
   );
 const typeQuantity = (text: string) =>
@@ -134,7 +126,7 @@ const typeQuantity = (text: string) =>
 const typeCost = (label: string, text: string) =>
   typeInto(label, MONEY_HINT(), text);
 const amountInput = () =>
-  within(field(QUANTITY())).getByPlaceholderText(AMOUNT_HINT());
+  within(labelledField(QUANTITY())).getByPlaceholderText(AMOUNT_HINT());
 
 // The form checks as it confirms, and re-checks a field edited after a
 // confirm, both asynchronously: each awaits the user's event.
@@ -142,7 +134,7 @@ const confirm = () =>
   userEvent.setup().press(screen.getByLabelText(t('labels.restock')));
 const retypeInto = async (label: string, placeholder: string, text: string) => {
   const user = userEvent.setup();
-  const input = within(field(label)).getByPlaceholderText(placeholder);
+  const input = within(labelledField(label)).getByPlaceholderText(placeholder);
   await user.clear(input);
   await user.type(input, text);
 };
@@ -233,7 +225,9 @@ describe('restocking', () => {
     typeCost(COST_PER_UNIT(), '1.25');
     typeCost(TOTAL_PAID(), '-3');
     await confirm();
-    expect(within(field(TOTAL_PAID())).getByText(INVALID_PAID())).toBeTruthy();
+    expect(
+      within(labelledField(TOTAL_PAID())).getByText(INVALID_PAID()),
+    ).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText(t('labels.close')));
     discard();
@@ -242,7 +236,9 @@ describe('restocking', () => {
     expect(amountInput()).toHaveDisplayValue('1');
     expect(screen.queryByDisplayValue('1.25')).toBeNull();
     expect(screen.queryByDisplayValue('-3')).toBeNull();
-    expect(within(field(TOTAL_PAID())).queryByText(INVALID_PAID())).toBeNull();
+    expect(
+      within(labelledField(TOTAL_PAID())).queryByText(INVALID_PAID()),
+    ).toBeNull();
   });
 
   // The add sheet opens it so when a + needs an amount.
@@ -258,11 +254,11 @@ describe('restocking', () => {
       />,
       { seed: [aPantry({ id: 'p1', items: [FLOUR] })] },
     );
-    expect(within(field(QUANTITY())).getByText(reason)).toBeTruthy();
+    expect(within(labelledField(QUANTITY())).getByText(reason)).toBeTruthy();
 
     typeQuantity('2');
 
-    expect(within(field(QUANTITY())).queryByText(reason)).toBeNull();
+    expect(within(labelledField(QUANTITY())).queryByText(reason)).toBeNull();
   });
 });
 
@@ -296,7 +292,7 @@ describe('an entry that cannot be restocked', () => {
       typeInto(label(), hint(), typed);
       await confirm();
 
-      expect(within(field(label())).getByText(error())).toBeTruthy();
+      expect(within(labelledField(label())).getByText(error())).toBeTruthy();
       expect(alertService.alert).not.toHaveBeenCalled();
       expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
     },
@@ -306,12 +302,18 @@ describe('an entry that cannot be restocked', () => {
     openRestock();
 
     typeCost(TOTAL_PAID(), '-3');
-    expect(within(field(TOTAL_PAID())).queryByText(INVALID_PAID())).toBeNull();
+    expect(
+      within(labelledField(TOTAL_PAID())).queryByText(INVALID_PAID()),
+    ).toBeNull();
     await confirm();
-    expect(within(field(TOTAL_PAID())).getByText(INVALID_PAID())).toBeTruthy();
+    expect(
+      within(labelledField(TOTAL_PAID())).getByText(INVALID_PAID()),
+    ).toBeTruthy();
     await retypeInto(TOTAL_PAID(), MONEY_HINT(), '3.49');
 
-    expect(within(field(TOTAL_PAID())).queryByText(INVALID_PAID())).toBeNull();
+    expect(
+      within(labelledField(TOTAL_PAID())).queryByText(INVALID_PAID()),
+    ).toBeNull();
   });
 });
 
@@ -351,7 +353,7 @@ describe('a package of a different size', () => {
     expect(screen.queryByLabelText(EACH_HOLDS())).toBeNull();
 
     askSize();
-    expect(field(EACH_HOLDS())).toBeTruthy();
+    expect(labelledField(EACH_HOLDS())).toBeTruthy();
   });
 
   it('stays the stack’s own restock when no size is typed', async () => {
@@ -459,11 +461,11 @@ describe('a package of a different size', () => {
     await confirm();
     await server.receives(RestockPantryItemDocument);
 
-    expect(within(field(EACH_HOLDS())).getByText(REFUSED)).toBeTruthy();
+    expect(within(labelledField(EACH_HOLDS())).getByText(REFUSED)).toBeTruthy();
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(screen.getByText(TITLE())).toBeOnTheScreen();
     await retypeInto(EACH_HOLDS(), SIZE_HINT(), '4');
-    expect(within(field(EACH_HOLDS())).queryByText(REFUSED)).toBeNull();
+    expect(within(labelledField(EACH_HOLDS())).queryByText(REFUSED)).toBeNull();
     await confirm();
     await server.receives(RestockPantryItemDocument, 2);
   });
@@ -491,7 +493,9 @@ describe('a package of a different size', () => {
     await confirm();
 
     expect(
-      within(field(QUANTITY())).getByText(t('packageSize.wholePackages')),
+      within(labelledField(QUANTITY())).getByText(
+        t('packageSize.wholePackages'),
+      ),
     ).toBeTruthy();
     expect(screen.getByText(t('packageSize.unitRequired'))).toBeTruthy();
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);

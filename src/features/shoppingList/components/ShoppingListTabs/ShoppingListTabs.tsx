@@ -390,6 +390,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
             >
               {showEmptyState ? (
                 <SwipeAwareScrollComponent
+                  testID={shoppingListTestIDs.emptyListScroll}
                   contentContainerStyle={styles.emptyScrollContent}
                   refreshControl={
                     onRefresh ? (

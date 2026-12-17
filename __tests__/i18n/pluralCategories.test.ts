@@ -61,8 +61,7 @@ describe('i18n config on an engine without Intl.PluralRules', () => {
     jest.resetModules();
     // `require`, not dynamic `import()` — this Jest config runs without
     // --experimental-vm-modules, so `import()` rejects rather than loading.
-    const config =
-      jest.requireActual<typeof import('#i18n/config')>('#i18n/config');
+    const config = require('#i18n/config') as typeof import('#i18n/config');
 
     // Reaching here at all is the assertion: the import must not throw.
     expect(typeof config.getI18n().t('labels.error')).toBe('string');

@@ -8,14 +8,6 @@ import {
 
 import { SearchBar } from '../SearchBar';
 
-jest.mock('#services/haptic/HapticService', () => ({
-  HapticService: {
-    selection: jest.fn(),
-    impact: jest.fn(),
-    notification: jest.fn(),
-  },
-}));
-
 describe('SearchBar', () => {
   const defaultProps = {
     value: '',

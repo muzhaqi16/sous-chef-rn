@@ -1,9 +1,15 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
-import type { ViewProps } from 'react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
+  settled,
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
 import {
@@ -11,7 +17,8 @@ import {
   aShoppingList,
   type ShoppingListLineSeed,
 } from '#/test-utils/builders/shoppingList';
-import { drainTimers } from '#/test-utils/drainTimers';
+import { labelledField } from '#/test-utils/labelledField';
+import { AUTOCOMPLETE_QUIET_MS } from '#features/catalog/hooks/useAutocompleteSearch';
 import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal';
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -19,108 +26,7 @@ import { UnitType } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
-
-jest.mock('#components/atoms/BottomSheetFormScrollView', () => {
-  const RN = require('react-native');
-  return {
-    BottomSheetFormScrollView: (props: ViewProps) =>
-      require('react').createElement(RN.View, props),
-  };
-});
-
-jest.mock('#components/organisms/Header', () => {
-  const RN = require('react-native');
-  const R = require('react');
-  return {
-    // Actions are rendered, not just the title: the confirm tap is the only way
-    // to observe what the sheet sends.
-    Header: ({
-      title,
-      rightActions = [],
-    }: {
-      title: string;
-      rightActions?: Array<{ icon: string; onPress: () => void }>;
-    }) =>
-      R.createElement(
-        RN.View,
-        null,
-        R.createElement(RN.Text, null, title),
-        ...rightActions.map((action, index) =>
-          R.createElement(
-            RN.Text,
-            {
-              key: index,
-              testID: `header-action-${action.icon}`,
-              onPress: action.onPress,
-            },
-            action.icon,
-          ),
-        ),
-      ),
-  };
-});
-
-jest.mock('#components/molecules/FractionInput', () => {
-  const RN = require('react-native');
-  const R = require('react');
-  return {
-    FractionInput: ({
-      label,
-      value,
-      onChangeText,
-    }: {
-      label: string;
-      value?: string;
-      onChangeText?: (text: string) => void;
-    }) =>
-      R.createElement(
-        RN.View,
-        null,
-        R.createElement(RN.Text, null, label),
-        R.createElement(RN.TextInput, {
-          testID: 'move-to-pantry-quantity',
-          value,
-          onChangeText,
-        }),
-      ),
-  };
-});
-
-jest.mock('#components/atoms/FormInput', () => {
-  const RN = require('react-native');
-  const R = require('react');
-  return {
-    FormInput: ({
-      label,
-      value,
-      onChangeText,
-      placeholder,
-      error,
-    }: {
-      label: string;
-      value?: string;
-      onChangeText?: (text: string) => void;
-      placeholder?: string;
-      error?: string;
-    }) =>
-      R.createElement(
-        RN.View,
-        null,
-        R.createElement(RN.Text, null, label),
-        R.createElement(RN.TextInput, {
-          testID: `move-to-pantry-field-${label}`,
-          value,
-          onChangeText,
-          placeholder,
-        }),
-        error ? R.createElement(RN.Text, null, error) : null,
-      ),
-  };
-});
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
+import { localizeNumericHint } from '#utils/formatters/number';
 
 const LINE_ID = 'sli-1';
 const SIZE_UNIT = shoppingListTestIDs.moveToPantryPackageSizeUnit;
@@ -160,6 +66,9 @@ const findingUnits = () =>
     };
   });
 
+/** This case's server, which finds the units. */
+let server: EdgeServer;
+
 /** Milk, 2 gal, to buy: the line the sheet moves, unless a case says. */
 const milk = (line: Partial<ShoppingListLineSeed> = {}) =>
   aListLine({
@@ -194,38 +103,69 @@ const renderSheet = (
       aShoppingList({ id: 'list-1', lines: [line] }),
       theReference({ units: UNITS }),
     ],
-    link: findingUnits().link,
+    link: server.link,
   });
 
-const confirm = () =>
-  fireEvent.press(screen.getByTestId('header-action-checkmark'));
+const quantityInput = () =>
+  within(labelledField(t('labels.quantity'))).getByPlaceholderText(
+    localizeNumericHint(t('labels.eG1114Or15')),
+  );
+const totalPaidInput = () =>
+  within(labelledField(t('labels.totalPaid'))).getByPlaceholderText(
+    localizeNumericHint('0.00'),
+  );
+const packageSizeInput = () =>
+  within(labelledField(t('packageSize.eachHolds'))).getByPlaceholderText(
+    localizeNumericHint(t('labels.eG145')),
+  );
+
+/** Lets the checks and the move a press or an edit started finish. */
+const finished = () => act(async () => undefined);
+
+/** Presses Move to Pantry, and lets its checks and the move finish. */
+const confirm = async () => {
+  await userEvent
+    .setup()
+    .press(screen.getByRole('button', { name: t('moveToPantry.title') }));
+  await finished();
+};
 const typeQuantity = (text: string) =>
-  fireEvent.changeText(screen.getByTestId('move-to-pantry-quantity'), text);
-const quantity = () =>
-  screen.getByTestId('move-to-pantry-quantity').props.value;
-const totalPaid = () =>
-  screen.getByTestId('move-to-pantry-field-Total paid').props.value;
-const packageSize = () =>
-  screen.getByTestId('move-to-pantry-field-Each holds').props.value;
+  fireEvent.changeText(quantityInput(), text);
 const lineUnitField = () =>
   screen.getByPlaceholderText(t('moveToPantry.unitPlaceholder'));
 
-/** Types `unit` into a unit field and picks it from what the server finds. */
+/**
+ * Types `unit` into a unit field, steps the field's search pause, and picks it
+ * from what the server finds.
+ */
 async function pickUnit(
   field: ReturnType<typeof screen.getByTestId>,
   unit: Picked,
 ) {
+  const nth = server.requestsFor(SearchUnitsDocument).length + 1;
   fireEvent.changeText(field, unit);
-  await drainTimers();
+  await act(() => jest.advanceTimersByTimeAsync(AUTOCOMPLETE_QUIET_MS));
+  await server.requested(SearchUnitsDocument, nth);
+  await server.answered(SearchUnitsDocument, nth);
+  fireEvent.press(screen.getByText(ROW_OF[unit]));
+}
+
+/**
+ * As `pickUnit`, for a term searched before: it answers from the cache and
+ * sends nothing, so no request is awaited.
+ */
+async function pickUnitAfterPause(
+  field: ReturnType<typeof screen.getByTestId>,
+  unit: Picked,
+) {
+  fireEvent.changeText(field, unit);
+  await act(() => jest.advanceTimersByTimeAsync(AUTOCOMPLETE_QUIET_MS));
   fireEvent.press(screen.getByText(ROW_OF[unit]));
 }
 
 /** Types one package's size, then picks its unit or types one. */
 async function typeSize(size: string, unit?: Picked | { typed: string }) {
-  fireEvent.changeText(
-    screen.getByTestId('move-to-pantry-field-Each holds'),
-    size,
-  );
+  fireEvent.changeText(packageSizeInput(), size);
   if (unit === undefined) return;
   if (typeof unit === 'object') {
     fireEvent.changeText(screen.getByTestId(SIZE_UNIT), unit.typed);
@@ -235,7 +175,7 @@ async function typeSize(size: string, unit?: Picked | { typed: string }) {
 }
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  server = findingUnits();
 });
 
 afterEach(() => {
@@ -253,15 +193,15 @@ describe('MoveToPantryModal', () => {
       // user can fix.
       renderSheet({ selectedPantryId: null });
 
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(screen.getByText('Please select a pantry')).toBeTruthy();
       expect(defaultProps.onConfirm).not.toHaveBeenCalled();
     });
   });
 
   it('reports an emptied unit field, not only on confirm', async () => {
+    jest.useFakeTimers();
     // The rule reports on the TEXT while reading the id, and the field writes
     // the text before dropping the id — so the write that empties the field
     // leaves nothing to re-run it.
@@ -270,7 +210,7 @@ describe('MoveToPantryModal', () => {
     await pickUnit(lineUnitField(), 'kg');
     fireEvent.changeText(lineUnitField(), '');
 
-    await drainTimers();
+    await finished();
     expect(screen.getByText(t('moveToPantry.selectUnitError'))).toBeTruthy();
   });
 
@@ -280,9 +220,8 @@ describe('MoveToPantryModal', () => {
     renderSheet();
 
     fireEvent.changeText(lineUnitField(), 'flagon');
-    confirm();
+    await confirm();
 
-    await drainTimers();
     expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
     expect(defaultProps.onConfirm).not.toHaveBeenCalled();
   });
@@ -292,7 +231,7 @@ describe('MoveToPantryModal', () => {
     ['the item name', ['Milk']],
     ['the pantry options', ['Kitchen Pantry', 'Garage']],
     ['a Default badge on the default pantry', ['Default']],
-    ['the Quantity input', ['Quantity']],
+    ['the Quantity input, marked required', ['Quantity *']],
     ['the Storage Type section', ['Storage Type']],
     ['every storage state', ['Ambient', 'Refrigerated', 'Frozen']],
     ['the Expiration Date section', ['Expiration Date']],
@@ -409,7 +348,7 @@ describe('MoveToPantryModal', () => {
             aShoppingList({ id: 'list-1', lines: [purchased] }),
             theReference({ units: [...UNITS, ...held] }),
           ],
-          link: findingUnits().answers(
+          link: server.answers(
             MoveToPantryPurchaseInfoDocument,
             purchaseOf(unit),
           ).link,
@@ -420,10 +359,11 @@ describe('MoveToPantryModal', () => {
         view.rerender(<MoveToPantryModal {...props} />);
       };
       view.rerender(<MoveToPantryModal {...props} />);
-      await drainTimers();
+      await server.answered(MoveToPantryPurchaseInfoDocument);
       if (warm) {
+        // Read once, the purchase opens from the cache.
         reopen();
-        await drainTimers();
+        await settled();
       }
       expect(screen.getByText(header)).toBeTruthy();
       return { onConfirm, onClose, reopen };
@@ -440,8 +380,7 @@ describe('MoveToPantryModal', () => {
         header: 'Purchased: 6 can',
       });
 
-      confirm();
-      await drainTimers();
+      await confirm();
 
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -453,9 +392,9 @@ describe('MoveToPantryModal', () => {
     it('prefills the amounts that were bought, not the ones requested', async () => {
       await openWithPurchase();
 
-      expect(quantity()).toBe('5');
+      expect(quantityInput()).toHaveDisplayValue('5');
       // The field shows the TOTAL; the API stores the $0.59 per unit.
-      expect(totalPaid()).toBe('2.95');
+      expect(totalPaidInput()).toHaveDisplayValue('2.95');
     });
 
     it('prefills a fractional purchased quantity as a cooking fraction', async () => {
@@ -465,7 +404,7 @@ describe('MoveToPantryModal', () => {
         header: 'Purchased: 1 1/4 gal',
       });
 
-      expect(quantity()).toBe('1 1/4');
+      expect(quantityInput()).toHaveDisplayValue('1 1/4');
     });
 
     it('rounds a purchased quantity no fraction fits to three decimals', async () => {
@@ -475,15 +414,14 @@ describe('MoveToPantryModal', () => {
         header: 'Purchased: 177.441 gal',
       });
 
-      expect(quantity()).toBe('177.441');
+      expect(quantityInput()).toHaveDisplayValue('177.441');
     });
 
     it('sends the total paid, which the server records exactly', async () => {
       const { onConfirm } = await openWithPurchase();
 
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalled();
       const sent = onConfirm.mock.calls[0][0];
       expect(sent.amount).toEqual({
@@ -498,12 +436,9 @@ describe('MoveToPantryModal', () => {
     it('asks for no amount paid, and sends none, when the list asks no price', async () => {
       const { onConfirm } = await openWithPurchase({ askPrice: false });
 
-      expect(
-        screen.queryByTestId('move-to-pantry-field-Total paid'),
-      ).toBeNull();
-      confirm();
+      expect(screen.queryByLabelText(t('labels.totalPaid'))).toBeNull();
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalled();
       expect(onConfirm.mock.calls[0][0].totalCost).toBeUndefined();
     });
@@ -512,10 +447,7 @@ describe('MoveToPantryModal', () => {
       const INVALID_PAID =
         'Enter the amount paid, like 3.49, or leave it empty.';
       const typeTotal = (text: string) =>
-        fireEvent.changeText(
-          screen.getByTestId('move-to-pantry-field-Total paid'),
-          text,
-        );
+        fireEvent.changeText(totalPaidInput(), text);
 
       // It was dropped without a word, or sent below zero.
       it.each(['-3', '4,99x'])(
@@ -524,9 +456,8 @@ describe('MoveToPantryModal', () => {
           const { onConfirm } = await openWithPurchase();
 
           typeTotal(typed);
-          confirm();
+          await confirm();
 
-          await drainTimers();
           expect(screen.getByText(INVALID_PAID)).toBeTruthy();
           expect(onConfirm).not.toHaveBeenCalled();
         },
@@ -535,16 +466,14 @@ describe('MoveToPantryModal', () => {
       it('clears the refusal once fixed, and sends the total', async () => {
         const { onConfirm } = await openWithPurchase();
         typeTotal('4,99x');
-        confirm();
-        await drainTimers();
+        await confirm();
         expect(screen.getByText(INVALID_PAID)).toBeTruthy();
 
         typeTotal('3.49');
-        await drainTimers();
+        await finished();
         expect(screen.queryByText(INVALID_PAID)).toBeNull();
-        confirm();
+        await confirm();
 
-        await drainTimers();
         expect(onConfirm).toHaveBeenCalledWith(
           expect.objectContaining({ totalCost: 3.49 }),
         );
@@ -557,10 +486,9 @@ describe('MoveToPantryModal', () => {
       typeQuantity('3');
 
       // The total follows the quantity; the unit price is what was paid.
-      expect(totalPaid()).toBe('1.77');
+      expect(totalPaidInput()).toHaveDisplayValue('1.77');
 
-      confirm();
-      await drainTimers();
+      await confirm();
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: { measured: { quantity: 3, unitId: 'unit-gal' } },
@@ -572,9 +500,8 @@ describe('MoveToPantryModal', () => {
     it('closes once the move stands', async () => {
       const { onClose } = await openWithPurchase();
 
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(onClose).toHaveBeenCalled();
     });
 
@@ -583,14 +510,14 @@ describe('MoveToPantryModal', () => {
         onConfirm: jest.fn().mockResolvedValue(false),
       });
 
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
     });
 
     it('sends a whole count of jars with their size as packages', async () => {
+      jest.useFakeTimers();
       // A 22 oz jar moving onto a 32 oz stack keeps its size, counted in jars.
       const { onConfirm } = await openWithPurchase({
         line: JAR_LINE,
@@ -598,9 +525,8 @@ describe('MoveToPantryModal', () => {
       });
 
       await typeSize('22', 'kg');
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: {
@@ -615,15 +541,15 @@ describe('MoveToPantryModal', () => {
     });
 
     it('sends a count of cans in a case as what the case holds', async () => {
+      jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase({
         line: JAR_LINE,
         header: 'Purchased: 5 jar',
       });
 
       await typeSize('10', 'can');
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: { packages: { count: 5, unitId: 'unit-jar' } },
@@ -638,12 +564,12 @@ describe('MoveToPantryModal', () => {
     // A size is one package's: beside an amount (5 gallons) it would read as
     // five packages of it, so the sheet asks instead of sending it.
     it('refuses a package size beside an amount, on the size', async () => {
+      jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase();
 
       await typeSize('22', 'kg');
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(screen.getByText(NEEDS_COUNT)).toBeTruthy();
       expect(onConfirm).not.toHaveBeenCalled();
     });
@@ -651,12 +577,12 @@ describe('MoveToPantryModal', () => {
     // 64 fl oz with a size of 1 box is one box of 64 fl oz, stated the other
     // way round.
     it('reads an amount with a count of packages in its size as that many packages of it', async () => {
+      jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase();
 
       await typeSize('1', 'box');
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: {
@@ -677,8 +603,8 @@ describe('MoveToPantryModal', () => {
 
       reopen();
 
-      await drainTimers();
-      expect(packageSize()).toBe('');
+      await settled();
+      expect(packageSizeInput()).toHaveDisplayValue('');
     });
 
     describe('with the units the device holds', () => {
@@ -700,9 +626,8 @@ describe('MoveToPantryModal', () => {
         await typeSize('1', { typed: 'cartoon' });
         // Named as it is typed: nothing says it is unknown.
         expect(screen.queryByText(/isn't a unit we know/)).toBeNull();
-        confirm();
+        await confirm();
 
-        await drainTimers();
         expect(onConfirm).toHaveBeenCalledWith(
           expect.objectContaining({
             amount: {
@@ -715,7 +640,7 @@ describe('MoveToPantryModal', () => {
             totalCost: 2.95,
           }),
         );
-        expect(screen.getByTestId(SIZE_UNIT).props.value).toBe('carton');
+        expect(screen.getByTestId(SIZE_UNIT)).toHaveDisplayValue('carton');
       });
 
       it('says a typed unit nobody can name is not one it knows', async () => {
@@ -723,9 +648,8 @@ describe('MoveToPantryModal', () => {
         const { onConfirm } = await openWithPurchase({ held: [CARTON] });
 
         await typeSize('1', { typed: 'flagon' });
-        confirm();
+        await confirm();
 
-        await drainTimers();
         expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
         expect(onConfirm).not.toHaveBeenCalled();
       });
@@ -734,23 +658,25 @@ describe('MoveToPantryModal', () => {
     // Bought as 5 gal for $2.95, stocked as 1 box of 5 gal: the same purchase,
     // so the same $2.95, never 1 × the price of a gallon.
     it('keeps what was paid when the purchase is restated in another unit', async () => {
+      // Box is picked twice, and its second search sends nothing.
+      jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase();
 
       typeQuantity('1');
-      expect(totalPaid()).toBe('0.59');
-      await pickUnit(lineUnitField(), 'box');
-      expect(totalPaid()).toBe('2.95');
+      expect(totalPaidInput()).toHaveDisplayValue('0.59');
+      await pickUnitAfterPause(lineUnitField(), 'box');
+      expect(totalPaidInput()).toHaveDisplayValue('2.95');
       // Back in the unit it was paid in, the price follows the quantity again.
-      await pickUnit(lineUnitField(), 'gal');
+      await pickUnitAfterPause(lineUnitField(), 'gal');
       typeQuantity('2');
-      expect(totalPaid()).toBe('1.18');
-      await pickUnit(lineUnitField(), 'box');
-      expect(totalPaid()).toBe('2.95');
+      expect(totalPaidInput()).toHaveDisplayValue('1.18');
+      await pickUnitAfterPause(lineUnitField(), 'box');
+      expect(totalPaidInput()).toHaveDisplayValue('2.95');
 
-      await typeSize('5', 'kg');
-      confirm();
+      fireEvent.changeText(packageSizeInput(), '5');
+      await pickUnitAfterPause(screen.getByTestId(SIZE_UNIT), 'kg');
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: {
@@ -766,12 +692,12 @@ describe('MoveToPantryModal', () => {
     });
 
     it('still refuses a part of a package in the size', async () => {
+      jest.useFakeTimers();
       const { onConfirm } = await openWithPurchase();
 
       await typeSize('1.5', 'box');
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(screen.getByText(NEEDS_COUNT)).toBeTruthy();
       expect(onConfirm).not.toHaveBeenCalled();
     });
@@ -779,21 +705,22 @@ describe('MoveToPantryModal', () => {
     // The rule reads the quantity but reports on the size, so fixing the count
     // has to re-run it.
     it('clears the size refusal once the count is fixed', async () => {
+      jest.useFakeTimers();
       await openWithPurchase({ line: JAR_LINE, header: 'Purchased: 5 jar' });
 
       typeQuantity('2.5');
       await typeSize('22', 'kg');
-      confirm();
-      await drainTimers();
+      await confirm();
       expect(screen.getByText(NEEDS_COUNT)).toBeTruthy();
 
       typeQuantity('2');
 
-      await drainTimers();
+      await finished();
       expect(screen.queryByText(NEEDS_COUNT)).toBeNull();
     });
 
     it('raises no size refusal while the count is still being typed', async () => {
+      jest.useFakeTimers();
       await openWithPurchase({
         price: 1,
         line: JAR_LINE,
@@ -802,8 +729,8 @@ describe('MoveToPantryModal', () => {
       await typeSize('22', 'kg');
 
       typeQuantity('2.5');
-      await drainTimers();
-      expect(totalPaid()).toBe('2.5');
+      await finished();
+      expect(totalPaidInput()).toHaveDisplayValue('2.5');
 
       expect(screen.queryByText(NEEDS_COUNT)).toBeNull();
     });
@@ -814,6 +741,7 @@ describe('MoveToPantryModal', () => {
     it.each(['cold', 'warm'])(
       'takes a size beside a count the purchase was recorded in (%s cache)',
       async warmth => {
+        jest.useFakeTimers();
         const { onConfirm } = await openWithPurchase({
           unit: { symbol: 'jar', type: UnitType.Count },
           line: NO_UNIT_LINE,
@@ -822,9 +750,8 @@ describe('MoveToPantryModal', () => {
         });
 
         await typeSize('22', 'kg');
-        confirm();
+        await confirm();
 
-        await drainTimers();
         expect(onConfirm).toHaveBeenCalledWith(
           expect.objectContaining({
             amount: {
@@ -844,9 +771,8 @@ describe('MoveToPantryModal', () => {
       const { onConfirm } = await openWithPurchase();
 
       await typeSize('22');
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(screen.getByText(t('errors.field.netWeight'))).toBeTruthy();
       expect(onConfirm).not.toHaveBeenCalled();
     });
@@ -859,9 +785,8 @@ describe('MoveToPantryModal', () => {
         header: 'Purchased: 5 lb',
       });
 
-      confirm();
+      await confirm();
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalled();
       expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe(
         'u-purchase',
@@ -874,8 +799,7 @@ describe('MoveToPantryModal', () => {
       // win over the one the line and the header show.
       const { onConfirm } = await openWithPurchase({ warm: true });
 
-      confirm();
-      await drainTimers();
+      await confirm();
       expect(onConfirm).toHaveBeenCalled();
 
       // The line's unit, not `u-purchase`.
@@ -891,8 +815,8 @@ describe('MoveToPantryModal', () => {
         header: 'Shopping list quantity: 2 gal',
       });
 
-      expect(quantity()).toBe('2');
-      expect(totalPaid()).toBe('');
+      expect(quantityInput()).toHaveDisplayValue('2');
+      expect(totalPaidInput()).toHaveDisplayValue('');
     });
   });
 

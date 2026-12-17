@@ -1,12 +1,10 @@
 import { handleStoreRehydration, useStore } from '../index';
-import { errorService } from '#services/errorService';
+import { Telemetry } from '#services/telemetry';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { requirePlatform } from '#platform/install';
 import { telemetryDefaults } from '#store/slices/telemetrySlice';
 import { STORAGE_KEY } from '#store/persistedKeys';
 import type { User } from '#store/slices/authSlice';
-
-jest.mock('#services/errorService');
 
 const SIGNED_IN: User = {
   id: 'user-1',
@@ -25,9 +23,10 @@ describe('handleStoreRehydration', () => {
     // isHydrated must flip even on failure, or RootNavigator hangs forever on
     // the loading screen (it gates first paint on isHydrated).
     expect(useStore.getState().isHydrated).toBe(true);
-    expect(errorService.reportError).toHaveBeenCalledWith(err, {
-      operation: 'storeHydration',
-    });
+    expect(Telemetry.trackError).toHaveBeenCalledWith(
+      'rehydrate boom',
+      expect.objectContaining({ operation: 'storeHydration' }),
+    );
   });
 
   describe('the telemetry flags', () => {
@@ -55,12 +54,12 @@ describe('handleStoreRehydration', () => {
   });
 
   it('does not report to telemetry on successful rehydration', () => {
-    (errorService.reportError as jest.Mock).mockClear();
+    jest.mocked(Telemetry.trackError).mockClear();
 
     const state = useStore.getState();
     handleStoreRehydration(state, undefined);
 
-    expect(errorService.reportError).not.toHaveBeenCalled();
+    expect(Telemetry.trackError).not.toHaveBeenCalled();
     expect(useStore.getState().isHydrated).toBe(true);
   });
 });

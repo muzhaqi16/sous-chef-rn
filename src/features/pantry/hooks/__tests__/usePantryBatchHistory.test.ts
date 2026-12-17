@@ -4,22 +4,14 @@ import {
   aPantryItemBatch,
   type PantryItemBatchSeed,
 } from '#/test-utils/builders/pantry';
+import { act } from '@testing-library/react-native';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { usePantryBatchHistory } from '../usePantryBatchHistory';
 
 /** A stack whose batches the device holds. */
 const stackWith = (...batches: PantryItemBatchSeed[]) =>
   aPantry({ id: 'p1', items: [aPantryItem({ id: 'pi-1', batches })] });
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe('usePantryBatchHistory', () => {
   it('lists active batches first, soonest to expire first', async () => {
@@ -45,7 +37,6 @@ describe('usePantryBatchHistory', () => {
         ),
       ],
     });
-    await drainTimers();
 
     expect(result.current.batches.map(b => b.id)).toEqual(['b3', 'b2', 'b1']);
     expect(result.current.activeCount).toBe(2);
@@ -69,10 +60,9 @@ describe('usePantryBatchHistory', () => {
         ),
       ],
     });
-    await drainTimers();
     expect(result.current.activeCount).toBe(2);
 
-    await drained(async () => {
+    act(() => {
       seedDevice(
         stackWith(
           aPantryItemBatch({
@@ -84,7 +74,6 @@ describe('usePantryBatchHistory', () => {
           b2,
         ),
       );
-      await Promise.resolve();
     });
 
     expect(result.current.activeCount).toBe(1);

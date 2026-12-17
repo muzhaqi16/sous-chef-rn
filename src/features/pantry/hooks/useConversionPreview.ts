@@ -43,7 +43,8 @@ interface ConversionPreviewResult {
   confidence: number | null;
 }
 
-const DEBOUNCE_MS = 500;
+/** How long the amount holds still before the server is asked. */
+export const DEBOUNCE_MS = 500;
 
 /** One side of "1 1/4 cup ≈ 295.74 mL", in its own unit's notation. */
 const formatSide = (

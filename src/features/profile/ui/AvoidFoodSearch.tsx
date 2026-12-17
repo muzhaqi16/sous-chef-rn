@@ -10,7 +10,7 @@ import { useAvoidFoodSearch } from './useAvoidFoodSearch';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 /** The API allows 30 food searches a minute, so the field waits for typing to pause. */
-const SEARCH_QUIET_MS = 500;
+export const SEARCH_QUIET_MS = 500;
 
 interface AvoidFoodSearchProps {
   onPick: (food: { id: string; name: string }) => void;

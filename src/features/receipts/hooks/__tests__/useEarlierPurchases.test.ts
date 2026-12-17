@@ -1,4 +1,5 @@
 import type { OperationVariables } from '@apollo/client';
+import { act } from '@testing-library/react-native';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import {
@@ -12,7 +13,6 @@ import {
   checkInAnswer,
   sentLinesOf,
 } from '#/test-utils/builders/receipt';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
 import { useReceiptCheckIn } from '../useReceiptCheckIn';
 import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
@@ -69,12 +69,7 @@ const onDevice = <T>(hook: () => T, server: EdgeServer) =>
     link: server.link,
   });
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
 afterEach(() => {
-  jest.useRealTimers();
   useStore.setState({ isOnline: true, apiReachable: null });
 });
 
@@ -91,7 +86,7 @@ describe('useEarlierPurchases', () => {
       ]),
     );
     const { result } = onDevice(() => useEarlierPurchases('item-eggs'), server);
-    await drainTimers();
+    await server.answered(EarlierPurchasesOfItemDocument);
 
     expect(server.requestsFor(EarlierPurchasesOfItemDocument)).toEqual([
       expect.objectContaining({ homeId: HOME, itemId: 'item-eggs' }),
@@ -118,7 +113,7 @@ describe('useEarlierPurchases', () => {
             ),
     );
     const { result } = onDevice(() => useEarlierPurchases('item-eggs'), server);
-    await drainTimers();
+    await server.answered(EarlierPurchasesOfItemDocument, 2);
 
     expect(
       server
@@ -137,13 +132,13 @@ describe('useEarlierPurchases', () => {
     );
     useStore.setState({ isOnline: false, apiReachable: null });
     const offline = onDevice(() => useEarlierPurchases('item-eggs'), server);
-    await drainTimers();
+    await server.answered(EarlierPurchasesOfItemDocument);
     expect(offline.result.current).toEqual({ purchases: [], state: 'offline' });
     offline.unmount();
 
     useStore.setState({ isOnline: true, apiReachable: true });
     const online = onDevice(() => useEarlierPurchases('item-eggs'), server);
-    await drainTimers();
+    await server.answered(EarlierPurchasesOfItemDocument, 2);
     expect(online.result.current).toEqual({ purchases: [], state: 'error' });
   });
 
@@ -169,12 +164,11 @@ describe('useEarlierPurchases', () => {
       () => useEarlierPurchases(itemId),
       server,
     );
-    await drainTimers();
+    await server.answered(EarlierPurchasesOfItemDocument);
     expect(result.current.purchases.map(({ id }) => id)).toEqual([EGGS]);
 
     itemId = null;
     rerender(undefined);
-    await drainTimers();
 
     expect(result.current).toEqual({ purchases: [], state: 'empty' });
   });
@@ -204,7 +198,7 @@ describe('useEarlierPurchases', () => {
       }),
       server,
     );
-    await drainTimers();
+    await server.answered(EarlierPurchasesOfItemDocument);
     const [shown] = result.current.earlier.purchases;
     expect(shown?.id).toBe(EGGS);
     const picked: PickedPurchase = { id: EGGS, seen: shown!.seen };
@@ -223,8 +217,8 @@ describe('useEarlierPurchases', () => {
       currencyCode: 'USD',
     });
     if (!('line' in eggs)) throw new Error(`the line needs ${eggs.needs}`);
-    await drained(() =>
-      result.current.checkIn(
+    await act(async () => {
+      await result.current.checkIn(
         {
           checkInIds: ['check-in-1'],
           pantryId: 'pantry-1',
@@ -232,8 +226,8 @@ describe('useEarlierPurchases', () => {
           storeId: 'store-1',
         },
         [eggs.line],
-      ),
-    );
+      );
+    });
 
     const [sent] = server.requestsFor(CreateReceiptCheckInDocument);
     expect(sent && sentLinesOf(sent)[0]?.existingPurchase).toEqual({

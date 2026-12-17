@@ -4,15 +4,13 @@ import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSync
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { alertService } from '#services/alertService';
-import { errorService } from '#services/errorService';
+import { Telemetry } from '#services/telemetry';
 import { useStore } from '#store';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useHomeSelection } from '../useHomeSelection';
-
-jest.mock('#services/errorService');
 
 /** A home as the homes list hands it over; `pantries` the first its default. */
 const aListing = (
@@ -224,8 +222,8 @@ describe('making a home the default', () => {
       'Home not found',
     );
     // Reported too: `markAsDefault`'s fire-and-forget callers present nothing.
-    expect(errorService.reportError).toHaveBeenCalledWith(
-      expect.any(Error),
+    expect(Telemetry.trackError).toHaveBeenCalledWith(
+      expect.stringContaining(ErrorCode.NotFound),
       expect.objectContaining({ operation: expect.any(String) }),
     );
   });

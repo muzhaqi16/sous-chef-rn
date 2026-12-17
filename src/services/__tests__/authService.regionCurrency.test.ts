@@ -7,13 +7,6 @@
 // showing a currency the server never recorded, with every cost it takes
 // denominated in the one it did — and no second attempt, ever.
 
-const mockDeviceRegionCurrency = jest.fn();
-jest.mock('#domain/regionCurrency', () => ({
-  ...jest.requireActual('#domain/regionCurrency'),
-  deviceRegionCurrency: () => mockDeviceRegionCurrency(),
-}));
-
-jest.mock('#services/auth/deviceId');
 jest.mock('#native/storage/keychain', () => ({
   clearCredentials: jest.fn(),
   hasCredentials: jest.fn().mockResolvedValue(false),
@@ -34,6 +27,17 @@ import { authService } from '#services/authService';
 import { useStore } from '#store';
 
 const USER_ID = 'u1';
+
+const runtimeOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+/** The device's locale, as the runtime reports it; its region names a currency. */
+const deviceLocale = (locale: string) => {
+  jest
+    .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+    .mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...runtimeOptions.call(this), locale };
+    });
+};
 
 type State = ReturnType<typeof useStore.getState>;
 
@@ -114,9 +118,14 @@ const REFUSED: AnswerOf<typeof UpdateUserPreferencesDocument> = {
 /** The settings writes the server received. */
 const settingsWrites = () => server.requestsFor(UpdateUserPreferencesDocument);
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
-  mockDeviceRegionCurrency.mockReturnValue('EUR');
+  // Germany, whose currency is EUR.
+  deviceLocale('de-DE');
   useStore.getState().clearAuth();
   useStore.setState({ preferredCurrency: 'USD', userNavigationStates: {} });
   server = new EdgeServer();
@@ -213,7 +222,8 @@ describe('the region currency default', () => {
   });
 
   it('does nothing where the device names no currency', async () => {
-    mockDeviceRegionCurrency.mockReturnValue(null);
+    // A language with no region says nothing of a currency.
+    deviceLocale('sq');
 
     await signIn(null);
 

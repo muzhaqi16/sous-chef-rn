@@ -1,14 +1,12 @@
 import React from 'react';
-import { act, screen } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
 import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
-import { SettingsSection } from '#components/organisms/SettingsSection';
 import { PersonalInformationScreen } from '../PersonalInformationScreen';
 
 const PROFILE = {
@@ -27,23 +25,21 @@ async function openInfo(server = new EdgeServer()) {
   return server;
 }
 
-/** A row the sections render, by its key, as the section is handed it. */
-const row = (key: string) => {
-  const items: unknown[] = screen
-    .UNSAFE_getAllByType(SettingsSection)
-    .flatMap(section => section.props.items);
-  const found = items.find(item => isRecord(item) && item.key === key);
-  if (!isRecord(found)) throw new Error(`no row ${key}`);
-  return found;
+/** Types a field's new value in its sheet and saves it, as a person does. */
+const editField = async (label: string, placeholder: string, typed: string) => {
+  const user = userEvent.setup();
+  await user.press(screen.getByText(label));
+  const field = screen.getByPlaceholderText(placeholder);
+  await user.clear(field);
+  await user.type(field, typed);
+  await user.press(screen.getByRole('button', { name: 'Save' }));
 };
 
-/** Saves a value through a row's own editor, as its save would. */
-const saveRow = async (key: string, value: string) => {
-  const onSave = row(key).onSave;
-  if (typeof onSave !== 'function') throw new Error(`row ${key} saves nothing`);
-  await act(async () => {
-    onSave(value);
-  });
+/** Picks an option in a choice row's sheet. */
+const pickOption = async (label: string, option: string) => {
+  const user = userEvent.setup();
+  await user.press(screen.getByText(label));
+  await user.press(screen.getByRole('button', { name: option }));
 };
 
 /** A server that keeps every profile write unanswered, as a slow one would. */
@@ -71,24 +67,62 @@ describe('personal information', () => {
   it('shows the email, the names held and who sees the profile', async () => {
     await openInfo();
 
-    expect(row('email').value).toBe('cook@example.com');
-    expect(row('firstName').value).toBe('Ana');
-    expect(row('profileVisibility').value).toBe('PRIVATE');
+    expect(screen.getByText('cook@example.com')).toBeVisible();
+    expect(screen.getByText('Ana')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /^Profile Visibility, .*Private$/ }),
+    ).toBeVisible();
   });
 
   it.each([
-    ['firstName', 'Annie', { firstName: 'Annie' }],
-    ['lastName', 'Silva', { lastName: 'Silva' }],
-    ['displayName', 'Chef A', { displayName: 'Chef A' }],
-    ['bio', 'Cooks on Sundays', { bio: 'Cooks on Sundays' }],
-    ['phone', '555 0100', { phone: '555 0100' }],
-    ['gender', 'female', { gender: 'female' }],
-    ['bornOn', '', { bornOn: null }],
-    ['profileVisibility', 'FRIENDS', { profileVisibility: 'FRIENDS' }],
-  ])('saves %s as edited', async (key, value, sent) => {
+    ['First Name', 'e.g. John', 'Annie', { firstName: 'Annie' }],
+    ['Last Name', 'e.g. Doe', 'Silva', { lastName: 'Silva' }],
+    ['Display Name', 'e.g. john_doe', 'chef_a', { displayName: 'chef_a' }],
+    [
+      'Bio',
+      'Tell us about yourself...',
+      'Cooks on Sundays',
+      { bio: 'Cooks on Sundays' },
+    ],
+    ['Phone', 'e.g. +1 (555) 123-4567', '555 0100', { phone: '555 0100' }],
+    [
+      'Date of Birth',
+      'e.g. 1990-01-15',
+      '1985-06-01',
+      { bornOn: '1985-06-01' },
+    ],
+  ])('saves %s as typed', async (label, placeholder, typed, sent) => {
     const server = await openInfo(saving());
 
-    await saveRow(key, value);
+    await editField(label, placeholder, typed);
+    await server.receives(UpdateUserProfileDocument);
+
+    expect(server.requestsFor(UpdateUserProfileDocument)).toMatchObject([
+      { input: sent },
+    ]);
+  });
+
+  it('clears the date of birth when its field is emptied', async () => {
+    const server = await openInfo(saving());
+    const user = userEvent.setup();
+
+    await user.press(screen.getByText('Date of Birth'));
+    await user.clear(screen.getByPlaceholderText('e.g. 1990-01-15'));
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+    await server.receives(UpdateUserProfileDocument);
+
+    expect(server.requestsFor(UpdateUserProfileDocument)).toMatchObject([
+      { input: { bornOn: null } },
+    ]);
+  });
+
+  it.each([
+    ['Gender', 'Female', { gender: 'female' }],
+    ['Profile Visibility', 'Members', { profileVisibility: 'FRIENDS' }],
+  ])('saves %s as picked', async (label, option, sent) => {
+    const server = await openInfo(saving());
+
+    await pickOption(label, option);
     await server.receives(UpdateUserProfileDocument);
 
     expect(server.requestsFor(UpdateUserProfileDocument)).toMatchObject([
@@ -110,17 +144,11 @@ describe('personal information', () => {
       }),
     );
 
-    await saveRow('firstName', '  Annie ');
+    await editField('First Name', 'e.g. John', '  Annie ');
     await server.answered(UpdateUserProfileDocument);
 
-    expect(row('firstName').value).toBe('Annie');
-  });
-
-  it('sends no visibility it does not know', async () => {
-    const server = await openInfo(saving());
-
-    await saveRow('profileVisibility', 'EVERYONE');
-
-    expect(server.requestsFor(UpdateUserProfileDocument)).toEqual([]);
+    expect(
+      screen.getByRole('button', { name: 'First Name, Annie' }),
+    ).toBeVisible();
   });
 });

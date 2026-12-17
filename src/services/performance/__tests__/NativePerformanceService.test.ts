@@ -44,10 +44,6 @@ jest.mock('#native/StartupMark', () => ({
   },
 }));
 
-jest.mock('#config/env', () => ({
-  env: { API_URL: 'https://api.example.com/graphql' },
-}));
-
 // Environment is auto-mocked via jest.setup.js; override `getApiConfig` so
 // the perf-API URL matches the assertions below.
 import { Environment } from '#utils/environment';
@@ -405,34 +401,45 @@ describe('NativePerformanceService', () => {
       expect(StartupMark.reportFullyDrawn).toHaveBeenCalledTimes(1);
     });
 
-    /** Load the service with the profiler reporting a given armed state. */
-    const loadWithProfiler = (armed: boolean, probeAttached = true) => {
+    /**
+     * A launch of a build that profiles startup: whether the native profiler
+     * armed, and whether the interop global the view-manager probe wraps exists.
+     */
+    const launchProfiled = (armed: boolean, interopInstalled = true) => {
       jest.resetModules();
-      jest.doMock('../startupProfiling', () => ({
-        isStartupProfilerArmed: () => armed,
-        setStartupProfilerArmed: jest.fn(),
-        HERMES_PROFILE_STARTUP: true,
-        STARTUP_WINDOW_MS: 10_000,
-        STARTUP_PROFILE_FILENAME: 'startup.cpuprofile',
-        FALLBACK_PROFILE_FILENAME: 'startup-fallback.cpuprofile',
-        VIEW_MANAGER_REPORT_FILENAME: 'viewmanagers.json',
-      }));
-      jest.doMock('../viewManagerProbe', () => ({
-        didViewManagerProbeAttach: () => probeAttached,
-        summarizeViewManagerConstants: () => '{"rows":[]}',
-      }));
+      jest.doMock('#native/generatedEnv', () => {
+        const actual = jest.requireActual('#native/generatedEnv');
+        return {
+          ...actual,
+          generatedEnv: {
+            ...actual.generatedEnv,
+            HERMES_PROFILE_STARTUP: 'true',
+          },
+        };
+      });
+      const mark = require('#native/StartupMark').StartupMark;
+      mark.startProfiling.mockReturnValue(armed);
+      global.RN$LegacyInterop_UIManager_getConstantsForViewManager =
+        interopInstalled ? () => ({}) : undefined;
+      require('../armStartupProfiling');
       return {
         svc: require('../NativePerformanceService').NativePerformanceService,
-        mark: require('#native/StartupMark').StartupMark,
+        mark,
         // `resetModules` gives the re-required service a FRESH telemetry mock,
         // so asserting on the outer `Telemetry` would test the wrong object.
         telemetry: require('#services/telemetry').Telemetry,
       };
     };
 
+    /** The view-manager report written beside the profile. */
+    const viewManagerReport = (mark: { writeTextFile: jest.Mock }) => {
+      const [[filename, report]] = mark.writeTextFile.mock.calls;
+      return { filename, report: JSON.parse(report) };
+    };
+
     afterEach(() => {
-      jest.dontMock('../startupProfiling');
-      jest.dontMock('../viewManagerProbe');
+      jest.dontMock('#native/generatedEnv');
+      global.RN$LegacyInterop_UIManager_getConstantsForViewManager = undefined;
       jest.resetModules();
     });
 
@@ -441,7 +448,7 @@ describe('NativePerformanceService', () => {
       // put a poisoned point into the very series used for build-over-build
       // comparison, so the metric is skipped — while `reportFullyDrawn()`,
       // which is the marker rather than the measurement, still fires.
-      const { svc, mark, telemetry } = loadWithProfiler(true);
+      const { svc, mark, telemetry } = launchProfiled(true);
 
       svc.markFullyDrawn();
       await Promise.resolve();
@@ -455,10 +462,7 @@ describe('NativePerformanceService', () => {
       );
       expect(mark.stopProfiling).toHaveBeenCalledWith('startup.cpuprofile');
       expect(mark.reportFullyDrawn).toHaveBeenCalled();
-      expect(mark.writeTextFile).toHaveBeenCalledWith(
-        'viewmanagers.json',
-        '{"rows":[]}',
-      );
+      expect(viewManagerReport(mark).filename).toBe('viewmanagers.json');
     });
 
     it('writes no view-manager report when the probe never attached', async () => {
@@ -467,7 +471,7 @@ describe('NativePerformanceService', () => {
       // attaches there. Writing the report anyway would leave an artifact
       // saying zero, which reads as "measured, found nothing" rather than
       // "cannot be measured on this platform" — the opposite of the truth.
-      const { svc, mark } = loadWithProfiler(true, false);
+      const { svc, mark } = launchProfiled(true, false);
 
       svc.markFullyDrawn();
       await Promise.resolve();
@@ -483,15 +487,15 @@ describe('NativePerformanceService', () => {
       // path was instrumented and cost nothing. Gating the report on RECORDS
       // instead of on attachment made `attached: false` — the field the report
       // tells you to read first — impossible to ever emit.
-      const { svc, mark } = loadWithProfiler(true, true);
+      const { svc, mark } = launchProfiled(true, true);
 
       svc.markFullyDrawn();
       await Promise.resolve();
 
-      expect(mark.writeTextFile).toHaveBeenCalledWith(
-        'viewmanagers.json',
-        '{"rows":[]}',
-      );
+      expect(viewManagerReport(mark)).toEqual({
+        filename: 'viewmanagers.json',
+        report: expect.objectContaining({ attached: true, count: 0, rows: [] }),
+      });
     });
 
     it('still emits the histogram when the build asked to profile but nothing armed', async () => {
@@ -499,7 +503,7 @@ describe('NativePerformanceService', () => {
       // native module on this build). Nothing perturbed the interval, so
       // withholding the metric would leave it with neither a number nor a
       // trace.
-      const { svc, mark, telemetry } = loadWithProfiler(false);
+      const { svc, mark, telemetry } = launchProfiled(false);
 
       svc.markFullyDrawn();
       await Promise.resolve();

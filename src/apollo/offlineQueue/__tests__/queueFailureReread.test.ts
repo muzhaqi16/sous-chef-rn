@@ -6,6 +6,7 @@
  */
 import type { ApolloClient } from '@apollo/client';
 import { useApolloClient, useQuery } from '@apollo/client/react';
+import { act } from '@testing-library/react-native';
 import {
   recordMock,
   renderHookWithApollo,
@@ -21,7 +22,7 @@ import {
 import { queueManager } from '../queueManager';
 import { queueStore } from '../queueStore';
 import { makeQueuedMutation } from '#/test-utils/queuedMutation';
-import { drainTimers } from '#/test-utils/drainTimers';
+import { operationLog } from '#/test-utils/operationLog';
 
 const mockClientHolder: { client: ApolloClient | null } = { client: null };
 // The handler reads the client at call time, so each test's holds.
@@ -74,11 +75,9 @@ describe('withdrawing a refused queued update', () => {
   let whenIdle: jest.SpyInstance;
 
   beforeEach(() => {
-    jest.useFakeTimers();
     whenIdle = jest.spyOn(queueManager, 'whenIdle').mockResolvedValue();
   });
   afterEach(() => {
-    jest.useRealTimers();
     whenIdle.mockRestore();
     mockClientHolder.client = null;
   });
@@ -87,14 +86,15 @@ describe('withdrawing a refused queued update', () => {
     const list = recordMock(HomeInviteSurfaceDocument, {
       data: serverList,
     });
+    const log = operationLog();
     const { result } = renderHookWithApollo(
       () => ({
         client: useApolloClient(),
         query: useQuery(HomeInviteSurfaceDocument, { variables }),
       }),
-      { operationMocks: [list.mock] },
+      { operationMocks: [list.mock], links: [log.link] },
     );
-    await drainTimers();
+    await log.landed(HomeInviteSurfaceDocument);
     expect(result.current.query.data).toBeDefined();
     const { client } = result.current;
     mockClientHolder.client = client;
@@ -106,7 +106,7 @@ describe('withdrawing a refused queued update', () => {
 
     handleQueueFailure(refusedRevoke);
 
-    await drainTimers();
+    await log.landed(HomeInviteSurfaceDocument, 2);
     expect(list.fired.length).toBeGreaterThan(readsBefore);
     expect(rowNames(client)).toEqual(['ana@example.com']);
   });
@@ -124,14 +124,15 @@ describe('withdrawing a refused queued update', () => {
       const list = recordMock(HomeInviteSurfaceDocument, {
         data: serverList,
       });
+      const log = operationLog();
       const { result } = renderHookWithApollo(
         () => ({
           client: useApolloClient(),
           query: useQuery(HomeInviteSurfaceDocument, { variables }),
         }),
-        { operationMocks: [list.mock, list.mock] },
+        { operationMocks: [list.mock, list.mock], links: [log.link] },
       );
-      await drainTimers();
+      await log.landed(HomeInviteSurfaceDocument);
       expect(result.current.query.data).toBeDefined();
       mockClientHolder.client = result.current.client;
       registerQueueFailureHandler();
@@ -143,13 +144,16 @@ describe('withdrawing a refused queued update', () => {
       const readsBefore = list.fired.length;
 
       handleQueueFailure(refusedRevoke);
-      await drainTimers();
+      // The reread is decided once the queue reports idle.
+      await act(async () => {
+        await whenIdle.mock.results.at(-1)?.value;
+      });
       expect(list.fired.length).toBe(readsBefore);
 
       queueStore.removeMutation('still-queued');
       queueManager['drainedHandler']?.('replay');
 
-      await drainTimers();
+      await log.landed(HomeInviteSurfaceDocument, 2);
       expect(list.fired.length).toBeGreaterThan(readsBefore);
     });
   });

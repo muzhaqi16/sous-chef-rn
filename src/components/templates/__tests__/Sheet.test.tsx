@@ -4,10 +4,13 @@ import {
   fireEvent,
   render,
   screen,
+  userEvent,
   within,
 } from '@testing-library/react-native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
+import { modalsPresented } from '#/test-utils/gorhomEdge';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
 import { lightTheme } from '#theme/themes';
@@ -69,13 +72,6 @@ describe('Sheet', () => {
   // gorhom measures its handle slot into a content-sized sheet's height and
   // holds it above the scroll; a bar in the content is counted only by a view
   // that cannot scroll.
-  const handleSlot = () => {
-    const [modal] = screen.UNSAFE_root.findAll(
-      node => typeof node.props.handleComponent === 'function',
-    );
-    return modal?.props.handleComponent as React.ComponentType;
-  };
-
   it.each<SheetMode>(['view', 'form', 'list'])(
     "holds the bar in gorhom's handle slot, on the page gutter, in a %s sheet",
     mode => {
@@ -90,12 +86,11 @@ describe('Sheet', () => {
         </Sheet>,
       );
 
-      const bar = screen.UNSAFE_getByType(handleSlot());
-      expect(within(bar).getByText('Pick some')).toBeTruthy();
+      const bar = screen.getByTestId(kitTestIDs.sheetBar);
+      expect(within(bar).getByText('Pick some')).toBeVisible();
       expect(within(bar).queryByLabelText('add one')).toBeNull();
-      // The title's row: the nearest host view above it.
-      let row = screen.getByText('Pick some').parent;
-      while (row && typeof row.type !== 'string') row = row.parent;
+      const row = screen.getByTestId(kitTestIDs.sheetTitleRow);
+      expect(row).toContainElement(screen.getByText('Pick some'));
       expect(row).toHaveStyle({
         paddingHorizontal: lightTheme.layout.pageGutter,
       });
@@ -103,33 +98,33 @@ describe('Sheet', () => {
   );
 
   // gorhom renders the slot as a component: a new one would remount the bar.
-  it('keeps one bar for its life, showing what its owner last rendered', () => {
+  it('keeps one bar for its life, showing what its owner last rendered', async () => {
+    const user = userEvent.setup();
     const Titled = ({ title }: { title: string }) => (
       <Sheet
         visible
         onDismiss={() => undefined}
         snapPoints={['50%']}
         title={title}
+        header={<Draft />}
       >
-        <Draft />
+        <Text>content</Text>
       </Sheet>
     );
     const { rerender } = render(<Titled title="First" />);
-    const first = handleSlot();
+    await user.press(screen.getByLabelText('add one'));
 
     rerender(<Titled title="Second" />);
 
-    expect(handleSlot()).toBe(first);
-    expect(screen.getByText('Second')).toBeTruthy();
+    const bar = screen.getByTestId(kitTestIDs.sheetBar);
+    expect(within(bar).getByText('Second')).toBeVisible();
+    expect(within(bar).getByText('taps 1')).toBeVisible();
   });
 
   // Content past the window is reached only by scrolling it.
   it.each<SheetMode>(['view', 'form'])(
     'scrolls the content of a %s sheet, whatever its height',
     mode => {
-      const { BottomSheetScrollView } = jest.requireMock<{
-        BottomSheetScrollView: React.ComponentType;
-      }>('@gorhom/bottom-sheet');
       render(
         <Sheet
           mode={mode}
@@ -142,8 +137,8 @@ describe('Sheet', () => {
         </Sheet>,
       );
 
-      const scroll = screen.UNSAFE_getByType(BottomSheetScrollView);
-      expect(within(scroll).getByLabelText('add one')).toBeTruthy();
+      const scroll = screen.getByTestId(kitTestIDs.sheetScroll);
+      expect(within(scroll).getByLabelText('add one')).toBeVisible();
     },
   );
 
@@ -159,10 +154,9 @@ describe('Sheet', () => {
       </Sheet>,
     );
 
-    const [modal] = screen.UNSAFE_root.findAll(
-      node => typeof node.props.handleComponent === 'function',
-    );
-    expect(modal?.props.enableDynamicSizing).toBe(contentSized);
+    expect(modalsPresented()).toEqual([
+      expect.objectContaining({ enableDynamicSizing: contentSized }),
+    ]);
   });
 
   // A sheet stacked over its host pushes, where gorhom's `switch` minimizes it.
@@ -178,7 +172,11 @@ describe('Sheet', () => {
       </Sheet>,
     );
 
-    expect(screen.UNSAFE_getByProps({ stackBehavior: 'push' })).toBeTruthy();
+    expect(modalsPresented()).toEqual([
+      expect.objectContaining({ stackBehavior: 'push' }),
+    ]);
+    // Clear, it takes the taps on the sheet beneath.
+    expect(screen.getByTestId(kitTestIDs.hostScrim)).toBeOnTheScreen();
   });
 
   describe('with input its content holds', () => {
@@ -204,11 +202,6 @@ describe('Sheet', () => {
         <HeldInput unsaved={unsaved} />
       </Sheet>
     );
-    // gorhom's own drag close, as it reports the close starting.
-    const onAnimate = () =>
-      screen.UNSAFE_root.findAll(
-        node => typeof node.props.onAnimate === 'function',
-      )[0]?.props.onAnimate as (from: number, to: number) => void;
     // Discard, then the dismissal gorhom finishes after its close animation.
     const discard = async (alert: jest.SpyInstance) => {
       const [, , buttons] = alert.mock.calls[0] ?? [];
@@ -279,7 +272,8 @@ describe('Sheet', () => {
       const onDismiss = jest.fn();
       render(<FormSheet unsaved onDismiss={onDismiss} />);
 
-      act(() => onAnimate()(0, -1));
+      // gorhom reports the drag's close on the sheet, which holds the form.
+      fireEvent(screen.getByText('form'), 'animate', 0, -1);
 
       expect(alert).toHaveBeenCalledTimes(1);
       expect(onDismiss).not.toHaveBeenCalled();
@@ -310,11 +304,11 @@ describe('Sheet', () => {
     it('never asks for a close its owner makes, as after a save', () => {
       const onDismiss = jest.fn();
       const { rerender } = render(<FormSheet unsaved onDismiss={onDismiss} />);
-      const closing = onAnimate();
 
+      // gorhom reports the close it animates as it starts.
       rerender(<FormSheet visible={false} unsaved onDismiss={onDismiss} />);
-      act(() => closing(0, -1));
 
+      expect(screen.queryByText('form')).toBeNull();
       expect(alert).not.toHaveBeenCalled();
     });
   });

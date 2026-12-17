@@ -1,22 +1,10 @@
 import { renderHook } from '@testing-library/react-native';
-import { errorService } from '#services/errorService';
+import { Telemetry } from '#services/telemetry';
+import { getDeviceId } from '#services/auth/deviceId';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
+import { settledInAct } from '#/test-utils/settledInAct';
 import type { StartupHost } from '../startupHost';
 import { useCoreStartup } from '../useCoreStartup';
-
-jest.mock('#services/errorService');
-jest.mock('#store/telemetryAccessors', () => ({ telemetryConfig: () => ({}) }));
-jest.mock('#services/auth/deviceId', () => ({ ensureDeviceId: jest.fn() }));
-
-const { Telemetry } = jest.requireMock<{
-  Telemetry: Record<string, jest.Mock> & {
-    trackActivity: jest.Mock;
-    histogram: jest.Mock;
-  };
-}>('#services/telemetry');
-const { ensureDeviceId } = jest.requireMock<{ ensureDeviceId: jest.Mock }>(
-  '#services/auth/deviceId',
-);
 
 const failing = (step: string) => () => {
   throw new Error(`${step} failed`);
@@ -35,10 +23,12 @@ beforeEach(() => {
 });
 
 describe('useCoreStartup with a failing host', () => {
-  it('completes the core start-up', () => {
+  it('completes the core start-up', async () => {
     renderHook(() => useCoreStartup(brokenHost));
+    await settledInAct(async () => undefined);
 
-    expect(ensureDeviceId).toHaveBeenCalledTimes(1);
+    // The identity the request headers and the socket present.
+    expect(getDeviceId()).toEqual(expect.stringMatching(/^device_/));
     expect(Telemetry.initialize).toHaveBeenCalledTimes(1);
     expect(Telemetry.trackActivity).toHaveBeenCalledWith(
       'app_launched',
@@ -51,7 +41,7 @@ describe('useCoreStartup with a failing host', () => {
     unmount();
 
     const operations = jest
-      .mocked(errorService.reportError)
+      .mocked(Telemetry.trackError)
       .mock.calls.map(([, context]) => context?.operation);
     expect(operations).toEqual([
       'startupHost.beforeStart',
@@ -64,7 +54,9 @@ describe('useCoreStartup with a failing host', () => {
   it('keeps telemetry on when the host asks nothing of it', () => {
     renderHook(() => useCoreStartup(brokenHost));
 
-    expect(Telemetry.updateConfig).toHaveBeenCalledWith({});
+    expect(Telemetry.updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ enableLogs: true, enableMetrics: true }),
+    );
   });
 });
 
@@ -110,9 +102,9 @@ describe('useCoreStartup launch record', () => {
     renderHook(() => useCoreStartup(brokenHost));
 
     const [, launch] =
-      Telemetry.trackActivity.mock.calls.find(
-        ([event]) => event === 'app_launched',
-      ) ?? [];
+      jest
+        .mocked(Telemetry.trackActivity)
+        .mock.calls.find(([event]) => event === 'app_launched') ?? [];
     expect(launch).toEqual(
       expect.objectContaining({ startup_ms: expect.any(Number) }),
     );

@@ -1,20 +1,16 @@
 import { getUsedMemory, getTotalMemory } from 'react-native-device-info';
+import { act, renderHook } from '@testing-library/react-native';
 import { Telemetry } from '#services/telemetry';
+import {
+  usePerformanceMetrics,
+  usePerformanceStore,
+} from '#store/performanceStore';
 import { MemoryMonitor } from '../MemoryMonitor';
 import { logger } from '#utils/environment';
 
 jest.mock('react-native-device-info', () => ({
   getUsedMemory: jest.fn(),
   getTotalMemory: jest.fn(),
-}));
-
-const mockAddMemorySnapshot = jest.fn();
-jest.mock('#store/performanceStore', () => ({
-  usePerformanceStore: {
-    getState: jest.fn(() => ({
-      addMemorySnapshot: mockAddMemorySnapshot,
-    })),
-  },
 }));
 
 describe('MemoryMonitor', () => {
@@ -82,16 +78,20 @@ describe('MemoryMonitor', () => {
       expect(result).toBeNull();
     });
 
-    it('calculates usagePercent correctly', async () => {
+    it('calculates usagePercent correctly, and keeps it for the dashboard', async () => {
+      // The performance dashboard, tracking memory.
+      usePerformanceStore.getState().setPerformanceEnabled(true);
+      usePerformanceStore.getState().setTrackMemory(true);
+      const { result } = renderHook(() => usePerformanceMetrics());
       (getUsedMemory as jest.Mock).mockResolvedValue(750_000_000);
       (getTotalMemory as jest.Mock).mockResolvedValue(1_000_000_000);
 
-      const snapshot = await MemoryMonitor.takeSnapshot('test');
+      const snapshot = await act(() => MemoryMonitor.takeSnapshot('test'));
       expect(snapshot).not.toBeNull();
       expect(snapshot!.usagePercent).toBe(75);
       expect(snapshot!.usedBytes).toBe(750_000_000);
       expect(snapshot!.limitBytes).toBe(1_000_000_000);
-      expect(mockAddMemorySnapshot).toHaveBeenCalledWith(snapshot);
+      expect(result.current.memorySnapshots).toEqual([snapshot]);
     });
 
     it('reports to Telemetry.gauge', async () => {

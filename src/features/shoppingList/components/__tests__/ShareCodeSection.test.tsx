@@ -1,10 +1,9 @@
 import React from 'react';
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { ShareShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { alertService } from '#services/alertService';
@@ -18,9 +17,12 @@ const renderPrivate = (server: EdgeServer) =>
     { link: server.link, seed: [aShoppingList({ id: 'list-1', version: 4 })] },
   );
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** Turns public sharing on, and waits for the server's answer to land. */
+const sharePublicly = async (server: EdgeServer) => {
+  await userEvent.setup().press(screen.getByText('Public sharing disabled'));
+  await server.answered(ShareShoppingListDocument);
+  await act(async () => undefined);
+};
 
 afterEach(() => {
   jest.useRealTimers();
@@ -30,6 +32,7 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('ShareCodeSection', () => {
   it('counts taps on the code while its copy still shows as one invite', async () => {
+    jest.useFakeTimers();
     const user = userEvent.setup();
     renderOnDevice(
       <ShareCodeSection listId="list-1" isPublic shareCode="CODE1" />,
@@ -43,13 +46,13 @@ describe('ShareCodeSection', () => {
     await user.press(screen.getByText('CODE1'));
     expect(copies()).toEqual([['list_invite_shared', { method: 'code' }]]);
 
-    await drainTimers();
+    // The copy shows for 2 s (`ShareCodeSection`'s `copied` timer).
+    await act(() => jest.advanceTimersByTimeAsync(2000));
     await user.press(screen.getByText('CODE1'));
     expect(copies()).toHaveLength(2);
   });
 
   it('tells a throttled toggle how long to wait, not that sharing failed', async () => {
-    const user = userEvent.setup();
     const server = new EdgeServer().fails(ShareShoppingListDocument, [
       {
         message: 'Too many requests',
@@ -58,9 +61,8 @@ describe('ShareCodeSection', () => {
     ]);
     renderPrivate(server);
 
-    await user.press(screen.getByText('Public sharing disabled'));
+    await sharePublicly(server);
 
-    await drainTimers();
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
       'Too many requests. Please try again in 10 minutes.',
@@ -71,17 +73,14 @@ describe('ShareCodeSection', () => {
   });
 
   it("reports a failure it has no code for in the section's own words", async () => {
-    const user = userEvent.setup();
-    renderPrivate(
-      new EdgeServer().fails(
-        ShareShoppingListDocument,
-        new Error('Network request failed'),
-      ),
+    const server = new EdgeServer().fails(
+      ShareShoppingListDocument,
+      new Error('Network request failed'),
     );
+    renderPrivate(server);
 
-    await user.press(screen.getByText('Public sharing disabled'));
+    await sharePublicly(server);
 
-    await drainTimers();
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
       'Failed to update share settings',
@@ -89,7 +88,6 @@ describe('ShareCodeSection', () => {
   });
 
   it('says nothing when the change applies', async () => {
-    const user = userEvent.setup();
     const server = new EdgeServer().answers(ShareShoppingListDocument, {
       shareShoppingList: {
         __typename: 'ShareShoppingListPayload',
@@ -98,9 +96,8 @@ describe('ShareCodeSection', () => {
     });
     renderPrivate(server);
 
-    await user.press(screen.getByText('Public sharing disabled'));
+    await sharePublicly(server);
 
-    await drainTimers();
     expect(server.requestsFor(ShareShoppingListDocument)).toHaveLength(1);
     expect(alertService.alert).not.toHaveBeenCalled();
   });

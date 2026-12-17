@@ -1,6 +1,7 @@
 import React from 'react';
-import { AccessibilityInfo, Modal } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import {
+  act,
   isHiddenFromAccessibility,
   render,
   screen,
@@ -8,16 +9,29 @@ import {
 } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { appConfig } from '#config/appConfig';
+import { markClientUpgradeRequired } from '#store/networkAccessors';
 import { UpdateRequiredGate } from '../UpdateRequiredGate';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { hardwareBack } from '#/test-utils/hardwareBack';
 
-let mockRequired = false;
 const mockOpenWebUrl = jest.fn<Promise<boolean>, [string]>();
+/** Each native Modal presented, as React Native's host would present it. */
+const mockModalPresented = jest.fn<void, []>();
 
-jest.mock('#store/useAppStore', () => ({
-  useIsClientUpgradeRequired: () => mockRequired,
+jest.mock('react-native/Libraries/Modal/Modal', () => ({
+  __esModule: true,
+  default: ({
+    visible,
+    children,
+  }: {
+    visible?: boolean;
+    children?: React.ReactNode;
+  }) => {
+    if (visible === false) return null;
+    mockModalPresented();
+    return children;
+  },
 }));
+
 jest.mock('#native/externalUrl', () => ({
   openWebUrl: (url: string) => mockOpenWebUrl(url),
 }));
@@ -26,6 +40,10 @@ const { isWebUrl } = jest.requireActual<typeof import('#native/externalUrl')>(
   '#native/externalUrl',
 );
 
+/** The dialog's title, as a screen reader announces it. */
+const updateRequired = () =>
+  screen.queryByRole('header', { name: 'Update Required' });
+
 const renderGate = () =>
   render(
     <UpdateRequiredGate>
@@ -33,18 +51,10 @@ const renderGate = () =>
     </UpdateRequiredGate>,
   );
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe('UpdateRequiredGate', () => {
   beforeEach(() => {
-    mockRequired = false;
     mockOpenWebUrl.mockReset().mockResolvedValue(true);
+    mockModalPresented.mockClear();
   });
 
   afterEach(() => {
@@ -54,34 +64,36 @@ describe('UpdateRequiredGate', () => {
   it('shows the app alone while the server accepts this build', () => {
     renderGate();
 
-    expect(screen.queryByText('Update Required')).toBeNull();
+    expect(updateRequired()).toBeNull();
+    expect(screen.getByText('Pantry')).toBeVisible();
     expect(isHiddenFromAccessibility(screen.getByText('Pantry'))).toBe(false);
   });
 
   it('asks for the update once the server refuses this build', () => {
-    mockRequired = true;
+    markClientUpgradeRequired();
 
     renderGate();
 
-    expect(screen.getByText('Update Required')).toBeTruthy();
+    expect(updateRequired()).toBeVisible();
     expect(
       screen.getByText(/can no longer connect to the server/),
-    ).toBeTruthy();
+    ).toBeVisible();
   });
 
   // iOS refuses a native Modal while a screen or alert is presented, and RN
   // never asks again, so the blocker must not be one.
   it('draws over the app in the tree, never in a native Modal', () => {
-    mockRequired = true;
+    markClientUpgradeRequired();
 
     renderGate();
 
-    expect(screen.UNSAFE_queryAllByType(Modal)).toHaveLength(0);
+    expect(updateRequired()).toBeVisible();
+    expect(mockModalPresented).not.toHaveBeenCalled();
   });
 
   it('hides the app it covers from screen readers and focuses the dialog', () => {
     const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
-    mockRequired = true;
+    markClientUpgradeRequired();
 
     renderGate();
 
@@ -95,40 +107,44 @@ describe('UpdateRequiredGate', () => {
 
   it('keeps Android back from reaching the app under it', () => {
     const back = hardwareBack();
-    mockRequired = true;
+    markClientUpgradeRequired();
 
     renderGate();
 
     expect(back.press()).toBe(true);
-    expect(screen.getByText('Update Required')).toBeTruthy();
+    expect(updateRequired()).toBeVisible();
   });
 
   it("opens this platform's store listing and stays up", async () => {
-    mockRequired = true;
+    markClientUpgradeRequired();
     const user = userEvent.setup();
     renderGate();
 
-    await user.press(screen.getByText('Update'));
+    await user.press(screen.getByRole('button', { name: 'Update' }));
 
     // The jest preset's platform is iOS.
     expect(mockOpenWebUrl).toHaveBeenCalledWith(
       appConfig.identity.storeListings.ios,
     );
-    expect(screen.getByText('Update Required')).toBeTruthy();
+    expect(updateRequired()).toBeVisible();
     expect(screen.queryByText(/The store didn't open/)).toBeNull();
   });
 
   // The dialog cannot be closed, so a tap that does nothing would trap the user.
   it('says so when the store does not open', async () => {
-    mockRequired = true;
+    markClientUpgradeRequired();
     mockOpenWebUrl.mockResolvedValue(false);
     const user = userEvent.setup();
     renderGate();
 
-    await user.press(screen.getByText('Update'));
+    await user.press(screen.getByRole('button', { name: 'Update' }));
 
-    await drainTimers();
-    expect(screen.getByText(/The store didn't open/)).toBeTruthy();
+    await act(async () => {
+      await mockOpenWebUrl.mock.results.at(-1)?.value;
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /The store didn't open/,
+    );
   });
 
   // `openWebUrl` refuses anything but http(s), so an `itms-apps:` or `market:`

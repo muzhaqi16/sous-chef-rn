@@ -3,7 +3,6 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import {
   FeatureFlagName,
   StoreDepartment,
@@ -30,8 +29,11 @@ const ROWS: ShoppingListRowItem[] = [
   },
 ];
 
-/** The aisles of the signed-in person's `list-1` at its store, walked as `source` taught. */
-function renderAisles(
+/**
+ * The aisles of the signed-in person's `list-1` at its store, walked as
+ * `source` taught, once the server has answered the route and their flags.
+ */
+async function renderAisles(
   source: StoreRouteSource = StoreRouteSource.Household,
   learnedRoutes = true,
 ) {
@@ -61,22 +63,15 @@ function renderAisles(
     () => useAisleView('list-1', 'store-1', ROWS),
     { seed: [anAccount({ id: 'user-1' })], link: server.link },
   );
+  await server.answered(MyFeatureFlagsDocument);
+  await server.answered(AisleViewRouteDocument);
   return { ...hook, server };
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe('useAisleView', () => {
   it("groups the lines in the walking order of the list's store", async () => {
-    const { result, server } = renderAisles();
+    const { result, server } = await renderAisles();
 
-    await drainTimers();
     expect(result.current.aisleEntries.map(entry => entry.id)).toEqual([
       'aisle:DAIRY_EGGS',
       'milk',
@@ -89,9 +84,8 @@ describe('useAisleView', () => {
   });
 
   it('says whose trips taught the order', async () => {
-    const { result } = renderAisles();
+    const { result } = await renderAisles();
 
-    await drainTimers();
     expect(result.current.routeNote).toEqual({
       ownTrips: true,
       storeName: 'Costco',
@@ -99,18 +93,16 @@ describe('useAisleView', () => {
   });
 
   it('says nothing of the default walk', async () => {
-    const { result } = renderAisles(StoreRouteSource.Default);
+    const { result } = await renderAisles(StoreRouteSource.Default);
 
-    await drainTimers();
     expect(result.current.aisleEntries[0]?.id).toBe('aisle:DAIRY_EGGS');
     expect(result.current.routeNote).toBeNull();
   });
 
   // Without the flag the API still answers, with the default order.
   it('says nothing while learned routes are off for this user', async () => {
-    const { result } = renderAisles(StoreRouteSource.Store, false);
+    const { result } = await renderAisles(StoreRouteSource.Store, false);
 
-    await drainTimers();
     expect(result.current.aisleEntries[0]?.id).toBe('aisle:DAIRY_EGGS');
     expect(result.current.routeNote).toBeNull();
   });

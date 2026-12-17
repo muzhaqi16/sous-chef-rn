@@ -7,38 +7,10 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { t } from '#i18n';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { MultiImagePicker } from '#features/catalog/components/MultiImagePicker';
 import type { SelectedImage } from '#features/catalog/types';
-
-jest.mock('#components/molecules/ModalPicker', () => ({
-  ModalPicker: ({
-    visible,
-    label,
-    options,
-    onSelect,
-    stackBehavior,
-  }: {
-    visible: boolean;
-    label: string;
-    options: { label: string; value: string }[];
-    onSelect: (value: string) => void;
-    stackBehavior?: string;
-  }) => {
-    const { View, Text, Pressable } = require('react-native');
-    if (!visible) return null;
-    return (
-      <View testID="modal-picker" accessibilityValue={{ text: stackBehavior }}>
-        <Text>{label}</Text>
-        {options.map(opt => (
-          <Pressable key={opt.value} onPress={() => onSelect(opt.value)}>
-            <Text>{opt.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-    );
-  },
-}));
 
 const defaultProps = {
   images: [] as SelectedImage[],
@@ -143,7 +115,7 @@ describe('MultiImagePicker', () => {
     expect(screen.getByText('Back')).toBeTruthy();
   });
 
-  it('pushes the perspective picker so its host sheet is not minimized', () => {
+  it('files an image under the perspective picked for it', async () => {
     const images: SelectedImage[] = [
       {
         uri: 'file://img1.jpg',
@@ -152,11 +124,27 @@ describe('MultiImagePicker', () => {
         perspective: 'front',
       },
     ];
-    renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
-    fireEvent.press(screen.getByLabelText('Change image perspective'));
-    expect(screen.getByTestId('modal-picker')).toHaveAccessibilityValue({
-      text: 'push',
-    });
+    const onImagesChanged = jest.fn();
+    renderOnDevice(
+      <MultiImagePicker
+        {...defaultProps}
+        images={images}
+        onImagesChanged={onImagesChanged}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByRole('button', { name: 'Change image perspective' }),
+    );
+    expect(screen.getByText(t('imagePicker.selectPerspective'))).toBeVisible();
+
+    await user.press(
+      screen.getByRole('button', { name: t('itemPhotos.perspective.left') }),
+    );
+
+    expect(onImagesChanged).toHaveBeenCalledWith([
+      { ...images[0], perspective: 'left' },
+    ]);
   });
 
   it('shows Add More button when under max images', () => {

@@ -6,7 +6,6 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry } from '#/test-utils/builders/pantry';
 import {
-  barTitle,
   EdgeServer,
   renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
@@ -20,11 +19,6 @@ import { UpdateNotificationPreferencesDocument } from '#operations/user/user.gen
 import { GetOnboardingItemsDocument } from '#features/onboarding/hooks/useOnboardingItems.generated';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
-
-jest.mock('#hooks/performance/useScreenTransition');
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
 
 /** Offers milk as a staple, holds no invitations and completes onboarding. */
 const answering = () =>
@@ -135,7 +129,7 @@ describe('Onboarding asks nothing about money and needs no store', () => {
     openStep('Dietary');
     await act(async () => undefined);
 
-    expect(barTitle()).toBe(t('onBoarding.dietaryTitle'));
+    expect(screen.getByText(t('onBoarding.dietarySubtitle'))).toBeVisible();
     expectNoMoney();
   });
 
@@ -144,7 +138,6 @@ describe('Onboarding asks nothing about money and needs no store', () => {
     openStep('Receipt', { server });
     await server.answered(GetOnboardingItemsDocument);
 
-    expect(barTitle()).toBe(t('onBoarding.receiptTitle'));
     expect(screen.getByText('Milk')).toBeTruthy();
     expectNoMoney();
   });

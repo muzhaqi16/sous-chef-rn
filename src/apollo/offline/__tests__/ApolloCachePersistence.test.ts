@@ -21,10 +21,13 @@ const CURRENT_VERSION = 'shape-14';
 const schedule = (cache: NormalizedCacheObject) =>
   apolloCachePersistence.scheduleExtractAndSave(() => cache);
 
-/** Past the 3s debounce, then the idle callback (a `setTimeout(0)` in Jest). */
+/**
+ * Past the 3s debounce, then the idle callback: a `setTimeout(0)` in Jest,
+ * which the fake clock runs 1 ms later when the debounce sets it mid-tick.
+ */
 const settle = () => {
   jest.advanceTimersByTime(3000);
-  jest.runAllTimers();
+  jest.advanceTimersByTime(1);
 };
 
 const persisted = () => JSON.parse(storage.getString(CACHE_KEY)!);
@@ -353,7 +356,7 @@ describe('ApolloCachePersistence', () => {
       schedule({ 'Latest:1': { id: '1' } });
 
       apolloCachePersistence.flushPending();
-      jest.runAllTimers();
+      settle();
 
       expect(persisted()).toEqual({ 'Latest:1': { id: '1' } });
     });
@@ -397,7 +400,7 @@ describe('ApolloCachePersistence', () => {
       schedule({ 'ShouldCancel:1': { id: '1' } });
       apolloCachePersistence.cancel();
 
-      jest.runAllTimers();
+      settle();
       expect(storage.getString(CACHE_KEY)).toBeUndefined();
     });
   });
@@ -417,7 +420,7 @@ describe('ApolloCachePersistence', () => {
       schedule({ 'BeforeClear:1': { id: '1' } });
       apolloCachePersistence.clear();
 
-      jest.runAllTimers();
+      settle();
       expect(storage.getString(CACHE_KEY)).toBeUndefined();
     });
 

@@ -5,13 +5,6 @@ import { OfflineGate } from '#features/shoppingList/components/OfflineGate';
 import { Text } from '#components/atoms/Text';
 import { useStore } from '#store';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: ({ name }: { name: string }) => {
-    const { Text: RNText } = require('react-native');
-    return <RNText>{name}</RNText>;
-  },
-}));
-
 describe('OfflineGate', () => {
   beforeEach(() => {
     useStore.setState({ isOnline: true, apiReachable: true });

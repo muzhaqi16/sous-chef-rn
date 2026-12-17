@@ -8,6 +8,8 @@ export const profileTestIDs = {
   moreButton: 'profile-more-button',
   verifyEmailBanner: 'verify-email-banner',
   logoutRow: 'profile-logout-row',
+  /** The person's photo in the profile's hero, once they have one. */
+  heroPhoto: 'profile-hero-photo',
 
   settingsScreen: 'settings-screen',
   appearanceScreen: 'appearance-screen',

@@ -1,9 +1,9 @@
 import { act } from '@testing-library/react-native';
+import type { DocumentNode } from 'graphql';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { CollaboratorRole, ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   AcceptShoppingListInviteDocument,
@@ -49,7 +49,7 @@ async function withPendingInvites(answer: (server: EdgeServer) => EdgeServer) {
     () => usePendingListInvites({ onAccepted, requireVerifiedEmail }),
     { link: server.link },
   );
-  await drainTimers();
+  await server.answered(GetPendingListInvitesDocument);
   expect(result.current.invites).toHaveLength(2);
   const [groceries] = result.current.invites;
   if (!groceries) throw new Error('no invite listed');
@@ -82,8 +82,13 @@ const confirmDecline = async () => {
   });
 };
 
+/** Waits for the server's answer to `document`, and what it starts. */
+const answered = async (server: EdgeServer, document: DocumentNode) => {
+  await server.answered(document);
+  await act(async () => undefined);
+};
+
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
   useStore.setState({
     user: {
@@ -96,7 +101,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
   useStore.setState({ user: null });
 });
 
@@ -133,7 +137,7 @@ describe('usePendingListInvites', () => {
       );
 
     act(() => result.current.accept(groceries));
-    await drainTimers();
+    await answered(server, AcceptShoppingListInviteDocument);
 
     expect(onAccepted).toHaveBeenCalledWith('list-1');
     expect(server.requestsFor(AcceptShoppingListInviteDocument)).toEqual([
@@ -161,7 +165,7 @@ describe('usePendingListInvites', () => {
     act(() => result.current.decline(groceries));
     expect(server.requestsFor(DeclineShoppingListInviteDocument)).toEqual([]);
     await confirmDecline();
-    await drainTimers();
+    await answered(server, DeclineShoppingListInviteDocument);
 
     expect(server.requestsFor(DeclineShoppingListInviteDocument)).toEqual([
       { input: { id: 'inv-1' } },
@@ -183,7 +187,8 @@ describe('usePendingListInvites', () => {
     pendingFor(server, 'list-2');
 
     act(() => result.current.accept(groceries));
-    await drainTimers();
+    await answered(server, AcceptShoppingListInviteDocument);
+    await server.answered(GetPendingListInvitesDocument, 2);
 
     expect(reads()).toBe(2);
     expect(toastService.error).toHaveBeenCalledWith(
@@ -193,16 +198,17 @@ describe('usePendingListInvites', () => {
   });
 
   it('drops an expired invite and says it expired, reading nothing again', async () => {
-    const { result, groceries, shown, reads } = await withPendingInvites(
-      refusingAccept({
-        __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
-        issues: [{ path: 'id' }],
-      }),
-    );
+    const { server, result, groceries, shown, reads } =
+      await withPendingInvites(
+        refusingAccept({
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
+          issues: [{ path: 'id' }],
+        }),
+      );
 
     act(() => result.current.accept(groceries));
-    await drainTimers();
+    await answered(server, AcceptShoppingListInviteDocument);
 
     expect(toastService.error).toHaveBeenCalledWith(
       'This invitation has expired',
@@ -213,7 +219,7 @@ describe('usePendingListInvites', () => {
 
   // Signed in as somebody else: the invite is still there for its invitee.
   it('keeps a forbidden invite and explains the account mismatch', async () => {
-    const { result, groceries, shown } = await withPendingInvites(
+    const { server, result, groceries, shown } = await withPendingInvites(
       refusingAccept({
         __typename: 'ForbiddenError',
         code: ErrorCode.Forbidden,
@@ -221,7 +227,7 @@ describe('usePendingListInvites', () => {
     );
 
     act(() => result.current.accept(groceries));
-    await drainTimers();
+    await answered(server, AcceptShoppingListInviteDocument);
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Signed in as a different account',
@@ -231,15 +237,16 @@ describe('usePendingListInvites', () => {
   });
 
   it('keeps the invite when the accept never reaches the server', async () => {
-    const { result, groceries, shown } = await withPendingInvites(server =>
-      server.fails(
-        AcceptShoppingListInviteDocument,
-        new Error('Network request failed'),
-      ),
+    const { server, result, groceries, shown } = await withPendingInvites(
+      answering =>
+        answering.fails(
+          AcceptShoppingListInviteDocument,
+          new Error('Network request failed'),
+        ),
     );
 
     act(() => result.current.accept(groceries));
-    await drainTimers();
+    await answered(server, AcceptShoppingListInviteDocument);
 
     expect(toastService.error).toHaveBeenCalled();
     expect(shown()).toEqual(['inv-1', 'inv-2']);

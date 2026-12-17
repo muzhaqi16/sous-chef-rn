@@ -14,6 +14,7 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { useStore } from '#store';
+import { lightTheme } from '#theme/themes';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { CommonlyAvoidedFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
@@ -123,12 +124,9 @@ describe('DietaryStepScreen — the primary button and the notices', () => {
   it('says alerts can be wrong, in body text', async () => {
     await arrive();
 
-    expect(
-      screen.UNSAFE_getByProps({
-        role: 'body',
-        children: t('dietaryAlerts.checkLabel'),
-      }),
-    ).toBeTruthy();
+    expect(screen.getByText(t('dietaryAlerts.checkLabel'))).toHaveStyle(
+      lightTheme.type.body,
+    );
   });
 
   it('names the homes that see the answers', async () => {

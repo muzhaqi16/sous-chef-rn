@@ -25,6 +25,8 @@ export const catalogTestIDs = {
   entryPhotoChoose: 'entry-photo-choose',
   entryPhotoPickItemPhoto: 'entry-photo-pick-item-photo',
   entryPhotoUseCatalog: 'entry-photo-use-catalog',
+  /** `ItemPhotoCarousel`'s pages, which a swipe pages through. */
+  photoCarouselPages: 'photo-carousel-pages',
   /** `PhotoCredit`: a licensed photo's credit and licence links. */
   photoCreditSource: 'photo-credit-source',
   photoCreditLicense: 'photo-credit-license',
@@ -49,6 +51,8 @@ export const catalogTestIDs = {
   storePickerRow: (key: string) => `store-picker-${key}`,
   storePickerUnlisted: 'store-picker-unlisted',
   storePickerDone: 'store-picker-done',
+  /** `StorageLocationsScreen`'s scroll, which a pull refreshes. */
+  storageLocationsScroll: 'storage-locations-scroll',
 
   /** `AddItemSheet`, under its host's `testIDPrefix`. */
   addItemSheetModal: (prefix: string) => `${prefix}-modal`,

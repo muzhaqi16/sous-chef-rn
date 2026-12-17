@@ -5,13 +5,9 @@
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
-// Registering the device runs in the background over native device APIs;
-// `deviceRegistration.test.ts` covers it.
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
 
 import { ApolloLink } from '@apollo/client';
+import { getOperationAST } from 'graphql';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
@@ -72,10 +68,13 @@ const listing = (...deviceIds: string[]): Listing => ({
   },
 });
 
-/** The headers each request reached the server with. */
+/** The headers each credentials listing reached the server with. */
 const headers: Array<Record<string, unknown> | undefined> = [];
+const LISTING = getOperationAST(MyDeviceCredentialsDocument)?.name?.value;
 const recordHeaders = new ApolloLink((operation, forward) => {
-  headers.push(operation.getContext().headers);
+  if (operation.operationName === LISTING) {
+    headers.push(operation.getContext().headers);
+  }
   return forward(operation);
 });
 

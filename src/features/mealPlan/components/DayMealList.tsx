@@ -9,6 +9,7 @@ import type { MealTypeGroup } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
+import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 interface DayMealListProps {
   selectedDate: Date;
@@ -48,6 +49,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   const tabBarHeight = useTabBarHeight();
   return (
     <SwipeAwareScrollComponent
+      testID={mealPlanTestIDs.dayMealList}
       style={styles.container}
       contentContainerStyle={[
         styles.content(tabBarHeight),

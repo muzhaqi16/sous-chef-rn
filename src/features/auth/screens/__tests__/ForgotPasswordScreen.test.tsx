@@ -16,8 +16,6 @@ import { toastService } from '#services/toastService';
 import { authTestIDs } from '#features/auth/testIDs';
 import { ForgotPasswordScreen } from '../ForgotPasswordScreen';
 
-jest.mock('#services/errorService');
-
 const TEST_EMAIL = 'ada@example.com';
 
 /** The API answers SENT whether or not the address has an account. */

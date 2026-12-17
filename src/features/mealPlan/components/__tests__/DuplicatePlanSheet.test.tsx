@@ -9,17 +9,6 @@ import {
 import { t } from '#i18n';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: (props: { name: string }) => {
-    const RN = require('react-native');
-    return require('react').createElement(
-      RN.Text,
-      { testID: `icon-${props.name}` },
-      props.name,
-    );
-  },
-}));
-
 describe('DuplicatePlanSheet', () => {
   const mockMealPlan = {
     id: 'mp-1',
@@ -78,6 +67,8 @@ describe('DuplicatePlanSheet', () => {
   const duplicateButton = () =>
     screen.getByRole('button', { name: t('duplicatePlan.duplicate') });
   const nameInput = () => screen.getByDisplayValue('Weekly Plan (Copy)');
+  const weekStep = (label: 'a11y.previousWeek' | 'a11y.nextWeek') =>
+    screen.getByRole('button', { name: t(label) });
 
   it('holds the duplicate while one is in flight', () => {
     render(<DuplicatePlanSheet {...defaultProps} loading={true} />);
@@ -134,7 +125,7 @@ describe('DuplicatePlanSheet', () => {
     const user = userEvent.setup();
     const view = render(<DuplicatePlanSheet {...defaultProps} />);
     fireEvent.changeText(nameInput(), '');
-    await user.press(screen.getByTestId('icon-chevron-forward'));
+    await user.press(weekStep('a11y.nextWeek'));
     await user.press(duplicateButton());
     expect(
       screen.getByText(t('mealPlan.nameRequiredMessage')),
@@ -173,7 +164,7 @@ describe('DuplicatePlanSheet', () => {
       startsOn: '2025-03-22',
       endsOn: '2025-03-28',
     });
-    await user.press(screen.getByTestId('icon-chevron-forward'));
+    await user.press(weekStep('a11y.nextWeek'));
     await user.press(duplicateButton());
 
     const [[sent]] = defaultProps.onDuplicate.mock.calls;
@@ -194,10 +185,10 @@ describe('DuplicatePlanSheet', () => {
     expect(sent.newEndDate).toBe('2025-03-08');
   });
 
-  it('renders chevron navigation icons for date adjustment', () => {
+  it('offers a step to the week before and the week after', () => {
     render(<DuplicatePlanSheet {...defaultProps} />);
-    expect(screen.getByTestId('icon-chevron-back')).toBeTruthy();
-    expect(screen.getByTestId('icon-chevron-forward')).toBeTruthy();
+    expect(weekStep('a11y.previousWeek')).toBeVisible();
+    expect(weekStep('a11y.nextWeek')).toBeVisible();
   });
 
   it('offers nothing to duplicate when mealPlan is null', () => {

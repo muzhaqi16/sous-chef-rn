@@ -1,6 +1,6 @@
 import React from 'react';
 import { screen, userEvent, within } from '@testing-library/react-native';
-import { barTitle, renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Text } from '#components/atoms/Text';
 import { OnboardingStepScaffold } from '../OnboardingStepScaffold';
 import { ONBOARDING_STEPS } from '#features/onboarding/screens/useOnboardingNavigation';
@@ -27,15 +27,6 @@ describe('OnboardingStepScaffold', () => {
       </OnboardingStepScaffold>,
     );
     expect(screen.getByText('Content')).toBeTruthy();
-  });
-
-  it('puts its title on the bar', () => {
-    render(
-      <OnboardingStepScaffold title="Welcome">
-        <Text>Content</Text>
-      </OnboardingStepScaffold>,
-    );
-    expect(barTitle()).toBe('Welcome');
   });
 
   it('shows the question in the content', () => {

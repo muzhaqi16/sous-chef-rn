@@ -1,9 +1,9 @@
+import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   UpdateDietaryProfileDocument,
   AddDietaryRestrictionDocument,
@@ -93,12 +93,7 @@ const acceptingAdds = (server: EdgeServer) =>
   }));
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 describe('useDietaryProfile', () => {
@@ -138,7 +133,7 @@ describe('useDietaryProfile', () => {
     const server = acceptingAdds(profileAnswered({ id: 'dp-new' }));
     const result = open(server, holding(null));
 
-    const outcomes = await drained(() =>
+    const outcomes = await act(() =>
       Promise.all([
         result.current.addDietaryRestriction({ diet: 'VEGAN' }, 'ALLERGY'),
         result.current.addDietaryRestriction(
@@ -150,7 +145,6 @@ describe('useDietaryProfile', () => {
 
     expect(outcomes).toEqual([true, true]);
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toHaveLength(1);
-    await drainTimers();
     expect(result.current.profile?.id).toBe('dp-new');
     expect(
       result.current.profile?.restrictions.map(r => r.diet ?? r.intolerance),
@@ -163,7 +157,7 @@ describe('useDietaryProfile', () => {
     const server = profileAnswered({ cooksFor: 4 });
     const result = open(server);
 
-    const success = await drained(() =>
+    const success = await act(() =>
       result.current.updateDietaryProfile({
         cooksFor: 4,
         calorieTarget: null,
@@ -183,7 +177,7 @@ describe('useDietaryProfile', () => {
     const server = profileAnswered({ proteinTarget: 120, carbsTarget: 300 });
     const result = open(server);
 
-    const success = await drained(() =>
+    const success = await act(() =>
       result.current.updateDietaryProfile({
         proteinTarget: 120,
         carbsTarget: 300,
@@ -217,7 +211,7 @@ describe('useDietaryProfile', () => {
       }),
     );
 
-    const success = await drained(() =>
+    const success = await act(() =>
       result.current.updateDietaryProfile({ cooksFor: 5 }),
     );
 
@@ -228,7 +222,6 @@ describe('useDietaryProfile', () => {
       'SERVER PROSE',
     );
     // The permanent local write is reverted.
-    await drainTimers();
     expect(result.current.profile?.cooksFor).toBe(2);
   });
 
@@ -246,7 +239,7 @@ describe('useDietaryProfile', () => {
       }),
     );
 
-    const success = await drained(() =>
+    const success = await act(() =>
       result.current.addDietaryRestriction({ diet: 'VEGAN' }, 'PREFERENCE'),
     );
 
@@ -262,7 +255,7 @@ describe('useDietaryProfile', () => {
     });
     const result = open(server);
 
-    const success = await drained(() =>
+    const success = await act(() =>
       result.current.addDietaryRestriction(
         { intolerance: 'PEANUT' },
         'ALLERGY',
@@ -308,7 +301,7 @@ describe('useDietaryProfile', () => {
     });
     const result = open(server);
 
-    await drained(() =>
+    await act(() =>
       result.current.addDietaryRestriction(
         { item: 'product-smoked-bacon-16oz' },
         'PREFERENCE',
@@ -322,7 +315,6 @@ describe('useDietaryProfile', () => {
         }),
       },
     ]);
-    await drainTimers();
     expect(
       result.current.profile?.restrictions.find(r => r.id === 'r-bacon')?.item,
     ).toMatchObject({ id: 'concept-bacon', name: 'Bacon' });
@@ -360,7 +352,7 @@ describe('useDietaryProfile', () => {
     const result = open(edge);
     expect(result.current.profile?.restrictions).toHaveLength(1);
 
-    const success = await drained(() =>
+    const success = await act(() =>
       result.current.removeDietaryRestriction('r1'),
     );
 
@@ -368,7 +360,6 @@ describe('useDietaryProfile', () => {
     expect(edge.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([
       { input: { id: 'r1' } },
     ]);
-    await drainTimers();
     expect(result.current.profile?.restrictions).toHaveLength(0);
     expect(alertService.alert).not.toHaveBeenCalled();
   });

@@ -1,25 +1,11 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { NotificationItem } from '../NotificationItem';
 import type { Notification } from '#features/notifications/domain/notification';
 
-jest.mock('#components/atoms/Icon', () => {
-  const R = require('react');
-  const RN = require('react-native');
-  return {
-    Icon: ({ name }: { name: string }) =>
-      R.createElement(RN.Text, { testID: `icon-${name}` }, name),
-  };
-});
-
-jest.mock('#utils/dateUtils', () => ({
-  ...jest.requireActual<typeof import('#utils/dateUtils')>('#utils/dateUtils'),
-  safeParseDate: jest.fn(() => new Date('2026-03-01T12:00:00Z')),
-}));
-
-jest.mock('date-fns/formatDistanceToNow', () => ({
-  formatDistanceToNow: jest.fn(() => '1 day ago'),
-}));
+// A day after the notification was sent.
+const NOW = new Date('2026-03-02T12:00:00Z');
 
 // The server's English title and message ride along, as they do on the wire.
 const SERVER_TITLE = 'You have a new Home Invitation';
@@ -59,7 +45,16 @@ describe('NotificationItem', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.useFakeTimers({ now: NOW });
   });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const user = () =>
+    userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  const DISMISS = { name: t('notifications.dismissA11y') };
 
   it('renders the title built from the notification type', () => {
     render(<NotificationItem {...defaultProps} />);
@@ -109,9 +104,8 @@ describe('NotificationItem', () => {
   });
 
   it('calls onPress with notification when pressed', async () => {
-    const user = userEvent.setup();
     render(<NotificationItem {...defaultProps} />);
-    await user.press(screen.getByText('Home invitation'));
+    await user().press(screen.getByText('Home invitation'));
     expect(defaultProps.onPress).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'notif-1' }),
     );
@@ -119,7 +113,7 @@ describe('NotificationItem', () => {
 
   it('renders dismiss button when onDismiss is provided', () => {
     render(<NotificationItem {...defaultProps} />);
-    expect(screen.getByTestId('icon-close')).toBeTruthy();
+    expect(screen.getByRole('button', DISMISS)).toBeVisible();
   });
 
   it('does not render dismiss button when onDismiss is not provided', () => {
@@ -129,13 +123,12 @@ describe('NotificationItem', () => {
         onPress={jest.fn()}
       />,
     );
-    expect(screen.queryByTestId('icon-close')).toBeNull();
+    expect(screen.queryByRole('button', DISMISS)).toBeNull();
   });
 
   it('calls onDismiss with notification id when dismiss is pressed', async () => {
-    const user = userEvent.setup();
     render(<NotificationItem {...defaultProps} />);
-    await user.press(screen.getByTestId('icon-close'));
+    await user().press(screen.getByRole('button', DISMISS));
     expect(defaultProps.onDismiss).toHaveBeenCalledWith('notif-1');
   });
 });

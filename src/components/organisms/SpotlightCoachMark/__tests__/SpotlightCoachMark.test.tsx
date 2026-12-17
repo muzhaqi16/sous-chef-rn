@@ -3,13 +3,13 @@
 import React from 'react';
 import { AccessibilityInfo, Dimensions } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { kitTestIDs } from '#components/testIDs';
 import { requirePlatform } from '#platform/install';
-import { domRect } from '#/test-utils/builders/layout';
+import { measuresAt } from '#/test-utils/builders/layout';
 import { SpotlightCoachMark, type TargetRect } from '../SpotlightCoachMark';
 import { DEMO_REPEATS } from '../spotlightConstants';
 
@@ -57,29 +57,19 @@ const renderMark = (
 
 /** The card's frame once laid out, as a screen measures it. */
 const layOutCard = (height: number) => {
-  const card = screen.UNSAFE_root.findAll(
-    node =>
-      typeof node.props.onLayout === 'function' &&
-      node.props.style !== undefined &&
-      StyleSheet.flatten(node.props.style).position === 'absolute',
-  )[0]!;
-  act(() => {
-    card.props.onLayout({ nativeEvent: { layout: { height } } });
+  fireEvent(screen.getByTestId(kitTestIDs.spotlightCard), 'layout', {
+    nativeEvent: { layout: { height } },
   });
-  return () => StyleSheet.flatten(card.props.style);
+  return () =>
+    StyleSheet.flatten(
+      screen.getByTestId(kitTestIDs.spotlightCard).props.style,
+    );
 };
 
 /** A gesture step's overlay, measured inside a screen 100 pt down. */
 const layOutOverlay = () => {
-  const overlay = screen.UNSAFE_root.findAll(
-    node => typeof node.props.onLayout === 'function',
-  )[0]!;
-  jest
-    .spyOn(overlay.instance, 'getBoundingClientRect')
-    .mockReturnValue(domRect({ x: 0, y: 100, width: 390, height: 700 }));
-  act(() => {
-    overlay.props.onLayout();
-  });
+  measuresAt({ x: 0, y: 100, width: 390, height: 700 });
+  fireEvent(screen.getByTestId(kitTestIDs.spotlightOverlay), 'layout');
 };
 
 beforeEach(() => {
@@ -232,13 +222,8 @@ describe('Tapping outside a tip or pressing back is Not now', () => {
 
   it('Android back closes the tip', () => {
     const { onClose, onDismiss } = renderMark();
-    const modal = screen.UNSAFE_root.findAll(
-      node => typeof node.props.onRequestClose === 'function',
-    )[0]!;
 
-    act(() => {
-      modal.props.onRequestClose();
-    });
+    fireEvent(screen.getByTestId(kitTestIDs.spotlightModal), 'requestClose');
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDismiss).not.toHaveBeenCalled();
@@ -259,10 +244,11 @@ describe('Screen readers are taken to the tip', () => {
 
   it('keeps the controls behind out of reach on a step that covers the screen', () => {
     renderMark();
-    const modalRoot = screen.UNSAFE_root.findAll(
-      node => node.props.accessibilityViewIsModal === true,
+
+    expect(screen.getByTestId(kitTestIDs.spotlightOverlay)).toHaveProp(
+      'accessibilityViewIsModal',
+      true,
     );
-    expect(modalRoot.length).toBeGreaterThan(0);
   });
 
   it('A gesture step is also spoken, as the screen stays reachable', () => {
@@ -277,13 +263,14 @@ describe('Screen readers are taken to the tip', () => {
 
   it('Escape: the tip closes as if Not now were tapped', () => {
     const { onClose, onDismiss } = renderMark();
-    const card = screen.UNSAFE_root.findAll(
-      node => typeof node.props.onAccessibilityEscape === 'function',
-    )[0]!;
 
-    act(() => {
-      card.props.onAccessibilityEscape();
-    });
+    // VoiceOver's escape goes to the tip it focused, and up to the card.
+    fireEvent(
+      screen.getByLabelText(
+        '1 of 3. Tap to manage homes. Switch between the homes you belong to.',
+      ),
+      'accessibilityEscape',
+    );
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDismiss).not.toHaveBeenCalled();
@@ -295,14 +282,10 @@ describe('A gesture tip shows the gesture', () => {
   const hidden = { includeHiddenElements: true };
 
   /** The style of the hand inside the demo, the one node that moves. */
-  const handStyle = () => {
-    const [hand] = screen.getByTestId(
-      kitTestIDs.spotlightGestureDemo,
-      hidden,
-    ).children;
-    if (!hand || typeof hand === 'string') throw new Error('no hand');
-    return StyleSheet.flatten(hand.props.style) as Record<string, unknown>;
-  };
+  const handStyle = () =>
+    StyleSheet.flatten(
+      screen.getByTestId(kitTestIDs.spotlightGestureHand, hidden).props.style,
+    ) as Record<string, unknown>;
 
   it('The swipe tip shows the gesture at most three times', () => {
     renderMark({ demo: 'swipe' });

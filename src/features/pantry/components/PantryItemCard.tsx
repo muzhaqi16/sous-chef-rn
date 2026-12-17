@@ -88,7 +88,9 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   // otherwise an alerting date outranks stock, and stock outranks a check.
   const isStockStatus = isOutOfStock || (!alert && pantryItem.isLowStock);
 
-  const leftElement = <CardLeftSlot imageUrl={photoUrl} />;
+  const leftElement = (
+    <CardLeftSlot imageUrl={photoUrl} testID={pantryTestIDs.itemPhoto(id)} />
+  );
 
   const stockText = isOutOfStock
     ? t('pantryScreen.outOfStock')
@@ -146,7 +148,12 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
         title={name}
         subtitle={
           status ? (
-            <StatusLine tone={status.tone}>{status.text}</StatusLine>
+            <StatusLine
+              tone={status.tone}
+              testID={pantryTestIDs.itemStatus(id)}
+            >
+              {status.text}
+            </StatusLine>
           ) : undefined
         }
       />

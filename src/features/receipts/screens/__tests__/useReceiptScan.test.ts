@@ -5,13 +5,13 @@ import {
   readReceipt as rulesReadReceipt,
   type RulesReading,
 } from '@muzhaqi16/receipt-rules';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   EdgeServer,
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
+import { settledInAct } from '#/test-utils/settledInAct';
 import DocumentScanner, {
   ScanDocumentResponseStatus,
 } from 'react-native-document-scanner-plugin';
@@ -92,6 +92,11 @@ const RECEIPT: RecognizedPage[] = [
 ];
 
 const ME = 'user-1';
+/**
+ * How long a send of photos may take before the scan reads the text
+ * (`PHOTO_SEND_LIMIT_MS` in `useReceiptScan`).
+ */
+const PHOTO_SEND_LIMIT_MS = 45_000;
 type Answer = { id: string; isGranted: boolean };
 const SAID_YES: Answer = { id: 'consent-yes', isGranted: true };
 const SAID_NO: Answer = { id: 'consent-no', isGranted: false };
@@ -177,10 +182,6 @@ const picked = (uri: string) => ({
   assets: [{ uri, type: 'image/jpeg', fileName: 'receipt.jpg', fileSize: 900 }],
 });
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
 afterEach(() => {
   jest.useRealTimers();
 });
@@ -207,6 +208,12 @@ const consentAsked = (nth = 1) => {
   return { title, message, buttons, press };
 };
 
+/** Presses `label` in the dialog, and lets what the answer starts run. */
+const answer = (dialog: ReturnType<typeof consentAsked>, label: string) =>
+  act(async () => {
+    dialog.press(label);
+  });
+
 const scannedOnePage = () => {
   scanDocument.mockResolvedValue({
     status: ScanDocumentResponseStatus.Success,
@@ -224,7 +231,7 @@ describe('useReceiptScan', () => {
     recognizeAndDelete.mockResolvedValue(RECEIPT);
     const { result } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     expect(recognizeAndDelete).toHaveBeenCalledWith([
       'file:///page-1.jpg',
@@ -260,7 +267,7 @@ describe('useReceiptScan', () => {
     ]);
     const { result } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     const draft = useReceiptDraftStore.getState().draft;
     expect(draft?.purchasedOn).toBe(toDateKey(today));
@@ -299,7 +306,7 @@ describe('useReceiptScan', () => {
     ]);
     const { result } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     expect(useReceiptDraftStore.getState().draft?.purchaseTime).toBe(kept);
   });
@@ -322,7 +329,7 @@ describe('useReceiptScan', () => {
     ]);
     const { result } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     expect(useReceiptDraftStore.getState().draft?.purchasedOn).toBe(
       toDateKey(today),
@@ -337,7 +344,7 @@ describe('useReceiptScan', () => {
     });
     const { result, onCancel } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     expect(onCancel).toHaveBeenCalled();
     expect(recognizeAndDelete).not.toHaveBeenCalled();
@@ -353,7 +360,7 @@ describe('useReceiptScan', () => {
     });
     const { result, onCancel } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     expect(onCancel).not.toHaveBeenCalled();
     expect(result.current.status).toBe('saved');
@@ -366,7 +373,7 @@ describe('useReceiptScan', () => {
     scannedOnePage();
     const { result } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     expect(scanDocument).toHaveBeenCalledWith(
       expect.objectContaining({ maxNumDocuments: 4 }),
@@ -385,7 +392,7 @@ describe('useReceiptScan', () => {
     );
     const { result } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     const pages = useReceiptDraftStore.getState().draft?.pages;
     expect(pages).toHaveLength(10);
@@ -401,7 +408,7 @@ describe('useReceiptScan', () => {
     recognizeAndDelete.mockResolvedValue([{ lines: [line('WALMART', 0.05)] }]);
     const { result } = renderScan();
 
-    await drained(() => result.current.scan());
+    await settledInAct(() => result.current.scan());
 
     expect(result.current.status).toBe('unreadable');
     expect(useReceiptDraftStore.getState().draft).toBeNull();
@@ -424,16 +431,18 @@ describe('useReceiptScan', () => {
         scannedImages: pages,
       });
       recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
-      await drained(() => view.result.current.scan());
+      await settledInAct(() => view.result.current.scan());
       useStore.setState({ isOnline: true, apiReachable: true });
-      await drained(async () => view.rerender({}));
+      await act(async () => {
+        view.rerender({});
+      });
       return view;
     };
 
     /** Taps send, and says yes when asked. */
     const sendSayingYes = async (send: () => Promise<void>) => {
-      await drained(send);
-      await drained(async () => consentAsked().press('Send photos'));
+      await settledInAct(send);
+      await answer(consentAsked(), 'Send photos');
     };
 
     describe('offline, for a user who agreed', () => {
@@ -458,7 +467,7 @@ describe('useReceiptScan', () => {
           scannedImages: PAGES,
         });
         const view = renderScan();
-        await drained(() => view.result.current.scan());
+        await settledInAct(() => view.result.current.scan());
         return view;
       };
 
@@ -472,7 +481,9 @@ describe('useReceiptScan', () => {
         expect(storage.posted).not.toHaveBeenCalled();
 
         useStore.setState({ isOnline: true, apiReachable: true });
-        await drained(async () => rerender({}));
+        await act(async () => {
+          rerender({});
+        });
 
         expect(storage.posted).toHaveBeenCalled();
       });
@@ -544,9 +555,9 @@ describe('useReceiptScan', () => {
         })),
       );
 
-      await drained(() => result.current.sendPhotos());
+      await settledInAct(() => result.current.sendPhotos());
       expect(preparePhotos).not.toHaveBeenCalled();
-      await drained(async () => consentAsked().press('Send photos'));
+      await answer(consentAsked(), 'Send photos');
 
       expect(server.requestsFor(RecordConsentDocument)).toEqual([
         {
@@ -624,8 +635,8 @@ describe('useReceiptScan', () => {
     it('sends nothing and deletes the pages on a no when asked', async () => {
       const { result } = await failedRead();
 
-      await drained(() => result.current.sendPhotos());
-      await drained(async () => consentAsked().press('Use text only'));
+      await settledInAct(() => result.current.sendPhotos());
+      await answer(consentAsked(), 'Use text only');
 
       expect(server.requestsFor(RecordConsentDocument)).toEqual([
         { input: expect.objectContaining({ isGranted: false }) },
@@ -646,7 +657,7 @@ describe('useReceiptScan', () => {
       });
       recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
 
-      await drained(() => view.result.current.scan());
+      await settledInAct(() => view.result.current.scan());
 
       expect(view.result.current.status).toBe('failed');
       expect(deletePhotos).toHaveBeenCalledWith(PAGES);
@@ -671,10 +682,12 @@ describe('useReceiptScan', () => {
     ])('waits to send with %s', async (_cause, network) => {
       const { result, rerender } = await failedRead();
       useStore.setState(network);
-      await drained(async () => rerender({}));
+      await act(async () => {
+        rerender({});
+      });
 
       expect(result.current.canSendPhotos).toBe(false);
-      await drained(() => result.current.sendPhotos());
+      await settledInAct(() => result.current.sendPhotos());
 
       expect(preparePhotos).not.toHaveBeenCalled();
       expect(result.current.status).toBe('readFailed');
@@ -695,7 +708,8 @@ describe('useReceiptScan', () => {
       unmount();
       const later = { pages: ['LATER'], scannedAt: '2026-10-02T09:00:00Z' };
       useReceiptDraftStore.getState().saveDraft(later);
-      await drainTimers();
+      // Gone, the screen stops its uploads: what that ends runs without a timer.
+      await act(async () => undefined);
 
       expect(deletePhotos).toHaveBeenCalledWith([
         'file:///prepared-0.jpg',
@@ -740,7 +754,7 @@ describe('useReceiptScan', () => {
       scannedOnePage();
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
       const dialog = consentAsked();
       expect(dialog.title).toBe(
         "Send photos of receipts your phone can't read?",
@@ -756,7 +770,7 @@ describe('useReceiptScan', () => {
       expect(dialog.buttons.every(button => button.afterClose)).toBe(true);
       expect(scanDocument).not.toHaveBeenCalled();
 
-      await drained(async () => dialog.press('Use text only'));
+      await answer(dialog, 'Use text only');
       expect(server.requestsFor(RecordConsentDocument)).toEqual([
         {
           input: {
@@ -774,7 +788,7 @@ describe('useReceiptScan', () => {
       expect(result.current.status).toBe('saved');
 
       // The account holds the answer now: the next scan asks nothing.
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
       expect(scanDocument).toHaveBeenCalledTimes(2);
       expect(alertService.alert).toHaveBeenCalledTimes(1);
     });
@@ -793,8 +807,8 @@ describe('useReceiptScan', () => {
       scannedOnePage();
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
-      await drained(async () => consentAsked().press('Send photos'));
+      await settledInAct(() => result.current.scan());
+      await answer(consentAsked(), 'Send photos');
 
       expect(scanDocument).not.toHaveBeenCalled();
       expect(alertService.alert).toHaveBeenCalledTimes(2);
@@ -808,7 +822,7 @@ describe('useReceiptScan', () => {
           },
         },
       }));
-      await drained(async () => consentAsked(2).press('Send photos'));
+      await answer(consentAsked(2), 'Send photos');
 
       const [, again] = server.requestsFor(RecordConsentDocument);
       expect(again).toEqual({
@@ -827,7 +841,7 @@ describe('useReceiptScan', () => {
       scannedOnePage();
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(alertService.alert).not.toHaveBeenCalled();
       expect(preparePhotos).not.toHaveBeenCalled();
@@ -842,7 +856,7 @@ describe('useReceiptScan', () => {
       consent = null;
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       const cancel = consentAsked().buttons.find(
         button => button.style === 'cancel',
@@ -855,8 +869,8 @@ describe('useReceiptScan', () => {
       scannedOnePage();
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
-      await drained(async () => consentAsked().press('Send photos'));
+      await settledInAct(() => result.current.scan());
+      await answer(consentAsked(), 'Send photos');
 
       expect(server.requestsFor(RecordConsentDocument)).toEqual([
         { input: expect.objectContaining({ isGranted: true }) },
@@ -869,12 +883,12 @@ describe('useReceiptScan', () => {
       scannedOnePage();
       const { result } = renderScan();
 
-      await drained(() =>
+      await settledInAct(() =>
         Promise.all([result.current.scan(), result.current.scan()]),
       );
       expect(alertService.alert).toHaveBeenCalledTimes(1);
 
-      await drained(async () => consentAsked().press('Use text only'));
+      await answer(consentAsked(), 'Use text only');
       expect(result.current.status).toBe('saved');
       expect(scanDocument).toHaveBeenCalledTimes(1);
     });
@@ -884,10 +898,10 @@ describe('useReceiptScan', () => {
       consent = null;
       const { result, unmount } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
       const dialog = consentAsked();
       unmount();
-      await drained(async () => dialog.press('Use text only'));
+      await answer(dialog, 'Use text only');
 
       expect(server.requestsFor(RecordConsentDocument)).toEqual([]);
       expect(scanDocument).not.toHaveBeenCalled();
@@ -898,7 +912,7 @@ describe('useReceiptScan', () => {
       canMaskPhotos.mockReturnValue(false);
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(consentAsked().message).toMatch(/The whole receipt is sent/);
       expect(consentAsked().message).not.toMatch(/Card numbers/);
@@ -909,7 +923,7 @@ describe('useReceiptScan', () => {
       scannedOnePage();
       const { result } = renderScan(false);
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(scanDocument).toHaveBeenCalledTimes(1);
       expect(preparePhotos).not.toHaveBeenCalled();
@@ -923,7 +937,7 @@ describe('useReceiptScan', () => {
       scannedOnePage();
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(scanDocument).toHaveBeenCalledTimes(1);
       expect(recognizeAndDelete).toHaveBeenCalled();
@@ -938,7 +952,7 @@ describe('useReceiptScan', () => {
       // The phone's model on, and still not asked.
       const { result } = renderScan(true, false, true);
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       const pages = ['file:///page-0.jpg', 'file:///page-1.jpg'];
       // Prepared first, keeping the pages: the native side runs calls in order.
@@ -973,7 +987,7 @@ describe('useReceiptScan', () => {
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(preparePhotos).not.toHaveBeenCalled();
       expect(storage.posted).not.toHaveBeenCalled();
@@ -988,7 +1002,7 @@ describe('useReceiptScan', () => {
       storage.answersNext(400);
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(deletePhotos).toHaveBeenCalledWith(['file:///prepared-0.jpg']);
       const draft = useReceiptDraftStore.getState().draft;
@@ -1018,7 +1032,7 @@ describe('useReceiptScan', () => {
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(storage.posted).not.toHaveBeenCalled();
       expect(alertService.alert).not.toHaveBeenCalled();
@@ -1031,7 +1045,7 @@ describe('useReceiptScan', () => {
 
       // The account's no is held now: the next scan prepares no photo.
       preparePhotos.mockClear();
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
       expect(preparePhotos).not.toHaveBeenCalled();
       reportError.mockRestore();
     });
@@ -1042,7 +1056,7 @@ describe('useReceiptScan', () => {
       recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       // A failed read keeps its pages; their photos are already prepared.
       expect(deletePhotos).toHaveBeenCalledWith(['file:///page-0.jpg']);
@@ -1060,7 +1074,7 @@ describe('useReceiptScan', () => {
       recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(preparePhotos).not.toHaveBeenCalled();
       expect(storage.posted).not.toHaveBeenCalled();
@@ -1080,7 +1094,7 @@ describe('useReceiptScan', () => {
         scanning = result.current.scan();
       });
       unmount();
-      await drained(() => scanning);
+      await settledInAct(() => scanning);
 
       expect(deletePhotos).toHaveBeenCalledWith([
         'file:///prepared-0.jpg',
@@ -1099,7 +1113,7 @@ describe('useReceiptScan', () => {
       storage.answersNext(400, 'held');
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(storage.posted).toHaveBeenCalledTimes(2);
       // Only the failure is reported, not the photo it stopped.
@@ -1116,11 +1130,12 @@ describe('useReceiptScan', () => {
       preparePhotos.mockResolvedValue(prepared(1));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       storage.answersNext('held');
+      jest.useFakeTimers();
       const { result } = renderScan();
 
       const scanning = result.current.scan();
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(45_000);
+        await jest.advanceTimersByTimeAsync(PHOTO_SEND_LIMIT_MS);
         await scanning;
       });
 
@@ -1140,7 +1155,7 @@ describe('useReceiptScan', () => {
       recognizeAndDelete.mockRejectedValueOnce(new Error('unreadable'));
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(result.current.status).toBe('failed');
       expect(deletePhotos).toHaveBeenCalledWith(['file:///page-0.jpg']);
@@ -1154,7 +1169,7 @@ describe('useReceiptScan', () => {
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(storage.posted).not.toHaveBeenCalled();
       const draft = useReceiptDraftStore.getState().draft;
@@ -1184,7 +1199,7 @@ describe('useReceiptScan', () => {
       expect(result.current.status).toBe('reading');
 
       read(RECEIPT);
-      await drained(() => scanning);
+      await settledInAct(() => scanning);
 
       expect(storage.posted).toHaveBeenCalledTimes(1);
       const draft = useReceiptDraftStore.getState().draft;
@@ -1207,7 +1222,7 @@ describe('useReceiptScan', () => {
         masksInPlace();
         const { result } = renderScan();
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(maskPhotos).toHaveBeenCalledWith([
           {
@@ -1232,7 +1247,7 @@ describe('useReceiptScan', () => {
         recognizeAndDelete.mockResolvedValue(RECEIPT);
         const { result } = renderScan();
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
@@ -1247,7 +1262,7 @@ describe('useReceiptScan', () => {
         maskPhotos.mockRejectedValueOnce(new Error('out of memory'));
         const { result } = renderScan();
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
           operation: 'Mask receipt photos',
@@ -1269,7 +1284,7 @@ describe('useReceiptScan', () => {
         masksInPlace();
         const { result } = renderScan();
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(maskPhotos).not.toHaveBeenCalled();
         expect(
@@ -1284,7 +1299,7 @@ describe('useReceiptScan', () => {
         masksInPlace();
         const { result } = renderScan();
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(maskPhotos).not.toHaveBeenCalled();
         const draft = useReceiptDraftStore.getState().draft;
@@ -1371,7 +1386,7 @@ describe('useReceiptScan', () => {
       readReceipt.mockReturnValue(addsUp);
       const { result } = renderScan(true, true);
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       // The redacted pages, the text the rules' corpus holds.
       expect(readReceipt).toHaveBeenCalledWith(
@@ -1410,7 +1425,7 @@ describe('useReceiptScan', () => {
       readReceipt.mockReturnValue(missesItsTotal);
       const { result } = renderScan(true, true);
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(result.current.status).toBe('saved');
       const draft = useReceiptDraftStore.getState().draft;
@@ -1425,7 +1440,7 @@ describe('useReceiptScan', () => {
       readReceipt.mockReturnValue(missesItsTotal);
       const { result } = renderScan(false, true);
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(useReceiptDraftStore.getState().draft).toMatchObject({
         parsedBy: 'device',
@@ -1439,7 +1454,7 @@ describe('useReceiptScan', () => {
       readReceipt.mockReturnValue(addsUp);
       const { result } = renderScan(true, false);
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(readReceipt).not.toHaveBeenCalled();
       expect(useReceiptDraftStore.getState().draft?.parsed).toBeUndefined();
@@ -1464,9 +1479,11 @@ describe('useReceiptScan', () => {
       it("saves the rules' reading without waiting for the model", async () => {
         readReceipt.mockReturnValue(addsUp);
         labelLines.mockReturnValue(new Promise(() => {}));
+        // The model's unanswered wait stays on a fake clock, never run.
+        jest.useFakeTimers();
         const { result } = renderScan(true, true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(availability).toHaveBeenCalled();
         expect(result.current.status).toBe('saved');
@@ -1481,7 +1498,7 @@ describe('useReceiptScan', () => {
         checkReading.mockReturnValue(addsUp);
         const { result } = renderScan(true, true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(labelLines).toHaveBeenCalledWith([
           'WALMART',
@@ -1510,7 +1527,7 @@ describe('useReceiptScan', () => {
       it('leaves the receipt to the server when neither reading adds up', async () => {
         const { result } = renderScan(true, true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(checkReading).toHaveBeenCalled();
         expect(result.current.status).toBe('saved');
@@ -1524,7 +1541,7 @@ describe('useReceiptScan', () => {
         const reportError = jest.spyOn(errorService, 'reportError');
         const { result } = renderScan(true, true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(result.current.status).toBe('saved');
         expect(useReceiptDraftStore.getState().draft?.parsed).toBeUndefined();
@@ -1536,6 +1553,7 @@ describe('useReceiptScan', () => {
 
       it('stops waiting for a model that does not answer', async () => {
         labelLines.mockReturnValue(new Promise(() => {}));
+        jest.useFakeTimers();
         const { result } = renderScan(true, true, true);
 
         const scanning = result.current.scan();
@@ -1551,7 +1569,7 @@ describe('useReceiptScan', () => {
       it('reads by the rules alone, never asking for the model, with the model off', async () => {
         const { result } = renderScan(true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(readReceipt).toHaveBeenCalled();
         expect(availability).not.toHaveBeenCalled();
@@ -1563,7 +1581,7 @@ describe('useReceiptScan', () => {
         availability.mockResolvedValue('unavailable');
         const { result } = renderScan(true, true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(readReceipt).toHaveBeenCalled();
         expect(labelLines).not.toHaveBeenCalled();
@@ -1573,7 +1591,7 @@ describe('useReceiptScan', () => {
       it('asks neither reader with reading on the phone off', async () => {
         const { result } = renderScan(true, false, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(readReceipt).not.toHaveBeenCalled();
         expect(availability).not.toHaveBeenCalled();
@@ -1595,7 +1613,7 @@ describe('useReceiptScan', () => {
         readReceipt.mockReturnValue(addsUp);
         const { result } = renderScan(true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(storage.posted).not.toHaveBeenCalled();
         expect(maskPhotos).not.toHaveBeenCalled();
@@ -1610,7 +1628,7 @@ describe('useReceiptScan', () => {
         readReceipt.mockReturnValue(missesItsTotal);
         const { result } = renderScan(true, true);
 
-        await drained(() => result.current.scan());
+        await settledInAct(() => result.current.scan());
 
         expect(storage.posted).toHaveBeenCalledTimes(1);
         const draft = useReceiptDraftStore.getState().draft;
@@ -1623,11 +1641,12 @@ describe('useReceiptScan', () => {
       it('still gives way to the text when the photos take too long to go up', async () => {
         readReceipt.mockReturnValue(missesItsTotal);
         storage.answersNext('held');
+        jest.useFakeTimers();
         const { result } = renderScan(true, true);
 
         const scanning = result.current.scan();
         await act(async () => {
-          await jest.advanceTimersByTimeAsync(45_000);
+          await jest.advanceTimersByTimeAsync(PHOTO_SEND_LIMIT_MS);
           await scanning;
         });
 
@@ -1652,7 +1671,7 @@ describe('useReceiptScan', () => {
     it('offers a photo instead of failing', async () => {
       const { result } = renderScan();
 
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
       expect(result.current.status).toBe('scannerUnavailable');
       expect(recognizeAndDelete).not.toHaveBeenCalled();
@@ -1664,9 +1683,9 @@ describe('useReceiptScan', () => {
         .mockResolvedValue(picked('file:///cache/photo.jpg'));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       const { result } = renderScan();
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
-      await drained(() => result.current.takePhoto());
+      await settledInAct(() => result.current.takePhoto());
 
       expect(recognizeAndDelete).toHaveBeenCalledWith([
         'file:///cache/photo.jpg',
@@ -1682,9 +1701,9 @@ describe('useReceiptScan', () => {
         .mocked(launchImageLibrary)
         .mockResolvedValueOnce({ didCancel: true });
       const { result } = renderScan();
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
-      await drained(() => result.current.pickPhoto());
+      await settledInAct(() => result.current.pickPhoto());
       expect(result.current.status).toBe('scannerUnavailable');
       expect(recognizeAndDelete).not.toHaveBeenCalled();
 
@@ -1692,7 +1711,7 @@ describe('useReceiptScan', () => {
         .mocked(launchImageLibrary)
         .mockResolvedValueOnce(picked('file:///cache/chosen.jpg'));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
-      await drained(() => result.current.pickPhoto());
+      await settledInAct(() => result.current.pickPhoto());
 
       expect(recognizeAndDelete).toHaveBeenCalledWith([
         'file:///cache/chosen.jpg',
@@ -1708,9 +1727,9 @@ describe('useReceiptScan', () => {
         .mockResolvedValueOnce(picked('file:///cache/taken.jpg'));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       const { result } = renderScan();
-      await drained(() => result.current.scan());
+      await settledInAct(() => result.current.scan());
 
-      await drained(() => result.current.takePhoto());
+      await settledInAct(() => result.current.takePhoto());
 
       expect(result.current.status).toBe('saved');
       expect(result.current.pickedFromLibrary).toBe(false);

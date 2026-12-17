@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react-native';
+import notifee from 'react-native-notify-kit';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { PermissionService } from '#services/permissions/PermissionService';
 import type { AlertButton } from '#platform/presenters';
 import { useStore } from '#store';
 import {
@@ -14,12 +14,10 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useExpiryPushAsk } from '../useExpiryPushAsk';
-
-// Registration carries the device's push token, read from the OS.
-jest.mock('#services/device/deviceRegistration');
 
 const DAY = 86_400_000;
 const inDays = (days: number) =>
@@ -76,9 +74,7 @@ async function openPantry({
   nameWanted = false,
   server = new EdgeServer(),
 }: Visit = {}) {
-  jest
-    .mocked(PermissionService.check)
-    .mockResolvedValue(allowed ? 'granted' : 'denied');
+  osNotificationPermission({ allowed });
   const notifications: NotificationPreferencesSeed = {
     id: 'prefs-1',
     isPushEnabled,
@@ -104,8 +100,6 @@ beforeEach(() => {
     .mockImplementation((_title, _message, given) => {
       buttons = given ?? [];
     });
-  jest.spyOn(PermissionService, 'check').mockResolvedValue('denied');
-  jest.spyOn(PermissionService, 'request').mockResolvedValue('granted');
 });
 
 afterEach(() => {
@@ -184,7 +178,7 @@ describe('useExpiryPushAsk', () => {
     press(t('notifications.expiryAsk.turnOn'));
     await server.answered(UpdateNotificationPreferencesDocument);
 
-    expect(PermissionService.request).toHaveBeenCalledWith('notifications');
+    expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
     expect(server.requestsFor(UpdateNotificationPreferencesDocument)).toEqual([
       {
         input: {
@@ -201,7 +195,7 @@ describe('useExpiryPushAsk', () => {
 
     press(t('labels.notNow'));
 
-    expect(PermissionService.request).not.toHaveBeenCalled();
+    expect(notifee.requestPermission).not.toHaveBeenCalled();
     expect(useStore.getState().pushAskAnswered.u1).toBe(true);
   });
 

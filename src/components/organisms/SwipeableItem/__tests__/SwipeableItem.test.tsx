@@ -17,11 +17,6 @@ const action = (
 
 type TestInstance = ReturnType<typeof screen.getByTestId>;
 
-jest.mock('../SwipeActions', () => ({
-  SwipeActions: () => null,
-  swipeTrayWidth: () => 80,
-}));
-
 /** The row a swipe hands its press to: the press lands on its one element. */
 const Row: React.FC<{ press: SwipeRowPress; children: React.ReactNode }> = ({
   press,
@@ -36,23 +31,6 @@ const Row: React.FC<{ press: SwipeRowPress; children: React.ReactNode }> = ({
     {children}
   </View>
 );
-
-jest.mock('../hooks/useSwipeableActions', () => ({
-  useSwipeableActions: jest.fn(() => ({
-    swipeableRef: { current: null },
-    handleActionPress: jest.fn(),
-    handleSwipeableWillOpen: jest.fn(),
-    handleSwipeableClose: jest.fn(),
-  })),
-}));
-
-jest.mock('../styles', () => ({
-  styles: {
-    gestureContainer: {},
-    swipeableContainer: {},
-    childrenContainer: {},
-  },
-}));
 
 // Walk up from a known descendant to the view that owns onAccessibilityAction.
 const findA11yActionHost = (start: TestInstance): TestInstance => {

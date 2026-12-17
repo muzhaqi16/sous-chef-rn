@@ -28,6 +28,8 @@ import { isLibraryFatalCloseCode, WS_CLOSE_TERMINATED } from '../wsCloseCodes';
 const SOCKET_STEP_MS = 1;
 /** Long enough for a retryable close to re-dial many times. */
 const SAMPLE_MS = 1500;
+/** A dial's socket opens, then acks the handshake: a step each. */
+const DIAL_MS = 2 * SOCKET_STEP_MS;
 
 /**
  * A socket that acks the handshake, then closes with `code` as soon as a
@@ -180,7 +182,7 @@ const observeClose = async (
   await jest.advanceTimersByTimeAsync(SAMPLE_MS);
   // Waits for a dial in progress, which only the clock can finish.
   const disposed = client.dispose();
-  await jest.runAllTimersAsync();
+  await jest.advanceTimersByTimeAsync(DIAL_MS);
   await disposed;
 
   return { ended, connects };
@@ -248,7 +250,7 @@ describe('isLibraryFatalCloseCode matches the installed graphql-ws', () => {
       { query: '{ __typename }' },
       { next: () => {}, error: () => {}, complete: () => {} },
     );
-    await jest.runAllTimersAsync();
+    await jest.advanceTimersByTimeAsync(DIAL_MS);
 
     expect(closes).toContain(WS_CLOSE_TERMINATED);
   });
@@ -338,19 +340,19 @@ describe('isLibraryFatalCloseCode matches the installed graphql-ws', () => {
         { query: '{ __typename }' },
         { next: () => {}, error: () => {}, complete: () => {} },
       );
-      await jest.runAllTimersAsync();
+      await jest.advanceTimersByTimeAsync(SAMPLE_MS);
       expect([urlCalls, connects]).toEqual([1, 0]);
 
       // Each dial waits at the gate, so one opening is one connect.
       for (const dial of [1, 2, 3]) {
         openGate();
-        await jest.runAllTimersAsync();
+        await jest.advanceTimersByTimeAsync(SAMPLE_MS);
         expect([urlCalls, connects]).toEqual([dial + 1, dial]);
       }
 
       const disposed = client.dispose();
       openGate();
-      await jest.runAllTimersAsync();
+      await jest.advanceTimersByTimeAsync(DIAL_MS);
       await disposed;
     });
   });

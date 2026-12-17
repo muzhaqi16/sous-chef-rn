@@ -82,8 +82,9 @@ jest.mock('@shopify/flash-list', () => {
       }
 
       const [, setCounter] = React.useState(0);
-      // eslint-disable-next-line no-restricted-properties -- stands in for FlashList's own useRecyclingState, whose setter keeps its identity
-      const setState = React.useCallback(newValue => {
+      // The setter keeps its identity, as FlashList's does: a function held in
+      // state, made once by the initializer.
+      const [setState] = React.useState(() => newValue => {
         const next =
           typeof newValue === 'function'
             ? newValue(valueRef.current)
@@ -92,7 +93,7 @@ jest.mock('@shopify/flash-list', () => {
           valueRef.current = next;
           setCounter(c => c + 1);
         }
-      }, []);
+      });
       return [valueRef.current, setState];
     },
     useMappingHelper: () => ({

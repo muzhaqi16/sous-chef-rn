@@ -23,6 +23,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { DataState } from '#hooks/app/useDataState';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
+import { kitTestIDs } from '#components/testIDs';
 import { ScreenHeader } from './ScreenHeader';
 
 // Visible hero height below the status bar; `heroHeight` grows it by the top
@@ -174,6 +175,7 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
+        {...(testID ? { testID: kitTestIDs.detailScroll(testID) } : {})}
         refreshControl={
           onRefresh ? (
             <PlainScrollRefreshControl

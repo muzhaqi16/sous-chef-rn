@@ -9,12 +9,34 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useFlashListPerformance } from '../useFlashListPerformance';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
+import { Telemetry } from '#services/telemetry';
 
-jest.mock('#services/performance/NativePerformanceService', () => ({
-  NativePerformanceService: { markFullyDrawn: jest.fn() },
-}));
+const launch = globalThis as { __APP_START_TIMESTAMP?: number };
 
-const markFullyDrawn = NativePerformanceService.markFullyDrawn as jest.Mock;
+/** Each `app_fully_drawn_ms` the launch reported. */
+const fullyDrawnReports = () =>
+  jest
+    .mocked(Telemetry.histogram)
+    .mock.calls.filter(([name]) => name === 'app_fully_drawn_ms');
+
+/** A new launch, just started, that has reported nothing yet. */
+const launched = () => {
+  jest.clearAllMocks();
+  NativePerformanceService.resetStartupLatchesForTesting();
+  launch.__APP_START_TIMESTAMP = Date.now();
+};
+
+/**
+ * The service's own one-shot guard lifted, so only the hook's latch can keep a
+ * second report back.
+ */
+const serviceLatchLifted = () =>
+  NativePerformanceService.resetStartupLatchesForTesting();
+
+afterAll(() => {
+  delete launch.__APP_START_TIMESTAMP;
+  NativePerformanceService.resetStartupLatchesForTesting();
+});
 
 /** Render the hook with a given content state, returning a rerender helper. */
 const renderWithContent = (
@@ -37,9 +59,7 @@ const renderWithContent = (
 };
 
 describe('useFlashListPerformance — the fully-drawn latch', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+  beforeEach(launched);
 
   it('does not latch on a layout that completed over placeholders', () => {
     // The Pantry's skeleton state: one sentinel row, zero items. FlashList
@@ -49,27 +69,27 @@ describe('useFlashListPerformance — the fully-drawn latch', () => {
 
     act(() => result.current.onLoad({ elapsedTimeInMs: 12 }));
 
-    expect(markFullyDrawn).not.toHaveBeenCalled();
+    expect(fullyDrawnReports()).toHaveLength(0);
   });
 
   it('latches on the first commit where real content is present', () => {
     const { result, rerender } = renderWithContent(false);
 
     act(() => result.current.onLoad({ elapsedTimeInMs: 12 }));
-    expect(markFullyDrawn).not.toHaveBeenCalled();
+    expect(fullyDrawnReports()).toHaveLength(0);
 
     // Items arrive on a later commit — which is the whole reason the latch is
     // an effect over both inputs rather than a branch inside onLoad.
     rerender({ hasRealContent: true });
 
-    expect(markFullyDrawn).toHaveBeenCalledTimes(1);
+    expect(fullyDrawnReports()).toHaveLength(1);
   });
 
   it('does not latch on content alone, before layout has finished', () => {
     // Content without a completed layout is not a painted frame.
     renderWithContent(true);
 
-    expect(markFullyDrawn).not.toHaveBeenCalled();
+    expect(fullyDrawnReports()).toHaveLength(0);
   });
 
   it('latches when layout finishes on a list that already had content', () => {
@@ -77,7 +97,7 @@ describe('useFlashListPerformance — the fully-drawn latch', () => {
 
     act(() => result.current.onLoad({ elapsedTimeInMs: 12 }));
 
-    expect(markFullyDrawn).toHaveBeenCalledTimes(1);
+    expect(fullyDrawnReports()).toHaveLength(1);
   });
 
   it('does not re-latch on later content changes', () => {
@@ -85,18 +105,17 @@ describe('useFlashListPerformance — the fully-drawn latch', () => {
     // would hide a real ordering bug behind that guard.
     const { result, rerender } = renderWithContent(true);
     act(() => result.current.onLoad({ elapsedTimeInMs: 12 }));
+    serviceLatchLifted();
 
     rerender({ hasRealContent: false });
     rerender({ hasRealContent: true });
 
-    expect(markFullyDrawn).toHaveBeenCalledTimes(1);
+    expect(fullyDrawnReports()).toHaveLength(1);
   });
 });
 
 describe('useFlashListPerformance — the first-content-layout latch', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+  beforeEach(launched);
 
   it('does not latch on a commit that laid out only placeholders', () => {
     // The sentinel-only skeleton layout runs a full commitLayout too — that
@@ -191,13 +210,14 @@ describe('useFlashListPerformance — the first-content-layout latch', () => {
     const { result, rerender } = renderWithContent(true);
 
     act(() => result.current.onLoad({ elapsedTimeInMs: 12 }));
-    expect(markFullyDrawn).toHaveBeenCalledTimes(1);
+    expect(fullyDrawnReports()).toHaveLength(1);
+    serviceLatchLifted();
 
     rerender({ hasRealContent: false });
     rerender({ hasRealContent: true });
     act(() => result.current.onLoad({ elapsedTimeInMs: 8 }));
 
-    expect(markFullyDrawn).toHaveBeenCalledTimes(1);
+    expect(fullyDrawnReports()).toHaveLength(1);
   });
 
   it('does not disturb the fully-drawn latch', () => {
@@ -206,9 +226,9 @@ describe('useFlashListPerformance — the first-content-layout latch', () => {
     const { result } = renderWithContent(true);
 
     act(() => result.current.onCommitLayoutEffect());
-    expect(markFullyDrawn).not.toHaveBeenCalled();
+    expect(fullyDrawnReports()).toHaveLength(0);
 
     act(() => result.current.onLoad({ elapsedTimeInMs: 12 }));
-    expect(markFullyDrawn).toHaveBeenCalledTimes(1);
+    expect(fullyDrawnReports()).toHaveLength(1);
   });
 });

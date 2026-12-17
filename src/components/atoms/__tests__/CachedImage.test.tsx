@@ -47,26 +47,6 @@ jest.mock('react-native-unistyles', () => {
   };
 });
 
-// Mock iconUtils
-jest.mock('#components/atoms/Icon', () => {
-  const R = require('react');
-  const RN = require('react-native');
-  return {
-    Icon: ({ name }: { name: string }) =>
-      R.createElement(RN.Text, { testID: `icon-${name}` }, name),
-  };
-});
-
-// Mock SkeletonBase
-jest.mock('#components/atoms/Skeleton/SkeletonBase', () => {
-  const R = require('react');
-  const RN = require('react-native');
-  return {
-    SkeletonBase: (props: Record<string, unknown>) =>
-      R.createElement(RN.View, { testID: 'skeleton', ...props }),
-  };
-});
-
 describe('CachedImage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -112,39 +92,46 @@ describe('CachedImage', () => {
     });
   });
 
-  it('renders placeholder when uri is null', () => {
-    render(<CachedImage uri={null} />);
-    expect(screen.getByTestId('icon-image-outline')).toBeTruthy();
+  const photo = () => screen.getByRole('image', { name: 'Photo' });
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['empty', ''],
+  ])('loads nothing for a uri that is %s', (_case, uri) => {
+    render(<CachedImage uri={uri} accessibilityLabel="Photo" />);
+
+    expect(photo()).not.toHaveProp('source');
   });
 
-  it('renders placeholder when uri is undefined', () => {
-    render(<CachedImage uri={undefined} />);
-    expect(screen.getByTestId('icon-image-outline')).toBeTruthy();
-  });
-
-  it('renders placeholder when uri is empty string', () => {
-    render(<CachedImage uri="" />);
-    expect(screen.getByTestId('icon-image-outline')).toBeTruthy();
-  });
-
-  it('renders placeholder icon', () => {
-    render(<CachedImage uri={null} style={{ width: 50, height: 50 }} />);
-    const icon = screen.getByTestId('icon-image-outline');
-    expect(icon).toBeTruthy();
-  });
-
-  it('renders skeleton overlay when loading', () => {
-    const { toJSON } = render(
-      <CachedImage uri="https://example.com/image.jpg" />,
+  it('sizes its placeholder as the picture would be', () => {
+    render(
+      <CachedImage
+        uri={null}
+        accessibilityLabel="Photo"
+        style={{ width: 50, height: 50 }}
+      />,
     );
-    const tree = toJSON();
-    expect(tree).toBeTruthy();
-    // Should have skeleton in the tree (loading overlay)
-    expect(screen.getByTestId('skeleton')).toBeTruthy();
+
+    expect(photo()).toHaveStyle({ width: 50, height: 50 });
+  });
+
+  it('loads its picture through the disk cache', () => {
+    render(
+      <CachedImage
+        uri="https://example.com/image.jpg"
+        accessibilityLabel="Photo"
+      />,
+    );
+
+    expect(photo()).toHaveProp('source', {
+      uri: 'https://example.com/image.jpg',
+    });
+    expect(photo()).toHaveProp('cachePolicy', 'dataCache');
   });
 
   // A caller's own handlers must not replace the ones that end the shimmer.
-  it('shows the fallback after a failed load, whatever handlers the caller passes', () => {
+  it("reports a failed load to the caller's onError, whatever handlers it passes", () => {
     const onError = jest.fn();
     const callerProps: Record<string, unknown> = {
       onFailure: jest.fn(),
@@ -153,17 +140,17 @@ describe('CachedImage', () => {
     render(
       <CachedImage
         uri="https://example.com/failing.jpg"
-        testID="image"
+        accessibilityLabel="Photo"
         onError={onError}
         {...callerProps}
       />,
     );
 
-    fireEvent(screen.getByTestId('image'), 'failure');
+    // The native load failure, which no user event raises.
+    fireEvent(photo(), 'failure');
 
-    expect(screen.queryByTestId('skeleton')).toBeNull();
-    expect(screen.getByTestId('icon-image-outline')).toBeTruthy();
     expect(onError).toHaveBeenCalledTimes(1);
+    expect(callerProps.onFailure).not.toHaveBeenCalled();
   });
 });
 

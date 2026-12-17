@@ -1,7 +1,6 @@
 import React from 'react';
-import { ScrollView } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
+import { kitTestIDs } from '#components/testIDs';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { measuresAt } from '#/test-utils/builders/layout';
 import { lightTheme } from '#theme/themes';
@@ -31,23 +30,12 @@ describe('ModeTabs', () => {
   it('scrolls its tabs rather than squeezing the trailing controls', () => {
     renderTabs();
 
-    const scroller = screen.UNSAFE_getByType(ScrollView);
-    expect(scroller.props.horizontal).toBe(true);
-    expect(StyleSheet.flatten(scroller.props.style)).toMatchObject({
-      flexGrow: 0,
-      flexShrink: 1,
-    });
-    let trailing = screen.getByTestId('clear').parent;
-    while (
-      trailing &&
-      !('flexShrink' in StyleSheet.flatten(trailing.props.style ?? {}))
-    ) {
-      trailing = trailing.parent;
-    }
-    expect(StyleSheet.flatten(trailing?.props.style)).toMatchObject({
-      flexGrow: 1,
-      flexShrink: 0,
-    });
+    const scroller = screen.getByTestId(kitTestIDs.modeTabsScroller);
+    expect(scroller).toHaveProp('horizontal', true);
+    expect(scroller).toHaveStyle({ flexGrow: 0, flexShrink: 1 });
+    const trailing = screen.getByTestId(kitTestIDs.modeTabsTrailing);
+    expect(trailing).toHaveStyle({ flexGrow: 1, flexShrink: 0 });
+    expect(trailing).toContainElement(screen.getByText('Pastro'));
   });
 
   // The tabs sit in a scroller, which takes no touch past its edge, so each

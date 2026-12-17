@@ -12,36 +12,8 @@ import { useStore } from '#store';
 import { Telemetry } from '#services/telemetry';
 import NavigationService, { navigationRef } from '#services/NavigationService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
-
-// Mock all screen components
-jest.mock('#screens/SplashScreen', () => ({
-  SplashScreen: () => {
-    const ReactMock = require('react');
-    const { View, Text } = require('react-native');
-    return ReactMock.createElement(
-      View,
-      { testID: 'splash-screen' },
-      ReactMock.createElement(Text, null, 'Splash'),
-    );
-  },
-}));
-jest.mock('#screens/NotFoundScreen', () => ({
-  NotFoundScreen: () => {
-    const ReactMock = require('react');
-    const { Text } = require('react-native');
-    return ReactMock.createElement(Text, null, 'Not found');
-  },
-}));
-
-// Mock all navigation stacks
-jest.mock('../stacks/AuthStack', () => ({ AuthStack: () => null }));
-jest.mock('../stacks/OnboardingStack', () => ({ OnboardingStack: () => null }));
-jest.mock('../stacks/HomeTabs', () => ({ HomeTabs: () => null }));
-jest.mock('../stacks/BarcodeStack', () => ({ BarcodeStack: () => null }));
-jest.mock('../stacks/NotificationStack', () => ({
-  NotificationStack: () => null,
-}));
-
+import { kitTestIDs } from '#components/testIDs';
+import { t } from '#i18n';
 import { Navigation } from '../RootNavigator';
 
 /** The store as this launch finds it. */
@@ -114,7 +86,7 @@ describe('Navigation (RootNavigator)', () => {
 
     await launch();
 
-    expect(screen.getByTestId('splash-screen')).toBeTruthy();
+    expect(screen.getByTestId(kitTestIDs.splashScreen)).toBeVisible();
     expect(routedTo()).toBe('main_app');
   });
 
@@ -124,7 +96,7 @@ describe('Navigation (RootNavigator)', () => {
 
     await launch();
 
-    expect(screen.getByText('Not found')).toBeVisible();
+    expect(screen.getByText(t('notFound.message'))).toBeVisible();
   });
 
   it.each(LAUNCHES)(
@@ -192,45 +164,59 @@ describe('Navigation (RootNavigator)', () => {
     changeParams();
 
     expect(jest.mocked(Telemetry.trackScreen).mock.calls).toEqual([
-      ['Auth'],
+      ['LandingAuth'],
       ['NotFound'],
     ]);
   });
 
   describe('the app_fully_drawn_ms interactive gate', () => {
-    const gate = () =>
-      jest.spyOn(NativePerformanceService, 'noteInteractiveGate');
+    const start = globalThis as { __APP_START_TIMESTAMP?: number };
+
+    beforeEach(() => {
+      NativePerformanceService.resetStartupLatchesForTesting();
+      start.__APP_START_TIMESTAMP = Date.now();
+    });
+
+    afterAll(() => {
+      NativePerformanceService.resetStartupLatchesForTesting();
+      delete start.__APP_START_TIMESTAMP;
+    });
+
+    /** The launch's content has painted: whether the metric was reported. */
+    const fullyDrawnReported = () => {
+      NativePerformanceService.markFullyDrawn();
+      return jest
+        .mocked(Telemetry.histogram)
+        .mock.calls.some(([name]) => name === 'app_fully_drawn_ms');
+    };
 
     // `navigationState` is persisted: a launch straight into the app after a
     // session that ended on sign-in has no human wait to exclude.
     it('does not suppress the metric when only the PERSISTED state was a gate', async () => {
-      const noted = gate();
       given({ navigationState: 'auth', user: account(true, true) });
 
       await launch();
 
       expect(routedTo()).toBe('main_app');
-      expect(noted).not.toHaveBeenCalled();
+      expect(fullyDrawnReported()).toBe(true);
     });
 
     it('suppresses the metric when THIS launch resolves to a gate', async () => {
-      const noted = gate();
       given({ navigationState: 'main_app' });
 
       await launch();
 
       expect(routedTo()).toBe('auth');
-      expect(noted).toHaveBeenCalledTimes(1);
+      expect(fullyDrawnReported()).toBe(false);
     });
 
     it('suppresses on a verification gate too, not just sign-in', async () => {
-      const noted = gate();
       given({ user: account(false, false) });
 
       await launch();
 
       expect(routedTo()).toBe('verification');
-      expect(noted).toHaveBeenCalledTimes(1);
+      expect(fullyDrawnReported()).toBe(false);
     });
   });
 });

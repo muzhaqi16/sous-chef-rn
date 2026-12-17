@@ -1,6 +1,12 @@
 import { Platform } from 'react-native';
+import { act, screen } from '@testing-library/react-native';
+import {
+  renderScreenOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
+import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { registerIosPushTapHandlers } from '../iosPushMessaging';
-import { routeNotificationTap } from '../pushNotificationRouting';
 
 const mockAddEventListener = jest.fn();
 const mockRemoveEventListener = jest.fn();
@@ -22,11 +28,27 @@ jest.mock('@react-native-community/push-notification-ios', () => ({
   },
 }));
 
-jest.mock('../pushNotificationRouting', () => ({
-  routeNotificationTap: jest.fn(),
-}));
-
-const mockRouteTap = routeNotificationTap as jest.Mock;
+/** Where the app was when the tap arrived. */
+const stayedPut = () => screen.getByText(standInText('Profile'));
+const tabs = {
+  Pantry: standInText('Home', {
+    screen: 'Pantry',
+    params: { screen: 'PantryMain' },
+  }),
+  ShoppingList: standInText('Home', {
+    screen: 'ShoppingList',
+    params: { screen: 'ShoppingListMain' },
+  }),
+};
+/** The tab's main screen, under the tabs. */
+const tabShown = (tab: keyof typeof tabs) => screen.getByText(tabs[tab]);
+const detailShown = (id: string) =>
+  screen.getByText(
+    standInText('Notifications', {
+      screen: 'NotificationDetail',
+      params: { id },
+    }),
+  );
 
 const setPlatform = (os: 'android' | 'ios') => {
   Object.defineProperty(Platform, 'OS', { value: os, writable: true });
@@ -56,7 +78,20 @@ describe('registerIosPushTapHandlers', () => {
     jest.clearAllMocks();
     setPlatform('ios');
     mockGetInitialNotification.mockResolvedValue(null);
+    useNotificationStore.getState().noteOpenedFromPush(null);
+    // The app is open on some screen when the tap arrives.
+    renderScreenOnDevice(
+      standIn,
+      { name: 'Profile' },
+      { screens: { Home: standIn, Notifications: standIn } },
+    );
   });
+
+  /** Registers the handlers and lets the launching tap's lookup settle. */
+  const registered = () =>
+    act(async () => {
+      registerIosPushTapHandlers();
+    });
 
   it('does nothing on Android', () => {
     setPlatform('android');
@@ -66,28 +101,27 @@ describe('registerIosPushTapHandlers', () => {
     expect(unsubscribe).toBeInstanceOf(Function);
   });
 
-  it('routes a background tap via the notification userInfo category', () => {
-    registerIosPushTapHandlers();
-    getTapHandler()(notif({ category: 'PANTRY', notificationId: 'n1' }));
-    expect(mockRouteTap).toHaveBeenCalledWith({
-      category: 'PANTRY',
-      notificationId: 'n1',
+  it('opens where a background tap leads, by the notification userInfo', async () => {
+    await registered();
+    act(() => {
+      getTapHandler()(notif({ category: 'PANTRY', notificationId: 'n1' }));
     });
+    expect(tabShown('Pantry')).toBeVisible();
+    expect(useNotificationStore.getState().openedFromPush).toBe('n1');
   });
 
-  it('routes a cold-launch tap from getInitialNotification', async () => {
+  it('opens where the tap that launched the app leads, from getInitialNotification', async () => {
     mockGetInitialNotification.mockResolvedValue(
       notif({ category: 'SHOPPING' }),
     );
-    registerIosPushTapHandlers();
-    await Promise.resolve();
-    expect(mockRouteTap).toHaveBeenCalledWith({ category: 'SHOPPING' });
+    await registered();
+    expect(tabShown('ShoppingList')).toBeVisible();
   });
 
-  it('does not route when there is no cold-launch notification', async () => {
-    registerIosPushTapHandlers();
-    await Promise.resolve();
-    expect(mockRouteTap).not.toHaveBeenCalled();
+  it('stays put when no notification launched the app', async () => {
+    await registered();
+    expect(mockGetInitialNotification).toHaveBeenCalledTimes(1);
+    expect(stayedPut()).toBeVisible();
   });
 
   describe('InitialNotificationTap native cache', () => {
@@ -97,48 +131,47 @@ describe('registerIosPushTapHandlers', () => {
       delete NativeModules.InitialNotificationTap;
     });
 
-    it('routes the natively cached launching tap and skips the fallback', async () => {
+    it('opens where the natively cached launching tap leads and skips the fallback', async () => {
       const consume = jest
         .fn()
-        .mockResolvedValue({ category: 'MEAL_PLAN', sourceId: 's1' });
+        .mockResolvedValue({ category: 'MEAL_PLAN', notificationId: 'n7' });
       NativeModules.InitialNotificationTap = { consume };
 
-      registerIosPushTapHandlers();
-      await Promise.resolve();
-      await Promise.resolve();
+      await registered();
 
       expect(consume).toHaveBeenCalledTimes(1);
-      expect(mockRouteTap).toHaveBeenCalledWith({
-        category: 'MEAL_PLAN',
-        sourceId: 's1',
-      });
+      expect(detailShown('n7')).toBeVisible();
       expect(mockGetInitialNotification).not.toHaveBeenCalled();
     });
 
-    it('does not route or fall back when the cache is empty', async () => {
+    it('stays put and does not fall back when the cache is empty', async () => {
       const consume = jest.fn().mockResolvedValue(null);
       NativeModules.InitialNotificationTap = { consume };
 
-      registerIosPushTapHandlers();
-      await Promise.resolve();
-      await Promise.resolve();
+      await registered();
 
-      expect(mockRouteTap).not.toHaveBeenCalled();
+      expect(consume).toHaveBeenCalledTimes(1);
+      expect(stayedPut()).toBeVisible();
       expect(mockGetInitialNotification).not.toHaveBeenCalled();
     });
   });
 
-  it('completes a silent/background notification by calling finish()', () => {
-    registerIosPushTapHandlers();
+  it('completes a silent/background notification by calling finish()', async () => {
+    await registered();
     const finish = jest.fn();
-    getBackgroundHandler()({ finish });
+    act(() => {
+      getBackgroundHandler()({ finish });
+    });
     expect(finish).toHaveBeenCalledWith('UIBackgroundFetchResultNoData');
     // Background pushes are not routed like taps.
-    expect(mockRouteTap).not.toHaveBeenCalled();
+    expect(stayedPut()).toBeVisible();
   });
 
-  it('unsubscribes both the localNotification and notification listeners', () => {
-    const unsubscribe = registerIosPushTapHandlers();
+  it('unsubscribes both the localNotification and notification listeners', async () => {
+    let unsubscribe = () => {};
+    await act(async () => {
+      unsubscribe = registerIosPushTapHandlers();
+    });
     unsubscribe();
     expect(mockRemoveEventListener).toHaveBeenCalledWith('localNotification');
     expect(mockRemoveEventListener).toHaveBeenCalledWith('notification');

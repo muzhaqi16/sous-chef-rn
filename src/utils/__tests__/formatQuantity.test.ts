@@ -277,8 +277,8 @@ describe('unitLabel', () => {
     });
     try {
       jest.isolateModules(() => {
-        const isolated: typeof import('../formatQuantity') =
-          jest.requireActual('../formatQuantity');
+        const isolated =
+          require('../formatQuantity') as typeof import('../formatQuantity');
         const cup = { symbol: 'cup' };
         expect(isolated.unitLabel(cup, { quantity: 0.5 })).toBe('cup');
         expect(isolated.unitLabel(cup, { quantity: 1 })).toBe('cup');

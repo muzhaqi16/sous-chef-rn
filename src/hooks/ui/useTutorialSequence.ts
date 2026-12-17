@@ -15,8 +15,11 @@ import {
   useUnpromptedSlot,
 } from './tutorialSession';
 
+/** How long a tour waits after its screen opens, unless asked otherwise. */
+export const DEFAULT_START_DELAY_MS = 2000;
+
 /** A guide the user started comes up promptly once its screen is open. */
-const USER_STARTED_DELAY_MS = 500;
+export const USER_STARTED_DELAY_MS = 500;
 
 /** How long a step waits for its target to measure before it is skipped. */
 const DEFAULT_TARGET_TIMEOUT_MS = 1500;
@@ -54,7 +57,7 @@ export interface UseTutorialSequenceOptions {
   canStart: boolean;
   /** When true, the current step is hidden (e.g. overlay open, screen unfocused) */
   isPaused: boolean;
-  /** Delay before first step appears (default 2000ms) */
+  /** Delay before first step appears (default `DEFAULT_START_DELAY_MS`) */
   startDelay?: number;
   /** Names the tour for Not now and the session's one unasked tour. */
   tourId?: string;
@@ -114,7 +117,7 @@ export const useTutorialSequence = ({
   targetRects,
   canStart,
   isPaused,
-  startDelay: askedDelay = 2000,
+  startDelay: askedDelay = DEFAULT_START_DELAY_MS,
   tourId,
   startedByUser: startedHere = false,
 }: UseTutorialSequenceOptions): UseTutorialSequenceReturn => {

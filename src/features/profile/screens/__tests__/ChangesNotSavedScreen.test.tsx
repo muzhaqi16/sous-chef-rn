@@ -15,10 +15,6 @@ import { alertService } from '#services/alertService';
 import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import ChangesNotSavedScreen from '../ChangesNotSavedScreen';
 
-jest.mock('#components/templates/SubScreen', () => ({
-  SubScreen: ({ children }: { children?: React.ReactNode }) => children,
-}));
-
 /** The list of changes not saved, once the server refused one to `Boycott`. */
 async function openRefused(refusal: Omit<RefusedChange, 'listId'>) {
   const server = new EdgeServer();

@@ -4,13 +4,14 @@ import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
-import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { anAccount } from '#/test-utils/builders/account';
 import { aPantry } from '#/test-utils/builders/pantry';
+import { dueForReview } from '#/test-utils/reviewPrompt';
 import { theUnits } from '#/test-utils/builders/reference';
 import {
   aReceipt,
@@ -23,8 +24,6 @@ import { useReceiptDraft } from '../../store/receiptDraftStore';
 import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
 import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
 import { useReceiptCheckIn, type ReceiptToCheckIn } from '../useReceiptCheckIn';
-
-jest.mock('#services/telemetry/reviewPrompt');
 
 const PANTRY_ID = 'pantry-1';
 
@@ -78,6 +77,7 @@ function setUp(server: EdgeServer) {
     },
     {
       seed: [
+        anAccount({ id: 'user-1' }),
         aPantry({ id: PANTRY_ID }),
         theUnits('pc'),
         aReceipt({
@@ -96,8 +96,12 @@ const refusedWhole = {
   },
 } as const;
 
+/** The OS's rating prompt, on a device due to ask for one. */
+let reviewAsked: jest.SpyInstance;
+
 beforeEach(() => {
   jest.clearAllMocks();
+  reviewAsked = dueForReview();
 });
 
 describe('useReceiptCheckIn', () => {
@@ -124,7 +128,7 @@ describe('useReceiptCheckIn', () => {
     });
     expect(result.current.stacks).toEqual(['pi-0', 'pi-1']);
     expect(result.current.draft?.added).toEqual([0, 1]);
-    expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
+    expect(reviewAsked).toHaveBeenCalledTimes(1);
     const [sent] = server.requestsFor(CreateReceiptCheckInDocument);
     expect(sent?.input).toMatchObject({
       id: 'check-in-1',
@@ -206,7 +210,7 @@ describe('useReceiptCheckIn', () => {
     expect(result.current.stacks).toEqual([]);
     // Back to send again: nothing counts as added.
     expect(result.current.draft?.added).toEqual([]);
-    expect(askForReviewAfterSuccess).not.toHaveBeenCalled();
+    expect(reviewAsked).not.toHaveBeenCalled();
   });
 
   it('takes back the sends after one refused whole, unsent, and keeps what landed before it', async () => {

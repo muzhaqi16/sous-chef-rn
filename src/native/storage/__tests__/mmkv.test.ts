@@ -112,7 +112,8 @@ describe('mmkv storage', () => {
       );
 
       const initPromise = mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      // The second key fetch waits 1 s (`KEY_FETCH_CYCLE_DELAY_MS`).
+      await jest.advanceTimersByTimeAsync(1000);
       await initPromise;
 
       expect(getKey).toHaveBeenCalledTimes(2);
@@ -139,7 +140,8 @@ describe('mmkv storage', () => {
       });
 
       const initPromise = mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      // The second key fetch waits 1 s (`KEY_FETCH_CYCLE_DELAY_MS`).
+      await jest.advanceTimersByTimeAsync(1000);
       await initPromise;
 
       expect(getKey).toHaveBeenCalledTimes(2);
@@ -199,6 +201,9 @@ describe('mmkv storage', () => {
       return { mmkvModule, createMMKV, existsMMKV, clearAll };
     };
 
+    /** The purge waits for an idle callback, a `setTimeout(0)` in Jest. */
+    const pastIdle = () => jest.advanceTimersByTimeAsync(0);
+
     it('clears the recovery file once the encrypted instance opens', async () => {
       jest.useFakeTimers();
       const { mmkvModule, createMMKV, clearAll } = loadWithRecoveryFile([
@@ -206,7 +211,7 @@ describe('mmkv storage', () => {
       ]);
 
       await mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      await pastIdle();
 
       expect(createMMKV).toHaveBeenCalledWith({
         id: mmkvModule.RECOVERY_STORAGE_KEY,
@@ -219,7 +224,7 @@ describe('mmkv storage', () => {
       const { mmkvModule } = loadWithRecoveryFile([], { primaryKeys: [] });
 
       await mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      await pastIdle();
 
       expect(mmkvModule.openedWithEmptyStore()).toBe(true);
     });
@@ -235,7 +240,7 @@ describe('mmkv storage', () => {
       });
 
       await mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      await pastIdle();
 
       expect(mmkvModule.openedWithEmptyStore()).toBe(false);
     });
@@ -247,7 +252,7 @@ describe('mmkv storage', () => {
       });
 
       await mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      await pastIdle();
 
       expect(mmkvModule.openedWithEmptyStore()).toBe(false);
     });
@@ -264,7 +269,7 @@ describe('mmkv storage', () => {
       });
 
       await mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      await pastIdle();
 
       expect(mmkvModule.openedWithEmptyStore()).toBe(false);
     });
@@ -274,7 +279,7 @@ describe('mmkv storage', () => {
       const { mmkvModule, clearAll } = loadWithRecoveryFile([]);
 
       await mmkvModule.initializeSecureStorage();
-      await jest.runAllTimersAsync();
+      await pastIdle();
 
       expect(clearAll).not.toHaveBeenCalled();
     });

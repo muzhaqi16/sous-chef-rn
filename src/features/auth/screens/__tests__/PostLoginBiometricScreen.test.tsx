@@ -1,24 +1,31 @@
+jest.mock('#native/storage/keychain', () =>
+  jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
+);
+
 import React from 'react';
-import { act, render, screen, userEvent } from '@testing-library/react-native';
-import { biometricService } from '#services/biometric/deviceCredential';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
+import { IssueDeviceCredentialDocument } from '#operations/auth/auth.generated';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { PostLoginBiometricScreen } from '../PostLoginBiometricScreen';
 
-jest.mock('#hooks/performance/useScreenTransition');
+const EMAIL = 'chef@example.com';
+const CREDENTIAL = 'issued-for-this-device';
 
-// The device's biometrics: Face ID is set up and enrols.
-jest.mock('#services/biometric/deviceCredential', () => ({
-  biometricService: {
-    getBiometricInfo: jest.fn(() =>
-      Promise.resolve({ isAvailable: true, biometryType: 'Face ID' }),
-    ),
-    enrolDeviceCredential: jest.fn(() => Promise.resolve('enrolled')),
-    checkStoredCredentials: jest.fn(() => Promise.resolve(false)),
-    loadStoredCredentials: jest.fn(),
-  },
-}));
+/** The server issues this device a credential. */
+const issuing = () =>
+  new EdgeServer().answers(IssueDeviceCredentialDocument, {
+    issueDeviceCredential: {
+      __typename: 'DeviceCredentialPayload',
+      credential: CREDENTIAL,
+    },
+  });
 
 const USER_ID = 'user-1';
 
@@ -26,17 +33,31 @@ const declined = () =>
   useStore.getState().userNavigationStates[USER_ID]
     ?.biometricDeclinedPermanently;
 
-async function arrive() {
-  render(<PostLoginBiometricScreen />);
+async function arrive(server = issuing()) {
+  renderOnDevice(<PostLoginBiometricScreen />, {
+    link: server.link,
+    realLinks: true,
+  });
   await act(async () => undefined);
+  return server;
+}
+
+/** The device credential the issue asked for, once its answer is stored. */
+async function enrolled(server: EdgeServer) {
+  await server.answered(IssueDeviceCredentialDocument);
+  await act(async () => undefined);
+  return server.requestsFor(IssueDeviceCredentialDocument);
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // The device's biometrics: Face ID is set up.
+  memoryKeychain.reset();
+  memoryKeychain.biometryIs('Face ID');
   useStore.setState({
     user: {
       id: USER_ID,
-      email: 'chef@example.com',
+      email: EMAIL,
       isEmailVerified: true,
       isOnboarded: true,
     },
@@ -44,14 +65,9 @@ beforeEach(() => {
     userNavigationStates: {},
   });
   useStore.getState().setPostLoginCredentials({
-    email: 'chef@example.com',
+    email: EMAIL,
     offer: 'biometrics',
   });
-});
-
-afterEach(() => {
-  useStore.getState().setPostLoginCredentials(null);
-  useStore.setState({ user: null, userNavigationStates: {} });
 });
 
 describe('PostLoginBiometricScreen', () => {
@@ -79,14 +95,14 @@ describe('PostLoginBiometricScreen', () => {
   // reaches nothing: it is not an argument, so it cannot be retained.
   it('enrols a device credential and enters the app when Enable Now succeeds', async () => {
     const user = userEvent.setup();
-    await arrive();
+    const server = await arrive();
 
     await user.press(screen.getByText('Enable Now'));
-    await act(async () => undefined);
 
-    expect(biometricService.enrolDeviceCredential).toHaveBeenCalledWith(
-      'chef@example.com',
-    );
+    expect(await enrolled(server)).toEqual([
+      { input: { deviceId: expect.any(String) } },
+    ]);
+    expect(memoryKeychain.slotOf(EMAIL)).toBe(`dc1:${CREDENTIAL}`);
     expect(declined()).toBe(false);
     expect(useStore.getState().navigationState).toBe('main_app');
   });
@@ -98,8 +114,9 @@ describe('PostLoginBiometricScreen', () => {
         ?.credentialPromptDeclined;
 
     beforeEach(() => {
+      memoryKeychain.withoutBiometrics();
       useStore.getState().setPostLoginCredentials({
-        email: 'chef@example.com',
+        email: EMAIL,
         offer: 'rememberSignIn',
       });
     });
@@ -109,7 +126,7 @@ describe('PostLoginBiometricScreen', () => {
 
       expect(screen.getByText(t('rememberMe.title'))).toBeTruthy();
       expect(
-        screen.getByText(t('rememberMe.body', { email: 'chef@example.com' })),
+        screen.getByText(t('rememberMe.body', { email: EMAIL })),
       ).toBeTruthy();
       expect(screen.getByText(t('rememberMe.remember'))).toBeTruthy();
       expect(screen.queryByText('Set up Face ID sign-in?')).toBeNull();
@@ -117,43 +134,42 @@ describe('PostLoginBiometricScreen', () => {
 
     it('enrols a device credential and enters the app on Remember', async () => {
       const user = userEvent.setup();
-      await arrive();
+      const server = await arrive();
 
       await user.press(screen.getByText(t('rememberMe.remember')));
-      await act(async () => undefined);
 
-      expect(biometricService.enrolDeviceCredential).toHaveBeenCalledWith(
-        'chef@example.com',
-      );
+      expect(await enrolled(server)).toEqual([
+        { input: { deviceId: expect.any(String) } },
+      ]);
+      expect(memoryKeychain.slotOf(EMAIL)).toBe(`dc1:${CREDENTIAL}`);
       expect(promptDeclined()).toBeFalsy();
       expect(useStore.getState().postLoginCredentials).toBeNull();
       expect(useStore.getState().navigationState).toBe('main_app');
     });
 
     it('says the sign-in was not saved, and still enters the app', async () => {
-      jest
-        .mocked(biometricService.enrolDeviceCredential)
-        .mockResolvedValueOnce('unsaved');
-      const toast = jest.spyOn(toastService, 'error');
+      memoryKeychain.failNextSave(new Error('The keystore will not write'));
       const user = userEvent.setup();
-      await arrive();
+      const server = await arrive();
 
       await user.press(screen.getByText(t('rememberMe.remember')));
-      await act(async () => undefined);
+      await enrolled(server);
 
-      expect(toast).toHaveBeenCalledWith(t('errors.saveLoginFailed'));
+      expect(memoryKeychain.slotOf(EMAIL)).toBeUndefined();
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('errors.saveLoginFailed'),
+      );
       expect(useStore.getState().navigationState).toBe('main_app');
-      toast.mockRestore();
     });
 
     it('is not offered again on this install after Not now', async () => {
       const user = userEvent.setup();
-      await arrive();
+      const server = await arrive();
 
       await user.press(screen.getByText(t('rememberMe.notNow')));
 
       expect(promptDeclined()).toBe(true);
-      expect(biometricService.enrolDeviceCredential).not.toHaveBeenCalled();
+      expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([]);
       expect(useStore.getState().navigationState).toBe('main_app');
     });
   });

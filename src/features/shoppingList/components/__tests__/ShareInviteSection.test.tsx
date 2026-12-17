@@ -1,10 +1,9 @@
 import React from 'react';
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { AddCollaboratorDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { alertService } from '#services/alertService';
@@ -30,19 +29,14 @@ const renderSection = (
     link: server.link,
   });
 
-const sendInvite = async () => {
+/** Sends an invite to `EMAIL`, and waits for `server`'s answer to land. */
+const sendInvite = async (server: EdgeServer) => {
   const user = userEvent.setup();
   await user.type(screen.getByPlaceholderText('e.g. john@example.com'), EMAIL);
   await user.press(screen.getByLabelText('Invite Members'));
+  await server.answered(AddCollaboratorDocument);
+  await act(async () => undefined);
 };
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -56,9 +50,8 @@ describe('ShareInviteSection', () => {
     ]);
     renderSection(server);
 
-    await sendInvite();
+    await sendInvite(server);
 
-    await drainTimers();
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
       'Too many requests. Please try again in 10 minutes.',
@@ -76,11 +69,11 @@ describe('ShareInviteSection', () => {
   });
 
   it('clears the address once the invite is sent, saying nothing', async () => {
-    renderSection(sent());
+    const server = sent();
+    renderSection(server);
 
-    await sendInvite();
+    await sendInvite(server);
 
-    await drainTimers();
     expect(screen.queryByDisplayValue(EMAIL)).toBeNull();
     expect(alertService.alert).not.toHaveBeenCalled();
   });
@@ -92,9 +85,8 @@ describe('ShareInviteSection', () => {
     renderSection(server, ['VIEWER', 'SHOPPER']);
 
     expect(screen.queryByText('Editor')).toBeNull();
-    await sendInvite();
+    await sendInvite(server);
 
-    await drainTimers();
     expect(server.requestsFor(AddCollaboratorDocument)).toEqual([
       {
         input: {

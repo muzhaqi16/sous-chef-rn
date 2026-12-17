@@ -34,6 +34,7 @@ import {
 import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { useShoppingListItemPermissions } from '#features/shoppingList/context/ShoppingListPermissionsContext';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { RowReflowContext, useRowReflow } from '#hooks/animations/useRowReflow';
@@ -195,6 +196,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
               <RowReflowContext.Provider value={reflow.reflowing}>
                 <RowPresenceContext.Provider value={presence.presence}>
                   <FlashList<ShoppingListEntry>
+                    testID={shoppingListTestIDs.linesList}
                     renderScrollComponent={SwipeAwareScrollComponent}
                     ref={flashListRef}
                     CellRendererComponent={perfCallbacks.CellRendererComponent}

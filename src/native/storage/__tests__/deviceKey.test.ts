@@ -11,11 +11,16 @@ import type { STORAGE_TYPE, BIOMETRY_TYPE } from 'react-native-keychain';
 
 import { DeviceKeyManager } from '../deviceKey';
 
-// A failed read waits a backoff before the next; the wait is not under test.
-jest.mock('#utils/backoff', () => ({
-  ...jest.requireActual('#utils/backoff'),
-  sleep: () => Promise.resolve(),
-}));
+/** A failed attempt waits a backoff before the next: 200 ms, then 400 ms. */
+const BACKOFF_MS = 200 + 400;
+
+/** `attempt` once the backoff between its three tries has passed. */
+async function pastBackoff<T>(attempt: Promise<T>): Promise<T> {
+  // Handled while the clock runs; the caller's expectation reads the outcome.
+  void attempt.catch(() => undefined);
+  await jest.advanceTimersByTimeAsync(BACKOFF_MS);
+  return attempt;
+}
 
 const mockedGetSupportedBiometryType =
   getSupportedBiometryType as jest.MockedFunction<
@@ -32,6 +37,10 @@ const mockedResetGenericPassword = resetGenericPassword as jest.MockedFunction<
 >;
 
 describe('DeviceKeyManager', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     DeviceKeyManager.clearCachedKey();
@@ -167,14 +176,15 @@ describe('DeviceKeyManager', () => {
     });
 
     it('throws (fail closed) after retries when keychain write fails', async () => {
+      jest.useFakeTimers();
       mockedGetGenericPassword.mockResolvedValue(false);
       mockedSetGenericPassword.mockRejectedValue(
         new Error('Keychain write failed'),
       );
 
-      await expect(DeviceKeyManager.getDeviceEncryptionKey()).rejects.toThrow(
-        'Failed to persist device key to keychain',
-      );
+      await expect(
+        pastBackoff(DeviceKeyManager.getDeviceEncryptionKey()),
+      ).rejects.toThrow('Failed to persist device key to keychain');
       // 3 attempts × (hardware + software write) = 6 keychain writes
       expect(mockedSetGenericPassword).toHaveBeenCalledTimes(6);
     });
@@ -241,18 +251,20 @@ describe('DeviceKeyManager', () => {
   // ==========================================================================
   describe('fail-closed behavior', () => {
     it('throws when keychain reads keep failing (no fallback key)', async () => {
+      jest.useFakeTimers();
       mockedGetGenericPassword.mockRejectedValue(new Error('keychain dead'));
       mockedSetGenericPassword.mockRejectedValue(
         new Error('keychain write dead'),
       );
 
-      await expect(DeviceKeyManager.getDeviceEncryptionKey()).rejects.toThrow(
-        'keychain dead',
-      );
+      await expect(
+        pastBackoff(DeviceKeyManager.getDeviceEncryptionKey()),
+      ).rejects.toThrow('keychain dead');
       expect(mockedGetGenericPassword).toHaveBeenCalledTimes(3);
     });
 
     it('recovers the existing key when a transient read error clears on retry', async () => {
+      jest.useFakeTimers();
       mockedGetGenericPassword
         .mockRejectedValueOnce(new Error('transient keychain error'))
         .mockResolvedValueOnce({
@@ -262,7 +274,9 @@ describe('DeviceKeyManager', () => {
           storage: 'keychain' as STORAGE_TYPE,
         });
 
-      const { key } = await DeviceKeyManager.getDeviceEncryptionKey();
+      const read = DeviceKeyManager.getDeviceEncryptionKey();
+      await jest.advanceTimersByTimeAsync(200);
+      const { key } = await read;
       expect(key).toBe('existing-key-from-keychain');
       // A transient read error must NOT trigger key generation — that would
       // overwrite the real key and make the existing MMKV file undecryptable.
@@ -270,6 +284,7 @@ describe('DeviceKeyManager', () => {
     });
 
     it('throws on Android too when the keychain keeps failing', async () => {
+      jest.useFakeTimers();
       Object.defineProperty(Platform, 'OS', {
         value: 'android',
         configurable: true,
@@ -279,9 +294,9 @@ describe('DeviceKeyManager', () => {
         new Error('keychain write dead'),
       );
 
-      await expect(DeviceKeyManager.getDeviceEncryptionKey()).rejects.toThrow(
-        'keychain dead',
-      );
+      await expect(
+        pastBackoff(DeviceKeyManager.getDeviceEncryptionKey()),
+      ).rejects.toThrow('keychain dead');
     });
   });
 });

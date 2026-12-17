@@ -10,8 +10,6 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { JoinByLinkScreen } from '../JoinByLinkScreen';
 
-jest.mock('#components/organisms/Header', () => ({ Header: () => null }));
-
 const open = (code: string, server: EdgeServer) =>
   renderScreenOnDevice(
     JoinByLinkScreen,

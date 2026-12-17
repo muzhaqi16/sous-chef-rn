@@ -1,21 +1,41 @@
 import { renderHook } from '@testing-library/react-native';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
+import { Telemetry } from '#services/telemetry';
 import { useMarkFullyDrawn } from '../useMarkFullyDrawn';
 
-jest.mock('#services/performance/NativePerformanceService', () => ({
-  NativePerformanceService: { markFullyDrawn: jest.fn() },
-}));
+const launch = globalThis as { __APP_START_TIMESTAMP?: number };
 
-const markFullyDrawn = jest.mocked(NativePerformanceService.markFullyDrawn);
+const LAUNCHED_AT = new Date('2026-12-01T08:00:00Z').getTime();
+/** How long after launch Today has content. */
+const DRAWN_AFTER_MS = 1500;
 
+/** Each `app_fully_drawn_ms` the launch reported. */
+const fullyDrawnReports = () =>
+  jest
+    .mocked(Telemetry.histogram)
+    .mock.calls.filter(([name]) => name === 'app_fully_drawn_ms');
+
+// A new launch, which has reported nothing yet.
 beforeEach(() => {
-  markFullyDrawn.mockClear();
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: LAUNCHED_AT + DRAWN_AFTER_MS });
+  NativePerformanceService.resetStartupLatchesForTesting();
+  launch.__APP_START_TIMESTAMP = LAUNCHED_AT;
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+afterAll(() => {
+  delete launch.__APP_START_TIMESTAMP;
+  NativePerformanceService.resetStartupLatchesForTesting();
 });
 
 it('marks nothing while Today shows a spinner', () => {
   renderHook(() => useMarkFullyDrawn(false));
 
-  expect(markFullyDrawn).not.toHaveBeenCalled();
+  expect(fullyDrawnReports()).toEqual([]);
 });
 
 it('marks the launch drawn once Today shows its content', () => {
@@ -27,5 +47,5 @@ it('marks the launch drawn once Today shows its content', () => {
   rerender({ drawn: true });
   rerender({ drawn: true });
 
-  expect(markFullyDrawn).toHaveBeenCalledTimes(1);
+  expect(fullyDrawnReports()).toEqual([['app_fully_drawn_ms', DRAWN_AFTER_MS]]);
 });

@@ -1,9 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { kitTestIDs } from '#components/testIDs';
 import { CreateHomeForm } from '#features/home/components/CreateHomeForm';
 import { homeTestIDs } from '#features/home/testIDs';
-import { drainTimers } from '#/test-utils/drainTimers';
 
 const nameError = kitTestIDs.inputError(homeTestIDs.createHomeNameInput);
 
@@ -29,16 +28,11 @@ const typeName = (name: string) =>
     screen.getByTestId(homeTestIDs.createHomeNameInput),
     name,
   );
-const pressCreate = () =>
+/** Presses Create, and waits for the form's check and the submit it starts. */
+const pressCreate = async () => {
   fireEvent.press(screen.getByTestId(homeTestIDs.createHomeSubmitButton));
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+  await act(async () => undefined);
+};
 
 describe('CreateHomeForm', () => {
   // The API refuses these names; the field says so and nothing is sent.
@@ -46,9 +40,8 @@ describe('CreateHomeForm', () => {
     const { onSubmit } = renderForm();
 
     typeName(' \t ');
-    pressCreate();
+    await pressCreate();
 
-    await drainTimers();
     expect(screen.getByTestId(nameError)).toHaveTextContent(
       'Please enter a home name',
     );
@@ -59,9 +52,8 @@ describe('CreateHomeForm', () => {
     const { onSubmit } = renderForm();
 
     typeName('a'.repeat(101));
-    pressCreate();
+    await pressCreate();
 
-    await drainTimers();
     expect(screen.getByTestId(nameError)).toHaveTextContent(
       'Keep the name to 100 characters',
     );
@@ -72,9 +64,8 @@ describe('CreateHomeForm', () => {
     const { onSubmit } = renderForm();
 
     typeName('  Shtëpia \t e  Re ');
-    pressCreate();
+    await pressCreate();
 
-    await drainTimers();
     expect(onSubmit).toHaveBeenCalled();
     expect(onSubmit.mock.calls[0]![0]).toEqual({
       name: 'Shtëpia e Re',
@@ -86,9 +77,8 @@ describe('CreateHomeForm', () => {
     const { onSubmit } = renderForm();
 
     typeName('a'.repeat(100));
-    pressCreate();
+    await pressCreate();
 
-    await drainTimers();
     expect(onSubmit).toHaveBeenCalled();
     expect(screen.queryByTestId(nameError)).toBeNull();
   });
@@ -107,9 +97,8 @@ describe('CreateHomeForm', () => {
 
     typeName('Our Flat');
     fireEvent.press(screen.getByText('Allow others to join with a code'));
-    pressCreate();
+    await pressCreate();
 
-    await drainTimers();
     expect(onSubmit).toHaveBeenCalled();
     expect(onSubmit.mock.calls[0]![0]).toEqual({
       name: 'Our Flat',

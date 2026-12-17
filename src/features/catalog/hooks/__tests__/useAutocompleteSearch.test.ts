@@ -1,28 +1,7 @@
 import { renderHook, act } from '@testing-library/react-native';
-import type { RootState } from '#store/index';
+import { useStore } from '#store';
 import type { AutocompleteSearchConfig } from '#features/catalog/hooks/useAutocompleteSearch';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
-
-// Mock useAppStore to control the network state
-let mockIsOnline = true;
-let mockApiReachable: boolean | null = null;
-jest.mock('#store/useAppStore', () => {
-  const getState = () =>
-    ({
-      isOnline: mockIsOnline,
-      apiReachable: mockApiReachable,
-    } as Partial<RootState> as RootState);
-  return {
-    useAppStore: <T>(selector: (state: RootState) => T): T =>
-      selector(getState()),
-    useIsApiUnavailable: () =>
-      jest
-        .requireActual<typeof import('#store/slices/networkSlice')>(
-          '#store/slices/networkSlice',
-        )
-        .isApiUnavailable(getState()),
-  };
-});
 
 interface TestItem {
   id: string;
@@ -46,8 +25,6 @@ const makeConfig = (
 beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
-  mockIsOnline = true;
-  mockApiReachable = null;
 });
 
 afterEach(() => {
@@ -166,7 +143,7 @@ describe('useAutocompleteSearch', () => {
   });
 
   it('does not trigger search when offline and requiresNetwork is true', () => {
-    mockIsOnline = false;
+    useStore.getState().setOffline();
     const mockSearch = jest.fn();
     const { result } = renderHook(() =>
       useAutocompleteSearch(makeConfig({ search: mockSearch })),
@@ -185,7 +162,7 @@ describe('useAutocompleteSearch', () => {
   });
 
   it('answers from the fallback with the API down, and sends nothing', () => {
-    mockApiReachable = false;
+    useStore.getState().setApiReachable(false);
     const mockSearch = jest.fn();
     const fallback: TestItem[] = [{ id: '1', name: 'Held match' }];
     const { result } = renderHook(() =>
@@ -212,7 +189,7 @@ describe('useAutocompleteSearch', () => {
   });
 
   it('triggers search when offline but requiresNetwork is false', () => {
-    mockIsOnline = false;
+    useStore.getState().setOffline();
     const mockSearch = jest.fn();
     const { result } = renderHook(() =>
       useAutocompleteSearch(

@@ -17,15 +17,6 @@ import {
   useFirstShopTourContext,
 } from '../FirstShopTourContext';
 
-jest.mock('#store/useAppStore', () => ({
-  ...jest.requireActual('#store/useAppStore'),
-  useShowTutorials: () => true,
-}));
-
-jest.mock('#components/providers/OverlayBackdropProvider', () => ({
-  useOverlayOpen: () => false,
-}));
-
 const rect: TargetRect = { x: 0, y: 0, width: 40, height: 40 };
 
 type Input = Parameters<typeof useFirstShopTour>[0];

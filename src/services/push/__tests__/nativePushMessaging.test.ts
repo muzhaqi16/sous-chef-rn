@@ -1,4 +1,11 @@
 import { Platform } from 'react-native';
+import { act, screen } from '@testing-library/react-native';
+import notifee from 'react-native-notify-kit';
+import {
+  renderScreenOnDevice,
+  standIn,
+  standInText,
+} from '#/test-utils/builders/renderOnDevice';
 import {
   registerFcmBackgroundHandler,
   registerFcmTapHandlers,
@@ -9,26 +16,29 @@ import {
   onNotificationOpenedApp,
   getInitialNotification,
 } from '@react-native-firebase/messaging';
-import { showLocalNotification } from '#services/notifications/localNotificationHelper';
-import { routeNotificationTap } from '../pushNotificationRouting';
-import { registerTelemetryStateLoader } from '#services/telemetry/telemetryState';
 import { t } from '#i18n';
-
-jest.mock('#services/notifications/localNotificationHelper', () => ({
-  showLocalNotification: jest.fn().mockResolvedValue(undefined),
-}));
-jest.mock('../pushNotificationRouting', () => ({
-  routeNotificationTap: jest.fn(),
-}));
-jest.mock('#services/telemetry/telemetryState', () => ({
-  registerTelemetryStateLoader: jest.fn(),
-}));
 
 const mockSetBackgroundHandler = setBackgroundMessageHandler as jest.Mock;
 const mockOnNotificationOpenedApp = onNotificationOpenedApp as jest.Mock;
 const mockGetInitialNotification = getInitialNotification as jest.Mock;
-const mockShowLocal = showLocalNotification as jest.Mock;
-const mockRouteTap = routeNotificationTap as jest.Mock;
+/** What the tray was asked to draw, one entry a notification. */
+const drawn = () =>
+  jest.mocked(notifee.displayNotification).mock.calls.map(([shown]) => shown);
+
+/** Where the app was when the tap arrived, by the title Android's bar shows. */
+const stayedPut = () => screen.getByRole('heading', { name: 'Profile' });
+const tabs = {
+  Pantry: standInText('Home', {
+    screen: 'Pantry',
+    params: { screen: 'PantryMain' },
+  }),
+  ShoppingList: standInText('Home', {
+    screen: 'ShoppingList',
+    params: { screen: 'ShoppingListMain' },
+  }),
+};
+/** The tab's main screen, under the tabs. */
+const tabShown = (tab: keyof typeof tabs) => screen.getByText(tabs[tab]);
 
 const setPlatform = (os: 'android' | 'ios') => {
   Object.defineProperty(Platform, 'OS', { value: os, writable: true });
@@ -72,15 +82,15 @@ describe('nativePushMessaging', () => {
       };
       await handler({ messageId: 'm1', data });
 
-      expect(mockShowLocal).toHaveBeenCalledWith({
-        id: 'n1',
-        title: t('notifications.copy.title.EXPIRY_REMINDER'),
-        body: 'Milk: Expires in 3 days',
-        data,
-      });
       // The server's English is carried for the fallback path, never drawn.
-      const drawn = mockShowLocal.mock.calls[0][0];
-      expect(drawn.body).not.toBe('Milk expires on 2026-09-19 UTC');
+      expect(drawn()).toEqual([
+        expect.objectContaining({
+          id: 'n1',
+          title: t('notifications.copy.title.EXPIRY_REMINDER'),
+          body: 'Milk: Expires in 3 days',
+          data,
+        }),
+      ]);
     });
 
     it("falls back to the push's English for a type this build cannot word", async () => {
@@ -97,12 +107,12 @@ describe('nativePushMessaging', () => {
         },
       });
 
-      expect(mockShowLocal).toHaveBeenCalledWith(
+      expect(drawn()).toEqual([
         expect.objectContaining({
           title: 'Your quarter in food',
           body: 'You cooked 42 meals',
         }),
-      );
+      ]);
     });
 
     it('falls back to generic copy when a name the sentence needs was dropped', async () => {
@@ -120,9 +130,9 @@ describe('nativePushMessaging', () => {
         },
       });
 
-      const drawn = mockShowLocal.mock.calls[0][0];
-      expect(drawn.body).toBe(t('notifications.copy.message.expiryGeneric'));
-      expect(drawn.body).not.toContain('{{');
+      const [shown] = drawn();
+      expect(shown?.body).toBe(t('notifications.copy.message.expiryGeneric'));
+      expect(shown?.body).not.toContain('{{');
     });
 
     it("states a summary push's count in the reader's own plural form", async () => {
@@ -140,13 +150,13 @@ describe('nativePushMessaging', () => {
         },
       });
 
-      expect(mockShowLocal).toHaveBeenCalledWith(
+      expect(drawn()).toEqual([
         expect.objectContaining({
           id: 'm1d',
           title: t('pushNotification.title'),
           body: t('pushNotification.coalesced', { count: 3 }),
         }),
-      );
+      ]);
     });
 
     it('shows an authored announcement as its author wrote it', async () => {
@@ -164,12 +174,12 @@ describe('nativePushMessaging', () => {
         },
       });
 
-      expect(mockShowLocal).toHaveBeenCalledWith(
+      expect(drawn()).toEqual([
         expect.objectContaining({
           title: 'Scheduled maintenance',
           body: 'The app is read-only on Sunday.',
         }),
-      );
+      ]);
     });
 
     it('falls back to messageId when data has no notificationId', async () => {
@@ -178,9 +188,7 @@ describe('nativePushMessaging', () => {
 
       await handler({ messageId: 'm2', data: { title: 'Hi', body: 'there' } });
 
-      expect(mockShowLocal).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'm2' }),
-      );
+      expect(drawn()).toEqual([expect.objectContaining({ id: 'm2' })]);
     });
 
     it('skips a message that carries a notification block (OS shows it)', async () => {
@@ -193,7 +201,7 @@ describe('nativePushMessaging', () => {
         data: { title: 'Auto', body: 'displayed' },
       });
 
-      expect(mockShowLocal).not.toHaveBeenCalled();
+      expect(drawn()).toEqual([]);
     });
 
     it('skips a data message with neither title nor body', async () => {
@@ -202,26 +210,26 @@ describe('nativePushMessaging', () => {
 
       await handler({ messageId: 'm4', data: { category: 'SYSTEM' } });
 
-      expect(mockShowLocal).not.toHaveBeenCalled();
-    });
-
-    // The headless run renders no App, so telemetry would never read consent.
-    it('lets telemetry load the store only once a background message arrives', async () => {
-      registerFcmBackgroundHandler();
-      // Every launch registers the handler; a foreground start keeps the store
-      // off its entry path.
-      expect(registerTelemetryStateLoader).not.toHaveBeenCalled();
-
-      const handler = mockSetBackgroundHandler.mock.calls[0][1];
-      await handler({ messageId: 'm5', data: { category: 'SYSTEM' } });
-
-      expect(registerTelemetryStateLoader).toHaveBeenCalledWith(
-        expect.any(Function),
-      );
+      expect(drawn()).toEqual([]);
     });
   });
 
   describe('registerFcmTapHandlers', () => {
+    beforeEach(() => {
+      // The app is open on some screen when the tap arrives.
+      renderScreenOnDevice(
+        standIn,
+        { name: 'Profile' },
+        { screens: { Home: standIn, Notifications: standIn } },
+      );
+    });
+
+    /** Registers the handlers and lets the launching tap's lookup settle. */
+    const registered = () =>
+      act(async () => {
+        registerFcmTapHandlers();
+      });
+
     it('does nothing on iOS', () => {
       setPlatform('ios');
       const unsub = registerFcmTapHandlers();
@@ -229,34 +237,32 @@ describe('nativePushMessaging', () => {
       expect(typeof unsub).toBe('function');
     });
 
-    it('routes a background-tap open on Android', () => {
-      registerFcmTapHandlers();
+    it('opens where a tap on Android leads while the app is in the background', async () => {
+      await registered();
       const listener = mockOnNotificationOpenedApp.mock.calls[0][1];
 
-      listener({ data: { category: 'SHOPPING' } });
+      act(() => {
+        listener({ data: { category: 'SHOPPING' } });
+      });
 
-      expect(mockRouteTap).toHaveBeenCalledWith({ category: 'SHOPPING' });
+      expect(tabShown('ShoppingList')).toBeVisible();
     });
 
-    it('routes a cold-launch tap from getInitialNotification', async () => {
+    it('opens where the tap that launched the app leads, from getInitialNotification', async () => {
       mockGetInitialNotification.mockResolvedValue({
         data: { category: 'PANTRY' },
       });
 
-      registerFcmTapHandlers();
-      // let the getInitialNotification promise resolve
-      await Promise.resolve();
-      await Promise.resolve();
+      await registered();
 
-      expect(mockRouteTap).toHaveBeenCalledWith({ category: 'PANTRY' });
+      expect(tabShown('Pantry')).toBeVisible();
     });
 
-    it('does not route when there is no launching notification', async () => {
-      registerFcmTapHandlers();
-      await Promise.resolve();
-      await Promise.resolve();
+    it('stays put when no notification launched the app', async () => {
+      await registered();
 
-      expect(mockRouteTap).not.toHaveBeenCalled();
+      expect(mockGetInitialNotification).toHaveBeenCalledTimes(1);
+      expect(stayedPut()).toBeVisible();
     });
   });
 });

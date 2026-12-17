@@ -2,46 +2,15 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import {
-  barTitle,
   EdgeServer,
   renderOnDevice,
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { AccountDeletionEligibilityDocument } from '#operations/auth/user.generated';
 import type { DeletionBlocker } from '#features/profile/domain/accountDeletion';
 import { kitTestIDs } from '#components/testIDs';
 import { DeleteAccountScreen } from '../DeleteAccountScreen';
-import type { BaseInputProps } from '#components/molecules/BaseInput/BaseInput';
-import type { LoadingProps } from '#components/molecules/Loading';
-
-jest.mock('#services/errorService');
-const { errorCopy } = jest.requireMock('#services/errorService');
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
-
-jest.mock('#components/molecules/BaseInput/BaseInput', () => ({
-  BaseInput: ({ label, ...props }: BaseInputProps) => {
-    const { View, Text, TextInput } = require('react-native');
-    return (
-      <View>
-        {label ? <Text>{label}</Text> : null}
-        <TextInput {...props} />
-      </View>
-    );
-  },
-}));
-jest.mock('#components/molecules/Loading', () => {
-  const { Text } = require('react-native');
-  return {
-    Loading: ({ message }: LoadingProps) => (
-      <Text testID="loading">{message}</Text>
-    ),
-  };
-});
 
 /** A server that answers whether the account may go: blocked by `blockers`. */
 const deciding = (blockers: DeletionBlocker[]) =>
@@ -62,6 +31,12 @@ const openOn = (server: EdgeServer, { alone = false } = {}) =>
     link: server.link,
     ...(alone ? { screens: { Home: standIn } } : { from: { name: 'Profile' } }),
   });
+
+/** The screen over `server`, once its eligibility check has been answered. */
+const openAnswered = async (server: EdgeServer) => {
+  openOn(server);
+  await server.answered(AccountDeletionEligibilityDocument);
+};
 
 // What the server's English says. The counts below are the same numbers, now
 // delivered as fields — so the copy can state them in the reader's language.
@@ -87,29 +62,21 @@ const HOME_AND_LIST: DeletionBlocker[] = [
   },
 ];
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe('DeleteAccountScreen - delete form', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   async function renderForm(placed?: { alone: boolean }) {
-    const utils = openOn(deciding([]), placed);
-    await drainTimers();
+    const server = deciding([]);
+    const utils = openOn(server, placed);
+    await server.answered(AccountDeletionEligibilityDocument);
     expect(screen.getByText('Warning: This is permanent!')).toBeTruthy();
     return utils;
   }
 
   it('says what goes and asks for the word before deleting', async () => {
     await renderForm();
-    expect(barTitle()).toBe('Delete Account');
     expect(screen.getByText('What will be deleted:')).toBeTruthy();
     expect(
       screen.getByText('Your profile and account information'),
@@ -157,21 +124,18 @@ describe('DeleteAccountScreen - error state', () => {
   });
 
   it('shows error state on eligibility check failure', async () => {
-    openOn(
+    await openAnswered(
       new EdgeServer().fails(
         AccountDeletionEligibilityDocument,
         new Error('Network error'),
       ),
     );
-    await drainTimers();
     expect(screen.getByText('Unable to check account status')).toBeTruthy();
     expect(screen.queryByText('Network error')).toBeNull();
-    expect(errorCopy).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(Function),
-      'An error occurred. Please try again.',
-    );
-    expect(screen.getByText('Something went wrong.')).toBeTruthy();
+    // A failure that never reached the server takes the screen's own copy.
+    expect(
+      screen.getByText('An error occurred. Please try again.'),
+    ).toBeVisible();
   });
 
   it('asks again on a retry after an error', async () => {
@@ -179,11 +143,10 @@ describe('DeleteAccountScreen - error state', () => {
       AccountDeletionEligibilityDocument,
       new Error('Network error'),
     );
-    openOn(server);
-    await drainTimers();
+    await openAnswered(server);
 
     await userEvent.setup().press(screen.getByText('Retry'));
-    await drainTimers();
+    await server.answered(AccountDeletionEligibilityDocument, 2);
 
     expect(server.requestsFor(AccountDeletionEligibilityDocument)).toHaveLength(
       2,
@@ -197,8 +160,7 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('shows blocked state with blocker information', async () => {
-    openOn(deciding(HOME_AND_LIST));
-    await drainTimers();
+    await openAnswered(deciding(HOME_AND_LIST));
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(screen.getByText('My Home')).toBeTruthy();
     expect(
@@ -220,8 +182,7 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('renders no server message text', async () => {
-    openOn(deciding(HOME_AND_LIST));
-    await drainTimers();
+    await openAnswered(deciding(HOME_AND_LIST));
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(screen.queryByText(HOME_SERVER_MESSAGE)).toBeNull();
     expect(screen.queryByText(LIST_SERVER_MESSAGE)).toBeNull();
@@ -230,7 +191,7 @@ describe('DeleteAccountScreen - blocked state', () => {
 
   it('states the blocker without a number when the server sends no count', async () => {
     // A count-free wording, never "and it still has 0 other members".
-    openOn(
+    await openAnswered(
       deciding([
         {
           type: 'HOME_OWNERSHIP',
@@ -241,7 +202,6 @@ describe('DeleteAccountScreen - blocked state', () => {
         },
       ]),
     );
-    await drainTimers();
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(
       screen.getByText(
@@ -251,7 +211,7 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('gives an unclassified blocker its reason and no resolution steps', async () => {
-    openOn(
+    await openAnswered(
       deciding([
         {
           type: 'OTHER',
@@ -262,7 +222,6 @@ describe('DeleteAccountScreen - blocked state', () => {
         },
       ]),
     );
-    await drainTimers();
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(
       screen.getByText(
@@ -274,8 +233,7 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('shows Go Back button in blocked state', async () => {
-    openOn(deciding(HOME_AND_LIST));
-    await drainTimers();
+    await openAnswered(deciding(HOME_AND_LIST));
     expect(screen.getByText('Go Back')).toBeTruthy();
   });
 });

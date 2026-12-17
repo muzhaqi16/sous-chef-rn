@@ -3,7 +3,6 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { MyReviewSubmissionsDocument } from '../useMyReports.generated';
 import { useMyReports } from '../useMyReports';
 
@@ -31,21 +30,13 @@ const reportsOn = (server: EdgeServer) =>
 const ids = (result: { current: ReturnType<typeof useMyReports> }) =>
   result.current.reports.map(report => report.id);
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe('useMyReports', () => {
   it('reads a page at a time, appending the next after the last cursor', async () => {
     const server = paging();
     const result = reportsOn(server);
 
     expect(result.current.state).toBe('loading');
-    await drainTimers();
+    await server.answered(MyReviewSubmissionsDocument);
     expect(ids(result)).toEqual(['report-3', 'report-2']);
     expect(result.current.state).toBe('ready');
     expect(result.current.hasMore).toBe(true);
@@ -54,7 +45,7 @@ describe('useMyReports', () => {
       result.current.loadMore();
     });
 
-    await drainTimers();
+    await server.answered(MyReviewSubmissionsDocument, 2);
     expect(ids(result)).toEqual(['report-3', 'report-2', 'report-1']);
     expect(result.current.hasMore).toBe(false);
     expect(server.requestsFor(MyReviewSubmissionsDocument)).toEqual([
@@ -64,19 +55,18 @@ describe('useMyReports', () => {
   });
 
   it('reports an answered, empty list as empty rather than as a failure', async () => {
-    const result = reportsOn(
-      new EdgeServer().answers(MyReviewSubmissionsDocument, {
-        me: {
-          id: 'user-1',
-          reviewSubmissionsConnection: {
-            edges: [],
-            pageInfo: { hasNextPage: false, endCursor: null },
-          },
+    const server = new EdgeServer().answers(MyReviewSubmissionsDocument, {
+      me: {
+        id: 'user-1',
+        reviewSubmissionsConnection: {
+          edges: [],
+          pageInfo: { hasNextPage: false, endCursor: null },
         },
-      }),
-    );
+      },
+    });
+    const result = reportsOn(server);
 
-    await drainTimers();
+    await server.answered(MyReviewSubmissionsDocument);
     expect(result.current.state).toBe('empty');
     expect(result.current.reports).toEqual([]);
     expect(result.current.hasMore).toBe(false);
@@ -89,14 +79,14 @@ describe('useMyReports', () => {
     );
     const result = reportsOn(server);
 
-    await drainTimers();
+    await server.answered(MyReviewSubmissionsDocument);
     expect(result.current.state).toBe('error');
 
     act(() => {
       result.current.retry();
     });
 
-    await drainTimers();
+    await server.answered(MyReviewSubmissionsDocument, 2);
     expect(server.requestsFor(MyReviewSubmissionsDocument)).toHaveLength(2);
   });
 });

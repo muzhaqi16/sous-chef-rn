@@ -8,7 +8,7 @@
  */
 const MEMOIZERS = ['useMemo', 'useCallback', 'memo'];
 const MEMOIZATION_MESSAGE =
-  "The React Compiler memoizes. React's docs keep useMemo and useCallback as an escape hatch (react.dev/learn/react-compiler/introduction); here useMemo, useCallback or memo is used only after a profile shows a re-render on unchanged props, or for a value an effect depends on and must not re-fire, with a disable comment saying which (`-- <reason>`). A stable reference for a dependency array is a module-scope function. .claude/rules/react.md.";
+  'The React Compiler memoizes, so useMemo, useCallback and memo are not used. A profile that shows a re-render on unchanged props, or an effect that must not re-fire on a value, goes to the user: lifting this ban is a config change. A stable reference for a dependency array is a module-scope function. .claude/rules/react.md.';
 // `@types/react` does not mark `forwardRef` deprecated, so `no-deprecated`
 // cannot see it.
 const FORWARD_REF_MESSAGE =

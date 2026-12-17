@@ -1,14 +1,17 @@
 import { Linking } from 'react-native';
+import notifee from 'react-native-notify-kit';
 import { CommonActions } from '@react-navigation/native';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { PermissionService } from '#services/permissions/PermissionService';
-import { registerDeviceInBackground } from '#services/device/deviceRegistration';
 import { navigationRef } from '#services/NavigationService';
-import { ModalPicker } from '#components/molecules/ModalPicker';
 import {
   anAccount,
   type NotificationPreferencesSeed,
@@ -19,12 +22,11 @@ import {
   standIn,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
+import { RegisterDeviceDocument } from '#operations/auth/device.generated';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { notificationScreens } from '../registration';
-
-// Registration carries the device's push token, read from the OS.
-jest.mock('#services/device/deviceRegistration');
 
 const ME = 'user-1';
 
@@ -77,6 +79,8 @@ interface Visit {
   /** The account's row lands only when released. */
   readHeld?: boolean;
   answer?: keyof typeof ANSWERS;
+  /** Requests pass through the app's links, so the device can register. */
+  realLinks?: boolean;
 }
 
 /** The screen over the user's stored preferences. */
@@ -84,6 +88,7 @@ async function openSettings({
   preferences = {},
   readHeld = false,
   answer = 'saved',
+  realLinks = false,
 }: Visit = {}) {
   const account = anAccount({
     id: ME,
@@ -102,6 +107,7 @@ async function openSettings({
       screens: { Elsewhere: standIn },
       seed: readHeld ? [] : [account],
       link: server.link,
+      realLinks,
     },
   );
   await act(async () => undefined);
@@ -139,17 +145,16 @@ async function answerAlert(text: string) {
   });
 }
 
-const pickerLabelled = (label: string) =>
-  screen
-    .UNSAFE_getAllByType(ModalPicker)
-    .find(picker => picker.props.label === label);
+/** The open picker a row names, by its title. */
+const pickerTitled = (label: string) =>
+  screen.queryByRole('header', { name: label });
 
 /** Opens the picker a row names, and presses one of its options. */
-function pick(label: string, option: string) {
-  fireEvent.press(screen.getByText(label));
-  const picker = pickerLabelled(label);
-  if (!picker) throw new Error(`no picker labelled "${label}"`);
-  fireEvent.press(within(picker).getByText(option));
+async function pick(label: string, option: string) {
+  const user = userEvent.setup();
+  await user.press(screen.getByRole('button', { name: label }));
+  expect(pickerTitled(label)).toBeVisible();
+  await user.press(screen.getByRole('button', { name: option }));
 }
 
 beforeEach(() => {
@@ -164,8 +169,7 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: null,
   });
-  jest.spyOn(PermissionService, 'check').mockResolvedValue('granted');
-  jest.spyOn(PermissionService, 'request').mockResolvedValue('granted');
+  osNotificationPermission({ allowed: true });
 });
 
 afterEach(() => {
@@ -176,13 +180,15 @@ describe('reading the preferences', () => {
   it('shows their state, not the switches, until they are read', async () => {
     const read = await openSettings({ readHeld: true });
 
-    expect(screen.getByTestId(notificationsTestIDs.settingsState)).toBeTruthy();
+    expect(
+      screen.getByTestId(notificationsTestIDs.settingsState),
+    ).toBeVisible();
     expect(
       screen.queryByTestId(notificationsTestIDs.settingSwitch('isPushEnabled')),
     ).toBeNull();
 
     read.release();
-    expect(switchFor('isPushEnabled')).toBeTruthy();
+    expect(switchFor('isPushEnabled')).toBeVisible();
   });
 
   it('shows each switch as stored', async () => {
@@ -200,32 +206,39 @@ describe('reading the preferences', () => {
 
 describe('push', () => {
   it('asks the OS before saving push on, then registers the device', async () => {
-    const visit = await openSettings();
+    osNotificationPermission();
+    const visit = await openSettings({ realLinks: true });
 
     toggle('isPushEnabled', true);
     await visit.answered();
+    await visit.server.receives(RegisterDeviceDocument);
 
-    expect(PermissionService.request).toHaveBeenCalledWith('notifications');
+    expect(notifee.requestPermission).toHaveBeenCalledTimes(1);
     expect(visit.sent()).toEqual([
       { input: { channels: { isPushEnabled: true } } },
     ]);
-    expect(registerDeviceInBackground).toHaveBeenCalled();
+    expect(visit.server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
   });
 
   it('offers the system settings while push is on but the OS blocks it', async () => {
-    jest.mocked(PermissionService.check).mockResolvedValue('denied');
+    osNotificationPermission().set(false);
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await openSettings({ preferences: { isPushEnabled: true } });
     await focus();
 
-    fireEvent.press(screen.getByText(t('notifications.disabledTitle')));
+    await userEvent.setup().press(
+      // The banner is named by its title, then its subtitle.
+      screen.getByRole('button', {
+        name: new RegExp(`^${t('notifications.disabledTitle')}`),
+      }),
+    );
     await answerAlert(t('labels.openSettings'));
 
     expect(Linking.openURL).toHaveBeenCalledWith('app-settings:');
   });
 
   it('shows no blocked-push banner while push is off', async () => {
-    jest.mocked(PermissionService.check).mockResolvedValue('denied');
+    osNotificationPermission().set(false);
     await openSettings({ preferences: { isPushEnabled: false } });
     await focus();
 
@@ -261,7 +274,10 @@ describe('expiry alerts', () => {
   it('save a picked frequency, and close the picker', async () => {
     const visit = await openSettings();
 
-    pick(t('notifications.notificationFrequency'), t('labels.weeklyDigest'));
+    await pick(
+      t('notifications.notificationFrequency'),
+      t('labels.weeklyDigest'),
+    );
     await visit.answered();
 
     expect(visit.sent()).toEqual([
@@ -271,33 +287,31 @@ describe('expiry alerts', () => {
         },
       },
     ]);
-    expect(
-      pickerLabelled(t('notifications.notificationFrequency'))?.props.visible,
-    ).toBe(false);
+    expect(pickerTitled(t('notifications.notificationFrequency'))).toBeNull();
   });
 
-  // Each opens a choice: a button naming its value, ending in a chevron.
-  it('show their pickers as buttons that open a choice', async () => {
-    await openSettings();
+  it.each([
+    [
+      t('notifications.notificationFrequency'),
+      t('notifications.frequencyDailyMorning'),
+    ],
+    [
+      t('notifications.alertThreshold'),
+      t('notifications.thresholdNDaysBeforePlural', { n: 3 }),
+    ],
+  ])(
+    'show "%s" as a button naming its value, which opens its choice',
+    async (label, value) => {
+      await openSettings();
 
-    const rows: [label: string, value: string][] = [
-      [
-        t('notifications.notificationFrequency'),
-        t('notifications.frequencyDailyMorning'),
-      ],
-      [
-        t('notifications.alertThreshold'),
-        t('notifications.thresholdNDaysBeforePlural', { n: 3 }),
-      ],
-    ];
-    for (const [label, value] of rows) {
       const row = screen.getByRole('button', { name: label });
       expect(row).toHaveAccessibilityValue({ text: value });
-      expect(
-        within(row).UNSAFE_queryAllByProps({ name: 'chevron-forward' }),
-      ).not.toHaveLength(0);
-    }
-  });
+
+      await userEvent.setup().press(row);
+
+      expect(pickerTitled(label)).toBeVisible();
+    },
+  );
 
   it('offer no threshold for a weekly digest', async () => {
     await openSettings({
@@ -312,7 +326,7 @@ describe('expiry alerts', () => {
   it('save a picked threshold as a number of days', async () => {
     const visit = await openSettings();
 
-    pick(
+    await pick(
       t('notifications.alertThreshold'),
       t('notifications.thresholdNDaysBeforePlural', { n: 7 }),
     );
@@ -335,7 +349,7 @@ describe('quiet hours', () => {
       },
     });
 
-    expect(screen.getByText(t('notifications.quietHoursActive'))).toBeTruthy();
+    expect(screen.getByText(t('notifications.quietHoursActive'))).toBeVisible();
   });
 
   it('show neither the banner nor the window while off', async () => {

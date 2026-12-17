@@ -12,6 +12,10 @@ import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import {
+  OverlayBackdropProvider,
+  useBackdropClaim,
+} from '#components/providers/OverlayBackdropProvider';
+import {
   startTutorialSession,
   tutorialSession,
   useTutorialSession,
@@ -30,16 +34,11 @@ const signBackIn = (id: string) =>
     useStore.setState(state => ({ user: state.user && { ...state.user, id } }));
   });
 
-let mockTutorialsOn = true;
-jest.mock('#store/useAppStore', () => ({
-  ...jest.requireActual('#store/useAppStore'),
-  useShowTutorials: () => mockTutorialsOn,
-}));
-
-let mockOverlayOpen = false;
-jest.mock('#components/providers/OverlayBackdropProvider', () => ({
-  useOverlayOpen: () => mockOverlayOpen,
-}));
+/** The person turns Show tutorials off. */
+const tipsSwitchedOff = () =>
+  act(() => {
+    useStore.getState().mirrorSettings({ isTutorialsEnabled: false });
+  });
 
 const rect: TargetRect = { x: 0, y: 0, width: 10, height: 10 };
 const steps: TutorialStep[] = [
@@ -61,8 +60,6 @@ const renderSequence = () =>
 beforeEach(() => {
   seedDevice(signedIn());
   startTutorialSession();
-  mockTutorialsOn = true;
-  mockOverlayOpen = false;
 });
 
 afterEach(() => {
@@ -75,24 +72,35 @@ const nextSession = () => {
   startTutorialSession();
 };
 
-/** A tour as a screen mounts it, shown at once. */
+/**
+ * A tour as a screen mounts it, shown at once, under the app's dim; a sheet
+ * open over the screen claims the dim while `sheetOpen`.
+ */
 const renderTour = (
   options: {
     tourId?: string;
     startedByUser?: boolean;
     sequence?: TutorialStep[];
+    sheetOpen?: boolean;
   } = {},
 ) =>
-  renderHookOnDevice(() =>
-    useTutorialSequence({
-      steps: options.sequence ?? steps,
-      targetRects,
-      canStart: true,
-      isPaused: false,
-      startDelay: 0,
-      tourId: options.tourId ?? 'tour-1',
-      startedByUser: options.startedByUser,
-    }),
+  renderHookOnDevice(
+    ({ sheetOpen }: { sheetOpen: boolean }) => {
+      useBackdropClaim(sheetOpen);
+      return useTutorialSequence({
+        steps: options.sequence ?? steps,
+        targetRects,
+        canStart: true,
+        isPaused: false,
+        startDelay: 0,
+        tourId: options.tourId ?? 'tour-1',
+        startedByUser: options.startedByUser,
+      });
+    },
+    {
+      within: OverlayBackdropProvider,
+      initialProps: { sheetOpen: options.sheetOpen ?? false },
+    },
   );
 
 describe('useTutorialSequence — per-step completion', () => {
@@ -314,7 +322,7 @@ describe('useTutorialSequence — Not now pauses; ending stops for good', () => 
 
 describe('useTutorialSequence — a guide started from Getting started', () => {
   it('A guide started with tips off: it runs', () => {
-    mockTutorialsOn = false;
+    tipsSwitchedOff();
     act(() => tutorialSession.startGuide('tour-1'));
 
     expect(renderTour().result.current.currentStep?.title).toBe('A');
@@ -392,8 +400,7 @@ describe('useTutorialSequence — a step inside a sheet', () => {
   ];
 
   it('shows with no target, and its own sheet does not pause it', () => {
-    mockOverlayOpen = true;
-    const { result } = renderTour({ sequence: inSheet });
+    const { result } = renderTour({ sequence: inSheet, sheetOpen: true });
 
     expect(result.current.currentStep).toBeNull();
     expect(result.current.inlineStep?.title).toBe('Tap +');
@@ -424,7 +431,7 @@ describe('useTutorialSequence — unprompted tips are rationed', () => {
     expect(other.result.current.currentStep).toBeNull();
 
     act(() => nextSession());
-    other.rerender({});
+    other.rerender({ sheetOpen: false });
     expect(other.result.current.currentStep?.title).toBe('C');
   });
 
@@ -452,12 +459,10 @@ describe('useTutorialSequence — unprompted tips are rationed', () => {
   });
 
   it('waits while a sheet is open', () => {
-    mockOverlayOpen = true;
-    const { result, rerender } = renderTour();
+    const { result, rerender } = renderTour({ sheetOpen: true });
     expect(result.current.currentStep).toBeNull();
 
-    mockOverlayOpen = false;
-    rerender({});
+    rerender({ sheetOpen: false });
     expect(result.current.currentStep?.title).toBe('A');
   });
 
@@ -539,17 +544,16 @@ describe('useTutorialSequence — the Show tutorials switch', () => {
     const { result, rerender } = renderTour();
     expect(result.current.currentStep?.title).toBe('A');
 
-    mockTutorialsOn = false;
-    rerender({});
+    tipsSwitchedOff();
+    rerender({ sheetOpen: false });
 
     expect(result.current.currentStep).toBeNull();
   });
 
   it('a guide the user starts runs with tips off, over a sheet of its own', () => {
-    mockTutorialsOn = false;
-    mockOverlayOpen = true;
+    tipsSwitchedOff();
 
-    const { result } = renderTour({ startedByUser: true });
+    const { result } = renderTour({ startedByUser: true, sheetOpen: true });
 
     expect(result.current.currentStep?.title).toBe('A');
   });

@@ -1,8 +1,6 @@
 'use no memo';
 
-import { RefreshControl } from 'react-native';
-
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import type { DeepPartial } from '@apollo/client/utilities';
 import { anAccount } from '#/test-utils/builders/account';
 import { namedUnit, theUnits, unitIdOf } from '#/test-utils/builders/reference';
@@ -20,7 +18,9 @@ import {
   type GetPantryLedgerAnalyticsQuery,
   type GetPantryWasteAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { PantryAnalytics } from '../PantryAnalytics';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 type WasteAnswer = DeepPartial<GetPantryWasteAnalyticsQuery>;
 type LedgerAnswer = DeepPartial<GetPantryLedgerAnalyticsQuery>;
@@ -187,9 +187,7 @@ describe('the screen', () => {
   it('refreshes every tab on a pull', async () => {
     const server = await openAnalytics();
 
-    act(() => {
-      screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
-    });
+    await pullToRefresh(screen.getByTestId(pantryTestIDs.analyticsTab));
 
     for (const read of READS) await server.answered(read, 2);
   });

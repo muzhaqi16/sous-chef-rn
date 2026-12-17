@@ -1,8 +1,8 @@
+import { act } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { ChangePasswordDocument } from '#operations/auth/auth.generated';
 import {
   registerSessionHost,
@@ -56,14 +56,6 @@ const changing = (server: EdgeServer) =>
   renderHookOnDevice(() => useChangePassword(), { link: server.link }).result;
 
 beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
   jest.clearAllMocks();
   registerSessionHost(HOST);
   useStore
@@ -82,7 +74,7 @@ describe('useChangePassword', () => {
       changed({ accessToken: NEW_ACCESS, refreshToken: 'new-refresh' }),
     );
 
-    const outcome = await drained(() => result.current.changePassword(INPUT));
+    const outcome = await act(() => result.current.changePassword(INPUT));
 
     expect(outcome).toEqual({
       status: 'completed',
@@ -104,16 +96,18 @@ describe('useChangePassword', () => {
           finishRenewal = resolve;
         }),
     );
-    const result = changing(
-      changed({ accessToken: NEW_ACCESS, refreshToken: 'new-refresh' }),
-    );
+    const server = changed({
+      accessToken: NEW_ACCESS,
+      refreshToken: 'new-refresh',
+    });
+    const result = changing(server);
 
     let settled = false;
     const pending = result.current.changePassword(INPUT).then(outcome => {
       settled = true;
       return outcome;
     });
-    await drainTimers();
+    await server.answered(ChangePasswordDocument);
     expect(renewStoredSignIn).toHaveBeenCalled();
     expect(settled).toBe(false);
 
@@ -147,7 +141,6 @@ describe('useChangePassword', () => {
       'other-refresh',
     );
     await server.release(ChangePasswordDocument);
-    await drainTimers();
 
     expect(await pending).toEqual({
       status: 'completed',
@@ -162,7 +155,7 @@ describe('useChangePassword', () => {
   it('leaves the session alone when no new one comes back', async () => {
     const result = changing(changed(null));
 
-    const outcome = await drained(() => result.current.changePassword(INPUT));
+    const outcome = await act(() => result.current.changePassword(INPUT));
 
     expect(outcome).toEqual({
       status: 'completed',
@@ -184,7 +177,7 @@ describe('useChangePassword', () => {
       }),
     );
 
-    const outcome = await drained(() => result.current.changePassword(INPUT));
+    const outcome = await act(() => result.current.changePassword(INPUT));
 
     expect(outcome.status).toBe('refused');
     expect(useStore.getState().accessToken).toBe(OLD_ACCESS);

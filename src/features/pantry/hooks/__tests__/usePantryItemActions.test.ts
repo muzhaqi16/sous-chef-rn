@@ -18,18 +18,10 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import type { StatedUse } from '#features/pantry/types';
 import { alertService } from '#services/alertService';
-import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
 import { changeLanguage } from '#i18n/config';
 import { usePantryItemActions } from '../usePantryItemActions';
-
-// A thrown error the transport does not read as offline: the write failed.
-jest.mock('#utils/isNetworkError', () => ({
-  isNetworkError: jest.fn(() => false),
-}));
-
-jest.mock('#services/errorService');
 
 const EACH = 'unit-ea';
 
@@ -297,8 +289,8 @@ describe('editing and deleting', () => {
       await result.current.actions.handleDeleteItem('item-1');
     });
 
-    expect(errorService.reportError).toHaveBeenCalledWith(
-      failure,
+    expect(Telemetry.trackError).toHaveBeenCalledWith(
+      'gone',
       expect.anything(),
     );
     expect(Telemetry.trackEvent).not.toHaveBeenCalled();
@@ -397,8 +389,8 @@ describe('using some', () => {
       'Error',
       expect.any(String),
     );
-    expect(errorService.reportError).toHaveBeenCalledWith(
-      expect.any(Error),
+    expect(Telemetry.trackError).toHaveBeenCalledWith(
+      'network down',
       expect.anything(),
     );
   });

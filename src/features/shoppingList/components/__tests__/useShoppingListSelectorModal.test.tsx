@@ -430,20 +430,12 @@ describe('deleting from the switcher', () => {
     await openSwitcher();
     longPress('Groceries');
 
-    // gorhom's modal, which the mock renders carrying its props: a close is
-    // gorhom's to report.
-    const [tray] = screen.UNSAFE_root.findAll(
-      node =>
-        node.props.detached === true &&
-        typeof node.props.onDismiss === 'function' &&
-        node.findAll(
-          child =>
-            child.props.children ===
-            t('shoppingListSelector.deleteModeTitle', { count: 1 }),
-        ).length > 0,
+    // A pan down is gorhom's to report, as its modal's `dismiss`, which the
+    // event reaches from the switcher's title inside it.
+    fireEvent(
+      screen.getByText(t('shoppingListSelector.deleteModeTitle', { count: 1 })),
+      'dismiss',
     );
-    if (!tray) throw new Error('no switcher sheet');
-    fireEvent(tray, 'dismiss');
     fireEvent.press(screen.getByTestId(shoppingListTestIDs.listSelectorButton));
 
     expect(screen.getByText(t('shoppingListSelector.title'))).toBeTruthy();

@@ -227,18 +227,16 @@ describe('a line to buy', () => {
     const line = milk({
       photo: { url: 'https://cdn.example.com/our-milk.jpg' },
     });
-    const photos = () =>
-      screen.UNSAFE_root.findAll(
-        node =>
-          node.props.source?.uri === 'https://cdn.example.com/our-milk.jpg',
-      );
+    const photo = () => screen.queryByTestId(shoppingListTestIDs.itemPhoto(ID));
 
     const view = renderRow({ line });
-    expect(photos().length).toBeGreaterThan(0);
+    expect(photo()).toHaveProp('source', {
+      uri: 'https://cdn.example.com/our-milk.jpg',
+    });
     view.unmount();
 
     renderRow({ line, showImages: false });
-    expect(photos()).toEqual([]);
+    expect(photo()).not.toBeOnTheScreen();
   });
 
   it('is ticked from its checkbox, which carries its name', () => {
@@ -300,10 +298,7 @@ describe('a line to buy', () => {
     const stop = onTutorialEvent(event => heard.push(event));
     renderRow();
 
-    const [swipeable] = screen.UNSAFE_root.findAll(
-      node => typeof node.props.onSwipeableWillOpen === 'function',
-    );
-    swipeable?.props.onSwipeableWillOpen('right');
+    fireEvent(row(), 'swipeableWillOpen', 'right');
     stop();
 
     expect(heard).toEqual(['list.rowSwiped']);

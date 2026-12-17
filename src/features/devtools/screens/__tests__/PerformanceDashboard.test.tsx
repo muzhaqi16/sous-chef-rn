@@ -17,9 +17,10 @@ import type {
   ScreenMetrics,
 } from '#store/slices/performanceSlice';
 import { Environment } from '#utils/environment';
-import { SubScreen } from '#components/templates/SubScreen';
+import { devtoolsTestIDs } from '#features/devtools/testIDs';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { PerformanceDashboard } from '../PerformanceDashboard';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const MB = 1024 * 1024;
 
@@ -183,10 +184,8 @@ async function answerAlert(text: string) {
   });
 }
 
-const pullToRefresh = () =>
-  act(async () => {
-    screen.UNSAFE_getByType(SubScreen).props.refresh?.onRefresh();
-  });
+const pull = () =>
+  pullToRefresh(screen.getByTestId(devtoolsTestIDs.performanceScroll));
 
 const EMPTY = 'No performance data collected yet.';
 const CLEAR = 'Clear Performance Data';
@@ -495,7 +494,7 @@ describe('pulling to refresh', () => {
     const takeSnapshot = jest.spyOn(MemoryMonitor, 'takeSnapshot');
     renderOnDevice(<PerformanceDashboard />);
 
-    await pullToRefresh();
+    await pull();
     await readingLands('manual_refresh');
 
     expect(takeSnapshot).toHaveBeenCalledWith('manual_refresh');
@@ -507,7 +506,7 @@ describe('pulling to refresh', () => {
     const takeSnapshot = jest.spyOn(MemoryMonitor, 'takeSnapshot');
     renderOnDevice(<PerformanceDashboard />);
 
-    await pullToRefresh();
+    await pull();
 
     expect(takeSnapshot).not.toHaveBeenCalled();
   });

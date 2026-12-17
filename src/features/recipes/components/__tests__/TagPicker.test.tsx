@@ -3,10 +3,6 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { TagPicker } from '#features/recipes/components/TagPicker';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
 describe('TagPicker', () => {
   const defaultProps = {
     visible: true,

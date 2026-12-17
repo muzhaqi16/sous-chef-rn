@@ -5,15 +5,10 @@ import {
   _simulateBackground,
 } from '../useCommitTracking';
 import { Telemetry } from '#services/telemetry';
-
-const mockRecordComponentRender = jest.fn();
-jest.mock('#store/performanceStore', () => ({
-  usePerformanceStore: {
-    getState: jest.fn(() => ({
-      recordComponentRender: mockRecordComponentRender,
-    })),
-  },
-}));
+import { usePerformanceStore } from '#store/performanceStore';
+// The root store loads at start-up, and with it Immer's Map support, which the
+// performance store's metrics are written through.
+import '#store';
 
 describe('useCommitTracking', () => {
   beforeEach(() => {
@@ -55,7 +50,9 @@ describe('useCommitTracking', () => {
       10,
       { component: 'TestComponent' },
     );
-    expect(mockRecordComponentRender).toHaveBeenCalledWith('TestComponent', 10);
+    expect(
+      usePerformanceStore.getState().getComponentMetrics('TestComponent'),
+    ).toMatchObject({ renderCount: 1, lastRenderTime: 10 });
   });
 
   it('reports in production builds, not only in __DEV__', () => {

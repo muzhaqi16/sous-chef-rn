@@ -20,13 +20,6 @@ jest.mock('#utils/deviceLocale', () => ({
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 
-jest.mock('#components/atoms/Label', () => ({
-  Label: ({ children }: { children: React.ReactNode }) => {
-    const { Text } = require('react-native');
-    return require('react').createElement(Text, null, children);
-  },
-}));
-
 describe('EditableCounter', () => {
   const defaultProps = {
     value: '5',

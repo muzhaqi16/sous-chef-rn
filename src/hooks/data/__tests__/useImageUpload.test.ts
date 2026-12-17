@@ -5,7 +5,7 @@ import {
   renderHookWithApollo,
   recordMock,
 } from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+import { operationLog } from '#/test-utils/operationLog';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   ConfirmItemImageUploadDocument,
@@ -40,13 +40,11 @@ jest.mock('#store', () => ({
 let storage: ObjectStorage;
 
 beforeEach(() => {
-  jest.useFakeTimers();
   storage = new ObjectStorage();
 });
 
 afterEach(() => {
   storage.restore();
-  jest.useRealTimers();
 });
 
 beforeEach(() => {
@@ -114,12 +112,12 @@ describe('useImageUpload', () => {
       });
 
       let uploaded: ItemImagesResult = [];
-      uploaded = await drained(() =>
-        result.current.uploadItemImages(
+      await act(async () => {
+        uploaded = await result.current.uploadItemImages(
           [{ ...file, perspective: 'front' }],
           'item-1',
-        ),
-      );
+        );
+      });
       return uploaded;
     }
 
@@ -167,12 +165,12 @@ describe('useImageUpload', () => {
       });
 
       let key: string | null = null;
-      key = await drained(() =>
-        result.current.uploadUnconfirmed(
+      await act(async () => {
+        key = await result.current.uploadUnconfirmed(
           { ...file, type: 'image/jpeg' },
           ImageUploadPurpose.ReceiptPhoto,
-        ),
-      );
+        );
+      });
 
       expect(key).toBe('receipt-photos/u1/p1.jpg');
       expect(presign.fired).toEqual([
@@ -198,15 +196,15 @@ describe('useImageUpload', () => {
         const stopped = new AbortController();
         stopped.abort();
 
-        await drained(() =>
-          expect(
+        await act(async () => {
+          await expect(
             result.current.uploadUnconfirmed(
               photo,
               ImageUploadPurpose.ReceiptPhoto,
               { signal: stopped.signal },
             ),
-          ).rejects.toThrow('Upload was cancelled'),
-        );
+          ).rejects.toThrow('Upload was cancelled');
+        });
 
         expect(presign.fired).toEqual([]);
         expect(storage.posted).not.toHaveBeenCalled();
@@ -214,8 +212,10 @@ describe('useImageUpload', () => {
 
       it('aborts its transfer', async () => {
         storage.answersNext('held');
+        const log = operationLog();
         const { result } = renderHookWithApollo(() => useImageUpload(), {
           operationMocks: [recordPresign().mock],
+          links: [log.link],
         });
         const sending = new AbortController();
 
@@ -227,7 +227,7 @@ describe('useImageUpload', () => {
             { signal: sending.signal },
           );
         });
-        await drainTimers();
+        await log.landed(CreateImageUploadUrlDocument);
         expect(storage.posted).toHaveBeenCalledTimes(1);
         sending.abort();
 
@@ -237,8 +237,10 @@ describe('useImageUpload', () => {
 
     it('starts no transfer when the screen goes during the presign', async () => {
       const presign = recordPresign({ held: true });
+      const log = operationLog();
       const { result, unmount } = renderHookWithApollo(() => useImageUpload(), {
         operationMocks: [presign.mock],
+        links: [log.link],
       });
 
       let uploading: Promise<string | null> = Promise.resolve(null);
@@ -248,7 +250,7 @@ describe('useImageUpload', () => {
           ImageUploadPurpose.ReceiptPhoto,
         );
       });
-      await drainTimers();
+      await log.requested(CreateImageUploadUrlDocument);
       expect(presign.fired).toHaveLength(1);
       unmount();
       presign.release();
@@ -297,9 +299,9 @@ describe('useImageUpload', () => {
       });
 
       let uploaded: ItemImagesResult | undefined;
-      uploaded = await drained(() =>
-        result.current.uploadItemImages([file], 'item-1'),
-      );
+      await act(async () => {
+        uploaded = await result.current.uploadItemImages([file], 'item-1');
+      });
 
       expect(uploaded).toEqual([]);
       expect(storage.posted).not.toHaveBeenCalled();
@@ -319,12 +321,12 @@ describe('useImageUpload', () => {
         operationMocks: [mock, recordConfirm().mock],
       });
 
-      await drained(() =>
-        result.current.uploadItemImages(
+      await act(async () => {
+        await result.current.uploadItemImages(
           [{ ...file, type: 'image/jpg' }],
           'item-1',
-        ),
-      );
+        );
+      });
 
       expect(fired).toContainEqual({
         input: expect.objectContaining({ mime: 'image/jpeg' }),
@@ -345,15 +347,15 @@ describe('useImageUpload', () => {
         operationMocks: [recordPresign().mock, mock],
       });
 
-      await drained(() =>
-        result.current.uploadItemImages(
+      await act(async () => {
+        await result.current.uploadItemImages(
           [
             { ...file, perspective: 'front' },
             { ...file, perspective: 'back', isPrimary: true },
           ],
           'item-1',
-        ),
-      );
+        );
+      });
 
       expect(fired).toEqual([
         { input: expect.not.objectContaining({ shouldMakePrimary: true }) },
@@ -379,13 +381,13 @@ describe('useImageUpload', () => {
     const onError = jest.fn();
 
     let returnVal: ProfileUploadResult | undefined;
-    returnVal = await drained(() =>
-      result.current.uploadProfileImage(
+    await act(async () => {
+      returnVal = await result.current.uploadProfileImage(
         { uri: 'file://img.jpg', fileSize: 1000, type: 'image/jpeg' },
         undefined,
         { onError },
-      ),
-    );
+      );
+    });
 
     expect(returnVal).toBeNull();
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -401,12 +403,12 @@ describe('useImageUpload', () => {
     const { result } = renderHookWithApollo(() => useImageUpload());
 
     let results: ItemImagesResult | undefined;
-    results = await drained(() =>
-      result.current.uploadItemImages(
+    await act(async () => {
+      results = await result.current.uploadItemImages(
         [{ uri: 'file://a.jpg', perspective: 'front' }],
         'item1',
-      ),
-    );
+      );
+    });
 
     expect(results).toEqual([]);
   });
@@ -448,13 +450,13 @@ describe('useImageUpload', () => {
     const { result } = renderHookWithApollo(() => useImageUpload());
     const onError = jest.fn();
 
-    await drained(() =>
-      result.current.uploadProfileImage(
+    await act(async () => {
+      await result.current.uploadProfileImage(
         { uri: 'file://img.jpg', fileSize: 1000, type: 'image/jpeg' },
         undefined,
         { onError },
-      ),
-    );
+      );
+    });
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Upload Failed',
@@ -473,13 +475,13 @@ describe('useImageUpload', () => {
 
     const { result } = renderHookWithApollo(() => useImageUpload());
 
-    await drained(() =>
-      result.current.uploadProfileImage({
+    await act(async () => {
+      await result.current.uploadProfileImage({
         uri: 'file://img.jpg',
         fileSize: 1000,
         type: 'image/jpeg',
-      }),
-    );
+      });
+    });
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Upload Failed',
@@ -494,13 +496,13 @@ describe('useImageUpload', () => {
 
     const { result } = renderHookWithApollo(() => useImageUpload());
 
-    await drained(() =>
-      result.current.uploadProfileImage({
+    await act(async () => {
+      await result.current.uploadProfileImage({
         uri: 'file://img.jpg',
         fileSize: 1000,
         type: 'image/jpeg',
-      }),
-    );
+      });
+    });
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Upload Failed',
@@ -520,12 +522,12 @@ describe('useImageUpload', () => {
 
     const { result } = renderHookWithApollo(() => useImageUpload());
 
-    await drained(() =>
-      result.current.uploadItemImages(
+    await act(async () => {
+      await result.current.uploadItemImages(
         [{ uri: 'file://img.jpg', fileSize: 1000, type: 'image/jpeg' }],
         'item-1',
-      ),
-    );
+      );
+    });
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -545,13 +547,13 @@ describe('useImageUpload', () => {
     const { result } = renderHookWithApollo(() => useImageUpload());
     const onError = jest.fn();
 
-    await drained(() =>
-      result.current.uploadProfileImage(
+    await act(async () => {
+      await result.current.uploadProfileImage(
         { uri: 'file://img.jpg', fileSize: 1000, type: 'image/jpeg' },
         undefined,
         { onError },
-      ),
-    );
+      );
+    });
 
     expect(onError).toHaveBeenCalled();
     // An error with no `code` can't be classified, so it must not leak its
@@ -572,13 +574,13 @@ describe('useImageUpload', () => {
 
     const { result } = renderHookWithApollo(() => useImageUpload());
 
-    await drained(() =>
-      result.current.uploadProfileImage({
+    await act(async () => {
+      await result.current.uploadProfileImage({
         uri: 'file://img.jpg',
         fileSize: 1000,
         type: 'image/jpeg',
-      }),
-    );
+      });
+    });
 
     // A thrown string has no `code` either — same translated fallback.
     expect(alertService.alert).toHaveBeenCalledWith(

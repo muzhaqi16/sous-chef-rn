@@ -3,19 +3,12 @@
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
-import { errorService } from '#services/errorService';
+import { Telemetry } from '#services/telemetry';
+import { t } from '#i18n';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { useCrudOperations } from '../useCrudOperations';
-
-jest.mock('#services/errorService');
-
-// These tests assert WHICH code was looked up, so the lookup has to be visible
-// in its result rather than collapsing to the caller's fallback.
-jest
-  .mocked(errorService.getUserFriendlyMessage)
-  .mockImplementation((code: string) => `mapped:${code}`);
 
 const GENERIC = 'Something went wrong. Please try again.';
 const alerts = () => (alertService.alert as jest.Mock).mock.calls;
@@ -211,8 +204,8 @@ describe('useCrudOperations', () => {
       expect(data).toBe(false);
       expect(onFailed).toHaveBeenCalledTimes(1);
       expect(alerts()).toEqual([['Error', GENERIC]]);
-      expect(errorService.reportError).toHaveBeenCalledWith(
-        expect.any(Error),
+      expect(Telemetry.trackError).toHaveBeenCalledWith(
+        'Duplicate entry',
         expect.objectContaining({ operation: expect.any(String) }),
       );
     });
@@ -270,7 +263,7 @@ describe('useCrudOperations', () => {
 
       await removeOp();
 
-      expect(alerts()).toEqual([['Error', `mapped:${ErrorCode.Forbidden}`]]);
+      expect(alerts()).toEqual([['Error', t('errors.codes.forbidden')]]);
       expect(JSON.stringify(alerts())).not.toContain('nope');
     });
 
@@ -318,15 +311,6 @@ describe('useCrudOperations', () => {
     });
 
     describe('onRemoved', () => {
-      // A top-level code is read by the real classifier; the module mock returns none.
-      beforeEach(() => {
-        const actual: typeof import('#services/errorService') =
-          jest.requireActual('#services/errorService');
-        jest
-          .mocked(errorService.codeOf)
-          .mockImplementation(error => actual.errorService.codeOf(error));
-      });
-
       const run = async (result: { data?: unknown; error?: unknown }) => {
         const onRemoved = jest.fn();
         const { result: hook } = renderHookOnDevice(() => useCrudOperations());

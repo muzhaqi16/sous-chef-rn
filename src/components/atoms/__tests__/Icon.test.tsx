@@ -23,6 +23,8 @@ function themeAt(density: DensityPreference): Theme {
   return light[1](lightTheme);
 }
 
+const hidden = { includeHiddenElements: true };
+
 // The glyph is a private-use character: in a pressable with no label of its
 // own, iOS would join it into the derived label ("<glyph>, At Giant-Eagle").
 describe('Icon', () => {
@@ -30,18 +32,18 @@ describe('Icon', () => {
     ['a colour', { color: '#123456' }],
     ['a tone', { tone: 'primary' as const }],
     ['the default colour', {}],
+    ['an app glyph', { name: 'sort' }],
   ])('stays out of the accessibility tree with %s', (_label, props) => {
-    render(<Icon name="storefront-outline" {...props} />);
+    render(<Icon name="storefront-outline" testID="glyph" {...props} />);
 
-    const [glyph] = screen.UNSAFE_root.findAll(
-      node =>
-        node.props.name === 'storefront-outline' &&
-        typeof node.type === 'string',
+    expect(screen.queryByTestId('glyph')).toBeNull();
+    // Hidden on each platform: iOS reads the first, Android the second.
+    const glyph = screen.getByTestId('glyph', hidden);
+    expect(glyph).toHaveProp('accessibilityElementsHidden', true);
+    expect(glyph).toHaveProp(
+      'importantForAccessibility',
+      'no-hide-descendants',
     );
-    expect(glyph?.props).toMatchObject({
-      accessibilityElementsHidden: true,
-      importantForAccessibility: 'no-hide-descendants',
-    });
   });
 
   // Spec app/controls, "Larger display density": every icon grows by the same
@@ -51,17 +53,14 @@ describe('Icon', () => {
     render(
       <>
         {steps.map(step => (
-          <Icon key={step} name={`glyph-${step}`} size={step} />
+          <Icon key={step} name="add" size={step} testID={`glyph-${step}`} />
         ))}
       </>,
     );
-    // The size Unistyles would hand each icon under `theme`.
-    const sizeUnder = (step: IconSizeName, theme: Theme): number => {
-      const [icon] = screen.UNSAFE_root.findAll(
-        node => node.props?.name === `glyph-${step}` && !!node.props.uniProps,
-      );
-      return icon?.props.uniProps(theme).size;
-    };
+    // The Unistyles mock hands the glyph `uniProps` unapplied: the size
+    // Unistyles would give it under `theme`.
+    const sizeUnder = (step: IconSizeName, theme: Theme): number =>
+      screen.getByTestId(`glyph-${step}`, hidden).props.uniProps(theme).size;
     const comfortable = themeAt(DensityPreference.COMFORTABLE);
     const spacious = themeAt(DensityPreference.SPACIOUS);
 

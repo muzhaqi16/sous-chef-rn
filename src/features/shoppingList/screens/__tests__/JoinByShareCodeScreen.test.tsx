@@ -1,4 +1,4 @@
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -6,7 +6,6 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { anAccount } from '#/test-utils/builders/account';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
@@ -17,11 +16,11 @@ const CODE = 'ABC123';
 
 /**
  * Signed in, opened over the app's tabs, presses Join on the code `params`
- * carries, answered by `server`.
+ * carries.
  */
-const join = async (
+const pressJoin = async (
   server: EdgeServer,
-  params: { shareCode?: string } = { shareCode: CODE },
+  params: { shareCode?: string },
 ) => {
   const user = userEvent.setup();
   renderScreenOnDevice(
@@ -37,16 +36,18 @@ const join = async (
     },
   );
   await user.press(screen.getByText('Join List'));
-  await drainTimers();
+  await act(async () => undefined);
+};
+
+/** Presses Join on the link's code, and waits for `server`'s answer to land. */
+const join = async (server: EdgeServer) => {
+  await pressJoin(server, { shareCode: CODE });
+  await server.answered(JoinShoppingListByShareCodeDocument);
+  await act(async () => undefined);
 };
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 describe('JoinByShareCodeScreen', () => {
@@ -90,7 +91,7 @@ describe('JoinByShareCodeScreen', () => {
   it('asks for a code on the field when Join is pressed without one', async () => {
     const server = new EdgeServer();
 
-    await join(server, {});
+    await pressJoin(server, {});
 
     expect(screen.getByText('Please enter a share code')).toBeOnTheScreen();
     expect(toastService.error).not.toHaveBeenCalled();

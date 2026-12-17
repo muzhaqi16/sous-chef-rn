@@ -24,7 +24,6 @@ import {
   createRefetchEventManager,
 } from '../refetchEvents';
 import { RESYNC_SCOPE } from '../scopedClient';
-import { drainTimers } from '#/test-utils/drainTimers';
 
 const mockReconnectListeners = new Set<() => void>();
 let mockChannelOpen = false;
@@ -292,7 +291,6 @@ describe('resync', () => {
       await pastTheWindow();
 
       expect(requests).toEqual(['ListForResync']);
-      await drainTimers();
       expect(Telemetry.increment).toHaveBeenCalledWith(
         'resync_queries_total',
         1,
@@ -328,7 +326,6 @@ describe('resync', () => {
 
     expect(requests).toEqual(['ListForResync']);
     expect(queueManager.whenIdle).toHaveBeenCalledTimes(1);
-    await drainTimers();
     expect(Telemetry.increment).toHaveBeenCalledWith(
       'resync_queries_total',
       1,
@@ -990,7 +987,6 @@ describe('resync', () => {
       await pastTheWindow();
 
       expect(requests).toEqual(['ListForResync']);
-      await drainTimers();
       expect(Telemetry.increment).toHaveBeenCalledWith(
         'resync_queries_total',
         1,
@@ -1039,7 +1035,6 @@ describe('resync', () => {
       await pastTheWindow();
 
       expect(requests).toEqual(['ListForResync', 'ListForResync']);
-      await drainTimers();
       expect(Telemetry.increment).toHaveBeenLastCalledWith(
         'resync_queries_total',
         1,

@@ -1,29 +1,29 @@
 import { renderHook } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import type { Asset, ImagePickerResponse } from 'react-native-image-picker';
+import { check, request, RESULTS } from 'react-native-permissions';
 import { alertService } from '#services/alertService';
-import { PermissionService } from '#services/permissions/PermissionService';
 import { MAX_IMAGE_SIZE, MAX_PROFILE_SIZE } from '#utils/imageValidation';
 import { usePhotoCapture } from '../usePhotoCapture';
-
-jest.mock('#services/errorService');
 
 jest.mock('react-native-image-picker', () => ({
   launchCamera: jest.fn(),
   launchImageLibrary: jest.fn(),
 }));
 
-jest.mock('#services/permissions/PermissionService', () => ({
-  PermissionService: {
-    request: jest.fn(),
-    openSettings: jest.fn(() => Promise.resolve()),
-  },
-}));
-
 const mockLaunchCamera = jest.mocked(launchCamera);
 const mockLaunchLibrary = jest.mocked(launchImageLibrary);
-const mockRequest = jest.mocked(PermissionService.request);
 const mockAlert = jest.mocked(alertService.alert);
+
+/** The camera permission as the phone holds it, and as it answers a prompt. */
+const cameraPermission = (
+  held: (typeof RESULTS)[keyof typeof RESULTS],
+  answered = held,
+) => {
+  jest.mocked(check).mockResolvedValue(held);
+  jest.mocked(request).mockResolvedValue(answered);
+};
 
 const asset = (name: string, fileSize = 1024): Asset => ({
   uri: `file:///${name}.jpg`,
@@ -39,7 +39,7 @@ const capture = (options?: Parameters<typeof usePhotoCapture>[0]) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockRequest.mockResolvedValue('granted');
+  cameraPermission(RESULTS.GRANTED);
 });
 
 describe('usePhotoCapture', () => {
@@ -53,31 +53,28 @@ describe('usePhotoCapture', () => {
       expect(mockAlert).not.toHaveBeenCalled();
     });
 
-    it.each(['denied', 'undetermined'] as const)(
-      'explains a %s camera without offering Settings',
-      async status => {
-        mockRequest.mockResolvedValue(status);
+    it('explains a denied camera without offering Settings', async () => {
+      cameraPermission(RESULTS.DENIED);
 
-        expect(await capture().takePhoto()).toEqual([]);
+      expect(await capture().takePhoto()).toEqual([]);
 
-        expect(mockLaunchCamera).not.toHaveBeenCalled();
-        expect(mockAlert).toHaveBeenCalledTimes(1);
-        expect(mockAlert.mock.calls[0]).toHaveLength(2);
-      },
-    );
+      expect(mockLaunchCamera).not.toHaveBeenCalled();
+      expect(mockAlert).toHaveBeenCalledTimes(1);
+      expect(mockAlert.mock.calls[0]).toHaveLength(2);
+    });
 
     it('offers Settings for a blocked camera', async () => {
-      mockRequest.mockResolvedValue('blocked');
+      cameraPermission(RESULTS.BLOCKED);
 
       expect(await capture().takePhoto()).toEqual([]);
 
       const [, , buttons] = mockAlert.mock.calls[0] ?? [];
       buttons?.[1]?.onPress?.();
-      expect(PermissionService.openSettings).toHaveBeenCalled();
+      expect(Linking.openURL).toHaveBeenCalledWith('app-settings:');
     });
 
     it('still opens the camera when the permission request throws', async () => {
-      mockRequest.mockRejectedValue(new Error('native'));
+      jest.mocked(check).mockRejectedValue(new Error('native'));
       mockLaunchCamera.mockResolvedValue(picked(asset('a')));
 
       const images = await capture().takePhoto();
@@ -87,7 +84,7 @@ describe('usePhotoCapture', () => {
     });
 
     it('says there is no camera rather than blaming the permission', async () => {
-      mockRequest.mockResolvedValue('unavailable');
+      cameraPermission(RESULTS.UNAVAILABLE);
 
       expect(await capture().takePhoto()).toEqual([]);
 

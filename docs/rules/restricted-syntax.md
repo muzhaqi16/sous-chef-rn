@@ -180,15 +180,16 @@ applies there.
 
 ## Test-only entries
 
-| Id                   | Bans                                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `apolloReactMock`    | `jest.mock('@apollo/client/react')`.                                                                           |
-| `bareInMemoryCache`  | `new InMemoryCache()` in a suite that imports the Apollo mock helper.                                          |
-| `fixedSleep`         | A promise `setTimeout` resolves. Await the thing itself, never a clock, real or fake.                          |
-| `rawCacheSeed`       | `cache.writeQuery` / `writeFragment` in a test. Use `seedQuery` / `seedFragment`, which complete from the SDL. |
-| `realTimeWait`       | `waitFor` / `findBy*` in a test. Await the thing itself (`operationLog`, `client.query`), never a fake clock.  |
-| `typenameAsConst`    | `__typename: 'X' as const` in place of typing the fixture.                                                     |
-| `bareMockedResponse` | A `MockedResponse` annotation with no type argument; use `MockFor<typeof Doc>` or `recordMock`.                |
+| Id                   | Bans                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apolloReactMock`    | `jest.mock('@apollo/client/react')`.                                                                                                       |
+| `bareInMemoryCache`  | `new InMemoryCache()` in a suite that imports the Apollo mock helper.                                                                      |
+| `componentTreeRead`  | `UNSAFE_*` or the renderer's `findAll` / `findByType` / `findByProps` in a test. Query what the person perceives; RNTL 14 removes them.    |
+| `fixedSleep`         | A promise `setTimeout` resolves. Await the thing itself (`findBy*`, a signal); a delay the code sets steps the fake clock by its constant. |
+| `navigatorStateRead` | `getCurrentRoute` / `getCurrentOptions` / `getRootState` in a test. Assert the screen that shows.                                          |
+| `rawCacheSeed`       | `cache.writeQuery` / `writeFragment` in a test. Use `seedQuery` / `seedFragment`, which complete from the SDL.                             |
+| `typenameAsConst`    | `__typename: 'X' as const` in place of typing the fixture.                                                                                 |
+| `bareMockedResponse` | A `MockedResponse` annotation with no type argument; use `MockFor<typeof Doc>` or `recordMock`.                                            |
 
 ## Exemptions
 

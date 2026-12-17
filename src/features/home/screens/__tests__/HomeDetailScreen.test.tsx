@@ -26,12 +26,9 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { EditableField } from '#features/home/components/EditableField';
-import { HomeMembersSection } from '#features/home/components/HomeMembersSection';
-import { DetailTemplate } from '#components/templates/DetailTemplate';
-import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { homeTestIDs } from '#features/home/testIDs';
 import { homeManagementScreens } from '../registration';
+import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const HOME_ID = 'home-1';
 const LINK = 'https://souschef.example/join/ABC123';
@@ -121,20 +118,25 @@ async function answerAlert(text: string) {
   });
 }
 
-/** Runs a handler the screen hands a child, as the child would. */
-const handOn = (run: () => unknown) => {
-  act(() => {
-    void run();
-  });
-};
+/** Types a new name into the home's name field and saves it. */
+async function rename(typed: string) {
+  const user = userEvent.setup();
+  await user.press(screen.getByRole('button', { name: t('labels.edit') }));
+  const field = screen.getByDisplayValue('Kitchen');
+  await user.clear(field);
+  await user.type(field, typed);
+  await user.press(screen.getByRole('button', { name: t('labels.save') }));
+}
 
-const joinSwitch = () => {
-  const found = screen
-    .UNSAFE_getAllByType(SettingSwitch)
-    .find(each => each.props.title === t('homeDetail.labelAllowJoinCode'));
-  if (!found) throw new Error('no join switch');
-  return found;
-};
+/** Opens Sam's settings sheet from his row. */
+const openSam = () => userEvent.setup().press(screen.getByText('Sam'));
+
+const flipJoinSwitch = () =>
+  userEvent.setup().press(
+    screen.getByRole('switch', {
+      name: new RegExp(`^${t('homeDetail.labelAllowJoinCode')}`),
+    }),
+  );
 
 const deleteHomeTitle = () => t('confirmations.deleteHomeTitle');
 
@@ -148,7 +150,7 @@ describe('a home', () => {
   it('shows the home held on the device while its invites cannot be read', async () => {
     await openHome({ surfaceFails: true });
 
-    expect(screen.UNSAFE_getByType(EditableField).props.value).toBe('Kitchen');
+    expect(screen.getByText('Kitchen')).toBeVisible();
     // Unread is not "joining is off": the switch waits for the answer.
     expect(
       screen.queryByText(t('homeDetail.labelAllowJoinCode')),
@@ -164,19 +166,26 @@ describe('a home', () => {
   it('stays on screen through a pull', async () => {
     await openHome();
 
-    act(() => {
-      screen.UNSAFE_getByType(DetailTemplate).props.onRefresh();
-    });
+    await pullToRefresh(screen.getByTestId(homeTestIDs.detailScroll));
 
-    expect(screen.UNSAFE_getByType(EditableField).props.value).toBe('Kitchen');
+    expect(screen.getByText('Kitchen')).toBeVisible();
   });
 
   it('checks a new name as the API does', async () => {
     await openHome();
-    const { validation } = screen.UNSAFE_getByType(EditableField).props;
 
-    expect(validation('  ')).toBeTruthy();
-    expect(validation('Cabin')).toBeNull();
+    await rename('  ');
+    expect(screen.getByText(t('errors.homeNameRequired'))).toBeVisible();
+
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByPlaceholderText(t('labels.enterHomeName')),
+      'Cabin',
+    );
+    await user.press(screen.getByRole('button', { name: t('labels.save') }));
+    expect(
+      screen.queryByText(t('errors.homeNameRequired')),
+    ).not.toBeOnTheScreen();
   });
 
   it('names the viewer You', async () => {
@@ -230,9 +239,7 @@ describe('its name', () => {
     const server = new EdgeServer().holds(UpdateHomeDocument);
     await openHome({ server });
 
-    handOn(() =>
-      screen.UNSAFE_getByType(EditableField).props.onSave('  Cabin  '),
-    );
+    await rename('  Cabin  ');
     await server.receives(UpdateHomeDocument);
 
     expect(server.requestsFor(UpdateHomeDocument)).toEqual([
@@ -244,9 +251,7 @@ describe('its name', () => {
     const server = new EdgeServer().holds(UpdateHomeDocument);
     await openHome({ server });
 
-    await act(async () => {
-      await screen.UNSAFE_getByType(EditableField).props.onSave('   ');
-    });
+    await rename('   ');
 
     expect(server.requestsFor(UpdateHomeDocument)).toEqual([]);
   });
@@ -257,11 +262,10 @@ describe('a housemate', () => {
     const server = new EdgeServer().holds(UpdateMembershipDocument);
     await openHome({ server });
 
-    handOn(() =>
-      screen
-        .UNSAFE_getByType(HomeMembersSection)
-        .props.onChangeRole(SAM, 'GUEST'),
-    );
+    await openSam();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('radio', { name: t('labels.guest') }));
     await server.receives(UpdateMembershipDocument);
 
     expect(server.requestsFor(UpdateMembershipDocument)).toEqual([
@@ -273,11 +277,10 @@ describe('a housemate', () => {
     const server = new EdgeServer().holds(UpdateMembershipDocument);
     await openHome({ server });
 
-    handOn(() =>
-      screen
-        .UNSAFE_getByType(HomeMembersSection)
-        .props.onUpdatePermission(SAM, 'canAddItems', false),
-    );
+    await openSam();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('switch', { name: t('labels.canAddItems') }));
     await server.receives(UpdateMembershipDocument);
 
     expect(server.requestsFor(UpdateMembershipDocument)).toEqual([
@@ -291,7 +294,7 @@ describe('joining by link', () => {
     const server = new EdgeServer().holds(EnableHomeJoinLinkDocument);
     await openHome({ home: homeOf({ isJoinLinkEnabled: false }), server });
 
-    handOn(() => joinSwitch().props.onValueChange(true));
+    await flipJoinSwitch();
     await server.receives(EnableHomeJoinLinkDocument);
 
     expect(server.requestsFor(EnableHomeJoinLinkDocument)).toEqual([
@@ -307,7 +310,7 @@ describe('joining by link', () => {
       isEmailVerified: false,
     });
 
-    handOn(() => joinSwitch().props.onValueChange(true));
+    await flipJoinSwitch();
 
     expect(alertService.alert).toHaveBeenCalledWith(
       t('auth.verifyToCollaborateTitle'),
@@ -321,7 +324,7 @@ describe('joining by link', () => {
     const server = new EdgeServer().holds(DisableHomeJoinLinkDocument);
     await openHome({ server, isEmailVerified: false });
 
-    handOn(() => joinSwitch().props.onValueChange(false));
+    await flipJoinSwitch();
     await server.receives(DisableHomeJoinLinkDocument);
 
     expect(server.requestsFor(DisableHomeJoinLinkDocument)).toEqual([
@@ -379,7 +382,10 @@ describe('a member who cannot manage it', () => {
   it('sees its name, but no rename, join switch or code', async () => {
     await openHome({ home: homeOf({ role: 'MEMBER' }) });
 
-    expect(screen.UNSAFE_getByType(EditableField).props.readOnly).toBe(true);
+    expect(screen.getByText('Kitchen')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: t('labels.edit') }),
+    ).not.toBeOnTheScreen();
     expect(
       screen.queryByText(t('homeDetail.labelAllowJoinCode')),
     ).not.toBeOnTheScreen();
@@ -392,11 +398,10 @@ describe('ownership', () => {
     const server = new EdgeServer().holds(TransferHomeOwnershipDocument);
     await openHome({ server });
 
-    act(() => {
-      screen
-        .UNSAFE_getByType(HomeMembersSection)
-        .props.onTransferOwnership('user-2', 'Sam');
-    });
+    await openSam();
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: t('homeDetail.makeOwner') }));
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('homeDetail.transferOwnershipTitle'),
       t('homeDetail.transferOwnershipMessage', { name: 'Sam' }),

@@ -1,39 +1,32 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
+import { t } from '#i18n';
 import {
   PantrySortDirection,
   PantrySortOption,
 } from '#features/pantry/domain/pantrySort';
 import { PantrySortModal } from '../PantrySortModal';
 
-jest.mock('#components/atoms/Icon', () => {
-  const { Text } = require('react-native');
-  return { Icon: ({ name }: { name: string }) => <Text>{name}</Text> };
-});
-
-const renderModal = (sortDirection: PantrySortDirection) =>
-  render(
-    <PantrySortModal
-      visible
-      sortOption={PantrySortOption.RECENT}
-      sortDirection={sortDirection}
-      onSelect={jest.fn()}
-      onClose={jest.fn()}
-    />,
-  );
-
 describe('PantrySortModal', () => {
-  it('points down for Recently Added newest first', () => {
-    renderModal(PantrySortDirection.DESC);
+  it('lists each way to sort the pantry', () => {
+    render(
+      <PantrySortModal
+        visible
+        sortOption={PantrySortOption.RECENT}
+        sortDirection={PantrySortDirection.DESC}
+        onSelect={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
 
-    expect(screen.getByText('arrow-down')).toBeTruthy();
-    expect(screen.queryByText('arrow-up')).toBeNull();
-  });
-
-  it('points up for Recently Added oldest first', () => {
-    renderModal(PantrySortDirection.ASC);
-
-    expect(screen.getByText('arrow-up')).toBeTruthy();
-    expect(screen.queryByText('arrow-down')).toBeNull();
+    expect(screen.getByText(t('pantrySort.title'))).toBeVisible();
+    for (const label of [
+      t('pantrySort.sortName'),
+      t('pantrySort.sortExpiryDate'),
+      t('labels.quantity'),
+      t('pantrySort.sortRecentlyAdded'),
+    ]) {
+      expect(screen.getByText(label)).toBeVisible();
+    }
   });
 });

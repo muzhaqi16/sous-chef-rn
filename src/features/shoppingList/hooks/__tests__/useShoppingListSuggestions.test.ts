@@ -5,7 +5,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
 import { GetShoppingListSuggestionsDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
@@ -13,13 +12,8 @@ import { SuggestionSurface } from '#graphql/generated/schemaTypes';
 import { useShoppingListSuggestions } from '../useShoppingListSuggestions';
 
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
   useStore.setState({ isOnline: true, apiReachable: true });
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 type Section = 'recentlyDeleted' | 'frequentlyAdded' | 'popular';
@@ -75,6 +69,13 @@ const suggestionsOn = (server: EdgeServer, listId: string | null = 'list-1') =>
     },
   ).result;
 
+/** The suggestions for list-1, once `server` has answered the read. */
+const answeredOn = async (server: EdgeServer) => {
+  const suggestions = suggestionsOn(server);
+  await server.answered(GetShoppingListSuggestionsDocument);
+  return suggestions;
+};
+
 describe('useShoppingListSuggestions', () => {
   it('is loading before the network resolves', () => {
     const suggestions = suggestionsOn(new EdgeServer());
@@ -83,9 +84,8 @@ describe('useShoppingListSuggestions', () => {
   });
 
   it('is empty when the server has no suggestions', async () => {
-    const suggestions = suggestionsOn(suggesting([]));
+    const suggestions = await answeredOn(suggesting([]));
 
-    await drainTimers();
     expect(suggestions.current.state).toBe('empty');
     expect(suggestions.current.grouped.recentlyDeleted).toEqual([]);
     expect(suggestions.current.grouped.frequentlyAdded).toEqual([]);
@@ -93,7 +93,7 @@ describe('useShoppingListSuggestions', () => {
   });
 
   it('groups suggestions by source', async () => {
-    const suggestions = suggestionsOn(
+    const suggestions = await answeredOn(
       suggesting([
         { id: '1', section: 'recentlyDeleted' },
         { id: '2', section: 'recentlyDeleted' },
@@ -102,7 +102,6 @@ describe('useShoppingListSuggestions', () => {
       ]),
     );
 
-    await drainTimers();
     expect(suggestions.current.state).toBe('ready');
     expect(suggestions.current.grouped.recentlyDeleted).toHaveLength(2);
     expect(suggestions.current.grouped.frequentlyAdded).toHaveLength(1);
@@ -110,46 +109,42 @@ describe('useShoppingListSuggestions', () => {
   });
 
   it('is an error, not empty, when the read fails online', async () => {
-    const suggestions = suggestionsOn(
+    const suggestions = await answeredOn(
       new EdgeServer().fails(
         GetShoppingListSuggestionsDocument,
         new Error('Network error'),
       ),
     );
 
-    await drainTimers();
     expect(suggestions.current.state).toBe('error');
   });
 
   it('is offline, not empty, when the server is unreachable and nothing was cached', async () => {
     useStore.setState({ isOnline: false, apiReachable: null });
-    const suggestions = suggestionsOn(
+    const suggestions = await answeredOn(
       new EdgeServer().fails(
         GetShoppingListSuggestionsDocument,
         new Error('Network error'),
       ),
     );
 
-    await drainTimers();
     expect(suggestions.current.state).toBe('offline');
   });
 
   it('retries the read', async () => {
-    const suggestions = suggestionsOn(
-      suggesting([{ id: '1', section: 'popular' }]).fails(
-        GetShoppingListSuggestionsDocument,
-        new Error('Network error'),
-        { times: 1 },
-      ),
+    const server = suggesting([{ id: '1', section: 'popular' }]).fails(
+      GetShoppingListSuggestionsDocument,
+      new Error('Network error'),
+      { times: 1 },
     );
-    await drainTimers();
+    const suggestions = await answeredOn(server);
     expect(suggestions.current.state).toBe('error');
 
     act(() => {
       suggestions.current.refetch();
     });
 
-    await drainTimers();
+    await server.answered(GetShoppingListSuggestionsDocument, 2);
     expect(suggestions.current.state).toBe('ready');
   });
 
@@ -165,6 +160,11 @@ describe('useShoppingListSuggestions', () => {
 describe('useShoppingListSuggestions over held dismissals', () => {
   /** The list's suggestions, beside a dismissal from `surface`, once read. */
   const render = async (surface: SuggestionSurface) => {
+    const server = suggesting([
+      { id: 'a', section: 'frequentlyAdded' },
+      { id: 'b', section: 'popular' },
+      { id: 'c', section: 'popular' },
+    ]);
     const { result } = renderHookOnDevice(
       () => ({
         suggestions: useShoppingListSuggestions({ shoppingListId: 'list-1' }),
@@ -175,14 +175,10 @@ describe('useShoppingListSuggestions over held dismissals', () => {
           anAccount({ id: 'user-1' }),
           aShoppingList({ id: 'list-1', version: 1 }),
         ],
-        link: suggesting([
-          { id: 'a', section: 'frequentlyAdded' },
-          { id: 'b', section: 'popular' },
-          { id: 'c', section: 'popular' },
-        ]).link,
+        link: server.link,
       },
     );
-    await drainTimers();
+    await server.answered(GetShoppingListSuggestionsDocument);
     return result;
   };
 

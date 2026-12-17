@@ -4,9 +4,6 @@
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
 
 import { renderHook } from '@testing-library/react-native';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
@@ -15,6 +12,7 @@ import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { LoginDocument } from '#operations/auth/auth.generated';
+import { RegisterDeviceDocument } from '#operations/auth/device.generated';
 import { authService } from '#services/authService';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { useStore } from '#store';
@@ -54,8 +52,10 @@ describe('signing in', () => {
     const { result } = renderHook(() => useReadingSystem());
 
     expect(result.current).toBe(UnitSystem.Imperial);
-    // The sign-in is all the server was asked.
-    expect(server.received).toHaveLength(1);
+    // Beside the device's registration, the sign-in is all the server was asked.
+    await server.receives(RegisterDeviceDocument);
+    expect(server.received).toHaveLength(2);
     expect(server.requestsFor(LoginDocument)).toHaveLength(1);
+    expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
   });
 });

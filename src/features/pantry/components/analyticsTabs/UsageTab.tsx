@@ -2,6 +2,7 @@ import React from 'react';
 import { View, ScrollView } from 'react-native';
 import { useTranslation } from '#i18n';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import { BreakdownPieChart } from '#features/pantry/components/charts/BreakdownPieChart';
 import {
@@ -59,6 +60,7 @@ export const UsageTab: React.FC<
 
   return (
     <ScrollView
+      testID={pantryTestIDs.analyticsTab}
       style={styles.tabContent}
       contentContainerStyle={styles.tabScrollContent}
       refreshControl={
