@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
 import {
   EdgeServer,
@@ -60,17 +61,11 @@ const sent = (server: EdgeServer, document: DocumentNode) =>
 
 /** The server refusing a write as made elsewhere since it was read. */
 const conflicting = (document: DocumentNode) =>
-  new EdgeServer().fails(document, {
-    message: 'raw server English',
-    extensions: { code: 'VERSION_CONFLICT' },
-  });
+  new EdgeServer().fails(document, aRefusal('VERSION_CONFLICT'));
 
 /** The server refusing a write it will not take. */
 const forbidding = (document: DocumentNode) =>
-  new EdgeServer().fails(document, {
-    message: 'raw server English',
-    extensions: { code: 'FORBIDDEN' },
-  });
+  new EdgeServer().fails(document, aRefusal('FORBIDDEN'));
 
 // The device offline: the queue takes each write, answering it with no payload.
 const queuingEdits = () =>

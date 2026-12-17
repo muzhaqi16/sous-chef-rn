@@ -1,4 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -316,12 +317,10 @@ describe('an invite to a list', () => {
     [
       'a throttled accept, saying how long to wait',
       server =>
-        server.fails(AcceptShoppingListInviteDocument, [
-          {
-            message: 'Too many requests',
-            extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-          },
-        ]),
+        server.fails(
+          AcceptShoppingListInviteDocument,
+          aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+        ),
       t('errors.rateLimitMinutes', { count: 10 }),
     ],
     [

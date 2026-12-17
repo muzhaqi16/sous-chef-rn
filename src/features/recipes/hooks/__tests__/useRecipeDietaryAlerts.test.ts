@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome, type HomeMemberSeed } from '#/test-utils/builders/home';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
 import {
@@ -162,10 +163,7 @@ describe('useRecipeDietaryAlerts', () => {
   it('says a refused check failed, and checks again on a retry', async () => {
     const server = new EdgeServer()
       .answers(RecipeDietaryAlertsDocument, ALERTS)
-      .fails(RecipeDietaryAlertsDocument, {
-        message: 'Internal server error',
-        extensions: { code: 'INTERNAL_SERVER_ERROR' },
-      });
+      .fails(RecipeDietaryAlertsDocument, aRefusal('INTERNAL_SERVER_ERROR'));
     const { result } = await renderAlerts({ server });
     expect(result.current.check).toBe('failed');
 

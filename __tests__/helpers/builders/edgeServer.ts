@@ -7,6 +7,10 @@ import type { Unmasked } from '@apollo/client/masking';
 import { parse, type DocumentNode, type GraphQLFormattedError } from 'graphql';
 import { Observable } from 'rxjs';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import type {
+  ErrorCode,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
 import { landNamedReference } from '../listRowSeed';
@@ -44,13 +48,38 @@ export interface Received {
  * How the server refuses a request. An `Error` is the transport failing; the
  * app's queue keeps a local-first write only for the errors its transport
  * raises (`NetworkRequestError`, a timeout), so a test of the queue refuses with
- * one. GraphQL errors answer `{ data: null, errors }`, as a top-level refusal
- * (`extensions.code`, e.g. `VERSION_CONFLICT`) does.
+ * one. GraphQL errors (`aRefusal`) answer `{ data: null, errors }`, as a
+ * top-level refusal (`extensions.code`, e.g. `VERSION_CONFLICT`) does.
  */
-export type Refusal =
-  | Error
-  | GraphQLFormattedError
-  | readonly GraphQLFormattedError[];
+export type Refusal = Error | RefusedError | readonly RefusedError[];
+
+/**
+ * A code a top-level error carries: the schema's, or one Apollo Server sends
+ * itself, which no generated constant names.
+ */
+type RefusalCode =
+  | ErrorCode
+  | TopLevelErrorCode
+  | 'BAD_USER_INPUT'
+  | 'GRAPHQL_PARSE_FAILED'
+  | 'GRAPHQL_VALIDATION_FAILED';
+
+interface RefusedError extends Omit<GraphQLFormattedError, 'extensions'> {
+  extensions?: { code: RefusalCode; [extension: string]: unknown };
+}
+
+/**
+ * The server's top-level refusal with `code`, for `fails`: `extensions` is what
+ * it sends beside the code (`retryAfter`, `field`, `disposition`). Its message
+ * is the server's own English, so a test that finds it on screen has found a bug.
+ */
+export const aRefusal = (
+  code: RefusalCode,
+  extensions: Record<string, unknown> = {},
+): RefusedError => ({
+  message: 'raw server English',
+  extensions: { ...extensions, code },
+});
 
 /**
  * Which requests a rule applies to: those whose variables `when` accepts

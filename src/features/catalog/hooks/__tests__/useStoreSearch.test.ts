@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
@@ -276,10 +277,10 @@ describe('useStoreSearch', () => {
   });
 
   it('reports a zip the API has no record of', async () => {
-    const server = new EdgeServer().fails(StorePlacesDocument, {
-      message: 'That is not a US zip code on file',
-      extensions: { code: 'VALIDATION_FAILED', field: 'near.zip' },
-    });
+    const server = new EdgeServer().fails(
+      StorePlacesDocument,
+      aRefusal('VALIDATION_FAILED', { field: 'near.zip' }),
+    );
     const result = renderSearch(server, { zip: '00000' });
 
     await server.answered(StorePlacesDocument);

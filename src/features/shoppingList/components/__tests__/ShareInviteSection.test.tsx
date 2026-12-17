@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderOnDevice,
@@ -42,12 +43,10 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('ShareInviteSection', () => {
   it('tells a throttled invite how long to wait, not that sending failed', async () => {
-    const server = new EdgeServer().fails(AddCollaboratorDocument, [
-      {
-        message: 'Too many requests',
-        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-      },
-    ]);
+    const server = new EdgeServer().fails(
+      AddCollaboratorDocument,
+      aRefusal('OPERATION_RATE_LIMITED', { retryAfter: 600 }),
+    );
     renderSection(server);
 
     await sendInvite(server);

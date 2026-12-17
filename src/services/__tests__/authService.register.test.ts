@@ -9,7 +9,11 @@ jest.mock('#native/storage/keychain', () =>
 );
 
 import { deviceClient } from '#/test-utils/builders/deviceClient';
-import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import {
+  aRefusal,
+  EdgeServer,
+  type AnswerOf,
+} from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import type { NewAccount } from '#features/auth/domain/credentials';
 import { useStore } from '#store';
@@ -311,10 +315,7 @@ describe('a refused registration', () => {
 
   it('drops a sign-in token the server no longer honours', async () => {
     useStore.setState({ accessToken: 'stale', refreshToken: 'stale-rt' });
-    server.fails(RegisterDocument, {
-      message: 'Token expired',
-      extensions: { code: ErrorCode.AuthTokenExpired },
-    });
+    server.fails(RegisterDocument, aRefusal(ErrorCode.AuthTokenExpired));
 
     await authService.register(INPUT);
 

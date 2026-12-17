@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -175,13 +176,10 @@ describe('useRecipeCapture', () => {
   });
 
   it('says the daily allowance is spent', async () => {
-    const server = new EdgeServer().fails(CreateRecipeCaptureDocument, {
-      message: 'limited',
-      extensions: {
-        code: TopLevelErrorCode.RateLimitExceeded,
-        retryAfter: 3600,
-      },
-    });
+    const server = new EdgeServer().fails(
+      CreateRecipeCaptureDocument,
+      aRefusal(TopLevelErrorCode.RateLimitExceeded, { retryAfter: 3600 }),
+    );
 
     expect(await startWith(server)).toEqual({ kind: 'limited' });
     expect(useRecipeCaptureStore.getState().entries).toEqual([]);

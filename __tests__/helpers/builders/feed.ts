@@ -22,7 +22,12 @@ import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { withDeadline } from '../cacheWaits';
 import { HELD_CURSOR, keptPositions, type KeptPosition } from '../listRowSeed';
-import type { AnswerOf, EdgeServer, Received } from './edgeServer';
+import {
+  aRefusal,
+  type AnswerOf,
+  type EdgeServer,
+  type Received,
+} from './edgeServer';
 import type { Seed } from './seed';
 
 /** A scope the account reaches. */
@@ -67,10 +72,7 @@ export const answerReach = (
  * `answerReachAgain`.
  */
 export const refuseReach = (server: EdgeServer): void => {
-  server.fails(FeedScopesDocument, {
-    message: 'Query cost exceeds the maximum',
-    extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
-  });
+  server.fails(FeedScopesDocument, aRefusal('GRAPHQL_VALIDATION_FAILED'));
 };
 
 /** The server stops refusing the reach (`refuseReach`): it is answered again. */

@@ -8,7 +8,11 @@ jest.mock('#native/storage/keychain', () =>
 );
 
 import { deviceClient } from '#/test-utils/builders/deviceClient';
-import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import {
+  aRefusal,
+  EdgeServer,
+  type AnswerOf,
+} from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { useStore } from '#store';
 import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
@@ -301,13 +305,10 @@ describe('a fingerprint sign-in', () => {
   });
 
   it("holds the next attempt off until the server's own retry deadline", async () => {
-    server.fails(ExchangeDeviceCredentialDocument, {
-      message: 'Too many attempts',
-      extensions: {
-        code: TopLevelErrorCode.OperationRateLimited,
-        retryAfter: 90,
-      },
-    });
+    server.fails(
+      ExchangeDeviceCredentialDocument,
+      aRefusal(TopLevelErrorCode.OperationRateLimited, { retryAfter: 90 }),
+    );
     const before = Date.now();
 
     expect(await biometricService.signInWithDeviceCredential(EMAIL)).toBe(

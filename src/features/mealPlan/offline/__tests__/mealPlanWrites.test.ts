@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
   EdgeServer,
@@ -154,10 +155,10 @@ describe("a plan's settings", () => {
     [
       'a version conflict refused outright, saying it changed elsewhere',
       () =>
-        new EdgeServer().fails(UpdateMealPlanDocument, {
-          message: 'raw server English',
-          extensions: { code: 'VERSION_CONFLICT' },
-        }),
+        new EdgeServer().fails(
+          UpdateMealPlanDocument,
+          aRefusal('VERSION_CONFLICT'),
+        ),
       [t('errors.changedElsewhereTitle'), getVersionConflictMessage()],
     ],
     [
@@ -288,10 +289,10 @@ describe("a meal's completion", () => {
     [
       'a version conflict refused outright, saying it changed elsewhere',
       () =>
-        new EdgeServer().fails(UpdateMealPlanItemDocument, {
-          message: 'raw server English',
-          extensions: { code: 'VERSION_CONFLICT' },
-        }),
+        new EdgeServer().fails(
+          UpdateMealPlanItemDocument,
+          aRefusal('VERSION_CONFLICT'),
+        ),
       getVersionConflictMessage(),
     ],
     [

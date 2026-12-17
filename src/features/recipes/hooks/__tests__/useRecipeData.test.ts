@@ -2,6 +2,7 @@ import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
 import { getOperationAST, type DocumentNode } from 'graphql';
 import { Observable } from 'rxjs';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   aRecipe,
   aRecipeAnswer,
@@ -317,10 +318,10 @@ describe('useRecipeData', () => {
     // from an empty answer: it is reported instead.
     it('reports a failed read of its figures, and shows its lines without them', async () => {
       jest.mocked(Telemetry.increment).mockClear();
-      const server = new EdgeServer().fails(RecipeFiguresDocument, {
-        message: 'Internal server error',
-        extensions: { code: TopLevelErrorCode.InternalServerError },
-      });
+      const server = new EdgeServer().fails(
+        RecipeFiguresDocument,
+        aRefusal(TopLevelErrorCode.InternalServerError),
+      );
       const { result, answered } = renderData(
         { recipeId: 'r1' },
         {

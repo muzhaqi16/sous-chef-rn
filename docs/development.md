@@ -319,8 +319,9 @@ and the write path are the app's own.
 - **What the server answers**: `new EdgeServer().answers(Document, data)`
   answers that operation, typed by its document and completed from the SDL:
   a payload of `null` is a write the server queued, a `ValidationError` one a
-  refusal. Pass another fake's link (a `ListServer`'s) when the test needs a
-  server that keeps state.
+  refusal. `fails(Document, aRefusal('FORBIDDEN'))` refuses it top-level, its
+  code typed by the schema's. Pass another fake's link (a `ListServer`'s) when
+  the test needs a server that keeps state.
 - **A fake API over the SDL**, one that keeps state and answers writes, is
   built only when a converted feature's sending is under test and neither
   `EdgeServer` nor `ListServer` can serve it.

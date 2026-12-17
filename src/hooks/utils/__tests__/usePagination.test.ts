@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { gql, type TypedDocumentNode } from '@apollo/client';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -213,10 +214,7 @@ it('restarts when the server refuses a cursor the connection names its own way',
   // The pantry is the one caller that supplies `restart`, and its cursor
   // argument is `itemsCursor` — so a recogniser keyed on `after`/`cursor`
   // leaves exactly that list stranded at the page it stopped on.
-  const server = answering().fails(PAGE, {
-    message: 'Invalid cursor.',
-    extensions: { code: 'VALIDATION_FAILED' },
-  });
+  const server = answering().fails(PAGE, aRefusal('VALIDATION_FAILED'));
   const restart = jest.fn().mockResolvedValue({});
   const { result } = renderPagination(
     () => ({

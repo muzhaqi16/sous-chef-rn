@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import type { LaidOut } from '#/test-utils/builders/layout';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
@@ -778,10 +779,7 @@ describe('what a search says', () => {
     ],
     [
       'a rate limit in its own words',
-      {
-        message: 'limited',
-        extensions: { code: TopLevelErrorCode.RateLimitExceeded },
-      },
+      aRefusal(TopLevelErrorCode.RateLimitExceeded),
       [t('recipes.rateLimitTitle'), t('recipes.rateLimitMessage')],
     ],
   ])('alerts %s', async (_, refusal, said) => {

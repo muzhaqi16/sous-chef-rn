@@ -3,6 +3,7 @@ import type { OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
 import {
@@ -711,10 +712,10 @@ describe('StorePickerScreen', () => {
 
     it('is refused on its field alone, and never remembered', async () => {
       const server = renderPicker(
-        new EdgeServer().fails(StorePlacesDocument, {
-          message: 'That is not a US zip code on file',
-          extensions: { code: 'VALIDATION_FAILED', field: 'near.zip' },
-        }),
+        new EdgeServer().fails(
+          StorePlacesDocument,
+          aRefusal('VALIDATION_FAILED', { field: 'near.zip' }),
+        ),
       );
 
       typeZip('00000');
