@@ -314,7 +314,7 @@ Once a build on the internal track is tested, run **Actions → Promote Android*
 
 1. Finds the build's commit from `play-build/<code>`. A code with no such tag is no build from `main`.
 2. Reads the version name at that commit. If `playstore-v<name>` already names another commit, it stops: one version name ships from one commit, because the minimum-version gate keys on it. Bump `versionName`, and promote a build of the new version.
-3. Writes the release notes from `scripts/store-listing/listing.json` as it is on `main` (`play-release-notes.mjs`), so notes written after the build need no rebuild. `_playReleaseNotesFor` must equal the version name, and every language Play lists needs `play.releaseNotes` of at most 500 characters (`playReleaseNotes.test.ts` holds the limit at merge). Have es, it and sq reviewed as `_review` asks before setting the stamp.
+3. Writes the release notes from `scripts/store-listing/listing.json` as it is on `main` (`play-release-notes.mjs`), so notes written after the build need no rebuild. `_playReleaseNotesFor` must equal the version name, and every language Play lists needs `play.releaseNotes` of at most 500 characters (`playReleaseNotes.test.ts` holds the limit at merge). The notes and the stamp change in the same commit.
 4. Tags the commit `playstore-v<name>`, then promotes that exact build at full rollout. Managed publishing is off, so it goes live when Google approves it.
 
 If a newer build has replaced it on the internal track, the promotion fails; test that one and promote it instead. If Play refuses the change, for instance because the Console holds changes that must be sent by hand, production is unchanged and the tag this run made is deleted; send those changes in the Console, then promote again.
