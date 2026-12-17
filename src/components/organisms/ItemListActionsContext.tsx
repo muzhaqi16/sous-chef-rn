@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { createActionsContext } from '#hooks/utils/createActionsContext';
 import { createValueContext } from '#hooks/utils/createValueContext';
+import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 
 export interface ItemListActions {
@@ -17,18 +18,26 @@ const testIDPrefixContext = createValueContext<string | undefined>(
   'ItemListTestIDPrefixProvider',
 );
 
+// Read while rendering too: a receiver that arrives later is measured then.
+const firstRowMeasureContext = createValueContext<
+  ((rect: TargetRect) => void) | undefined
+>('ItemListFirstRowMeasureProvider');
+
 interface ItemListActionsProviderProps {
   children: ReactNode;
   actions: ItemListActions;
   testIDPrefix: string | undefined;
+  onFirstRowMeasure: ((rect: TargetRect) => void) | undefined;
 }
 
 export const ItemListActionsProvider: React.FC<
   ItemListActionsProviderProps
-> = ({ children, actions, testIDPrefix }) => (
+> = ({ children, actions, testIDPrefix, onFirstRowMeasure }) => (
   <actionsContext.Provider actions={actions}>
     <testIDPrefixContext.Provider value={testIDPrefix}>
-      {children}
+      <firstRowMeasureContext.Provider value={onFirstRowMeasure}>
+        {children}
+      </firstRowMeasureContext.Provider>
     </testIDPrefixContext.Provider>
   </actionsContext.Provider>
 );
@@ -36,3 +45,5 @@ export const ItemListActionsProvider: React.FC<
 export const useItemListActions = actionsContext.useActions;
 
 export const useItemListTestIDPrefix = testIDPrefixContext.useValue;
+
+export const useItemListFirstRowMeasure = firstRowMeasureContext.useValue;

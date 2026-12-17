@@ -1,5 +1,3 @@
-import { useState } from 'react';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import type { RecipeResult } from '#features/recipes/domain/discovery';
 import { useSuggestionsRead } from '#features/recipes/offline/discoveryData';
@@ -14,8 +12,6 @@ export function useServerRecipeSuggestions(
   { fetchPolicy }: Pick<StandDownOptions, 'fetchPolicy'> = {},
 ) {
   const read = useSuggestionsRead(enabled, { fetchPolicy });
-  // Set by `refresh` only: a resync refetches the same page unseen.
-  const [refreshing, setRefreshing] = useState(false);
 
   return {
     rows: read.suggestions.map(
@@ -24,12 +20,10 @@ export function useServerRecipeSuggestions(
     loading: read.loading,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */
     fromPantry: read.fromPantry,
-    refreshing: enabled && refreshing,
     /** It answered with nothing, or could not answer: someone else may fill in. */
     unanswered: read.unanswered,
     refresh: async () => {
-      if (!enabled) return;
-      await executeRefreshWithFinally(read.refetch, setRefreshing);
+      if (enabled) await read.refetch();
     },
   };
 }

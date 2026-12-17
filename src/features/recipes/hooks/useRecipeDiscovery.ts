@@ -28,7 +28,6 @@ export function useRecipeDiscovery(
       mode: server.fromPantry ? 'pantry' : 'random',
       rows: server.rows,
       loading: server.loading,
-      refreshing: server.refreshing,
       failed: false,
       refresh: server.refresh,
       discoveryHasMore: false,

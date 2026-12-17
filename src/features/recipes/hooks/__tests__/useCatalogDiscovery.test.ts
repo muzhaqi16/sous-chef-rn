@@ -244,12 +244,11 @@ describe('useCatalogDiscovery', () => {
     });
   });
 
-  it('asks the API again on refresh, refreshing until it answers', async () => {
+  it('asks the API again on refresh, without reading as loading', async () => {
     const server = new EdgeServer();
     server.answers(CatalogRecipesByIngredientsDocument, matches(1));
     const { result } = renderDiscovery(server, { names: ['tomato'] });
     await server.answered(CatalogRecipesByIngredientsDocument);
-    expect(result.current.refreshing).toBe(false);
 
     server.holds(CatalogRecipesByIngredientsDocument);
     let refreshed: Promise<void> = Promise.resolve();
@@ -257,7 +256,6 @@ describe('useCatalogDiscovery', () => {
       refreshed = result.current.refresh();
     });
     await server.receives(CatalogRecipesByIngredientsDocument, 2);
-    expect(result.current.refreshing).toBe(true);
     expect(result.current.loading).toBe(false);
 
     await server.release(CatalogRecipesByIngredientsDocument);
@@ -266,7 +264,6 @@ describe('useCatalogDiscovery', () => {
     expect(
       server.requestsFor(CatalogRecipesByIngredientsDocument),
     ).toHaveLength(2);
-    expect(result.current.refreshing).toBe(false);
   });
 
   it('keeps its rows when a refresh comes back without the catalog', async () => {

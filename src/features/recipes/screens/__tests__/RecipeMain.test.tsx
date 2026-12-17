@@ -292,7 +292,6 @@ describe('the recipes tab', () => {
   it('offers recipe ideas to an empty pantry, searched by name only, with no filter counted', async () => {
     await openRecipes();
 
-    expect(screen.getByText(t('recipes.needInspiration'))).toBeTruthy();
     expect(screen.getByText('Tomato soup')).toBeTruthy();
     expect(
       screen.queryByTestId(recipesTestIDs.searchModeTab('ingredients')),
@@ -304,7 +303,6 @@ describe('the recipes tab', () => {
   it('offers what the pantry can make, searched by name or by ingredient', async () => {
     await openRecipes({ pantry: ['Tomato', 'Beans'] });
 
-    expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
     expect(screen.getByText('Bean stew')).toBeTruthy();
     expect(
       screen.getByTestId(recipesTestIDs.searchModeTab('ingredients')),
@@ -367,9 +365,7 @@ describe('a search by name', () => {
       screen.getByText(t('recipes.resultSingular', { count: 1 })),
     ).toBeTruthy();
     expect(screen.getByText('Lasagna')).toBeTruthy();
-    expect(
-      screen.queryByText(t('recipes.needInspiration')),
-    ).not.toBeOnTheScreen();
+    expect(screen.queryByText('Tomato soup')).not.toBeOnTheScreen();
 
     server.answers(
       SearchRecipesConnectionDocument,
@@ -386,7 +382,7 @@ describe('a search by name', () => {
       .press(screen.getByLabelText(t('recipes.clearSearch')));
 
     expect(screen.getByTestId(recipesTestIDs.searchInput).props.value).toBe('');
-    expect(screen.getByText(t('recipes.needInspiration'))).toBeTruthy();
+    expect(screen.getByText('Tomato soup')).toBeTruthy();
   });
 
   it('opens a recipe the API holds by its id, with its own title', async () => {
@@ -520,29 +516,23 @@ describe('the diet filter', () => {
 });
 
 describe('what the pantry can make', () => {
-  it('is read again on request, the rows staying, with no second request meanwhile', async () => {
+  it('is read again on a pull, the rows staying until it answers', async () => {
     const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
-    server.holds(CatalogRecipesByIngredientsDocument);
-
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('recipes.refreshSuggestions')));
-    await server.requested(CatalogRecipesByIngredientsDocument, 2);
-
-    expect(
-      screen.getByLabelText(t('recipes.refreshSuggestions')),
-    ).toBeDisabled();
-    expect(screen.getByText('Bean stew')).toBeTruthy();
-  });
-
-  it('is read again on a pull', async () => {
-    const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
+    server
+      .answers(
+        CatalogRecipesByIngredientsDocument,
+        pantryAnswer([hit('300', 'Tomato tart')]),
+      )
+      .holds(CatalogRecipesByIngredientsDocument);
 
     await pull();
+    await server.requested(CatalogRecipesByIngredientsDocument, 2);
+    expect(screen.getByText('Bean stew')).toBeTruthy();
 
-    await expect(
-      server.requested(CatalogRecipesByIngredientsDocument, 2),
-    ).resolves.toBeUndefined();
+    await server.release(CatalogRecipesByIngredientsDocument);
+
+    expect(screen.getByText('Tomato tart')).toBeTruthy();
+    expect(screen.queryByText('Bean stew')).not.toBeOnTheScreen();
   });
 
   it('shows a further screenful at the end of the list', async () => {
@@ -625,7 +615,7 @@ describe('the search modes', () => {
     await user.press(screen.getByTestId(recipesTestIDs.searchModeTab('name')));
 
     expect(screen.queryByText('Lasagna')).not.toBeOnTheScreen();
-    expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
+    expect(screen.getByText('Bean stew')).toBeTruthy();
   });
 });
 
@@ -684,7 +674,7 @@ describe('the tips', () => {
 });
 
 describe('the cook guide', () => {
-  it('points at the suggestions, then opens the pantry search from its own step', async () => {
+  it('points at the first suggestion, then opens the pantry search from its own step', async () => {
     act(() => {
       tutorialSession.startGuide(GUIDE_TOURS.cook);
     });
