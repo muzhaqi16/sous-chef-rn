@@ -15,7 +15,7 @@ import { OnboardingStepScaffold } from '#features/onboarding/components/Onboardi
 import { useHouseholdAnswer } from '#features/onboarding/hooks/useHouseholdAnswer';
 import { useHouseholdGreeting } from '#features/onboarding/hooks/useHouseholdGreeting';
 import { RenameHomeDialog } from '#features/onboarding/components/RenameHomeDialog';
-import { PeopleStepper } from '#features/onboarding/components/PeopleStepper';
+import { PeopleStepper } from '#components/molecules/PeopleStepper';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingNavigation } from './useOnboardingNavigation';
 

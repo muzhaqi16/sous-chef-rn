@@ -2,6 +2,7 @@ import { t } from '#i18n';
 import type {
   CatalogRecipe,
   RecipeResult,
+  RecipeSuggestion,
 } from '#features/recipes/domain/discovery';
 import { toDisplayItems } from '../recipeDisplayItems';
 
@@ -18,6 +19,7 @@ const suggestion = (
   missingIngredientCount: number,
   used: string[],
   expiringItemNames: string[] = [],
+  { averageRating = null, likes = null }: Partial<RecipeSuggestion> = {},
 ): RecipeResult => ({
   source: 'suggestion',
   suggestion: {
@@ -27,6 +29,8 @@ const suggestion = (
     usedIngredientCount: used.length,
     firstUsedItemName: used[0] ?? null,
     expiringItemNames,
+    averageRating,
+    likes,
   },
 });
 
@@ -75,6 +79,18 @@ describe('a suggestion card', () => {
       says: 'Uses milk, eggs before they expire',
       badge: t('recipes.pantryCoverage', { percent: 70 }),
     },
+    {
+      name: 'leads with the mean of its reviews',
+      row: suggestion(60, 3, ['eggs'], [], { averageRating: 4.46, likes: 900 }),
+      says: '⭐ 4.5 • ',
+      badge: t('recipes.pantryCoverage', { percent: 60 }),
+    },
+    {
+      name: 'leads with its catalog likes when it has no reviews',
+      row: suggestion(60, 3, ['eggs'], [], { likes: 900 }),
+      says: '❤️ 900 • ',
+      badge: t('recipes.pantryCoverage', { percent: 60 }),
+    },
   ])('$name', ({ row, says, badge }) => {
     const item = card(row);
 
@@ -82,10 +98,11 @@ describe('a suggestion card', () => {
     expect(item?.badge?.text).toBe(badge);
   });
 
-  it('names no tier for a recipe that uses nothing held', () => {
+  it('names no tier, and no rating, for an unrated recipe that uses nothing held', () => {
     const item = card(suggestion(0, 6, []));
 
     expect(item?.subtitle).not.toContain(t('recipes.readyToCook'));
+    expect(item?.subtitle).not.toMatch(/⭐|❤️/);
     expect(item?.badge).toBeUndefined();
     expect(item?.target).toMatchObject({ recipeId: 'r1' });
   });

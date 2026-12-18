@@ -55,7 +55,7 @@ const ranked = (coverage: number) => ({
 
 const renderDiscovery = (server: EdgeServer) =>
   renderHookOnDevice(
-    () => useRecipeDiscovery({ diets: [Diet.Vegan], intolerances: [] }),
+    () => useRecipeDiscovery({ diets: [Diet.Vegan], intolerances: [] }, null),
     {
       link: server.link,
       seed: [

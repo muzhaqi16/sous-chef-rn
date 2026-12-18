@@ -1,16 +1,20 @@
-# Ranked on the server from one home's pantries (every pantry the user may view
-# when `homeId` is omitted) and the dietary profile: one page, with no cursor.
+# Ranked on the server by rating and popularity, one home's pantries (every
+# pantry the user may view when `homeId` is omitted) deciding near ties, for
+# the meal named or any: one page, with no cursor.
 query RecipeSuggestions(
   $first: Int!
   $today: LocalDate!
   $homeId: ID
   $shouldExcludeDietaryConflicts: Boolean
+  $mealType: MealType
 ) {
   recipeSuggestions(
     first: $first
     today: $today
     homeId: $homeId
     shouldExcludeDietaryConflicts: $shouldExcludeDietaryConflicts
+    mealType: $mealType
+    ranking: QUALITY
   ) {
     coveragePercent
     # Pantry basics left out of both: what is held, and what is left to buy.
@@ -31,6 +35,7 @@ query RecipeSuggestions(
       id
     }
     # The held row wins: an online read of a recipe the device does not hold.
+    # Its ratings are read from here.
     recipe {
       version
       id
@@ -38,6 +43,8 @@ query RecipeSuggestions(
       imageUrl
       servings
       totalTimeMinutes
+      averageRating
+      likes
     }
   }
 }

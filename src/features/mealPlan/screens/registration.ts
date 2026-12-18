@@ -2,6 +2,7 @@ import { createNativeStackScreen } from '@react-navigation/native-stack';
 import { detailScreenOptions } from '#navigation/detailScreenOptions';
 import { CreateMealPlanScreen } from './CreateMealPlanScreen';
 import { MealTemplateBuilderScreen } from './MealTemplateBuilderScreen';
+import { WeekPlannerScreen } from './WeekPlannerScreen';
 
 /**
  * Meal plan's detail/sub screens, registered as siblings of `Home` — see
@@ -16,6 +17,11 @@ export const mealPlanDetailScreens = {
   }),
   MealTemplateBuilder: createNativeStackScreen({
     screen: MealTemplateBuilderScreen,
+    options: detailScreenOptions,
+    linking: null,
+  }),
+  WeekPlanner: createNativeStackScreen({
+    screen: WeekPlannerScreen,
     options: detailScreenOptions,
     linking: null,
   }),

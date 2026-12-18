@@ -56,6 +56,9 @@ export const kitTestIDs = {
   rowCardTint: 'row-card-tint',
   /** The clear scrim a sheet pushed over another lays on the one beneath. */
   hostScrim: 'host-scrim',
+  /** `PeopleStepper`'s two controls. */
+  peopleFewer: 'people-fewer',
+  peopleMore: 'people-more',
   /** `PaginationFooter`'s spinner while the next page loads. */
   paginationLoading: 'pagination-loading',
   /** `ModeTabs`: the scroller its tabs sit in, and the controls after it. */

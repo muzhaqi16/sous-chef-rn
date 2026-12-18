@@ -1,33 +1,47 @@
+import { useState } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { heldRecipeLinesNow } from '#entities/recipe/recipeData';
 import {
   heldMealPlan,
   heldPlanMeals,
 } from '#features/mealPlan/offline/useRowMealPlans';
+import { usePlanPantryMatches } from '#features/mealPlan/offline/planPantryMatches';
 import {
   deriveShoppingListFromMealPlan,
-  type PlannedMeal,
-  type PantryHolding,
-} from '#features/mealPlan/utils/deriveShoppingListFromMealPlan';
+  mealsToShopFor,
+  type DerivedShoppingList,
+  type MealToShopFor,
+  type PlannedRecipe,
+} from '#features/mealPlan/domain/deriveShoppingListFromMealPlan';
+import {
+  deviceCover,
+  serverCover,
+  uncheckedCover,
+  type PantryCover,
+} from '#features/mealPlan/domain/pantryCover';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
+import { useUnitIndex } from '#entities/unit/unitData';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { usePantryQuery } from '#features/pantry/hooks/usePantryQuery';
-import { useSelectedPantryId, useIsApiUnavailable } from '#store/useAppStore';
+import { useToday } from '#hooks/app/useToday';
+import {
+  useIsApiUnavailable,
+  useSelectedHomeId,
+  useSelectedPantryId,
+  useSetSelectedShoppingListId,
+} from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
-import { t as tGlobal, useTranslation } from '#i18n';
+import { useTranslation, type TranslateFn } from '#i18n';
 import { firstNonBlank } from '#domain/firstNonBlank';
-import type { CollectionCoverage } from '#utils/connectionUtils';
+import { generateEntityId } from '#utils/generateEntityId';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 
 /** A planned recipe as the derive reads it. */
-interface PlannedRecipe {
-  id: string;
+interface HeldRecipe extends PlannedRecipe {
   name: string;
-  servings: number;
-  ingredients: NonNullable<PlannedMeal['recipe']>['ingredients'];
   /** More lines than the derive takes: it would miss some. */
   overLimit: boolean;
 }
@@ -36,42 +50,59 @@ interface PlannedRecipe {
  * A recipe's lines as the device holds them: null where it removed the
  * recipe, undefined before the feed has read it.
  */
-const plannedRecipe = (id: string): PlannedRecipe | null | undefined => {
+const heldRecipe = (id: string): HeldRecipe | null | undefined => {
   const recipe = heldRecipeLinesNow(id);
   if (!recipe) return recipe;
   return {
     id: recipe.id,
     name: recipe.name,
     servings: recipe.servings,
-    ingredients: recipe.lines.map(line => ({
-      id: line.id,
-      name: line.name,
-      quantity: line.quantity,
+    ingredients: recipe.lines.map(({ id: lineId, name, ...line }) => ({
+      id: lineId,
+      name,
+      needed:
+        line.quantity !== null && line.unit
+          ? { quantity: line.quantity, unitId: line.unit.id }
+          : null,
       isOptional: line.isOptional,
-      unitId: line.unit?.id,
-      itemId: line.item?.id,
+      itemId: line.item?.id ?? null,
     })),
     overLimit: recipe.lines.length > MAX_RECIPE_INGREDIENTS,
   };
 };
 
+/**
+ * How the pantry was looked in: matched by the server, by the device's exact
+ * items alone, not held on the device, or left out as the person asked.
+ */
+type PantryCheck = 'matched' | 'partial' | 'none' | 'off';
+
 /** What the caller may choose; the plan's meals come from its rows. */
 export interface GenerateShoppingListOptions {
+  /** Plans in place of the hook's own; the list is linked to the first. */
+  mealPlanIds?: readonly string[];
+  /** Only these of their meals still to cook. */
+  mealIds?: ReadonlySet<string>;
   checkPantry?: boolean;
   name?: string;
   shoppingListId?: string;
-  /** The picked list's name, which the person is told the lines went to. */
-  shoppingListName?: string;
 }
 
 /**
- * Builds the list from the plan's rows instead of asking the server to fan out,
- * so it works offline: a create carrying the lines and the plan, then batch
- * adds for any past its 50, every one queued and keyed by a client-minted id.
+ * Builds the list from the plans' rows, so it works offline: a create carrying
+ * the lines and the plan, then batch adds for any past its 50, every one
+ * queued and keyed by a client-minted id. Online the server matches the
+ * ingredients to the pantry first.
  */
-export function useGenerateShoppingList(mealPlanId: string | null) {
+export function useGenerateShoppingList(ownPlanId: string | null) {
   const { t } = useTranslation();
   const pantryId = useSelectedPantryId();
+  const homeId = useSelectedHomeId();
+  const today = useToday();
+  const units = useUnitIndex();
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
+  const readPantryMatches = usePlanPantryMatches();
+  const [deriving, setDeriving] = useState(false);
 
   // A pantry not held reads as "not checked", never an empty pantry.
   const pantry = usePantryQuery(pantryId ?? undefined);
@@ -87,24 +118,49 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
   // A recipe planned a moment ago joins the planner's reach once the server
   // takes the plan: with the API up, the feed reads it before the derive asks.
   const readRecipes = async (ids: readonly string[]) => {
-    if (!apiUnavailable && ids.some(id => plannedRecipe(id) === undefined)) {
+    if (!apiUnavailable && ids.some(id => heldRecipe(id) === undefined)) {
       feedEngine.catchUp();
       await feedEngine.whenSettled();
     }
-    return ids.map(plannedRecipe);
+    return ids.map(heldRecipe);
   };
 
-  const generateShoppingList = async (
-    options: GenerateShoppingListOptions = {},
-  ) => {
-    const plan = mealPlanId ? heldMealPlan(mealPlanId) : null;
-    if (!mealPlanId || !plan) {
-      toastService.error(t('mealPlan.needsThePlan'));
+  const lookInPantry = async (
+    meals: readonly MealToShopFor[],
+    checkPantry: boolean,
+  ): Promise<{ check: PantryCheck; coverOf: PantryCover }> => {
+    if (!checkPantry) return { check: 'off', coverOf: uncheckedCover };
+    const { hasResult, pantryItems } = pantry.state;
+    if (!pantryId || !hasResult) {
+      return { check: 'none', coverOf: uncheckedCover };
+    }
+    const answers = apiUnavailable
+      ? null
+      : await readPantryMatches({ pantryId, homeId }, meals);
+    return answers
+      ? { check: 'matched', coverOf: serverCover(answers, pantryItems, units) }
+      : { check: 'partial', coverOf: deviceCover(pantryItems, units) };
+  };
+
+  /** What the plan asks for; null once the reason there is nothing is said. */
+  const derive = async (
+    plans: readonly { id: string; planServings: number }[],
+    { mealIds, checkPantry = true }: GenerateShoppingListOptions,
+  ): Promise<(DerivedShoppingList & { check: PantryCheck }) | null> => {
+    const meals = mealsToShopFor(
+      plans.map(({ id, planServings }) => ({
+        id,
+        servings: planServings,
+        meals: heldPlanMeals(id),
+      })),
+      { today, only: mealIds },
+    );
+    if (meals.length === 0) {
+      toastService.info(t('generateShoppingList.nothingLeft'));
       return null;
     }
-    const planMeals = heldPlanMeals(mealPlanId);
     const recipes = await readRecipes([
-      ...new Set(planMeals.flatMap(meal => meal.recipe?.id ?? [])),
+      ...new Set(meals.flatMap(meal => meal.recipeId ?? [])),
     ]);
     if (recipes.some(recipe => recipe === undefined)) {
       toastService.error(t('generateShoppingList.recipesNotHeld'));
@@ -120,72 +176,83 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       );
       return null;
     }
-    const recipeOf = (id: string) =>
-      recipes.find(recipe => recipe?.id === id) ?? null;
-
-    // A recipe the device removed adds nothing.
-    const meals: PlannedMeal[] = planMeals.map(meal => {
-      const recipe = meal.recipe ? recipeOf(meal.recipe.id) : null;
-      return {
-        id: meal.id,
-        servings: meal.servings,
-        recipe: recipe
-          ? {
-              id: recipe.id,
-              servings: recipe.servings,
-              ingredients: recipe.ingredients,
-            }
-          : null,
-      };
-    });
-
-    const pantryHeld: PantryHolding = {
-      coverage: coverageOfPantry(pantry.state),
-      rows: pantry.state.pantryItems.map(row => ({
-        itemId: row.itemId,
-        unitId: row.unitId,
-        quantity: row.quantity,
-      })),
-    };
-
-    const { lines, skipped, pantryCheck } = deriveShoppingListFromMealPlan(
-      meals,
-      {
-        mealPlanId,
-        checkPantry: options.checkPantry ?? true,
-        pantry: pantryHeld,
-      },
+    // A recipe the device removed adds nothing, and is asked about nowhere.
+    const held = new Map(
+      recipes.flatMap((recipe): [string, HeldRecipe][] =>
+        recipe ? [[recipe.id, recipe]] : [],
+      ),
     );
+    const { check, coverOf } = await lookInPantry(
+      meals.filter(({ recipeId }) => recipeId !== null && held.has(recipeId)),
+      checkPantry,
+    );
+    return {
+      check,
+      ...deriveShoppingListFromMealPlan(meals, {
+        recipes: held,
+        units,
+        coverOf,
+        someAtHomeNote: t('generateShoppingList.someAtHomeNote'),
+        mintId: generateEntityId,
+      }),
+    };
+  };
 
+  const generateShoppingList = async (
+    options: GenerateShoppingListOptions = {},
+  ) => {
+    const planIds = options.mealPlanIds ?? (ownPlanId ? [ownPlanId] : []);
+    const plans = planIds.flatMap(id => heldMealPlan(id) ?? []);
+    const [plan] = plans;
+    if (!plan || plans.length < planIds.length) {
+      toastService.error(t('mealPlan.needsThePlan'));
+      return null;
+    }
+    setDeriving(true);
+    const derived = await derive(plans, options);
+    setDeriving(false);
+    if (!derived) return null;
+    const { lines, toBuy, atHome, toCheck, check } = derived;
+    const detail = summaryDetail(t, toCheck, check);
     if (lines.length === 0) {
-      toastService.info(t('generateShoppingList.nothingToAdd'));
+      if (atHome.length + toCheck.length > 0) {
+        toastService.info(t('generateShoppingList.nothingToBuy'), { detail });
+      } else {
+        toastService.info(t('generateShoppingList.nothingToAdd'));
+      }
       return null;
     }
 
-    const listName =
-      firstNonBlank(options.name)?.trim() ?? defaultListName(plan.name);
     const listId = await addTo(
       options.shoppingListId,
-      { name: listName, homeId: plan.homeId, mealPlanId },
+      {
+        name:
+          firstNonBlank(options.name)?.trim() ??
+          t('generateShoppingList.defaultName', { name: plan.name }),
+        homeId: plan.homeId,
+        mealPlanId: plan.id,
+      },
       lines,
     );
     if (!listId) return null;
 
-    report({
-      list: options.shoppingListId
-        ? { made: false, name: options.shoppingListName }
-        : { made: true, name: listName },
-      added: lines.length,
-      skipped: skipped.length,
-      pantryCheck,
-      checkPantry: options.checkPantry,
-    });
+    setSelectedShoppingListId(listId);
+    toastService.success(
+      [
+        t('generateShoppingList.toBuy', { count: toBuy.length }),
+        ...(atHome.length > 0
+          ? [t('generateShoppingList.atHome', { count: atHome.length })]
+          : []),
+      ].join(' · '),
+      { detail },
+    );
     Telemetry.trackEvent('shopping_list_generated_from_meal_plan', {
-      meal_plan_id: mealPlanId,
-      check_pantry: options.checkPantry ?? true,
+      meal_plan_id: plan.id,
+      pantry_check: check,
       added_to_existing: !!options.shoppingListId,
       derived_lines: lines.length,
-      skipped_sources: skipped.length,
+      at_home: atHome.length,
+      to_check: toCheck.length,
     });
     return { shoppingListId: listId, lineCount: lines.length };
   };
@@ -221,49 +288,28 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
 
   return {
     generateShoppingList,
-    loading: creating || adding,
+    loading: deriving || creating || adding,
   };
 }
 
-/** A held pantry is held whole. */
-const coverageOfPantry = ({
-  hasResult,
-}: {
-  hasResult: boolean;
-}): CollectionCoverage => (hasResult ? 'complete' : 'none');
-
-const defaultListName = (planName: string | null | undefined) =>
-  tGlobal('generateShoppingList.defaultName', { name: planName ?? '' });
-
-function report(outcome: {
-  /** Made for the lines, or the one the person picked, named when known. */
-  list: { made: true; name: string } | { made: false; name?: string };
-  added: number;
-  skipped: number;
-  pantryCheck: CollectionCoverage;
-  checkPantry: boolean | undefined;
-}) {
-  const { list, added: count } = outcome;
-  toastService.success(
-    list.made
-      ? tGlobal('generateShoppingList.createdSuccess', {
-          name: list.name,
-          count,
-          shared: '',
-        })
-      : list.name
-      ? tGlobal('toasts.addedItemsToList', { count, listName: list.name })
-      : tGlobal('toasts.addedItems', { count }),
-  );
-  if (outcome.skipped > 0) {
-    toastService.info(
-      tGlobal('generateShoppingList.someSkipped', { count: outcome.skipped }),
+/**
+ * What the counts leave to say: what to check for, which is on no list, then
+ * how little of the pantry was looked in.
+ */
+function summaryDetail(
+  t: TranslateFn,
+  toCheck: readonly string[],
+  check: PantryCheck,
+): string | undefined {
+  const parts: string[] = [];
+  if (toCheck.length > 0) {
+    parts.push(
+      t('generateShoppingList.checkYouHave', { names: toCheck.join(', ') }),
     );
   }
-  if (!(outcome.checkPantry ?? true)) return;
-  if (outcome.pantryCheck === 'none') {
-    toastService.info(tGlobal('generateShoppingList.pantryNotChecked'));
-  } else if (outcome.pantryCheck === 'partial') {
-    toastService.info(tGlobal('generateShoppingList.pantryPartlyChecked'));
+  if (check === 'none') parts.push(t('generateShoppingList.pantryNotChecked'));
+  if (check === 'partial') {
+    parts.push(t('generateShoppingList.pantryPartlyChecked'));
   }
+  return parts.length > 0 ? parts.join('\n') : undefined;
 }

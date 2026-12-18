@@ -17,7 +17,8 @@ export type FeatureFlag =
   | 'recipeCaptureUrl'
   | 'storeMode'
   | 'storeRoutes'
-  | 'storeShelfPrices';
+  | 'storeShelfPrices'
+  | 'weekPlanner';
 
 /**
  * What a build allows when neither the fork nor the build says otherwise. A
@@ -57,6 +58,9 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   // An item's shelf price at each store (`Item.storePrices`); off,
   // a list line's detail and store mode's scan card show no shelf prices.
   storeShelfPrices: true,
+  // A week of dinners proposed, changed and put on the plan with its list; off,
+  // meals are added one by one.
+  weekPlanner: true,
 };
 
 const isFeatureFlag = (name: string): name is FeatureFlag =>

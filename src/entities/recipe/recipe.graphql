@@ -9,7 +9,7 @@ fragment recipe_row on Recipe {
   imageUrl
   status
   publishedAt
-  recipeCategory
+  statedCategory
   cuisines
   diets
   difficulty
@@ -23,6 +23,8 @@ fragment recipe_row on Recipe {
   cookTimeMinutes
   totalTimeMinutes
   caloriesPerServing
+  catalogScore
+  likes
   nutritionPerServing {
     calories
     proteinGrams
@@ -88,7 +90,7 @@ fragment recipe_row on Recipe {
     version
     proposed {
       caloriesPerServing
-      recipeCategory
+      statedCategory
       cookTimeMinutes
       cuisines
       description
@@ -103,6 +105,12 @@ fragment recipe_row on Recipe {
           version
           imageUrl
           name
+          storeDepartment
+          ancestors {
+            id
+            version
+            storeDepartment
+          }
         }
         name
         notes
@@ -158,6 +166,12 @@ fragment recipeIngredient_row on RecipeIngredient {
     version
     name
     imageUrl
+    storeDepartment
+    ancestors {
+      id
+      version
+      storeDepartment
+    }
     ...recipeIngredient_item
   }
 }
@@ -168,6 +182,13 @@ fragment recipeIngredient_item on Item {
   version
   name
   imageUrl
+  # A planned week counts its meat and fish by them.
+  storeDepartment
+  ancestors {
+    id
+    version
+    storeDepartment
+  }
 }
 
 # A review as its recipe's scope lands it. Whether the person voted it helpful
@@ -225,4 +246,12 @@ fragment reviewHelpful_row on ReviewHelpful {
   id
   reviewId
   isHelpful
+}
+
+# A recipe the person asked not to be suggested, or un-saved while rating it 1
+# or 2, under the id they compute from it.
+fragment dismissedRecipe_row on DismissedRecipe {
+  id
+  recipeId
+  createdAt
 }

@@ -24,6 +24,15 @@ export const mealPlanTestIDs = {
   createDescriptionInput: 'meal-plan-description-input',
   createBudgetInput: 'meal-plan-budget-input',
 
+  planDinners: 'meal-plan-plan-dinners',
+  /** The week planner's two steps, and a night by its `YYYY-MM-DD` key. */
+  plannerAnswers: 'week-planner-answers',
+  plannerWeek: 'week-planner-week',
+  plannerNightChip: (dateKey: string) => `week-planner-night-chip-${dateKey}`,
+  plannerNight: (dateKey: string) => `week-planner-night-${dateKey}`,
+  plannerSwap: (dateKey: string) => `week-planner-swap-${dateKey}`,
+  plannerNotForMe: (dateKey: string) => `week-planner-not-for-me-${dateKey}`,
+
   templateBuilderScreen: 'meal-template-builder-screen',
   templateNameInput: 'template-name-input',
   templateItemNameInput: 'item-name-input',

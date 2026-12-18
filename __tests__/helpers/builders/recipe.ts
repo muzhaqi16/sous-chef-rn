@@ -11,6 +11,7 @@ import type {
   RecipeStatus,
   RevisionStatus,
 } from '#entities/recipe/domain/recipe';
+import type { RecipeCategory } from '#entities/recipe/domain/recipeCategories';
 import type {
   GetRecipeQuery,
   GetRecipeReviewsQuery,
@@ -18,6 +19,7 @@ import type {
 import type { SearchRecipesConnectionQuery } from '#features/recipes/hooks/useRecipeSearch.generated';
 import {
   ExternalSource,
+  StoreDepartment,
   SyncScopeKind,
   type Diet,
   type Intolerance,
@@ -29,7 +31,10 @@ import {
   type RecipeReviewRow,
   type RecipeRow,
 } from '#entities/recipe/recipeRows.generated';
-import { REVIEW_HELPFUL_TABLE } from '#entities/recipe/savedRecipeRows.generated';
+import {
+  DISMISSED_RECIPE_TABLE,
+  REVIEW_HELPFUL_TABLE,
+} from '#entities/recipe/savedRecipeRows.generated';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { reachOf } from '#replica/localReplica';
 import type { MockPart } from '../apolloMockProvider';
@@ -55,20 +60,32 @@ export interface RecipeLineSeed {
   isOptional?: boolean;
   /** The line's own photo. */
   photo?: string | null;
-  /** The catalog item it names, and that item's photo. */
-  item?: { id: string; photo?: string | null } | null;
+  /**
+   * The catalog item it names, with its photo, where a shop shelves it and the
+   * broader item it is a kind of.
+   */
+  item?: {
+    id: string;
+    photo?: string | null;
+    department?: StoreDepartment;
+    kindOf?: { id: string; department?: StoreDepartment };
+  } | null;
 }
 
 export interface RecipeSeed {
   id: string;
   name?: string;
   description?: string | null;
+  /** What kind of dish it makes; a main course unless said. */
+  category?: RecipeCategory;
   photo?: string | null;
   servings?: number;
   totalTimeMinutes?: number | null;
   healthScore?: number | null;
   diets?: readonly Diet[];
   freeOf?: readonly Intolerance[];
+  /** What its author or source flags it for. */
+  intolerances?: readonly Intolerance[];
   status?: RecipeStatus;
   /** The server's version, which an edit sends as its lock; 1 unless said. */
   version?: number;
@@ -85,6 +102,9 @@ export interface RecipeSeed {
   author?: { id: string; name?: string };
   /** The stars of every review the server counts; unrated unless said. */
   ratings?: readonly number[];
+  /** The catalog's score, 0 to 100, and its likes; stated by neither unless said. */
+  catalogScore?: number | null;
+  likes?: number | null;
 }
 
 /** The person's save of a recipe; filed in Favorites, never cooked, unless said. */
@@ -134,6 +154,18 @@ const itemOf = (item: RecipeLineSeed['item']): RecipeIngredientRow['item'] =>
         version: 1,
         name: item.id,
         imageUrl: item.photo ?? null,
+        storeDepartment: item.department ?? StoreDepartment.Other,
+        ancestors: item.kindOf
+          ? [
+              {
+                __typename: 'Item',
+                id: item.kindOf.id,
+                version: 1,
+                storeDepartment:
+                  item.kindOf.department ?? StoreDepartment.Other,
+              },
+            ]
+          : [],
       }
     : null;
 
@@ -145,12 +177,14 @@ const recipeFields = (
   | 'id'
   | 'name'
   | 'description'
+  | 'statedCategory'
   | 'imageUrl'
   | 'servings'
   | 'totalTimeMinutes'
   | 'healthScore'
   | 'diets'
   | 'freeOf'
+  | 'intolerances'
   | 'status'
   | 'version'
   | 'isExternal'
@@ -160,6 +194,8 @@ const recipeFields = (
   | 'pendingRevision'
   | 'latestRevision'
   | 'averageRating'
+  | 'catalogScore'
+  | 'likes'
   | 'totalReviews'
   | 'rating1Count'
   | 'rating2Count'
@@ -170,12 +206,14 @@ const recipeFields = (
   id: seed.id,
   name: seed.name ?? 'Recipe',
   description: seed.description ?? null,
+  statedCategory: seed.category ?? 'MAIN_COURSE',
   imageUrl: seed.photo ?? null,
   servings: seed.servings ?? 4,
   totalTimeMinutes: seed.totalTimeMinutes ?? null,
   healthScore: seed.healthScore ?? null,
   diets: [...(seed.diets ?? [])],
   freeOf: [...(seed.freeOf ?? [])],
+  intolerances: [...(seed.intolerances ?? [])],
   status: seed.status ?? 'DRAFT',
   version: seed.version ?? 1,
   isExternal: !!seed.catalog,
@@ -206,6 +244,8 @@ const recipeFields = (
       }
     : null,
   ...countsOf(seed.ratings ?? []),
+  catalogScore: seed.catalogScore ?? null,
+  likes: seed.likes ?? null,
 });
 
 /** A recipe's counts over its reviews, as the server works them out. */
@@ -465,6 +505,26 @@ export const theHelpfulVotes = (
         row: { id: `user:${voterId}:${reviewId}`, reviewId, isHelpful: true },
       })),
     );
+  },
+});
+
+/** The recipes `userId` asked not to be suggested, as their account feed lands them. */
+export const theDismissedRecipes = (
+  userId: string,
+  ...recipeIds: readonly string[]
+): Seed => ({
+  land() {
+    landListRows(
+      recipeIds.map(recipeId => ({
+        table: DISMISSED_RECIPE_TABLE.name,
+        row: {
+          id: `user:${userId}:${recipeId}`,
+          recipeId,
+          createdAt: '2026-01-05T09:00:00.000Z',
+        },
+      })),
+    );
+    holdScopes(SyncScopeKind.User, [userId]);
   },
 });
 

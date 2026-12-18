@@ -1,6 +1,5 @@
 import {
   ActivityIndicator,
-  Platform,
   Pressable as RNPressable,
   RefreshControl as RNRefreshControl,
   TextInput,
@@ -205,16 +204,14 @@ export const ErrorActivityIndicator = withUnistyles(
   }),
 );
 
-/** Android starts the circle at `offset - diameter`, so at 0 it slides in clipped
- *  by the host's top edge; iOS shifts the control's frame and needs none. */
-const REFRESH_SPINNER_OFFSET = Platform.OS === 'android' ? 40 : 0;
-
-// Android draws the arc on a disc that defaults to white in every theme.
+// Android draws the arc on a disc that defaults to white in every theme. No
+// `progressViewOffset`: the hidden circle rests at `offset - diameter`, and RN's
+// touch targeting takes a GONE view, so any offset parks a dead square on the
+// list's top (react-native 0.88.2; seen on a device).
 const refreshTheme = (theme: Theme) => ({
   colors: [theme.colors.primary],
   tintColor: theme.colors.primaryText,
   progressBackgroundColor: theme.colors.surface,
-  progressViewOffset: REFRESH_SPINNER_OFFSET,
 });
 
 // RNGH's ScrollView clones `block` into its refreshControl, and only a

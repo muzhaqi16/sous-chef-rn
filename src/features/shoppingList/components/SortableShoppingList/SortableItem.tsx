@@ -117,8 +117,10 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
       )
     : null;
   const isPendingSync = useIsPendingSync(itemId);
+  // The note first: it was written for whoever shops, and the line is cut short.
+  const note = firstNonBlank(line?.notes)?.trim();
   const detailText =
-    [categoryLabel, estimate].filter(Boolean).join(' · ') || undefined;
+    [note, categoryLabel, estimate].filter(Boolean).join(' · ') || undefined;
   const subtitle = isPendingSync ? (
     <Text
       role="footnote"

@@ -71,8 +71,7 @@ describe('IconButton', () => {
         testID="icon-btn"
       />,
     );
-    const btn = screen.getByTestId('icon-btn');
-    expect(btn.props.accessibilityState).toEqual({ disabled: true });
+    expect(screen.getByTestId('icon-btn')).toBeDisabled();
   });
 
   it('renders with testID', () => {
@@ -180,10 +179,8 @@ describe('IconButton', () => {
     );
 
     const button = screen.getByRole('button', { name: 'Send' });
-    expect(button.props.accessibilityState).toEqual({
-      disabled: true,
-      busy: true,
-    });
+    expect(button).toBeDisabled();
+    expect(button).toBeBusy();
     await userEvent.setup().press(button);
     expect(mockOnPress).not.toHaveBeenCalled();
   });

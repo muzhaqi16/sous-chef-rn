@@ -1,17 +1,19 @@
-import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import type { RecipeResult } from '#features/recipes/domain/discovery';
-import { useSuggestionsRead } from '#features/recipes/offline/discoveryData';
+import {
+  useSuggestionsRead,
+  type SuggestionsAsked,
+} from '#features/recipes/offline/discoveryData';
 
 /**
  * The server's suggestions from what the selected home holds (every pantry the
- * user may view when none is selected), in its order. Not `enabled`, it asks
- * for nothing.
+ * user may view when none is selected), in its order, for the meal named or
+ * any. Not `enabled`, it asks for nothing.
  */
 export function useServerRecipeSuggestions(
   enabled: boolean,
-  { fetchPolicy }: Pick<StandDownOptions, 'fetchPolicy'> = {},
+  asked: SuggestionsAsked = {},
 ) {
-  const read = useSuggestionsRead(enabled, { fetchPolicy });
+  const read = useSuggestionsRead(enabled, asked);
 
   return {
     rows: read.suggestions.map(

@@ -26,6 +26,7 @@ import {
   generateShoppingListSchema,
   type GenerateShoppingListFormValues,
 } from './generateShoppingListFormConfig';
+import { useGeneratedListNames } from './useGeneratedListNames';
 
 interface GenerateShoppingListSheetProps {
   visible: boolean;
@@ -34,10 +35,11 @@ interface GenerateShoppingListSheetProps {
     checkPantry?: boolean;
     name?: string;
     shoppingListId?: string;
-    shoppingListName?: string;
   }) => void;
   loading: boolean;
   homeName?: string | null;
+  /** The lists the plan made before, as the server last named them. */
+  generatedListIds: readonly string[];
 }
 
 type GenerateShoppingListFormProps = Omit<
@@ -50,8 +52,10 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
   onGenerate,
   loading,
   homeName,
+  generatedListIds,
 }) => {
   const { t } = useTranslation();
+  const madeBefore = useGeneratedListNames(generatedListIds);
   const {
     control,
     handleSubmit,
@@ -76,16 +80,11 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
 
   const generate = handleSubmit(
     ({ checkPantry, mode: destination, name, shoppingListId }) => {
-      const picked =
-        destination === 'existing'
-          ? shoppingLists.find(list => list.id === shoppingListId)
-          : undefined;
       onGenerate({
         checkPantry,
         name: destination === 'new' && name ? name : undefined,
         shoppingListId:
           destination === 'existing' ? shoppingListId ?? undefined : undefined,
-        shoppingListName: picked?.name,
       });
     },
     reportValidationErrors,
@@ -117,6 +116,18 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
           />
           <Text role="caption" tone="accent" style={styles.infoNoteText}>
             {t('generateShoppingList.sharedWithHome', { name: homeName })}
+          </Text>
+        </View>
+      )}
+
+      {madeBefore.length > 0 && (
+        <View style={styles.infoNote}>
+          <Icon name="list-outline" size="xsPlus" tone="primary" />
+          <Text role="caption" tone="accent" style={styles.infoNoteText}>
+            {t('generateShoppingList.alreadyMade', {
+              count: madeBefore.length,
+              names: madeBefore.map(list => list.name).join(', '),
+            })}
           </Text>
         </View>
       )}

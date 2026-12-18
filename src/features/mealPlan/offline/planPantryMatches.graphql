@@ -1,0 +1,45 @@
+# One planned recipe against the pantry: the stack the server would draw each
+# line from, what it holds in the line's unit, and the lines the home lacks,
+# pantry basics left out. A recipe's lines fit in one page of 100.
+query PlanPantryMatches(
+  $pantryId: ID!
+  $recipeId: ID!
+  $servingsToCook: Float!
+  $homeId: ID
+) {
+  recipeIngredientMatches(
+    pantryId: $pantryId
+    recipeId: $recipeId
+    servingsToCook: $servingsToCook
+  ) {
+    ingredient {
+      id
+    }
+    availableQuantity {
+      value
+      unitId
+    }
+    matchedPantryItem {
+      version
+      id
+    }
+    alternativeMatches {
+      version
+      id
+    }
+  }
+  recipe(id: $recipeId) {
+    version
+    id
+    missingIngredientsConnection(homeId: $homeId, first: 100) {
+      edges {
+        node {
+          id
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
+  }
+}

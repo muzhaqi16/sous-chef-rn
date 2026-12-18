@@ -7,6 +7,7 @@ import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { Icon } from '#components/atoms/Icon';
 import { addDays, isToday, startOfWeek } from 'date-fns';
+import { WEEK_STARTS_ON } from '#domain/week';
 import { toDateKey } from '#domain/dateKey';
 
 interface MealPlanSkeletonProps {
@@ -19,8 +20,8 @@ export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
   daysWithMeals,
 }) => {
   const tabBarHeight = useTabBarHeight();
-  // The strip opens on today, in a week from Monday (`useMealPlanCalendar`).
-  const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+  // The strip opens on today's week (`useMealPlanCalendar`).
+  const weekStart = startOfWeek(new Date(), { weekStartsOn: WEEK_STARTS_ON });
   const week = Array.from({ length: 7 }, (_, index) =>
     addDays(weekStart, index),
   );

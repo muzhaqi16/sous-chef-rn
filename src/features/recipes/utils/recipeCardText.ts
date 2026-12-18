@@ -36,3 +36,17 @@ export function recipeCardBasics(
     imageUrl: recipe.imageUrl ?? undefined,
   };
 }
+
+/** "❤️ 1200": how many liked it in its catalog; null when none did or it states none. */
+export const likesText = (likes: number | null | undefined): string | null =>
+  likes ? `❤️ ${likes}` : null;
+
+/** Its reviews' mean as "⭐ 4.5", else its catalog's likes; null with neither. */
+export const ratingText = ({
+  averageRating,
+  likes,
+}: {
+  averageRating: number | null;
+  likes: number | null;
+}): string | null =>
+  averageRating === null ? likesText(likes) : `⭐ ${averageRating.toFixed(1)}`;

@@ -1,7 +1,9 @@
+import type { Diet, Intolerance } from '#domain/diet';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { Money } from '#domain/money';
 import type { Unit } from '#entities/unit/domain/unit';
 import type { DataAttributionValue } from '#types/attribution';
+import type { RecipeCategory } from './recipeCategories';
 
 /** Who can see a recipe: its author alone, a moderator too, or everyone. */
 export type RecipeStatus = 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED';
@@ -162,6 +164,38 @@ export interface SavedRecipe {
  */
 export interface SavedRecipeListing extends SavedRecipe {
   readonly recipe: RecipeCard | null;
+}
+
+/** A recipe's line, as choosing what to cook reads it. */
+export interface DishLine {
+  readonly isOptional: boolean;
+  /** The catalog item it names; null for a line matched to none. */
+  readonly item: {
+    readonly id: string;
+    /** The broadest item it is a kind of, chicken for a chicken thigh, else itself. */
+    readonly kindId: string;
+    readonly isMeatOrFish: boolean;
+  } | null;
+}
+
+/** A saved recipe with what choosing one to cook weighs. */
+export interface SavedDish
+  extends Pick<SavedRecipe, 'personalRating' | 'cookedCount' | 'lastCookedAt'> {
+  readonly recipe: RecipeSummary;
+  /** Null when nobody stated what kind of dish it is. */
+  readonly category: RecipeCategory | null;
+  /** The diets it states it keeps, and what it is flagged for. */
+  readonly diets: readonly Diet[];
+  readonly intolerances: readonly Intolerance[];
+  /** The catalog's score, 0 to 100, and its likes; null where it states none. */
+  readonly catalogScore: number | null;
+  readonly likes: number | null;
+  readonly averageRating: number | null;
+  readonly totalReviews: number;
+  /** The stars the person gave it in their review. */
+  readonly ownReviewRating: number | null;
+  /** In the recipe's order. */
+  readonly lines: readonly DishLine[];
 }
 
 /** Who wrote a review. */

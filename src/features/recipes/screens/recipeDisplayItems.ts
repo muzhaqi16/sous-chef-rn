@@ -11,6 +11,8 @@ import {
   type RecipeSuggestion,
 } from '#features/recipes/domain/discovery';
 import {
+  likesText,
+  ratingText,
   recipeCardBasics,
   timeAndServings,
 } from '#features/recipes/utils/recipeCardText';
@@ -52,14 +54,14 @@ const recipeDisplayItem = (
 const catalogDisplayItem = (
   hit: CatalogRecipe,
   translate: Translate,
-): CardContent => ({
-  ...recipeCardBasics(hit, translate),
-  badge:
-    hit.likes && hit.likes > 0
-      ? { text: `❤️ ${hit.likes}`, variant: 'primary' }
-      : undefined,
-  target: { catalog: catalogHintOf(hit) },
-});
+): CardContent => {
+  const likes = likesText(hit.likes);
+  return {
+    ...recipeCardBasics(hit, translate),
+    badge: likes ? { text: likes, variant: 'primary' } : undefined,
+    target: { catalog: catalogHintOf(hit) },
+  };
+};
 
 function randomDisplayItem(
   hit: CatalogRecipe,
@@ -80,9 +82,8 @@ function pantryDisplayItem(
   const { recipe: hit, usedIngredientCount, missedIngredientCount } = match;
   const totalIngredients = usedIngredientCount + missedIngredientCount;
   const subtitleParts: string[] = [];
-  if (hit.likes) {
-    subtitleParts.push(`❤️ ${hit.likes}`);
-  }
+  const likes = likesText(hit.likes);
+  if (likes) subtitleParts.push(likes);
   subtitleParts.push(
     ...timeAndServings(hit.totalTimeMinutes, hit.servings, translate),
   );
@@ -115,8 +116,8 @@ function pantryDisplayItem(
 }
 
 /**
- * A suggestion as its card: where it stands for the pantry, then the stock it
- * uses up first. Only a recipe ready to cook shows how much is held.
+ * A suggestion as its card: its rating, where it stands for the pantry, then
+ * the stock it uses up first. Only a recipe ready to cook shows how much is held.
  */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
@@ -145,6 +146,8 @@ function suggestionDisplayItem(
       return true;
     });
   const subtitleParts: string[] = [];
+  const rating = ratingText(suggestion);
+  if (rating) subtitleParts.push(rating);
   if (tier === 'ready') {
     subtitleParts.push(translate('recipes.readyToCook'));
   } else if (tier === 'almost') {
@@ -160,7 +163,7 @@ function suggestionDisplayItem(
   }
   if (expiring.length > 0) {
     subtitleParts.push(
-      translate('recipes.usesExpiringSoon', {
+      translate('labels.usesExpiringSoon', {
         names: expiring.join(', '),
         count: expiring.length,
       }),

@@ -1,5 +1,6 @@
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
+import { useUserId } from '#store/useAppStore';
 import { removeRecipeFromFavoritesWrite } from '#features/recipes/offline/localWrites';
 
 interface UnfavoriteOptions {
@@ -10,6 +11,7 @@ interface UnfavoriteOptions {
 
 export function useUnfavoriteRecipe() {
   const { t } = useTranslation();
+  const viewerId = useUserId() ?? undefined;
   const removeFavorite = useLocalWrite(removeRecipeFromFavoritesWrite, {
     fallback: t('recipes.removeRecipeFailed'),
   });
@@ -21,7 +23,7 @@ export function useUnfavoriteRecipe() {
   ): Promise<boolean> => {
     const settled = await removeFavorite.send(
       { input: { recipeId } },
-      {},
+      { viewerId, now: new Date().toISOString() },
       {
         settle: {
           fallback: fallback ?? t('recipes.removeRecipeFailed'),

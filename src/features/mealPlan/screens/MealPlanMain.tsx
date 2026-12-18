@@ -1,3 +1,5 @@
+import { toDateKey } from '#domain/dateKey';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { parseISO } from 'date-fns';
@@ -17,6 +19,7 @@ import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
+import { useWeekPlannerOffer } from '#features/mealPlan/hooks/useWeekPlannerOffer';
 import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useActiveMealPlan } from './useActiveMealPlan';
 import { useMealPlanItemHandlers } from './useMealPlanItemHandlers';
@@ -121,7 +124,8 @@ export const MealPlanMain: React.FC = () => {
  */
 const MealPlanMainInner: React.FC = () => {
   const { t } = useTranslation();
-  const { toCreateMealPlan, toMealTemplateBuilder } = useAppNavigation();
+  const { toCreateMealPlan, toMealTemplateBuilder, toWeekPlanner } =
+    useAppNavigation();
   const { setOverlayOpen } = useTabBarSetters();
 
   // Plan selector state
@@ -205,6 +209,15 @@ const MealPlanMainInner: React.FC = () => {
       : undefined,
   });
   const day = useDailyMeals(meals, calendar.selectedDate);
+  // The week the strip shows; in the month, the selected day's.
+  const dayInView = toDateKey(
+    calendar.viewMode === 'month'
+      ? calendar.selectedDate
+      : calendar.weekDays[0] ?? calendar.selectedDate,
+  );
+  const offersPlanner = useWeekPlannerOffer(dayInView);
+  const planWeekInView = () => toWeekPlanner({ weekOf: dayInView });
+  const plansDinners = useFeatureFlag('weekPlanner') && permissions.canEdit;
   const itemHandlers = useMealPlanItemHandlers({
     plan,
     selectedDate: calendar.selectedDate,
@@ -267,7 +280,7 @@ const MealPlanMainInner: React.FC = () => {
     noPlans: mealPlans.length === 0 && plansState === 'empty',
     canEdit: permissions.canEdit,
     paused: sheets.active?.type === 'addMeal',
-    onCreatePlan: toCreateMealPlan,
+    onCreatePlan: offersPlanner ? planWeekInView : toCreateMealPlan,
     onAddMeal: () => openAddMeal(),
   });
 
@@ -278,6 +291,7 @@ const MealPlanMainInner: React.FC = () => {
       figures={figures}
       permissions={permissions}
       items={itemHandlers}
+      onPlanDinners={plansDinners ? planWeekInView : undefined}
     />
   );
 
@@ -304,7 +318,8 @@ const MealPlanMainInner: React.FC = () => {
           <MealPlanEmptyState
             onCreatePlan={toCreateMealPlan}
             onCreateFromTemplate={() => sheets.open({ type: 'templates' })}
-            measureCreate={{
+            onPlanDinners={offersPlanner ? planWeekInView : undefined}
+            measureMain={{
               ref: guide.createRef,
               onLayout: guide.measureCreate,
             }}
@@ -316,6 +331,7 @@ const MealPlanMainInner: React.FC = () => {
     );
   }
 
+  const offersPlannerHere = offersPlanner && permissions.canEdit;
   const headerActions: BarAction[] = [];
   if (activePlanId && !planUnavailable) {
     if (permissions.canGenerateShoppingList) {
@@ -353,6 +369,7 @@ const MealPlanMainInner: React.FC = () => {
           day={day}
           items={itemHandlers}
           onAddMeal={permissions.canEdit ? openAddMeal : undefined}
+          onPlanDinners={offersPlannerHere ? planWeekInView : undefined}
           refreshing={refreshing}
           onRefresh={handleRefresh}
         />

@@ -1,0 +1,22 @@
+# Keeps a recipe out of the person's suggestions ("Not for me"), or lets it be
+# suggested again: `isDismissed` says which. The answer states no row.
+mutation UpdateRecipeDismissal($input: UpdateRecipeDismissalInput!) {
+  updateRecipeDismissal(input: $input) {
+    __typename
+    ... on UpdateRecipeDismissalPayload {
+      converged
+      recipeId
+      isDismissed
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}

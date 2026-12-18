@@ -17,6 +17,7 @@ import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPla
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useSetSelectedMealPlanId } from '#store/useAppStore';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
@@ -36,6 +37,8 @@ interface MealPlanSheetsProps {
   figures: MealPlanFigures;
   permissions: ReturnType<typeof useMealPlanPermissions>;
   items: MealPlanItemHandlers;
+  /** Opens the week planner from the plan's menu; absent where it is not offered. */
+  onPlanDinners?: () => void;
 }
 
 /** Every sheet the meal plan screen opens, and the writes only they make. */
@@ -45,8 +48,10 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   figures,
   permissions,
   items,
+  onPlanDinners,
 }) => {
   const { t } = useTranslation();
+  const { toShoppingListMain } = useAppNavigation();
   const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const { activePlanId, mealPlan } = plan;
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
@@ -100,10 +105,13 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         visible={active?.type === 'shoppingList'}
         onClose={() => close('shoppingList')}
         onGenerate={async options => {
-          if (await generateShoppingList(options)) close('shoppingList');
+          if (!(await generateShoppingList(options))) return;
+          close('shoppingList');
+          toShoppingListMain();
         }}
         loading={generating}
         homeName={homeName}
+        generatedListIds={figures.generatedListIds}
       />
 
       <MealPlanSettingsSheet
@@ -112,6 +120,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         figures={figures}
         permissions={permissions}
         onClose={() => close('settings')}
+        onPlanDinners={onPlanDinners}
         onDuplicate={() => open({ type: 'duplicate' })}
         onSaveAsTemplate={() => open({ type: 'saveTemplate' })}
         onDelete={handleDeletePlan}

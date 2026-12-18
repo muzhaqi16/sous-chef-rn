@@ -6,27 +6,37 @@ import { heldEntry } from '#utils/heldEntry';
 import { dedupeById } from '#utils/dedupeById';
 import type { HeldItem } from '#domain/items/itemSuggestion';
 import { useTableRead } from '#replica/useLiveRows';
+import { StoreDepartment } from '#graphql/generated/schemaTypes';
 import type {
+  DishLine,
   RecipeLines,
   RecipeSummary,
   RecipeSummaryReading,
+  SavedDish,
 } from './domain/recipe';
 import {
   readAuthored,
   readItemLines,
+  readNeverSuggested,
+  readSavedWhole,
   readSaves,
   rowFirst,
   rowFirstNow,
   useRecipeStandings,
+  type SavedRecipeRows,
 } from './heldRecipes';
 import { UseRecipeSummaries_RecipeFragmentDoc } from './recipeData.generated';
 import {
   RECIPE_INGREDIENT_TABLE,
+  RECIPE_REVIEW_TABLE,
   RECIPE_TABLE,
   type RecipeIngredientRow,
   type RecipeRow,
 } from './recipeRows.generated';
-import { SAVED_RECIPE_TABLE } from './savedRecipeRows.generated';
+import {
+  DISMISSED_RECIPE_TABLE,
+  SAVED_RECIPE_TABLE,
+} from './savedRecipeRows.generated';
 
 /** The ids of the recipes the person saved. */
 export const useSavedRecipeIds = (): ReadonlySet<string> =>
@@ -37,6 +47,37 @@ export const useSavedRecipeIds = (): ReadonlySet<string> =>
     open => new Set(readSaves(open).map(save => save.recipeId)),
     new Set<string>(),
   );
+
+const NONE: ReadonlySet<string> = new Set();
+
+const NEVER_SUGGESTED_TABLES = [
+  DISMISSED_RECIPE_TABLE.name,
+  SAVED_RECIPE_TABLE.name,
+  RECIPE_REVIEW_TABLE.name,
+];
+
+/**
+ * The ids of the recipes never suggested to the person, on this device or
+ * another: dismissed, or rated 1 or 2 on their save or in their review.
+ */
+export const useRecipesNeverSuggested = (
+  userId: string | undefined,
+): ReadonlySet<string> =>
+  useTableRead(
+    userId ? heldReplica() : null,
+    NEVER_SUGGESTED_TABLES,
+    `never-suggested:${userId ?? ''}`,
+    open => readNeverSuggested(open, userId ?? ''),
+    NONE,
+  );
+
+/** `useRecipesNeverSuggested`, read once outside React. */
+export const recipesNeverSuggestedNow = (
+  userId: string,
+): ReadonlySet<string> => {
+  const store = heldReplica();
+  return store ? readNeverSuggested(store, userId) : NONE;
+};
 
 /** Whether the device holds a recipe the person wrote. */
 export const useHasOwnRecipe = (userId: string | undefined): boolean =>
@@ -139,6 +180,74 @@ export const heldRecipeLinesNow = (
     (recipe, lines) => linesOf(recipe, lines, unitIndexIn(heldReplica())),
     () => undefined,
   );
+
+/** An ingredient's item and the kinds it belongs to, as a row or a read states them. */
+interface KindedItem {
+  readonly id: string;
+  readonly storeDepartment: StoreDepartment;
+}
+
+/** A recipe line as choosing what to cook reads it, from its row or a read. */
+export const dishLineOf = ({
+  isOptional,
+  item,
+}: {
+  readonly isOptional: boolean;
+  readonly item:
+    | (KindedItem & { readonly ancestors: readonly KindedItem[] })
+    | null;
+}): DishLine => ({
+  isOptional,
+  item: item && {
+    id: item.id,
+    // Nearest first, so the last is the broadest.
+    kindId: item.ancestors[item.ancestors.length - 1]?.id ?? item.id,
+    // Frozen shrimp is a kind of shrimp, whichever department sells it.
+    isMeatOrFish: [item, ...item.ancestors].some(
+      ({ storeDepartment }) => storeDepartment === StoreDepartment.MeatSeafood,
+    ),
+  },
+});
+
+const NO_DISH_LINES: readonly DishLine[] = [];
+
+/** A recipe's lines in order, read now; none for one the device does not hold. */
+export const dishLinesNow = (recipeId: string): readonly DishLine[] =>
+  rowFirstNow(
+    recipeId,
+    (_recipe, lines) => lines.map(dishLineOf),
+    () => undefined,
+  ) ?? NO_DISH_LINES;
+
+const savedDishOf = ({
+  save,
+  recipe,
+  lines,
+  ownReview,
+}: SavedRecipeRows): SavedDish => ({
+  recipe: summaryOf(recipe),
+  category: recipe.statedCategory,
+  diets: recipe.diets,
+  intolerances: recipe.intolerances,
+  catalogScore: recipe.catalogScore,
+  likes: recipe.likes,
+  averageRating: recipe.averageRating,
+  totalReviews: recipe.totalReviews,
+  personalRating: save.personalRating,
+  ownReviewRating: ownReview?.rating ?? null,
+  cookedCount: save.cookedCount,
+  lastCookedAt: save.lastCookedAt,
+  lines: lines.map(dishLineOf),
+});
+
+/**
+ * The person's saved recipes as the device holds them now, outside React; one
+ * whose recipe the feed has not read yet is left out.
+ */
+export const savedDishesNow = (userId: string): readonly SavedDish[] => {
+  const store = heldReplica();
+  return store ? readSavedWhole(store, userId).map(savedDishOf) : [];
+};
 
 const NO_HELD_ITEMS: readonly HeldItem[] = [];
 

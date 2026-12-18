@@ -57,6 +57,10 @@ export interface RecipeSuggestion {
   readonly firstUsedItemName: string | null;
   /** The stock about to expire that it uses, as the pantry's rows name it. */
   readonly expiringItemNames: readonly string[];
+  /** The mean of its reviews, 1 to 5; null with none. */
+  readonly averageRating: number | null;
+  /** How many liked it in the catalog it comes from; null where it states none. */
+  readonly likes: number | null;
 }
 
 /**

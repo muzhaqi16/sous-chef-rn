@@ -194,6 +194,17 @@ describe('a line to buy', () => {
     expect(screen.getByText('Dairy')).toBeTruthy();
   });
 
+  it('shows its note first, before its category and price', () => {
+    renderRow({
+      line: milk({ notes: ' the oat one ', suggestedPrice: usd(1.25) }),
+    });
+
+    expect(screen.getByText(/^the oat one · Dairy · ≈ .*1\.25$/)).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^Milk, the oat one · Dairy · ≈ .*1\.25, 1/),
+    ).toBeTruthy();
+  });
+
   it('shows no unit until the device holds it, then the unit', async () => {
     renderOnDevice(<RowUnderTest />, {
       seed: [

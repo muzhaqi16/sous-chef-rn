@@ -4,6 +4,7 @@ import { MonthCalendar } from '#components/molecules/MonthCalendar';
 import { CalendarToggleBar } from '#features/mealPlan/components/CalendarToggleBar';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';
 import { NutritionSummaryCard } from '#features/mealPlan/components/NutritionSummaryCard';
+import { PlanDinnersCard } from '#features/mealPlan/components/PlanDinnersCard';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
 import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
@@ -18,6 +19,8 @@ interface MealPlanDayViewProps {
   items: MealPlanItemHandlers;
   /** Absent where the user may not change the plan. */
   onAddMeal: ((mealType?: MealType) => void) | undefined;
+  /** Plans the week in view; absent unless it is offered. */
+  onPlanDinners: (() => void) | undefined;
   refreshing: boolean;
   onRefresh: () => void;
 }
@@ -29,6 +32,7 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
   day,
   items,
   onAddMeal,
+  onPlanDinners,
   refreshing,
   onRefresh,
 }) => {
@@ -77,12 +81,15 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         refreshing={refreshing}
         onRefresh={onRefresh}
         listHeader={
-          figures.nutritionSummary || figures.state === 'offline' ? (
-            <NutritionSummaryCard
-              nutritionSummary={figures.nutritionSummary}
-              nutritionGoalProgress={figures.nutritionGoalProgress}
-            />
-          ) : null
+          <>
+            {onPlanDinners ? <PlanDinnersCard onPress={onPlanDinners} /> : null}
+            {figures.nutritionSummary || figures.state === 'offline' ? (
+              <NutritionSummaryCard
+                nutritionSummary={figures.nutritionSummary}
+                nutritionGoalProgress={figures.nutritionGoalProgress}
+              />
+            ) : null}
+          </>
         }
       />
     </>

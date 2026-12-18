@@ -8,6 +8,7 @@ import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MealTimesDocument } from '../useMealIsOver.generated';
 import { useMealIsOver, useMealTypeNow } from '../useMealIsOver';
+import { clockAt } from '#/test-utils/clockAt';
 
 /** The times the API states today. */
 const API_TIMES: { mealType: MealType; time: string | null }[] = [
@@ -48,24 +49,7 @@ async function overAt(time: Date, mealTimes = API_TIMES) {
 describe('useMealIsOver', () => {
   beforeEach(() => {
     // Only the clock: Apollo's own timers still run.
-    jest.useFakeTimers({
-      doNotFake: [
-        'hrtime',
-        'nextTick',
-        'performance',
-        'queueMicrotask',
-        'requestAnimationFrame',
-        'cancelAnimationFrame',
-        'requestIdleCallback',
-        'cancelIdleCallback',
-        'setImmediate',
-        'clearImmediate',
-        'setInterval',
-        'clearInterval',
-        'setTimeout',
-        'clearTimeout',
-      ],
-    });
+    clockAt();
   });
 
   afterEach(() => {

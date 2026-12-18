@@ -555,7 +555,7 @@ describe('useRecipeForm', () => {
                 cookTimeMinutes: 30,
                 caloriesPerServing: null,
                 difficulty: Difficulty.Medium,
-                recipeCategory: RecipeCategory.MainCourse,
+                statedCategory: RecipeCategory.MainCourse,
                 cuisines: [Cuisine.Italian],
                 diets: [],
                 healthGoals: [],

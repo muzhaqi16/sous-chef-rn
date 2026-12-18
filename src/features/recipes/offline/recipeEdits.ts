@@ -93,7 +93,7 @@ function editableOf(
     cookTimeMinutes: content.cookTimeMinutes,
     caloriesPerServing: content.caloriesPerServing,
     difficulty: content.difficulty,
-    recipeCategory: content.recipeCategory,
+    recipeCategory: content.statedCategory,
     cuisines: content.cuisines,
     diets: content.diets,
     healthGoals: content.healthGoals,

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
-import { onboardingTestIDs } from '#features/onboarding/testIDs';
+import { kitTestIDs } from '#components/testIDs';
 
 interface PeopleStepperProps {
   value: number;
@@ -26,7 +26,7 @@ export const PeopleStepper = ({
   const { t } = useTranslation();
   const change = (delta: number) =>
     onChange(Math.min(max, Math.max(min, value + delta)));
-  const valueLabel = t('onBoarding.householdPeople', { count: value });
+  const valueLabel = t('labels.peopleCount', { count: value });
 
   return (
     <View
@@ -45,9 +45,9 @@ export const PeopleStepper = ({
         size="lg"
         tone={value <= min ? 'textTertiary' : 'primary'}
         onPress={() => change(-1)}
-        accessibilityLabel={t('onBoarding.householdFewer')}
+        accessibilityLabel={t('a11y.fewerPeople')}
         disabled={value <= min}
-        testID={onboardingTestIDs.householdFewer}
+        testID={kitTestIDs.peopleFewer}
         style={styles.button}
       />
       <Text role="subheading" style={styles.value}>
@@ -58,9 +58,9 @@ export const PeopleStepper = ({
         size="lg"
         tone={value >= max ? 'textTertiary' : 'primary'}
         onPress={() => change(1)}
-        accessibilityLabel={t('onBoarding.householdMore')}
+        accessibilityLabel={t('a11y.morePeople')}
         disabled={value >= max}
-        testID={onboardingTestIDs.householdMore}
+        testID={kitTestIDs.peopleMore}
         style={styles.button}
       />
     </View>

@@ -3,6 +3,7 @@ fragment ItemReaders on Item {
   id
   ancestors {
     id
+    storeDepartment
     version
   }
   baseDimension

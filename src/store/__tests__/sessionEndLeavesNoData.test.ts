@@ -83,6 +83,7 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
   userPreferences: 'Record keyed by user id; per-account UI flags only',
   userNavigationStates: 'Record keyed by user id; per-account UI flags only',
   loginCounts: 'Record keyed by user id; a count, and nothing else',
+  plannedWeekCounts: 'Record keyed by user id; a count, and nothing else',
   pushAskAnswered:
     'Record keyed by user id; whether the reminder ask was answered, not how',
 

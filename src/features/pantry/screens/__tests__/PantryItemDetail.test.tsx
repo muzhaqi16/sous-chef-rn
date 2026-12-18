@@ -38,6 +38,7 @@ import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { PantryItemDetail } from '../PantryItemDetail';
+import { clockAt } from '#/test-utils/clockAt';
 
 /**
  * The screens the detail opens. Its own route stands in too, so a survivor
@@ -283,28 +284,6 @@ describe('what the stack is', () => {
     expect(shown('177.441 L')).toBe(true);
   });
 });
-
-/** Fakes the clock alone, at `now`: the screen's own waits run as they do. */
-const clockAt = (now: Date) =>
-  jest.useFakeTimers({
-    now,
-    doNotFake: [
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'requestIdleCallback',
-      'cancelIdleCallback',
-      'setImmediate',
-      'clearImmediate',
-      'setInterval',
-      'clearInterval',
-      'setTimeout',
-      'clearTimeout',
-    ],
-  });
 
 describe('how long it has been in the pantry', () => {
   afterEach(() => {
