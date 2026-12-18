@@ -15,6 +15,7 @@ import {
   ErrorDisposition,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
+import { requirePlatform } from '#platform/install';
 import { deferTokenRefresh } from '#store/networkAccessors';
 import {
   sessionAccessToken,
@@ -167,11 +168,31 @@ const resetRefreshState = () => {
 };
 
 /**
- * Takes the gate for a socket handshake presenting `presented`; null while an
- * HTTP refresh or another handshake holds it. The socket calls the release on
- * the handshake's ack, once it stored any pair the ack rotated, or its close.
+ * The refresh token is never presented in the background, where the pair it
+ * buys can be lost: a push runs overdue timers for moments, and RN's `fetch`
+ * hands its answer over in a timer, which Android then stops until the app
+ * returns. Killed before that, it relaunches on a spent token. (react-native 0.88.2)
+ */
+const isInBackground = (): boolean =>
+  requirePlatform('appLifecycle').current() === 'background';
+
+const returnToForeground = (): Promise<void> =>
+  new Promise(resolve => {
+    const unsubscribe = requirePlatform('appLifecycle').subscribe(state => {
+      if (state !== 'active') return;
+      unsubscribe();
+      resolve();
+    });
+  });
+
+/**
+ * Takes the gate for a socket handshake presenting `presented`; null in the
+ * background, or while an HTTP refresh or another handshake holds it. The
+ * socket calls the release on the handshake's ack, once it stored any pair the
+ * ack rotated, or its close.
  */
 const holdForHandshake = (presented: string): (() => void) | null => {
+  if (isInBackground()) return null;
   if (refreshState.isRefreshing || refreshState.handshake) return null;
   let open = () => {};
   const released = new Promise<void>(resolve => {
@@ -280,6 +301,7 @@ const retryWithSuccessorToken = async (
 };
 
 const performTokenRefresh = async (): Promise<string | null> => {
+  if (isInBackground()) await returnToForeground();
   const refreshToken = sessionRefreshToken();
 
   if (!refreshToken) {
