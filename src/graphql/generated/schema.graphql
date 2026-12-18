@@ -3210,7 +3210,7 @@ input CreateRecipeInput {
   """The recipe's image, as an upload, and its video link"""
   media: RecipeMediaInput
   """
-  Servings, difficulty, recipe category and cuisines; each omitted one takes its default
+  Servings, difficulty, recipe category and cuisines; each omitted one takes its default, and an omitted category states none
   """
   metadata: RecipeMetadataInput
   """The recipe's title, 1 to 255 characters after trimming"""
@@ -10989,8 +10989,9 @@ type Mutation {
   suggested again. It stays findable, savable and plannable, and nobody else's
   suggestions change. A recipe you rate 1 or 2, on your saved recipe or in
   your review, is kept out without this. Removing a saved recipe you rated 1
-  or 2 dismisses it, and rating a dismissed recipe 3 or more lifts the
-  dismissal; undoing the dismissal of one you still rate 1 or 2 does not
+  or 2 dismisses it, and changing a dismissed recipe's rating to 3 or more
+  lifts the dismissal, where sending the rating it has does not; undoing the
+  dismissal of one you still rate 1 or 2 does not
   bring it back. Setting the state the recipe already has, or a resend under
   a spent Idempotency-Key, writes nothing and answers as the first send did.
   """
@@ -11874,14 +11875,13 @@ input NutritionInfoInput {
   """Calories (kcal) per serving; zero or more. Null clears it."""
   caloriesPerServing: Float
   """
-  One serving's figures as a JSON object, named as RecipeNutrition names them
-  (calories, proteinGrams, carbsGrams, fatGrams, dietaryFiberGrams,
-  sugarsGrams, sodiumMg); protein, carbs and fat are read as grams too.
-  Calories it states are kept as caloriesPerServing, unless that is sent as a
-  number. A key that is none of these, or a value that is no number, is not
-  kept, and data stating no figure at all leaves it as it is. Null, or an
-  object whose every value is null, clears it; false, 0 or an empty string
-  leaves it as it is.
+  One serving's figures but calories, which are caloriesPerServing's alone,
+  as a JSON object named as RecipeNutrition names them (proteinGrams,
+  carbsGrams, fatGrams, dietaryFiberGrams, sugarsGrams, sodiumMg); protein,
+  carbs and fat are read as grams too. It replaces the figures held: a key
+  that is none of these, or a value that is no number, is not kept, so data
+  stating no figure clears them, as null does. False, 0 or an empty string
+  leaves them as they are.
   """
   nutritionData: JSON
 }
@@ -21547,7 +21547,7 @@ input UpdateRecipeInput {
   """
   media: RecipeMediaInput
   """
-  Servings, difficulty, recipe category and cuisines; a field left out is unchanged, and null inside is refused
+  Servings, difficulty, recipe category and cuisines; a field left out is unchanged, and null inside is refused, except for recipeCategory, which it clears
   """
   metadata: RecipeMetadataInput
   """The title to set, 1 to 255 characters after trimming; null is refused"""
