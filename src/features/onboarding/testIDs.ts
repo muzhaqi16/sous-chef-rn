@@ -26,8 +26,6 @@ export const onboardingTestIDs = {
   householdHomeName: 'onboarding-household-home-name',
   renameHomeInput: 'onboarding-rename-home-input',
   renameHomeSave: 'onboarding-rename-home-save',
-  householdFewer: 'onboarding-household-fewer',
-  householdMore: 'onboarding-household-more',
   /** The dietary step, and each chosen allergen's Allergy / Intolerance control. */
   dietaryScreen: 'onboarding-dietary-screen',
   dietarySeverity: (value: string) => `onboarding-dietary-severity-${value}`,

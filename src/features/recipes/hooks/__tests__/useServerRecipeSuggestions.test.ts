@@ -11,6 +11,7 @@ import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { useServerRecipeSuggestions } from '../useServerRecipeSuggestions';
 import { RecipeSuggestionsDocument } from '../useServerRecipeSuggestions.generated';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 
 // `expiringStacks` and `usedIngredients` are stated even when empty: left out,
 // the SDL fills entries.
@@ -20,12 +21,20 @@ interface SuggestionSeed {
   /** The items its held ingredients name. */
   uses?: string[];
   missing?: number;
+  averageRating?: number | null;
+  likes?: number | null;
 }
 
 const suggestion = (
   id: string,
   coverage: number,
-  { expiring = [], uses = [], missing = 0 }: SuggestionSeed = {},
+  {
+    expiring = [],
+    uses = [],
+    missing = 0,
+    averageRating = null,
+    likes = null,
+  }: SuggestionSeed = {},
 ) => ({
   coveragePercent: coverage,
   missingIngredientCount: missing,
@@ -34,7 +43,7 @@ const suggestion = (
     item: { id: `item-${name}`, name },
   })),
   expiringStacks: expiring.map(stackId => ({ id: stackId })),
-  recipe: { id, name: `Recipe ${id}` },
+  recipe: { id, name: `Recipe ${id}`, averageRating, likes },
 });
 
 /** The API ranking the suggestions given, for every home. */
@@ -70,7 +79,12 @@ beforeEach(() => {
 describe('useServerRecipeSuggestions', () => {
   it("lists the server's suggestions in its order, as it ranked them", async () => {
     const server = ranking(
-      suggestion('r-own', 80, { uses: ['Rice', 'Beans'], missing: 2 }),
+      suggestion('r-own', 80, {
+        uses: ['Rice', 'Beans'],
+        missing: 2,
+        averageRating: 4.5,
+        likes: 900,
+      }),
       suggestion('r-pub', 0),
     );
     const { result } = renderSuggestions(server);
@@ -93,6 +107,8 @@ describe('useServerRecipeSuggestions', () => {
       usedIngredientCount: 2,
       firstUsedItemName: 'Rice',
       expiringItemNames: [],
+      averageRating: 4.5,
+      likes: 900,
     });
     expect(result.current).toMatchObject({
       loading: false,
@@ -101,15 +117,18 @@ describe('useServerRecipeSuggestions', () => {
     });
   });
 
-  it.each([
-    { home: null, homeId: undefined },
+  it.each<{ home: string | null; homeId?: string; mealType?: MealType }>([
+    { home: null },
     { home: 'home-a', homeId: 'home-a' },
+    { home: null, mealType: 'DINNER' },
   ])(
-    "asks for one page on the device's date, for home $home",
-    async ({ home, homeId }) => {
+    "asks for one page on the device's date, for home $home and meal $mealType",
+    async ({ home, homeId, mealType }) => {
       selectHome(home);
       const server = ranking(suggestion('r-1', 50));
-      renderSuggestions(server);
+      renderHookOnDevice(() => useServerRecipeSuggestions(true, { mealType }), {
+        link: server.link,
+      });
 
       await server.answered(RecipeSuggestionsDocument);
 
@@ -120,6 +139,7 @@ describe('useServerRecipeSuggestions', () => {
           today: todayKey(),
           homeId,
           shouldExcludeDietaryConflicts: true,
+          mealType,
         },
       ]);
     },

@@ -16,6 +16,7 @@ import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
+import { clockAt } from '#/test-utils/clockAt';
 
 const TODAY = new Date();
 
@@ -105,25 +106,9 @@ describe('AddToMealPlanSheet', () => {
 
   it('adds on the meal whose part of the day it is when none is picked', async () => {
     // Only the clock, at 14:00 on the plan's first day.
-    jest.useFakeTimers({
-      now: new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate(), 14),
-      doNotFake: [
-        'hrtime',
-        'nextTick',
-        'performance',
-        'queueMicrotask',
-        'requestAnimationFrame',
-        'cancelAnimationFrame',
-        'requestIdleCallback',
-        'cancelIdleCallback',
-        'setImmediate',
-        'clearImmediate',
-        'setInterval',
-        'clearInterval',
-        'setTimeout',
-        'clearTimeout',
-      ],
-    });
+    clockAt(
+      new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate(), 14),
+    );
     const server = queueing().answers(MealTimesDocument, {
       me: {
         id: 'user-1',

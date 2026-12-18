@@ -3,6 +3,7 @@ fragment RecipeReaders on Recipe {
   id
   averageRating
   caloriesPerServing
+  catalogScore
   cookTimeMinutes
   createdBy {
     id
@@ -46,6 +47,7 @@ fragment RecipeReaders on Recipe {
     status
     version
   }
+  likes
   name
   notes
   nutritionPerServing {
@@ -73,8 +75,14 @@ fragment RecipeReaders on Recipe {
         isOptional
         item {
           id
+          ancestors {
+            id
+            storeDepartment
+            version
+          }
           imageUrl
           name
+          storeDepartment
           version
         }
         name
@@ -99,8 +107,8 @@ fragment RecipeReaders on Recipe {
       notes
       originalAuthor
       prepTimeMinutes
-      recipeCategory
       servings
+      statedCategory
       tags
       tips
       videoUrl
@@ -114,7 +122,6 @@ fragment RecipeReaders on Recipe {
   rating3Count
   rating4Count
   rating5Count
-  recipeCategory
   reviewNote
   servings
   sourceMapping {
@@ -123,6 +130,7 @@ fragment RecipeReaders on Recipe {
   }
   sourceName
   sourceUrl
+  statedCategory
   status
   tags
   tips

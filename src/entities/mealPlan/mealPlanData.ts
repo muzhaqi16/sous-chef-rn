@@ -1,12 +1,13 @@
 import { moneyOf } from '#entities/currency/moneyData';
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
-import type { MealPlan, PlannedMeal } from './domain/mealPlan';
+import type { DaySpan } from '#domain/dateKey';
+import type { MealPlan, PlacedMeal, PlannedMeal } from './domain/mealPlan';
 import { readFeedAgain } from '#hooks/data/feedState';
 import {
   MEAL_PLAN_KIND,
@@ -110,6 +111,35 @@ export function usePlannedMeals(planId: string | null): readonly PlannedMeal[] {
   ).values;
 }
 
+/** The meals on these days, live, whichever of the held plans they are on. */
+export function useMealsOnDays({
+  startsOn,
+  endsOn,
+}: DaySpan): readonly PlacedMeal[] {
+  return useTableRead<MappedRows<PlacedMeal>>(
+    heldReplica(),
+    MEAL_PLAN_ITEM_TABLE.name,
+    `mealsOnDays:${startsOn}:${endsOn}`,
+    (store, previous) =>
+      mapRows(
+        rowDb(store)
+          .select()
+          .from(mealPlanItemRows)
+          .where(
+            and(
+              gte(mealPlanItemRows.plannedOn, startsOn),
+              lte(mealPlanItemRows.plannedOn, endsOn),
+            ),
+          )
+          .orderBy(asc(mealPlanItemRows.plannedOn), asc(mealPlanItemRows.id))
+          .all(),
+        previous,
+        row => ({ ...toPlannedMeal(row), mealPlanId: row.mealPlanId }),
+      ),
+    NO_MAPPED_ROWS,
+  ).values;
+}
+
 /**
  * A plan and its meals as the device holds them now, outside React; null when
  * it does not hold the plan.
@@ -125,6 +155,25 @@ export function heldPlanNow(
         meals: readPlanMeals(store, id).map(toPlannedMeal),
       }
     : null;
+}
+
+/**
+ * The last day each recipe is on a plan the device holds, outside React: the
+ * latest of its meals, past or still to come, by recipe id.
+ */
+export function lastPlannedDaysNow(): ReadonlyMap<string, string> {
+  const store = heldReplica();
+  const days = new Map<string, string>();
+  if (!store) return days;
+  // The latest day of a recipe is written over its earlier ones.
+  for (const { recipe, plannedOn } of rowDb(store)
+    .select()
+    .from(mealPlanItemRows)
+    .orderBy(asc(mealPlanItemRows.plannedOn))
+    .all()) {
+    if (recipe) days.set(recipe.id, plannedOn);
+  }
+  return days;
 }
 
 const homeHasPlannedMeal = (store: RowStore, homeId: string): boolean =>

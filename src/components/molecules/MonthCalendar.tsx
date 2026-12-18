@@ -1,3 +1,4 @@
+import { WEEK_STARTS_ON } from '#domain/week';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import {
@@ -62,8 +63,10 @@ function monthTone(month: {
   return 'primary';
 }
 
-// 1 January 2024 is a Monday, the day the week starts on (`firstDay={1}`).
-const WEEK = [1, 2, 3, 4, 5, 6, 7].map(day => new Date(2024, 0, day));
+// 31 December 2023 is a Sunday, day 0: the row starts at the app's first day.
+const WEEK = [0, 1, 2, 3, 4, 5, 6].map(
+  day => new Date(2023, 11, 31 + WEEK_STARTS_ON + day),
+);
 
 /**
  * The library's header, cut to the day names: the month row above pages, so
@@ -224,7 +227,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
             })(),
           })}
           markingType="dot"
-          firstDay={1}
+          firstDay={WEEK_STARTS_ON}
           enableSwipeMonths={false}
           minDate={minKey}
           maxDate={maxKey}

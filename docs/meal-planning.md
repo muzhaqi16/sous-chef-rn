@@ -33,8 +33,8 @@ template's usage) is read online beside the rows and never held.
 mounts `MealPlanMainInner` on the deferred render. The skeleton also stays up while the
 feed is still bringing the person's plans.
 
-With no plans, the screen shows `MealPlanEmptyState` ("create" and "create from
-template"), or `DataStateView` when the device is offline before the feed brought them;
+With no plans, the screen shows `MealPlanEmptyState` ("plan my dinners", "create"
+and "create from template"), or `DataStateView` when the device is offline before the feed brought them;
 its retry catches the feed up. With plans (pull-to-refresh catches the feed up and
 re-reads the figures):
 
@@ -44,6 +44,7 @@ Screen  (title = active plan name, tap opens the plan selector;
 ├── WeekStrip | MonthCalendar
 ├── CalendarToggleBar                 week ↔ month
 ├── DayMealList                       SwipeAwareScrollComponent + ThemedRefreshControl
+│   ├── PlanDinnersCard               opens the week planner; see Planning a week of dinners
 │   ├── NutritionSummaryCard          the plan's figures; offline, "shows once online"
 │   ├── EmptyDayState                 selected day has no meals
 │   └── MealTypeSection               one per MealType group, "+" adds to that type
@@ -89,6 +90,8 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
 | `useMealTemplateEditor`                                           | Builder writes: create/update template, add/update/remove template items                     |
+| `useWeekPlanner`                                                  | The planner's answers, the week proposed, swaps, "Not for me", and accepting it              |
+| `useWeekPlannerOffer`                                             | Whether the Plan tab offers the planner for the week in view                                 |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
 | `useMealPlanSelectorConfig`                                       | Config for the plan selector (rows, create / from template / new template actions)           |
 
@@ -195,6 +198,61 @@ template, new template).
 there is more than one plan, a `WeekStrip` limited to the chosen plan's range and
 meal-type chips, and adds through `useAddRecipeToMealPlan`. Without a plan it shows a
 warning and disables Add.
+
+### Planning a week of dinners
+
+`WeekPlannerScreen` proposes a dinner for each night of a week, and accepting puts
+them on the plan with their shopping list. The `weekPlanner` flag switches it off.
+
+**Where it is offered.** Weeks run Monday to Sunday (`WEEK_STARTS_ON`,
+`src/domain/week.ts`), in the calendar, the planner and the plans it makes. The empty
+Plan tab leads with it; with plans, `PlanDinnersCard` heads the day list when no day
+still to come in the week in view has a dinner (`useWeekPlannerOffer`), and the plan's
+menu offers it for that week whatever is planned. Only a person who may edit the plan
+sees either. Today never offers it.
+
+**The answers.** `PlannerAnswersForm` asks which nights, how many people and how much
+time. The nights are those of the week from today on, those with a dinner starting
+unselected; people and time start from the dietary profile (`cooksFor`,
+`maxCookTimeMinutes`); accepting a week keeps on the profile each one it does not
+state yet.
+
+**Choosing.** The candidates are read once, so the week does not move on screen: the
+saved recipes the device holds (`offline/savedDinners.ts`) and the server's dinner
+suggestions (`DinnerSuggestions`: `mealType: DINNER`, `ranking: QUALITY`), less those
+saved. `planDinners` takes the best by `scoreOf` (`domain/dinnerScore.ts`): the
+catalog's score and likes, weighed against the app's reviews as they gather, then
+lifted a little by the person's 4 or 5 stars, a save, cooking it more than once,
+expiring food it uses and how much of it the pantry holds. A week holds a recipe once,
+one meat or fish on at most two nights and never two in a row (`mainIngredient.ts`),
+and a recipe cooked or planned in the last 14 days only when nothing else fits. A night
+nothing fits is left open, to be picked by hand from `AddMealSheet`. Each card says why
+its dinner was chosen (`dinnerReason`).
+
+A recipe is never proposed, here or in the recipe suggestions, when the person
+dismissed it or rated it 1 or 2 stars, on the save or in a review (`isBadlyRated`,
+`readNeverSuggested` in `src/entities/recipe/heldRecipes.ts`).
+
+**Dietary needs.** With restrictions held for the person or the home, a recipe whose
+tags break one is left out, and the server reads the ingredients of each one chosen
+(`RecipeDietaryAlerts`, `useScreenedWeek`); one it flags is chosen again. A dinner
+whose ingredients could not be read says so.
+
+**Changing it.** Swap replaces one night's dinner and keeps the recipe out of the rest
+of this plan. "Not for me" dismisses the recipe (`UpdateRecipeDismissal`, through
+`useDismissRecipe`), swaps it and offers Undo; the dismissal reaches every device of the
+account.
+
+**Accepting.** Nothing is written until then. `acceptedWeek` puts each dinner on the
+latest-starting plan covering its day that the person may edit, else on a new plan
+named for its dates, covering the free days of that week from today on and cut short by
+the next plan, as the API refuses overlapping plans. "Add to plan and make list" then
+makes the shopping list for the meals that landed, as Generating a shopping list
+describes, and opens it; "Add to plan only" returns to the Plan tab. A refused meal is
+named, and the rest stay. Telemetry gets `week_planned` and `week_list_made`.
+
+**Offline.** The planner proposes from the saved recipes alone and says so; accepting
+queues like any other write.
 
 ### Completing a meal
 
@@ -346,6 +404,10 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 | `src/features/mealPlan/components/AddToMealPlanSheet/AddToMealPlanSheet.tsx` | Add a given recipe to a plan, date and meal type         |
 | `src/features/mealPlan/components/DayMealList.tsx`                           | Day view grouped by meal type                            |
 | `src/features/mealPlan/ui/MealPlanItemCard.tsx`                              | Meal row: completion, delete, nutrition and pantry badge |
+| `src/features/mealPlan/screens/WeekPlannerScreen.tsx`                        | The week planner: answers, proposed week, accept         |
+| `src/features/mealPlan/hooks/useWeekPlanner.ts`                              | The planner's state, reads and writes                    |
+| `src/features/mealPlan/domain/planDinners.ts`                                | Chooses a varied week from scored dinners                |
+| `src/features/mealPlan/domain/acceptedWeek.ts`                               | The plans and meals an accepted week writes              |
 | `src/features/mealPlan/hooks/useMealPlanItemActions.ts`                      | Local-first meal writes                                  |
 | `src/features/mealPlan/hooks/useMealPlanActions.ts`                          | Local-first plan writes                                  |
 | `src/features/mealPlan/screens/useActiveMealPlan.ts`                         | Active plan resolution                                   |

@@ -7,10 +7,10 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Icon } from '#components/atoms/Icon';
 import { Reveal } from '#components/atoms/Reveal';
 import { Text } from '#components/atoms/Text';
+import { PeopleStepper } from '#components/molecules/PeopleStepper';
 import { COOKS_FOR_MAX } from '#domain/servings';
 import type { OnboardingSummary } from '#features/onboarding/hooks/useOnboardingSummary';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import { PeopleStepper } from './PeopleStepper';
 
 type LineKind = 'home' | 'household' | 'dietary' | 'receipt' | 'staples';
 

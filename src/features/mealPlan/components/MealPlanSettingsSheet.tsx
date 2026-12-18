@@ -34,6 +34,8 @@ interface MealPlanSettingsSheetProps {
   figures: MealPlanFigures;
   permissions: MealPlanPermissions;
   onClose: () => void;
+  /** Opens the week planner; absent where it is not offered. */
+  onPlanDinners?: () => void;
   onDuplicate: () => void;
   onSaveAsTemplate: () => void;
   onDelete: (id: string) => void;
@@ -91,6 +93,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   figures,
   permissions,
   onClose,
+  onPlanDinners,
   onDuplicate,
   onSaveAsTemplate,
   onDelete,
@@ -225,6 +228,20 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
           {t('mealPlanSettings.actionsLabel')}
         </SectionHeader>
         <View>
+          {onPlanDinners ? (
+            <>
+              <ActionItem
+                icon="restaurant-outline"
+                label={t('weekPlanner.title')}
+                description={t('weekPlanner.menuDescription')}
+                onPress={() => {
+                  onClose();
+                  onPlanDinners();
+                }}
+              />
+              <Divider />
+            </>
+          ) : null}
           {permissions.canSaveAsTemplate ? (
             <>
               <ActionItem

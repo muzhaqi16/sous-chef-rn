@@ -8,25 +8,38 @@ import {
   RemoveRecipeFromFavoritesDocument,
   UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { savedRecipeRows } from '#entities/recipe/savedRecipeRows.generated';
+import {
+  DISMISSED_RECIPE_TABLE,
+  dismissedRecipeRows,
+  savedRecipeRows,
+} from '#entities/recipe/savedRecipeRows.generated';
+import {
+  CreateRecipeReviewDocument,
+  UpdateRecipeReviewDocument,
+} from '#features/recipes/graphql/recipeReview.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import type { LocalInputs } from '#replica/pendingWrite';
 import {
   landRecipes,
+  landReviews,
   landSaves,
+  recipeReviewRow,
   recipeRow,
   savedRow,
 } from '#/test-utils/fixtures/recipeFixtures';
 import {
   attachReplicaForSeeds,
   dropReplicaForSeeds,
+  landListRows,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 import type {
   AddFavoriteInputs,
   CookRecipeInputs,
   MoveFolderInputs,
+  RemoveFavoriteInputs,
+  ReviewInputs,
   SavedFieldsInputs,
 } from '../localWrites';
 
@@ -49,6 +62,17 @@ const saves = () => {
 };
 
 const saveOf = (id: string) => saves().get(id);
+
+/** The person's dismissal of the recipe, under the id the server gives it. */
+const DISMISSAL_ID = `user:user-1:${RECIPE_ID}`;
+
+/** The ids of the recipes the person dismissed, as the device holds them now. */
+const dismissals = () => {
+  const store = heldReplica();
+  return (
+    store ? rowDb(store).select().from(dismissedRecipeRows).all() : []
+  ).map(dismissal => dismissal.id);
+};
 
 let writes: ReturnType<typeof pendingWritesOf>;
 
@@ -93,9 +117,10 @@ const savedAs = (id: string, folder = 'Dinner') => ({
 });
 
 const unsave = () =>
-  begin(RemoveRecipeFromFavoritesDocument, {
-    input: { recipeId: RECIPE_ID },
-  });
+  begin(RemoveRecipeFromFavoritesDocument, { input: { recipeId: RECIPE_ID } }, {
+    viewerId: 'user-1',
+    now: NOW,
+  } satisfies RemoveFavoriteInputs);
 
 const edit = (inputs: SavedFieldsInputs) =>
   begin(
@@ -223,6 +248,99 @@ describe('unsaving a recipe', () => {
     });
 
     expect(saves().size).toBe(0);
+  });
+
+  it.each([
+    { rated: 1, dismissed: [DISMISSAL_ID] },
+    { rated: 2, dismissed: [DISMISSAL_ID] },
+    { rated: 3, dismissed: [] },
+    { rated: null, dismissed: [] },
+  ])(
+    'dismisses the recipe when its save was rated 1 or 2, as the server does, once answered too: $rated',
+    ({ rated, dismissed }) => {
+      landSaves([
+        savedRow({ id: SERVER_ID, recipeId: RECIPE_ID, personalRating: rated }),
+      ]);
+
+      const write = unsave();
+      expect(dismissals()).toEqual(dismissed);
+
+      writes.confirm(write.id, {
+        removeRecipeFromFavorites: {
+          __typename: 'RemoveRecipeFromFavoritesPayload',
+          savedRecipe: { __typename: 'SavedRecipe', id: SERVER_ID },
+        },
+      });
+      expect(dismissals()).toEqual(dismissed);
+    },
+  );
+
+  it('dismisses nothing when refused', () => {
+    landSaves([
+      savedRow({ id: SERVER_ID, recipeId: RECIPE_ID, personalRating: 1 }),
+    ]);
+
+    writes.drop(unsave().id);
+
+    expect(dismissals()).toEqual([]);
+  });
+});
+
+describe('rating a dismissed recipe', () => {
+  const REVIEW_ID = 'review-1';
+
+  beforeEach(() => {
+    landRecipes([recipeRow({ id: RECIPE_ID })]);
+    landListRows([
+      {
+        table: DISMISSED_RECIPE_TABLE.name,
+        row: { id: DISMISSAL_ID, recipeId: RECIPE_ID, createdAt: NOW },
+      },
+    ]);
+  });
+
+  const review = (rating: number) =>
+    begin(
+      CreateRecipeReviewDocument,
+      { input: { id: REVIEW_ID, recipeId: RECIPE_ID, rating } },
+      { writerId: 'user-1', now: NOW } satisfies ReviewInputs,
+    );
+
+  const editReview = (rating: number) => {
+    landReviews([recipeReviewRow({ id: REVIEW_ID, rating: 4 })]);
+    return begin(
+      UpdateRecipeReviewDocument,
+      { input: { id: REVIEW_ID, rating, version: 1 } },
+      { now: NOW } satisfies ReviewInputs,
+    );
+  };
+
+  it.each([
+    { by: 'a review of 3 stars', write: () => review(3), dismissed: [] },
+    {
+      by: 'a review of 2 stars',
+      write: () => review(2),
+      dismissed: [DISMISSAL_ID],
+    },
+    { by: 'a review raised to 5', write: () => editReview(5), dismissed: [] },
+    {
+      by: 'a review sent at the 4 it has',
+      write: () => editReview(4),
+      dismissed: [DISMISSAL_ID],
+    },
+  ])(
+    'lets it be suggested again only by a new rating of 3 or more: $by',
+    ({ write, dismissed }) => {
+      write();
+
+      expect(dismissals()).toEqual(dismissed);
+    },
+  );
+
+  it('keeps the dismissal when the rating is refused', () => {
+    writes.drop(review(4).id);
+
+    expect(dismissals()).toEqual([DISMISSAL_ID]);
   });
 });
 

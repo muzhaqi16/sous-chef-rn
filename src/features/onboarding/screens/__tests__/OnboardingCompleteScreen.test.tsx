@@ -31,6 +31,7 @@ import {
   startTutorialSession,
   useTutorialSession,
 } from '#hooks/ui/tutorialSession';
+import { kitTestIDs } from '#components/testIDs';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { onboardingScreens } from '../registration';
 
@@ -366,8 +367,8 @@ describe('changing an answer from the summary', () => {
       screen.getByTestId(onboardingTestIDs.summaryLine('household')),
     );
     // Two taps before the first save lands: the second steps from the first.
-    fireEvent.press(screen.getByTestId(onboardingTestIDs.householdFewer));
-    fireEvent.press(screen.getByTestId(onboardingTestIDs.householdFewer));
+    fireEvent.press(screen.getByTestId(kitTestIDs.peopleFewer));
+    fireEvent.press(screen.getByTestId(kitTestIDs.peopleFewer));
     await server.answered(UpdateDietaryProfileDocument, 2);
 
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([

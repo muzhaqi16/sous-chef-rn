@@ -37,6 +37,8 @@ interface MealPlanSheetsProps {
   figures: MealPlanFigures;
   permissions: ReturnType<typeof useMealPlanPermissions>;
   items: MealPlanItemHandlers;
+  /** Opens the week planner from the plan's menu; absent where it is not offered. */
+  onPlanDinners?: () => void;
 }
 
 /** Every sheet the meal plan screen opens, and the writes only they make. */
@@ -46,6 +48,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   figures,
   permissions,
   items,
+  onPlanDinners,
 }) => {
   const { t } = useTranslation();
   const { toShoppingListMain } = useAppNavigation();
@@ -117,6 +120,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         figures={figures}
         permissions={permissions}
         onClose={() => close('settings')}
+        onPlanDinners={onPlanDinners}
         onDuplicate={() => open({ type: 'duplicate' })}
         onSaveAsTemplate={() => open({ type: 'saveTemplate' })}
         onDelete={handleDeletePlan}

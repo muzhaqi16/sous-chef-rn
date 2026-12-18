@@ -1,0 +1,60 @@
+# The best-rated dinners the server suggests, screened for the home's
+# restrictions: one page, read once, for the week planner to choose from. A
+# saved one is read from the device's rows, which hold the person's save.
+query DinnerSuggestions(
+  $first: Int!
+  $today: LocalDate!
+  $homeId: ID
+  $ingredientsFirst: Int!
+) {
+  recipeSuggestions(
+    first: $first
+    today: $today
+    homeId: $homeId
+    shouldExcludeDietaryConflicts: true
+    mealType: DINNER
+    ranking: QUALITY
+  ) {
+    coveragePercent
+    # The stacks expiring within three days of `today` that it would use,
+    # named from the pantry's rows.
+    expiringStacks {
+      version
+      id
+    }
+    recipe {
+      version
+      id
+      name
+      imageUrl
+      servings
+      totalTimeMinutes
+      statedCategory
+      catalogScore
+      likes
+      averageRating
+      totalReviews
+      ingredientsConnection(first: $ingredientsFirst) {
+        edges {
+          node {
+            id
+            isOptional
+            item {
+              version
+              id
+              storeDepartment
+              ancestors {
+                version
+                id
+                storeDepartment
+              }
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+        }
+      }
+    }
+  }
+}

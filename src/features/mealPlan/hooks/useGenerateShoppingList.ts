@@ -79,18 +79,22 @@ type PantryCheck = 'matched' | 'partial' | 'none' | 'off';
 
 /** What the caller may choose; the plan's meals come from its rows. */
 export interface GenerateShoppingListOptions {
+  /** Plans in place of the hook's own; the list is linked to the first. */
+  mealPlanIds?: readonly string[];
+  /** Only these of their meals still to cook. */
+  mealIds?: ReadonlySet<string>;
   checkPantry?: boolean;
   name?: string;
   shoppingListId?: string;
 }
 
 /**
- * Builds the list from the plan's rows, so it works offline: a create carrying
+ * Builds the list from the plans' rows, so it works offline: a create carrying
  * the lines and the plan, then batch adds for any past its 50, every one
  * queued and keyed by a client-minted id. Online the server matches the
  * ingredients to the pantry first.
  */
-export function useGenerateShoppingList(mealPlanId: string | null) {
+export function useGenerateShoppingList(ownPlanId: string | null) {
   const { t } = useTranslation();
   const pantryId = useSelectedPantryId();
   const homeId = useSelectedHomeId();
@@ -140,14 +144,17 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
 
   /** What the plan asks for; null once the reason there is nothing is said. */
   const derive = async (
-    planId: string,
-    planServings: number,
-    checkPantry: boolean,
+    plans: readonly { id: string; planServings: number }[],
+    { mealIds, checkPantry = true }: GenerateShoppingListOptions,
   ): Promise<(DerivedShoppingList & { check: PantryCheck }) | null> => {
-    const meals = mealsToShopFor(heldPlanMeals(planId), {
-      today,
-      planServings,
-    });
+    const meals = mealsToShopFor(
+      plans.map(({ id, planServings }) => ({
+        id,
+        servings: planServings,
+        meals: heldPlanMeals(id),
+      })),
+      { today, only: mealIds },
+    );
     if (meals.length === 0) {
       toastService.info(t('generateShoppingList.nothingLeft'));
       return null;
@@ -182,7 +189,6 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
     return {
       check,
       ...deriveShoppingListFromMealPlan(meals, {
-        mealPlanId: planId,
         recipes: held,
         units,
         coverOf,
@@ -195,14 +201,15 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
   const generateShoppingList = async (
     options: GenerateShoppingListOptions = {},
   ) => {
-    const plan = mealPlanId ? heldMealPlan(mealPlanId) : null;
-    if (!mealPlanId || !plan) {
+    const planIds = options.mealPlanIds ?? (ownPlanId ? [ownPlanId] : []);
+    const plans = planIds.flatMap(id => heldMealPlan(id) ?? []);
+    const [plan] = plans;
+    if (!plan || plans.length < planIds.length) {
       toastService.error(t('mealPlan.needsThePlan'));
       return null;
     }
-    const checkPantry = options.checkPantry ?? true;
     setDeriving(true);
-    const derived = await derive(mealPlanId, plan.planServings, checkPantry);
+    const derived = await derive(plans, options);
     setDeriving(false);
     if (!derived) return null;
     const { lines, toBuy, atHome, toCheck, check } = derived;
@@ -223,7 +230,7 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
           firstNonBlank(options.name)?.trim() ??
           t('generateShoppingList.defaultName', { name: plan.name }),
         homeId: plan.homeId,
-        mealPlanId,
+        mealPlanId: plan.id,
       },
       lines,
     );
@@ -240,7 +247,7 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       { detail },
     );
     Telemetry.trackEvent('shopping_list_generated_from_meal_plan', {
-      meal_plan_id: mealPlanId,
+      meal_plan_id: plan.id,
       pantry_check: check,
       added_to_existing: !!options.shoppingListId,
       derived_lines: lines.length,

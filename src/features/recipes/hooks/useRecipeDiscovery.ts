@@ -1,5 +1,6 @@
 import { usePantrySuggestions } from './usePantrySuggestions';
 import type { DiscoveryDiet } from '#features/recipes/domain/discovery';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import {
   useCatalogDiscovery,
   type CatalogDiscoveryResult,
@@ -10,12 +11,14 @@ const noLaterPage = () => undefined;
 /**
  * The Recipes tab's discovery. With `pantrySuggestions` on, the server's
  * ranking, which has one page; the catalog discovery that predates it fills in
- * when the server has nothing, and is all there is with the flag off.
+ * when the server has nothing, and is all there is with the flag off. The
+ * server's are for `mealType`, or any meal when null.
  */
 export function useRecipeDiscovery(
   diet: DiscoveryDiet | null,
+  mealType: MealType | null,
 ): CatalogDiscoveryResult {
-  const server = usePantrySuggestions(true);
+  const server = usePantrySuggestions(true, { mealType });
   const catalog = useCatalogDiscovery(diet, {
     enabled: !server || server.unanswered,
   });

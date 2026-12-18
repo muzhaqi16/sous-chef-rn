@@ -231,7 +231,8 @@ export const REPLICA_SCOPES = [
   },
   {
     name: 'account',
-    // An entity's: recipes writes saves and votes, the account feed lands them.
+    // An entity's: recipes writes saves, votes and dismissals, the account feed
+    // lands them.
     out: ['src', 'entities', 'recipe', 'savedRecipeRows.generated.ts'],
     operations: ['UserFeedChanges', 'UserFeedSnapshot'],
     tablesConstant: 'SAVED_RECIPE_ROW_TABLES',
@@ -252,6 +253,14 @@ export const REPLICA_SCOPES = [
         rowType: 'ReviewHelpfulRow',
         lifted: [],
         indexes: [['reviewId']],
+      },
+      {
+        table: 'dismissed_recipe',
+        typename: 'DismissedRecipe',
+        constant: 'DISMISSED_RECIPE_TABLE',
+        rowType: 'DismissedRecipeRow',
+        lifted: [],
+        indexes: [['recipeId']],
       },
     ],
   },

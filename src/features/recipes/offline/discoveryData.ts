@@ -2,6 +2,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
+import { useRecipesNeverSuggested } from '#entities/recipe/recipeData';
 import type {
   DiscoveryDiet,
   RecipeResult,
@@ -20,9 +21,10 @@ import {
 } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
 import { usePreservedValue } from '#hooks/utils/usePreservedValue';
-import { useSelectedHomeId } from '#store/useAppStore';
+import { useSelectedHomeId, useUserId } from '#store/useAppStore';
 import {
   apiDiets,
   apiIntolerances,
@@ -51,8 +53,17 @@ const suggestionOf = (
     expiringItemNames: answer.expiringStacks.flatMap(
       stack => nameOf.get(stack.id) ?? [],
     ),
+    averageRating: answer.recipe.averageRating,
+    likes: answer.recipe.likes,
   };
 };
+
+/** How the suggestions are asked for. */
+export interface SuggestionsAsked
+  extends Pick<StandDownOptions, 'fetchPolicy'> {
+  /** The meal they are for; any meal when null. */
+  readonly mealType?: MealType | null;
+}
 
 /**
  * The server's suggestions from what the selected home holds (every pantry the
@@ -64,14 +75,12 @@ const suggestionOf = (
  */
 export function useSuggestionsRead(
   enabled: boolean,
-  { fetchPolicy }: Pick<StandDownOptions, 'fetchPolicy'> = {},
+  { fetchPolicy, mealType = null }: SuggestionsAsked = {},
 ) {
   const today = useToday();
   const homeId = useSelectedHomeId() ?? undefined;
-  const dayRead = useDayConfirmedRead(
-    enabled ? `${today}:${homeId ?? ''}` : null,
-    fetchPolicy,
-  );
+  const asked = `${today}:${homeId ?? ''}:${mealType ?? ''}`;
+  const dayRead = useDayConfirmedRead(enabled ? asked : null, fetchPolicy);
   const { data, loading, error, refetch, variables } = useQuery(
     RecipeSuggestionsDocument,
     enabled
@@ -81,6 +90,7 @@ export function useSuggestionsRead(
             today,
             homeId,
             shouldExcludeDietaryConflicts: true,
+            mealType: mealType ?? undefined,
           },
           ...dayRead.policy,
         }
@@ -88,22 +98,22 @@ export function useSuggestionsRead(
   );
   dayRead.markAnswered(
     data && !loading && !error
-      ? `${variables.today}:${variables.homeId ?? ''}`
+      ? `${variables.today}:${variables.homeId ?? ''}:${
+          variables.mealType ?? ''
+        }`
       : null,
   );
-  // A failed ask answers `undefined`: the last answer for this day and home
-  // stands until a new one, and never stands in for another home's.
-  const ranked = usePreservedValue(
-    data?.recipeSuggestions,
-    undefined,
-    `${today}:${homeId ?? ''}`,
-  );
+  // A failed ask answers `undefined`: the last answer for this day, home and
+  // meal stands until a new one, and never stands in for another's.
+  const ranked = usePreservedValue(data?.recipeSuggestions, undefined, asked);
   const stacks = usePantryItems(
     (ranked ?? []).flatMap(answer =>
       answer.expiringStacks.map(stack => stack.id),
     ),
   );
   const nameOf = new Map(stacks.map(stack => [stack.id, stack.name]));
+  // The server's next answer leaves these out; the one shown may predate them.
+  const neverSuggested = useRecipesNeverSuggested(useUserId());
   // A recipe the device holds shows as its row; one it removed, nowhere.
   const recipes = new Map(
     useRowFirstRecipes<RecipeSummary>(
@@ -115,7 +125,9 @@ export function useSuggestionsRead(
   return {
     suggestions: (ranked ?? []).flatMap(answer => {
       const recipe = recipes.get(answer.recipe.id);
-      return recipe ? [suggestionOf(answer, recipe, nameOf)] : [];
+      return recipe && !neverSuggested.has(recipe.id)
+        ? [suggestionOf(answer, recipe, nameOf)]
+        : [];
     }),
     loading: enabled && loading && !data,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */

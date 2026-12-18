@@ -52,6 +52,12 @@ export const replaceSelectedHome = (homeId: string | null): void => {
   store.setSelectedMealPlanId(null);
 };
 
+/** A week of dinners was planned here: how many that makes for the account. */
+export const recordPlannedWeek = (userId: string): number => {
+  useStore.getState().recordPlannedWeek(userId);
+  return useStore.getState().plannedWeekCounts[userId] ?? 0;
+};
+
 /** The account answered the ask to turn on expiry pushes: it is not asked again. */
 export const answerPushAsk = (userId: string): void => {
   useStore.getState().answerPushAsk(userId);

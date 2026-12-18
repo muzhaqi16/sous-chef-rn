@@ -45,6 +45,9 @@ export interface EmptyStateProps {
     testID?: string;
   };
 
+  /** A third way on, drawn as text. */
+  tertiaryAction?: EmptyStateProps['secondaryAction'];
+
   /** Icon size */
   iconSize?: IconSizeName;
 
@@ -77,6 +80,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   hint,
   action,
   secondaryAction,
+  tertiaryAction,
   iconSize,
   iconColor,
   iconLibrary,
@@ -188,6 +192,17 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           testID={secondaryAction.testID}
         >
           {secondaryAction.label}
+        </Button>
+      )}
+      {!!tertiaryAction && (
+        <Button
+          onPress={tertiaryAction.onPress}
+          variant="ghost"
+          size="medium"
+          icon={tertiaryAction.icon}
+          testID={tertiaryAction.testID}
+        >
+          {tertiaryAction.label}
         </Button>
       )}
     </Animated.View>

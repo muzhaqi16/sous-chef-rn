@@ -60,6 +60,7 @@ const cook = (
   { plannedOn = TOMORROW, servings = 1 }: Partial<MealToShopFor> = {},
 ): MealToShopFor => ({
   id: `meal-${recipeId ?? 'custom'}-${plannedOn}`,
+  mealPlanId: 'plan-1',
   plannedOn,
   servings,
   recipeId,
@@ -76,7 +77,6 @@ const derive = (
   coverOf: PantryCover = uncheckedCover,
 ) =>
   deriveShoppingListFromMealPlan(meals, {
-    mealPlanId: 'plan-1',
     recipes: new Map(recipes.map(each => [each.id, each])),
     units: UNITS,
     coverOf,
@@ -94,7 +94,7 @@ describe('the meals a list is made for', () => {
   const planned = (
     id: string,
     fields: Partial<PlannedMeal>,
-  ): Parameters<typeof mealsToShopFor>[0][number] => ({
+  ): Parameters<typeof mealsToShopFor>[0][number]['meals'][number] => ({
     id,
     plannedOn: TODAY,
     isCompleted: false,
@@ -103,7 +103,7 @@ describe('the meals a list is made for', () => {
     ...fields,
   });
   const shopFor = (...meals: ReturnType<typeof planned>[]) =>
-    mealsToShopFor(meals, { today: TODAY, planServings: 4 });
+    mealsToShopFor([{ id: 'plan-1', servings: 4, meals }], { today: TODAY });
 
   it('leaves out a past meal and a cooked one, and puts the first day first', () => {
     expect(

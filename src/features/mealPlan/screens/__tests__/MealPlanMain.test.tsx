@@ -23,7 +23,9 @@ import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { toDateKey } from '#domain/dateKey';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
+import { weekOf } from '#domain/week';
+import { clockAt } from '#/test-utils/clockAt';
 import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {
@@ -40,6 +42,8 @@ import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const ME = 'user-1';
 const TODAY = new Date();
+/** The first day of today's week, which the strip opens on. */
+const THIS_MONDAY = weekOf(toDateKey(TODAY)).startsOn;
 
 const WEEK = {
   startsOn: toDateKey(addDays(TODAY, -2)),
@@ -80,6 +84,8 @@ interface Visit {
   seed?: readonly Seed[];
   /** Whether the build ships the reviewed cook. */
   reviewedCook?: boolean;
+  /** Whether the build ships the week planner; left out, as builds do by default. */
+  weekPlanner?: boolean;
   /** The change feed runs, reading what the account reaches. */
   feed?: boolean;
 }
@@ -90,6 +96,7 @@ async function openPlans(
     plans = planOf('own'),
     seed = [],
     reviewedCook = false,
+    weekPlanner,
     feed = false,
   }: Visit = {},
 ) {
@@ -97,7 +104,7 @@ async function openPlans(
     'MealPlan',
     { name: 'MealPlanMain' },
     {
-      screens: { RecipeDetail: standIn },
+      screens: { RecipeDetail: standIn, WeekPlanner: standIn },
       seed: [
         anAccount({ id: ME }),
         aRecipe({ id: 'recipe-1', name: 'Lasagna', servings: 4 }),
@@ -105,7 +112,10 @@ async function openPlans(
         ...seed,
       ],
       link: server.link,
-      buildFlags: { pantryTrackingFoundation: reviewedCook },
+      buildFlags: {
+        pantryTrackingFoundation: reviewedCook,
+        ...(weekPlanner === undefined ? {} : { weekPlanner }),
+      },
       feed,
     },
   );
@@ -250,6 +260,137 @@ describe('the meal plan tab', () => {
     expect(
       screen.getByLabelText(t('calendarToggle.collapseToWeek')),
     ).toBeTruthy();
+  });
+});
+
+describe('planning the dinners', () => {
+  const offer = () => screen.queryByTestId(mealPlanTestIDs.planDinners);
+  const LUNCH = aPlannedMeal({
+    id: 'mpi-lunch',
+    plannedOn: toDateKey(TODAY),
+    mealType: 'LUNCH',
+  });
+  const LAST_NIGHT = aPlannedMeal({
+    id: 'mpi-past',
+    plannedOn: toDateKey(addDays(TODAY, -1)),
+    mealType: 'DINNER',
+  });
+
+  it('leads the empty tab, beside starting a plan by hand or from a template', async () => {
+    await openPlans(undefined, { plans: noMealPlans });
+
+    expect(screen.getByText(t('mealPlanEmpty.createFirst'))).toBeOnTheScreen();
+    expect(
+      screen.getByText(t('mealPlanEmpty.createFromTemplate')),
+    ).toBeOnTheScreen();
+    await userEvent.setup().press(screen.getByText(t('weekPlanner.title')));
+
+    expect(
+      screen.getByText(standInText('WeekPlanner', { weekOf: THIS_MONDAY })),
+    ).toBeVisible();
+  });
+
+  it('is offered over a plan with no dinner ahead', async () => {
+    await openPlans(undefined, {
+      plans: planOf('own', [LUNCH, LAST_NIGHT]),
+    });
+
+    await userEvent.setup().press(screen.getByText(t('weekPlanner.title')));
+
+    expect(
+      screen.getByText(standInText('WeekPlanner', { weekOf: THIS_MONDAY })),
+    ).toBeVisible();
+  });
+
+  describe('on a Thursday, with a plan over two weeks', () => {
+    /** Thursday 17 December 2026, in a week from Monday the 14th. */
+    const THURSDAY = '2026-12-17';
+    const twoWeeks = (holder: Holder = 'own') =>
+      aMealPlan({
+        id: 'plan-1',
+        startsOn: '2026-12-14',
+        endsOn: '2026-12-27',
+        ...(holder === 'viewer' ? { ownerId: 'user-2', homeId: 'h1' } : {}),
+        meals: [
+          aPlannedMeal({
+            id: 'mpi-fri',
+            plannedOn: '2026-12-18',
+            mealType: 'DINNER',
+          }),
+        ],
+      });
+
+    beforeEach(() => {
+      const noon = fromDateKey(THURSDAY);
+      noon.setHours(12);
+      clockAt(noon);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('follows the week in view, offered for a later one with no dinner', async () => {
+      await openPlans(undefined, { plans: twoWeeks() });
+      const user = userEvent.setup();
+      expect(offer()).not.toBeOnTheScreen();
+
+      await user.press(screen.getByLabelText(t('a11y.nextWeek')));
+      await user.press(screen.getByText(t('weekPlanner.title')));
+
+      expect(
+        screen.getByText(standInText('WeekPlanner', { weekOf: '2026-12-21' })),
+      ).toBeVisible();
+    });
+
+    it("is in the plan's menu, for the week in view, with dinners planned or not", async () => {
+      await openPlans(undefined, { plans: twoWeeks() });
+
+      await openSettings();
+      await userEvent.setup().press(screen.getByText(t('weekPlanner.title')));
+
+      expect(
+        screen.getByText(standInText('WeekPlanner', { weekOf: '2026-12-14' })),
+      ).toBeVisible();
+    });
+
+    it.each([
+      [
+        'to a person who may only read the plan',
+        { plans: twoWeeks('viewer'), seed: [guestInHome] },
+      ],
+      [
+        'in a build without the planner',
+        { plans: twoWeeks(), weekPlanner: false },
+      ],
+    ])("is not in the plan's menu %s", async (_, visit) => {
+      await openPlans(undefined, visit);
+
+      await openSettings();
+
+      expect(
+        screen.queryByText(t('weekPlanner.menuDescription')),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  it.each([
+    ['with a dinner ahead', { plans: planOf('own') }],
+    [
+      'to a person who may only read the plan',
+      {
+        plans: planOf('viewer', [LUNCH]),
+        seed: [guestInHome],
+      },
+    ],
+    [
+      'in a build without the planner',
+      { plans: planOf('own', [LUNCH]), weekPlanner: false },
+    ],
+  ])('is not offered %s', async (_, visit) => {
+    await openPlans(undefined, visit);
+
+    expect(offer()).not.toBeOnTheScreen();
   });
 });
 

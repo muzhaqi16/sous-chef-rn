@@ -23,6 +23,7 @@ import {
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { catalogScreens } from '../registration';
+import { clockAt } from '#/test-utils/clockAt';
 
 const BANKSVILLE: UsualStoreSeed = {
   store: { id: 's1', name: 'Giant Eagle Banksville' },
@@ -65,25 +66,7 @@ const sent = (server: EdgeServer, document: DocumentNode) =>
 beforeEach(() => {
   jest.clearAllMocks();
   // Only the clock, for the 90-day window: the stores' uses are weeks before it.
-  jest.useFakeTimers({
-    now: new Date('2026-11-02T12:00:00.000Z'),
-    doNotFake: [
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'requestIdleCallback',
-      'cancelIdleCallback',
-      'setImmediate',
-      'clearImmediate',
-      'setInterval',
-      'clearInterval',
-      'setTimeout',
-      'clearTimeout',
-    ],
-  });
+  clockAt(new Date('2026-11-02T12:00:00.000Z'));
 });
 
 afterEach(() => {

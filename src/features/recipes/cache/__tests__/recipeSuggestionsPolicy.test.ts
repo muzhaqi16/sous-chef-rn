@@ -21,6 +21,8 @@ const ranking = (...ids: string[]): RecipeSuggestionsQuery => ({
       imageUrl: null,
       servings: 2,
       totalTimeMinutes: null,
+      averageRating: null,
+      likes: null,
     },
   })),
 });

@@ -71,13 +71,6 @@ export function useRecipeScreen() {
     dietaryProfile?.restrictions ?? []
   ).flatMap(r => (r.intolerance ? [r.intolerance] : []));
 
-  // ── Discovery (includes pantry data) ──
-  const discovery = useRecipeDiscovery(
-    profileLoading && !dietaryProfile
-      ? null
-      : { diets: reconciledDiets, intolerances: profileIntolerances },
-  );
-
   // ── Search ──
   const recipeSearch = useRecipeSearch();
   const {
@@ -124,6 +117,14 @@ export function useRecipeScreen() {
       void rerunSearchWithFilters(nextFilters);
     },
   });
+
+  // ── Discovery (includes pantry data), for the meal the filter names ──
+  const discovery = useRecipeDiscovery(
+    profileLoading && !dietaryProfile
+      ? null
+      : { diets: reconciledDiets, intolerances: profileIntolerances },
+    activeFilters.mealType,
+  );
 
   const { waitingForApi, retry: retrySearch } = recipeSearch;
   useEffect(() => {

@@ -11,6 +11,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import { navigationRef } from '#services/NavigationService';
 import { useStore } from '#store';
+import { kitTestIDs } from '#components/testIDs';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { lightTheme } from '#theme/themes';
 import {
@@ -163,7 +164,7 @@ describe('HouseholdStepScreen — answers already saved', () => {
 
     expect(checked('family')).toBe(true);
     expect(
-      screen.getByText(t('onBoarding.householdPeople', { count: 5 })),
+      screen.getByText(t('labels.peopleCount', { count: 5 })),
     ).toBeTruthy();
   });
 });
@@ -198,7 +199,7 @@ describe('HouseholdStepScreen', () => {
 
     await choose(user, 'family');
     expect(
-      screen.getByText(t('onBoarding.householdPeople', { count: 4 })),
+      screen.getByText(t('labels.peopleCount', { count: 4 })),
     ).toBeTruthy();
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
     expect(dietaryStep()).toBeNull();
@@ -214,16 +215,16 @@ describe('HouseholdStepScreen', () => {
     await arrive();
 
     await choose(user, 'family');
-    await user.press(screen.getByTestId(onboardingTestIDs.householdMore));
+    await user.press(screen.getByTestId(kitTestIDs.peopleMore));
     expect(
-      screen.getByText(t('onBoarding.householdPeople', { count: 5 })),
+      screen.getByText(t('labels.peopleCount', { count: 5 })),
     ).toBeTruthy();
 
     for (let i = 0; i < 4; i++) {
-      await user.press(screen.getByTestId(onboardingTestIDs.householdFewer));
+      await user.press(screen.getByTestId(kitTestIDs.peopleFewer));
     }
     expect(
-      screen.getByText(t('onBoarding.householdPeople', { count: 3 })),
+      screen.getByText(t('labels.peopleCount', { count: 3 })),
     ).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
   });

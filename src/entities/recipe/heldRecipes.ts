@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { scopesReadOf, holdsKind, REACH_TABLE } from '#replica/localReplica';
@@ -16,10 +16,12 @@ import {
   type RecipeRow,
 } from './recipeRows.generated';
 import {
+  dismissedRecipeRows,
   SAVED_RECIPE_TABLE,
   savedRecipeRows,
   type SavedRecipeRow,
 } from './savedRecipeRows.generated';
+import { isBadlyRated } from './domain/ratings';
 import { savedCardOf } from './savedRecipeCard';
 import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import { mealPlanItemRows } from '#entities/mealPlan/mealPlanRows.generated';
@@ -97,6 +99,108 @@ export const readListedSaves = (store: RowStore): SavedRecipeRow[] => {
     const recipe = recipes.get(save.recipeId);
     if (recipe) return [{ ...save, recipe: savedCardOf(recipe) }];
     return scopes.has(save.recipeId) ? [] : [save];
+  });
+};
+
+/**
+ * The recipes the server never suggests the person, as the device holds them:
+ * those they dismissed, and those they rate badly on their save or in their review.
+ */
+export const readNeverSuggested = (
+  store: RowStore,
+  userId: string,
+): Set<string> => {
+  const db = rowDb(store);
+  const rated = [
+    ...db
+      .select({
+        recipeId: savedRecipeRows.recipeId,
+        stars: savedRecipeRows.personalRating,
+      })
+      .from(savedRecipeRows)
+      .all(),
+    ...db
+      .select({
+        recipeId: recipeReviewRows.recipeId,
+        stars: recipeReviewRows.rating,
+      })
+      .from(recipeReviewRows)
+      .where(eq(recipeReviewRows.userId, userId))
+      .all(),
+  ];
+  return new Set([
+    ...db
+      .select({ recipeId: dismissedRecipeRows.recipeId })
+      .from(dismissedRecipeRows)
+      .all()
+      .map(({ recipeId }) => recipeId),
+    ...rated.flatMap(({ recipeId, stars }) =>
+      isBadlyRated(stars) ? [recipeId] : [],
+    ),
+  ]);
+};
+
+/** A save with its recipe's row, its lines in order, and the person's review of it. */
+export interface SavedRecipeRows {
+  readonly save: SavedRecipeRow;
+  readonly recipe: RecipeRow;
+  readonly lines: readonly RecipeIngredientRow[];
+  readonly ownReview: RecipeReviewRow | null;
+}
+
+/** The saves of the recipes the device holds, whole. */
+export const readSavedWhole = (
+  store: RowStore,
+  userId: string,
+): SavedRecipeRows[] => {
+  const db = rowDb(store);
+  const saves = readSaves(store);
+  const ids = saves.map(save => save.recipeId);
+  if (ids.length === 0) return [];
+  const recipes = new Map(
+    db
+      .select()
+      .from(recipeRows)
+      .where(inArray(recipeRows.id, ids))
+      .all()
+      .map(row => [row.id, row]),
+  );
+  const lines = new Map<string, RecipeIngredientRow[]>();
+  for (const line of db
+    .select()
+    .from(recipeIngredientRows)
+    .where(inArray(recipeIngredientRows.recipeId, ids))
+    .orderBy(asc(recipeIngredientRows.sortOrder), asc(recipeIngredientRows.id))
+    .all()) {
+    const ofRecipe = lines.get(line.recipeId);
+    if (ofRecipe) ofRecipe.push(line);
+    else lines.set(line.recipeId, [line]);
+  }
+  const reviews = new Map(
+    db
+      .select()
+      .from(recipeReviewRows)
+      .where(
+        and(
+          eq(recipeReviewRows.userId, userId),
+          inArray(recipeReviewRows.recipeId, ids),
+        ),
+      )
+      .all()
+      .map(row => [row.recipeId, row]),
+  );
+  return saves.flatMap(save => {
+    const recipe = recipes.get(save.recipeId);
+    return recipe
+      ? [
+          {
+            save,
+            recipe,
+            lines: lines.get(recipe.id) ?? NO_LINES,
+            ownReview: reviews.get(recipe.id) ?? null,
+          },
+        ]
+      : [];
   });
 };
 

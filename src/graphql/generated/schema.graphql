@@ -5109,6 +5109,27 @@ the variant can be discriminated.
 union DisableHomeJoinLinkResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateHomePayload | ValidationError
 
 """
+A recipe a person asked not to be suggested. Carried in their account's feed;
+written by updateRecipeDismissal, and by the ratings that mutation names.
+"""
+type DismissedRecipe {
+  """When it was dismissed"""
+  createdAt: DateTime!
+  """
+  The dismissal's key, which a client computes: `user:` + the person's id + `:` + the
+  recipe's id. Example:
+  `user:tz4a98xxat96iws9zmbrgj3a:pfh0haxfpzowht3oi213cqos`
+  """
+  id: ID!
+  """
+  The recipe no longer suggested; null once the caller may no longer open it
+  """
+  recipe: Recipe
+  """The id of the recipe no longer suggested"""
+  recipeId: ID!
+}
+
+"""
 An item a person asked not to be suggested on one surface. Carried in their
 account's feed; written by updateSuggestionDismissal.
 """
@@ -10963,6 +10984,20 @@ type Mutation {
     """The recipe, the version read and the changes"""
     input: UpdateRecipeInput!
   ): UpdateRecipeResult!
+  """
+  Keep a recipe out of your recipe suggestions ("not for me"), or let it be
+  suggested again. It stays findable, savable and plannable, and nobody else's
+  suggestions change. A recipe you rate 1 or 2, on your saved recipe or in
+  your review, is kept out without this. Removing a saved recipe you rated 1
+  or 2 dismisses it, and rating a dismissed recipe 3 or more lifts the
+  dismissal; undoing the dismissal of one you still rate 1 or 2 does not
+  bring it back. Setting the state the recipe already has, or a resend under
+  a spent Idempotency-Key, writes nothing and answers as the first send did.
+  """
+  updateRecipeDismissal(
+    """The recipe and whether it is dismissed"""
+    input: UpdateRecipeDismissalInput!
+  ): UpdateRecipeDismissalResult!
   """Update an existing recipe review (author only)."""
   updateRecipeReview(
     """The review and the changes"""
@@ -11839,7 +11874,14 @@ input NutritionInfoInput {
   """Calories (kcal) per serving; zero or more. Null clears it."""
   caloriesPerServing: Float
   """
-  A detailed nutrition breakdown, as JSON. Null clears it; false, 0 or an empty string leaves it as it is.
+  One serving's figures as a JSON object, named as RecipeNutrition names them
+  (calories, proteinGrams, carbsGrams, fatGrams, dietaryFiberGrams,
+  sugarsGrams, sodiumMg); protein, carbs and fat are read as grams too.
+  Calories it states are kept as caloriesPerServing, unless that is sent as a
+  number. A key that is none of these, or a value that is no number, is not
+  kept, and data stating no figure at all leaves it as it is. Null, or an
+  object whose every value is null, clears it; false, 0 or an empty string
+  leaves it as it is.
   """
   nutritionData: JSON
 }
@@ -14405,14 +14447,18 @@ type Query {
     id: ID!
   ): RecipeReview
   """
-  Recipes the caller could cook from what the pantries in scope hold: that
-  home's with homeId, else every pantry the caller may view. Published
-  recipes anyone can discover, and the caller's own and saved ones, come
-  first when at least half their non-optional ingredients are held: best
-  covered first, with stock about to expire lifting the recipes that use it.
-  Then those using any held ingredient, fewest left to buy first; the most
+  Recipes to cook next, from the published ones anyone can discover and the
+  caller's own and saved ones, for a meal type when one is asked for. What
+  the pantries in scope hold counts: that home's with homeId, else every
+  pantry the caller may view. ranking says what comes first. By default,
+  recipes with at least half their non-optional ingredients held, best
+  covered first, with stock about to expire lifting the recipes that use it;
+  then those using any held ingredient, fewest left to buy first; the most
   cooked published recipes fill the rest of the page. Pantry basics (water,
   salt, pepper, a cooking oil, sugar, flour) count toward none of it.
+  
+  A recipe the caller dismissed (updateRecipeDismissal), or rates 1 or 2 on
+  their saved recipe or in their review, is never suggested.
   
   Everything the caller's dietary profile holds is honoured, at any severity
   and without shouldExcludeDietaryConflicts. A recipe is left out when it is tagged
@@ -14443,6 +14489,16 @@ type Query {
     Only this home's pantries, those the caller may view; refused unless the caller is an active member. Every pantry the caller may view when omitted
     """
     homeId: ID
+    """
+    Only recipes whose statedCategory suits this meal, filling the page when
+    enough exist; a recipe stating none suits no meal. BREAKFAST and BRUNCH
+    take BREAKFAST; LUNCH takes LUNCH and MAIN_COURSE; DINNER takes DINNER and
+    MAIN_COURSE; SNACK takes SNACK and APPETIZER; DESSERT takes DESSERT. Any
+    recipe when omitted
+    """
+    mealType: MealType
+    """What comes first; PANTRY_COVERAGE when omitted"""
+    ranking: RecipeSuggestionRanking = PANTRY_COVERAGE
     """
     Also screen the dietary restrictions shared in the homes read, as the caller's own are always screened; false when omitted
     """
@@ -15159,6 +15215,12 @@ type Recipe {
   averageRating: Float
   """Calories (kcal) per serving, or null when unknown."""
   caloriesPerServing: Float
+  """
+  The catalog's own overall score for the recipe, 0 to 100: a figure the
+  catalog computes, not a mean of people's ratings, which is averageRating.
+  Null when the source has none, as for a recipe a person wrote.
+  """
+  catalogScore: Int
   """Cooking time in minutes, or null when not stated."""
   cookTimeMinutes: Int
   """When the recipe was created."""
@@ -15258,6 +15320,10 @@ type Recipe {
   """
   latestRevision: RecipeRevision
   """
+  How many people liked the recipe in the catalog; null when the source has no count
+  """
+  likes: Int
+  """
   The recipe's non-optional ingredients that the pantries in scope lack,
   pantry basics (water, salt, pepper, a cooking oil, sugar, flour) left out,
   in display order: that home's pantries with homeId, else every pantry you
@@ -15315,10 +15381,8 @@ type Recipe {
   rating4Count: Int!
   """Number of 5-star reviews."""
   rating5Count: Int!
-  """
-  The recipe's course or meal type, such as MAIN_COURSE or DESSERT; MAIN_COURSE unless set.
-  """
-  recipeCategory: RecipeCategory!
+  """statedCategory, with MAIN_COURSE in place of null."""
+  recipeCategory: RecipeCategory! @deprecated(reason: "Use statedCategory, which is null when nobody stated one")
   """
   The note an admin left with the last moderation decision. A rejection
   always carries one. Null for anyone but the author and admins.
@@ -15355,6 +15419,11 @@ type Recipe {
   sourceName: String
   """Web address of the recipe's original source, or null when not stated."""
   sourceUrl: URL
+  """
+  The course or meal type the recipe's source or author states, such as
+  MAIN_COURSE or DESSERT; null when neither states one.
+  """
+  statedCategory: RecipeCategory
   """
   Publication state. A DRAFT is visible only to its author and admins; a
   PUBLISHED recipe is visible to everyone, including anonymous viewers. New
@@ -15449,6 +15518,10 @@ type RecipeCaptureDraft {
   """
   description: String
   """
+  The diets the page says the recipe suits, never worked out from its ingredients; empty when it states none
+  """
+  diets: [Diet!]!
+  """
   The source's image, downloaded by the server into a RECIPE_IMAGE upload of
   the caller's: pass it as media.imageUploadKey to createRecipe. Null when
   the source names none or it could not be downloaded; it expires a day
@@ -15462,6 +15535,10 @@ type RecipeCaptureDraft {
   """
   name: String
   """
+  One serving's nutrition as the page states it; null when it states none
+  """
+  nutritionPerServing: RecipeNutrition
+  """
   Preparation time in minutes as the source states it; null when it states none
   """
   prepTimeMinutes: Int
@@ -15469,6 +15546,10 @@ type RecipeCaptureDraft {
   servings: Int
   """The publisher or site"""
   sourceName: String
+  """
+  The course or meal type the page states; null when it states none the catalog names
+  """
+  statedCategory: RecipeCategory
   """The method's steps read, in order, at most 100"""
   steps: [RecipeStep!]!
 }
@@ -15589,7 +15670,7 @@ enum RecipeCategory {
   DINNER
   """A lunch dish"""
   LUNCH
-  """A main course; a recipe's category when its author states none"""
+  """A main course"""
   MAIN_COURSE
   """A sauce"""
   SAUCE
@@ -15660,14 +15741,16 @@ type RecipeContent {
   originalAuthor: String
   """Preparation time in minutes; null when not stated"""
   prepTimeMinutes: Int
-  """The recipe's course or meal type"""
-  recipeCategory: RecipeCategory!
+  """statedCategory, with MAIN_COURSE in place of null"""
+  recipeCategory: RecipeCategory! @deprecated(reason: "Use statedCategory, which is null when nobody stated one")
   """Number of servings the recipe makes"""
   servings: Int!
   """Where the recipe came from, in free text; null when not stated"""
   sourceName: String
   """Web address of the recipe's original source; null when not stated"""
   sourceUrl: URL
+  """The course or meal type stated for the recipe; null when none is"""
+  statedCategory: RecipeCategory
   """Free-form labels; empty when none"""
   tags: [String!]!
   """The author's cooking tips; null when none"""
@@ -15789,7 +15872,9 @@ input RecipeFilters {
   intolerances: [Intolerance!]
   """Maximum total ready time (searchRecipesConnection)"""
   maxReadyTimeMinutes: Int
-  """Filter by meal-type category"""
+  """
+  Filter by meal-type category. MAIN_COURSE also matches a recipe stating none
+  """
   recipeCategory: RecipeCategory
   """
   Filter by status. `adminRecipesConnection` with PENDING_REVIEW is the
@@ -16109,7 +16194,7 @@ input RecipeMetadataInput {
   """
   difficulty: Difficulty
   """
-  The recipe's course or meal type; MAIN_COURSE when omitted at creation. Null is refused on update
+  The recipe's course or meal type; none is stated when omitted at creation, and null clears it on update
   """
   recipeCategory: RecipeCategory
   """
@@ -16405,6 +16490,21 @@ type RecipeSuggestion {
   The non-optional ingredients, pantry basics left out, the pantries in scope hold
   """
   usedIngredients: [RecipeIngredient!]!
+}
+
+"""What recipeSuggestions puts first"""
+enum RecipeSuggestionRanking {
+  """
+  What the pantry covers: recipes it covers by at least half, best covered
+  first, then those needing the fewest ingredients bought, then the most cooked
+  """
+  PANTRY_COVERAGE
+  """
+  The best rated and most popular: the catalog's score and likes, readers'
+  reviews and the caller's own rating. What the pantry covers, and stock about
+  to expire, decide only between recipes of close quality
+  """
+  QUALITY
 }
 
 """An answer to a consent request"""
@@ -19330,7 +19430,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = BrandList | BrandListEntry | Category | CookingLog | Currency | Device | DietaryRestriction | DismissedSuggestion | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | OfflineLimits | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Purchase | ReceiptParse | Recipe | RecipeCapture | RecipeIngredient | RecipeReview | ReviewHelpful | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListInvite | ShoppingListItem | StorageLocation | Store | StoreChain | Unit | User | UsualStore
+union SyncEntity = BrandList | BrandListEntry | Category | CookingLog | Currency | Device | DietaryRestriction | DismissedRecipe | DismissedSuggestion | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | OfflineLimits | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Purchase | ReceiptParse | Recipe | RecipeCapture | RecipeIngredient | RecipeReview | ReviewHelpful | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListInvite | ShoppingListItem | StorageLocation | Store | StoreChain | Unit | User | UsualStore
 
 """What changed in one scope since a cursor."""
 type SyncPage {
@@ -21381,6 +21481,38 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union UpdateProfileResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateProfilePayload | ValidationError
+
+"""Whether a recipe is kept out of a user's recipe suggestions."""
+input UpdateRecipeDismissalInput {
+  """True stops suggesting it; false lets it be suggested again."""
+  isDismissed: Boolean!
+  """
+  The recipe, which need not be saved; one the caller may open to dismiss it.
+  """
+  recipeId: ID!
+}
+
+"""What the updateRecipeDismissal mutation returns when it succeeds"""
+type UpdateRecipeDismissalPayload implements MutationPayload {
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+  """Whether the recipe is now dismissed."""
+  isDismissed: Boolean!
+  """The recipe the dismissal applies to."""
+  recipeId: ID!
+}
+
+"""
+Result of UpdateRecipeDismissal. UpdateRecipeDismissalPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union UpdateRecipeDismissalResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpdateRecipeDismissalPayload | ValidationError
 
 """
 Changes to a recipe the caller owns. An omitted field, or an omitted group

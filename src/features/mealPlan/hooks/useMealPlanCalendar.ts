@@ -9,6 +9,7 @@ import {
   isAfter,
   startOfDay,
 } from 'date-fns';
+import { WEEK_STARTS_ON } from '#domain/week';
 
 export type CalendarView = 'week' | 'month';
 
@@ -52,8 +53,8 @@ export function useMealPlanCalendar(options?: UseMealPlanCalendarOptions) {
 
   // Week days for the current week view
   const weekDays = (() => {
-    const start = startOfWeek(referenceDate, { weekStartsOn: 1 }); // Monday
-    const end = endOfWeek(referenceDate, { weekStartsOn: 1 });
+    const start = startOfWeek(referenceDate, { weekStartsOn: WEEK_STARTS_ON });
+    const end = endOfWeek(referenceDate, { weekStartsOn: WEEK_STARTS_ON });
     return eachDayOfInterval({ start, end });
   })();
 
@@ -61,7 +62,7 @@ export function useMealPlanCalendar(options?: UseMealPlanCalendarOptions) {
   const canGoPrevWeek = (() => {
     if (!minDate) return true;
     const prevWeekEnd = endOfWeek(subWeeks(referenceDate, 1), {
-      weekStartsOn: 1,
+      weekStartsOn: WEEK_STARTS_ON,
     });
     return !isBefore(startOfDay(prevWeekEnd), startOfDay(minDate));
   })();
@@ -69,7 +70,7 @@ export function useMealPlanCalendar(options?: UseMealPlanCalendarOptions) {
   const canGoNextWeek = (() => {
     if (!maxDate) return true;
     const nextWeekStart = startOfWeek(addWeeks(referenceDate, 1), {
-      weekStartsOn: 1,
+      weekStartsOn: WEEK_STARTS_ON,
     });
     return !isAfter(startOfDay(nextWeekStart), startOfDay(maxDate));
   })();

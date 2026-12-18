@@ -80,6 +80,11 @@ export interface PlannedMeal {
   readonly cookingLogId: string | null;
 }
 
+/** A meal read across plans, with the plan it is on. */
+export interface PlacedMeal extends PlannedMeal {
+  readonly mealPlanId: string;
+}
+
 /** What names a meal: its recipe, else its own name. */
 export type MealReference =
   | { readonly recipeId: string }

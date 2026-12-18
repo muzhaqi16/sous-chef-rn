@@ -8,7 +8,6 @@ import { eq } from 'drizzle-orm';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
 import {
   Difficulty,
-  RecipeCategory,
   RecipeStatus,
   type CreateRecipeInput,
   type RecipeIngredientInput,
@@ -19,6 +18,7 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import { isRecord } from '#utils/isRecord';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';
+import { isBadlyRated, liftsDismissal } from '#entities/recipe/domain/ratings';
 import { MEAL_PLAN_ITEM_TABLE } from '#entities/mealPlan/mealPlanRows.generated';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import {
@@ -45,6 +45,9 @@ import {
 } from '#entities/recipe/savedRecipeCard';
 import {
   REVIEW_HELPFUL_TABLE,
+  DISMISSED_RECIPE_TABLE,
+  dismissedRecipeRows,
+  type DismissedRecipeFields,
   SAVED_RECIPE_TABLE,
   savedRecipeRows,
   type SavedRecipeFields,
@@ -61,6 +64,7 @@ import {
   RecipeReviewForConflictDocument,
 } from './recipeConflict.generated';
 import { rowsOfRecipe } from './recipeRowFeed';
+import { updateRecipeDismissalWrite } from '#entities/recipe/recipeDismissalWrites';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -321,7 +325,7 @@ function statedContent(
   if (calories !== undefined) stated.caloriesPerServing = calories;
   if (metadata?.servings) stated.servings = metadata.servings;
   if (metadata?.difficulty) stated.difficulty = metadata.difficulty;
-  if (metadata?.recipeCategory) stated.recipeCategory = metadata.recipeCategory;
+  if (metadata?.recipeCategory) stated.statedCategory = metadata.recipeCategory;
   if (metadata?.cuisines) stated.cuisines = metadata.cuisines;
   if (dietary?.diets) stated.diets = dietary.diets;
   if (dietary?.healthGoals) stated.healthGoals = dietary.healthGoals;
@@ -363,7 +367,7 @@ function livePatch(
 const contentOf = (row: RecipeFields, lines: readonly Line[]): Content => ({
   __typename: 'RecipeContent',
   caloriesPerServing: row.caloriesPerServing,
-  recipeCategory: row.recipeCategory,
+  statedCategory: row.statedCategory,
   cookTimeMinutes: row.cookTimeMinutes,
   cuisines: row.cuisines,
   description: row.description,
@@ -429,7 +433,7 @@ function createdRow(
     cookTimeMinutes: cook,
     totalTimeMinutes: input.timing?.totalTimeMinutes ?? totalOf(prep, cook),
     difficulty: input.metadata?.difficulty ?? Difficulty.Medium,
-    recipeCategory: input.metadata?.recipeCategory ?? RecipeCategory.MainCourse,
+    statedCategory: input.metadata?.recipeCategory ?? null,
     cuisines: input.metadata?.cuisines ?? [],
     diets: input.dietary?.diets ?? [],
     healthGoals: input.dietary?.healthGoals ?? [],
@@ -514,7 +518,7 @@ function forkedRow(
     totalTimeMinutes: totalOf(source.prepTimeMinutes, source.cookTimeMinutes),
     servings: source.servings,
     difficulty: source.difficulty,
-    recipeCategory: source.recipeCategory,
+    statedCategory: source.statedCategory,
     cuisines: source.cuisines,
     caloriesPerServing: source.caloriesPerServing,
     nutritionPerServing: source.nutritionPerServing,
@@ -773,13 +777,67 @@ const addFavoriteRows: RowMutator<AddFavoriteInputs> = {
   },
 };
 
-/** An unsave takes the save away; its answer names only the key. */
-const removeFavoriteRows: RowMutator = {
-  apply: (edit, { variables }) => {
+/** The person's dismissal of a recipe; the device holds only theirs. */
+const dismissalOf = (
+  read: RowRead,
+  recipeId: string,
+): DismissedRecipeFields | undefined =>
+  read.select(
+    dismissedRecipeRows,
+    eq(dismissedRecipeRows.recipeId, recipeId),
+  )[0];
+
+/** A rating of 3 or more lets a dismissed recipe be suggested again, as the server lifts it. */
+function liftDismissal(
+  edit: RowEdit,
+  recipeId: string,
+  rating: number | null | undefined,
+): void {
+  const held = liftsDismissal(rating) ? dismissalOf(edit, recipeId) : undefined;
+  if (held) edit.remove(DISMISSED_RECIPE_TABLE, held.id);
+}
+
+export type RemoveFavoriteInputs = {
+  /** The signed-in account, whose dismissal an unsave may make. */
+  viewerId?: string;
+  now?: string;
+  /** What the unsave dismisses: the recipe, when its save was rated 1 or 2 as sent. */
+  dismissal?: DismissedRecipeFields | null;
+};
+
+/**
+ * An unsave takes the save away; its answer names only the key. The server
+ * dismisses a recipe whose save it rated 1 or 2, so the rating outlives it.
+ */
+const removeFavoriteRows: RowMutator<RemoveFavoriteInputs> = {
+  captures: ['dismissal'],
+  capture: (read, variables, { given: { viewerId, now } }) => {
+    const recipeId = recipeIdOf(variables);
+    const held = recipeId ? saveOf(read, recipeId) : undefined;
+    return {
+      dismissal:
+        held && viewerId && isBadlyRated(held.personalRating)
+          ? {
+              // The server's id for the dismissal, so the row it answers is this one.
+              id: `user:${viewerId}:${held.recipeId}`,
+              recipeId: held.recipeId,
+              createdAt: now ?? new Date().toISOString(),
+            }
+          : null,
+    };
+  },
+  apply: (edit, { variables, inputs: { dismissal } }) => {
     const recipeId = recipeIdOf(variables);
     const held = recipeId ? saveOf(edit, recipeId) : undefined;
     if (held) edit.remove(SAVED_RECIPE_TABLE, held.id);
+    if (dismissal && !edit.read(DISMISSED_RECIPE_TABLE, dismissal.id)) {
+      edit.put(DISMISSED_RECIPE_TABLE, dismissal);
+    }
   },
+  commit: (_read, { inputs: { dismissal } }) =>
+    dismissal
+      ? [{ table: DISMISSED_RECIPE_TABLE.name, row: { ...dismissal } }]
+      : [],
 };
 
 /** The fields a save's edit states; one it leaves out is unchanged. */
@@ -793,7 +851,15 @@ const savedFieldsRows: RowMutator<SavedFieldsInputs> = {
   apply: (edit, { variables, inputs: { fields } }) => {
     const recipeId = recipeIdOf(variables);
     const held = recipeId ? saveOf(edit, recipeId) : undefined;
-    if (held) edit.patch(SAVED_RECIPE_TABLE, held.id, fields);
+    if (!held) return;
+    // A form sends the rating back with its notes: one that stands lifts nothing.
+    if (
+      'personalRating' in fields &&
+      fields.personalRating !== held.personalRating
+    ) {
+      liftDismissal(edit, held.recipeId, fields.personalRating);
+    }
+    edit.patch(SAVED_RECIPE_TABLE, held.id, fields);
   },
 };
 
@@ -986,6 +1052,7 @@ const createReviewRows: RowMutator<ReviewInputs> = {
     const id = inputIdOf(variables);
     const { recipeId, rating, comment = null } = reviewInputOf(variables);
     if (!id || !recipeId || rating === undefined || !writerId) return;
+    liftDismissal(edit, recipeId, rating);
     if (
       !edit.read(RECIPE_TABLE, recipeId) ||
       edit.read(RECIPE_REVIEW_TABLE, id)
@@ -1026,6 +1093,10 @@ const updateReviewRows: RowMutator<ReviewInputs> = {
     const id = inputIdOf(variables);
     const held = id ? edit.read(RECIPE_REVIEW_TABLE, id) : null;
     if (!held) return;
+    const { rating } = reviewPatchOf(variables);
+    if (rating !== undefined && rating !== held.rating) {
+      liftDismissal(edit, held.recipeId, rating);
+    }
     edit.patch(RECIPE_REVIEW_TABLE, held.id, {
       ...reviewPatchOf(variables),
       updatedAt: now,
@@ -1227,4 +1298,5 @@ export const RECIPE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateRecipeReviewWrite,
   deleteRecipeReviewWrite,
   toggleReviewHelpfulWrite,
+  updateRecipeDismissalWrite,
 ];

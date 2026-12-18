@@ -12,6 +12,7 @@ import type { IngredientCover, PantryCover } from './pantryCover';
 /** A meal still to cook, and for how many. */
 export interface MealToShopFor {
   readonly id: string;
+  readonly mealPlanId: string;
   readonly plannedOn: string;
   readonly servings: number;
   /** Null for a meal that names no recipe. */
@@ -52,7 +53,6 @@ export interface DerivedShoppingList {
 }
 
 interface DeriveOptions {
-  readonly mealPlanId: string;
   readonly recipes: ReadonlyMap<string, PlannedRecipe>;
   readonly units: MeasuringUnits;
   readonly coverOf: PantryCover;
@@ -64,25 +64,42 @@ interface DeriveOptions {
 /** What is left of a need below this share of it is float noise, not food. */
 const COVERED_WITHIN = 1e-6;
 
-/**
- * The plan's meals from `today` on that nobody has cooked, first day first,
- * each for its own servings, else the plan's.
- */
-export const mealsToShopFor = (
-  meals: readonly (Pick<
+/** A plan's meals as a list is made from them. */
+interface PlanToShopFor {
+  readonly id: string;
+  /** How many a meal serves when it does not say. */
+  readonly servings: number;
+  readonly meals: readonly (Pick<
     PlannedMeal,
     'id' | 'plannedOn' | 'isCompleted' | 'servings'
-  > & { readonly recipe: { readonly id: string } | null })[],
-  { today, planServings }: { today: string; planServings: number },
+  > & { readonly recipe: { readonly id: string } | null })[];
+}
+
+/**
+ * The plans' meals from `today` on that nobody has cooked, first day first,
+ * each for its own servings, else its plan's; of these, the ones in `only`.
+ */
+export const mealsToShopFor = (
+  plans: readonly PlanToShopFor[],
+  { today, only }: { today: string; only?: ReadonlySet<string> },
 ): MealToShopFor[] =>
-  meals
-    .filter(meal => !meal.isCompleted && meal.plannedOn >= today)
-    .map(meal => ({
-      id: meal.id,
-      plannedOn: meal.plannedOn,
-      servings: meal.servings ?? planServings,
-      recipeId: meal.recipe?.id ?? null,
-    }))
+  plans
+    .flatMap(plan =>
+      plan.meals
+        .filter(
+          meal =>
+            !meal.isCompleted &&
+            meal.plannedOn >= today &&
+            (!only || only.has(meal.id)),
+        )
+        .map(meal => ({
+          id: meal.id,
+          mealPlanId: plan.id,
+          plannedOn: meal.plannedOn,
+          servings: meal.servings ?? plan.servings,
+          recipeId: meal.recipe?.id ?? null,
+        })),
+    )
     .sort((a, b) =>
       a.plannedOn < b.plannedOn ? -1 : a.plannedOn > b.plannedOn ? 1 : 0,
     );
@@ -141,7 +158,7 @@ function takeFrom(
   };
 }
 
-/** One item across the plan's meals. */
+/** One item across the meals. */
 interface PlannedItem {
   readonly name: string;
   readonly itemId: string | null;
@@ -176,7 +193,7 @@ const keyOf = ({ itemId, name }: PlannedIngredient): string =>
   itemId ?? `name:${name.trim().toLowerCase()}`;
 
 /**
- * The shopping list a plan's meals ask for, worked out on the device: what is
+ * The shopping list planned meals ask for, worked out on the device: what is
  * to buy in amounts a shop sells, what is at home, and the basics to check.
  * An item is one line unless its units do not convert; an optional ingredient
  * is left out.
@@ -185,7 +202,7 @@ export function deriveShoppingListFromMealPlan(
   meals: readonly MealToShopFor[],
   options: DeriveOptions,
 ): DerivedShoppingList {
-  const { mealPlanId, recipes, units, coverOf, mintId } = options;
+  const { recipes, units, coverOf, mintId } = options;
   const free = new Map<string, number>();
   const items = new Map<string, PlannedItem>();
 
@@ -221,7 +238,7 @@ export function deriveShoppingListFromMealPlan(
       const left = takeFrom(cover, needed, meal.plannedOn, free);
       if (left.isCovered) continue;
       const source: PlannedSource = {
-        mealPlanId,
+        mealPlanId: meal.mealPlanId,
         mealPlanItemId: meal.id,
         recipeId: recipe.id,
         recipeIngredientId: ingredient.id,

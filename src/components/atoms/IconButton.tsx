@@ -129,7 +129,9 @@ export const IconButton: React.FC<IconButtonProps> = ({
     accessibilityHint,
     accessibilityState: {
       disabled: disabled || loading,
-      ...(loading ? { busy: true } : {}),
+      // Stated either way: Android keeps a state key a later render leaves out,
+      // so a button once loading stays busy (react-native 0.88.2; seen on a device).
+      busy: loading,
       ...(selected === undefined ? {} : { selected }),
     },
     testID,
