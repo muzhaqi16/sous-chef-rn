@@ -5,14 +5,16 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { FormScreen } from '../FormScreen';
 
 beforeEach(() => jest.clearAllMocks());
 
-function EditForm({ unsavedChanges }: { unsavedChanges: boolean }) {
+function EditForm({ hasInput }: { hasInput: boolean }) {
   const { goBack } = useAppNavigation();
+  const { unsavedChanges } = useFormScreenExit(hasInput);
   return (
     <FormScreen
       title="Edit"
@@ -25,8 +27,8 @@ function EditForm({ unsavedChanges }: { unsavedChanges: boolean }) {
   );
 }
 
-const closeForm = async (unsavedChanges: boolean) => {
-  renderOnDevice(<EditForm unsavedChanges={unsavedChanges} />, {
+const closeForm = async (hasInput: boolean) => {
+  renderOnDevice(<EditForm hasInput={hasInput} />, {
     from: { name: 'Home' },
   });
   await userEvent.setup().press(closeButton());

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { usePreventRemoveContext, useRoute } from '@react-navigation/native';
 import { screen, userEvent } from '@testing-library/react-native';
 import {
   renderOnDevice,
@@ -12,6 +13,17 @@ import { useAppNavigation } from '../useAppNavigation';
 import { useFormScreenExit } from '../useFormScreenExit';
 
 beforeEach(() => jest.clearAllMocks());
+
+/** Hears whether the form is guarded, each time that changes. */
+const guarded = jest.fn();
+
+function GuardProbe() {
+  const { key } = useRoute();
+  const { preventedRoutes } = usePreventRemoveContext();
+  const held = preventedRoutes[key]?.preventRemove === true;
+  useEffect(() => guarded(held), [held]);
+  return null;
+}
 
 /** A form whose note is its input, saved by pressing Save. */
 function NoteForm() {
@@ -30,6 +42,7 @@ function NoteForm() {
         value={note}
         onChangeText={setNote}
       />
+      <GuardProbe />
     </FormScreen>
   );
 }
@@ -61,5 +74,16 @@ describe("a full-screen form's way out", () => {
 
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(screen.getByText(standInText('Home'))).toBeVisible();
+  });
+
+  it('stays guarded until a saved form is gone, so its header never changes as it leaves', async () => {
+    const user = await typeNote();
+    expect(guarded).toHaveBeenLastCalledWith(true);
+    guarded.mockClear();
+
+    await user.press(screen.getByRole('button', { name: t('labels.save') }));
+
+    expect(screen.getByText(standInText('Home'))).toBeVisible();
+    expect(guarded).not.toHaveBeenCalled();
   });
 });

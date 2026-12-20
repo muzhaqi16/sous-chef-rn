@@ -1,4 +1,4 @@
-import React, { useEffect, useEffectEvent, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -41,12 +41,12 @@ type WeekPlannerProps = StaticScreenProps<{ weekOf?: string } | undefined>;
 /** A week of dinners in two steps: three answers, then the week to accept. */
 export const WeekPlannerScreen: React.FC<WeekPlannerProps> = ({ route }) => {
   const { t } = useTranslation();
-  const { toMealPlanMain, toRecipeDetail, toShoppingListMain } =
+  const { navigation, toMealPlanMain, toRecipeDetail, toShoppingListMain } =
     useAppNavigation();
   const planner = useWeekPlanner(route.params?.weekOf);
   const { week, choosing } = planner;
   const [step, setStep] = useState<'answers' | 'week'>('answers');
-  const [landedOn, setLandedOn] = useState<'list' | 'plan' | null>(null);
+  const accepted = useRef(false);
   const sheet = useActiveSheet<{ type: 'pickDinner'; day: string }>();
 
   // The profile and the plans can land after the screen opened: they fill only
@@ -60,16 +60,11 @@ export const WeekPlannerScreen: React.FC<WeekPlannerProps> = ({ route }) => {
   });
 
   const showsWeek = step === 'week' && week !== null;
-  usePreventRemove(showsWeek && landedOn === null, () => setStep('answers'));
-
-  // From an Effect, as the guard above lifts at commit (`useFormScreenExit`).
-  const leave = useEffectEvent((to: 'list' | 'plan') => {
-    if (to === 'list') toShoppingListMain();
-    else toMealPlanMain();
+  // Up until the screen is gone, as `useFormScreenExit` keeps its own.
+  usePreventRemove(showsWeek, ({ data }) => {
+    if (accepted.current) navigation.dispatch(data.action);
+    else setStep('answers');
   });
-  useEffect(() => {
-    if (landedOn) leave(landedOn);
-  }, [landedOn]);
 
   if (!showsWeek) {
     return (
@@ -107,7 +102,10 @@ export const WeekPlannerScreen: React.FC<WeekPlannerProps> = ({ route }) => {
   const isEmpty = openNights === week.nights.length;
   const accept = async (withList: boolean) => {
     const landed = await planner.accept(withList);
-    if (landed) setLandedOn(landed);
+    if (!landed) return;
+    accepted.current = true;
+    if (landed === 'list') toShoppingListMain();
+    else toMealPlanMain();
   };
   const busy = planner.accepting !== null || choosing !== null;
   const nightChoosing = (day: string) =>

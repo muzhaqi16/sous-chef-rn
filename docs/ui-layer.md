@@ -182,10 +182,11 @@ because no check can tell them apart:
 - **`FormScreen`** is a screen with a form's chrome. The name is the only thing
   it shares with a modal.
   - **Unsaved input** (`ui.md` § Sheets and dialogs). `useFormScreenExit(hasInput)`
-    hands the form `unsavedChanges`, and while it is true, leaving by the
+    hands the form `unsavedChanges`, and while it holds input, leaving by the
     close, Back or a gesture asks "Discard changes?". A landed save calls
-    `leave`, which goes back from an Effect: `usePreventRemove` lifts its guard
-    at commit, so a `goBack` in the save handler would still meet it.
+    `leave`, which goes back through the guard without asking. The guard is
+    never lifted first: that changes the header of a screen being removed, and
+    `react-native-screens` then crashes on Android.
 
 ## Spacing
 
