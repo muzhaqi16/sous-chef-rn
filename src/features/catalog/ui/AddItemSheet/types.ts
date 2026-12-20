@@ -47,7 +47,6 @@ export interface AddItemSheetConfig<
   /** Defer the query past the sheet's open animation (a frame, then idle). */
   deferFetch: boolean;
   barcodeSource: 'pantry' | 'shoppingList';
-  addManuallyPosition: 'top' | 'bottom';
   emptyStateMessageKey: TranslationKey;
   emptyStateSubtextKey: TranslationKey;
 }

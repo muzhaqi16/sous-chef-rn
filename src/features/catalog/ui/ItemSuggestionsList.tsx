@@ -18,8 +18,6 @@ interface ItemSuggestionsListProps {
   searchQuery: string;
   /** Autocomplete suggestions from the API */
   suggestions: ItemSuggestion[];
-  /** Position of the "Add manually" option */
-  addManuallyPosition: 'top' | 'bottom';
   /** Sheet's testID prefix; names the "Add manually" row for e2e. */
   testIDPrefix: string;
   /** Callback when "Add manually" is pressed */
@@ -105,7 +103,7 @@ const AddManuallyOption = ({
 };
 
 // Secondary tone throughout so it doesn't compete with the accent-toned
-// "Add manually" call to action directly above it.
+// "Add manually" call to action.
 const ReportItemOption = ({ onPress }: { onPress: () => void }) => {
   const { t } = useTranslation();
 
@@ -127,7 +125,6 @@ const ReportItemOption = ({ onPress }: { onPress: () => void }) => {
 export const ItemSuggestionsList = ({
   searchQuery,
   suggestions,
-  addManuallyPosition,
   testIDPrefix,
   onAddManually,
   onSelectSuggestion,
@@ -139,15 +136,6 @@ export const ItemSuggestionsList = ({
   // With no results there is nothing to report.
   const showReportOption = !!onReportItem && hasResults;
   const noMatch = useNoMatchCopy(searchQuery);
-
-  const addManually = (
-    <AddManuallyOption
-      saysNoMatches={!hasResults && !noMatch.heldOnly}
-      searchQuery={searchQuery}
-      onPress={onAddManually}
-      testIDPrefix={testIDPrefix}
-    />
-  );
 
   return (
     <View>
@@ -161,7 +149,12 @@ export const ItemSuggestionsList = ({
           </Text>
         </View>
       ) : null}
-      {addManuallyPosition === 'top' && addManually}
+      <AddManuallyOption
+        saysNoMatches={!hasResults && !noMatch.heldOnly}
+        searchQuery={searchQuery}
+        onPress={onAddManually}
+        testIDPrefix={testIDPrefix}
+      />
       {suggestions.map((item, index) => (
         <SuggestionRow
           key={item.id}
@@ -172,7 +165,6 @@ export const ItemSuggestionsList = ({
           showImages={showImages}
         />
       ))}
-      {addManuallyPosition === 'bottom' && addManually}
       {!!showReportOption && <ReportItemOption onPress={onReportItem} />}
     </View>
   );

@@ -49,7 +49,6 @@ export const pantrySheetConfig: AddItemSheetConfig<PantryItemSuggestion> = {
   },
   deferFetch: true,
   barcodeSource: 'pantry',
-  addManuallyPosition: 'top',
   emptyStateMessageKey: 'addItemSheet.emptyTitle',
   emptyStateSubtextKey: 'addItemSheet.emptyPantrySubtext',
 };

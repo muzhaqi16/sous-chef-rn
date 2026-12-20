@@ -275,7 +275,6 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
               <ItemSuggestionsList
                 searchQuery={searchQuery}
                 suggestions={autocomplete.displayItems}
-                addManuallyPosition={config.addManuallyPosition}
                 testIDPrefix={config.testIDPrefix}
                 onAddManually={handleAddManually}
                 onSelectSuggestion={handleSelectSearchSuggestion}
