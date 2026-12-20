@@ -7,7 +7,7 @@ import {
 } from '#domain/acquisition';
 import { requirePlatform } from '#platform/install';
 import type { InstallReferral } from '#platform/ports';
-import { isUsageDataDeclined, signedInUserId } from '#store/accessors';
+import { signedInUserId, usageDataConsented } from '#store/accessors';
 import {
   attributedUserId,
   beginAsking,
@@ -21,10 +21,11 @@ import { logger } from '#utils/environment';
 
 /**
  * Where this install came from, for the account a registration creates: only
- * the install's first sign-up, and never when usage data is declined.
+ * the install's first sign-up, and only with consent: it names the account, so
+ * it has no anonymous form.
  */
 export function registrationAcquisition(): Acquisition | null {
-  if (attributedUserId() !== null || isUsageDataDeclined()) return null;
+  if (attributedUserId() !== null || !usageDataConsented()) return null;
   return installAcquisition();
 }
 

@@ -31,7 +31,10 @@ import { createResetManager } from './resetManager';
 import type { NavigationState } from './slices/navigationSlice';
 import { createNavigationSlice } from './slices/navigationSlice';
 import type { TelemetryState } from './slices/telemetrySlice';
-import { createTelemetrySlice } from './slices/telemetrySlice';
+import {
+  createTelemetrySlice,
+  effectiveUsageConsent,
+} from './slices/telemetrySlice';
 import type { NetworkState } from './slices/networkSlice';
 import { createNetworkSlice } from './slices/networkSlice';
 import { storage, zustandStorage } from '#store/deviceStorage';
@@ -324,7 +327,7 @@ setTelemetryStateSource({
       },
     );
   },
-  userConsent: () => useStore.getState().userConsent,
+  usageConsent: () => effectiveUsageConsent(useStore.getState()),
   isOnline: () => useStore.getState().isOnline,
 });
 

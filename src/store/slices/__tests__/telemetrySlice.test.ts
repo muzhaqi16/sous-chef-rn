@@ -1,5 +1,10 @@
 import { createTestStore } from '#/test-utils/createTestStore';
-import { telemetryDefaults } from '../telemetrySlice';
+import { deviceAt, IN_CHICAGO, IN_GERMANY } from '#/test-utils/deviceLocation';
+import { effectiveUsageConsent, telemetryDefaults } from '../telemetrySlice';
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 describe('telemetrySlice', () => {
   it('has initial state', () => {
@@ -79,36 +84,53 @@ describe('telemetrySlice', () => {
     });
   });
 
-  describe('setUserConsent', () => {
-    it('sets consent to true', () => {
-      const store = createTestStore();
-      store.getState().setUserConsent(true);
-      expect(store.getState().userConsent).toBe(true);
+  describe('usage consent', () => {
+    it.each([
+      { userConsent: null, usageOptInRequired: true, consents: false },
+      { userConsent: null, usageOptInRequired: false, consents: true },
+      { userConsent: true, usageOptInRequired: true, consents: true },
+      { userConsent: false, usageOptInRequired: false, consents: false },
+    ])('reads %o', ({ consents, ...state }) => {
+      expect(effectiveUsageConsent(state)).toBe(consents);
     });
 
-    it('denying consent disables everything', () => {
-      const store = createTestStore({
-        isEnabled: true,
-        enableMetrics: true,
-        enableLogs: true,
-      });
-      store.getState().setUserConsent(false);
-      expect(store.getState().userConsent).toBe(false);
-      expect(store.getState().isEnabled).toBe(false);
-      expect(store.getState().enableMetrics).toBe(false);
-      expect(store.getState().enableLogs).toBe(false);
+    it.each([
+      ['Germany', IN_GERMANY, true],
+      ['Chicago', IN_CHICAGO, false],
+      ['nowhere it can say', null, true],
+    ])('on a device in %s, is asked for: %s', (_name, place, required) => {
+      deviceAt(place);
+      const store = createTestStore();
+      expect(store.getState().usageOptInRequired).toBe(true);
+
+      store.getState().applyTelemetryDefaults();
+
+      expect(store.getState().usageOptInRequired).toBe(required);
     });
 
-    it('re-granting consent restores the env-derived flags', () => {
-      const store = createTestStore();
-      store.getState().setUserConsent(false);
-      store.getState().setUserConsent(true);
-      const state = store.getState();
-      expect(state.userConsent).toBe(true);
-      expect(state.isEnabled).toBe(telemetryDefaults().isEnabled);
-      expect(state.enableMetrics).toBe(telemetryDefaults().enableMetrics);
-      expect(state.enableLogs).toBe(telemetryDefaults().enableLogs);
-    });
+    it.each([true, false])(
+      'stores the answer %s, and leaves what telemetry sends alone',
+      answer => {
+        const flags = {
+          isEnabled: true,
+          enableMetrics: true,
+          enableLogs: true,
+        };
+        const store = createTestStore(flags);
+
+        store.getState().setUserConsent(answer);
+
+        expect(store.getState()).toMatchObject({
+          ...flags,
+          userConsent: answer,
+        });
+        expect(store.getState().getTelemetryConfig()).toMatchObject({
+          enabled: true,
+          enableMetrics: true,
+          enableLogs: true,
+        });
+      },
+    );
   });
 
   describe('getTelemetryConfig', () => {
@@ -125,19 +147,6 @@ describe('telemetrySlice', () => {
       expect(config.enableMetrics).toBe(true);
       expect(config.enableLogs).toBe(false);
       expect(config.enableConsoleInDev).toBe(true);
-    });
-
-    it('returns disabled config when consent is false', () => {
-      const store = createTestStore({
-        isEnabled: true,
-        enableMetrics: true,
-        enableLogs: true,
-        userConsent: false,
-      });
-      const config = store.getState().getTelemetryConfig();
-      expect(config.enabled).toBe(false);
-      expect(config.enableMetrics).toBe(false);
-      expect(config.enableLogs).toBe(false);
     });
 
     it('returns disabled when isEnabled is false', () => {

@@ -21,6 +21,7 @@ import { NotificationProvider } from '#features/notifications/components/Notific
 import { AlertProvider } from '#components/providers/AlertProvider';
 import { CoreDataProvider } from '#bootstrap/CoreDataProvider';
 import { OwedAccountSetup } from '#features/onboarding/ui/OwedAccountSetup';
+import { UsageConsentPrompt } from '#features/profile/ui/UsageConsentPrompt';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
 import { CoreSubscriptionProvider } from '#bootstrap/CoreSubscriptionProvider';
@@ -68,6 +69,8 @@ const App = () => {
                             content once the server refuses this build. In the
                             tree, so a native-stack modal or an alert covers it
                             until closed; a native Modal there would be lost.
+                        1c. UsageConsentPrompt - inside that gate, so a required
+                            update stays in front of it.
                         2. OfflineTransitionAnnouncer - renders null; reads the
                            offline/online transition to a screen reader once.
                         2b. OwedAccountSetup - renders null; finishes a setup
@@ -80,11 +83,13 @@ const App = () => {
                         <ThemedStatusBar />
                         <BackdropCoveredView style={styles.container}>
                           <UpdateRequiredGate>
-                            <AlertProvider>
-                              <NotificationProvider>
-                                <Navigation />
-                              </NotificationProvider>
-                            </AlertProvider>
+                            <UsageConsentPrompt>
+                              <AlertProvider>
+                                <NotificationProvider>
+                                  <Navigation />
+                                </NotificationProvider>
+                              </AlertProvider>
+                            </UsageConsentPrompt>
                           </UpdateRequiredGate>
                           <OfflineTransitionAnnouncer />
                           <OwedAccountSetup />

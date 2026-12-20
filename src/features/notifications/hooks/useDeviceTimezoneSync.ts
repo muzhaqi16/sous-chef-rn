@@ -5,7 +5,7 @@ import {
   applyAccountSettings,
   useAccount,
 } from '#entities/account/accountData';
-import { getDeviceTimezone } from '#features/notifications/utils/quietHours';
+import { getDeviceTimezone } from '#utils/deviceLocale';
 import { logger } from '#utils/environment';
 import { t } from '#i18n';
 import {

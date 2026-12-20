@@ -12,20 +12,6 @@ interface QuietHoursConfig {
 }
 
 /**
- * The device's IANA zone, or null. The API defaults `quietHoursTimezone` to
- * `"UTC"`, where a 22:00–08:00 window mutes 18:00–04:00 in New York — so the
- * client keeps the field on the device's zone, which is what makes the window
- * mean the user's own wall clock. Plain function: no try-catch in a hook body.
- */
-export function getDeviceTimezone(): string | null {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Minutes-since-midnight for `now` rendered in `timezone`. Falls back to the
  * device's local time when the timezone is missing or not recognized by Intl
  * (kept in a plain function so the try-catch never sits in a hook/component body).

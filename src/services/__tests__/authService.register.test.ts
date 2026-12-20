@@ -89,6 +89,7 @@ beforeEach(() => {
     authIsLoading: false,
     navigationState: 'auth',
     userConsent: null,
+    usageOptInRequired: false,
   });
   useInstallReferralStore.setState({
     acquisition: null,
@@ -144,8 +145,11 @@ describe('where the install came from', () => {
     expect(useInstallReferralStore.getState().attributedUserId).toBe(USER_ID);
   });
 
-  it('is left out when usage data is declined', async () => {
-    useStore.setState({ userConsent: false });
+  it.each([
+    ['usage data is declined', { userConsent: false }],
+    ['an opt-in is needed and not given', { usageOptInRequired: true }],
+  ])('is left out when %s', async (_case, consent) => {
+    useStore.setState(consent);
     useInstallReferralStore.setState({
       acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
     });

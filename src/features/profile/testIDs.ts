@@ -37,6 +37,10 @@ export const profileTestIDs = {
   /** One food the avoid sheet's search found. */
   avoidCandidate: (itemId: string) => `dietary-avoid-candidate-${itemId}`,
   settingsShareUsageDataSwitch: 'settings-share-usage-data-switch',
+  /** The launch prompt on usage data, where an opt-in is needed. */
+  usageConsentAllow: 'usage-consent-allow',
+  usageConsentDontAllow: 'usage-consent-dont-allow',
+  usageConsentPrivacyLink: 'usage-consent-privacy-link',
   /** The photo the crop screen loads before it can be cropped. */
   cropSourceImage: 'profile-crop-source-image',
 

@@ -3,6 +3,7 @@ import { Telemetry } from '#services/telemetry';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { requirePlatform } from '#platform/install';
 import { telemetryDefaults } from '#store/slices/telemetrySlice';
+import { deviceAt, IN_CHICAGO } from '#/test-utils/deviceLocation';
 import { STORAGE_KEY } from '#store/persistedKeys';
 import type { User } from '#store/slices/authSlice';
 
@@ -50,6 +51,19 @@ describe('handleStoreRehydration', () => {
       handleStoreRehydration(undefined, new Error('rehydrate boom'));
 
       expect(useStore.getState()).toMatchObject(telemetryDefaults());
+    });
+
+    it.each([
+      ['succeeds', undefined],
+      ['fails', new Error('rehydrate boom')],
+    ])('reads where the device is when hydration %s', (_outcome, error) => {
+      deviceAt(IN_CHICAGO);
+      useStore.setState({ usageOptInRequired: true });
+
+      handleStoreRehydration(undefined, error);
+      jest.mocked(Intl.DateTimeFormat).mockRestore();
+
+      expect(useStore.getState().usageOptInRequired).toBe(false);
     });
   });
 

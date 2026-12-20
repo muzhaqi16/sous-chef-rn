@@ -378,5 +378,13 @@
     "nameTooLong": "Emri nuk mund të kalojë 100 karaktere.",
     "pickList": "Zgjidh një listë",
     "alreadyOn": "Është tashmë në të"
+  },
+  "usageConsent": {
+    "title": "Të lidhen të dhënat e përdorimit me këtë pajisje?",
+    "message": "{{appName}} numëron cilat ekrane hapen dhe cilat veprime kryhen, për të parë çfarë funksionon dhe çfarë duhet rregulluar. Nëse e lejon, të tuat lidhen me këtë pajisje. Nëse jo, ato numërohen në mënyrë anonime.",
+    "changeLater": "Mund ta ndryshosh në çdo kohë te Cilësimet e aplikacionit.",
+    "privacyLink": "Politika e privatësisë",
+    "allow": "Lejo",
+    "dontAllow": "Mos lejo"
   }
 }

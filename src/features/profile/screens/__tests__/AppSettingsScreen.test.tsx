@@ -15,7 +15,6 @@ import { useDisplayStore } from '#store/displayStore';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { Telemetry } from '#services/telemetry';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { RecordConsentDocument } from '#operations/user/user.generated';
 import { AccountRowDocument } from '#entities/account/account.generated';
@@ -91,6 +90,7 @@ beforeEach(() => {
   });
   useStore.setState({
     userConsent: null,
+    usageOptInRequired: false,
     isOnline: true,
     apiReachable: true,
   });
@@ -197,9 +197,6 @@ describe('app settings', () => {
       showNavigationLabels: false,
     });
     expect(useStore.getState().userConsent).toBe(false);
-    expect(Telemetry.updateConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ enabled: false }),
-    );
   });
 
   describe('receipt photos', () => {
@@ -286,11 +283,22 @@ describe('app settings', () => {
     });
   });
 
-  it('reads usage sharing as on before it is chosen', async () => {
-    await openSettings();
+  it.each([
+    ['off where an opt-in is needed', true, false],
+    ['on where none is', false, true],
+  ])(
+    'reads usage sharing, before it is chosen, as %s',
+    async (_case, usageOptInRequired, on) => {
+      useStore.setState({ usageOptInRequired });
+      await openSettings();
+      expect(shown(profileTestIDs.settingsShareUsageDataSwitch)).toBe(on);
 
-    expect(shown(profileTestIDs.settingsShareUsageDataSwitch)).toBe(true);
-  });
+      flip(profileTestIDs.settingsShareUsageDataSwitch, !on);
+
+      expect(shown(profileTestIDs.settingsShareUsageDataSwitch)).toBe(!on);
+      expect(useStore.getState().userConsent).toBe(!on);
+    },
+  );
 
   it('replays the tips, turning them on, and says so', async () => {
     const server = await openSettings(saving());

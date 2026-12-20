@@ -11,6 +11,7 @@ import { toastService } from '#services/toastService';
 import { useIngredientPaste } from '../useIngredientPaste';
 
 jest.mock('#utils/deviceLocale', () => ({
+  ...jest.requireActual('#utils/deviceLocale'),
   getDeviceLocale: () => 'en-AU',
 }));
 

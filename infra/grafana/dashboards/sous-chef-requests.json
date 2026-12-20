@@ -549,7 +549,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(10, sum by (error_code) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"GraphQL Error in \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | line_format `{{ if .error_extensions }}{{ .error_extensions }}{{ else }}{}{{ end }}` | json error_code=\"code\" | label_format error_code=`{{ if .error_code }}{{ .error_code }}{{ else }}none{{ end }}` [$__range])))",
+          "expr": "topk(10, sum by (error_code) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"GraphQL Error in \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | line_format `{{ if .error_extensions }}{{ .error_extensions }}{{ else }}{}{{ end }}` | json extension_code=\"code\" | label_format error_code=`{{ if .error_code }}{{ .error_code }}{{ else if .extension_code }}{{ .extension_code }}{{ else }}none{{ end }}` [$__range])))",
           "refId": "A",
           "queryType": "instant",
           "legendFormat": "{{error_code}}"
@@ -569,7 +569,7 @@
         "type": "loki",
         "uid": "${DS_LOKI}"
       },
-      "description": "Network failures by their message in the selected range: a status code names a gateway or server, otherwise the connection failed.",
+      "description": "Network failures by their message in the selected range: a status code names a gateway or server, otherwise the connection failed. A record sent without consent carries no message, so it is not in this panel.",
       "id": 8,
       "fieldConfig": {
         "defaults": {
@@ -598,7 +598,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(10, sum by (error_message) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"GraphQL Network Error in \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" [$__range])))",
+          "expr": "topk(10, sum by (error_message) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"GraphQL Network Error in \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | error_message != \"\" [$__range])))",
           "refId": "A",
           "queryType": "instant",
           "legendFormat": "{{error_message}}"

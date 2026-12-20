@@ -4,6 +4,7 @@ import type { RootState } from './index';
 import { storeApi } from './index';
 import { holdsSessionTokens, isSignedIn } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
+import { effectiveUsageConsent } from './slices/telemetrySlice';
 import { isApiUnavailable } from './slices/networkSlice';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
 import {
@@ -271,9 +272,17 @@ export const useHapticFeedbackOn = () =>
 export const useSetPhoneAsksHighContrast = () =>
   useDisplayStore(state => state.setPhoneAsksHighContrast);
 
-/** Whether the person shares usage data; null until asked. */
-export const useUsageDataConsent = () =>
-  useAppStore(state => state.userConsent);
+/** Whether usage data may name this device: the answer given, or its default. */
+export const useUsageDataConsent = () => useAppStore(effectiveUsageConsent);
+
+/** This device needs an answer on usage data, and has none yet. */
+export const useUsageDataUnanswered = () =>
+  useAppStore(
+    state =>
+      state.isHydrated &&
+      state.usageOptInRequired &&
+      state.userConsent === null,
+  );
 
 /** Core data has loaded app-wide, so reference data may warm. */
 /** When the held brands were fetched; null when they are due again. */
