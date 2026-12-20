@@ -302,7 +302,7 @@
     "cannotAddExternalIngredients": "Përbërësit nga recetat e jashtme nuk mund të shtohen ende. Ruaj recetën fillimisht.",
     "ingredientsCount": "Përbërësit ({{count}})",
     "unnamedIngredient": "Përbërës pa emër",
-    "optionalSuffix": " (opsional)",
+    "optionalSuffix": "(opsional)",
     "instructionsCount": "Udhëzimet ({{count}})",
     "tapToAddInstruction": "Trokit për të shtuar udhëzim...",
     "difficultyLabel": {

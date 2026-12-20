@@ -61,8 +61,12 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
               {ingredient.name || t('recipes.unnamedIngredient')}
             </Text>
             <Text role="caption" tone="secondary" style={styles.ingredientMeta}>
-              {rowDetail(ingredient)}
-              {ingredient.isOptional ? t('recipes.optionalSuffix') : ''}
+              {[
+                rowDetail(ingredient),
+                ingredient.isOptional ? t('recipes.optionalSuffix') : '',
+              ]
+                .filter(part => part !== '')
+                .join(' ')}
             </Text>
           </AppPressable>
           <IconButton

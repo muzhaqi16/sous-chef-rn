@@ -53,6 +53,15 @@ describe('RecipeIngredientList', () => {
     expect(screen.getByText('to taste')).toBeTruthy();
   });
 
+  it.each([
+    ['after the amount', 2, '2 (optional)'],
+    ['alone when no amount is stated', null, '(optional)'],
+  ])('marks an optional ingredient %s', (_where, quantity, detail) => {
+    renderList([ingredient({ quantity, isOptional: true })]);
+    // The default normalizer trims, which would hide a stray space.
+    expect(screen.getByText(detail, { normalizer: text => text })).toBeTruthy();
+  });
+
   // Remove inside the edit press would be swallowed by it, for a screen
   // reader and a tap alike.
   describe('the remove button', () => {

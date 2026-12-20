@@ -302,7 +302,7 @@
     "cannotAddExternalIngredients": "Aún no se pueden añadir ingredientes de recetas externas. Guarda la receta primero.",
     "ingredientsCount": "Ingredientes ({{count}})",
     "unnamedIngredient": "Ingrediente sin nombre",
-    "optionalSuffix": " (opcional)",
+    "optionalSuffix": "(opcional)",
     "instructionsCount": "Instrucciones ({{count}})",
     "tapToAddInstruction": "Toca para añadir instrucción...",
     "difficultyLabel": {
