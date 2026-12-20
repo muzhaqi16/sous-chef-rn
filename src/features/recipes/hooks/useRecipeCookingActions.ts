@@ -15,8 +15,10 @@ import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { generateEntityId } from '#utils/generateEntityId';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { awaitsServer } from '#apollo/utils/settleMutation';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
+import { usesWithoutAccount } from '#store/accessors';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { cappedNames } from '#utils/cappedNames';
 import type { CookConfirmOutcome } from '#features/recipes/types';
@@ -144,7 +146,7 @@ export function useRecipeCookingActions({
     }
     return {
       failure: settled.failure,
-      queued: settled.status === 'queued',
+      queued: awaitsServer(settled),
       skipped,
       // The stacks it recorded a draw on: a draw stops at what a stack holds,
       // and an ingredient no stack serves draws nothing and is not skipped.
@@ -278,16 +280,20 @@ export function useRecipeCookingActions({
       toastService.error(t('recipes.cookExternalError'));
       return 'done';
     }
+    const cook = () => {
+      // The server picks the stacks a cook draws on.
+      if (usesWithoutAccount()) return recordWithoutDeducting(recipeId, input);
+      if (input.useGranularDeduction) return cookAfterReview(recipeId, input);
+      return cookAsEntered({
+        recipeId,
+        servings: input.servings,
+        shouldDeductFromPantry: input.shouldDeductFromPantry,
+        notes: input.notes,
+      });
+    };
     let outcome: CookConfirmOutcome = 'retry';
     await runCook(async () => {
-      outcome = input.useGranularDeduction
-        ? await cookAfterReview(recipeId, input)
-        : await cookAsEntered({
-            recipeId,
-            servings: input.servings,
-            shouldDeductFromPantry: input.shouldDeductFromPantry,
-            notes: input.notes,
-          });
+      outcome = await cook();
     });
     return outcome;
   };

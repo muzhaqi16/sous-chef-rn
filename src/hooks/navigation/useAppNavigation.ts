@@ -108,6 +108,7 @@ export function useAppNavigation() {
       ),
     toJoinByShareCode: (shareCode: string) =>
       navigation.navigate('JoinByShareCode', { shareCode }),
+    toJoinByLink: (code: string) => navigation.navigate('JoinByLink', { code }),
     /** A resolver screen hands off to the join screen and leaves the stack. */
     replaceWithJoinHomeByCode: (joinCode: string) =>
       navigation.dispatch(replaceAction('JoinHomeByCode', { joinCode })),

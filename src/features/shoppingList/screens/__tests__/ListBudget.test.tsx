@@ -1,5 +1,7 @@
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { formatCurrency } from '#utils/formatters/number';
@@ -87,6 +89,14 @@ describe('ListBudget', () => {
     expect(at(shoppingListTestIDs.listSavings)).toBeLessThan(
       at(shoppingListTestIDs.listPriceSettings),
     );
+  });
+
+  it('compares no stores without an account, the list’s own money staying', () => {
+    renderScreen();
+    act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
+
+    expect(screen.queryByTestId(shoppingListTestIDs.listSavings)).toBeNull();
+    expect(screen.getByTestId(shoppingListTestIDs.costToGo)).toBeTruthy();
   });
 
   it('offers the owner the budget, store and tracking controls', () => {

@@ -60,11 +60,21 @@ export interface NetworkState {
 }
 
 /**
- * The app's one answer to "are we offline?": no connection, or the API proven
- * down. Queries are served from the cache and mutations queue. Features read it
- * through `useIsApiUnavailable`; raw `isOnline` belongs to transport.
+ * The app's one answer to "can the server be asked?": not with no connection,
+ * the API proven down, or no account. Queries are served from the cache and
+ * mutations queue, or stay on the phone. Features read it through
+ * `useIsApiUnavailable`; raw `isOnline` belongs to transport.
  */
 export const isApiUnavailable = (
+  state: Pick<NetworkState, 'isOnline' | 'apiReachable'> &
+    Partial<Pick<RootState, 'deviceProfile'>>,
+): boolean => !!state.deviceProfile || isApiOutOfReach(state);
+
+/**
+ * No connection, or the API proven down: the transport's view. A sign-in and a
+ * session's revocation ask it, as both run while the app has no account.
+ */
+export const isApiOutOfReach = (
   state: Pick<NetworkState, 'isOnline' | 'apiReachable'>,
 ): boolean => state.apiReachable === false || shouldTreatAsOffline(state);
 

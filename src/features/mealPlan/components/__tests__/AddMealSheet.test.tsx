@@ -6,7 +6,10 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { theSaves, type SaveSeed } from '#/test-utils/builders/recipe';
+import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { aRecipe, theSaves, type SaveSeed } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   renderOnDevice,
@@ -119,6 +122,30 @@ describe('AddMealSheet', () => {
       openSheet(undefined, undefined, []);
 
       expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeVisible();
+    });
+
+    it('are followed by the ones they wrote, found by name too', async () => {
+      const mine = { id: 'user-1', name: 'Sam' };
+      renderOnDevice(<AddMealSheet {...defaultProps} />, {
+        seed: [
+          anAccount({ id: mine.id }),
+          aRecipe({ id: 'own-1', name: 'Milk rice', author: mine }),
+          aRecipe({
+            id: PASTA.recipeId,
+            name: 'Pasta Carbonara',
+            author: mine,
+          }),
+          theSaves(PASTA),
+        ],
+        link: searching().link,
+      });
+      expect(screen.getAllByText('Pasta Carbonara')).toHaveLength(1);
+      expect(screen.getByText('Milk rice')).toBeVisible();
+
+      await typeQuery('milk');
+
+      expect(screen.getByText('Milk rice')).toBeVisible();
+      expect(screen.queryByText('Pasta Carbonara')).toBeNull();
     });
 
     afterEach(() => {
@@ -320,6 +347,20 @@ describe('AddMealSheet', () => {
         screen.getByText(t('errors.offlineSearchUnavailable')),
       ).toBeVisible();
     });
+  });
+
+  it('keeps the matches it holds without an account, and says the rest needs one', async () => {
+    openSheet();
+    act(() =>
+      seedDevice(
+        aRecipe({ id: PASTA.recipeId, name: 'Pasta Carbonara' }),
+        aDeviceProfile(),
+      ),
+    );
+    await typeQuery('pasta');
+
+    expect(screen.getByText('Pasta Carbonara')).toBeVisible();
+    expect(screen.getByText(t('errors.searchNeedsAccount'))).toBeVisible();
   });
 
   it('asks the catalog only when Search is pressed, never while typing', async () => {

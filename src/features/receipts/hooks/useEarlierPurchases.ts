@@ -4,7 +4,7 @@ import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { fetchPage } from '#hooks/utils/fetchPage';
-import { useUserId } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 import { useReceiptDraft } from '../store/receiptDraftStore';
 import type { EarlierPurchase } from '../domain/earlierPurchase';
 import { ownPurchases } from '../offline/earlierPurchases';
@@ -30,7 +30,7 @@ const WINDOW_DAYS = 14;
 export function useEarlierPurchases(itemId: string | null): EarlierPurchases {
   const client = useApolloClient();
   const { currentHome } = useCurrentPantry();
-  const userId = useUserId();
+  const userId = useAccountUser()?.id;
   const receiptDay = useReceiptDraft()?.purchasedOn;
   const homeId = currentHome?.id;
   const end = receiptDay ? new Date(`${receiptDay}T23:59:59`).getTime() : null;

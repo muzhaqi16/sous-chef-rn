@@ -6,6 +6,7 @@ import {
 } from '#apollo/refetchEvents';
 import { startPersistedStores } from '#store/persistedStores';
 import { startCountingDaysOfUse } from '#services/telemetry/reviewPrompt';
+import { prepareRowsOnceOpen } from './deviceProfileRows';
 import { followDeviceLanguage } from './followDeviceLanguage';
 
 export interface CoreStartOptions {
@@ -19,8 +20,9 @@ export interface CoreStartOptions {
 /**
  * Starts the core, once, at the host's module scope after its install: the
  * persisted stores hydrate (already, where a headless entry started them), days
- * of use start counting, the app's language follows the phone's, and the
- * client's resync sources connect.
+ * of use start counting, the app's language follows the phone's, a phone with
+ * no account gets the rows it starts from, and the client's resync sources
+ * connect.
  */
 export function startCore({
   client,
@@ -30,5 +32,6 @@ export function startCore({
   startPersistedStores();
   startCountingDaysOfUse();
   followDeviceLanguage();
+  prepareRowsOnceOpen();
   connectResyncSources(client, { onNavigation, scopeOnScreen });
 }

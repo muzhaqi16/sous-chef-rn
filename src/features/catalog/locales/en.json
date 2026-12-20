@@ -342,6 +342,7 @@
   },
   "autocomplete": {
     "offlineTitle": "Search unavailable offline",
+    "needsAccountTitle": "Searching needs an account",
     "offlineSubtitle": "You can still type a custom value and press done",
     "selectStorageLocation": "Select a storage location",
     "storageLocationPlaceholder": "Select storage location",
@@ -467,7 +468,9 @@
     "typeToAdd": "Not on the list? Type its name to add it.",
     "addedToStores": "Added to your stores",
     "needsConnectionTitle": "Finding stores needs a connection",
+    "needsAccountTitle": "Finding stores needs an account",
     "needsConnectionBody": "These are the stores you shop at. Connect to find others.",
+    "needsAccountBody": "These are the stores you shop at. Type a name to add another.",
     "nothingNear": "No stores found near here.",
     "nothingNamed": "No stores match “{{term}}”.",
     "hint": "Search by name, or enter a zip code to see the stores near it.",

@@ -6,6 +6,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   EdgeServer,
   renderOnDevice,
@@ -226,6 +227,23 @@ describe('app settings', () => {
           },
         }));
     };
+
+    it('are not asked about without an account, which reads no receipts', async () => {
+      renderOnDevice(<AppSettingsScreen />, {
+        seed: [
+          anAccount({ id: 'device-1' }),
+          aDeviceProfile({ id: 'device-1' }),
+        ],
+      });
+      await act(async () => undefined);
+
+      expect(
+        screen.getByTestId(profileTestIDs.settingsShowTutorialsSwitch),
+      ).toBeVisible();
+      expect(
+        screen.queryByTestId(profileTestIDs.settingsReceiptPhotosSwitch),
+      ).toBeNull();
+    });
 
     // The answer given on another device, which this one never recorded.
     it("shows the account's answer", async () => {

@@ -1,6 +1,6 @@
 import { asc, desc, eq, isNull, ne, or } from 'drizzle-orm';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useSyncExternalStore } from 'react';
 import { positionOf, subscribeToPositions } from '#replica/feedPositions';
@@ -21,7 +21,7 @@ import {
   type ShoppingListCollaboratorRow,
   type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
-import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { holdsKind, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
@@ -238,7 +238,8 @@ export function useRowLineGone(listId: string | null): boolean {
   );
   const readInFull = useSyncExternalStore(
     subscribeToPositions,
-    () => !!store && !!listId && !!positionOf(listId)?.cursor,
+    () =>
+      !!store && !!listId && (store.ownsRows || !!positionOf(listId)?.cursor),
   );
   const outOfReach = !!listId && reach !== null && !reach.has(listId);
   return outOfReach || readInFull;

@@ -150,6 +150,7 @@
     "removeMemberA11y": "Rimuovi membro",
     "failedToUpdateShareSettings": "Impossibile aggiornare le impostazioni di condivisione",
     "sharingOfflineMessage": "Condivisione non disponibile offline",
+    "sharingNeedsAccount": "Per condividere serve un account",
     "sharingOfflineDescription": "Connettiti a internet per invitare membri o gestire la condivisione.",
     "invitedOn": "Invitato il {{date}}",
     "statusActive": "Attivo",

@@ -20,6 +20,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { BaseSuggestionItem } from '#features/catalog/types';
 import { useOpening } from '#hooks/ui/useOpening';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 /**
  * How many rows each section shows in the overview before a "More" affordance
@@ -47,6 +48,7 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   renderDetails,
 }: AddItemSheetContentProps<T>) {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const insets = useSafeAreaInsets();
   const searchBarRef = useRef<SearchBarRef>(null);
 
@@ -169,6 +171,9 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
       ];
     });
 
+  // The server makes them, so without an account there are none to miss.
+  const leavesSuggestionsOut =
+    withoutAccount && suggestions.state === 'offline';
   const suggestionsView =
     suggestions.state === 'loading' ? (
       <View style={styles.centeredSpinner}>
@@ -280,10 +285,12 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
                 onSelectSuggestion={handleSelectSearchSuggestion}
                 showBrands={false}
                 showImages={showImages}
-                onReportItem={() => setStep('report')}
+                onReportItem={
+                  withoutAccount ? undefined : () => setStep('report')
+                }
               />
             </BottomSheetScrollView>
-          ) : shouldRenderSuggestions ? (
+          ) : shouldRenderSuggestions && !leavesSuggestionsOut ? (
             suggestionsView
           ) : null}
         </ListWithControls>

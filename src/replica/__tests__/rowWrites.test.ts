@@ -127,6 +127,72 @@ beforeEach(() => {
   });
 });
 
+describe('a write kept on the phone', () => {
+  it('becomes the row held, with no copy under it', () => {
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    rows.begin(rename);
+
+    rows.keep(rename.id);
+
+    expect(shown('a')).toMatchObject({ name: 'Oat milk' });
+    expect(shadows()).toEqual([]);
+    expect(rows.pending()).toEqual([]);
+  });
+
+  it('leaves a later write able to go back to it', () => {
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    const tick = write('Tick', { id: 'a' });
+    rows.begin(rename);
+    rows.begin(tick);
+
+    rows.keep(rename.id);
+    expect(shown('a')).toMatchObject({ name: 'Oat milk', done: true });
+
+    rows.drop(tick.id);
+    expect(shown('a')).toMatchObject({ name: 'Oat milk', done: false });
+    expect(shadows()).toEqual([]);
+  });
+
+  it.each(['kept', 'dropped'] as const)(
+    'stands over an earlier write that is %s after it',
+    ended => {
+      const first = write('Rename', { id: 'a', name: 'First' });
+      const last = write('Rename', { id: 'a', name: 'Last' });
+      rows.begin(first);
+      rows.begin(last);
+
+      rows.keep(last.id);
+      if (ended === 'kept') rows.keep(first.id);
+      else rows.drop(first.id);
+
+      expect(shown('a')).toMatchObject({ name: 'Last' });
+      expect(shadows()).toEqual([]);
+      expect(rows.pending()).toEqual([]);
+    },
+  );
+
+  it('is refused where the rows could not show it', () => {
+    jest.spyOn(errorService, 'reportError').mockImplementation(() => {});
+    const broken = write('Broken', { id: 'a' });
+    rows.begin(broken);
+
+    expect(rows.keep(broken.id)).toBe(false);
+
+    rows.drop(broken.id);
+    expect(shown('a')).toMatchObject({ name: 'Milk' });
+  });
+
+  it('takes a removed row away for good', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.keep(remove.id);
+
+    expect(shown('a')).toBeNull();
+    expect(shadows()).toEqual([]);
+  });
+});
+
 describe('server rows', () => {
   it('keeps a newer copy over an older answer', () => {
     rows.applyServer({ rows: [server({ id: 'a', version: 2, name: 'Old' })] });

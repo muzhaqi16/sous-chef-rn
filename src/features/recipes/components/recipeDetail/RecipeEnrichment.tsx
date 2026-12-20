@@ -7,6 +7,7 @@ import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import type { RecipeStatus } from '#entities/recipe/domain/recipe';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 type MacroField = Exclude<keyof RecipeNutritionFacts, 'calories'>;
 
@@ -81,6 +82,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
   revisionRejectionNote,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const calories = caloriesPerServing ?? nutrition?.calories ?? null;
   const nutrients = macroRows(nutrition);
   const hasNutrition = calories !== null || nutrients.length > 0;
@@ -167,8 +169,9 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
         </View>
       )}
 
-      {/* Only the author sees a recipe that is not published. */}
-      {status === 'DRAFT' && (
+      {/* Only the author sees a recipe that is not published; with no account
+          none ever is. */}
+      {status === 'DRAFT' && !withoutAccount && (
         <View style={styles.status}>
           <View style={styles.metaLine}>
             <Icon name="eye-off-outline" size="2xsPlus" tone="textSecondary" />

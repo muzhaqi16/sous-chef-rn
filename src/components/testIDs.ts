@@ -41,6 +41,7 @@ export const kitTestIDs = {
   alertModalBehind: 'alert-modal-behind',
   stateLoading: 'state-loading',
   stateOffline: 'state-offline',
+  stateNeedsAccount: 'state-needs-account',
   stateError: 'state-error',
   stateUnavailable: 'state-unavailable',
   /** `PaginatedHistoryScreen`'s list. */

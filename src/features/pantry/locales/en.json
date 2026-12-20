@@ -131,6 +131,7 @@
     "reasonSpoiled": "Spoiled",
     "reasonTaste": "Taste",
     "offlineTitle": "No data offline",
+    "needsAccountTitle": "Pantry charts need an account",
     "offlineDescription": "These charts haven't been loaded for this period yet. Reconnect to see them."
   },
   "pantrySort": {

@@ -1,6 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { theReference } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -125,6 +127,35 @@ describe('ShoppingListItemDetail', () => {
         standInText('PurchaseHistory', { itemId: 'si1', itemName: 'Bread' }),
       ),
     ).toBeVisible();
+  });
+
+  it('has no purchase history without an account, which the server counts', () => {
+    openDetail(bread());
+    expect(screen.getByText(t('labels.purchaseHistory'))).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(screen.queryByText(t('labels.purchaseHistory'))).toBeNull();
+    expect(
+      screen.getByText(t('shoppingListScreens.additionalDetails')),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['its own label', { unitName: 'jugs' }, '2 jugs'],
+    ['its unit’s symbol, for a line with no label', {}, '2 gal'],
+  ])('shows the amount with %s', (_what, label, amount) => {
+    openDetail(
+      aListLine({
+        id: 'si1',
+        name: 'Milk',
+        quantity: 2,
+        unit: 'gal',
+        ...label,
+      }),
+    );
+
+    expect(screen.getByText(amount)).toBeVisible();
   });
 
   it('does not call a line still to buy purchased', () => {

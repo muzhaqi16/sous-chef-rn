@@ -16,6 +16,7 @@ import {
   useIsHydrated,
   useUser,
   usePostLoginState,
+  useUsesWithoutAccount,
   useVerificationSkipped,
 } from '#store/useAppStore';
 import type { NavigationState } from '#store/slices/appSlice';
@@ -237,8 +238,11 @@ const INTERACTIVE_GATES = new Set<NavigationState>([
 function resolveNavTarget(
   user: ReturnType<typeof useUser>,
   verificationSkipped: boolean,
+  withoutAccount: boolean,
 ): NavigationState {
   if (!user) return 'auth';
+  // No account, so no email to verify.
+  if (withoutAccount) return user.isOnboarded ? 'main_app' : 'onboarding';
   // `verificationSkipped` lets an unverified account past this gate; re-opening
   // the verification screen clears it, so this derive agrees with where the user
   // already is in both directions.
@@ -257,6 +261,7 @@ export function Navigation() {
   const { navigationState, postLoginCredentials, setNavigationState } =
     usePostLoginState();
   const verificationSkipped = useVerificationSkipped();
+  const withoutAccount = useUsesWithoutAccount();
 
   // Emits only when the route NAME changes; animation, gesture and params-only
   // state ticks are filtered out.
@@ -280,7 +285,11 @@ export function Navigation() {
   useEffect(() => {
     if (isHydrated && !hasInitialized.current) {
       hasInitialized.current = true;
-      const target = resolveNavTarget(user, verificationSkipped);
+      const target = resolveNavTarget(
+        user,
+        verificationSkipped,
+        withoutAccount,
+      );
 
       // THIS launch's target, never the persisted `navigationState`, which
       // holds the PREVIOUS session's screen here; `noteInteractiveGate()` is a
@@ -292,11 +301,20 @@ export function Navigation() {
 
       setNavigationState(target);
     }
-  }, [isHydrated, user, verificationSkipped, setNavigationState]);
+  }, [
+    isHydrated,
+    user,
+    verificationSkipped,
+    withoutAccount,
+    setNavigationState,
+  ]);
 
   useEffect(() => {
     if (!isHydrated || !hasInitialized.current) return;
-    const target = resolveNavTarget(user, verificationSkipped);
+    const target = resolveNavTarget(user, verificationSkipped, withoutAccount);
+    // Sign-in opened over the app by a person with no account: it stays until
+    // they sign in or go back.
+    if (withoutAccount && navigationState === 'auth') return;
     // A user-prop change must not yank a pending post-login gate into main_app:
     // biometric enrollment and the RememberMe prompt own that transition, and
     // setAuth fires before the gate commits.
@@ -313,6 +331,7 @@ export function Navigation() {
     navigationState,
     postLoginCredentials,
     verificationSkipped,
+    withoutAccount,
     setNavigationState,
   ]);
 

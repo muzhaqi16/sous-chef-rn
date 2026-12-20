@@ -39,6 +39,7 @@ import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#domain/dateKey';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
@@ -101,6 +102,7 @@ const ShoppingListItemDetailContent: React.FC<
   const money = useMoney();
   // Off, the line reads with no estimate or amount paid.
   const showPrices = useBudgetAndPricesEnabled();
+  const withoutAccount = useUsesWithoutAccount();
   useScreenTransition('ShoppingListItemDetail');
   const { toEditItem, toPurchaseHistory, goBack } = useAppNavigation();
   const { listId, itemId } = route.params;
@@ -402,12 +404,15 @@ const ShoppingListItemDetailContent: React.FC<
           </DetailSection>
         )}
 
-        <ClickableInfoPanel
-          title={t('labels.purchaseHistory')}
-          items={purchaseHistoryItems}
-          onPress={handleViewHistory}
-          emptyMessage={t('shoppingListScreens.noPurchaseHistory')}
-        />
+        {/* The server counts the purchases. */}
+        {withoutAccount ? null : (
+          <ClickableInfoPanel
+            title={t('labels.purchaseHistory')}
+            items={purchaseHistoryItems}
+            onPress={handleViewHistory}
+            emptyMessage={t('shoppingListScreens.noPurchaseHistory')}
+          />
+        )}
 
         <DetailSection
           dividedRows

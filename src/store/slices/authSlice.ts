@@ -105,6 +105,11 @@ export type TokenPairWrite = 'stored' | 'session_ending' | 'outlived';
 export interface AuthState {
   // Core auth state
   user: User | null;
+  /**
+   * The person using the app without an account, with an id made on the phone
+   * and no email. At most one of this and `user` is set.
+   */
+  deviceProfile: User | null;
   accessToken: string | null;
   refreshToken: string | null;
 
@@ -147,7 +152,14 @@ export interface AuthState {
   clearBiometricBackoff: () => void;
   setAuthIsLoading: (v: boolean) => void;
   setSessionTokensInKeychain: (inKeychain: boolean) => void;
+  /** Starts or restores use without an account; null ends it. */
+  setDeviceProfile: (profile: User | null) => void;
 }
+
+/** The person using the app: the account signed in, else the device profile. */
+export const viewerOf = (
+  state: Pick<AuthState, 'user' | 'deviceProfile'>,
+): User | null => state.user ?? state.deviceProfile;
 
 /** A session's tokens are held: signed in, or signing back in from either one. */
 export const holdsSessionTokens = (
@@ -162,6 +174,7 @@ export const isSignedIn = <S extends Pick<AuthState, 'user' | 'accessToken'>>(
 
 const initialAuthState = {
   user: null,
+  deviceProfile: null,
   accessToken: null,
   refreshToken: null,
   hasStoredCredentials: null,
@@ -251,6 +264,7 @@ export const createAuthSlice: StateCreator<
           name: profile?.displayName ?? user.name,
           profilePicture: profile?.avatar ?? user.profilePicture,
         };
+        state.deviceProfile = null;
         adoptPair(state, { accessToken, refreshToken });
         // Mirrored out of the auth payload so every money surface can read it
         // without a query of its own; the reset manager clears it on sign-out.
@@ -273,12 +287,13 @@ export const createAuthSlice: StateCreator<
 
     updateUser: updates => {
       set(state => {
-        if (state.user) {
+        const viewer = viewerOf(state);
+        if (viewer) {
           // Normalize email if present in updates
           const normalizedUpdates = updates.email
             ? { ...updates, email: updates.email.trim().toLowerCase() }
             : updates;
-          Object.assign(state.user, normalizedUpdates);
+          Object.assign(viewer, normalizedUpdates);
         }
       });
     },
@@ -326,9 +341,8 @@ export const createAuthSlice: StateCreator<
 
     setOnboarded: onboarded => {
       set(state => {
-        if (state.user) {
-          state.user.isOnboarded = onboarded;
-        }
+        const viewer = viewerOf(state);
+        if (viewer) viewer.isOnboarded = onboarded;
       });
     },
 
@@ -380,6 +394,12 @@ export const createAuthSlice: StateCreator<
     setSessionTokensInKeychain: inKeychain => {
       set(state => {
         state.sessionTokensInKeychain = inKeychain;
+      });
+    },
+
+    setDeviceProfile: profile => {
+      set(state => {
+        state.deviceProfile = state.user ? null : profile;
       });
     },
   };

@@ -3,6 +3,7 @@ import type { OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
@@ -11,13 +12,14 @@ import {
   renderScreenOnDevice,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
   aStore,
   aUsualStore,
   usualStoreAnswer,
 } from '#/test-utils/builders/store';
 import { requirePlatform } from '#platform/install';
+import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
@@ -649,6 +651,19 @@ describe('StorePickerScreen', () => {
     expect(screen.getByText('Not listed? Add “Pete”')).toBeTruthy();
     expect(server.requestsFor(SearchStoresDocument)).toEqual([]);
     expect(server.requestsFor(StorePlacesDocument)).toEqual([]);
+  });
+
+  it('says without an account that finding stores needs one, and still adds a typed name', () => {
+    renderPicker();
+    act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
+
+    expect(screen.getByText(t('storePicker.needsAccountTitle'))).toBeVisible();
+
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Search by store name or address'),
+      'Pete',
+    );
+    expect(screen.getByText('Not listed? Add “Pete”')).toBeTruthy();
   });
 
   it('searches a store name as typed, never autocorrected', () => {

@@ -32,6 +32,7 @@ import { ListWithControls } from '#components/templates/ListWithControls';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 const keyExtractor = (item: SavedRecipeListing) => item.id;
 // Every row is the same component, so one recycling pool is correct.
@@ -40,6 +41,7 @@ const getItemType = () => 'item';
 const SavedRecipesContent: React.FC = () => {
   useScreenTransition('SavedRecipes');
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const { toRecipeDetail } = useAppNavigation();
   const listInset = useScreenListInset({ belowControls: true });
   const { unfavoriteRecipe } = useUnfavoriteRecipe();
@@ -88,7 +90,11 @@ const SavedRecipesContent: React.FC = () => {
       : {
           icon: 'bookmark-outline',
           title: t('recipes.savedRecipesEmptyTitle'),
-          description: t('recipes.savedRecipesEmptyDescription'),
+          description: t(
+            withoutAccount
+              ? 'recipes.savedRecipesEmptyWithoutAccount'
+              : 'recipes.savedRecipesEmptyDescription',
+          ),
         };
 
   const flashListRef = useRef<FlashListRef<SavedRecipeListing>>(null);

@@ -23,6 +23,7 @@
       "rateLimitExceeded": "Shumë kërkesa. Provoni sërish më vonë",
       "reconnecting": "Po rilidhet... Mund të shihni të dhëna të ruajtura.",
       "needsConnection": "Për këtë duhet lidhje me internetin. Provo sërish kur të kesh lidhje.",
+      "needsAccount": "Për këtë duhet një llogari.",
       "resourceConflict": "Ka një konflikt me këtë veprim",
       "resourceNotFound": "Artikulli i kërkuar nuk u gjet",
       "serviceUnavailable": "Po hasim probleme. Provoni sërish së shpejti.",
@@ -112,6 +113,7 @@
     "queuedChangeRejectedResource": "{{resource}}: ndryshimi juaj nuk u ruajt dhe u zhbë.",
     "offlineNoMorePages": "Je pa lidhje, prandaj për momentin nuk ka më çfarë të ngarkohet.",
     "offlineSearchUnavailable": "Kërkimi i recetave kërkon lidhje. Recetat e tua të ruajtura janë ende këtu.",
+    "searchNeedsAccount": "Kërkimi i recetave kërkon një llogari. Recetat që ke shkruar vetë janë ende këtu.",
     "queuedChangeOverwrittenResource": "{{resource}}: ndryshimi juaj u zëvendësua nga një më i ri dhe u zhbë.",
     "queuedChangeOverwritten": "Një ndryshim u zëvendësua nga një më i ri dhe u zhbë.",
     "queuedRemovalKeptResource": "{{resource}}: heqja nuk u zbatua, sepse hyrja ishte bashkuar me një që ekzistonte tashmë.",
@@ -629,7 +631,8 @@
     "noInvitations": "Asnjë ftesë në pritje",
     "noResultsFor": "Asnjë rezultat për \"{{query}}\"",
     "noHeldMatchFor": "Asgjë në këtë pajisje nuk përputhet me \"{{query}}\"",
-    "widerSearchNeedsConnection": "Kërkimi i plotë kërkon lidhje."
+    "widerSearchNeedsConnection": "Kërkimi i plotë kërkon lidhje.",
+    "widerSearchNeedsAccount": "Kërkimi i plotë kërkon një llogari."
   },
   "settings": {
     "displayLanguage": "Gjuha e shfaqjes",
@@ -756,6 +759,26 @@
     "unavailableTitle": "Hapësira ruajtëse e pajisjes nuk është e disponueshme",
     "unavailableBody": "Listat, qilarët dhe shtëpitë nuk hapen dot në këtë pajisje. Rivendosja fshin vetëm kopjen e kësaj pajisjeje."
   },
+  "withoutAccount": {
+    "continue": "Vazhdo pa llogari",
+    "keptHereTitle": "Të dhënat e tua qëndrojnë në këtë telefon",
+    "keptHereBody": "Listat, qilari, recetat dhe planet e tua ruhen vetëm në këtë telefon. Kopjet rezervë të telefonit nuk i përfshijnë dhe, nëse fshin aplikacionin, fshihen edhe ato.",
+    "notKept": "Hapësira e ruajtjes e këtij telefoni nuk u hap, ndaj asgjë që shton pa llogari nuk do të ruhej. Mbylle aplikacionin dhe hape sërish.",
+    "neededTitle": "Për këtë duhet një llogari",
+    "neededBody": "Krijo një llogari për të kërkuar produkte e receta dhe për të ndarë me të tjerët.",
+    "joining": "Për t'u bashkuar duhet një llogari",
+    "lookingUpProducts": "Për të kërkuar produkte duhet një llogari",
+    "addingPhotos": "Për të shtuar foto duhet një llogari",
+    "create": "Krijo një llogari",
+    "createOrSignIn": "Krijo një llogari ose hyr",
+    "leaveTitle": "Të dhënat e tua nuk kalojnë te llogaria",
+    "leaveBody": "Ajo që ke shtuar është vetëm në këtë telefon. Nuk kopjohet te një llogari dhe fshihet kur hyn.",
+    "stay": "Vazhdo pa llogari",
+    "unavailableBody": "Listat, qilarët dhe recetat nuk hapen dot tani. Ato janë vetëm në këtë telefon, prandaj provo sërish para se të fshish diçka.",
+    "deleteData": "Fshi të dhënat në këtë telefon",
+    "deleteTitle": "Të fshihen të dhënat në këtë telefon?",
+    "deleteBody": "Ato janë vetëm në këtë telefon dhe nuk mund të rikthehen."
+  },
   "tabBar": {
     "actionButtonHint": "Hap veprimin për skedën aktuale",
     "addMenuHint": "Hap mënyrat për të shtuar"
@@ -852,6 +875,7 @@
     "checkLabel": "Kontrollo gjithmonë etiketën: të dhënat e produktit mund të jenë të paplota.",
     "stale": "U kontrollua më parë; mund të mos jetë i përditësuar.",
     "needsConnection": "Lidhu me internetin për ta kontrolluar për shtëpinë tënde.",
+    "needsAccount": "Për ta kontrolluar për shtëpinë tënde duhet një llogari.",
     "checkFailed": "Nuk u kontrollua dot për shtëpinë tënde tani."
   },
   "countries": {

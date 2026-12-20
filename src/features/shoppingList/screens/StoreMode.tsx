@@ -9,6 +9,7 @@ import { EmptyState } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useScreenTelemetry } from '#hooks/performance/useScreenTelemetry';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
@@ -140,40 +141,27 @@ const StoreModeBody: React.FC<{
   );
 };
 
-/**
- * Store mode: one list walked aisle by aisle in the store's order, the screen
- * kept awake. Opt-in from Settings while it is measured against the list.
- */
-const StoreModeContent: React.FC<StoreModeProps> = ({ route }) => {
-  const { listId } = route.params;
+/** The screen's frame; inside the providers, so a scan can open the add sheet. */
+const StoreModeFrame: React.FC<{
+  listId: string;
+  storeMode: ReturnType<typeof useStoreMode>;
+}> = ({ listId, storeMode }) => {
   const { t } = useTranslation();
-  const { goBack, toBarcode } = useAppNavigation();
-  useKeepAwake();
-
-  const storeMode = useStoreMode(listId);
-  const { state, actions } = storeMode;
+  const { goBack } = useAppNavigation();
+  const { openAddItemManually } = useShoppingListModalActions();
+  const openScanner = useOpenScanner(openAddItemManually);
+  const { state } = storeMode;
   const scanAction: BarAction[] = state.permissions.canMarkPurchased
     ? [
         {
           icon: 'barcode-outline',
           accessibilityLabel: t('labels.scanBarcode'),
           onPress: () =>
-            toBarcode({ source: 'storeMode', shoppingListId: listId }),
+            openScanner({ source: 'storeMode', shoppingListId: listId }),
           testID: shoppingListTestIDs.storeModeScan,
         },
       ]
     : [];
-
-  useScreenTelemetry(
-    'StoreMode',
-    () => ({
-      list_id: listId,
-      line_count: state.lineCount,
-      aisle_count: state.aisles.length,
-      cart_count: state.cartCount,
-    }),
-    !state.loading,
-  );
 
   return (
     <SubScreen
@@ -191,18 +179,45 @@ const StoreModeContent: React.FC<StoreModeProps> = ({ route }) => {
       scroll="list"
       gutter="none"
     >
-      <ShoppingListPermissionsProvider permissions={state.permissions}>
-        <ShoppingListModalsProvider
-          currentListId={listId}
-          items={state.items}
-          recordPurchase={actions.recordPurchase}
-          searchQuery=""
-          onSearchQueryClear={noop}
-        >
-          <StoreModeBody listId={listId} storeMode={storeMode} />
-        </ShoppingListModalsProvider>
-      </ShoppingListPermissionsProvider>
+      <StoreModeBody listId={listId} storeMode={storeMode} />
     </SubScreen>
+  );
+};
+
+/**
+ * Store mode: one list walked aisle by aisle in the store's order, the screen
+ * kept awake. Opt-in from Settings while it is measured against the list.
+ */
+const StoreModeContent: React.FC<StoreModeProps> = ({ route }) => {
+  const { listId } = route.params;
+  useKeepAwake();
+
+  const storeMode = useStoreMode(listId);
+  const { state, actions } = storeMode;
+
+  useScreenTelemetry(
+    'StoreMode',
+    () => ({
+      list_id: listId,
+      line_count: state.lineCount,
+      aisle_count: state.aisles.length,
+      cart_count: state.cartCount,
+    }),
+    !state.loading,
+  );
+
+  return (
+    <ShoppingListPermissionsProvider permissions={state.permissions}>
+      <ShoppingListModalsProvider
+        currentListId={listId}
+        items={state.items}
+        recordPurchase={actions.recordPurchase}
+        searchQuery=""
+        onSearchQueryClear={noop}
+      >
+        <StoreModeFrame listId={listId} storeMode={storeMode} />
+      </ShoppingListModalsProvider>
+    </ShoppingListPermissionsProvider>
   );
 };
 

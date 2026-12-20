@@ -159,6 +159,19 @@ describe('useGettingStarted', () => {
     expect(doneOf(result.current.card).shop).toBe(true);
   });
 
+  it('ticks cooking once a recipe is cooked, with no server to count it', () => {
+    const { result } = renderCard(0, {
+      server: new EdgeServer().fails(
+        GettingStartedDocument,
+        new Error('Network request failed'),
+      ),
+    });
+
+    act(() => emitTutorialEvent('recipe.cooked'));
+
+    expect(doneOf(result.current.card).cook).toBe(true);
+  });
+
   it('Offline on Today: a done item stays done with nothing read', () => {
     const { result } = renderCard(null, { keys: [stepKey('stock')] });
 

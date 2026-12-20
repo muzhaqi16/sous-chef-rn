@@ -1,6 +1,8 @@
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
+import { offerAccount } from '#services/auth/accountOffer';
 import { errorService } from '#services/errorService';
+import { usesWithoutAccount } from '#store/accessors';
 import type { Seen } from '#domain/seen';
 import { isTranslationKey, t } from '#i18n';
 import {
@@ -400,6 +402,10 @@ export async function runUnitChange(
         unitId: target.unitId,
         packageSize: target.packageSize,
       });
+    }
+    if (convert === 'offline' && usesWithoutAccount()) {
+      offerAccount();
+      return false;
     }
     if (typeof convert === 'string') {
       deps.reportFieldError(

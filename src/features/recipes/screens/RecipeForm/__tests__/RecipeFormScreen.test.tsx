@@ -7,7 +7,8 @@ import {
 } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { anAccount } from '#/test-utils/builders/account';
-import type { Seed } from '#/test-utils/builders/seed';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import { aRecipe, aRecipeAnswer } from '#/test-utils/builders/recipe';
 import { namedUnit, theUnits } from '#/test-utils/builders/reference';
@@ -219,6 +220,16 @@ describe('a new recipe', () => {
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(server.requestsFor(CreateRecipeDocument)).toEqual([]);
     announce.mockRestore();
+  });
+
+  it('asks whether to publish it only with an account, as others see it there', () => {
+    openForm(serving());
+    expect(screen.getByText(t('labels.status'))).toBeTruthy();
+
+    act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
+
+    expect(screen.queryByText(t('labels.status'))).toBeNull();
+    expect(screen.getByText(t('recipes.diets'))).toBeTruthy();
   });
 
   it('sends what was typed and picked', async () => {

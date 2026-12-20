@@ -6,7 +6,8 @@ import type { RootState } from '../index';
  * by `useDeepLinkRouter` after sign-in. Held in memory only, never persisted.
  */
 export interface DeepLinkAction {
-  type: 'join_home' | 'join_list';
+  /** `join_link`: what it opens is the server's to say, asked after sign-in. */
+  type: 'join_home' | 'join_list' | 'join_link';
   code: string;
   /** A home join link's `list`: the list the new member opens on. */
   landingListId?: string;

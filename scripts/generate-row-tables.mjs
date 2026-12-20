@@ -226,7 +226,25 @@ ${
       )}\n}`
 }
 
-export const ${table.constant}: RowTable<${table.rowType}, ${fieldsType}> = {
+${
+  table.defaults
+    ? `/**
+ * What a new \`${table.typename}\` row holds where its create states nothing
+ * and the online tier holds nothing: each field's schema resting value, and
+ * the neutral record of each field in \`records\`.
+ */
+export const ${defaultsConstant}: RowDefaults<${fieldsType}${
+        table.records?.length
+          ? `, ${table.records.map(key => `'${key}'`).join(' | ')}`
+          : ''
+      }> = {
+  fields: ${renderValue(table.defaults.row, '  ')},
+  records: ${renderValue(table.defaults.records, '  ')},
+};
+
+`
+    : ''
+}export const ${table.constant}: RowTable<${table.rowType}, ${fieldsType}> = {
   name: '${table.table}',
   typename: '${table.typename}',
   shape: '${shape}',
@@ -254,28 +272,12 @@ ${table.fields
   }],
   indexes: [${table.indexes
     .map(index => `[${index.map(c => `'${c}'`).join(', ')}]`)
-    .join(', ')}],${table.reach || table.feedMade ? '\n  partial: true,' : ''}
+    .join(', ')}],${table.reach || table.feedMade ? '\n  partial: true,' : ''}${
+      table.defaults ? `\n  defaults: ${defaultsConstant},` : ''
+    }
 };
 
-${
-  table.defaults
-    ? `/**
- * What a new \`${table.typename}\` row holds where its create states nothing
- * and the online tier holds nothing: each field's schema resting value, and
- * the neutral record of each field in \`records\`.
- */
-export const ${defaultsConstant}: RowDefaults<${fieldsType}${
-        table.records?.length
-          ? `, ${table.records.map(key => `'${key}'`).join(' | ')}`
-          : ''
-      }> = {
-  fields: ${renderValue(table.defaults.row, '  ')},
-  records: ${renderValue(table.defaults.records, '  ')},
-};
-
-`
-    : ''
-}/** \`${table.constant}\` for typed queries through \`rowDb\`. */
+/** \`${table.constant}\` for typed queries through \`rowDb\`. */
 export const ${drizzleName} = sqliteTable('${table.table}', {
 ${drizzleKeys
   .map((key, index) => `  ${key}: ${drizzleColumns[index]},`)

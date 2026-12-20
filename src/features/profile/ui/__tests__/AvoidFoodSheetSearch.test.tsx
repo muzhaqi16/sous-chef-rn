@@ -3,6 +3,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Kind, valueFromASTUntyped, visit } from 'graphql';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
@@ -277,6 +278,14 @@ describe('AvoidFoodSheet search', () => {
         screen.getByText(t('dietaryProfile.avoidSearchNeedsConnection')),
       ).toBeTruthy();
     });
+  });
+
+  it('says searching foods needs an account without one', () => {
+    renderOnDevice(sheet(true), { seed: [aDeviceProfile()] });
+
+    expect(
+      screen.getByText(t('dietaryProfile.avoidSearchNeedsAccount')),
+    ).toBeTruthy();
   });
 
   it('says why a search failed', async () => {

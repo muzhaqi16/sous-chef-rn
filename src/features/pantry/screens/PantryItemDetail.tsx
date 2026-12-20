@@ -11,6 +11,7 @@ import { pantryItemHeaderActions } from './pantryItemHeaderActions';
 import {
   useSelectedShoppingListId,
   useSelectedPantryId,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
@@ -84,6 +85,7 @@ const PantryItemDetailContent: React.FC<
   };
 
   const permissions = usePantryPermissions();
+  const withoutAccount = useUsesWithoutAccount();
 
   const actions = usePantryItemDetailActions({
     itemId,
@@ -209,6 +211,7 @@ const PantryItemDetailContent: React.FC<
             batches: data.batches,
             today,
             permissions,
+            withoutAccount,
             actions,
             onEdit: handleEdit,
             openSheet: sheets.open,
@@ -244,7 +247,9 @@ const PantryItemDetailContent: React.FC<
           actions={actions}
           canEdit={permissions.canEditItems}
         />
-        <PantryItemRecipesSection itemName={item.name} />
+        {withoutAccount ? null : (
+          <PantryItemRecipesSection itemName={item.name} />
+        )}
       </CollapsingHeroDetail>
 
       <PantryItemDetailSheets

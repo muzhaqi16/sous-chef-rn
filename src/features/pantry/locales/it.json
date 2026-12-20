@@ -131,6 +131,7 @@
     "reasonSpoiled": "Andato a male",
     "reasonTaste": "Gusto",
     "offlineTitle": "Nessun dato offline",
+    "needsAccountTitle": "I grafici della dispensa richiedono un account",
     "offlineDescription": "Questi grafici non sono ancora stati caricati per questo periodo. Riconnettiti per vederli."
   },
   "pantrySort": {

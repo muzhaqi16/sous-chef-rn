@@ -6,6 +6,8 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { LoadingBranded } from '#components/molecules/Loading';
 import { ErrorState } from '#components/molecules/ErrorState';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { ItemNotFound } from '../components/ItemNotFound';
 import { SearchResults } from '../components/SearchResults';
 import AddItemForm, {
@@ -81,6 +83,7 @@ export const SearchResultsScreen: React.FC<
   const { scannerSheetVisible, hideBottomSheet, showBottomSheet } =
     useBottomSheetState();
 
+  const withoutAccount = useUsesWithoutAccount();
   const showPrices = useBudgetAndPricesEnabled();
   const { item, loading, error, addingItem, handleAddItem, handleRetry } =
     useSearchResults(
@@ -125,6 +128,12 @@ export const SearchResultsScreen: React.FC<
   const isReadOnly = !!item && !item.canEdit && !item.canSuggest;
 
   const renderContent = () => {
+    if (withoutAccount) {
+      return (
+        <NeedsAccountState title={t('withoutAccount.lookingUpProducts')} />
+      );
+    }
+
     if (loading && !item) {
       return (
         <LoadingBranded

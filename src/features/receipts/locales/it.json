@@ -4,6 +4,7 @@
       "title": "Scansiona uno scontrino",
       "body": "Appoggia lo scontrino in piano e con una buona luce. Uno scontrino lungo può richiedere più scatti, dall'alto in basso."
     },
+    "needsAccount": "Per scansionare gli scontrini serve un account",
     "reading": "Lettura dello scontrino…",
     "unreadable": {
       "title": "Impossibile leggere questo scontrino",

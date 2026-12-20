@@ -142,6 +142,7 @@
     "avoidHint": "Every kind of it is flagged, for you and the homes you share with.",
     "avoidSearchPlaceholder": "Search foods",
     "avoidSearchNeedsConnection": "Searching foods needs a connection. Try again when you're back online.",
+    "avoidSearchNeedsAccount": "Searching foods needs an account.",
     "avoidSuggestionsTitle": "Often avoided",
     "avoidNamed": "Avoid {{name}}",
     "avoidSeverityLabel": "Reason",

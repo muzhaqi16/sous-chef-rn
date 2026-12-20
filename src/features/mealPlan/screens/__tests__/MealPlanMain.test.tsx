@@ -2,6 +2,7 @@ import { act, screen, userEvent } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
@@ -15,7 +16,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
@@ -233,6 +234,14 @@ describe('the meal plan tab', () => {
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeVisible();
     await pressAdd();
     expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
+  });
+
+  it('leaves the nutrition out without an account', async () => {
+    await openPlans(new EdgeServer());
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(screen.getByText('Lasagna')).toBeTruthy();
+    expect(screen.queryByText(t('mealPlanMain.nutritionNotHeld'))).toBeNull();
   });
 
   // The figures are the server's: offline they say so, never zeros.

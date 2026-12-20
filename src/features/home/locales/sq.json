@@ -118,8 +118,10 @@
     "invalidDescription": "Kjo lidhje është e pavlefshme ose ka skaduar.",
     "signInHome": "Hyr për t'u bashkuar me këtë shtëpi.",
     "signInList": "Hyr për t'u bashkuar me këtë listë.",
+    "signInLink": "Hyr për ta hapur këtë link.",
     "staleHome": "Ky link ftese për shtëpinë ka skaduar. Kërko një link të ri për t'u bashkuar.",
-    "staleList": "Ky link ftese për listën ka skaduar. Kërko një link të ri për t'u bashkuar."
+    "staleList": "Ky link ftese për listën ka skaduar. Kërko një link të ri për t'u bashkuar.",
+    "staleLink": "Ky link ftese ka skaduar. Kërko një link të ri për t'u bashkuar."
   },
   "collaboratorRoles": {
     "viewer": "Shikues",

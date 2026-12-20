@@ -25,6 +25,7 @@ import { presentFailure } from '#utils/errors/presentFailure';
 import { settleMutation, settledStatus } from '../settleMutation';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { OfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
+import { NeedsAccountError } from '#utils/errors/needsAccountError';
 import { Telemetry } from '#services/telemetry';
 
 // A payload member, its typename checked against the operation's result union.
@@ -468,6 +469,27 @@ describe('settleMutation', () => {
   });
 
   describe('presentFailure', () => {
+    it.each(['alert', 'toast'] as const)(
+      'offers an account for what needs one, where a failure would be a %s',
+      async present => {
+        await settleMutation(throwing(new NeedsAccountError('Update')), {
+          ...options,
+          present,
+        });
+
+        expect(alerts()).toEqual([
+          [
+            t('withoutAccount.neededTitle'),
+            t('withoutAccount.neededBody'),
+            [
+              expect.objectContaining({ text: t('labels.notNow') }),
+              expect.objectContaining({ text: t('withoutAccount.create') }),
+            ],
+          ],
+        ]);
+      },
+    );
+
     // A caller that settles with `present: 'none'` shows the failure later
     // exactly as settling would have.
     it('shows a failure handed back unshown as settling shows it', async () => {
@@ -666,6 +688,16 @@ describe('settleMutation', () => {
 
       expect(Telemetry.warn).toHaveBeenCalledTimes(warnings);
       expect(Telemetry.trackError).toHaveBeenCalledTimes(errors);
+    });
+
+    it('nothing for what the phone held back for want of an account', async () => {
+      await settleMutation(throwing(new NeedsAccountError('Update')), {
+        ...options,
+        present: 'none',
+      });
+
+      expect(Telemetry.warn).not.toHaveBeenCalled();
+      expect(Telemetry.trackError).not.toHaveBeenCalled();
     });
 
     it('nothing for a send refused offline while the API is unavailable', async () => {

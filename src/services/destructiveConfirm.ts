@@ -21,3 +21,12 @@ export function confirmDiscardChanges(onDiscard: () => void): void {
     destructiveConfirm(t('labels.discard'), onDiscard),
   );
 }
+
+/** Asks before data that is only on this phone goes. */
+export function confirmDeletePhoneData(onDelete: () => void): void {
+  alertService.alert(
+    t('withoutAccount.deleteTitle'),
+    t('withoutAccount.deleteBody'),
+    destructiveConfirm(t('labels.delete'), onDelete),
+  );
+}

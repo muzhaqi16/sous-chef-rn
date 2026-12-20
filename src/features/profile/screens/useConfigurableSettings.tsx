@@ -4,13 +4,18 @@ import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { logger } from '#utils/environment';
-import { useUser, useNavigationUtils } from '#store/useAppStore';
+import {
+  useAccountUser,
+  useNavigationUtils,
+  useUsesWithoutAccount,
+} from '#store/useAppStore';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import type { SettingItem } from '#components/organisms/SettingRow';
 
 import {
   PROFILE_SETTINGS_CONFIG,
+  settingSectionsFor,
   type SettingItemConfig,
 } from './settingsConfig';
 import { SUPPORTED_LANGUAGES } from '#i18n/config';
@@ -30,7 +35,8 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
  */
 export const useConfigurableSettings = () => {
   const { t } = useTranslation();
-  const user = useUser();
+  const user = useAccountUser();
+  const withoutAccount = useUsesWithoutAccount();
   const { getUserNavigationState } = useNavigationUtils();
   const {
     toPersonalInformation,
@@ -306,12 +312,14 @@ export const useConfigurableSettings = () => {
   };
 
   const sections = (() => {
-    return PROFILE_SETTINGS_CONFIG.map(configSection => ({
-      // Stable id, independent of the user-visible (translated) title.
-      key: configSection.id,
-      title: configSection.titleKey ? t(configSection.titleKey) : '',
-      items: configSection.items.map(createSettingItem),
-    }));
+    return settingSectionsFor(PROFILE_SETTINGS_CONFIG, withoutAccount).map(
+      configSection => ({
+        // Stable id, independent of the user-visible (translated) title.
+        key: configSection.id,
+        title: configSection.titleKey ? t(configSection.titleKey) : '',
+        items: configSection.items.map(createSettingItem),
+      }),
+    );
   })();
 
   const BiometricModal = (

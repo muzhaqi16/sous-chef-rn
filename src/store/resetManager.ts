@@ -43,6 +43,15 @@ export interface ResetOptions {
   clearApolloCache?: boolean;
 }
 
+/** What a sign-in alone sets, and its signed-out values. */
+const SIGN_IN_STATE = {
+  user: null,
+  accessToken: null,
+  refreshToken: null,
+  // Left set, it claims a pair `clearAuthFromStorage` just removed.
+  sessionTokensInKeychain: false,
+} satisfies Partial<RootState>;
+
 /**
  * The signed-in person's store fields and their signed-out values. The ONE list:
  * `resetStore` applies it in memory and `clearAuthFromStorage` deletes the same
@@ -50,11 +59,7 @@ export interface ResetOptions {
  * deliberately absent — account-independent, clearing costs offline autocomplete.
  */
 const SESSION_SCOPED_STATE = {
-  user: null,
-  accessToken: null,
-  refreshToken: null,
-  // Left set, it claims a pair `clearAuthFromStorage` just removed.
-  sessionTokensInKeychain: false,
+  ...SIGN_IN_STATE,
   // Navigation selections — the previous account's home/pantry/list ids.
   selectedHomeId: null,
   selectedPantryId: null,
@@ -121,17 +126,19 @@ const runSessionEnd = async (
 export const createResetManager = (set: SetState, get: GetState) => ({
   resetStore: async (resetOptions: ResetOptions) => {
     const newState: Partial<RootState> = {};
+    // A sign-in that failed beside a device profile leaves its person's own.
+    const ended = get().deviceProfile ? SIGN_IN_STATE : SESSION_SCOPED_STATE;
 
     if (resetOptions.auth) {
       // The proactive refresh timer outlives the tokens it was scheduled for
       // and would fire against a cleared session.
       getApolloResetBridge()?.cancelTokenRefresh();
 
-      Object.assign(newState, SESSION_SCOPED_STATE);
+      Object.assign(newState, ended);
 
       // SESSION_SCOPED_STATE only reaches the ROOT store; feature-owned stores
       // register their own reset.
-      resetSessionScopedStores();
+      if (ended === SESSION_SCOPED_STATE) resetSessionScopedStores();
     }
 
     if (resetOptions.ui) {
@@ -157,7 +164,7 @@ export const createResetManager = (set: SetState, get: GetState) => ({
     }
 
     if (resetOptions.auth) {
-      await clearAuthFromStorage();
+      await clearAuthFromStorage(Object.keys(ended));
     }
 
     set(newState);
@@ -195,7 +202,7 @@ export const createResetManager = (set: SetState, get: GetState) => ({
   },
 });
 
-const clearAuthFromStorage = async () => {
+const clearAuthFromStorage = async (keys: readonly string[]) => {
   try {
     // The session's tokens only: a stored sign-in (biometrics) outlives the
     // session, and only the biometric service removes it.
@@ -212,7 +219,7 @@ const clearAuthFromStorage = async () => {
         // The same keys `resetStore` clears in memory. Persist rewrites the
         // whole blob after `set(newState)`; this covers the window in between,
         // where a kill leaves this copy for the next person's session.
-        for (const key of Object.keys(SESSION_SCOPED_STATE)) {
+        for (const key of keys) {
           delete persistedState[key];
         }
 

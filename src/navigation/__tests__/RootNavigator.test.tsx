@@ -14,18 +14,21 @@ import NavigationService, { navigationRef } from '#services/NavigationService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
+import { overrideBuildFlags } from '#hooks/settings/useFeatureFlag';
 import { Navigation } from '../RootNavigator';
 
 /** The store as this launch finds it. */
 function given({
   isHydrated = true,
   user = null,
+  deviceProfile = null,
   navigationState = 'loading',
   postLoginCredentials = null,
   verificationSkipped = false,
 }: {
   isHydrated?: boolean;
   user?: User | null;
+  deviceProfile?: User | null;
   navigationState?: NavigationState;
   postLoginCredentials?: PostLoginCredentials | null;
   verificationSkipped?: boolean;
@@ -33,6 +36,7 @@ function given({
   useStore.setState({
     isHydrated,
     user,
+    deviceProfile,
     navigationState,
     postLoginCredentials,
     userNavigationStates: user ? { [user.id]: { verificationSkipped } } : {},
@@ -43,6 +47,13 @@ const account = (isEmailVerified: boolean, isOnboarded: boolean): User => ({
   id: '1',
   email: 'test@example.com',
   isEmailVerified,
+  isOnboarded,
+});
+
+const withoutAccount = (isOnboarded: boolean): User => ({
+  id: 'device-1',
+  email: null,
+  isEmailVerified: null,
   isOnboarded,
 });
 
@@ -109,6 +120,43 @@ describe('Navigation (RootNavigator)', () => {
       expect(routedTo()).toBe(target);
     },
   );
+
+  describe('a person with no account', () => {
+    afterEach(() => overrideBuildFlags());
+
+    it.each<[string, boolean, NavigationState]>([
+      ['onboarding when it never finished', false, 'onboarding'],
+      ['the app once set up', true, 'main_app'],
+    ])('launches into %s', async (_, isOnboarded, target) => {
+      given({ deviceProfile: withoutAccount(isOnboarded) });
+
+      await launch();
+
+      expect(routedTo()).toBe(target);
+    });
+
+    it('launches into the app after closing it on sign-in, the feature off or on', async () => {
+      overrideBuildFlags({ useWithoutAccount: false });
+      given({ deviceProfile: withoutAccount(true), navigationState: 'auth' });
+
+      await launch();
+
+      expect(routedTo()).toBe('main_app');
+    });
+
+    it('stays on a sign-in opened over the app until the account is in', async () => {
+      given({ deviceProfile: withoutAccount(true) });
+      await launch();
+
+      act(() => useStore.getState().setNavigationState('auth'));
+      expect(routedTo()).toBe('auth');
+
+      act(() => {
+        useStore.setState({ user: account(true, true), deviceProfile: null });
+      });
+      expect(routedTo()).toBe('main_app');
+    });
+  });
 
   describe('a sign-in that holds a gate', () => {
     it('stays on biometric setup when the account reaches the app', async () => {

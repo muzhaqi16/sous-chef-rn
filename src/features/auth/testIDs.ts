@@ -9,6 +9,7 @@ export const authTestIDs = {
   landingScreen: 'landing-auth-screen',
   landingLoginButton: 'landing-login-button',
   landingSignUpButton: 'landing-signup-button',
+  landingWithoutAccountButton: 'landing-without-account-button',
   termsLink: 'landing-terms-link',
   privacyLink: 'landing-privacy-link',
 

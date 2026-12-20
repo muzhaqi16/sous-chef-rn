@@ -1,5 +1,6 @@
 import { screen, userEvent, within } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   aRecipe,
   aRemovedRecipe,
@@ -16,7 +17,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
 import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/recipe.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
-import { t } from '#i18n';
+import { t, type TranslationKey } from '#i18n';
 import { useStore } from '#store';
 import { recipeDetailScreens } from '../registration';
 
@@ -208,6 +209,21 @@ describe('the saved list', () => {
 
     expect(screen.getByText(t('recipes.savedRecipesEmptyTitle'))).toBeTruthy();
     expect(screen.queryByText(t('dataState.errorTitle'))).not.toBeOnTheScreen();
+  });
+});
+
+describe('nothing saved', () => {
+  it.each<[string, Seed[], TranslationKey]>([
+    ['points at recipe search', [], 'recipes.savedRecipesEmptyDescription'],
+    [
+      'points at the person’s own recipes without an account',
+      [aDeviceProfile({ id: 'user-1' })],
+      'recipes.savedRecipesEmptyWithoutAccount',
+    ],
+  ])('%s', (_what, who, description) => {
+    openSaved([theSaves(), ...who]);
+
+    expect(screen.getByText(t(description))).toBeVisible();
   });
 });
 

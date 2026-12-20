@@ -25,7 +25,7 @@ import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions'
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useHomeQuery } from '#features/home/hooks/useHomeQuery';
-import { useSelectedHomeId } from '#store/useAppStore';
+import { useSelectedHomeId, useUsesWithoutAccount } from '#store/useAppStore';
 import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
 import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { Text } from '#components/atoms/Text';
@@ -55,6 +55,7 @@ function getPlanTypeFormatter(t: Translate) {
 
 export const CreateMealPlanScreen: React.FC = () => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const { goBack } = useAppNavigation();
   const { createMealPlan, creating } = useMealPlanActions();
   const { createPlanFromTemplate, creatingFromTemplate } =
@@ -260,7 +261,7 @@ export const CreateMealPlanScreen: React.FC = () => {
         )}
       />
 
-      {!!dietaryProfile && (
+      {!!dietaryProfile && !withoutAccount && (
         <Controller
           control={control}
           name="trackNutrition"

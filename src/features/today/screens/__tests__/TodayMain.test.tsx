@@ -17,6 +17,7 @@ import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
   aMealPlan,
@@ -394,6 +395,14 @@ describe('header', () => {
     fireEvent.press(screen.getByTestId(testID));
 
     expect(screen.getByText(opened)).toBeVisible();
+  });
+
+  it('has no bell without an account, which no notification reaches', async () => {
+    await openToday();
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(screen.getByTestId(kitTestIDs.tab('Profile'))).toBeVisible();
+    expect(screen.queryByTestId(todayTestIDs.notificationsButton)).toBeNull();
   });
 
   it('names the bell plainly with nothing unread', async () => {

@@ -35,6 +35,11 @@ import { refusalOf, refusalOfMember } from './refusal';
 import { toastService } from '#services/toastService';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
+import {
+  isNeedsAccountError,
+  NEEDS_ACCOUNT,
+} from '#utils/errors/needsAccountError';
+import { usesWithoutAccount } from '#store/accessors';
 import { isApiUnavailable } from '#store/networkAccessors';
 
 /**
@@ -69,6 +74,15 @@ export interface Settled<TData> {
   /** What a failure was thrown or resolved as; absent for a refusal member. */
   error?: unknown;
 }
+
+/**
+ * The change is yet to reach the server, so what it says of it is still to
+ * come. Without an account none is to have it: what the phone shows is all.
+ */
+export const awaitsServer = ({
+  status,
+}: Pick<Settled<unknown>, 'status'>): boolean =>
+  status === 'queued' && !usesWithoutAccount();
 
 type Code = `${ErrorCode}` | `${TopLevelErrorCode}`;
 
@@ -140,11 +154,15 @@ const fieldPathKey = (path: string | null | undefined): string | null => {
     .join('');
 };
 
+/** The phone held the write back, with no connection or no account to send it. */
+const isRefusedOnDevice = (error: unknown): boolean =>
+  isOfflineRejectedError(error) || isNeedsAccountError(error);
+
 function failureFromError(error: unknown): Failure {
   // A failure the server gave no verdict on carries no code worth naming; the
   // device's own refusal of a write that needs the server does.
   const code =
-    isTransportFailure(error) && !isOfflineRejectedError(error)
+    isTransportFailure(error) && !isRefusedOnDevice(error)
       ? null
       : errorService.codeOf(error);
   const topLevel = getTopLevelGraphQLError(error);
@@ -380,12 +398,13 @@ function refusedElementOf(
 }
 
 /**
- * Quiet ONLY for a network error or offline rejection while `isApiUnavailable`
- * holds: per-call reports during an outage bury real failures.
+ * Quiet ONLY for a network error or the phone's own refusal while
+ * `isApiUnavailable` holds: per-call reports during an outage bury real
+ * failures.
  */
 function reportMutationFailure(error: unknown, operation: string): void {
   if (
-    (isNetworkError(error) || isOfflineRejectedError(error)) &&
+    (isNetworkError(error) || isRefusedOnDevice(error)) &&
     isApiUnavailable()
   ) {
     return;
@@ -407,8 +426,11 @@ function fail(
   const settled = failure.refusal
     ? { ...described, refusal: failure.refusal }
     : described;
-  if (options.present === 'toast') toastService.error(settled.body);
-  else if (options.present !== 'none') presentFailure(settled, options);
+  if (options.present === 'none') return settled;
+  // A toast has no room for the offer to create an account.
+  if (options.present === 'toast' && settled.code !== NEEDS_ACCOUNT) {
+    toastService.error(settled.body);
+  } else presentFailure(settled, options);
   return settled;
 }
 

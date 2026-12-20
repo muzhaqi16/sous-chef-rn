@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { ReadingSystem } from '#domain/measure';
 import { usePreservedValue } from '#hooks/utils/usePreservedValue';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type { Money } from '#domain/money';
@@ -235,6 +235,7 @@ export function useListSavings(
   const chains = useChainIndex();
   const pricesShown = useBudgetAndPricesEnabled();
   const unavailable = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
   const { data, loading, error, refetch } = useQuery(
     ListSavingsDocument,
     listId && pricesShown
@@ -264,8 +265,11 @@ export function useListSavings(
     ),
   ]);
   return {
-    /** Budget & prices is on and there is a list: the comparison is asked for. */
-    offered: asked,
+    /**
+     * Budget & prices is on and there is a list: the comparison is asked for.
+     * The server compares, so nothing stands in for it without an account.
+     */
+    offered: asked && !withoutAccount,
     savings: answer
       ? toListSavings(answer, lineNamed, t, readingSystem, decimalsOf, {
           units,

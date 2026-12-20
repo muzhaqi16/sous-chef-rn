@@ -27,6 +27,8 @@ import {
   MAX_PROFILE_SIZE,
   type ImageValidationError,
 } from '#utils/imageValidation';
+import { offerAccount } from '#services/auth/accountOffer';
+import { usesWithoutAccount } from '#store/accessors';
 import { isApiUnavailable } from '#store/networkAccessors';
 import { isRateLimitError, getRateLimitMessage } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
@@ -256,6 +258,12 @@ export const useImageUpload = () => {
   ): Promise<string | null> => {
     const { onProgress, onSuccess, onError, suppressAlert, signal, homeId } =
       options;
+
+    if (usesWithoutAccount()) {
+      onError?.(new UserFacingUploadError(t('errors.codes.needsAccount')));
+      if (!suppressAlert) offerAccount();
+      return null;
+    }
 
     // Check if online before attempting upload
     if (isApiUnavailable()) {

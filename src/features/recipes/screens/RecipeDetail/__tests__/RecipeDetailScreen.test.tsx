@@ -6,6 +6,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aRecipe,
@@ -21,7 +22,7 @@ import {
   standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import type { CatalogFetchStatus } from '#entities/recipe/domain/recipe';
 import { useStore } from '#store';
@@ -346,6 +347,22 @@ describe("one's own recipe", () => {
     expect(
       screen.getByText(standInText('RecipeEdit', { recipeId: 'recipe-1' })),
     ).toBeVisible();
+  });
+
+  it('is the person’s alone without an account: edited, with no draft mark and no publishing', async () => {
+    await openRecipe({
+      recipe: answerOf(
+        { status: 'DRAFT' },
+        { createdBy: { id: ME, displayName: 'Sam', profile: null } },
+      ),
+    });
+    expect(screen.getByText(t('recipes.draftBadge'))).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(screen.queryByText(t('recipes.draftBadge'))).toBeNull();
+    expect(headerOffers(recipesTestIDs.editButton)).toBe(true);
+    expect(headerOffers(recipesTestIDs.publishButton)).toBe(false);
   });
 });
 

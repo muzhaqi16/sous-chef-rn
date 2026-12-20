@@ -2,7 +2,7 @@ import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import { useHeldMealPlans } from '#entities/mealPlan/mealPlanData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useToday } from '#hooks/app/useToday';
-import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
+import { useHasViewer } from '#hooks/auth/useHasViewer';
 import { resolveCurrentMealPlan } from '#features/mealPlan/utils/mealPlanFilters';
 
 const NO_PLANS: readonly MealPlan[] = [];
@@ -15,9 +15,9 @@ const NO_PLANS: readonly MealPlan[] = [];
 export function useMealPlans() {
   const today = useToday();
   const offline = useIsApiUnavailable();
-  const isLoggedOut = useIsLoggedOut();
+  const hasViewer = useHasViewer();
   const { plans, loading, refetch } = useHeldMealPlans({
-    active: !isLoggedOut,
+    active: hasViewer,
     offline,
   });
   const mealPlans = plans ?? NO_PLANS;
@@ -31,8 +31,8 @@ export function useMealPlans() {
     loading,
     /** Every plan the person reaches is held: none is an answer. */
     hasResult: plans !== undefined,
-    /** Signed out, so nothing is held: the screen shows its empty state. */
-    skipped: isLoggedOut,
+    /** No one is using the app, so nothing is held: the screen shows its empty state. */
+    skipped: !hasViewer,
     refetch,
   };
 }

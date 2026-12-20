@@ -4,7 +4,9 @@ import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { movePurchasedItemsToPantryWrite } from '#features/shoppingList/offline/localWrites';
+import { movesOnPhone } from '#features/shoppingList/offline/movedLines';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { awaitsServer } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
@@ -69,6 +71,9 @@ export function useBatchMoveToPantry({
     const failed: { name: string; code?: string; errorId?: string | null }[] =
       [];
     for (const chunk of chunked(lines, LINES_PER_MOVE)) {
+      const outcomeOnPhone = movesOnPhone(
+        chunk.map(line => line.shoppingListItemId),
+      );
       const settled = await move.send(
         { input: { shoppingListId: currentListId, lines: chunk, today } },
         { now },
@@ -77,8 +82,17 @@ export function useBatchMoveToPantry({
         refused = true;
         break;
       }
-      if (settled.status === 'queued') {
+      if (awaitsServer(settled)) {
         queued = true;
+        continue;
+      }
+      // With no server to say what it did, the phone's own rows do.
+      if (settled.status === 'queued') {
+        const { moved, alreadyThere, leftNames } = outcomeOnPhone();
+        movedCount += moved;
+        alreadyThereCount += alreadyThere;
+        failedCount += leftNames.length;
+        failed.push(...leftNames.map(name => ({ name })));
         continue;
       }
       const payload = appliedPayload(settled.data);

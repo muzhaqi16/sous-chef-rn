@@ -150,6 +150,7 @@
     "removeMemberA11y": "Remove member",
     "failedToUpdateShareSettings": "Failed to update share settings",
     "sharingOfflineMessage": "Sharing not available offline",
+    "sharingNeedsAccount": "Sharing needs an account",
     "sharingOfflineDescription": "Connect to the internet to invite members or manage list sharing.",
     "invitedOn": "Invited {{date}}",
     "statusActive": "Active",

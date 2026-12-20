@@ -1,22 +1,41 @@
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { makeQueuedMutation } from '#/test-utils/queuedMutation';
-import { RowStore, type RowChange, type RowSchema } from '../rowStore';
+import type { ColumnMove } from '../columnMoves';
+import { schemaOf, type RowTable } from '../rowTables';
+import {
+  RowStore,
+  type RowChange,
+  type RowSchema,
+  type TableSchema,
+} from '../rowStore';
 
 const LINE_COLUMNS = [
   { name: 'name', type: 'TEXT' },
   { name: 'done', type: 'INTEGER' },
 ];
 
+const carry: TableSchema['carry'] = ({ id, ...row }) => ({
+  ...row,
+  id: String(id),
+});
+
 const LIST_TABLE = {
   name: 'list',
   columns: [{ name: 'name', type: 'TEXT' }],
   shape: 'list-1',
   indexes: [],
+  carry,
 };
 
 const SCHEMA: RowSchema = {
   tables: [
-    { name: 'line', columns: LINE_COLUMNS, shape: 'line-1', indexes: [] },
+    {
+      name: 'line',
+      columns: LINE_COLUMNS,
+      shape: 'line-1',
+      indexes: [],
+      carry,
+    },
     LIST_TABLE,
   ],
 };
@@ -26,7 +45,7 @@ const withLineShape = (
   shape: string,
   columns: { name: string; type: string }[] = LINE_COLUMNS,
 ): RowSchema => ({
-  tables: [{ name: 'line', columns, shape, indexes: [] }, LIST_TABLE],
+  tables: [{ name: 'line', columns, shape, indexes: [], carry }, LIST_TABLE],
 });
 
 let opened = 0;
@@ -206,6 +225,7 @@ describe('RowStore', () => {
           columns: [{ name: 'name', type: 'TEXT' }],
           shape: 'store-1',
           indexes: [],
+          carry,
         },
       ],
     });
@@ -231,5 +251,140 @@ describe('RowStore', () => {
     expect(again.read('SELECT scope_id FROM sync_cursor')).toEqual([
       { scope_id: 'list-1' },
     ]);
+  });
+});
+
+describe('rows that are the only copy, when an update changes their table', () => {
+  /** The stock table as an earlier version made it. */
+  const EARLIER: RowTable<unknown> = {
+    name: 'stock',
+    typename: 'Stock',
+    shape: 'stock-1',
+    columns: [
+      { name: 'id', kind: 'text' },
+      { name: 'isOpen', kind: 'boolean' },
+      { name: 'item', kind: 'json', nullable: true },
+      { name: 'owners', kind: 'json' },
+      { name: 'quantity', kind: 'real' },
+      { name: 'remark', kind: 'text', nullable: true },
+      { name: 'shelf', kind: 'text' },
+      { name: 'state', kind: 'text' },
+    ],
+    lifted: [],
+    indexes: [],
+  };
+
+  /**
+   * As the update makes it: `remark` is renamed, `state` holds another kind,
+   * `unit` is new, as are `item.brand`, `item.pack.size` and an owner's `role`.
+   */
+  const LATER: RowTable<unknown> = {
+    name: 'stock',
+    typename: 'Stock',
+    shape: 'stock-2',
+    columns: [
+      { name: 'id', kind: 'text' },
+      { name: 'isOpen', kind: 'boolean' },
+      { name: 'item', kind: 'json', nullable: true },
+      { name: 'note', kind: 'text', nullable: true },
+      { name: 'owners', kind: 'json' },
+      { name: 'quantity', kind: 'real' },
+      { name: 'state', kind: 'json' },
+      { name: 'unit', kind: 'text' },
+    ],
+    lifted: [{ name: 'brand', kind: 'text', path: ['item', 'brand'] }],
+    indexes: [['brand']],
+    defaults: {
+      fields: {
+        id: '',
+        isOpen: false,
+        item: null,
+        note: null,
+        owners: [],
+        quantity: 0,
+        state: { isSealed: false },
+        unit: 'pc',
+      },
+      records: {
+        item: { id: '', brand: 'none', pack: { size: 1, count: 0 } },
+        owners: { id: '', role: 'MEMBER' },
+      },
+    },
+  };
+
+  const MOVES: readonly ColumnMove[] = [
+    { table: 'stock', from: 'remark', to: 'comment' },
+    { table: 'stock', from: 'comment', to: 'note' },
+    { table: 'other', from: 'shelf', to: 'note' },
+  ];
+
+  const MILK = {
+    id: 'milk',
+    isOpen: 1,
+    item: JSON.stringify({ id: 'item-1', pack: { count: 6 } }),
+    owners: JSON.stringify([{ id: 'user-1' }]),
+    quantity: 2.5,
+    remark: 'for the cake',
+    shelf: 'top',
+    state: 'sealed',
+  };
+  const EGGS = { ...MILK, id: 'eggs', isOpen: 0, item: null, remark: null };
+
+  /** The store as the update opens it, over rows the earlier version wrote. */
+  const updated = ({ ownsRows }: { ownsRows: boolean }) => {
+    opened += 1;
+    const name = `row-store-test-${opened}`;
+    const first = RowStore.open(name, schemaOf([EARLIER]), { ownsRows });
+    first.transaction(tx => {
+      tx.put('stock', MILK);
+      tx.put('stock', EGGS);
+    });
+    first.close();
+    return RowStore.open(name, schemaOf([LATER], MOVES), { ownsRows });
+  };
+
+  it('keeps every row and value, what is new at its default', () => {
+    const store = updated({ ownsRows: true });
+
+    expect(store.migrated).toBe(true);
+    expect(store.read('SELECT * FROM stock ORDER BY id')).toEqual([
+      {
+        id: 'eggs',
+        isOpen: 0,
+        item: null,
+        note: null,
+        owners: expect.any(String),
+        quantity: 2.5,
+        state: '{"isSealed":false}',
+        unit: 'pc',
+        brand: null,
+      },
+      {
+        id: 'milk',
+        isOpen: 1,
+        item: expect.any(String),
+        note: 'for the cake',
+        owners: expect.any(String),
+        quantity: 2.5,
+        state: '{"isSealed":false}',
+        unit: 'pc',
+        brand: 'none',
+      },
+    ]);
+    const [, milk] = store.read('SELECT item, owners FROM stock ORDER BY id');
+    expect(JSON.parse(String(milk?.item))).toEqual({
+      id: 'item-1',
+      brand: 'none',
+      pack: { size: 1, count: 6 },
+    });
+    expect(JSON.parse(String(milk?.owners))).toEqual([
+      { id: 'user-1', role: 'MEMBER' },
+    ]);
+  });
+
+  it('starts the table empty where the server has the rows', () => {
+    const store = updated({ ownsRows: false });
+
+    expect(store.read('SELECT * FROM stock')).toEqual([]);
   });
 });

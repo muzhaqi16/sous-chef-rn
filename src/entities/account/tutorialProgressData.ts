@@ -4,7 +4,7 @@ import { updateUserPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
 import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { t } from '#i18n';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { signedInUserId } from '#store/accessors';
+import { viewerId } from '#store/accessors';
 import { signalTutorialReset } from '#store/tipAccessors';
 import { useUserId } from '#store/useAppStore';
 import { heldAccountRow, useAccountRow } from './accountRow';
@@ -29,7 +29,7 @@ export const useTutorialProgress = (): TutorialProgress =>
 
 /** The signed-in person's tutorial progress as the device holds it now. */
 export const heldTutorialProgress = (): TutorialProgress => {
-  const userId = signedInUserId();
+  const userId = viewerId();
   return progressOf(userId ? heldAccountRow(userId) : null);
 };
 
@@ -42,7 +42,7 @@ export async function changeTutorialProgress(
   client: ApolloClient,
   { add = [], remove = [], lastUnpromptedAt }: TutorialProgressChange,
 ): Promise<void> {
-  const userId = signedInUserId() ?? undefined;
+  const userId = viewerId() ?? undefined;
   const held = heldTutorialProgress().keys;
   const adding = add.filter(key => !held.has(key));
   const removing = remove.filter(key => held.has(key));

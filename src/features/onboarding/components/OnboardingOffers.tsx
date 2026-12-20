@@ -7,7 +7,7 @@ import { trackInviteShared } from '#services/telemetry/growthEvents';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import { useHouseholdInvite } from '#features/onboarding/hooks/useHouseholdInvite';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { StoresOffer } from './StoresOffer';
@@ -58,7 +58,7 @@ const InviteHousehold = ({ homeId }: { homeId: string }) => {
 
 /**
  * What the user can do next for their home: invite the others at the table,
- * and pick the stores they shop at.
+ * and pick the stores they shop at. Nothing without an account, which both need.
  */
 export const OnboardingOffers = ({
   homeId,
@@ -68,7 +68,8 @@ export const OnboardingOffers = ({
   cooksFor: number | null;
 }) => {
   const apiUnavailable = useIsApiUnavailable();
-  if (!homeId) return null;
+  const withoutAccount = useUsesWithoutAccount();
+  if (!homeId || withoutAccount) return null;
   return (
     <>
       {cooksFor !== null && cooksFor > 1 ? (

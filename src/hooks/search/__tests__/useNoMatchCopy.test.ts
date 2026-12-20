@@ -1,4 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { useNoMatchCopy } from '../useNoMatchCopy';
@@ -29,6 +31,18 @@ describe('useNoMatchCopy', () => {
       heldOnly: true,
       title: t('empty.noHeldMatchFor', { query: 'kale' }),
       description: t('empty.widerSearchNeedsConnection'),
+    });
+  });
+
+  it('says the wider search needs an account without one', () => {
+    const { result } = renderHookOnDevice(() => useNoMatchCopy('kale'), {
+      seed: [aDeviceProfile()],
+    });
+
+    expect(result.current).toEqual({
+      heldOnly: true,
+      title: t('empty.noHeldMatchFor', { query: 'kale' }),
+      description: t('empty.widerSearchNeedsAccount'),
     });
   });
 

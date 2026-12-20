@@ -6,6 +6,7 @@ import {
   useIsHomeSelectionReady,
   useSetIsHomeSelectionReady,
   useHoldsSessionTokens,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
@@ -37,7 +38,9 @@ export const useDefaultHome = () => {
     selectedPantryId,
     setSelectedPantryId,
   } = usePantryState();
-  const canAttemptQueries = useHoldsSessionTokens();
+  const holdsTokens = useHoldsSessionTokens();
+  const withoutAccount = useUsesWithoutAccount();
+  const canAttemptQueries = holdsTokens || withoutAccount;
 
   // Track if we've already initialized defaults to prevent cascading re-renders
   const hasInitializedRef = useRef(false);

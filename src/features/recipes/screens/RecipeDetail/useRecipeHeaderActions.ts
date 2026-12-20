@@ -7,7 +7,7 @@ import { useForkRecipe } from '#features/recipes/hooks/useForkRecipe';
 import { usePublishRecipe } from '#features/recipes/offline/recipeEdits';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useUser } from '#store/useAppStore';
+import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
 import type { RecipeDetailState } from './useRecipeDetail';
 import type { RecipeSheet } from '#features/recipes/components/recipeDetail/RecipeDetailSheets';
 
@@ -35,6 +35,7 @@ export function useRecipeHeaderActions(
   const { t } = useTranslation();
   const { toRecipeEdit, toRecipeDetail } = useAppNavigation();
   const user = useUser();
+  const withoutAccount = useUsesWithoutAccount();
   const { forkRecipe, forking } = useForkRecipe();
   const { setSubmitted, publishing } = usePublishRecipe();
   const {
@@ -125,6 +126,11 @@ export function useRecipeHeaderActions(
             onPress: () => toRecipeEdit({ recipeId }),
             testID: recipesTestIDs.editButton,
           } satisfies HeaderAction,
+        ]
+      : []),
+    // With no account there is nobody to publish to.
+    ...(isOwner && recipeId && !withoutAccount
+      ? [
           {
             // A draft is submitted for review; one in review or published
             // goes back to a draft.

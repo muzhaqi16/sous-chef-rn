@@ -19,18 +19,23 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
+import { forgetDeviceProfile, storeDeviceProfile } from '#store/deviceProfile';
 import {
   endReplicaProcess,
+  holdsKind,
+  holdsScope,
   keptAcrossSessions,
   openReplica,
+  reachOf,
   reopenReplica,
   REPLICA_DATABASE,
   resetReplica,
   restoreReplica,
+  scopesReadOf,
 } from '../localReplica';
 import { heldReplica, heldReplicaWrites } from '../heldReplica';
 import { replicaStatus, watchReplicaStatus } from '../replicaStatus';
-import type { RowStore } from '../rowStore';
+import { REACH_TABLE, type RowStore } from '../rowStore';
 
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
 jest.mock('#utils/emitHistogram');
@@ -385,4 +390,126 @@ it('keeps only the positions it kept with their rows', () => {
   expect(positionOf('list-kept')?.cursor).toBe('c-kept');
   expect(positionOf('list-lost')).toBeUndefined();
   expect(positionOf('pantry-1')).toBeUndefined();
+});
+
+describe('on a phone that owns its rows', () => {
+  const profile = {
+    id: 'device-1',
+    email: null,
+    isEmailVerified: null,
+    isOnboarded: true,
+  };
+  const KINDS = Object.values(SyncScopeKind);
+
+  beforeEach(() => storeDeviceProfile(profile));
+  afterEach(() => forgetDeviceProfile());
+
+  it('holds every kind whole, an empty one as empty, with nothing read from the feed', () => {
+    const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS)!;
+
+    for (const kind of KINDS) {
+      expect(holdsKind(store, kind)).toBe(true);
+      expect(reachOf(store, kind)).toEqual(new Set());
+    }
+    expect(holdsScope(store, 'any-scope')).toBe(true);
+  });
+
+  it.each([
+    [SyncScopeKind.Home, 'home'],
+    [SyncScopeKind.Pantry, 'pantry'],
+    [SyncScopeKind.ShoppingList, 'shopping_list'],
+    [SyncScopeKind.MealPlan, 'meal_plan'],
+    [SyncScopeKind.MealTemplate, 'meal_template'],
+    [SyncScopeKind.Recipe, 'recipe'],
+  ])('reaches a %s made on it, until it is removed', (kind, table) => {
+    const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS)!;
+    const heard = jest.fn();
+    store.watch([REACH_TABLE], heard);
+
+    store.transaction(tx => tx.put(table, { id: 'made-here' }));
+
+    expect(reachOf(store, kind)).toEqual(new Set(['made-here']));
+    expect(scopesReadOf(store, kind)).toEqual(new Set(['made-here']));
+    expect(heard).toHaveBeenCalledTimes(1);
+
+    store.transaction(tx => tx.remove(table, 'made-here'));
+    expect(reachOf(store, kind)).toEqual(new Set());
+  });
+
+  it('gives the same reach after a change that adds no scope', () => {
+    const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS)!;
+    store.transaction(tx => tx.put('home', { id: 'home-1', name: 'Home' }));
+    const before = reachOf(store, SyncScopeKind.Home);
+
+    store.transaction(tx => tx.patch('home', 'home-1', { name: 'Cabin' }));
+
+    expect(reachOf(store, SyncScopeKind.Home)).toBe(before);
+  });
+
+  it('opens nothing in its place when it cannot be read, and shows the rows on a retry', () => {
+    openReplica(REPLICA_SCOPES, ROW_MUTATORS)!.transaction(tx =>
+      tx.put('home', { id: 'home-1', name: 'Home' }),
+    );
+    endReplicaProcess();
+    const host = requirePlatform('rowDatabase');
+    const open = jest.spyOn(host, 'open').mockImplementationOnce(() => {
+      throw new Error('The file could not be read');
+    });
+
+    expect(
+      restoreReplica(
+        REPLICA_SCOPES,
+        ROW_MUTATORS,
+        showReplicaIn(new InMemoryCache()),
+      ),
+    ).toBe(false);
+    expect(open).toHaveBeenCalledWith(REPLICA_DATABASE, { onlyCopy: true });
+    expect(heldReplica()).toBeNull();
+
+    expect(reopenReplica()).toBe(true);
+    expect(heldReplica()?.read('SELECT id FROM home')).toEqual([
+      { id: 'home-1' },
+    ]);
+  });
+
+  it('keeps its rows when a session ends, open or not', () => {
+    const rows = () =>
+      openReplica(REPLICA_SCOPES, ROW_MUTATORS)!.read('SELECT id FROM home');
+    openReplica(REPLICA_SCOPES, ROW_MUTATORS)!.transaction(tx =>
+      tx.put('home', { id: 'home-1', name: 'Home' }),
+    );
+
+    resetSessionScopedStores();
+    expect(rows()).toEqual([{ id: 'home-1' }]);
+
+    endReplicaProcess();
+    resetSessionScopedStores();
+    expect(rows()).toEqual([{ id: 'home-1' }]);
+  });
+
+  // The profile is in the storage that did not open, so nothing names the owner.
+  it('keeps its file when a session ends while storage is in recovery', () => {
+    openReplica(REPLICA_SCOPES, ROW_MUTATORS);
+    endReplicaProcess();
+    forgetDeviceProfile();
+    jest
+      .spyOn(requirePlatform('keyValueStore'), 'isRecovery')
+      .mockReturnValue(true);
+
+    resetSessionScopedStores();
+
+    expect(memoryRowDatabase().holds(REPLICA_DATABASE)).toBe(true);
+  });
+
+  it('reads from the feed’s positions once an account owns the rows', () => {
+    const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS)!;
+    const heard = jest.fn();
+    store.watch(['shopping_list'], heard);
+
+    store.setOwnsRows(false);
+
+    expect(holdsKind(store, SyncScopeKind.ShoppingList)).toBe(false);
+    expect(reachOf(store, SyncScopeKind.ShoppingList)).toBeNull();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
 });

@@ -5,6 +5,7 @@ import {
   isSignedIn,
   type TokenPairWrite,
   type User,
+  viewerOf,
 } from './slices/authSlice';
 
 // The session OUTSIDE React, by name. Read while rendering, one never
@@ -49,6 +50,9 @@ export const tokenRefreshFailed = (
 /** The signed-in account as the device holds it; null when no one is signed in. */
 export const signedInUser = (): User | null => useStore.getState().user;
 
+/** The person using the app, account or not; null when no one is. */
+export const currentViewer = (): User | null => viewerOf(useStore.getState());
+
 /** Starts a session; false when a session end still runs, and nothing is kept. */
 export const startSession = (
   user: AuthUserInput,
@@ -65,3 +69,26 @@ export const discardSignIn = (): void => {
 export const setSigningIn = (pending: boolean): void => {
   useStore.getState().setAuthIsLoading(pending);
 };
+
+/**
+ * The person using the app without an account; null drops them from memory
+ * alone, as their stored profile goes only once their rows have.
+ */
+export const setDeviceProfile = (profile: User | null): void => {
+  useStore.getState().setDeviceProfile(profile);
+};
+
+/** Calls `onStart` as someone starts without an account; returns the stop. */
+export const watchDeviceProfile = (onStart: () => void): (() => void) =>
+  useStore.subscribe(
+    state => state.deviceProfile?.id ?? null,
+    id => {
+      if (id) onStart();
+    },
+  );
+
+/** Clears what the person using the app left: their stores, rows and cache. */
+export const emptySession = (): Promise<void> =>
+  useStore
+    .getState()
+    .resetStore({ auth: true, ui: true, clearApolloCache: true });

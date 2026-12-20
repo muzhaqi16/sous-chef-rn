@@ -7,6 +7,8 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
 import { AnalyticsSummaryCard as BaseAnalyticsSummaryCard } from '#features/pantry/components/analytics/AnalyticsSummaryCard';
 import { EmptyState } from '#components/molecules/EmptyState';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { TrendLineChart as BaseTrendLineChart } from '#features/pantry/components/charts/TrendLineChart';
 import { TopItemsBarChart as BaseTopItemsBarChart } from '#features/pantry/components/charts/TopItemsBarChart';
 import type { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
@@ -164,6 +166,7 @@ export const OfflineTabState: React.FC<SharedTabProps> = ({
   onRefresh,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   return (
     <ScrollView
       style={styles.tabContent}
@@ -175,16 +178,20 @@ export const OfflineTabState: React.FC<SharedTabProps> = ({
         />
       }
     >
-      <EmptyState
-        icon="cloud-offline-outline"
-        title={t('pantryAnalytics.offlineTitle')}
-        description={t('pantryAnalytics.offlineDescription')}
-        action={{
-          label: t('labels.refresh'),
-          onPress: onRefresh,
-          variant: 'outline',
-        }}
-      />
+      {withoutAccount ? (
+        <NeedsAccountState title={t('pantryAnalytics.needsAccountTitle')} />
+      ) : (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title={t('pantryAnalytics.offlineTitle')}
+          description={t('pantryAnalytics.offlineDescription')}
+          action={{
+            label: t('labels.refresh'),
+            onPress: onRefresh,
+            variant: 'outline',
+          }}
+        />
+      )}
     </ScrollView>
   );
 };

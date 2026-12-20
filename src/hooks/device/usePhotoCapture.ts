@@ -7,6 +7,7 @@ import {
 } from 'react-native-image-picker';
 import { t as tGlobal, useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
+import { offerAccount } from '#services/auth/accountOffer';
 import { errorService } from '#services/errorService';
 import {
   PermissionService,
@@ -17,6 +18,7 @@ import {
   type ImageValidationError,
 } from '#utils/imageValidation';
 import { imageErrorMessage } from '#hooks/data/useImageUpload';
+import { usesWithoutAccount } from '#store/accessors';
 import type { ImageFile } from '#types/media';
 
 const CAPTURE_OPTIONS: CameraOptions = {
@@ -71,6 +73,13 @@ function alertNoCamera() {
   alertService.alert(tGlobal('errors.noCameraDevice'));
 }
 
+/** Whether a photo would have nowhere to go: the server stores every one. */
+function refusedWithoutAccount(): boolean {
+  if (!usesWithoutAccount()) return false;
+  offerAccount({ title: tGlobal('withoutAccount.addingPhotos') });
+  return true;
+}
+
 function alertCameraRefused(status: PermissionStatus) {
   const title = tGlobal('labels.cameraPermission');
   const message = tGlobal(
@@ -98,7 +107,8 @@ function alertCameraRefused(status: PermissionStatus) {
 
 /**
  * Takes or picks photos and returns the ones that pass validation; empty when
- * the user cancels or refuses the camera. Uploading stays with the caller.
+ * the user cancels, refuses the camera or has no account. Uploading stays with
+ * the caller.
  */
 export const usePhotoCapture = ({
   forProfile = false,
@@ -134,6 +144,7 @@ export const usePhotoCapture = ({
   };
 
   const takePhoto = async (): Promise<ImageFile[]> => {
+    if (refusedWithoutAccount()) return [];
     const status = await requestCamera();
     if (status === 'unavailable') {
       alertNoCamera();
@@ -149,13 +160,15 @@ export const usePhotoCapture = ({
   };
 
   // The system photo picker needs no permission on either platform.
-  const pickPhoto = async (): Promise<ImageFile[]> =>
-    accept(
+  const pickPhoto = async (): Promise<ImageFile[]> => {
+    if (refusedWithoutAccount()) return [];
+    return accept(
       await launchImageLibrary({
         ...CAPTURE_OPTIONS,
         selectionLimit: multiple ? 0 : 1,
       }),
     );
+  };
 
   return { takePhoto, pickPhoto };
 };

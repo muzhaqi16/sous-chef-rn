@@ -5,11 +5,13 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   EdgeServer,
   renderOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { ItemSuggestionsDocument } from '#operations/item/item.generated';
@@ -242,6 +244,34 @@ describe('the add-item sheet', () => {
     await openSheet();
 
     expect(screen.getByText(t(CONFIG.emptyStateMessageKey))).toBeTruthy();
+  });
+});
+
+describe('without an account', () => {
+  it('leaves out the suggestions the server makes', async () => {
+    await openSheet({ suggestions: suggestionsOf({ state: 'offline' }) });
+    expect(screen.getByText(t('errors.notAvailableOffline'))).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile()));
+
+    expect(screen.queryByText(t('errors.notAvailableOffline'))).toBeNull();
+    expect(
+      screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
+    ).toBeVisible();
+  });
+
+  it('offers no report on a result, which is the person’s own', async () => {
+    const server = finding('Milk');
+    await openSheet({}, server);
+    await search(server, 'milk');
+    expect(screen.getByLabelText(t('reportItem.footer'))).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile()));
+
+    expect(
+      screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
+    ).toBeVisible();
+    expect(screen.queryByLabelText(t('reportItem.footer'))).toBeNull();
   });
 });
 

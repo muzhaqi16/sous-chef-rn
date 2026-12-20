@@ -1,4 +1,6 @@
 import { act } from '@testing-library/react-native';
+import { t } from '#i18n';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
@@ -426,6 +428,33 @@ describe('a quick cook', () => {
 
       expect(info).toHaveBeenCalledWith(said);
       expect(success).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['a review', { useGranularDeduction: true }],
+    ['a deduction', { shouldDeductFromPantry: true }],
+    ['the cook alone', { shouldDeductFromPantry: false }],
+  ])(
+    'is done at once without an account, saying the pantry was left as it was, when asked for %s',
+    async (_asked, input) => {
+      const server = new EdgeServer();
+      const cooking = renderHookOnDevice(
+        () => useRecipeCookingActions({ recipeId: RECIPE }),
+        {
+          seed: [aDeviceProfile(), UNITS, HOME, theRecipe(), thePantry()],
+          link: server.link,
+          realLinks: true,
+        },
+      ).result;
+
+      await cook(cooking, input);
+
+      expect(success).toHaveBeenCalledWith(
+        t('recipes.markedCookedNotDeducted'),
+      );
+      expect(info).not.toHaveBeenCalled();
+      expect(cooksSent(server)).toEqual([]);
     },
   );
 

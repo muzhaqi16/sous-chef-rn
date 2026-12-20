@@ -23,6 +23,7 @@
       "rateLimitExceeded": "Troppe richieste. Riprova più tardi",
       "reconnecting": "Riconnessione in corso... Potresti vedere dati salvati.",
       "needsConnection": "Per questo serve una connessione. Riprova quando torni online.",
+      "needsAccount": "Per questo serve un account.",
       "resourceConflict": "C’è un conflitto con questa operazione",
       "resourceNotFound": "Elemento richiesto non trovato",
       "serviceUnavailable": "Stiamo riscontrando problemi. Riprova a breve.",
@@ -112,6 +113,7 @@
     "queuedChangeRejectedResource": "{{resource}}: la tua modifica non è stata salvata ed è stata annullata.",
     "offlineNoMorePages": "Sei offline, quindi per ora non c'è altro da caricare.",
     "offlineSearchUnavailable": "La ricerca delle ricette richiede una connessione. Le tue ricette salvate sono ancora qui.",
+    "searchNeedsAccount": "La ricerca delle ricette richiede un account. Le ricette scritte da te sono ancora qui.",
     "queuedChangeOverwrittenResource": "{{resource}}: la tua modifica è stata sostituita da una più recente ed è stata annullata.",
     "queuedChangeOverwritten": "Una modifica è stata sostituita da una più recente ed è stata annullata.",
     "queuedRemovalKeptResource": "{{resource}}: la rimozione non è stata applicata, perché la voce era stata unita a una già presente.",
@@ -629,7 +631,8 @@
     "noInvitations": "Nessun invito in sospeso",
     "noResultsFor": "Nessun risultato per \"{{query}}\"",
     "noHeldMatchFor": "Niente su questo dispositivo corrisponde a \"{{query}}\"",
-    "widerSearchNeedsConnection": "La ricerca completa richiede una connessione."
+    "widerSearchNeedsConnection": "La ricerca completa richiede una connessione.",
+    "widerSearchNeedsAccount": "La ricerca completa richiede un account."
   },
   "settings": {
     "displayLanguage": "Lingua di visualizzazione",
@@ -756,6 +759,26 @@
     "unavailableTitle": "La memoria del dispositivo non è disponibile",
     "unavailableBody": "Liste, dispense e case non si aprono su questo dispositivo. Il ripristino cancella solo la copia su questo dispositivo."
   },
+  "withoutAccount": {
+    "continue": "Continua senza un account",
+    "keptHereTitle": "I tuoi dati restano su questo telefono",
+    "keptHereBody": "Liste, dispensa, ricette e piani sono salvati solo su questo telefono. I backup del telefono non li includono e, se elimini l'app, vengono cancellati.",
+    "notKept": "Non è stato possibile aprire la memoria di questo telefono, quindi nulla di ciò che aggiungi senza un account verrebbe salvato. Chiudi l'app e riaprila.",
+    "neededTitle": "Per questo serve un account",
+    "neededBody": "Crea un account per cercare prodotti e ricette e condividere con altre persone.",
+    "joining": "Per partecipare serve un account",
+    "lookingUpProducts": "Per cercare i prodotti serve un account",
+    "addingPhotos": "Per aggiungere foto serve un account",
+    "create": "Crea un account",
+    "createOrSignIn": "Crea un account o accedi",
+    "leaveTitle": "I tuoi dati non passano all'account",
+    "leaveBody": "Quello che hai aggiunto è solo su questo telefono. Non viene copiato in un account e viene eliminato quando accedi.",
+    "stay": "Continua senza account",
+    "unavailableBody": "Liste, dispense e ricette non si aprono al momento. Sono solo su questo telefono, quindi riprova prima di eliminare qualcosa.",
+    "deleteData": "Elimina i dati su questo telefono",
+    "deleteTitle": "Eliminare i dati su questo telefono?",
+    "deleteBody": "Sono solo su questo telefono e non si potranno recuperare."
+  },
   "tabBar": {
     "actionButtonHint": "Apre l'azione della scheda corrente",
     "addMenuHint": "Apre i modi per aggiungere"
@@ -852,6 +875,7 @@
     "checkLabel": "Controlla sempre l'etichetta: i dati del prodotto possono essere incompleti.",
     "stale": "Verificato in precedenza; potrebbe non essere aggiornato.",
     "needsConnection": "Connettiti a internet per verificarlo per la tua casa.",
+    "needsAccount": "Per verificarlo per la tua casa serve un account.",
     "checkFailed": "Non è stato possibile verificarlo per la tua casa in questo momento."
   },
   "countries": {

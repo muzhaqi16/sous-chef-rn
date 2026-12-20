@@ -51,6 +51,9 @@ import {
   RegisterDocument,
 } from '#operations/auth/auth.generated';
 import { ensureDeviceId } from '#services/auth/deviceId';
+import { leaveDeviceProfile } from '#services/auth/deviceProfile';
+import { revokeUnstartedSession } from '#services/auth/refreshTokenRevocation';
+import { usesWithoutAccount } from '#store/accessors';
 import {
   Account_RowFragmentDoc,
   type Account_RowFragment,
@@ -244,6 +247,13 @@ function signInRefusalOf(code: ErrorCode): SignInRefusal | null {
   return null;
 }
 
+/**
+ * An account with no verified email does not take the place of data that is
+ * only on this phone: signing in deletes it, and the person may yet give up.
+ */
+const waitsForItsEmail = (user: LoginUserFragment): boolean =>
+  usesWithoutAccount() && !user.isEmailVerified;
+
 /** False when the sign-in was discarded: a session end was still running. */
 async function handleLogin(
   loginResponse: ResolvedAuthPayload,
@@ -251,6 +261,9 @@ async function handleLogin(
   showRememberPrompt = false,
 ): Promise<boolean> {
   const { user, account, accessToken, refreshToken } = loginResponse;
+  // First, as the steps below ask the server, which a person with no account
+  // never does. They were told that this phone's data goes once signed in.
+  await leaveDeviceProfile('account');
   const previousUserId = queueStore.getCurrentUserId();
 
   // The gate resolves BEFORE auth state changes: RootNavigator routes from
@@ -323,6 +336,8 @@ async function login(
     onRefusal?: (refusal: SignInRefusal) => boolean;
     /** Logs a failure without telling the user, for a caller whose fallback does. */
     quiet?: boolean;
+    /** The account is right but `waitsForItsEmail`, so no session started. */
+    onWaitsForEmail?: (userId: string) => void;
   },
 ): Promise<boolean> {
   const showRememberPrompt = options?.showRememberPrompt ?? true;
@@ -332,6 +347,17 @@ async function login(
   const reportError = (error: unknown) => {
     if (quiet) logger.warn('Login failed', error);
     else handleAuthError(error);
+  };
+  const reportRefusal = (refusal: { code: ErrorCode; message: string }) => {
+    const actionable = signInRefusalOf(refusal.code);
+    const shownByCaller =
+      actionable !== null && (options?.onRefusal?.(actionable) ?? false);
+    if (quiet || shownByCaller) {
+      logger.warn(`Login rejected by the server: ${refusal.code}`);
+      setSigningIn(false);
+    } else {
+      handleRejectedAuthPayload(refusal, operationNameOf(LoginDocument));
+    }
   };
 
   try {
@@ -361,6 +387,14 @@ async function login(
         return false;
       }
 
+      if (waitsForItsEmail(unmaskedLogin.user)) {
+        const { user, accessToken, refreshToken } = unmaskedLogin;
+        revokeUnstartedSession({ accessToken, refreshToken });
+        options?.onWaitsForEmail?.(user.id);
+        reportRefusal({ code: ErrorCode.AuthEmailNotVerified, message: '' });
+        return false;
+      }
+
       // handleLogin owns all post-login routing — verification, onboarding,
       // the biometric gate, and the RememberMe gate (driven by
       // showRememberPrompt) — so navigation is decided in one place.
@@ -377,15 +411,7 @@ async function login(
 
     const refusal = result.data?.login;
     if (refusal && 'code' in refusal) {
-      const actionable = signInRefusalOf(refusal.code);
-      const shownByCaller =
-        actionable !== null && (options?.onRefusal?.(actionable) ?? false);
-      if (quiet || shownByCaller) {
-        logger.warn(`Login rejected by the server: ${refusal.code}`);
-        setSigningIn(false);
-      } else {
-        handleRejectedAuthPayload(refusal, operationNameOf(LoginDocument));
-      }
+      reportRefusal(refusal);
       return false;
     }
 
@@ -410,6 +436,11 @@ async function login(
  * password just typed, as one held by another account or a deleted one does.
  */
 type RegisterOutcome = 'signedIn' | 'verificationSent' | 'failed';
+
+const recordSignUp = (userId: string): void => {
+  attributeInstallTo(userId);
+  trackFunnelStep('signup_completed', 'email_password');
+};
 
 /** The install's source is added to what the person signed up with. */
 async function register(input: NewAccount): Promise<RegisterOutcome> {
@@ -464,16 +495,13 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
   // ORIGINAL password, which this one need not be.
   const signedIn = await login(
     { email: input.email, password: input.password },
-    { showRememberPrompt: false, quiet: true },
+    { showRememberPrompt: false, quiet: true, onWaitsForEmail: recordSignUp },
   );
   if (!signedIn) return 'verificationSent';
   // `register` answers alike for an address that already has an account, so
   // only an unverified account admitted here is a sign-up.
   const user = signedInUser();
-  if (user && !user.isEmailVerified) {
-    attributeInstallTo(user.id);
-    trackFunnelStep('signup_completed', 'email_password');
-  }
+  if (user && !user.isEmailVerified) recordSignUp(user.id);
   return 'signedIn';
 }
 

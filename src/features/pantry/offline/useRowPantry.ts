@@ -20,9 +20,9 @@ import {
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { REACH_TABLE, reachOf } from '#replica/localReplica';
+import { reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 import {

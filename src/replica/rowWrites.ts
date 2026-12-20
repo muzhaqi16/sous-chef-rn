@@ -192,8 +192,10 @@ export class RowWrites implements LocalEffects {
    * sent before it did not see the row, so its removal of it is not taken.
    */
   private readonly answeredAt = new Map<string, number>();
-  /** The rows each write's last apply took away; its confirm removes them. */
+  /** The rows each applied write took away, none included; its confirm removes them. */
   private readonly removedBy = new Map<string, ReadonlySet<string>>();
+  /** Writes the phone settled itself, until those made before them settle. */
+  private readonly kept = new Set<string>();
   private readonly byName = new Map<string, RowTable<unknown, unknown>>();
   private readonly byTypename = new Map<string, RowTable<unknown, unknown>>();
 
@@ -333,6 +335,38 @@ export class RowWrites implements LocalEffects {
     this.noteAnswered(landed);
   }
 
+  /**
+   * No server is to have it: the rows as it shows them become the ones held,
+   * with no copy kept under them. One made before it and still waiting lands
+   * first, as the later change is the one that stands. False where the rows
+   * could not show it: nothing else holds it, so it must not read as done.
+   */
+  keep(id: string): boolean {
+    if (!this.removedBy.has(id)) return false;
+    this.kept.add(id);
+    this.landKept();
+    return true;
+  }
+
+  /** Lands the writes kept, up to the first that still waits. */
+  private landKept(): void {
+    const waiting = this.writes.findIndex(write => !this.kept.has(write.id));
+    const landing = this.writes.slice(0, waiting < 0 ? undefined : waiting);
+    if (landing.length === 0) return;
+    const next = this.writes.slice(landing.length);
+    this.store.transaction(tx => {
+      // Alone, they already show over the rows held.
+      if (next.length > 0) this.rebuild(tx, landing);
+      tx.read('DELETE FROM row_shadow');
+      for (const write of next) this.apply(tx, write, new Set());
+    });
+    this.writes = next;
+    for (const { id } of landing) {
+      this.kept.delete(id);
+      this.removedBy.delete(id);
+    }
+  }
+
   private noteAnswered(rows: readonly ServerRow[]): void {
     const now = replicaNow();
     for (const [key, at] of this.answeredAt) {
@@ -352,11 +386,19 @@ export class RowWrites implements LocalEffects {
   drop(id: string): void {
     if (!this.holds(id)) return;
     this.replaceWrites(this.writes.filter(write => write.id !== id));
+    this.landKept();
   }
 
-  /** Writes a stored queue carries, over whatever rows the store holds. */
+  /**
+   * Writes a stored queue carries, over whatever rows the store holds. Rows a
+   * phone owns stay as the last process showed them: no queue holds a change
+   * it ended before keeping.
+   */
   restore(writes: readonly PendingWrite[]): void {
     const restoring = performance.now();
+    if (this.store.ownsRows) {
+      this.store.transaction(tx => tx.read('DELETE FROM row_shadow'));
+    }
     this.replaceWrites([...writes]);
     markDuration(
       `replicaRestore ${writes.length} pending`,
@@ -728,6 +770,7 @@ export class RowWrites implements LocalEffects {
     } catch (error) {
       tx.read('ROLLBACK TO write_apply');
       tx.read('RELEASE write_apply');
+      this.removedBy.delete(write.id);
       reportApplyFailed(write, error);
       return;
     }

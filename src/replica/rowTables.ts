@@ -1,5 +1,6 @@
 import type { SqlRow, SqlValue } from '#platform/ports';
 import { isRecord } from '#utils/isRecord';
+import type { ColumnMove } from './columnMoves';
 import type { Row, RowSchema, RowStore, TableSchema } from './rowStore';
 
 /** How a column holds its field: a leaf as itself, anything nested as JSON. */
@@ -39,6 +40,8 @@ export interface RowTable<TRow, TFields = TRow> {
    * only where it states it whole or a write made it.
    */
   partial?: true;
+  /** What a create completes a row from (`RowDefaults`); none where only the server makes one. */
+  defaults?: { fields: TFields; records: object };
   /**
    * Types only, never set: carries `TRow` to `decodeRow`, as a
    * `TypedDocumentNode` carries its result type in `__apiType`.
@@ -67,10 +70,14 @@ const SQL_TYPE: Record<ColumnKind, string> = {
 };
 
 /** What the store must hold for `table`: its columns and indexes. */
-function tableSchemaOf<TRow>(table: RowTable<TRow, unknown>): TableSchema {
+function tableSchemaOf<TRow>(
+  table: RowTable<TRow, unknown>,
+  moves: readonly ColumnMove[],
+): TableSchema {
   return {
     name: table.name,
     shape: table.shape,
+    carry: row => carriedRow(table, moves, row),
     columns: [...table.columns, ...table.lifted]
       .filter(column => column.name !== 'id')
       .map(column => ({ name: column.name, type: SQL_TYPE[column.kind] })),
@@ -83,11 +90,12 @@ function tableSchemaOf<TRow>(table: RowTable<TRow, unknown>): TableSchema {
   };
 }
 
-/** The schema a store of `tables` opens with. */
+/** The schema a store of `tables` opens with; `moves` names its renamed columns. */
 export function schemaOf(
   tables: readonly RowTable<unknown, unknown>[],
+  moves: readonly ColumnMove[] = [],
 ): RowSchema {
-  return { tables: tables.map(table => tableSchemaOf(table)) };
+  return { tables: tables.map(table => tableSchemaOf(table, moves)) };
 }
 
 /** Whether `value` is what a column of `kind` holds, null aside. */
@@ -210,6 +218,89 @@ function readColumn(column: RowColumn, value: SqlValue | undefined): unknown {
     default:
       return null;
   }
+}
+
+/** The column of an older `row` that holds what `name` does now. */
+function columnHeldAs(
+  row: SqlRow,
+  name: string,
+  moves: readonly ColumnMove[],
+): string | null {
+  if (name in row) return name;
+  for (const { from } of moves.filter(({ to }) => to === name)) {
+    const held = columnHeldAs(row, from, moves);
+    if (held !== null) return held;
+  }
+  return null;
+}
+
+/** A stored value as `kind` reads it; undefined where it was written as another. */
+function storedAs(kind: ColumnKind, value: SqlValue): unknown {
+  if (kind === 'boolean') {
+    return value === 1 || value === 0 ? value === 1 : undefined;
+  }
+  let read: unknown = value;
+  if (kind === 'json') {
+    try {
+      read = JSON.parse(String(value));
+    } catch {
+      return undefined;
+    }
+  }
+  return holdsKind(kind, read) ? read : undefined;
+}
+
+/**
+ * `held` with each field it does not state added from `resting`, at any depth;
+ * a list's entries take theirs from `entry`.
+ */
+function completedFrom(
+  held: unknown,
+  resting: unknown,
+  entry?: unknown,
+): unknown {
+  if (Array.isArray(held)) {
+    return held.map((each: unknown) => completedFrom(each, entry));
+  }
+  if (!isRecord(held) || !isRecord(resting)) return held;
+  const completed: Record<string, unknown> = { ...resting, ...held };
+  for (const key of Object.keys(held)) {
+    completed[key] = completedFrom(held[key], resting[key]);
+  }
+  return completed;
+}
+
+/**
+ * A row an earlier version stored, as `table` holds it now: each value it held
+ * stays, and what is new starts at the table's default. Lifted columns are
+ * copied again, as the field they follow may have moved.
+ */
+function carriedRow(
+  table: RowTable<unknown, unknown>,
+  moves: readonly ColumnMove[],
+  row: SqlRow,
+): Row {
+  const ofTable = moves.filter(move => move.table === table.name);
+  const { fields, records }: { fields?: unknown; records?: object } =
+    table.defaults ?? {};
+  const carried: Record<string, unknown> = {};
+  for (const { name, kind, nullable } of table.columns) {
+    const resting: unknown = isRecord(fields) ? fields[name] : undefined;
+    const record: unknown = records && Reflect.get(records, name);
+    const source = columnHeldAs(row, name, ofTable);
+    const value = source === null ? undefined : row[source];
+    if (value === null && nullable) {
+      carried[name] = null;
+      continue;
+    }
+    const held =
+      value === null || value === undefined ? undefined : storedAs(kind, value);
+    carried[name] =
+      held === undefined
+        ? resting
+        : completedFrom(held, isRecord(resting) ? resting : record, record);
+  }
+  return encodeRow(table, { ...carried, id: String(row.id) });
 }
 
 const absentByRow = new WeakMap<object, ReadonlySet<string>>();

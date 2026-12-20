@@ -10,7 +10,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { Divider } from '#components/atoms/Divider';
@@ -121,6 +121,7 @@ export function BottomSheetAutocompleteInput<T>({
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
 
   const isOffline = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
 
   // While the modal is open `searchTerm` is the source of truth, or the cursor jumps.
   const [prevValue, setPrevValue] = useState(value);
@@ -198,13 +199,22 @@ export function BottomSheetAutocompleteInput<T>({
     if (isOffline) {
       return (
         <View style={styles.messageContainer}>
-          <Icon name="cloud-offline-outline" size="xl" />
+          <Icon
+            name={
+              withoutAccount ? 'person-circle-outline' : 'cloud-offline-outline'
+            }
+            size="xl"
+          />
           <Text
             role="bodyStrong"
             tone="secondary"
             style={styles.emptyMessageInset}
           >
-            {t('autocomplete.offlineTitle')}
+            {t(
+              withoutAccount
+                ? 'autocomplete.needsAccountTitle'
+                : 'autocomplete.offlineTitle',
+            )}
           </Text>
           <Text role="caption" tone="secondary" align="center">
             {t('autocomplete.offlineSubtitle')}

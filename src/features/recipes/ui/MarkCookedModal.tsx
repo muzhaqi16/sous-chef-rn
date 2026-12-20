@@ -23,6 +23,7 @@ import {
 } from './markCookedFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { requirePlatform } from '#platform/install';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface MarkCookedModalProps {
   visible: boolean;
@@ -53,6 +54,7 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
   wholeServings = false,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
 
   const {
     control,
@@ -144,33 +146,37 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         )}
       />
 
-      {/* Deduct from Pantry Toggle */}
-      <View style={styles.toggleSection}>
-        <View style={styles.toggleInfo}>
-          <Text role="bodyStrong">{t('markCookedModal.deductFromPantry')}</Text>
-          <Text
-            role="caption"
-            tone="secondary"
-            style={styles.toggleDescription}
-          >
-            {t('markCookedModal.deductFromPantryDesc')}
-          </Text>
+      {/* The server picks the stacks, so without an account none is drawn on. */}
+      {withoutAccount ? null : (
+        <View style={styles.toggleSection}>
+          <View style={styles.toggleInfo}>
+            <Text role="bodyStrong">
+              {t('markCookedModal.deductFromPantry')}
+            </Text>
+            <Text
+              role="caption"
+              tone="secondary"
+              style={styles.toggleDescription}
+            >
+              {t('markCookedModal.deductFromPantryDesc')}
+            </Text>
+          </View>
+          <Controller
+            control={control}
+            name="shouldDeductFromPantry"
+            render={({ field }) => (
+              <BaseSwitch
+                accessibilityLabel={t('markCookedModal.deductFromPantry')}
+                value={field.value}
+                onValueChange={field.onChange}
+              />
+            )}
+          />
         </View>
-        <Controller
-          control={control}
-          name="shouldDeductFromPantry"
-          render={({ field }) => (
-            <BaseSwitch
-              accessibilityLabel={t('markCookedModal.deductFromPantry')}
-              value={field.value}
-              onValueChange={field.onChange}
-            />
-          )}
-        />
-      </View>
+      )}
 
       {/* Deduction Mode - only shown when shouldDeductFromPantry is ON and user has a pantry */}
-      {!!shouldDeductFromPantry && !!hasPantry && (
+      {!!shouldDeductFromPantry && !!hasPantry && !withoutAccount && (
         <View style={styles.toggleSection}>
           <View style={styles.toggleInfo}>
             <Text role="bodyStrong">{t('markCookedModal.smartDeduction')}</Text>

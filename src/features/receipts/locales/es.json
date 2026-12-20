@@ -4,6 +4,7 @@
       "title": "Escanea un recibo",
       "body": "Coloca el recibo plano y con buena luz. Un recibo largo puede necesitar varias tomas, de arriba abajo."
     },
+    "needsAccount": "Para escanear recibos hace falta una cuenta",
     "reading": "Leyendo el recibo…",
     "unreadable": {
       "title": "No se pudo leer este recibo",

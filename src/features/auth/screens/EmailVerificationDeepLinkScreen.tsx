@@ -6,7 +6,7 @@ import { t as tGlobal } from '#i18n';
 import { useRoute } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import { useUpdateUser, useUser } from '#store/useAppStore';
+import { useUpdateUser, useAccountUser } from '#store/useAppStore';
 import { useAuthNavigation } from '#features/auth/screens/useAuthNavigation';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import {
@@ -105,7 +105,7 @@ export const EmailVerificationDeepLinkScreen: React.FC = () => {
   // when this screen is the only route, the normal shape for a cold link start.
   const { goBack: dismiss } = useAppNavigation();
   const { navigateToLogin, replaceWithLogin } = useAuthNavigation();
-  const user = useUser();
+  const user = useAccountUser();
   const updateUser = useUpdateUser();
 
   const { token } = (route.params ??

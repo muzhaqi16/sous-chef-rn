@@ -1,4 +1,4 @@
-import { useUser } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 import {
   NEW_ACCOUNT_SETTINGS,
   type NotificationSettings,
@@ -10,7 +10,7 @@ import {
 import { computeIsQuietTime } from '#features/notifications/utils/quietHours';
 
 export const useNotificationSettings = () => {
-  const skipped = !useUser()?.id;
+  const skipped = !useAccountUser()?.id;
   const { settings, held, loading, refetch } = useAccountNotificationSettings();
   const save = useSaveNotificationSettings();
 

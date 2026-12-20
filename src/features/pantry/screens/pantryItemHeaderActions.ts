@@ -22,6 +22,8 @@ interface PantryItemHeaderActionsOptions {
   batches: readonly PantryItemBatch[];
   today: string;
   permissions: PantryPermissions;
+  /** Nothing was matched to the catalog, so there is no match to correct. */
+  withoutAccount: boolean;
   actions: UsePantryItemDetailActionsResult;
   onEdit: () => void;
   openSheet: (sheet: PantryItemSheet) => void;
@@ -34,6 +36,7 @@ export function pantryItemHeaderActions({
   batches,
   today,
   permissions,
+  withoutAccount,
   actions,
   onEdit,
   openSheet,
@@ -89,6 +92,10 @@ export function pantryItemHeaderActions({
             onPress: () => openSheet({ type: 'photo' }),
             testID: catalogTestIDs.entryPhotoChangeButton,
           },
+        ] satisfies HeaderAction[])
+      : []),
+    ...(permissions.canEditItems && !withoutAccount
+      ? ([
           {
             icon: 'swap-horizontal-outline',
             accessibilityLabel: t('relinkItem.action'),

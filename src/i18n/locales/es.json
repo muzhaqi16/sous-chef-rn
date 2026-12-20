@@ -23,6 +23,7 @@
       "rateLimitExceeded": "Demasiadas solicitudes. Inténtalo de nuevo más tarde",
       "reconnecting": "Reconectando... Puede que veas datos guardados.",
       "needsConnection": "Para esto hace falta conexión. Inténtalo de nuevo cuando vuelvas a tenerla.",
+      "needsAccount": "Para esto hace falta una cuenta.",
       "resourceConflict": "Hay un conflicto con esta operación",
       "resourceNotFound": "No se ha encontrado el elemento solicitado",
       "serviceUnavailable": "Estamos teniendo problemas. Inténtalo de nuevo en breve.",
@@ -112,6 +113,7 @@
     "queuedChangeRejectedResource": "Tu cambio en {{resource}} no se pudo guardar y se ha deshecho.",
     "offlineNoMorePages": "Estás sin conexión, así que por ahora no hay nada más que cargar.",
     "offlineSearchUnavailable": "La búsqueda de recetas necesita conexión. Tus recetas guardadas siguen aquí.",
+    "searchNeedsAccount": "La búsqueda de recetas necesita una cuenta. Tus propias recetas siguen aquí.",
     "queuedChangeOverwrittenResource": "Tu cambio en {{resource}} se sustituyó por uno más reciente y se ha deshecho.",
     "queuedChangeOverwritten": "Un cambio fue sustituido por uno más reciente y se ha deshecho.",
     "queuedRemovalKeptResource": "Tu eliminación en {{resource}} no se aplicó: se había combinado con una entrada que ya existía.",
@@ -629,7 +631,8 @@
     "noInvitations": "Sin invitaciones pendientes",
     "noResultsFor": "No hay resultados para \"{{query}}\"",
     "noHeldMatchFor": "Nada en este dispositivo coincide con \"{{query}}\"",
-    "widerSearchNeedsConnection": "Buscar en todo necesita conexión."
+    "widerSearchNeedsConnection": "Buscar en todo necesita conexión.",
+    "widerSearchNeedsAccount": "Buscar en todo necesita una cuenta."
   },
   "settings": {
     "displayLanguage": "Idioma de visualización",
@@ -756,6 +759,26 @@
     "unavailableTitle": "El almacenamiento del dispositivo no está disponible",
     "unavailableBody": "Las listas, despensas y hogares no se pueden abrir en este dispositivo. Restablecer solo borra la copia de este dispositivo."
   },
+  "withoutAccount": {
+    "continue": "Continuar sin una cuenta",
+    "keptHereTitle": "Tus datos se quedan en este teléfono",
+    "keptHereBody": "Tus listas, despensa, recetas y planes se guardan solo en este teléfono. Las copias de seguridad del teléfono no los incluyen y, si eliminas la app, se borran.",
+    "notKept": "No se pudo abrir el almacenamiento de este teléfono, así que no se guardaría nada de lo que añadas sin una cuenta. Cierra la app y vuelve a abrirla.",
+    "neededTitle": "Para esto hace falta una cuenta",
+    "neededBody": "Crea una cuenta para buscar productos y recetas y compartir con otras personas.",
+    "joining": "Para unirte hace falta una cuenta",
+    "lookingUpProducts": "Para buscar productos hace falta una cuenta",
+    "addingPhotos": "Para añadir fotos hace falta una cuenta",
+    "create": "Crear una cuenta",
+    "createOrSignIn": "Crear una cuenta o iniciar sesión",
+    "leaveTitle": "Tus datos no pasarán a la cuenta",
+    "leaveBody": "Lo que has añadido solo está en este teléfono. No se copia a una cuenta y se elimina al iniciar sesión.",
+    "stay": "Seguir sin cuenta",
+    "unavailableBody": "Tus listas, despensas y recetas no se pueden abrir ahora. Solo están en este teléfono, así que vuelve a intentarlo antes de eliminar nada.",
+    "deleteData": "Eliminar los datos de este teléfono",
+    "deleteTitle": "¿Eliminar los datos de este teléfono?",
+    "deleteBody": "Solo están en este teléfono y no se podrán recuperar."
+  },
   "tabBar": {
     "actionButtonHint": "Abre la acción de la pestaña actual",
     "addMenuHint": "Abre las formas de añadir"
@@ -852,6 +875,7 @@
     "checkLabel": "Revisa siempre la etiqueta: los datos del producto pueden estar incompletos.",
     "stale": "Comprobado antes; puede no estar al día.",
     "needsConnection": "Conéctate a internet para comprobarlo para tu hogar.",
+    "needsAccount": "Para comprobarlo para tu hogar hace falta una cuenta.",
     "checkFailed": "No se pudo comprobar para tu hogar en este momento."
   },
   "countries": {

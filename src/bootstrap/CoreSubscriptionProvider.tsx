@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { useIsSignedIn, useUser } from '#store/useAppStore';
+import {
+  useAccountUser,
+  useIsSignedIn,
+  useUser,
+  useUsesWithoutAccount,
+} from '#store/useAppStore';
 import {
   enableAutoReconnect,
   disableAutoReconnect,
@@ -12,14 +17,17 @@ interface CoreSubscriptionProviderProps {
 }
 
 /**
- * Mounts the signed-in person's data and the change feed with the session, so
- * the first screen's rows are asked for at once. Must sit inside
- * `ApolloProvider`, alongside `DataProvider`.
+ * Mounts the person's home selection, and with a session the change feed, so
+ * the first screen's rows are asked for at once. Without an account there is no
+ * feed, only the rows on the phone. Must sit inside `ApolloProvider`, alongside
+ * `DataProvider`.
  */
 export const CoreSubscriptionProvider: React.FC<
   CoreSubscriptionProviderProps
 > = ({ children }) => {
-  const user = useUser();
+  const person = useUser();
+  const user = useAccountUser();
+  const withoutAccount = useUsesWithoutAccount();
   const isAuthenticated = useIsSignedIn();
   const [isTokenReady, setIsTokenReady] = useState(false);
 
@@ -45,14 +53,14 @@ export const CoreSubscriptionProvider: React.FC<
   return (
     <>
       {/* Keyed by user, so a new person's hooks start fresh. */}
+      {person && (signedIn || withoutAccount) ? (
+        <AuthenticatedDataProvider
+          key={`data-${person.id}`}
+          userId={person.id}
+        />
+      ) : null}
       {signedIn ? (
-        <>
-          <AuthenticatedDataProvider key={`data-${user.id}`} userId={user.id} />
-          <AuthenticatedSubscriptions
-            key={`subs-${user.id}`}
-            userId={user.id}
-          />
-        </>
+        <AuthenticatedSubscriptions key={`subs-${user.id}`} userId={user.id} />
       ) : null}
       {children}
     </>

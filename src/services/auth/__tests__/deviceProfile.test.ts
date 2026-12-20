@@ -1,0 +1,267 @@
+// What the app keeps for a person with no account, from the first tap to the
+// last: an account's sign-in, or a delete, takes it all, and nothing else does.
+
+jest.mock('#native/storage/keychain', () =>
+  jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
+);
+
+import { act, renderHook } from '@testing-library/react-native';
+import { providingClient } from '#/test-utils/builders/clientProvider';
+import { deviceClient, relaunch } from '#/test-utils/builders/deviceClient';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { memoryKeychain } from '#/test-utils/memoryKeychain';
+import { registerMobileSessionHost } from '#app/mobileSessionHost';
+import { prepareRowsOnceOpen } from '#bootstrap/deviceProfileRows';
+import { useAccount, useUpdateSettings } from '#entities/account/accountData';
+import { useShoppingList } from '#entities/shoppingList/shoppingListData';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import {
+  LoginDocument,
+  RegisterDocument,
+} from '#operations/auth/auth.generated';
+import { authService } from '#services/authService';
+import { Telemetry } from '#services/telemetry';
+import { useStore } from '#store';
+import {
+  markDeviceProfileLeaving,
+  storedDeviceProfile,
+} from '#store/deviceProfile';
+import { currentViewer } from '#store/sessionAccessors';
+import type { DeepLinkAction } from '#store/slices/navigationSlice';
+import {
+  finishLeavingDeviceProfile,
+  leaveDeviceProfile,
+  openWithoutAccount,
+  phoneKeepsData,
+  startWithoutAccount,
+} from '../deviceProfile';
+
+registerMobileSessionHost();
+
+const LIST_ID = 'list-1';
+const CREDENTIALS = { email: 'ada@example.com', password: 'pw-12345' };
+
+const aPhoneWithAList: readonly Seed[] = [
+  aDeviceProfile({ id: 'device-1' }),
+  aShoppingList({
+    id: LIST_ID,
+    name: 'Weekend',
+    lines: [aListLine({ id: 'line-1', name: 'Milk' })],
+  }),
+];
+
+const signedIn = (isEmailVerified = true): AnswerOf<typeof LoginDocument> => ({
+  login: {
+    __typename: 'AuthPayload',
+    session: { accessToken: 'at', refreshToken: 'rt' },
+    user: {
+      __typename: 'User',
+      id: 'user-1',
+      email: CREDENTIALS.email,
+      isEmailVerified,
+      isOnboarded: isEmailVerified,
+    },
+  },
+});
+
+const heldList = () =>
+  renderHook(() => useShoppingList(LIST_ID)).result.current?.name ?? null;
+const stage = () => useStore.getState().navigationState;
+const eventsSent = () =>
+  jest
+    .mocked(Telemetry.trackEvent)
+    .mock.calls.filter(([name]) => name.startsWith('device_profile_'));
+
+/** The phone's region, as its locale names it. */
+const inRegion = (locale: string) => {
+  const own = Intl.DateTimeFormat.prototype.resolvedOptions;
+  jest
+    .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+    .mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...own.call(this), locale };
+    });
+};
+
+let server: EdgeServer;
+let stopPreparing: () => void;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  memoryKeychain.reset();
+  server = new EdgeServer();
+  stopPreparing = prepareRowsOnceOpen();
+});
+
+afterEach(() => {
+  stopPreparing();
+  jest.restoreAllMocks();
+});
+
+describe('starting without an account', () => {
+  it('opens onboarding for a person with the region’s currency and units', async () => {
+    inRegion('en-GB');
+    deviceClient({ server });
+
+    await startWithoutAccount();
+
+    expect(stage()).toBe('onboarding');
+    const { account } = renderHook(useAccount).result.current;
+    expect(account?.settings).toMatchObject({
+      preferredCurrency: 'GBP',
+      deviceUnitSystem: 'METRIC',
+    });
+    expect(server.received).toEqual([]);
+  });
+
+  it('keeps a change of currency on the phone', async () => {
+    inRegion('en-US');
+    const client = deviceClient({ server });
+    await startWithoutAccount();
+    const { result } = renderHook(
+      () => ({ account: useAccount().account, ...useUpdateSettings() }),
+      { wrapper: ({ children }) => providingClient(client, children) },
+    );
+    expect(result.current.account?.settings?.preferredCurrency).toBe('USD');
+
+    await act(() =>
+      result.current.updateSettings({ preferredCurrency: 'CAD' }),
+    );
+
+    expect(result.current.account?.settings?.preferredCurrency).toBe('CAD');
+    await relaunch();
+    expect(
+      renderHook(useAccount).result.current.account?.settings
+        ?.preferredCurrency,
+    ).toBe('CAD');
+    expect(server.received).toEqual([]);
+  });
+
+  it('is not offered where the phone’s store did not open', () => {
+    deviceClient({ server, storeOpens: false });
+    expect(phoneKeepsData()).toBe(false);
+  });
+
+  it('is offered where it did', () => {
+    deviceClient({ server });
+    expect(phoneKeepsData()).toBe(true);
+  });
+
+  it('goes back to the app for someone who has finished onboarding', () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+    useStore.setState({ navigationState: 'auth' });
+
+    openWithoutAccount();
+
+    expect(stage()).toBe('main_app');
+  });
+});
+
+describe('leaving for an account', () => {
+  it('takes the phone’s data once the sign-in has succeeded', async () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+    server.answers(LoginDocument, signedIn());
+
+    expect(await authService.login(CREDENTIALS)).toBe(true);
+
+    expect(heldList()).toBeNull();
+    expect(storedDeviceProfile()).toBeNull();
+    expect(useStore.getState().user?.id).toBe('user-1');
+    expect(eventsSent()).toEqual([['device_profile_left', { to: 'account' }]]);
+  });
+
+  it('keeps it when the sign-in is refused', async () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+    server.answers(LoginDocument, {
+      login: {
+        __typename: 'AuthenticationError',
+        code: ErrorCode.AuthCredentialsInvalid,
+        disposition: ErrorDisposition.Fail,
+        message: 'Refused',
+      },
+    });
+
+    expect(await authService.login(CREDENTIALS)).toBe(false);
+
+    expect(heldList()).toBe('Weekend');
+    expect(storedDeviceProfile()?.leaving).toBeUndefined();
+    expect(eventsSent()).toEqual([]);
+  });
+
+  it('keeps it while a sign-up waits for its email', async () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+    server
+      .answers(RegisterDocument, {
+        register: {
+          __typename: 'RegisterPayload',
+          message: 'A verification link was sent.',
+        },
+      })
+      .answers(LoginDocument, signedIn(false));
+
+    const outcome = await authService.register({ ...CREDENTIALS, name: 'Ada' });
+
+    expect(outcome).toBe('verificationSent');
+    expect(heldList()).toBe('Weekend');
+    expect(useStore.getState().user).toBeNull();
+  });
+
+  it('still opens a join link followed before it', async () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+    server.answers(LoginDocument, signedIn());
+    const link: DeepLinkAction = {
+      type: 'join_link',
+      code: 'join-1',
+      timestamp: Date.now(),
+    };
+    act(() => {
+      useStore.setState({ pendingDeepLinkAction: link });
+    });
+
+    await authService.login(CREDENTIALS);
+
+    expect(useStore.getState().pendingDeepLinkAction).toEqual(link);
+  });
+});
+
+describe('deleting the data on the phone', () => {
+  it('empties it and forgets its person', async () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+
+    await leaveDeviceProfile('deleted');
+
+    expect(heldList()).toBeNull();
+    expect(storedDeviceProfile()).toBeNull();
+    expect(currentViewer()).toBeNull();
+    expect(eventsSent()).toEqual([['device_profile_left', { to: 'deleted' }]]);
+  });
+
+  it('is finished by the next launch when the app is killed half-way', async () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+    markDeviceProfileLeaving('deleted');
+
+    await relaunch();
+    await finishLeavingDeviceProfile();
+
+    expect(heldList()).toBeNull();
+    expect(storedDeviceProfile()).toBeNull();
+    expect(currentViewer()).toBeNull();
+  });
+
+  it('leaves a phone someone can start on again, with nothing of before', async () => {
+    deviceClient({ seed: aPhoneWithAList, server });
+    await leaveDeviceProfile('deleted');
+
+    await startWithoutAccount();
+
+    expect(stage()).toBe('onboarding');
+    expect(storedDeviceProfile()?.profile.id).not.toBe('device-1');
+    expect(renderHook(useAccount).result.current.account).not.toBeNull();
+    expect(heldList()).toBeNull();
+    expect(
+      eventsSent().filter(([name]) => name === 'device_profile_started'),
+    ).toEqual([['device_profile_started']]);
+  });
+});

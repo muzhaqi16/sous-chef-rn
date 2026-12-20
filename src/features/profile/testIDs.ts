@@ -8,6 +8,10 @@ export const profileTestIDs = {
   moreButton: 'profile-more-button',
   verifyEmailBanner: 'verify-email-banner',
   logoutRow: 'profile-logout-row',
+  /** Without an account: where the data is, the way to one, and the delete. */
+  keptOnPhoneNote: 'profile-kept-on-phone-note',
+  accountRow: 'profile-account-row',
+  deletePhoneDataRow: 'profile-delete-phone-data-row',
   /** The person's photo in the profile's hero, once they have one. */
   heroPhoto: 'profile-hero-photo',
 

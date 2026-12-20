@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 
 import { useTranslation } from '#i18n';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { usesWithoutAccount } from '#store/accessors';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import { filterByTerm } from '#hooks/search/useLocalSearch';
 import { alertService } from '#services/alertService';
+import { goToAccount } from '#services/auth/accountOffer';
 import { toastService } from '#services/toastService';
 import { t as tGlobal } from '#i18n';
 import { useRecipeDiscovery } from '#features/recipes/hooks/useRecipeDiscovery';
@@ -37,7 +39,13 @@ function presentSearchOutcome(outcome: SearchOutcome): void {
   switch (outcome.failure) {
     case 'offline':
       // A modal would cover the screen's own offline state.
-      toastService.info(tGlobal('errors.offlineSearchUnavailable'));
+      toastService.info(
+        tGlobal(
+          usesWithoutAccount()
+            ? 'errors.searchNeedsAccount'
+            : 'errors.offlineSearchUnavailable',
+        ),
+      );
       return;
     case 'rateLimited':
       alertService.alert(
@@ -57,6 +65,7 @@ function presentSearchOutcome(outcome: SearchOutcome): void {
 export function useRecipeScreen() {
   const { t } = useTranslation();
   const apiUnavailable = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
 
   // ── Dietary profile (for filter defaults + discovery tags) ──
   const { profile: dietaryProfile, loading: profileLoading } =
@@ -225,7 +234,14 @@ export function useRecipeScreen() {
     title: string;
     description: string;
     action?: { label: string; onPress: () => void };
-  } = apiUnavailable
+  } = withoutAccount
+    ? {
+        icon: 'person-circle-outline',
+        title: t('withoutAccount.neededTitle'),
+        description: t('errors.searchNeedsAccount'),
+        action: { label: t('withoutAccount.create'), onPress: goToAccount },
+      }
+    : apiUnavailable
     ? {
         // Discovery and search both need the network. Saying "no recipes found"
         // offline blames the library for the connection.

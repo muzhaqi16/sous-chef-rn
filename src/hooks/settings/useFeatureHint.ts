@@ -1,5 +1,5 @@
 import { trackFunnelStep } from '#services/telemetry/growthEvents';
-import { signedInUser } from '#store/sessionAccessors';
+import { currentViewer } from '#store/sessionAccessors';
 import {
   ACTIVATION_REACHED,
   RECIPE_OPENED,
@@ -45,7 +45,7 @@ const ACTIVATION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export function useNoteActivationStep(): (step: ActivationStep) => void {
   const changeProgress = useChangeTutorialProgress();
   return step => {
-    const user = signedInUser();
+    const user = currentViewer();
     if (!user) return;
     const { keys } = heldTutorialProgress();
     const add =

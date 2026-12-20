@@ -8,6 +8,7 @@ import {
 } from '#apollo/pendingWrites/useLocalWrite';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import {
+  awaitsServer,
   settleMutation,
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
@@ -133,8 +134,13 @@ export function usePlannedMealCompletion() {
     if (settled.status === 'failed') return null;
     return {
       completed,
-      queued: settled.status === 'queued',
-      deducts: completed && !!meal.recipe && !!shouldDeductFromPantry,
+      queued: awaitsServer(settled),
+      // Only the server picks the stacks: with none to ask, nothing is drawn.
+      deducts:
+        completed &&
+        !!meal.recipe &&
+        !!shouldDeductFromPantry &&
+        (settled.status !== 'queued' || awaitsServer(settled)),
     };
   };
 

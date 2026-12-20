@@ -252,6 +252,8 @@ export interface NavigationIntents {
   toVerifyEmail(): void;
   toJoinHomeByCode(joinCode?: string, landingListId?: string): void;
   toJoinByShareCode(shareCode: string): void;
+  /** A link whose kind the server says. */
+  toJoinByLink(code: string): void;
   toRecipeDetail(params: { recipeId: string }): void;
   toRecipeCreate(params?: { captureId?: string }): void;
 }
@@ -303,9 +305,10 @@ export interface OpenedDatabase {
 export interface RowDatabase {
   /**
    * Opens or creates `name`. Where no encrypted file can be used, the database
-   * is held in memory for the run, so nothing reaches the disk.
+   * is held in memory for the run, so nothing reaches the disk. With `onlyCopy`
+   * no server holds what it keeps: an open that fails throws, the file as it was.
    */
-  open(name: string): OpenedDatabase;
+  open(name: string, options?: { onlyCopy?: boolean }): OpenedDatabase;
   /** Deletes `name` and everything it holds. */
   remove(name: string): void;
 }

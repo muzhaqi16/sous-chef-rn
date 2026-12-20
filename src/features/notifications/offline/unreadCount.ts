@@ -6,9 +6,9 @@ import {
 } from '#entities/account/accountRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { holdsKind } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { UNREAD_STATUSES } from './unreadStatuses';
 

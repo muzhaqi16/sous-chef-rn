@@ -20,6 +20,7 @@ import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { toastService } from '#services/toastService';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import {
   chainOption,
@@ -59,6 +60,7 @@ export const StorePickerScreen: React.FC<
   const { homeId, several = false } = route.params;
   const { goBack } = useAppNavigation();
   const readingSystem = useReadingSystem();
+  const withoutAccount = useUsesWithoutAccount();
   const { lastZip, setLastZip } = useLastZip();
   // Null until typed: the stored zip fills the field, hydrated or not yet.
   const [typedZip, setTypedZip] = useState<string | null>(null);
@@ -252,10 +254,18 @@ export const StorePickerScreen: React.FC<
             ) : (
               <View style={styles.offline}>
                 <Text role="bodyStrong">
-                  {t('storePicker.needsConnectionTitle')}
+                  {t(
+                    withoutAccount
+                      ? 'storePicker.needsAccountTitle'
+                      : 'storePicker.needsConnectionTitle',
+                  )}
                 </Text>
                 <Text role="body" tone="secondary">
-                  {t('storePicker.needsConnectionBody')}
+                  {t(
+                    withoutAccount
+                      ? 'storePicker.needsAccountBody'
+                      : 'storePicker.needsConnectionBody',
+                  )}
                 </Text>
               </View>
             )}

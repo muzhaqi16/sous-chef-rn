@@ -7,10 +7,10 @@ import { Telemetry } from '#services/telemetry';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isGatewayFault, isServerFault } from '#apollo/utils/isServerFault';
 import { serverWaitMs } from '#apollo/utils/rateLimit';
-import { signedInUserId } from '#store/accessors';
+import { signedInUserId, usesWithoutAccount } from '#store/accessors';
 import {
   apiReachability,
-  isApiUnavailable,
+  isApiOutOfReach,
   shouldTreatAsOffline,
 } from '#store/networkAccessors';
 import { apiReachabilityBreaker } from '#apollo/links/apiReachabilityBreaker';
@@ -85,7 +85,7 @@ export const createQueueLink = () => {
     const replayable =
       localFirst || hasReplayPreparation(operation.operationName ?? '');
 
-    if (!replayable && isApiUnavailable()) {
+    if (!replayable && isApiOutOfReach()) {
       logger.info(
         `Queue Link: API unavailable, refusing online-only mutation ${operation.operationName}`,
       );
@@ -101,6 +101,12 @@ export const createQueueLink = () => {
 
     if (isNeverQueued(operation.operationName)) {
       return forward(operation);
+    }
+
+    if (localFirst && usesWithoutAccount()) {
+      return new Observable(observer => {
+        keepAndComplete(operation, observer);
+      });
     }
 
     if (shouldTreatAsOffline()) {
@@ -356,6 +362,36 @@ function enqueueAndComplete(
   } catch (error) {
     observer.error(error);
   }
+}
+
+/**
+ * Without an account no server is to have the write: its rows stand as they
+ * show, and it completes as a queued one does, with nothing queued.
+ */
+function keepAndComplete(
+  operation: ApolloLink.Operation,
+  observer: {
+    next: (value: ApolloLink.Result) => void;
+    error: (error: unknown) => void;
+    complete: () => void;
+  },
+): void {
+  const { pendingWriteId } = operation.getContext();
+  const kept =
+    typeof pendingWriteId === 'string' &&
+    pendingWritesOf(operation.client.cache).keep(pendingWriteId);
+  if (!kept) {
+    observer.error(
+      new Error(`${operation.operationName} has no rows on this phone to keep`),
+    );
+    return;
+  }
+  observer.next({
+    data: buildQueuedResultData(operation.query),
+    errors: undefined,
+    extensions: { queued: true },
+  });
+  observer.complete();
 }
 
 /**

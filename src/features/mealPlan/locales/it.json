@@ -41,6 +41,7 @@
   "mealPlanEmpty": {
     "title": "Pianifica i tuoi pasti",
     "subtitle": "Crea un piano pasti per organizzare i pasti settimanali o mensili, monitorare la nutrizione e generare liste della spesa.",
+    "subtitleWithoutAccount": "Crea un piano pasti per organizzare i pasti settimanali o mensili e generare liste della spesa.",
     "createFirst": "Crea il tuo primo piano pasti",
     "createFromTemplate": "Crea da modello"
   },

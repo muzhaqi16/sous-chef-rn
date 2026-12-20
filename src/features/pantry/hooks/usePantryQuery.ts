@@ -3,7 +3,7 @@ import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { logger } from '#utils/environment';
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
-import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
+import { useHasViewer } from '#hooks/auth/useHasViewer';
 import {
   useIsHomeSelectionReady,
   useIsApiUnavailable,
@@ -23,12 +23,12 @@ export function usePantryQuery(
   options?: PantryQueryOptions,
 ) {
   const today = useToday();
-  const isLoggedOut = useIsLoggedOut();
+  const hasViewer = useHasViewer();
   const isHomeSelectionReady = useIsHomeSelectionReady();
 
   // Gated on isHomeSelectionReady so a home's deletion leaves no stale id read.
   const hasValidPantryId =
-    !!pantryId?.trim() && !isLoggedOut && isHomeSelectionReady;
+    !!pantryId?.trim() && hasViewer && isHomeSelectionReady;
 
   // Startup churn in isHomeSelectionReady flickers hasValidPantryId; once it
   // passes for a pantry the read stays on it until sign-out, so the screen
@@ -37,7 +37,7 @@ export function usePantryQuery(
   if (hasValidPantryId && pantryId && activatedForId !== pantryId) {
     setActivatedForId(pantryId);
   }
-  if (activatedForId && isLoggedOut) {
+  if (activatedForId && !hasViewer) {
     setActivatedForId(null);
   }
 

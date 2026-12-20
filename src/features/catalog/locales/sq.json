@@ -342,6 +342,7 @@
   },
   "autocomplete": {
     "offlineTitle": "Kërkimi nuk funksionon offline",
+    "needsAccountTitle": "Për të kërkuar duhet një llogari",
     "offlineSubtitle": "Mund të shkruash gjithsesi një vlerë të personalizuar dhe të shtypësh \"U bë\"",
     "selectStorageLocation": "Zgjidh një vendndodhje ruajtjeje",
     "storageLocationPlaceholder": "Zgjidh vendndodhjen e ruajtjes",
@@ -467,7 +468,9 @@
     "typeToAdd": "Nuk është në listë? Shkruaj emrin për ta shtuar.",
     "addedToStores": "U shtua te dyqanet e tua",
     "needsConnectionTitle": "Për të gjetur dyqane duhet lidhje",
+    "needsAccountTitle": "Për të gjetur dyqane duhet një llogari",
     "needsConnectionBody": "Këto janë dyqanet ku blen. Lidhu për të gjetur të tjera.",
+    "needsAccountBody": "Këto janë dyqanet ku bën pazar. Shkruaj një emër për të shtuar një tjetër.",
     "nothingNear": "Nuk u gjet asnjë dyqan këtu afër.",
     "nothingNamed": "Asnjë dyqan nuk përputhet me “{{term}}”.",
     "hint": "Kërko sipas emrit ose shkruaj një kod postar për të parë dyqanet afër.",

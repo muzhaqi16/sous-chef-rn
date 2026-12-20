@@ -11,6 +11,7 @@ import type {
 } from '#entities/recipe/domain/recipeCategories';
 import type { RecipeFormState } from '#features/recipes/types';
 import { CuisineChips } from '#features/recipes/ui/CuisineChips';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface RecipeCategoryFieldsProps {
   state: RecipeFormState;
@@ -34,6 +35,7 @@ export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
   updateField,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const formatDifficulty = (value: Difficulty) =>
     t(`recipes.difficultyLabel.${value}`);
   const formatStatus = (value: RecipeStatus) =>
@@ -71,14 +73,17 @@ export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
         <CuisineChips selected={state.cuisines} onToggle={toggleCuisine} />
       </View>
 
-      {/* A recipe in review was submitted: it sits on the publish side. */}
-      <SegmentedControl
-        label={t('labels.status')}
-        options={STATUSES}
-        value={state.status === 'PENDING_REVIEW' ? 'PUBLISHED' : state.status}
-        onChange={v => updateField('status', v)}
-        formatLabel={formatStatus}
-      />
+      {/* A recipe in review was submitted: it sits on the publish side. With
+          no account there is nobody to publish to. */}
+      {withoutAccount ? null : (
+        <SegmentedControl
+          label={t('labels.status')}
+          options={STATUSES}
+          value={state.status === 'PENDING_REVIEW' ? 'PUBLISHED' : state.status}
+          onChange={v => updateField('status', v)}
+          formatLabel={formatStatus}
+        />
+      )}
     </>
   );
 };

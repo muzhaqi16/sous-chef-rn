@@ -3,7 +3,7 @@ import {
   useHasSessionAccessToken,
   useIsOnline,
   useSessionAccessToken,
-  useUserId,
+  useAccountUser,
 } from '#store/useAppStore';
 import {
   isTokenRefreshDeferred,
@@ -27,7 +27,7 @@ export function useOnlineQueueSync(): void {
   // unreplayed across restarts. `user` restores from MMKV synchronously while
   // `accessToken` comes from the keychain asynchronously, so they land at
   // different times. A boolean, so a token ROTATION does not re-run this.
-  const userId = useUserId();
+  const userId = useAccountUser()?.id;
   const hasAccessToken = useHasSessionAccessToken();
   const accessToken = useSessionAccessToken();
 

@@ -118,8 +118,10 @@
     "invalidDescription": "Questo link non è valido o è scaduto.",
     "signInHome": "Accedi per unirti a questa casa.",
     "signInList": "Accedi per unirti a questa lista.",
+    "signInLink": "Accedi per aprire questo link.",
     "staleHome": "Questo link di invito alla casa è scaduto. Richiedi un nuovo link per unirti.",
-    "staleList": "Questo link di invito alla lista è scaduto. Richiedi un nuovo link per unirti."
+    "staleList": "Questo link di invito alla lista è scaduto. Richiedi un nuovo link per unirti.",
+    "staleLink": "Questo link di invito è scaduto. Chiedine uno nuovo per partecipare."
   },
   "collaboratorRoles": {
     "viewer": "Visualizzatore",

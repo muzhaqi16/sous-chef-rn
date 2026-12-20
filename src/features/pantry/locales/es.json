@@ -131,6 +131,7 @@
     "reasonSpoiled": "Estropeado",
     "reasonTaste": "Sabor",
     "offlineTitle": "Sin datos sin conexión",
+    "needsAccountTitle": "Los gráficos de la despensa necesitan una cuenta",
     "offlineDescription": "Estos gráficos aún no se han cargado para este período. Vuelve a conectarte para verlos."
   },
   "pantrySort": {

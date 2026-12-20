@@ -10,12 +10,12 @@ import {
   recordReviewRequest,
   reviewPacing,
 } from '#store/reviewPromptAccessors';
-import { signedInUser } from '#store/sessionAccessors';
+import { currentViewer } from '#store/sessionAccessors';
 import { todayKey } from '#utils/dateUtils';
 
 /** Whether the person may be asked now: due, in front, and untroubled. */
 function mayAskNow(now: number): boolean {
-  if (!signedInUser()?.isOnboarded) return false;
+  if (!currentViewer()?.isOnboarded) return false;
   if (requirePlatform('appLifecycle').current() !== 'active') return false;
   const trouble = lastTroubleAt();
   if (trouble !== null && now - trouble < CALM_AFTER_TROUBLE_MS) return false;

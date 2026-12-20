@@ -1,5 +1,6 @@
 import { useStore } from './index';
 import {
+  isApiOutOfReach as isApiOutOfReachIn,
   isApiUnavailable as isApiUnavailableIn,
   shouldTreatAsOffline as shouldTreatAsOfflineIn,
 } from './slices/networkSlice';
@@ -8,9 +9,13 @@ import {
 // while rendering, one never re-renders when its value changes: a component
 // reads `useAppStore`'s named hooks. Each reads when called.
 
-/** The app's one answer to "are we offline?": queries read the cache, writes queue. */
+/** The app's one answer to "can the server be asked?": out of reach, or no account. */
 export const isApiUnavailable = (): boolean =>
   isApiUnavailableIn(useStore.getState());
+
+/** No connection, or the API proven down: what a sign-in asks, account or not. */
+export const isApiOutOfReach = (): boolean =>
+  isApiOutOfReachIn(useStore.getState());
 
 /** No device link, and nothing has proven the API reachable anyway. */
 export const shouldTreatAsOffline = (): boolean =>

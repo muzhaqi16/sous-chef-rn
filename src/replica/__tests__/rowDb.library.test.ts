@@ -39,6 +39,7 @@ function openStore(): RowStore {
           { name: 'servings', type: 'INTEGER' },
         ],
         indexes: [],
+        carry: ({ id, ...row }) => ({ ...row, id: String(id) }),
       },
     ],
   });

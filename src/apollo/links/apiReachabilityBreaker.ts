@@ -4,6 +4,7 @@ import {
   isDeviceOnline,
   recordApiReachability,
 } from '#store/networkAccessors';
+import { usesWithoutAccount } from '#store/accessors';
 import { queueManager } from '../offlineQueue/queueManager';
 import { probeApiHealth } from './apiHealthProbe';
 import { logger } from '#utils/environment';
@@ -133,6 +134,7 @@ class ApiReachabilityBreaker {
    */
   onAppForeground(): void {
     this.consecutiveFailures = 0;
+    if (usesWithoutAccount()) return;
     if (this.circuitState === 'open' || apiReachability() === false) {
       logger.info(
         `🔌 app foregrounded while unreachable (circuit ${this.circuitState}) — probing /health now`,
@@ -172,6 +174,9 @@ class ApiReachabilityBreaker {
     logger.info(`🔌 next /health probe in ${Math.round(delay / 1000)}s`);
     this.probeTimer = setTimeout(() => {
       this.probeTimer = null;
+      // With no account nothing waits for the API to come back. A sign-in that
+      // finds it out of reach checks it then (`checkNow`).
+      if (usesWithoutAccount()) return;
       void this.probe();
     }, delay);
   }

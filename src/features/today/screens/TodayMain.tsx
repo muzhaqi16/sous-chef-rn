@@ -35,6 +35,7 @@ import {
   useSetPendingTabAdd,
   useShoppingListState,
   useUser,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
@@ -58,6 +59,7 @@ export const TodayMain: React.FC = () => {
     toMealPlanMain,
   } = useAppNavigation();
   const overview = useTodayOverview();
+  const withoutAccount = useUsesWithoutAccount();
   // A first run is content too: a new account's launch would otherwise never mark.
   useMarkFullyDrawn(overview.state === 'ready' || overview.state === 'empty');
   useReportTodayReady(overview.dataHeld);
@@ -127,21 +129,23 @@ export const TodayMain: React.FC = () => {
 
   const openHousehold = () => toHomeManagement();
 
+  const notifications: BarAction = {
+    icon: 'notifications-outline',
+    onPress: toNotifications,
+    // The badge is drawn only, so the label carries its count.
+    accessibilityLabel:
+      overview.unreadCount > 0
+        ? t('a11y.counterValue', {
+            label: t('labels.notifications'),
+            value: t('today.unreadCount', { count: overview.unreadCount }),
+          })
+        : t('labels.notifications'),
+    badge: overview.unreadCount,
+    testID: todayTestIDs.notificationsButton,
+  };
   const actions: BarAction[] = [
-    {
-      icon: 'notifications-outline',
-      onPress: toNotifications,
-      // The badge is drawn only, so the label carries its count.
-      accessibilityLabel:
-        overview.unreadCount > 0
-          ? t('a11y.counterValue', {
-              label: t('labels.notifications'),
-              value: t('today.unreadCount', { count: overview.unreadCount }),
-            })
-          : t('labels.notifications'),
-      badge: overview.unreadCount,
-      testID: todayTestIDs.notificationsButton,
-    },
+    // Nobody can notify a person with no account.
+    ...(withoutAccount ? [] : [notifications]),
     {
       icon: 'person-circle-outline',
       photoUri: user?.profilePicture,

@@ -19,7 +19,7 @@ import { useOpening } from '#hooks/ui/useOpening';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
-import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
+import { useYourRecipes } from '#features/recipes/screens/useYourRecipes';
 import type { RecipeCard } from '#entities/recipe/domain/recipe';
 import { SavedRecipeRow } from './SavedRecipeRow';
 import { RecipePickerRow } from './RecipePickerRow';
@@ -43,6 +43,7 @@ import { EmptyState } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useMealTypeNow } from '#features/today/hooks/useMealIsOver';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface AddMealSheetProps {
   visible: boolean;
@@ -78,6 +79,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   onAddCustomMeal,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
 
   // The meal asked for, else the one whose part of the day it is, until one
   // is picked.
@@ -89,16 +91,16 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const hasQuery = searchQuery.trim().length > 0;
   // A catalog search can be a metered Spoonacular call under a hard cap, so it
-  // runs when the user asks; typing only narrows the saved recipes.
+  // runs when the user asks; typing only narrows their own.
   const [searchedQuery, setSearchedQuery] = useState('');
   const catalogSearched =
     searchedQuery !== '' && searchedQuery === searchQuery.trim();
   const canSearchCatalog = searchQuery.trim().length >= MIN_QUERY_LENGTH;
   const {
-    saves,
-    dataState: savesState,
-    refetch: readSavesAgain,
-  } = useSavedRecipes();
+    recipes: yourRecipes,
+    dataState: yourRecipesState,
+    refetch: readYourRecipesAgain,
+  } = useYourRecipes();
 
   const {
     results: searchResults,
@@ -184,20 +186,15 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
 
   // Filtering moved up from the row so the list's item count matches what is
   // actually rendered — a virtualized list can't absorb rows that return null.
-  // An unpublished recipe (`recipe: null`) cannot be planned, so it is left out.
-  const filteredRecipes = useLocalSearch(
-    saves.flatMap(saved => (saved.recipe ? [saved.recipe] : [])),
-    searchQuery,
-    ['name'],
-  );
-  // A saved recipe the search also finds is listed once: with the saved ones
-  // when its name matches, else with the results, which the API matches by
-  // more than the name.
-  const savedIds = new Set(filteredRecipes.map(recipe => recipe.id));
+  const filteredRecipes = useLocalSearch(yourRecipes, searchQuery, ['name']);
+  // One of theirs the search also finds is listed once: with theirs when its
+  // name matches, else with the results, which the API matches by more than
+  // the name.
+  const listedIds = new Set(filteredRecipes.map(recipe => recipe.id));
   const otherResults = catalogSearched
     ? searchResults.filter(
         item =>
-          !('recipeId' in item.target) || !savedIds.has(item.target.recipeId),
+          !('recipeId' in item.target) || !listedIds.has(item.target.recipeId),
       )
     : [];
   const searchingCatalog = catalogSearched && searchingApi;
@@ -251,7 +248,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
         </View>
       </View>
 
-      {/* Only the saved-recipe rows repeat; everything else is a fixed block
+      {/* Only the rows of their recipes repeat; everything else is a fixed block
             above or below them, so header/footer cover it without a mixed
             item type. */}
       <FlashList
@@ -292,7 +289,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
                 />
               ) : null}
               {/* Shown whenever there are rows beneath it, searching or not.
-                  During a search it separates saved matches from the API
+                  During a search it separates their matches from the API
                   results that follow; with no matches there's no section to
                   label, so it drops out. */}
               {filteredRecipes.length > 0 ? (
@@ -316,7 +313,11 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
 
             {hasQuery && noMatch.heldOnly && filteredRecipes.length > 0 ? (
               <Text role="caption" tone="secondary" align="center">
-                {t('errors.offlineSearchUnavailable')}
+                {t(
+                  withoutAccount
+                    ? 'errors.searchNeedsAccount'
+                    : 'errors.offlineSearchUnavailable',
+                )}
               </Text>
             ) : null}
 
@@ -350,12 +351,12 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
               </RowGroup>
             ) : null}
 
-            {/* Saves not held yet, unreadable, or none */}
+            {/* Theirs not held yet, unreadable, or none */}
             {!hasQuery ? (
               <DataStateView
-                state={savesState}
+                state={yourRecipesState}
                 onRetry={() => {
-                  void readSavesAgain();
+                  void readYourRecipesAgain();
                 }}
                 empty={{
                   size: 'compact',

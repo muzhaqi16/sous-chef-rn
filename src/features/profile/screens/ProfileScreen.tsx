@@ -10,6 +10,8 @@ import { SettingsSection } from '#components/organisms/SettingsSection';
 import { useProfileData } from '#features/profile/hooks/useProfileData';
 import { useConfigurableSettings } from '#features/profile/screens/useConfigurableSettings';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { goToAccount } from '#services/auth/accountOffer';
+import { deletePhoneData } from '#services/auth/deviceProfile';
 import { Telemetry } from '#services/telemetry';
 import { Environment } from '#utils/environment';
 import { DEVELOPER_SECTION_ID } from './settingsConfig';
@@ -19,6 +21,7 @@ import { ProfileSkeleton } from '#features/profile/components/ProfileSkeleton';
 import {
   useCanAccessDevTools,
   useHasUnverifiedEmail,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
@@ -31,6 +34,7 @@ export const ProfileScreen = () => {
   useScreenTransition('ProfileScreen');
   const canAccessDevTools = useCanAccessDevTools();
   const hasUnverifiedEmail = useHasUnverifiedEmail();
+  const withoutAccount = useUsesWithoutAccount();
   const {
     toProfilePhotoUpload,
     toDeleteAccount,
@@ -86,19 +90,28 @@ export const ProfileScreen = () => {
       actions={[
         {
           icon: 'ellipsis-vertical',
-          menu: [
-            {
-              icon: 'log-out-outline',
-              label: t('profile.labels.logout'),
-              onPress: handleLogout,
-            },
-            {
-              icon: 'trash-outline',
-              label: t('account.deleteTitle'),
-              onPress: handleDeleteAccount,
-              destructive: true,
-            },
-          ],
+          menu: withoutAccount
+            ? [
+                {
+                  icon: 'trash-outline',
+                  label: t('withoutAccount.deleteData'),
+                  onPress: deletePhoneData,
+                  destructive: true,
+                },
+              ]
+            : [
+                {
+                  icon: 'log-out-outline',
+                  label: t('profile.labels.logout'),
+                  onPress: handleLogout,
+                },
+                {
+                  icon: 'trash-outline',
+                  label: t('account.deleteTitle'),
+                  onPress: handleDeleteAccount,
+                  destructive: true,
+                },
+              ],
           accessibilityLabel: t('labels.moreOptions'),
           testID: profileTestIDs.moreButton,
         },
@@ -111,6 +124,29 @@ export const ProfileScreen = () => {
         onAvatarPress={handleAvatarPress}
         scrollY={scrollY}
       />
+      {withoutAccount ? (
+        <>
+          <AlertBanner
+            title={t('withoutAccount.keptHereTitle')}
+            subtitle={t('withoutAccount.keptHereBody')}
+            icon="phone-portrait-outline"
+            iconLibrary="Ionicons"
+            variant="info"
+            testID={profileTestIDs.keptOnPhoneNote}
+          />
+          <SettingsSection
+            items={[
+              {
+                key: 'account',
+                label: t('withoutAccount.createOrSignIn'),
+                type: 'navigation',
+                onPress: goToAccount,
+                testID: profileTestIDs.accountRow,
+              },
+            ]}
+          />
+        </>
+      ) : null}
       {!!hasUnverifiedEmail && (
         <AlertBanner
           title={t('auth.verifyEmailBannerTitle')}
@@ -161,13 +197,21 @@ export const ProfileScreen = () => {
         ))}
       <SettingsSection
         items={[
-          {
-            key: 'logout',
-            label: t('profile.labels.logout'),
-            type: 'action',
-            onPress: handleLogout,
-            testID: profileTestIDs.logoutRow,
-          },
+          withoutAccount
+            ? {
+                key: 'deletePhoneData',
+                label: t('withoutAccount.deleteData'),
+                type: 'action',
+                onPress: deletePhoneData,
+                testID: profileTestIDs.deletePhoneDataRow,
+              }
+            : {
+                key: 'logout',
+                label: t('profile.labels.logout'),
+                type: 'action',
+                onPress: handleLogout,
+                testID: profileTestIDs.logoutRow,
+              },
         ]}
       />
       {BiometricModal}

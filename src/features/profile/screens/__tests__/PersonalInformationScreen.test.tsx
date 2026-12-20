@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   EdgeServer,
   renderOnDevice,
@@ -72,6 +73,20 @@ describe('personal information', () => {
     expect(
       screen.getByRole('button', { name: /^Profile Visibility, .*Private$/ }),
     ).toBeVisible();
+  });
+
+  it('shows no email and nobody to show the profile to without an account', async () => {
+    renderOnDevice(<PersonalInformationScreen />, {
+      seed: [
+        anAccount({ id: 'device-1', profile: PROFILE }),
+        aDeviceProfile({ id: 'device-1' }),
+      ],
+    });
+    await act(async () => undefined);
+
+    expect(screen.getByText('Ana')).toBeVisible();
+    expect(screen.queryByText('Email')).toBeNull();
+    expect(screen.queryByText('Profile Visibility')).toBeNull();
   });
 
   it.each([

@@ -15,6 +15,7 @@ import { ModalPicker } from '#components/molecules/ModalPicker';
 import {
   useHapticFeedbackOn,
   useShowNavigationLabels,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { setNavigationLabelsShown } from '#store/accessors';
 import { setHapticFeedbackOn } from '#store/preferenceAccessors';
@@ -57,6 +58,7 @@ export const AppSettingsScreen: React.FC = () => {
   const hapticFeedbackEnabled = useHapticFeedbackOn();
   const showNavigationLabels = useShowNavigationLabels();
 
+  const withoutAccount = useUsesWithoutAccount();
   const receiptPhotos = useReceiptPhotoConsent();
   // The switch shows the account's answer, so one not recorded springs back.
   const handleReceiptPhotosChange = async (isGranted: boolean) => {
@@ -198,20 +200,22 @@ export const AppSettingsScreen: React.FC = () => {
           trailingIcon="refresh"
           onPress={handleReplayTips}
         />
-        <SettingSwitch
-          testID={profileTestIDs.settingsReceiptPhotosSwitch}
-          title={t('receipts.photoSetting.title')}
-          description={t(
-            receiptPhotos.canAnswer
-              ? 'receipts.photoSetting.description'
-              : 'errors.notAvailableOffline',
-          )}
-          value={receiptPhotos.consent === 'granted'}
-          disabled={!receiptPhotos.canAnswer}
-          onValueChange={value => {
-            void handleReceiptPhotosChange(value);
-          }}
-        />
+        {withoutAccount ? null : (
+          <SettingSwitch
+            testID={profileTestIDs.settingsReceiptPhotosSwitch}
+            title={t('receipts.photoSetting.title')}
+            description={t(
+              receiptPhotos.canAnswer
+                ? 'receipts.photoSetting.description'
+                : 'errors.notAvailableOffline',
+            )}
+            value={receiptPhotos.consent === 'granted'}
+            disabled={!receiptPhotos.canAnswer}
+            onValueChange={value => {
+              void handleReceiptPhotosChange(value);
+            }}
+          />
+        )}
       </SettingsSection>
 
       <SettingsSection title={t('settings.experience')}>

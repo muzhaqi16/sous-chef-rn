@@ -39,6 +39,7 @@ import type { NetworkState } from './slices/networkSlice';
 import { createNetworkSlice } from './slices/networkSlice';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { STORAGE_KEY } from '#store/persistedKeys';
+import { storedDeviceProfile, storeDeviceProfile } from '#store/deviceProfile';
 import { pickFresherSessionTokens } from '#services/auth/sessionTokens';
 import { requirePlatform } from '#platform/install';
 import { logger } from '#utils/environment';
@@ -98,6 +99,14 @@ const hydrateSessionTokensThenFinish = async (
   state?.setHydrated(true);
 };
 
+/** Before `isHydrated` flips, so the first paint is already this person's. */
+const restoreDeviceProfile = (): void => {
+  const stored = storedDeviceProfile();
+  // One marked as leaving is finished as the replica opens, never resumed.
+  if (stored && !stored.leaving)
+    useStore.getState().setDeviceProfile(stored.profile);
+};
+
 /**
  * A saved answer on usage data that cannot be read may have been a no, so it
  * counts as one; a device that needs an opt-in is asked again instead.
@@ -117,6 +126,8 @@ export const handleStoreRehydration = (
   state: RootState | undefined,
   error: unknown,
 ): void => {
+  restoreDeviceProfile();
+
   if (error) {
     // Recover first, so a throw in reporting cannot block the boot. The flags
     // still land before start-up reads them, in an effect after the re-render.
@@ -328,6 +339,15 @@ export const useStore = create<RootState>()(
 );
 
 hydrateWhenStarted(useStore);
+
+// Every change, a name or finished onboarding included. Its end is
+// `leaveDeviceProfile`'s, which forgets it only once its rows are gone.
+useStore.subscribe(
+  state => state.deviceProfile,
+  profile => {
+    if (profile) storeDeviceProfile(profile);
+  },
+);
 
 setTelemetryStateSource({
   // `isHydrated` flips on a failed hydration too (persist's own signal does not),

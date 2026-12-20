@@ -1,10 +1,13 @@
 import { screen, userEvent } from '@testing-library/react-native';
 import { kitTestIDs } from '#components/testIDs';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { useStore } from '#store';
 import { t } from '#i18n';
 import { ShareLinkPreviewDocument } from '#operations/home/home.generated';
 import {
   EdgeServer,
   renderScreenOnDevice,
+  settled,
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
@@ -46,6 +49,23 @@ describe('JoinByLinkScreen', () => {
     expect(
       screen.getByText(standInText('JoinByShareCode', { shareCode: 'LIST9' })),
     ).toBeVisible();
+  });
+
+  it('says joining needs an account without one, asks nothing, and keeps the link', async () => {
+    const server = opens('HOME_JOIN');
+    renderScreenOnDevice(
+      JoinByLinkScreen,
+      { name: 'JoinByLink', params: { code: 'HOME9' } },
+      { seed: [aDeviceProfile()], link: server.link },
+    );
+    await settled();
+
+    expect(screen.getByText(t('withoutAccount.joining'))).toBeVisible();
+    expect(server.requestsFor(ShareLinkPreviewDocument)).toEqual([]);
+    expect(useStore.getState().pendingDeepLinkAction).toMatchObject({
+      type: 'join_link',
+      code: 'HOME9',
+    });
   });
 
   it('says the link is not found when its code names nothing', async () => {

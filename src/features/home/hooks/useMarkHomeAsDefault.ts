@@ -5,7 +5,10 @@
  * marking the same home twice is idempotent.
  */
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
-import type { SettledFailure } from '#apollo/utils/settleMutation';
+import {
+  awaitsServer,
+  type SettledFailure,
+} from '#apollo/utils/settleMutation';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { errorService } from '#services/errorService';
@@ -69,7 +72,7 @@ export const useMarkHomeAsDefault = () => {
     }
 
     // Queued: the local write and the pending marker both stand until replay.
-    if (settled.status === 'queued') {
+    if (awaitsServer(settled)) {
       return { status: 'queued', serverPantry: null };
     }
 

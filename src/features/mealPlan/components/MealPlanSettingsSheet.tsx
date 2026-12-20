@@ -12,7 +12,7 @@ import { Icon } from '#components/atoms/Icon';
 import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import { useUser } from '#store/useAppStore';
+import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
 import type { MealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
@@ -100,6 +100,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   deleting,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const money = useMoney();
   const { plan: mealPlan } = useHeldMealPlan(mealPlanId);
 
@@ -267,32 +268,37 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
                   onDuplicate();
                 }}
               />
-              <Divider />
+              {withoutAccount ? null : <Divider />}
             </>
           ) : null}
-          <ActionItem
-            icon="nutrition-outline"
-            label={
-              showNutrition
-                ? t('mealPlanSettings.hideNutrition')
-                : t('mealPlanSettings.viewNutrition')
-            }
-            description={t('mealPlanSettings.viewNutritionDesc')}
-            onPress={() => setShowNutrition(prev => !prev)}
-          />
-          {!!dietaryProfile && (
+          {/* The server works out a plan's nutrition. */}
+          {withoutAccount ? null : (
             <>
-              <Divider />
               <ActionItem
-                icon="fitness-outline"
+                icon="nutrition-outline"
                 label={
-                  isDietaryLinked
-                    ? t('mealPlanSettings.nutritionTrackingOn')
-                    : t('labels.trackNutritionGoals')
+                  showNutrition
+                    ? t('mealPlanSettings.hideNutrition')
+                    : t('mealPlanSettings.viewNutrition')
                 }
-                description={t('mealPlanSettings.trackNutritionDesc')}
-                onPress={handleToggleDietary}
+                description={t('mealPlanSettings.viewNutritionDesc')}
+                onPress={() => setShowNutrition(prev => !prev)}
               />
+              {!!dietaryProfile && (
+                <>
+                  <Divider />
+                  <ActionItem
+                    icon="fitness-outline"
+                    label={
+                      isDietaryLinked
+                        ? t('mealPlanSettings.nutritionTrackingOn')
+                        : t('labels.trackNutritionGoals')
+                    }
+                    description={t('mealPlanSettings.trackNutritionDesc')}
+                    onPress={handleToggleDietary}
+                  />
+                </>
+              )}
             </>
           )}
         </View>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation, type TranslationKey } from '#i18n';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { offerAccount } from '#services/auth/accountOffer';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import type { CaptureSheetKind } from '#features/recipes/components/capture/captureFormConfig';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useCaptureSources } from '../../hooks/useCaptureSources';
@@ -45,11 +46,14 @@ export function useRecipeCaptureMenu() {
   const { t } = useTranslation();
   const sources = useCaptureSources();
   const apiUnavailable = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
   const [sheet, setSheet] = useState<CaptureSheetName | null>(null);
 
-  const disabledReason = apiUnavailable
-    ? t('recipes.captureNeedsConnection')
-    : undefined;
+  // Without an account an entry says what it needs, so it stays pressable.
+  const disabledReason =
+    apiUnavailable && !withoutAccount
+      ? t('recipes.captureNeedsConnection')
+      : undefined;
   const offered: Record<CaptureSheetName, boolean> = {
     link: sources.url,
     photo: sources.photo,
@@ -60,7 +64,10 @@ export function useRecipeCaptureMenu() {
       key: entry.sheet,
       label: t(entry.label),
       icon: entry.icon,
-      onPress: () => setSheet(entry.sheet),
+      onPress: () => {
+        if (withoutAccount) offerAccount();
+        else setSheet(entry.sheet);
+      },
       disabledReason,
       testID: entry.testID,
     }),

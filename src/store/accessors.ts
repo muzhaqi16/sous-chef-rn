@@ -1,6 +1,7 @@
 import type { MirroredSettings } from '#domain/serverSettings';
 import { useDisplayStore } from './displayStore';
 import { useStore } from './index';
+import { viewerOf } from './slices/authSlice';
 import { effectiveUsageConsent } from './slices/telemetrySlice';
 import type { PendingTabAdd } from './slices/uiSlice';
 
@@ -11,6 +12,14 @@ import type { PendingTabAdd } from './slices/uiSlice';
 /** The signed-in account's id; null when no one is signed in. */
 export const signedInUserId = (): string | null =>
   useStore.getState().user?.id ?? null;
+
+/** The id of the person using the app, who owns its rows, account or not. */
+export const viewerId = (): string | null =>
+  viewerOf(useStore.getState())?.id ?? null;
+
+/** The app is in use without an account: its data is only on this phone. */
+export const usesWithoutAccount = (): boolean =>
+  !!useStore.getState().deviceProfile;
 
 /** Whether usage data may name this device: the answer given, or its default. */
 export const usageDataConsented = (): boolean =>

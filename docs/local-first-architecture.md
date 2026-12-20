@@ -275,6 +275,18 @@ answer states the row, so nothing is left to commit. A document declared with it
 `send(variables, { entity, fields })`. A send returns the outcome rather than reporting it, because its
 callers surface a refusal differently, and deciding that centrally is what produces double alerts.
 
+### Without an account
+
+A person who uses the app without an account (a device profile,
+`src/store/deviceProfile.ts`, behind the `useWithoutAccount` flag) makes the
+same writes, and nothing is sent. `queueLink` keeps each write where it would
+have queued it: `PendingWrites.keep` makes the rows as shown the base rows and
+drops their shadows, so nothing waits, nothing is queued and no limit applies.
+The write answers as a queued one does, with a null field; a caller that tells
+the person what happened asks `awaitsServer(settled)`, not for `queued`. A write
+no open row store could show fails, as nothing else would hold it. What the rows
+mean then is in `docs/data-tiers.md` § Rows only the phone holds.
+
 ## 3. Identity — client-generated permanent ids
 
 Rather than temp-ids + server reconciliation, **the client mints the real id at create time** and sends
@@ -465,7 +477,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and
   surfaces its own error. On success it calls `queueManager.requestDrain()` (covers API-recovery where
   `isOnline` never flipped). GraphQL/validation errors pass through to the hook.
-  `NEVER_QUEUE_OPERATIONS` (auth) forward straight to transport. A queue at `MAX_QUEUE_SIZE` (100) with
+  `NEVER_QUEUE_OPERATIONS` (auth) forward straight to transport. A queue at `MAX_QUEUE_SIZE` (500) with
   nothing terminal to evict refuses the enqueue, and `withdrawUnqueueableWrite` withdraws the local
   write.
 

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { DocumentNode } from 'graphql';
 import { InvariantError } from '@apollo/client/utilities/invariant';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import { isNeedsAccountError } from '#utils/errors/needsAccountError';
 import { Telemetry } from '#services/telemetry';
 import { isApiUnavailable } from '#store/networkAccessors';
 import { logger } from '#utils/environment';
@@ -17,9 +18,12 @@ export function useApolloErrorLogger(
   error: { message: string } | undefined,
 ): void {
   const operationName = operationNameOf(document);
-  // A store reset (a session ending) fails every query in flight; nothing broke.
+  // A store reset (a session ending) fails every query in flight, and the phone
+  // holds back what needs an account; nothing broke.
   const reportable =
-    error && !isStoreResetCancellation(error) ? error : undefined;
+    error && !isStoreResetCancellation(error) && !isNeedsAccountError(error)
+      ? error
+      : undefined;
   if (__DEV__ && reportable) {
     if (reportable instanceof InvariantError) {
       // Client-side, unrelated to reachability — always surface it.

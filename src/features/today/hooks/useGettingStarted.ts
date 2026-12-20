@@ -109,12 +109,16 @@ export function useGettingStarted({
     }
   }, [userId, newlyDone, changeProgress]);
 
-  // No server record says an item was put away, so the device notes it.
+  // No server record says an item was put away, and without an account none
+  // counts the recipes cooked, so the device notes both.
   useEffect(() => {
     if (!userId || !eligible) return;
     return onTutorialEvent(event => {
       if (event === 'list.movedToPantry') {
         changeProgress({ add: [stepKey('shop')] });
+      }
+      if (event === 'recipe.cooked') {
+        changeProgress({ add: [stepKey('cook')] });
       }
     });
   }, [userId, eligible, changeProgress]);

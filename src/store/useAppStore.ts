@@ -2,10 +2,10 @@ import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { useShallow } from 'zustand/react/shallow';
 import type { RootState } from './index';
 import { storeApi } from './index';
-import { holdsSessionTokens, isSignedIn } from './slices/authSlice';
+import { holdsSessionTokens, isSignedIn, viewerOf } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
 import { effectiveUsageConsent } from './slices/telemetrySlice';
-import { isApiUnavailable } from './slices/networkSlice';
+import { isApiOutOfReach, isApiUnavailable } from './slices/networkSlice';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
 import {
   useDisplayStore,
@@ -21,8 +21,11 @@ export function useAppStore<T>(
   return useStoreWithEqualityFn(storeApi, selector, equalityFn);
 }
 
-const selectUser = (state: RootState) => state.user;
-const selectUserId = (state: RootState) => state.user?.id;
+const selectUser = (state: RootState) => viewerOf(state);
+const selectUserId = (state: RootState) => viewerOf(state)?.id;
+const selectAccountUser = (state: RootState) => state.user;
+const selectUsesWithoutAccount = (state: RootState) =>
+  state.deviceProfile !== null;
 const selectUpdateUser = (state: RootState) => state.updateUser;
 const selectHasStoredCredentials = (state: RootState) =>
   state.hasStoredCredentials;
@@ -52,7 +55,9 @@ const selectSetHomeAndPantry = (state: RootState) => state.setHomeAndPantry;
 
 const selectIsOnline = (state: RootState) => state.isOnline;
 const selectSetNetworkStatus = (state: RootState) => state.setNetworkStatus;
-const selectOfflineBannerCause = (state: RootState) => state.offlineBannerCause;
+// With no account nothing waits for a connection, so its loss is no news.
+const selectOfflineBannerCause = (state: RootState) =>
+  state.deviceProfile ? null : state.offlineBannerCause;
 const selectTutorialResetGeneration = (state: RootState) =>
   state.tutorialResetGeneration;
 const selectSetUserPreference = (state: RootState) => state.setUserPreference;
@@ -60,11 +65,12 @@ const selectClientUpgradeRequired = (state: RootState) =>
   state.clientUpgradeRequired;
 const selectPreferredCurrency = (state: RootState) => state.preferredCurrency;
 
-// No user means the auth navigator in the SAME render: the stored value only
-// catches up in RootNavigator's effect, and that commit would re-render the
-// signed-in tree signed-out, un-flattening views as the stack animates it out.
+// No one using the app means the auth navigator in the SAME render: the stored
+// value only catches up in RootNavigator's effect, and that commit would
+// re-render the app's tree with no one in it, un-flattening views as the stack
+// animates it out.
 const selectNavigationState = (state: RootState) =>
-  state.user == null && state.navigationState !== 'loading'
+  viewerOf(state) == null && state.navigationState !== 'loading'
     ? 'auth'
     : state.navigationState;
 
@@ -127,8 +133,14 @@ const selectThemePreferences = (state: DisplaySettings & DisplayActions) => ({
   setHighContrast: state.setHighContrast,
 });
 
+/** The person using the app, who owns its rows: an account, or no account. */
 export const useUser = () => useAppStore(selectUser);
 export const useUserId = () => useAppStore(selectUserId);
+/** The account signed in; null for a person using the app without one. */
+export const useAccountUser = () => useAppStore(selectAccountUser);
+/** The app is in use without an account: its data is only on this phone. */
+export const useUsesWithoutAccount = () =>
+  useAppStore(selectUsesWithoutAccount);
 export const useIsSignedIn = () => useAppStore(isSignedIn);
 export const useUpdateUser = () => useAppStore(selectUpdateUser);
 /** Null until a slot check has answered; false once one is proven unusable. */
@@ -157,6 +169,8 @@ export const useIsOnline = () => useAppStore(selectIsOnline);
  *  over the predicate `offlineReadLink` gates on, so a screen calls "offline"
  *  what the link did. */
 export const useIsApiUnavailable = (): boolean => useAppStore(isApiUnavailable);
+/** No connection, or the API proven down, whether or not there is an account. */
+export const useIsApiOutOfReach = (): boolean => useAppStore(isApiOutOfReach);
 /** The server refuses this build: nothing works until the user updates. */
 export const useIsClientUpgradeRequired = () =>
   useAppStore(selectClientUpgradeRequired);

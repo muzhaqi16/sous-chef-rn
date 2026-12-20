@@ -34,7 +34,11 @@ import {
   useHasOwnRecipe,
   useSavedRecipeIds,
 } from '#entities/recipe/recipeData';
-import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
+import {
+  useUserId,
+  useIsApiUnavailable,
+  useUsesWithoutAccount,
+} from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
 import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
@@ -137,6 +141,9 @@ const RecipeMainInner: React.FC = () => {
     GUIDE_TOURS.cook,
   );
   const offline = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
+  // The server matches a pantry's food to recipes.
+  const canSearchByPantry = screen.hasPantryItems && !withoutAccount;
   const cookGuide = useTutorialSequence({
     tourId: GUIDE_TOURS.cook,
     steps: [
@@ -144,7 +151,9 @@ const RecipeMainInner: React.FC = () => {
         featureId: 'cook_guide_suggestions',
         title: t('recipes.basedOnPantry'),
         // Pantry suggestions are the server's to rank, expiring food first.
-        subtitle: offline
+        subtitle: withoutAccount
+          ? t('recipes.cookGuideNeedsAccount')
+          : offline
           ? t('recipes.cookGuideOffline')
           : t('recipes.cookGuideSuggestions'),
         rectKey: 'firstRecipe',
@@ -155,7 +164,7 @@ const RecipeMainInner: React.FC = () => {
         title: t('recipes.cookWithPantry'),
         subtitle: t('recipes.cookWithPantrySubtitle'),
         rectKey: 'pantryButton',
-        when: () => screen.hasPantryItems,
+        when: () => canSearchByPantry,
       },
       // A recipe is cooked from the meal plan: the guide waits for that cook,
       // of whichever recipe the user opened and planned.
@@ -182,7 +191,7 @@ const RecipeMainInner: React.FC = () => {
     steps: getRecipeTutorialSteps(t, {
       hasSaved: () => hasSaved,
       hasOwnRecipe: () => hasOwnRecipe,
-      hasPantryItems: () => screen.hasPantryItems,
+      hasPantryItems: () => canSearchByPantry,
     }),
     targetRects: {
       savedButton: buttonRects.savedButton ?? null,
@@ -243,7 +252,7 @@ const RecipeMainInner: React.FC = () => {
   // Two ways to search: by name with the diet filters, or by what the pantry
   // holds. The API cannot combine them, so they are modes, not filters.
   const [chosenSearchMode, setSearchMode] = useState<RecipeSearchMode>('name');
-  const searchMode: RecipeSearchMode = screen.hasPantryItems
+  const searchMode: RecipeSearchMode = canSearchByPantry
     ? chosenSearchMode
     : 'name';
   // A search belongs to the mode that ran it, so switching modes drops it and
@@ -354,7 +363,7 @@ const RecipeMainInner: React.FC = () => {
       <ListWithControls
         controls={
           <>
-            {screen.hasPantryItems ? (
+            {canSearchByPantry ? (
               <ModeTabs<RecipeSearchMode>
                 options={SEARCH_MODES}
                 value={searchMode}

@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome, type HomeSeed } from '#/test-utils/builders/home';
 import {
   aPantry,
@@ -459,6 +460,15 @@ describe('what a member may do', () => {
     ]) {
       expect([action, headerAction(action)]).toEqual([action, null]);
     }
+  });
+
+  it('offers no catalog match to correct, and no recipes to try, without an account', async () => {
+    await openDetail();
+    act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
+
+    expect(headerAction(pantryTestIDs.itemEditButton)).not.toBeNull();
+    expect(headerAction(pantryTestIDs.itemRelinkButton)).toBeNull();
+    expect(shown(t('labels.recipesToTry'))).toBe(false);
   });
 
   it('opens the edit form from Edit', async () => {

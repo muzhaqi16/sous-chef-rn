@@ -6,7 +6,7 @@ import { rowDb } from '#replica/rowDb';
 import {
   replaceSelectedHome,
   selectedHomeId,
-  signedInUserId,
+  viewerId,
 } from '#store/accessors';
 
 /**
@@ -16,7 +16,7 @@ import {
 const nextHeldHome = (homeId: string): string | null => {
   const store = heldReplica();
   if (!store) return null;
-  const userId = signedInUserId();
+  const userId = viewerId();
   const defaultHomeId = userId ? heldAccountRow(userId)?.defaultHomeId : null;
   const others = rowDb(store)
     .select({ id: homeRows.id })

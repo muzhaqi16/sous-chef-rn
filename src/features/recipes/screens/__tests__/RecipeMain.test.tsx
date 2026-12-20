@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import type { LaidOut } from '#/test-utils/builders/layout';
@@ -54,6 +55,7 @@ import {
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { kitTestIDs } from '#components/testIDs';
+import { NeedsAccountError } from '#utils/errors/needsAccountError';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const ME = 'user-1';
@@ -735,6 +737,71 @@ describe('captures', () => {
         t('recipes.captureReadingPage', { label: 'example.com' }),
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('without an account', () => {
+  /** The tab with no idea to show, its person using the app without an account. */
+  const withoutAccount = async (visit: Visit = {}) => {
+    const { server } = await openRecipes({ found: [], ...visit });
+    await server.answered(MyFeatureFlagsDocument);
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+    return server;
+  };
+
+  it('says finding recipes needs one, and offers to create it', async () => {
+    await withoutAccount();
+
+    expect(screen.getByText(t('errors.searchNeedsAccount'))).toBeVisible();
+    fireEvent.press(screen.getByText(t('withoutAccount.create')));
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.leaveTitle'),
+      t('withoutAccount.leaveBody'),
+      expect.any(Array),
+    );
+  });
+
+  it('searches by name only, since the server matches recipes to the pantry', async () => {
+    const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
+    await server.answered(MyFeatureFlagsDocument);
+    expect(
+      screen.getByTestId(recipesTestIDs.searchModeTab('ingredients')),
+    ).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(
+      screen.queryByTestId(recipesTestIDs.searchModeTab('ingredients')),
+    ).toBeNull();
+    expect(screen.getByTestId(recipesTestIDs.searchInput)).toBeVisible();
+  });
+
+  it('says a search needs one', async () => {
+    const server = await withoutAccount();
+    server.fails(SearchRecipesConnectionDocument, new NeedsAccountError());
+
+    searchFor('lasagna');
+    await server.answered(SearchRecipesConnectionDocument);
+    await act(async () => undefined);
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('errors.searchNeedsAccount'),
+    );
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('offers one from a capture the + lists', async () => {
+    await withoutAccount({ flags: [FeatureFlagName.RecipeCaptureUrl] });
+
+    await pressAdd();
+    fireEvent.press(screen.getByTestId(recipesTestIDs.addFromLink));
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.neededTitle'),
+      t('withoutAccount.neededBody'),
+      expect.any(Array),
+    );
   });
 });
 

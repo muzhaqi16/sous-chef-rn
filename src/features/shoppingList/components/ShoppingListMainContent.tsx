@@ -20,6 +20,7 @@ import {
 
 // Hooks & Context
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
@@ -120,7 +121,6 @@ export const ShoppingListMainContent: React.FC<
   const anySheetVisible = useAnyShoppingListSheetVisible();
 
   const {
-    toBarcode,
     toReceiptScan,
     toListSettings,
     toShoppingListItemDetail,
@@ -128,6 +128,7 @@ export const ShoppingListMainContent: React.FC<
     toStoreMode,
     toListBudget,
   } = useAppNavigation();
+  const openScanner = useOpenScanner(openAddItemManually);
   const storeModeEnabled = useStoreModeEnabled();
   const storeModeTourAllowed = useNewFeatureTour({
     introducedOn: STORE_MODE_RELEASED,
@@ -421,7 +422,7 @@ export const ShoppingListMainContent: React.FC<
             label: t('labels.scanBarcode'),
             icon: 'barcode-outline',
             onPress: () =>
-              toBarcode({
+              openScanner({
                 source: 'shoppingList',
                 shoppingListId: currentListId,
               }),

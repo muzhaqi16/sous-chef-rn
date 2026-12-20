@@ -23,6 +23,7 @@
       "rateLimitExceeded": "Too many requests. Please try again later",
       "reconnecting": "Reconnecting... You may see cached data.",
       "needsConnection": "This needs a connection. Try again when you're back online.",
+      "needsAccount": "This needs an account.",
       "resourceConflict": "There's a conflict with this operation",
       "resourceNotFound": "The requested item was not found",
       "serviceUnavailable": "We're experiencing issues. Please try again shortly.",
@@ -112,6 +113,7 @@
     "queuedChangeRejectedResource": "Your change to the {{resource}} couldn't be saved and has been undone.",
     "offlineNoMorePages": "You're offline, so there's nothing more to load yet.",
     "offlineSearchUnavailable": "Recipe search needs a connection. Your saved recipes are still here.",
+    "searchNeedsAccount": "Recipe search needs an account. Your own recipes are still here.",
     "queuedChangeOverwrittenResource": "Your change to the {{resource}} was overwritten by a newer one and has been undone.",
     "queuedChangeOverwritten": "A change was overwritten by a newer one and has been undone.",
     "queuedRemovalKeptResource": "The {{resource}} you removed had been combined with one already there, so it stays.",
@@ -629,7 +631,8 @@
     "noInvitations": "No pending invitations",
     "noResultsFor": "No results for \"{{query}}\"",
     "noHeldMatchFor": "Nothing on this device matches \"{{query}}\"",
-    "widerSearchNeedsConnection": "Searching everything needs a connection."
+    "widerSearchNeedsConnection": "Searching everything needs a connection.",
+    "widerSearchNeedsAccount": "Searching everything needs an account."
   },
   "settings": {
     "displayLanguage": "Display Language",
@@ -756,6 +759,26 @@
     "unavailableTitle": "Device storage is unavailable",
     "unavailableBody": "Lists, pantries and homes can't open on this device. Resetting clears only this device's copy."
   },
+  "withoutAccount": {
+    "continue": "Continue without an account",
+    "keptHereTitle": "Your data stays on this phone",
+    "keptHereBody": "Your lists, pantry, recipes and plans are kept only on this phone. Phone backups don't include them, and deleting the app deletes them.",
+    "notKept": "This phone's storage couldn't be opened, so nothing you add without an account would be kept. Close the app and open it again.",
+    "neededTitle": "This needs an account",
+    "neededBody": "Create an account to look up products, search recipes and share with other people.",
+    "joining": "Joining needs an account",
+    "lookingUpProducts": "Looking up products needs an account",
+    "addingPhotos": "Adding photos needs an account",
+    "create": "Create an account",
+    "createOrSignIn": "Create an account or sign in",
+    "leaveTitle": "Your data won't move to the account",
+    "leaveBody": "What you've added is only on this phone. It isn't copied to an account, and it's deleted once you sign in.",
+    "stay": "Stay without an account",
+    "unavailableBody": "Your lists, pantries and recipes can't open right now. They're only on this phone, so try again before you delete anything.",
+    "deleteData": "Delete data on this phone",
+    "deleteTitle": "Delete the data on this phone?",
+    "deleteBody": "It's only on this phone, so it can't be recovered."
+  },
   "tabBar": {
     "actionButtonHint": "Opens the action for the current tab",
     "addMenuHint": "Opens the ways to add"
@@ -852,6 +875,7 @@
     "checkLabel": "Always check the label: product data can be incomplete.",
     "stale": "Checked earlier; this may be out of date.",
     "needsConnection": "Connect to the internet to check this for your household.",
+    "needsAccount": "Checking this for your household needs an account.",
     "checkFailed": "Couldn't check this for your household right now."
   },
   "countries": {

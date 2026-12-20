@@ -3,6 +3,7 @@ import { authLink } from './authLink';
 import { languageLink } from './languageLink';
 import { createConsoleLink } from './consoleLink';
 import { createTelemetryLink } from './telemetryLink';
+import { createNeedsAccountLink } from './needsAccountLink';
 import { createOfflineReadLink } from './offlineReadLink';
 import { createAnswerOrderingLink } from './answerOrderingLink';
 import { createHeldFieldLink } from './heldFieldLink';
@@ -51,11 +52,12 @@ export function createLink({
   // Queue link for offline mutation support
   const queueLink = createQueueLink();
 
-  // Order matters: offlineReadLink first, so blocked queries never reach
-  // retryLink/errorLink as doomed requests. Deduplication is Apollo's own
+  // Order matters: what is refused or answered on the device comes first, so it
+  // never reaches retryLink/errorLink as a doomed request. Deduplication is Apollo's own
   // `queryDeduplication: true`.
 
   return ApolloLink.from([
+    createNeedsAccountLink(), // With no account, only a sign-in leaves the phone
     offlineReadLink, // Answer queries from the cache when offline (before telemetry to skip tracking)
     // Sees every read that may reach the network, so Apollo only sees ordered answers.
     createAnswerOrderingLink(), // An answer's older copy of a row never replaces a newer one

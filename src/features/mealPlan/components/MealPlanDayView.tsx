@@ -6,6 +6,7 @@ import { DayMealList } from '#features/mealPlan/components/DayMealList';
 import { NutritionSummaryCard } from '#features/mealPlan/components/NutritionSummaryCard';
 import { PlanDinnersCard } from '#features/mealPlan/components/PlanDinnersCard';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';
@@ -37,6 +38,7 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
   onRefresh,
 }) => {
   const canEdit = !!onAddMeal;
+  const withoutAccount = useUsesWithoutAccount();
   const isMonth = calendar.viewMode === 'month';
 
   return (
@@ -83,7 +85,8 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         listHeader={
           <>
             {onPlanDinners ? <PlanDinnersCard onPress={onPlanDinners} /> : null}
-            {figures.nutritionSummary || figures.state === 'offline' ? (
+            {figures.nutritionSummary ||
+            (figures.state === 'offline' && !withoutAccount) ? (
               <NutritionSummaryCard
                 nutritionSummary={figures.nutritionSummary}
                 nutritionGoalProgress={figures.nutritionGoalProgress}

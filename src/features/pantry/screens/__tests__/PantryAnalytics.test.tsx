@@ -1,12 +1,13 @@
 'use no memo';
 
 import type { ComponentProps } from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { DeepPartial } from '@apollo/client/utilities';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import { aPantry } from '#/test-utils/builders/pantry';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { namedUnit, theUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
@@ -344,6 +345,25 @@ describe('offline', () => {
     openTab(title());
 
     expect(screen.getByText(t('pantryAnalytics.offlineTitle'))).toBeTruthy();
+  });
+});
+
+describe('without an account', () => {
+  it('says the charts need one, and offers to create it', async () => {
+    useStore.setState({ apiReachable: false });
+    await openAnalytics({
+      server: server =>
+        READS.reduce(
+          (refusing, read) => refusing.fails(read, new Error('offline')),
+          server,
+        ),
+    });
+    act(() => seedDevice(aDeviceProfile()));
+
+    expect(
+      screen.getByText(t('pantryAnalytics.needsAccountTitle')),
+    ).toBeVisible();
+    expect(screen.getByText(t('withoutAccount.create'))).toBeVisible();
   });
 });
 

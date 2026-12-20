@@ -1,8 +1,11 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import type { Asset, ImagePickerResponse } from 'react-native-image-picker';
 import { check, request, RESULTS } from 'react-native-permissions';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { MAX_IMAGE_SIZE, MAX_PROFILE_SIZE } from '#utils/imageValidation';
 import { usePhotoCapture } from '../usePhotoCapture';
@@ -43,6 +46,23 @@ beforeEach(() => {
 });
 
 describe('usePhotoCapture', () => {
+  it.each<keyof ReturnType<typeof usePhotoCapture>>(['takePhoto', 'pickPhoto'])(
+    'offers an account from %s without one, and opens nothing',
+    async source => {
+      act(() => seedDevice(aDeviceProfile()));
+
+      expect(await capture()[source]()).toEqual([]);
+
+      expect(mockAlert).toHaveBeenCalledWith(
+        t('withoutAccount.addingPhotos'),
+        t('withoutAccount.neededBody'),
+        expect.any(Array),
+      );
+      expect(mockLaunchCamera).not.toHaveBeenCalled();
+      expect(mockLaunchLibrary).not.toHaveBeenCalled();
+    },
+  );
+
   describe('takePhoto', () => {
     it('opens the camera once permission is granted', async () => {
       mockLaunchCamera.mockResolvedValue(picked(asset('a')));

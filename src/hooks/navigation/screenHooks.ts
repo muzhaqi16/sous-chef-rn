@@ -11,6 +11,7 @@ function useAppNavigationIntents(): NavigationIntents {
     toVerifyEmail: navigation.toVerifyEmail,
     toJoinHomeByCode: navigation.toJoinHomeByCode,
     toJoinByShareCode: navigation.toJoinByShareCode,
+    toJoinByLink: navigation.toJoinByLink,
     toRecipeDetail: navigation.toRecipeDetail,
     toRecipeCreate: navigation.toRecipeCreate,
   };

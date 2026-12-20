@@ -42,6 +42,7 @@ import { toastService } from '#services/toastService';
 import { recordPlannedWeek } from '#store/accessors';
 import {
   useIsApiUnavailable,
+  useUsesWithoutAccount,
   useSelectedPantryId,
   useSetSelectedMealPlanId,
   useUserId,
@@ -76,6 +77,7 @@ export function useWeekPlanner(weekOf?: string) {
   const userId = useUserId() ?? null;
   const pantryId = useSelectedPantryId() ?? null;
   const offline = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
   const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const { held, today, homeId, plans, dinners, days, daysPlanned } =
     useDinnersAround(weekOf);
@@ -122,7 +124,13 @@ export function useWeekPlanner(weekOf?: string) {
       basis,
       new Map(),
     );
-    setProposal({ ...chosen, basis, answers, savedOnly: suggested === null });
+    setProposal({
+      ...chosen,
+      basis,
+      answers,
+      // Without an account no suggestions are expected, so none are missing.
+      savedOnly: suggested === null && !withoutAccount,
+    });
     setChoosing(null);
   };
 

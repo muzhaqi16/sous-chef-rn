@@ -2,9 +2,9 @@ import { asc, eq } from 'drizzle-orm';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { holdsKind, reachOf } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import {
   mealPlanItemRows,

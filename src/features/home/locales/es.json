@@ -118,8 +118,10 @@
     "invalidDescription": "Este enlace no es válido o ha caducado.",
     "signInHome": "Inicia sesión para unirte a este hogar.",
     "signInList": "Inicia sesión para unirte a esta lista.",
+    "signInLink": "Inicia sesión para abrir este enlace.",
     "staleHome": "Este enlace de invitación al hogar ha caducado. Pide un nuevo enlace para unirte.",
-    "staleList": "Este enlace de invitación a la lista ha caducado. Pide un nuevo enlace para unirte."
+    "staleList": "Este enlace de invitación a la lista ha caducado. Pide un nuevo enlace para unirte.",
+    "staleLink": "Este enlace de invitación ha caducado. Pide uno nuevo para unirte."
   },
   "collaboratorRoles": {
     "viewer": "Visor",

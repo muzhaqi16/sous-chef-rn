@@ -41,6 +41,7 @@
   "mealPlanEmpty": {
     "title": "Planifiko vaktet e tua",
     "subtitle": "Krijo një plan vaktesh për të organizuar vaktet javore ose mujore, për të ndjekur ushqyerjen dhe për të krijuar lista blerjesh.",
+    "subtitleWithoutAccount": "Krijo një plan vaktesh për të organizuar vaktet javore ose mujore dhe për të krijuar lista blerjesh.",
     "createFirst": "Krijo planin tënd të parë të vakteve",
     "createFromTemplate": "Krijo nga modeli"
   },

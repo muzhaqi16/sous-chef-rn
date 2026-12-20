@@ -27,6 +27,7 @@ import type {
   AllergenSeverity,
   DietarySelection,
 } from '#features/onboarding/domain/dietarySelection';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingNavigation } from './useOnboardingNavigation';
 
@@ -60,6 +61,7 @@ export const DietaryStepScreen = ({
     fromSummary ? backToSummary() : navigateToNextStep('Dietary');
   const { save, held } = useDietaryIntake();
   const { homes } = useDietarySharing();
+  const withoutAccount = useUsesWithoutAccount();
   const [allergens, setAllergens] = useState<DietarySelection['allergens']>([]);
   const [diets, setDiets] = useState<DietarySelection['diets']>([]);
   const [religiousDiet, setReligiousDiet] = useState<ReligiousDiet | null>(
@@ -211,43 +213,48 @@ export const DietaryStepScreen = ({
           />
         </View>
 
-        <View style={styles.section}>
-          <Text role="bodyStrong">{t('dietaryProfile.avoidTitle')}</Text>
-          {foods.length > 0 ? (
-            <View style={styles.chips}>
-              {foods.map(food => (
-                <Chip
-                  key={food.id}
-                  label={food.name}
-                  selected
-                  onPress={() =>
-                    setFoods(current =>
-                      current.filter(picked => picked.id !== food.id),
-                    )
-                  }
-                />
-              ))}
-            </View>
-          ) : null}
-          <Button
-            title={t('dietaryProfile.avoidSheetTitle')}
-            icon="add"
-            onPress={() => setAvoidSheetVisible(true)}
-            variant="outline"
-            testID={onboardingTestIDs.dietaryAddFood}
-          />
-        </View>
+        {/* Foods to avoid are found on the server. */}
+        {withoutAccount ? null : (
+          <View style={styles.section}>
+            <Text role="bodyStrong">{t('dietaryProfile.avoidTitle')}</Text>
+            {foods.length > 0 ? (
+              <View style={styles.chips}>
+                {foods.map(food => (
+                  <Chip
+                    key={food.id}
+                    label={food.name}
+                    selected
+                    onPress={() =>
+                      setFoods(current =>
+                        current.filter(picked => picked.id !== food.id),
+                      )
+                    }
+                  />
+                ))}
+              </View>
+            ) : null}
+            <Button
+              title={t('dietaryProfile.avoidSheetTitle')}
+              icon="add"
+              onPress={() => setAvoidSheetVisible(true)}
+              variant="outline"
+              testID={onboardingTestIDs.dietaryAddFood}
+            />
+          </View>
+        )}
 
         {/* The notices follow the choices, just above the step's button. */}
         <View style={styles.notices}>
           <Text role="body">{t('dietaryAlerts.checkLabel')}</Text>
-          <Text role="body" tone="secondary">
-            {sharedHomes.length > 0
-              ? t('onBoarding.dietarySharedWith', {
-                  homes: sharedHomes.join(', '),
-                })
-              : t('onBoarding.dietarySharingGeneric')}
-          </Text>
+          {withoutAccount ? null : (
+            <Text role="body" tone="secondary">
+              {sharedHomes.length > 0
+                ? t('onBoarding.dietarySharedWith', {
+                    homes: sharedHomes.join(', '),
+                  })
+                : t('onBoarding.dietarySharingGeneric')}
+            </Text>
+          )}
         </View>
 
         {failed ? (

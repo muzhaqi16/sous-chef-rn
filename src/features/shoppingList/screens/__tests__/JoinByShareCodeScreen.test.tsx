@@ -6,9 +6,11 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { JoinByShareCodeScreen } from '../JoinByShareCodeScreen';
@@ -67,6 +69,21 @@ describe('JoinByShareCodeScreen', () => {
       { input: { shareCode: CODE } },
     ]);
     expect(screen.getByText('Join List')).toBeVisible();
+  });
+
+  it('says joining needs an account without one, and keeps the link', () => {
+    renderScreenOnDevice(
+      JoinByShareCodeScreen,
+      { name: 'JoinByShareCode', params: { shareCode: CODE } },
+      { seed: [aDeviceProfile()] },
+    );
+
+    expect(screen.getByText(t('withoutAccount.joining'))).toBeVisible();
+    expect(screen.queryByText('Join List')).toBeNull();
+    expect(useStore.getState().pendingDeepLinkAction).toMatchObject({
+      type: 'join_list',
+      code: CODE,
+    });
   });
 
   it('says the code may be invalid when no list has it', async () => {

@@ -9,7 +9,7 @@ import {
 } from '#config/serverFeatureFlags';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useUser } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 
 // A build's flags cannot change while it runs, so they resolve once, at the
 // first read rather than at load: the build config is a platform service.
@@ -42,7 +42,7 @@ export function overrideBuildFlags(
  * this device a server-owned flag is off; after it, the cached answer holds.
  */
 export const useFeatureFlag = (flag: FeatureFlag): boolean => {
-  const user = useUser();
+  const user = useAccountUser();
   const { data, previousData, error } = useQuery(
     MyFeatureFlagsDocument,
     user ? { fetchPolicy: 'cache-first' } : skipToken,
@@ -68,7 +68,7 @@ export const useFeatureFlag = (flag: FeatureFlag): boolean => {
  * so a screen's first read of a server-owned flag finds the answer, not off.
  */
 export const useServerFeatureFlagsRead = (): void => {
-  const user = useUser();
+  const user = useAccountUser();
   const { error } = useQuery(
     MyFeatureFlagsDocument,
     user ? { fetchPolicy: 'cache-first' } : skipToken,

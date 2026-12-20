@@ -3,7 +3,7 @@ import {
   useInvitationActions,
   type InvitationWriteResult,
 } from '#features/notifications/hooks/useInvitationActions';
-import { useUserId } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 import { presentFailure } from '#utils/errors/presentFailure';
 import { useDataState } from '#hooks/app/useDataState';
 import {
@@ -40,7 +40,7 @@ export function useInviteByToken(token: string | undefined) {
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   // No notification behind a link: the invite is named by its token alone.
   const { acceptHome, acceptList, declineHome, declineList } =
-    useInvitationActions(null, useUserId() ?? null);
+    useInvitationActions(null, useAccountUser()?.id ?? null);
   const homeQuery = useQuery(
     GetHomeInviteByTokenDocument,
     token ? { variables: { token } } : skipToken,

@@ -12,7 +12,7 @@ import {
 } from './referenceFeed.generated';
 
 // The scope's root first, then each entity it holds.
-const REFERENCE_TABLES = [
+export const REFERENCE_TABLES = [
   ...OFFLINE_LIMITS_ROW_TABLES,
   ...UNIT_ROW_TABLES,
   ...CURRENCY_ROW_TABLES,

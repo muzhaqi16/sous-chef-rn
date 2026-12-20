@@ -8,8 +8,9 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
   aShoppingList,
   type ShoppingListSeed,
@@ -379,6 +380,20 @@ describe('its status, repeats, reminder and template', () => {
     expect(server.requestsFor(document)).toMatchObject([
       { input: { id: 'sl1' } },
     ]);
+  });
+
+  it('offers a reminder only with an account, which the server sends it to', () => {
+    openSettings();
+    expect(
+      screen.getByText(t('shoppingListScreens.reminderSection')),
+    ).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile({ id: USER_ID })));
+
+    expect(
+      screen.queryByText(t('shoppingListScreens.reminderSection')),
+    ).toBeNull();
+    expect(screen.getByText(t('labels.archiveList'))).toBeVisible();
   });
 
   it('is archived once confirmed', async () => {

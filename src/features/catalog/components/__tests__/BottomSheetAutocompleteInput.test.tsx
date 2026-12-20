@@ -1,6 +1,9 @@
 'use no memo';
 
 import { useStore } from '#store';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { t } from '#i18n';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheetAutocompleteInput } from '#features/catalog/components/BottomSheetAutocompleteInput';
@@ -235,6 +238,18 @@ describe('BottomSheetAutocompleteInput', () => {
       screen.getByText('You can still type a custom value and press done'),
     ).toBeTruthy();
     useStore.setState({ isOnline: true });
+  });
+
+  it('says searching needs an account without one, a typed value still taken', () => {
+    seedDevice(aDeviceProfile());
+
+    openPicker(
+      data => <BottomSheetAutocompleteInput {...defaultProps} data={data} />,
+      [],
+    );
+
+    expect(screen.getByText(t('autocomplete.needsAccountTitle'))).toBeTruthy();
+    expect(screen.getByText(t('autocomplete.offlineSubtitle'))).toBeTruthy();
   });
 
   it('opens once what is typed reaches its minimum length', () => {

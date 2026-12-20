@@ -1,6 +1,7 @@
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
@@ -14,7 +15,7 @@ import {
   renderScreenOnDevice,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
@@ -758,6 +759,19 @@ describe('accepting the week', () => {
     expect(toastService.error).toHaveBeenCalledTimes(1);
     const [list] = sent(server, CreateShoppingListDocument);
     expect(list?.items).toHaveLength(1);
+  });
+
+  it('misses no suggestions without an account, which has none', async () => {
+    openPlanner({ server: queueing() });
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+    const user = userEvent.setup();
+    await chooseNights(user, 1, 2);
+    await propose(user);
+
+    expect(shownOn(1, 2)).toHaveLength(2);
+    expect(
+      screen.queryByText(t('weekPlanner.savedOnly')),
+    ).not.toBeOnTheScreen();
   });
 
   it('holds the week offline from the saved recipes, and says where they come from', async () => {

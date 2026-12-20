@@ -6,12 +6,14 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   EdgeServer,
   renderOnDevice,
   settled,
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   aListLine,
   aShoppingList,
@@ -244,6 +246,14 @@ describe('MoveToPantryModal', () => {
   ])('renders %s', (_what, texts) => {
     renderSheet();
     for (const text of texts) expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('promises no estimated date without an account, since the server makes it', () => {
+    renderSheet();
+    act(() => seedDevice(aDeviceProfile()));
+
+    expect(screen.getByText('Expiration Date')).toBeTruthy();
+    expect(screen.queryByText(t('instructions.expiryOptional'))).toBeNull();
   });
 
   it('does not render item info when shoppingListItemId is null', () => {

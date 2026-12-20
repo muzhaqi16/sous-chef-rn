@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { scopesReadOf, holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { scopesReadOf, holdsKind } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
 import {
   RECIPE_INGREDIENT_TABLE,
@@ -98,7 +98,8 @@ export const readListedSaves = (store: RowStore): SavedRecipeRow[] => {
   return saves.flatMap(save => {
     const recipe = recipes.get(save.recipeId);
     if (recipe) return [{ ...save, recipe: savedCardOf(recipe) }];
-    return scopes.has(save.recipeId) ? [] : [save];
+    // With no server to hold it, a recipe the phone lacks was removed.
+    return store.ownsRows || scopes.has(save.recipeId) ? [] : [save];
   });
 };
 

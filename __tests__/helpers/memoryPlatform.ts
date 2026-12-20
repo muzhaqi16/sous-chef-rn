@@ -168,6 +168,7 @@ const memoryNavigationIntents: NavigationIntents = {
   toVerifyEmail: () => {},
   toJoinHomeByCode: () => {},
   toJoinByShareCode: () => {},
+  toJoinByLink: () => {},
   toRecipeDetail: () => {},
   toRecipeCreate: () => {},
 };

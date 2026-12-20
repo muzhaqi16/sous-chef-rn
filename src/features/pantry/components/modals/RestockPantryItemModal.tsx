@@ -21,6 +21,7 @@ import {
   useHeldUnitResolver,
   useResolveUnit,
 } from '#features/catalog/hooks/useResolveUnit';
+import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
@@ -237,6 +238,7 @@ const RestockFields: React.FC<{
   onAskSize,
 }) => {
   const { t } = useTranslation();
+  const expiryPlaceholder = useExpiryPlaceholder();
   const {
     field: { ref: amountRef, ...amount },
     fieldState: amountState,
@@ -411,7 +413,7 @@ const RestockFields: React.FC<{
             label={t('labels.expirationDate')}
             value={field.value}
             onChange={field.onChange}
-            placeholder={t('instructions.expiryOptional')}
+            placeholder={expiryPlaceholder}
             minimumDate={new Date()}
           />
         )}

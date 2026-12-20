@@ -1,5 +1,7 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -15,6 +17,7 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { controlNear } from '#/test-utils/controlNear';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { kitTestIDs } from '#components/testIDs';
 import {
   UpdateShoppingListDocument,
@@ -313,6 +316,23 @@ describe('the scan', () => {
           params: { source: 'storeMode', shoppingListId: ID },
         }),
       ),
+    ).toBeVisible();
+  });
+
+  it('offers to add the item by hand without an account', async () => {
+    await openTrip();
+    act(() => seedDevice(aDeviceProfile({ id: ME.id })));
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeScan));
+    const [title, , buttons = []] = jest.mocked(alertService.alert).mock
+      .calls[0]!;
+    expect(title).toBe(t('withoutAccount.lookingUpProducts'));
+    act(() =>
+      buttons.find(({ text }) => text === t('labels.addManually'))!.onPress!(),
+    );
+
+    expect(
+      screen.getByPlaceholderText(t('shoppingListScreens.itemNamePlaceholder')),
     ).toBeVisible();
   });
 

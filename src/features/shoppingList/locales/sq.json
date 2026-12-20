@@ -150,6 +150,7 @@
     "removeMemberA11y": "Hiq anëtarin",
     "failedToUpdateShareSettings": "Nuk u përditësuan dot cilësimet e ndarjes",
     "sharingOfflineMessage": "Ndarja nuk është e disponueshme offline",
+    "sharingNeedsAccount": "Për të ndarë duhet një llogari",
     "sharingOfflineDescription": "Lidhu me internet për të ftuar anëtarë ose menaxhuar ndarjen.",
     "invitedOn": "Ftuar më {{date}}",
     "statusActive": "Aktiv",

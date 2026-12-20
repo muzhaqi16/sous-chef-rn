@@ -118,8 +118,10 @@
     "invalidDescription": "This link is invalid or has expired.",
     "signInHome": "Sign in to join this home.",
     "signInList": "Sign in to join this list.",
+    "signInLink": "Sign in to open this link.",
     "staleHome": "This home invite link expired. Ask for a new link to join.",
-    "staleList": "This list invite link expired. Ask for a new link to join."
+    "staleList": "This list invite link expired. Ask for a new link to join.",
+    "staleLink": "This invite link expired. Ask for a new link to join."
   },
   "collaboratorRoles": {
     "viewer": "Viewer",

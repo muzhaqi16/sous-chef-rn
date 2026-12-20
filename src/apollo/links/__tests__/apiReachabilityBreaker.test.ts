@@ -19,8 +19,17 @@ function setAppState(state: 'active' | 'background') {
   memoryLifecycle().moveTo(state);
 }
 
-function mockState(apiReachable: boolean | null = true, isOnline = true) {
-  mockedGetState.mockReturnValue({ setApiReachable, apiReachable, isOnline });
+function mockState(
+  apiReachable: boolean | null = true,
+  isOnline = true,
+  deviceProfile: { id: string } | null = null,
+) {
+  mockedGetState.mockReturnValue({
+    setApiReachable,
+    apiReachable,
+    isOnline,
+    deviceProfile,
+  });
 }
 
 /** Flush the microtask chain behind an async probe under fake timers. */
@@ -107,6 +116,20 @@ describe('apiReachabilityBreaker', () => {
       // `shouldTreatAsOffline` lets proof outrank NetInfo.
       expect(setApiReachable).toHaveBeenCalledWith(true);
     });
+  });
+
+  it('sends no probe of its own for a person with no account, only for a sign-in', async () => {
+    mockState(false, false, { id: 'device-1' });
+
+    apiReachabilityBreaker.onDeviceOffline();
+    apiReachabilityBreaker.onAppForeground();
+    jest.advanceTimersByTime(INITIAL_PROBE_MS * 10);
+    await flushProbe();
+    expect(mockedProbe).not.toHaveBeenCalled();
+
+    apiReachabilityBreaker.checkNow();
+    await flushProbe();
+    expect(mockedProbe).toHaveBeenCalledTimes(1);
   });
 
   it('forgives a lone failure when the /health probe succeeds (transient blip)', async () => {
