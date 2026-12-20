@@ -3,7 +3,8 @@ import { Telemetry } from '#services/telemetry';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { requirePlatform } from '#platform/install';
 import { telemetryDefaults } from '#store/slices/telemetrySlice';
-import { deviceAt, IN_CHICAGO } from '#/test-utils/deviceLocation';
+import { deviceAt, IN_CHICAGO, IN_GERMANY } from '#/test-utils/deviceLocation';
+import { usageDataConsented } from '#store/accessors';
 import { STORAGE_KEY } from '#store/persistedKeys';
 import type { User } from '#store/slices/authSlice';
 
@@ -64,6 +65,50 @@ describe('handleStoreRehydration', () => {
       jest.mocked(Intl.DateTimeFormat).mockRestore();
 
       expect(useStore.getState().usageOptInRequired).toBe(false);
+    });
+  });
+
+  describe('a saved answer on usage data', () => {
+    /** Launches the app there, over what the phone has saved. */
+    const launch = async (place: typeof IN_CHICAGO, saved: string) => {
+      useStore.setState(useStore.getInitialState(), true);
+      await zustandStorage.setItem(STORAGE_KEY, saved);
+      deviceAt(place);
+      await useStore.persist.rehydrate();
+    };
+    const CUT_SHORT = '{"state":{"userConsent":fal';
+    const recovery = jest.spyOn(storage, 'isRecovery');
+
+    afterEach(() => {
+      jest.mocked(Intl.DateTimeFormat).mockRestore();
+      recovery.mockReturnValue(false);
+    });
+
+    it('counts as a no when it cannot be read, on later launches too', async () => {
+      await launch(IN_CHICAGO, CUT_SHORT);
+      expect(usageDataConsented()).toBe(false);
+
+      await useStore.persist.rehydrate();
+
+      expect(usageDataConsented()).toBe(false);
+    });
+
+    it('counts as a no while the encrypted store cannot be opened', async () => {
+      recovery.mockReturnValue(true);
+      const { version } = useStore.persist.getOptions();
+
+      await launch(IN_CHICAGO, JSON.stringify({ state: {}, version }));
+
+      expect(usageDataConsented()).toBe(false);
+    });
+
+    it('is asked for again where an opt-in is needed', async () => {
+      await launch(IN_GERMANY, CUT_SHORT);
+
+      expect(useStore.getState()).toMatchObject({
+        userConsent: null,
+        usageOptInRequired: true,
+      });
     });
   });
 

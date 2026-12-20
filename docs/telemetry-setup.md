@@ -346,7 +346,9 @@ consent, and any other device does. The region setting or the timezone puts a
 device there, and so does a device that can read neither
 (`src/domain/usageConsentRegion.ts`). It is worked out on each launch and not
 stored. A device that needs an opt-in is asked on its first launch
-(`UsageConsentPrompt`); App Settings changes the answer.
+(`UsageConsentPrompt`); App Settings changes the answer. A saved answer that
+cannot be read counts as a no, or is asked for again where an opt-in is needed
+(`handleStoreRehydration`, `src/store/index.ts`).
 
 | A log record                                                                                | Identified | Anonymous |
 | ------------------------------------------------------------------------------------------- | ---------- | --------- |

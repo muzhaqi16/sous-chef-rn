@@ -99,6 +99,16 @@ const hydrateSessionTokensThenFinish = async (
 };
 
 /**
+ * A saved answer on usage data that cannot be read may have been a no, so it
+ * counts as one; a device that needs an opt-in is asked again instead.
+ */
+const declineUnreadUsageAnswer = (): void => {
+  const { userConsent, usageOptInRequired, setUserConsent } =
+    useStore.getState();
+  if (userConsent === null && !usageOptInRequired) setUserConsent(false);
+};
+
+/**
  * Persist rehydration listener, extracted so it can be unit-tested directly.
  * On error it still flips `isHydrated`, or RootNavigator hangs on the loading
  * screen forever.
@@ -112,12 +122,16 @@ export const handleStoreRehydration = (
     // still land before start-up reads them, in an effect after the re-render.
     useStore.getState().setHydrated(true);
     useStore.getState().applyTelemetryDefaults();
+    // Saved with the defaults, which overwrite what could not be read.
+    declineUnreadUsageAnswer();
     errorService.reportError(error, { operation: 'storeHydration' });
     return;
   }
 
   // Each launch derives the telemetry flags, before `isHydrated` flips.
   useStore.getState().applyTelemetryDefaults();
+  // Quarantined: the answer waits in the encrypted store.
+  if (storage.isRecovery()) declineUnreadUsageAnswer();
 
   void hydrateSessionTokensThenFinish(state);
 
