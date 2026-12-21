@@ -339,13 +339,27 @@ export function useEditLineFields() {
       lineId,
       line => {
         const sent = lineUpdateInput(input, line);
-        const unitId = sent.quantity?.unit.id;
+        const converts =
+          input.unit === undefined ||
+          convertsTo(
+            line,
+            sent.quantity?.unit.id ?? '',
+            sent.pricing !== undefined,
+          );
+        // A unit that leaves a price behind waits for the server, with the
+        // amount and estimate stated in it.
+        const { quantity, unitLabel, pricing, ...rest } = sent;
         const update: LineUpdate = {
           input: sent,
-          inputs: { fields: editedLineFields(cache, sent, line, labels) },
-          unconvertible:
-            input.unit !== undefined &&
-            !convertsTo(line, unitId ?? '', sent.pricing !== undefined),
+          inputs: {
+            fields: editedLineFields(
+              cache,
+              converts ? sent : rest,
+              line,
+              labels,
+            ),
+          },
+          unconvertible: !converts,
         };
         // A unit the edit names is the person's, not the line's.
         return input.unit === undefined ? inLineUnit(line, update) : update;

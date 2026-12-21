@@ -25,6 +25,7 @@ import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
 import { isRecord } from '#utils/isRecord';
+import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
@@ -35,6 +36,7 @@ import { theKitchenUnits, unitIdOf } from '#/test-utils/builders/reference';
 import { heldList } from '#/test-utils/fixtures/shoppingListFixtures';
 import { money } from '#/test-utils/fixtures/money';
 import {
+  useEditLineFields,
   useEditList,
   useEditListLine,
   usePurchaseListLine,
@@ -227,7 +229,10 @@ describe("store mode's mark", () => {
 describe("a line's amount put in another unit", () => {
   const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
 
-  /** The line's edit over `line`, beside the line as its list shows it. */
+  /**
+   * The line's edits over `line`, in its row and in its form, beside the line
+   * as its list shows it and what the list has left to spend.
+   */
   const editing = (
     server: EdgeServer,
     line: Omit<ShoppingListLineSeed, 'id'>,
@@ -237,7 +242,14 @@ describe("a line's amount put in another unit", () => {
       () => {
         const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
         const [shown] = state.unpurchased.items;
-        return { shown, ...useEditListLine() };
+        const saveForm = useEditLineFields();
+        return {
+          shown,
+          toGo: useListCostToGo('list-1')?.total,
+          ...useEditListLine(),
+          saveForm: (edit: Parameters<typeof saveForm>[1]) =>
+            saveForm('line-1', edit, { brand: '', store: '' }, jest.fn()),
+        };
       },
       {
         seed: [
@@ -279,6 +291,36 @@ describe("a line's amount put in another unit", () => {
       quantity: 500,
       priceEstimate: { estimated: eur(0.02) },
     });
+  });
+
+  it("waits in the edit form while the line's other fields show, and shows at once with a new price", async () => {
+    const list = editing(queuing(), { ...CHEESE, unitName: 'g' });
+    const CUPS = {
+      quantity: '3',
+      unit: { id: unitIdOf('cup') },
+      unitLabel: 'cup',
+    };
+
+    await act(() => list.current.saveForm({ ...CUPS, itemName: 'Gouda' }));
+
+    expect(list.current.shown).toMatchObject({
+      itemName: 'Gouda',
+      quantity: 500,
+      unitLabel: 'g',
+      priceEstimate: { estimated: eur(0.02) },
+    });
+    expect(list.current.toGo).toEqual(eur(10));
+
+    await act(() =>
+      list.current.saveForm({ ...CUPS, pricing: { estimatedPrice: eur(1) } }),
+    );
+
+    expect(list.current.shown).toMatchObject({
+      quantity: 3,
+      unitLabel: 'cup',
+      priceEstimate: { estimated: eur(1) },
+    });
+    expect(list.current.toGo).toEqual(eur(3));
   });
 
   it('is refused there without an account, saying why', async () => {
