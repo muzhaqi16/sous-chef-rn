@@ -2829,7 +2829,7 @@ input CreatePantryItemInput {
   pantryId: ID!
   """
   What the stock cost and where it was bought, recorded on its batch and
-  ledger row. acquisitionMethod is PURCHASED when omitted.
+  ledger row, and the bought list line it came from.
   """
   purchase: PurchaseInfoInput
   """
@@ -9865,8 +9865,9 @@ input MoveShoppingItemToPantryInput {
   The total paid for the line, as the receipt states it. Recorded exactly;
   the unit price is derived from it. Omitted, the line's unitPrice is
   the price paid, recorded as PURCHASE whatever priceSource says; with
-  neither, the purchase records no price. An estimate is never a price paid,
-  though it still values the stock.
+  neither, the purchase records no price. A line bought earlier with no price
+  has its purchase priced by either. An estimate is never a price paid, though
+  it still values the stock.
   """
   totalPrice: CurrencyAmountInput
 }
@@ -11075,8 +11076,10 @@ type Mutation {
   
   An update carrying only `purchaseTracking` claims the purchase state
   rather than editing the line: it is not refused for a stale version, and
-  asking for the state the line is already in succeeds without a write. Any
-  other update is held to `version`.
+  asking for the state the line is already in succeeds without a write, but
+  for a first `movedToPantryAt`, which it records. Any other update, an
+  amount or a price stated on a line already bought included, is held to
+  `version`.
   """
   updateShoppingListItem(
     """The line, the version read and the changes"""
@@ -13914,13 +13917,16 @@ type PurchaseHistorySummary {
 
 """Reusable sub-input for purchase/acquisition info"""
 input PurchaseInfoInput {
-  """How the stock was acquired; PURCHASED when omitted"""
+  """
+  How the stock was acquired; when omitted, SHOPPING_LIST beside shoppingListItemId, else PURCHASED
+  """
   acquisitionMethod: AcquisitionMethod
   """Where the price came from: PURCHASE (default) or RECEIPT_SCAN."""
   priceSource: PriceSource
   """
   A purchase of the caller's own to link the stock to; the cost is recorded in
-  its currency. Omitted, a paid add records a purchase of its own.
+  its currency, and a purchase recorded with no price takes the stock's.
+  Omitted, a paid add records a purchase of its own.
   """
   purchaseId: ID
   """
@@ -13928,6 +13934,15 @@ input PurchaseInfoInput {
   item's price history as a price observed at that store on that day.
   """
   receipt: ReceiptRefInput
+  """
+  The purchased shopping list line this stock is from; the caller needs the
+  right to mark it purchased. The stock joins the purchase the line recorded
+  instead of recording one, and the line reads as in the pantry, as a move of
+  it would leave it. A purchase recorded with no price takes the stock's, where
+  the stock's amount converts to the purchase's unit. One purchase of a line is stocked once: a second stocking is refused. Refused on
+  a line not purchased, and beside purchaseId or receipt.
+  """
+  shoppingListItemId: ID
   """
   The store the stock was bought at; when a receipt names a store too, the two must agree
   """
@@ -13990,6 +14005,22 @@ input PurchaseTrackingInput {
   """Whether the line is purchased; null is refused"""
   isPurchased: Boolean
   """
+  When the purchase reached the pantry, for one no move stocked: its stock is
+  added by createPantryItem or restockPantryItem, which name the line, or is
+  used up already. The line then reads as in the pantry and no move stocks it;
+  this adds no stock itself. Omitted or null states nothing, and a line already
+  in the pantry keeps the time it has. Bounded as purchasedAt is; refused on a
+  line that is not purchased.
+  """
+  movedToPantryAt: DateTime
+  """
+  When it was bought, for a purchase recorded after the fact: it dates the
+  purchase and its price. The moment of the call when omitted or null, and for
+  a time up to a day ahead; later than that, or before 2000, is refused. Read
+  only when the line becomes purchased; refused on a line that is not.
+  """
+  purchasedAt: DateTime
+  """
   The product bought when not the line's own item, such as a store-mode scan: the purchase is recorded
   on it while the line keeps its item. The line's item or one under it; refused beside isPurchased false.
   Read only when the line becomes purchased: on a line already purchased, as a replayed tick, it is
@@ -14005,7 +14036,9 @@ input PurchaseTrackingInput {
   """
   The price paid, in the list's currency, for an amount the line's item
   converts to its unit; kept per one of the line's unit. Refused on per.unit
-  when nothing converts it, and beside isPurchased false.
+  when nothing converts it, and beside isPurchased false. Given to a line
+  already bought, it prices a purchase recorded with no price; one that has a
+  price keeps it.
   """
   unitPrice: UnitPriceInput
 }
@@ -17436,6 +17469,13 @@ input RestockPantryItemInput {
   When the stock arrived, dating the ledger row and the purchase; the time it is received when omitted. At most a day ahead, and not before 2000.
   """
   restockedAt: DateTime
+  """
+  The purchased shopping list line this stock is from, as
+  PurchaseInfoInput.shoppingListItemId: the stock joins the line's purchase
+  instead of recording one, once per purchase, and the line reads as in the
+  pantry.
+  """
+  shoppingListItemId: ID
   """
   What was restocked: an amount in the unit it states, or a count of packages.
   """
