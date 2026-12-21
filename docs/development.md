@@ -651,6 +651,7 @@ The whole-tree gates, and where each runs:
 | `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`         | pre-push, CI          |
 | `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                     | pre-push, CI          |
 | `codegen:schema -- --check`   | the committed `schema.graphql` is what the pinned `@muzhaqi16/api-schema` prints                                                                                                                    | CI                    |
+| `releasedTables/`             | each version records the tables it ships, and a file a store tag holds is unchanged                                                                                                                 | CI                    |
 | `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
 | `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                      | build, CI self-test   |
 | `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                     | build                 |
@@ -797,11 +798,12 @@ npm run tag:ios            # iOS only
 Play builds need no tag: every merge to `main` reaches the internal track, and
 **Promote Android** releases one to production.
 
-The version-bump commit also refreshes `src/replica/releasedTables.json`
-(`node scripts/generate-row-tables.mjs --snapshot`): the tables this release
-ships, which later builds must carry a phone's rows from
-([`data-tiers.md`](data-tiers.md) § Rows only the phone holds).
-`check:version-sync` fails until its version is the package's.
+`npm run codegen` writes the tables this version ships to
+`src/replica/releasedTables/<version>.json`, which later builds must carry a
+phone's rows from ([`data-tiers.md`](data-tiers.md) § Rows only the phone
+holds): run it in the version-bump commit too. Once a version is in a store its
+file stays as shipped, so a later change to those tables starts with the next
+version.
 
 Pipelines, environments, and secrets: [`CI_CD.md`](CI_CD.md) and
 [`github-actions-environments.md`](github-actions-environments.md).

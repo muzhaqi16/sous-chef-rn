@@ -222,6 +222,23 @@ jobs:
           CI=1 npm run codegen:schema -- --check
           git diff --exit-code -- src/graphql/generated/schema.graphql
 
+      # On a cache miss setup-deps has just written this version's file, which
+      # the first diff catches; on a hit, `releasedTables.test.ts` does. A phone
+      # updates from any release, so a file the newest store tag holds stays as
+      # it is there. A tag that can't be read fails the step.
+      - name: Released tables
+        run: |
+          git add --intent-to-add src/replica/releasedTables
+          git diff --exit-code -- src/replica/releasedTables ||
+            { echo "::error::Run npm run codegen and commit src/replica/releasedTables"; exit 1; }
+          for store in playstore-v ios-v; do
+            tag=$(git ls-remote --tags --refs --sort=-v:refname origin "$store*" | head -n 1 | cut -f 2)
+            [ -n "$tag" ] || { echo "::error::No $store tag could be read"; exit 1; }
+            git fetch --quiet --depth=1 --no-tags origin "+$tag:$tag"
+            git diff --exit-code --diff-filter=a "$tag" -- src/replica/releasedTables ||
+              { echo "::error::$tag shipped these tables: restore its files, bump the version, then run npm run codegen"; exit 1; }
+          done
+
       - name: Version sync
         run: node scripts/check-version-sync.mjs
 

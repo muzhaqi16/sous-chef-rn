@@ -1,7 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { isRecord } from '#utils/isRecord';
 import { COLUMN_MOVES } from '../columnMoves';
-import released from '../releasedTables.json';
 import {
   TABLE_SHAPES,
   type ShapedColumn,
@@ -15,8 +16,19 @@ const heldTables = new Map(
   ]),
 );
 const current = new Map(TABLE_SHAPES.map(shape => [shape.table, shape]));
-const phoneMade: readonly TableShape[] = released.tables.filter(
-  shape => shape.phoneMade,
+
+type ReleasedTable = Pick<TableShape, 'table' | 'columns'>;
+
+const RELEASES = join(__dirname, '..', 'releasedTables');
+/** Each version's tables whose rows the phone makes. */
+const releases = readdirSync(RELEASES).map(
+  (file): [string, readonly ReleasedTable[]] => [
+    basename(file, '.json'),
+    JSON.parse(readFileSync(join(RELEASES, file), 'utf8')),
+  ],
+);
+const { version }: { version: string } = JSON.parse(
+  readFileSync('package.json', 'utf8'),
 );
 
 /** The column of `shape` a released column's value is carried into, through the moves. */
@@ -64,62 +76,77 @@ function filled(
   return true;
 }
 
-describe('an app update carries every row a released build made on the phone', () => {
-  it('holds every table the release held', () => {
-    const gone = phoneMade
-      .map(({ table }) => table)
-      .filter(table => !current.has(table));
-
-    expect(gone).toEqual([]);
-  });
-
-  it('carries each released column into a column of the same kind', () => {
-    const lost = phoneMade.flatMap(shape => {
-      const now = current.get(shape.table);
-      if (!now) return [];
-      return shape.columns.flatMap(column => {
-        const into = landsIn(now, column.name);
-        if (!into) return [`${shape.table}.${column.name}: no column or move`];
-        const kept =
-          into.kind === column.kind ||
-          (column.kind === 'integer' && into.kind === 'real');
-        return kept
-          ? []
-          : [`${shape.table}.${column.name}: ${column.kind} → ${into.kind}`];
-      });
-    });
-
-    expect(lost).toEqual([]);
-  });
-
-  it('fills each field newly nested in a released column from the table’s defaults', () => {
-    const unfilled = phoneMade.flatMap(shape => {
-      const now = current.get(shape.table);
-      const table = heldTables.get(shape.table);
-      if (!now || !table) return [];
-      const { fields, records }: { fields?: unknown; records?: object } =
-        table.defaults ?? {};
-      return shape.columns.flatMap(column => {
-        const into = landsIn(now, column.name);
-        if (!into?.nested) return [];
-        const before = new Set(column.nested);
-        const isNew = (path: string) => !before.has(path);
-        const resting = isRecord(fields) ? fields[into.name] : undefined;
-        const record: unknown = records && Reflect.get(records, into.name);
-        return into.nested
-          .filter(path => isNew(path) && !filled(resting, record, path, isNew))
-          .map(path => `${shape.table}.${into.name}.${path}`);
-      });
-    });
-
-    expect(unfilled).toEqual([]);
-  });
-
-  it('opens every table it compares with its defaults', () => {
-    const unmatched = TABLE_SHAPES.filter(
-      shape => shape.phoneMade !== !!heldTables.get(shape.table)?.defaults,
-    ).map(({ table }) => table);
-
-    expect(unmatched).toEqual([]);
-  });
+it('records the tables this version ships', () => {
+  expect(Object.fromEntries(releases)[version]).toEqual(
+    TABLE_SHAPES.filter(shape => shape.phoneMade).map(({ table, columns }) => ({
+      table,
+      columns,
+    })),
+  );
 });
+
+it('opens every table it compares with its defaults', () => {
+  const unmatched = TABLE_SHAPES.filter(
+    shape => shape.phoneMade !== !!heldTables.get(shape.table)?.defaults,
+  ).map(({ table }) => table);
+
+  expect(unmatched).toEqual([]);
+});
+
+describe.each(releases)(
+  'an update from %s carries every row',
+  (_, phoneMade) => {
+    it('holds every table the release held', () => {
+      const gone = phoneMade
+        .map(({ table }) => table)
+        .filter(table => !current.has(table));
+
+      expect(gone).toEqual([]);
+    });
+
+    it('carries each released column into a column of the same kind', () => {
+      const lost = phoneMade.flatMap(shape => {
+        const now = current.get(shape.table);
+        if (!now) return [];
+        return shape.columns.flatMap(column => {
+          const into = landsIn(now, column.name);
+          if (!into)
+            return [`${shape.table}.${column.name}: no column or move`];
+          const kept =
+            into.kind === column.kind ||
+            (column.kind === 'integer' && into.kind === 'real');
+          return kept
+            ? []
+            : [`${shape.table}.${column.name}: ${column.kind} → ${into.kind}`];
+        });
+      });
+
+      expect(lost).toEqual([]);
+    });
+
+    it('fills each field newly nested in a released column from the table’s defaults', () => {
+      const unfilled = phoneMade.flatMap(shape => {
+        const now = current.get(shape.table);
+        const table = heldTables.get(shape.table);
+        if (!now || !table) return [];
+        const { fields, records }: { fields?: unknown; records?: object } =
+          table.defaults ?? {};
+        return shape.columns.flatMap(column => {
+          const into = landsIn(now, column.name);
+          if (!into?.nested) return [];
+          const before = new Set(column.nested);
+          const isNew = (path: string) => !before.has(path);
+          const resting = isRecord(fields) ? fields[into.name] : undefined;
+          const record: unknown = records && Reflect.get(records, into.name);
+          return into.nested
+            .filter(
+              path => isNew(path) && !filled(resting, record, path, isNew),
+            )
+            .map(path => `${shape.table}.${into.name}.${path}`);
+        });
+      });
+
+      expect(unfilled).toEqual([]);
+    });
+  },
+);

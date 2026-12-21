@@ -6,12 +6,12 @@
  * selections, so a field reaches the store by being selected. Each table's
  * create defaults come from the same selections (`lib/rowDefaults.mjs`).
  * Also writes each table's columns and nested fields (`tableShapes.generated.ts`),
- * which a test compares with the last release's (`releasedTables.json`).
+ * and those of the tables the phone makes under the package's version
+ * (`releasedTables/<version>.json`): a test holds every version's against today's.
  * Part of `npm run codegen`.
  *
- * Usage:  node scripts/generate-row-tables.mjs [--check | --snapshot]
- *   --check     fail when a file is stale, and write nothing.
- *   --snapshot  also write `releasedTables.json`, at the package's version.
+ * Usage:  node scripts/generate-row-tables.mjs [--check]
+ *   --check  fail when a file is stale, and write nothing.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,7 +33,6 @@ import { rowTypeRenderer } from './lib/rowTypes.mjs';
 import { renderValue, rowDefaultsRenderer } from './lib/rowDefaults.mjs';
 
 const CHECK = process.argv.includes('--check');
-const SNAPSHOT = process.argv.includes('--snapshot');
 
 const schema = loadSchema('generate-row-tables');
 const { fragments, operations } = loadDocuments();
@@ -410,7 +409,10 @@ function settle(path, next, label) {
     console.error(`✗ ${path.at(-1)} is out of date: run ${label}`);
     return false;
   }
-  if (current !== next) writeFileSync(out, next);
+  if (current !== next) {
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, next);
+  }
   console.log(
     `✓ ${path.at(-1)} ${current === next ? 'already current' : 'written'}`,
   );
@@ -455,18 +457,15 @@ export const TABLE_SHAPES: readonly TableShape[] = ${JSON.stringify(
     'npm run codegen',
   ),
 );
-if (SNAPSHOT) {
-  const { version } = JSON.parse(
-    readFileSync(fromRoot('package.json'), 'utf8'),
-  );
-  fresh.push(
-    settle(
-      ['src', 'replica', 'releasedTables.json'],
-      await format(JSON.stringify({ version, tables: shapes }), {
-        parser: 'json',
-      }),
-      'node scripts/generate-row-tables.mjs --snapshot',
-    ),
-  );
-}
+const { version } = JSON.parse(readFileSync(fromRoot('package.json'), 'utf8'));
+const made = shapes
+  .filter(shape => shape.phoneMade)
+  .map(({ table, columns }) => ({ table, columns }));
+fresh.push(
+  settle(
+    ['src', 'replica', 'releasedTables', `${version}.json`],
+    await format(JSON.stringify(made), { parser: 'json' }),
+    'npm run codegen',
+  ),
+);
 if (fresh.includes(false)) process.exit(1);
