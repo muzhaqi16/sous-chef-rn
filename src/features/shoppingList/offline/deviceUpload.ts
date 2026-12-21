@@ -43,15 +43,9 @@ import {
 /** The account's state of a list the upload has created. */
 const listState =
   (id: string): HeldRead<ShoppingListUploadStateQuery> =>
-  async () => {
+  () => {
     const client = requireApolloClient();
-    const { data, error } = await rawQuery(
-      client,
-      ShoppingListUploadStateDocument,
-      { id },
-    );
-    // `rawQuery` types no answer: this is the one the document above selects.
-    return { data: data as ShoppingListUploadStateQuery | undefined, error };
+    return rawQuery(client, ShoppingListUploadStateDocument, { id });
   };
 
 /**

@@ -5,6 +5,7 @@ import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { resolveCurrency } from '#domain/money';
 import { moneyOf } from '#entities/currency/moneyData';
+import { boughtQuantity } from '#entities/shoppingList/domain/listLine';
 import { estimatedPriceOf } from '#entities/shoppingList/listedLine';
 import {
   SHOPPING_LIST_ITEM_TABLE,
@@ -34,7 +35,9 @@ function paidFor(
   const { unitPrice, purchasedQuantity } = purchaseInfo;
   const price = unitPrice && moneyOf(unitPrice.money);
   if (price?.currencyCode !== currency) return null;
-  return price.amount * (purchasedQuantity?.value ?? quantity?.value ?? 1);
+  return (
+    price.amount * boughtQuantity(purchasedQuantity?.value, quantity?.value)
+  );
 }
 
 /**

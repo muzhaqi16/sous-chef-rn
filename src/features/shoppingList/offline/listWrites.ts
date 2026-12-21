@@ -45,7 +45,6 @@ import { useTranslation } from '#i18n';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
-import { usesWithoutAccount } from '#store/accessors';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
@@ -57,7 +56,7 @@ import {
 } from './localWrites';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import { figureIn, unitIndexIn } from '#entities/unit/unitData';
-import { unnamedUnit } from '#apollo/utils/unnamedUnit';
+import { refusedAsUnconvertible } from '#apollo/utils/unnamedUnit';
 import { editedLineFields, localUnitPrice } from './editedLineFields';
 import { restatedFigures } from './lineFigures';
 import {
@@ -100,7 +99,6 @@ const convertsTo = (
  * lock. Resolves whether the change stands; a line it does not hold fails.
  */
 function useLineUpdate(settle: WriteSettle) {
-  const { t } = useTranslation();
   const update = useLocalWrite(updateShoppingListItemWrite, settle);
   return async (
     lineId: string,
@@ -116,13 +114,12 @@ function useLineUpdate(settle: WriteSettle) {
       return false;
     }
     const { input, inputs, unconvertible } = build(line);
-    // The server refuses it on the unit; with no account the phone does.
-    if (unconvertible && usesWithoutAccount()) {
-      await unnamedUnit({
-        ...settle,
-        fallback: t('errors.unitNotConvertible'),
-        document: updateShoppingListItemWrite.document,
-      });
+    const refused = refusedAsUnconvertible(!unconvertible, {
+      ...settle,
+      document: updateShoppingListItemWrite.document,
+    });
+    if (refused) {
+      await refused;
       return false;
     }
     const settled = await update.send(

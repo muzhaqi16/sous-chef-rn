@@ -5,7 +5,12 @@ import { storeApi } from './index';
 import { holdsSessionTokens, isSignedIn, viewerOf } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
 import { effectiveUsageConsent } from './slices/telemetrySlice';
-import { isApiOutOfReach, isApiUnavailable } from './slices/networkSlice';
+import {
+  isApiOutOfReach,
+  isApiUnavailable,
+  type UnavailableReason,
+  unavailableReasonOf,
+} from './slices/networkSlice';
 import { hasUploadUnderWay } from './deviceProfile';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
 import {
@@ -174,6 +179,9 @@ export const useIsOnline = () => useAppStore(selectIsOnline);
  *  over the predicate `offlineReadLink` gates on, so a screen calls "offline"
  *  what the link did. */
 export const useIsApiUnavailable = (): boolean => useAppStore(isApiUnavailable);
+/** Why the server cannot be asked, for copy that says so; null when it can. */
+export const useUnavailableReason = (): UnavailableReason | null =>
+  useAppStore(unavailableReasonOf);
 /** No connection, or the API proven down, whether or not there is an account. */
 export const useIsApiOutOfReach = (): boolean => useAppStore(isApiOutOfReach);
 /** The server refuses this build: nothing works until the user updates. */

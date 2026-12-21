@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
-import { usesWithoutAccount } from '#store/accessors';
-import { isApiUnavailable } from '#store/networkAccessors';
+import { unavailableReason } from '#store/networkAccessors';
 import { failureOf } from '#utils/errors/carriedFailure';
 import { isStoreResetCancellation } from '#utils/errors/libraryErrorMessages';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -15,9 +14,10 @@ const wasCancelled = (error: unknown): boolean =>
 
 /** Out of reach, a read is answered from the device with no error to show for it. */
 function tellIfItFailed(error: unknown): void {
+  const unavailable = unavailableReason();
   // The screen itself says what needs an account.
-  if (usesWithoutAccount()) return;
-  if (isApiUnavailable() || isNetworkError(error)) {
+  if (unavailable === 'needsAccount') return;
+  if (unavailable === 'offline' || isNetworkError(error)) {
     toastService.error(t('errors.refreshNoConnection'));
   } else if (error !== undefined && !wasCancelled(error)) {
     toastService.error(t('errors.refreshFailed'));

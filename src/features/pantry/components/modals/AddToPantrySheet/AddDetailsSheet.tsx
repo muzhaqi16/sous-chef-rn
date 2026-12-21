@@ -13,7 +13,7 @@ import type {
   StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
-import { categoryNamed } from '#entities/category/domain/category';
+import { keptCategory } from '#entities/pantryItem/domain/keptCategory';
 import { useCategories } from '#entities/category/categoryData';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import {
@@ -230,8 +230,8 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   const categories = useCategories() ?? [];
   const withoutAccount = useUsesWithoutAccount();
   const confirm = async (form: AddPantryItemFormData) => {
-    const typed = form.category.trim();
-    if (withoutAccount && typed && !categoryNamed(categories, typed)) {
+    const { reason } = keptCategory(categories, form.category);
+    if (withoutAccount && reason === 'unknown') {
       setError('category', { message: t('errors.unknownCategory') });
       handlePageChange(0);
       return;

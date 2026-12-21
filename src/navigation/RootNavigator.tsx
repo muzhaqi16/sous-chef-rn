@@ -20,6 +20,7 @@ import {
   useUsesWithoutAccount,
   useVerificationSkipped,
 } from '#store/useAppStore';
+import { resolveNavTarget } from '#store/resolveNavTarget';
 import type { NavigationState } from '#store/slices/appSlice';
 import { SplashScreen } from '#screens/SplashScreen';
 import { NotFoundScreen } from '#screens/NotFoundScreen';
@@ -245,29 +246,6 @@ const INTERACTIVE_GATES = new Set<NavigationState>([
   'onboarding',
 ]);
 
-/**
- * The state the user and their stored email-verification deferral imply. The
- * post-login `biometric_setup` gate is not derivable from them, so
- * `authService.handleLogin` sets it and the effect below must not clobber it.
- */
-function resolveNavTarget(
-  user: ReturnType<typeof useUser>,
-  verificationSkipped: boolean,
-  withoutAccount: boolean,
-  uploading: boolean,
-): NavigationState {
-  if (!user) return 'auth';
-  if (uploading) return 'device_upload';
-  // No account, so no email to verify.
-  if (withoutAccount) return user.isOnboarded ? 'main_app' : 'onboarding';
-  // `verificationSkipped` lets an unverified account past this gate; re-opening
-  // the verification screen clears it, so this derive agrees with where the user
-  // already is in both directions.
-  if (!user.isEmailVerified && !verificationSkipped) return 'verification';
-  if (!user.isOnboarded) return 'onboarding';
-  return 'main_app';
-}
-
 export function Navigation() {
   // React Navigation's `theme` prop must be a plain object, so `useUnistyles()` is
   // required. Reads are narrowed to `theme.colors.*` so its Proxy subscriptions
@@ -303,12 +281,12 @@ export function Navigation() {
   useEffect(() => {
     if (isHydrated && !hasInitialized.current) {
       hasInitialized.current = true;
-      const target = resolveNavTarget(
+      const target = resolveNavTarget({
         user,
         verificationSkipped,
         withoutAccount,
         uploading,
-      );
+      });
 
       // THIS launch's target, never the persisted `navigationState`, which
       // holds the PREVIOUS session's screen here; `noteInteractiveGate()` is a
@@ -331,12 +309,12 @@ export function Navigation() {
 
   useEffect(() => {
     if (!isHydrated || !hasInitialized.current) return;
-    const target = resolveNavTarget(
+    const target = resolveNavTarget({
       user,
       verificationSkipped,
       withoutAccount,
       uploading,
-    );
+    });
     // Sign-in opened over the app by a person with no account: it stays until
     // they sign in or go back.
     if (withoutAccount && navigationState === 'auth') return;

@@ -21,7 +21,10 @@ import type { UnitLabelSource } from '#utils/formatQuantity';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
-import { stackAmountIn } from '#entities/pantryItem/domain/stackAmount';
+import {
+  stackAmountIn,
+  stackMeasure,
+} from '#entities/pantryItem/domain/stackAmount';
 import { useUnitIndex } from '#entities/unit/unitData';
 import {
   amountLeftOf,
@@ -250,24 +253,18 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       ? stackAmountIn(
           amount,
           unitId,
-          {
+          stackMeasure({
             unitId: pantryItem.unitId,
-            packageSize:
+            size:
               pantryItem.netWeight !== null && pantryItem.netWeightUnit
                 ? {
-                    quantity: pantryItem.netWeight,
+                    value: pantryItem.netWeight,
                     unitId: pantryItem.netWeightUnit.id,
                   }
                 : null,
-            portions:
-              pantryItem.portionsPerTrackingUnit !== null &&
-              pantryItem.portionUnitId
-                ? {
-                    quantity: pantryItem.portionsPerTrackingUnit,
-                    unitId: pantryItem.portionUnitId,
-                  }
-                : null,
-          },
+            portions: pantryItem.portionsPerTrackingUnit,
+            portionUnitId: pantryItem.portionUnitId,
+          }),
           units,
         )
       : null;

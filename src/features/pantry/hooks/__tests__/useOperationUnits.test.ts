@@ -113,7 +113,6 @@ describe('useOperationUnits', () => {
         unit: expect.objectContaining({ symbol: 'g' }),
         unitType: 'WEIGHT',
         isTrackingUnit: true,
-        conversionConfidence: null,
       });
       expect(units.defaultIncrement).toBe(50);
       expect(units.defaultCommonFractions).toEqual([0.25, 0.5, 0.75]);

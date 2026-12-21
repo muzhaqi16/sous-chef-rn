@@ -37,6 +37,7 @@ import { restatedFigures } from './lineFigures';
 import { landLines } from './landedLines';
 import { inTheLineUnit } from './replayPreparers';
 import { isRecord } from '#utils/isRecord';
+import { boughtQuantity } from '#entities/shoppingList/domain/listLine';
 import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 import type {
   AddRowsInputs,
@@ -705,10 +706,6 @@ function defaultPantryIdOf(read: RowRead, listId: string): string | undefined {
   return pantry?.id;
 }
 
-/** An amount the API counts: neither unset nor zero. */
-const counted = (value: number | null): number | undefined =>
-  value === null || value === 0 ? undefined : value;
-
 /**
  * A batch move: each line it sends bought and not yet moved goes to the home's
  * default pantry as the single move lands it, its bought amount in its own
@@ -738,10 +735,10 @@ const movePurchasedMutator: RowMutator<
             return [];
           }
           const paid = line.purchaseInfo.unitPrice;
-          const quantity =
-            counted(line.purchaseInfo.purchasedQuantity?.value ?? null) ??
-            counted(line.quantity?.value ?? null) ??
-            1;
+          const quantity = boughtQuantity(
+            line.purchaseInfo.purchasedQuantity?.value,
+            line.quantity?.value,
+          );
           const row = {
             ...localMoveRow({
               item: { itemName: line.itemName, item: line.item, unit: null },

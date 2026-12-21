@@ -1,5 +1,6 @@
 import { figureIn, type UnitIndex, unitRef } from '#entities/unit/unitData';
 import { quantityIn } from '#entities/unit/domain/conversion';
+import { packageHeld } from './domain/packages';
 import { snapStock } from './domain/stockDisplay';
 import type {
   PantryItemBatchFields,
@@ -143,11 +144,11 @@ export function correctedPortions(
 ): CorrectedPackage {
   const { remainingPortions } = stack;
   const was = batch.portionsPerTrackingUnit ?? stack.portionsPerTrackingUnit;
-  // A weighed batch holds the part of a package its weight says.
-  const held =
-    batch.remaining && batch.packageSize?.value
-      ? batch.remaining.value / batch.packageSize.value
-      : batch.quantity.value;
+  const held = packageHeld({
+    size: batch.packageSize?.value,
+    remaining: batch.remaining?.value,
+    otherwise: batch.quantity.value,
+  });
   return {
     batch: { portionsPerTrackingUnit: perPackage },
     stack: withInside(

@@ -877,7 +877,8 @@ tri-state: `true`/`false` once proven, `null` untried since the link dropped.
 - `isApiUnavailable = apiReachable === false || shouldTreatAsOffline`: the server cannot be reached.
   This is the app's one meaning of offline. A feature reads it through `useIsApiUnavailable`, and
   `isOnline` itself stays in transport, because it reads as online through an API outage on working
-  Wi-Fi (`no-restricted-syntax` `rawConnectivity`).
+  Wi-Fi (`no-restricted-syntax` `rawConnectivity`). With no account it is always true, so copy that
+  says why reads `useUnavailableReason`: `'offline'` or `'needsAccount'`.
 
 **API down while online (timeout / captive portal / gateway):** the **`apiReachabilityBreaker`** circuit
 breaker (`closed | open`) drives `apiReachable`. `networkStatusLink` (above `retryLink`, so one outcome

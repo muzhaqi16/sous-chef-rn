@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 
 import { useTranslation } from '#i18n';
 import { usesWithoutAccount } from '#store/accessors';
-import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
+import { useUnavailableReason } from '#store/useAppStore';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { filterByTerm } from '#hooks/search/useLocalSearch';
 import { alertService } from '#services/alertService';
-import { goToAccount } from '#services/auth/accountOffer';
 import { toastService } from '#services/toastService';
 import { t as tGlobal } from '#i18n';
 import { useRecipeDiscovery } from '#features/recipes/hooks/useRecipeDiscovery';
@@ -65,8 +64,8 @@ function presentSearchOutcome(outcome: SearchOutcome): void {
 
 export function useRecipeScreen() {
   const { t } = useTranslation();
-  const apiUnavailable = useIsApiUnavailable();
-  const withoutAccount = useUsesWithoutAccount();
+  const unavailable = useUnavailableReason();
+  const needsAccount = unavailable === 'needsAccount';
 
   // ── Dietary profile (for filter defaults + discovery tags) ──
   const { profile: dietaryProfile, loading: profileLoading } =
@@ -138,10 +137,10 @@ export function useRecipeScreen() {
 
   const { waitingForApi, retry: retrySearch } = recipeSearch;
   useEffect(() => {
-    if (waitingForApi && !apiUnavailable) {
+    if (waitingForApi && !unavailable) {
       void retrySearch(activeFilters).then(presentSearchOutcome);
     }
-  }, [waitingForApi, apiUnavailable, retrySearch, activeFilters]);
+  }, [waitingForApi, unavailable, retrySearch, activeFilters]);
 
   // ── Derived display state ──
   const showSearchResults = searchPerformed && searchResults.length > 0;
@@ -233,20 +232,15 @@ export function useRecipeScreen() {
     presentSearchOutcome(await recipeSearch.loadMore());
   };
 
-  // ── Empty state ──
+  // ── Empty state: null when it takes an account, which the screen offers ──
   const emptyStateConfig: {
     icon: IconName;
     title: string;
     description: string;
     action?: { label: string; onPress: () => void };
-  } = withoutAccount
-    ? {
-        icon: 'person-circle-outline',
-        title: t('withoutAccount.neededTitle'),
-        description: t('errors.searchNeedsAccount'),
-        action: { label: t('withoutAccount.create'), onPress: goToAccount },
-      }
-    : apiUnavailable
+  } | null = needsAccount
+    ? null
+    : unavailable === 'offline'
     ? {
         // Discovery and search both need the network. Saying "no recipes found"
         // offline blames the library for the connection.

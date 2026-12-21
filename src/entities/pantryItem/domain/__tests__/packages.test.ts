@@ -2,6 +2,7 @@ import {
   activeInUseOrder,
   byUseOrder,
   drawFrom,
+  packageHeld,
   recountTo,
   stackOf,
   type StockPackage,
@@ -33,6 +34,19 @@ const EGGS = [
 ];
 
 const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
+
+describe('what a package holds, in its stack’s own unit', () => {
+  it.each([
+    ['an opened one, the part its weight says', 500, 125, 1, 0.25],
+    ['a closed one, whole', 500, 500, 1, 1],
+    ['one emptied by weight, nothing', 500, 0, 1, 0],
+    ['one nothing weighs, its own count', null, null, 3, 3],
+    ['a stack’s stock left unweighed, what the stack holds', 500, null, 7, 7],
+    ['one whose size is zero, its own count', 0, 125, 1, 1],
+  ])('is, for %s', (_, size, remaining, otherwise, held) => {
+    expect(packageHeld({ size, remaining, otherwise })).toBe(held);
+  });
+});
 
 describe('the order packages are used in', () => {
   const listed = (

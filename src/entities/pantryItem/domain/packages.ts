@@ -52,6 +52,23 @@ export interface StockPackage extends Drawn {
   readonly unitCost: Money | null;
 }
 
+/**
+ * What a package holds, in its stack's own unit: half a jar is 0.5. A weighed
+ * one holds the part its weight says, any other what the caller counts it as.
+ */
+export const packageHeld = ({
+  size,
+  remaining,
+  otherwise,
+}: {
+  size: number | null | undefined;
+  remaining: number | null | undefined;
+  otherwise: number;
+}): number =>
+  size && size > 0 && typeof remaining === 'number'
+    ? remaining / size
+    : otherwise;
+
 /** What a change leaves a package holding, in the stack's own unit. */
 export interface PackageLeft {
   readonly id: string;

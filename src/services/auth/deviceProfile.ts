@@ -22,6 +22,7 @@ import {
   type DeviceProfileEnd,
 } from '#store/deviceProfile';
 import { enterAppStage } from '#store/navigationAccessors';
+import { resolveNavTarget } from '#store/resolveNavTarget';
 import {
   currentViewer,
   emptySession,
@@ -47,7 +48,14 @@ export const phoneKeepsData = (): boolean => {
 
 /** Opens the app for the person using it without an account. */
 export function openWithoutAccount(): void {
-  enterAppStage(currentViewer()?.isOnboarded ? 'main_app' : 'onboarding');
+  enterAppStage(
+    resolveNavTarget({
+      user: currentViewer(),
+      verificationSkipped: false,
+      withoutAccount: true,
+      uploading: false,
+    }),
+  );
 }
 
 let emptying: Promise<void> | null = null;
@@ -131,10 +139,14 @@ const handOverRows = async (): Promise<void> => {
   // A launch that finishes this has no upload left to say what the account took.
   if (account?.isOnboarded) updateSignedInUser({ isOnboarded: true });
   setDeviceUpload(null);
-  // Where the sign-in goes on, as `handleLogin` routes it.
-  const user = signedInUser();
-  if (user && !user.isEmailVerified) enterAppStage('verification');
-  else enterAppStage(user?.isOnboarded ? 'main_app' : 'onboarding');
+  enterAppStage(
+    resolveNavTarget({
+      user: signedInUser(),
+      verificationSkipped: false,
+      withoutAccount: false,
+      uploading: false,
+    }),
+  );
 };
 
 let handingOver: Promise<void> | null = null;

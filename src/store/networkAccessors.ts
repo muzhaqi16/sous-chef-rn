@@ -3,6 +3,8 @@ import {
   isApiOutOfReach as isApiOutOfReachIn,
   isApiUnavailable as isApiUnavailableIn,
   shouldTreatAsOffline as shouldTreatAsOfflineIn,
+  type UnavailableReason,
+  unavailableReasonOf,
 } from './slices/networkSlice';
 
 // The device's link and the API's reachability OUTSIDE React, by name. Read
@@ -12,6 +14,10 @@ import {
 /** The app's one answer to "can the server be asked?": out of reach, or no account. */
 export const isApiUnavailable = (): boolean =>
   isApiUnavailableIn(useStore.getState());
+
+/** Why the server cannot be asked; null when it can. */
+export const unavailableReason = (): UnavailableReason | null =>
+  unavailableReasonOf(useStore.getState());
 
 /** No connection, or the API proven down: what a sign-in asks, account or not. */
 export const isApiOutOfReach = (): boolean =>

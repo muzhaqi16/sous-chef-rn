@@ -12,7 +12,7 @@ import {
   heldUnitPriceInputOf,
 } from '#entities/currency/moneyInput';
 import { snapStock } from '#entities/pantryItem/domain/stockDisplay';
-import { packageHeld } from '#entities/pantryItem/packageRows';
+import { batchHeld } from '#entities/pantryItem/packageRows';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -84,7 +84,7 @@ const packagesOf = (stackId: string, { rowsOf }: UploadContext): PackageRow[] =>
       pack =>
         pack.pantryItemId === stackId &&
         pack.status === BatchStatus.Active &&
-        packageHeld(pack) > 0,
+        batchHeld(pack) > 0,
     )
     .sort((a, b) => a.batchNumber - b.batchNumber);
 
@@ -114,7 +114,7 @@ const stockOfPackage = (
   pack: PackageRow,
   store = pack.store,
 ): StatedStock => ({
-  stockAmount: stockOf(snapStock(packageHeld(pack)), stack, pack.unitPrice),
+  stockAmount: stockOf(snapStock(batchHeld(pack)), stack, pack.unitPrice),
   expiresOn: pack.expiresOn,
   purchase: {
     acquisitionMethod: stack.acquisitionMethod,
@@ -205,7 +205,7 @@ function restockedStock(
   if (!size || !inside || isStackSize(stack, pack)) {
     return { stockAmount, unitPrice };
   }
-  const count = snapStock(packageHeld(pack));
+  const count = snapStock(batchHeld(pack));
   return Number.isInteger(count)
     ? {
         stockAmount: {

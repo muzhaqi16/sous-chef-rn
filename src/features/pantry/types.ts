@@ -19,7 +19,6 @@ export interface PickableUnit {
   unit: UnitLabelSource;
   unitType: UnitType;
   isTrackingUnit: boolean;
-  conversionConfidence: number | null;
 }
 
 /** An amount of a stack in the unit `unitId`; null where the device cannot tell. */

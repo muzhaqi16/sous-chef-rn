@@ -156,15 +156,18 @@ interface ItemListProps {
   scrollEventThrottle?: number;
   /** When this key changes, scroll resets to top (prevents FlashList v2 blank-cell regression). */
   dataMode?: string;
-  emptyState?: {
-    icon: IconName;
-    title: string;
-    description?: string;
-    action?: {
-      label: string;
-      onPress: () => void;
-    };
-  };
+  /** What an empty list says, or the state drawn in its place. */
+  emptyState?:
+    | {
+        icon: IconName;
+        title: string;
+        description?: string;
+        action?: {
+          label: string;
+          onPress: () => void;
+        };
+      }
+    | React.ReactElement;
   /**
    * The rows' skeleton, header included, shown until the list's first layout:
    * FlashList holds every row at `opacity: 0` until then while its header
@@ -283,7 +286,11 @@ export const ItemList: React.FC<ItemListProps> = ({
           ) : (
             ListHeaderComponent
           ))}
-        <EmptyState {...emptyState} />
+        {React.isValidElement(emptyState) ? (
+          emptyState
+        ) : (
+          <EmptyState {...emptyState} />
+        )}
       </SwipeAwareScrollComponent>
     );
   }

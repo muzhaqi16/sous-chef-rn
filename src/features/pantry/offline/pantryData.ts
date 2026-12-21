@@ -61,7 +61,7 @@ import {
   resizedStock,
 } from '#entities/pantryItem/restatedPackages';
 import { quantityIn } from '#entities/unit/domain/conversion';
-import { unnamedUnit } from '#apollo/utils/unnamedUnit';
+import { refusedAsUnconvertible, unnamedUnit } from '#apollo/utils/unnamedUnit';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import {
   adjustPantryItemQuantityWrite,
@@ -168,14 +168,14 @@ export function useAdjustPantryItemQuantity() {
             unitIndexIn(heldReplica()),
           )
         : null;
-    const unconvertible =
-      held === null || (remainingNetWeight != null && weight == null);
-    if (unconvertible && usesWithoutAccount()) {
-      await unnamedUnit({
-        ...settle,
-        fallback: t('errors.unitNotConvertible'),
-        document: adjustPantryItemQuantityWrite.document,
-      });
+    const converts =
+      held !== null && (remainingNetWeight == null || weight != null);
+    const refused = refusedAsUnconvertible(converts, {
+      ...settle,
+      document: adjustPantryItemQuantityWrite.document,
+    });
+    if (refused) {
+      await refused;
       return false;
     }
     const inputs: SetStockInputs = {

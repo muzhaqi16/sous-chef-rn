@@ -8,7 +8,6 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import { AvoidFoodRow } from './AvoidFoodRow';
 import { useAvoidFoodSearch } from './useAvoidFoodSearch';
 import { RowGroup } from '#components/atoms/RowGroup';
-import { useUsesWithoutAccount } from '#store/useAppStore';
 
 /** The API allows 30 food searches a minute, so the field waits for typing to pause. */
 export const SEARCH_QUIET_MS = 500;
@@ -34,7 +33,6 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
   avoided = NONE_AVOIDED,
 }) => {
   const { t } = useTranslation();
-  const withoutAccount = useUsesWithoutAccount();
   const search = useAvoidFoodSearch({ active, avoided });
   const { reset } = search;
 
@@ -42,9 +40,9 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
     if (!active) reset();
   }, [active, reset]);
 
-  const notice = search.offline
+  const notice = search.unavailable
     ? t(
-        withoutAccount
+        search.unavailable === 'needsAccount'
           ? 'dietaryProfile.avoidSearchNeedsAccount'
           : 'dietaryProfile.avoidSearchNeedsConnection',
       )

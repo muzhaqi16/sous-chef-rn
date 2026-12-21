@@ -76,6 +76,7 @@ it('reads the list from the device, offline', () => {
     budget: usd(60),
     totalCost: usd(18.4),
   });
+  expect(result.current.spent).toMatchObject(usd(18.4));
   expect(result.current.state).toBe('ready');
 });
 
@@ -107,6 +108,7 @@ it('reads what the bought lines cost, leaving out one with no price', () => {
   });
 
   expect(result.current.costToGo?.spent).toEqual(usd(6.4));
+  expect(result.current.spent).toEqual(usd(6.4));
 });
 
 it("offers its controls to the list's owner", () => {

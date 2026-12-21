@@ -3,6 +3,7 @@ import {
   insideOf,
   stackAmountIn,
   stackHeldIn,
+  stackMeasure,
   type StackContents,
   type StackMeasure,
 } from '../stackAmount';
@@ -42,6 +43,27 @@ describe('stackAmountIn', () => {
     expect(
       stackAmountIn({ quantity: 2, unitId: 'can' }, 'pc', cake, new Map()),
     ).toBe(0.25);
+  });
+});
+
+describe('stackMeasure', () => {
+  it.each<[string, number | null, StackMeasure['portions']]>([
+    ['undivided', null, null],
+    ['undivided for no portions', 0, null],
+    ['by its portions', 4, { quantity: 4, unitId: 'slice' }],
+  ])('measures a package %s', (_how, portions, expected) => {
+    expect(
+      stackMeasure({
+        unitId: 'pc',
+        size: { value: 400, unitId: 'g' },
+        portions,
+        portionUnitId: 'slice',
+      }),
+    ).toEqual({
+      unitId: 'pc',
+      packageSize: { quantity: 400, unitId: 'g' },
+      portions: expected,
+    });
   });
 });
 

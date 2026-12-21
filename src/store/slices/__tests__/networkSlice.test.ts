@@ -1,6 +1,10 @@
 import { createTestStore } from '#/test-utils/createTestStore';
 import { storage } from '#store/deviceStorage';
-import { isApiUnavailable, shouldTreatAsOffline } from '../networkSlice';
+import {
+  isApiUnavailable,
+  shouldTreatAsOffline,
+  unavailableReasonOf,
+} from '../networkSlice';
 
 describe('networkSlice', () => {
   // Nearly every action here runs `syncOfflineBanner`, which schedules a real
@@ -332,6 +336,27 @@ describe('networkSlice', () => {
       expect(
         shouldTreatAsOffline({ isOnline: true, apiReachable: false }),
       ).toBe(false);
+    });
+  });
+
+  describe('unavailableReasonOf', () => {
+    const REACHABLE = { isOnline: true, apiReachable: true };
+    const NO_LINK = { isOnline: false, apiReachable: null };
+    const onPhone = {
+      id: 'device-1',
+      email: null,
+      isEmailVerified: null,
+      isOnboarded: true,
+    };
+
+    it.each([
+      ['nothing, with the API in reach', REACHABLE, false, null],
+      ['the connection, with an account', NO_LINK, false, 'offline'],
+      ['the account, with a connection', REACHABLE, true, 'needsAccount'],
+      ['the account, with no connection either', NO_LINK, true, 'needsAccount'],
+    ])('names %s', (_, link, withoutAccount, reason) => {
+      const deviceProfile = withoutAccount ? onPhone : null;
+      expect(unavailableReasonOf({ ...link, deviceProfile })).toBe(reason);
     });
   });
 

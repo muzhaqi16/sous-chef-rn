@@ -9,24 +9,23 @@ import {
   useForkRecipeWrite,
 } from '#features/recipes/offline/recipeEdits';
 import { offerAccount } from '#services/auth/accountOffer';
-import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
+import { useUnavailableReason } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 
 export function useForkRecipe() {
   const { t } = useTranslation();
-  const offline = useIsApiUnavailable();
-  const withoutAccount = useUsesWithoutAccount();
+  const unavailable = useUnavailableReason();
   const fork = useForkRecipeWrite();
 
   // Returns the forked recipe's id (for navigation) or null on failure.
   const forkRecipe = async (recipeId: string): Promise<string | null> => {
     const source = heldForkSource(recipeId);
-    if (!source && withoutAccount) {
+    if (!source && unavailable === 'needsAccount') {
       offerAccount();
       return null;
     }
-    if (!source && offline) {
+    if (!source && unavailable === 'offline') {
       toastService.error(t('recipes.forkNeedsConnection'));
       return null;
     }

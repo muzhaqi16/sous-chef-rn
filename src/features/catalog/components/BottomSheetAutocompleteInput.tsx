@@ -3,6 +3,7 @@ import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
@@ -10,7 +11,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
-import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
+import { useUnavailableReason } from '#store/useAppStore';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { Divider } from '#components/atoms/Divider';
@@ -120,8 +121,7 @@ export function BottomSheetAutocompleteInput<T>({
 
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
 
-  const isOffline = useIsApiUnavailable();
-  const withoutAccount = useUsesWithoutAccount();
+  const unavailable = useUnavailableReason();
 
   // While the modal is open `searchTerm` is the source of truth, or the cursor jumps.
   const [prevValue, setPrevValue] = useState(value);
@@ -196,25 +196,25 @@ export function BottomSheetAutocompleteInput<T>({
   const handleClose = dismissPicker;
 
   const defaultEmptyComponent = () => {
-    if (isOffline) {
+    if (unavailable === 'needsAccount') {
+      return (
+        <NeedsAccountState
+          title={t('autocomplete.needsAccountTitle')}
+          description={t('autocomplete.offlineSubtitle')}
+          size="compact"
+        />
+      );
+    }
+    if (unavailable === 'offline') {
       return (
         <View style={styles.messageContainer}>
-          <Icon
-            name={
-              withoutAccount ? 'person-circle-outline' : 'cloud-offline-outline'
-            }
-            size="xl"
-          />
+          <Icon name="cloud-offline-outline" size="xl" />
           <Text
             role="bodyStrong"
             tone="secondary"
             style={styles.emptyMessageInset}
           >
-            {t(
-              withoutAccount
-                ? 'autocomplete.needsAccountTitle'
-                : 'autocomplete.offlineTitle',
-            )}
+            {t('autocomplete.offlineTitle')}
           </Text>
           <Text role="caption" tone="secondary" align="center">
             {t('autocomplete.offlineSubtitle')}

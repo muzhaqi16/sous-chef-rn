@@ -23,6 +23,7 @@ import {
   preferredCurrency,
   setPreferredCurrency,
 } from '#store/preferenceAccessors';
+import { resolveNavTarget } from '#store/resolveNavTarget';
 import {
   discardSignIn,
   endSession,
@@ -63,7 +64,6 @@ import {
 } from '#entities/account/accountRow';
 import { mirroredFrom } from '#domain/serverSettings';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
-import { isRecord } from '#utils/isRecord';
 import {
   deviceRegionCurrency,
   isUnchosenCurrency,
@@ -136,7 +136,7 @@ async function applyRegionCurrencyDefault(
   );
   const payload = data?.updateSettings;
   const landed =
-    isRecord(payload) && isRecord(payload.userSettings)
+    payload?.__typename === 'UpdateSettingsPayload'
       ? landRawAccountRow(payload.userSettings.user)
       : null;
   if (landed) {
@@ -297,20 +297,6 @@ async function handleLogin(
   if (!user.isEmailVerified) {
     recordAccountNavigationState(user.id, { verificationSkipped: false });
   }
-  if (fromPhone) {
-    enterAppStage('device_upload');
-    return true;
-  }
-
-  // Navigation flow control
-  if (!user.isEmailVerified) {
-    enterAppStage('verification');
-    return true;
-  }
-  if (!user.isOnboarded) {
-    enterAppStage('onboarding');
-    return true;
-  }
 
   // An eligible returning user gets one set-up step of its own (the
   // `biometric_setup` nav state), not a modal over PantryMain: biometrics, or
@@ -328,8 +314,14 @@ async function handleLogin(
     return true;
   }
 
-  startTodayClock('sign_in');
-  enterAppStage('main_app');
+  const stage = resolveNavTarget({
+    user,
+    verificationSkipped: false,
+    withoutAccount: false,
+    uploading: fromPhone,
+  });
+  if (stage === 'main_app') startTodayClock('sign_in');
+  enterAppStage(stage);
   return true;
 }
 

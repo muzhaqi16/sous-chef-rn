@@ -14,8 +14,7 @@ import {
   TopLevelErrorCode,
   type CreatePantryItemUsageInput,
 } from '#graphql/generated/schemaTypes';
-import { usesWithoutAccount } from '#store/accessors';
-import { unnamedUnit } from '#apollo/utils/unnamedUnit';
+import { refusedAsUnconvertible, unnamedUnit } from '#apollo/utils/unnamedUnit';
 import { todayKey } from '#utils/dateUtils';
 import type { DrawStockInputs } from '#features/pantry/offline/localWrites';
 import { createPantryItemUsageWrite } from '#features/pantry/offline/localWrites';
@@ -87,14 +86,10 @@ export function useRecordPantryUsage() {
       unitId: usageUnitId,
       whole: all && !!batchId,
     });
-    const unconvertible = used === null && usesWithoutAccount();
-    if (!amount || unconvertible) {
-      const settled = await unnamedUnit({
-        fallback: unconvertible ? t('errors.unitNotConvertible') : fallback,
-        document: createPantryItemUsageWrite.document,
-      });
-      return settled.status;
-    }
+    const { document } = createPantryItemUsageWrite;
+    const refused = refusedAsUnconvertible(used !== null, { document });
+    if (refused) return (await refused).status;
+    if (!amount) return (await unnamedUnit({ fallback, document })).status;
     const input: CreatePantryItemUsageInput = {
       pantryItemId,
       usageAmount: amount,

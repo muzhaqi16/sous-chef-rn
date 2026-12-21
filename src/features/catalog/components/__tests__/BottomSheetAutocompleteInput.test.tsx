@@ -4,6 +4,7 @@ import { useStore } from '#store';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheetAutocompleteInput } from '#features/catalog/components/BottomSheetAutocompleteInput';
@@ -240,7 +241,7 @@ describe('BottomSheetAutocompleteInput', () => {
     useStore.setState({ isOnline: true });
   });
 
-  it('says searching needs an account without one, a typed value still taken', () => {
+  it('says searching needs an account without one, offers it, and still takes a typed value', () => {
     seedDevice(aDeviceProfile());
 
     openPicker(
@@ -250,6 +251,12 @@ describe('BottomSheetAutocompleteInput', () => {
 
     expect(screen.getByText(t('autocomplete.needsAccountTitle'))).toBeTruthy();
     expect(screen.getByText(t('autocomplete.offlineSubtitle'))).toBeTruthy();
+    fireEvent.press(screen.getByText(t('withoutAccount.create')));
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.leaveTitle'),
+      t('withoutAccount.leaveBody'),
+      expect.any(Array),
+    );
   });
 
   it('opens once what is typed reaches its minimum length', () => {

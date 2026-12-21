@@ -59,16 +59,32 @@ export interface NetworkState {
   clearClientUpgradeRequired: () => void;
 }
 
+/** Why the server cannot be asked. */
+export type UnavailableReason = 'offline' | 'needsAccount';
+
+type ReachState = Pick<NetworkState, 'isOnline' | 'apiReachable'> &
+  Partial<Pick<RootState, 'deviceProfile'>>;
+
+/**
+ * Why the server cannot be asked; null when it can. A person with no account
+ * needs one, with a connection or without. Copy that says why reads it through
+ * `useUnavailableReason`.
+ */
+export const unavailableReasonOf = (
+  state: ReachState,
+): UnavailableReason | null => {
+  if (state.deviceProfile) return 'needsAccount';
+  return isApiOutOfReach(state) ? 'offline' : null;
+};
+
 /**
  * The app's one answer to "can the server be asked?": not with no connection,
  * the API proven down, or no account. Queries are served from the cache and
  * mutations queue, or stay on the phone. Features read it through
  * `useIsApiUnavailable`; raw `isOnline` belongs to transport.
  */
-export const isApiUnavailable = (
-  state: Pick<NetworkState, 'isOnline' | 'apiReachable'> &
-    Partial<Pick<RootState, 'deviceProfile'>>,
-): boolean => !!state.deviceProfile || isApiOutOfReach(state);
+export const isApiUnavailable = (state: ReachState): boolean =>
+  unavailableReasonOf(state) !== null;
 
 /**
  * No connection, or the API proven down: the transport's view. A sign-in and a

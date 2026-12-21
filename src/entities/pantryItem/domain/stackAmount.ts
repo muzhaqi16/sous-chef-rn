@@ -15,6 +15,29 @@ export interface StackMeasure {
   readonly portions: Amount | null;
 }
 
+/** What a row, or one of its packages, states of what one of its unit holds. */
+interface StatedContents {
+  readonly unitId: string;
+  readonly size: { readonly value: number; readonly unitId: string } | null;
+  /** How many portions one divides into; zero says as little as none. */
+  readonly portions: number | null;
+  readonly portionUnitId: string | null | undefined;
+}
+
+export const stackMeasure = ({
+  unitId,
+  size,
+  portions,
+  portionUnitId,
+}: StatedContents): StackMeasure => ({
+  unitId,
+  packageSize: size && { quantity: size.value, unitId: size.unitId },
+  portions:
+    portions && portionUnitId
+      ? { quantity: portions, unitId: portionUnitId }
+      : null,
+});
+
 /** One of the stack's own unit, stated in `unitId`; null where nothing says. */
 function onePackageIn(
   { unitId: ownUnitId, packageSize, portions }: StackMeasure,

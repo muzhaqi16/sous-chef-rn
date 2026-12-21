@@ -43,7 +43,7 @@ import { EmptyState } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useMealTypeNow } from '#features/today/hooks/useMealIsOver';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-import { useUsesWithoutAccount } from '#store/useAppStore';
+import { useUnavailableReason } from '#store/useAppStore';
 
 interface AddMealSheetProps {
   visible: boolean;
@@ -79,7 +79,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   onAddCustomMeal,
 }) => {
   const { t } = useTranslation();
-  const withoutAccount = useUsesWithoutAccount();
+  const unavailable = useUnavailableReason();
 
   // The meal asked for, else the one whose part of the day it is, until one
   // is picked.
@@ -311,10 +311,10 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
               />
             ) : null}
 
-            {hasQuery && noMatch.heldOnly && filteredRecipes.length > 0 ? (
+            {hasQuery && unavailable && filteredRecipes.length > 0 ? (
               <Text role="caption" tone="secondary" align="center">
                 {t(
-                  withoutAccount
+                  unavailable === 'needsAccount'
                     ? 'errors.searchNeedsAccount'
                     : 'errors.offlineSearchUnavailable',
                 )}

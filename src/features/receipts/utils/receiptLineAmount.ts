@@ -80,7 +80,10 @@ export function receiptLineAmount(
   if (!Number.isInteger(quantity)) return { needs: 'unit' };
   const unit = listLine?.unit;
   if (!unit) return stated({ quantity, intent: 'packages' });
-  const listed = boughtQuantity(listLine);
+  const listed = boughtQuantity(
+    listLine.purchaseInfo.purchasedQuantity,
+    listLine.quantity,
+  );
   const counted = unit.type === 'COUNT';
   if (printsNoAmount(choice) || (counted && quantity === listed)) {
     return stated(

@@ -12,6 +12,7 @@ import { useRecipeCaptureMenu } from '#features/recipes/components/capture/useRe
 import { useCollapsibleScroll } from '#hooks/animations/useCollapsibleScroll';
 import { StyleSheet } from 'react-native-unistyles';
 import { ItemList } from '#components/organisms/ItemList';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import {
   SearchBar,
   type SearchBarAction,
@@ -34,11 +35,7 @@ import {
   useHasOwnRecipe,
   useSavedRecipeIds,
 } from '#entities/recipe/recipeData';
-import {
-  useUserId,
-  useIsApiUnavailable,
-  useUsesWithoutAccount,
-} from '#store/useAppStore';
+import { useUnavailableReason, useUserId } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
 import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
@@ -141,8 +138,8 @@ const RecipeMainInner: React.FC = () => {
   const cookGuideStarted = useTutorialSession().startedGuides.has(
     GUIDE_TOURS.cook,
   );
-  const offline = useIsApiUnavailable();
-  const withoutAccount = useUsesWithoutAccount();
+  const unavailable = useUnavailableReason();
+  const withoutAccount = unavailable === 'needsAccount';
   // The server matches a pantry's food to recipes.
   const canSearchByPantry = screen.hasPantryItems && !withoutAccount;
   const cookGuide = useTutorialSequence({
@@ -154,7 +151,7 @@ const RecipeMainInner: React.FC = () => {
         // Pantry suggestions are the server's to rank, expiring food first.
         subtitle: withoutAccount
           ? t('recipes.cookGuideNeedsAccount')
-          : offline
+          : unavailable === 'offline'
           ? t('recipes.cookGuideOffline')
           : t('recipes.cookGuideSuggestions'),
         rectKey: 'firstRecipe',
@@ -422,7 +419,13 @@ const RecipeMainInner: React.FC = () => {
             onItemPress={handleItemPress}
             refreshing={screen.refreshing}
             onRefresh={screen.handleRefresh}
-            emptyState={screen.emptyStateConfig}
+            emptyState={
+              screen.emptyStateConfig ?? (
+                <NeedsAccountState
+                  description={t('errors.searchNeedsAccount')}
+                />
+              )
+            }
             dataMode={screen.showSearchResults ? 'search' : 'discovery'}
             onScroll={scrollHandler}
             onScrollBeginDrag={scrollBeginDragHandler}
@@ -455,7 +458,7 @@ const RecipeMainInner: React.FC = () => {
                 itemCount={screen.items.length}
                 SkeletonComponent={ItemCardSkeleton}
                 skeletonCount={2}
-                networkWithheld={offline}
+                networkWithheld={unavailable !== null}
               />
             }
           />

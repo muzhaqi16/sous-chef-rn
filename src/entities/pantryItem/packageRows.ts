@@ -24,12 +24,17 @@ import type { RowEdit } from '#replica/rowWrites';
 import {
   countOf,
   drawFrom,
+  packageHeld,
   type PackageLeft,
   recountTo,
   stackOf,
   type StockPackage,
 } from './domain/packages';
-import { type StackMeasure, stackAmountIn } from './domain/stackAmount';
+import {
+  type StackMeasure,
+  stackAmountIn,
+  stackMeasure,
+} from './domain/stackAmount';
 import { snapStock } from './domain/stockDisplay';
 import {
   PANTRY_ITEM_BATCH_DEFAULTS,
@@ -80,15 +85,17 @@ const activeOf = (edit: RowEdit, stackId: string): BatchRow[] =>
     ),
   );
 
-/** What a package holds, in its stack's own unit: half a jar is 0.5. */
-export const packageHeld = ({
+/** What a package's row says it holds; its count where nothing weighs it. */
+export const batchHeld = ({
   packageSize,
   remaining,
   quantity,
 }: Pick<BatchRow, 'packageSize' | 'remaining' | 'quantity'>): number =>
-  packageSize && packageSize.value > 0 && remaining
-    ? remaining.value / packageSize.value
-    : quantity.value;
+  packageHeld({
+    size: packageSize?.value,
+    remaining: remaining?.value,
+    otherwise: quantity.value,
+  });
 
 /** A stack's package as the rules read it, weighed in the stack's package unit. */
 function packageOf(
@@ -105,7 +112,7 @@ function packageOf(
     expiresOn: batch.expiresOn,
     expiryKind: batch.expiryKind,
     createdAt: batch.createdAt,
-    held: packageHeld(batch),
+    held: batchHeld(batch),
     size:
       packageSize && weighedIn
         ? quantityIn(
@@ -223,13 +230,13 @@ interface PackagedStack {
 
 /** The stock a stack's own row holds, as the package it came in. */
 function firstPackageOf(stack: StackRow): NewPackage {
-  const size = sizeOf(stack);
   return {
     id: stack.id,
-    held:
-      size && size.value > 0 && stack.remaining
-        ? stack.remaining.value / size.value
-        : stack.heldQuantity.value,
+    held: packageHeld({
+      size: stack.packageSize?.value,
+      remaining: stack.remaining?.value,
+      otherwise: stack.heldQuantity.value,
+    }),
     paid: stack.totalCost && moneyOf(stack.totalCost),
     expiresOn: stack.expiresOn,
     store: stack.store,
@@ -347,17 +354,13 @@ const throwOut = (
 const measureOf = (
   { trackingUnit, portionUnit }: StackRow,
   { packageSize, portionsPerTrackingUnit }: BatchRow,
-): StackMeasure => ({
-  unitId: trackingUnit.id,
-  packageSize: packageSize && {
-    quantity: packageSize.value,
-    unitId: packageSize.unitId,
-  },
-  portions:
-    portionUnit && portionsPerTrackingUnit
-      ? { quantity: portionsPerTrackingUnit, unitId: portionUnit.id }
-      : null,
-});
+): StackMeasure =>
+  stackMeasure({
+    unitId: trackingUnit.id,
+    size: packageSize,
+    portions: portionsPerTrackingUnit,
+    portionUnitId: portionUnit?.id,
+  });
 
 /** Puts stock in a held stack as a package of its own. */
 export function addPackage(

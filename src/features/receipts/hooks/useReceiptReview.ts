@@ -184,7 +184,10 @@ const askedBy = (
 ): ListAmount | null =>
   listLine?.unit
     ? {
-        quantity: boughtQuantity(listLine),
+        quantity: boughtQuantity(
+          listLine.purchaseInfo.purchasedQuantity,
+          listLine.quantity,
+        ),
         unitId: listLine.unit.id,
         unitText: listLine.unit.symbol,
         unit: {

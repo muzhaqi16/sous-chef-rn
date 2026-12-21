@@ -13,20 +13,22 @@ import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
-import {
-  flexibleQuantityValue,
-  type MeasurementProfile,
-  type PackageSize,
-  type StockAmount,
+import type {
+  MeasurementProfile,
+  PackageSize,
+  StockAmount,
 } from '#domain/stockAmount';
+import {
+  addedStock,
+  paidFor,
+  type StatedCost,
+} from '#features/pantry/domain/restock';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
 import { todayKey } from '#utils/dateUtils';
 import { useTranslation } from '#i18n';
-import { usesWithoutAccount } from '#store/accessors';
-import { unnamedUnit } from '#apollo/utils/unnamedUnit';
+import { refusedAsUnconvertible, unnamedUnit } from '#apollo/utils/unnamedUnit';
 import type { RestockPantryItemInput } from '#graphql/generated/schemaTypes';
-import type { Money } from '#domain/money';
 import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
 
 /** A restock's variables. `input.today` dates its default expiry. */
@@ -40,9 +42,7 @@ export type PantryRestockOutcome =
   | { status: 'rejected'; sizeRefusal: string | null };
 
 /** What a restock states of the batch it makes, beside its amount. */
-interface RestockDetails {
-  costPerUnit?: Money;
-  totalCost?: Money;
+interface RestockDetails extends StatedCost {
   storeId?: string;
   /** The day it expires; null leaves it to the server's estimate. */
   expiresOn?: string | null;
@@ -76,37 +76,6 @@ type PantryRestockOptions = Stated & {
   fallback?: string;
   on?: SettleOptions['on'];
 };
-
-/** What a restock paid for `amount`, whose price is for one of what it states. */
-function paidFor(
-  { costPerUnit, totalCost }: Pick<RestockDetails, 'costPerUnit' | 'totalCost'>,
-  { measured, packages }: StockAmount,
-): Money | null {
-  if (totalCost) return totalCost;
-  const count = measured
-    ? flexibleQuantityValue(measured.quantity)
-    : packages.count;
-  return costPerUnit && count !== null
-    ? { ...costPerUnit, amount: costPerUnit.amount * count }
-    : null;
-}
-
-/** What `amount` adds to a stack held in `heldUnit`, in that unit; null where only the server can say. */
-function addedStock(
-  { measured, packages }: StockAmount,
-  heldUnit: ReturnType<typeof readStackUnit>,
-  inOwnUnit: (quantity: number, unitId?: string | null) => number | null,
-): number | null {
-  if (measured) {
-    const quantity = flexibleQuantityValue(measured.quantity);
-    return quantity === null ? null : inOwnUnit(quantity, measured.unitId);
-  }
-  const { count, size, unitId } = packages;
-  if (heldUnit?.type === 'COUNT') {
-    return !unitId || unitId === heldUnit.id ? count : null;
-  }
-  return size ? inOwnUnit(count * size.netWeight, size.netWeightUnitId) : null;
-}
 
 /**
  * The one restock of a held stack: an amount the device can state in its unit
@@ -174,18 +143,21 @@ export function usePantryRestock(pantryId: string | undefined) {
       inTrackingUnit(pantryItemId, quantity, unitId),
     );
     const quantity = restockAmountInputOf(pantryItemId, amount);
-    const unconvertible = added === null && usesWithoutAccount();
-    if (!quantity || unconvertible) {
-      const reason = unconvertible ? t('errors.unitNotConvertible') : refusal;
-      await unnamedUnit({
-        fallback: reason,
-        present,
-        document: restockPantryItemWrite.document,
-      });
+    const { document } = restockPantryItemWrite;
+    const refused = refusedAsUnconvertible(added !== null, {
+      present,
+      document,
+    });
+    if (refused) {
+      const { failure } = await refused;
       return {
         status: 'rejected',
-        sizeRefusal: unconvertible && packages ? reason : null,
+        sizeRefusal: packages && failure ? failure.body : null,
       };
+    }
+    if (!quantity) {
+      await unnamedUnit({ fallback: refusal, present, document });
+      return { status: 'rejected', sizeRefusal: null };
     }
     const batch: Partial<RestockDetails> = details;
     const {

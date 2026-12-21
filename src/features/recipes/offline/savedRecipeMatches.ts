@@ -80,9 +80,7 @@ async function askPage(
     SavedRecipeMatchesDocument,
     variables,
   );
-  // `rawQuery` types no answer: this is the one the document above selects.
-  const answer = data as SavedRecipeMatchesQuery | undefined;
-  return { page: answer?.me?.savedRecipesConnection, error };
+  return { page: data?.me?.savedRecipesConnection, error };
 }
 
 /**

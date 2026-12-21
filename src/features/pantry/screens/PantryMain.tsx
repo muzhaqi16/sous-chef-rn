@@ -35,11 +35,7 @@ import { GUIDE_TOURS } from '#domain/guides';
 import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
 import { takePantryScrollToTop } from '#store/accessors';
-import {
-  useIsApiUnavailable,
-  useSetSelectedHomeId,
-  useUsesWithoutAccount,
-} from '#store/useAppStore';
+import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -297,8 +293,8 @@ function PantryMainContent({
   const stockGuideStarted = useTutorialSession().startedGuides.has(
     GUIDE_TOURS.stock,
   );
-  const offline = useIsApiUnavailable();
-  const withoutAccount = useUsesWithoutAccount();
+  const unavailable = useUnavailableReason();
+  const withoutAccount = unavailable === 'needsAccount';
   const openScanner = useOpenScanner(openAddManually);
   // Dated food is the other half of a new account's activation.
   const activationReached = useActivationReached();
@@ -433,7 +429,7 @@ function PantryMainContent({
         // Reading a receipt is the server's.
         subtitle: withoutAccount
           ? t('pantryScreen.tutorialAddItemsSubtitle')
-          : offline
+          : unavailable === 'offline'
           ? t('pantryScreen.stockGuideOffline')
           : t('pantryScreen.stockGuideSubtitle'),
         rectKey: 'addButton',
@@ -512,7 +508,7 @@ function PantryMainContent({
           onDismiss={stockGuide.skipAll}
           onClose={stockGuide.pause}
           onTargetPress={() => {
-            if (!offline) toReceiptScan();
+            if (!unavailable) toReceiptScan();
             stockGuide.advance();
           }}
         />

@@ -20,6 +20,7 @@ import {
 } from '#/test-utils/builders/store';
 import { requirePlatform } from '#platform/install';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
@@ -653,11 +654,17 @@ describe('StorePickerScreen', () => {
     expect(server.requestsFor(StorePlacesDocument)).toEqual([]);
   });
 
-  it('says without an account that finding stores needs one, and still adds a typed name', () => {
+  it('says without an account that finding stores needs one, offers it, and still adds a typed name', () => {
     renderPicker();
     act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
 
     expect(screen.getByText(t('storePicker.needsAccountTitle'))).toBeVisible();
+    fireEvent.press(screen.getByText(t('withoutAccount.create')));
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.leaveTitle'),
+      t('withoutAccount.leaveBody'),
+      expect.any(Array),
+    );
 
     fireEvent.changeText(
       screen.getByPlaceholderText('Search by store name or address'),

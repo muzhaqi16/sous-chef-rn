@@ -91,12 +91,15 @@ export const awaitsPantry = (line: {
 
 /**
  * How much of a line was bought, in its unit: what its tick recorded, else what
- * it plans, as the API reads one for a receipt that prints no amount.
+ * it plans, else one. As the API reads them, an amount of zero states none.
  */
-export const boughtQuantity = (line: {
-  readonly quantity: number | null;
-  readonly purchaseInfo: Pick<LinePurchase, 'purchasedQuantity'>;
-}): number => line.purchaseInfo.purchasedQuantity ?? line.quantity ?? 1;
+export const boughtQuantity = (
+  recorded: number | null | undefined,
+  planned: number | null | undefined,
+): number => [recorded, planned].find(isStated) ?? 1;
+
+const isStated = (amount: number | null | undefined): amount is number =>
+  typeof amount === 'number' && amount !== 0;
 
 /** A line as the list's tabs show it; its cell reads the rest by its id. */
 export interface ListedLine {

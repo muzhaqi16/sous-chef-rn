@@ -29,7 +29,6 @@ export interface RankedUnitInfo {
   isDisplayedAsFraction: boolean;
   /** 12 for a dozen of the pieces the stack counts in; null for any other unit. */
   countFactor: number | null;
-  conversionConfidence: number | null;
 }
 
 export interface RankedUnitGroup {
@@ -81,7 +80,6 @@ function toRankedUnitInfo(
     isWholeContainer: ru.isWholeContainer,
     isDisplayedAsFraction: ru.unit.isDisplayedAsFraction,
     countFactor: countFactorOver(ru.unit, trackingUnitId),
-    conversionConfidence: null,
   };
 }
 
@@ -126,7 +124,6 @@ function toSelectedUnitInfo(unit: RankedUnitInfo): SelectedUnitInfo {
     unit: unit.unit,
     unitType: unit.unitType,
     isTrackingUnit: unit.isTrackingUnit,
-    conversionConfidence: unit.conversionConfidence,
   };
 }
 

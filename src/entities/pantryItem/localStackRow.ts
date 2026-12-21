@@ -1,6 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
 import { localBrand } from '#entities/brand/localBrand';
-import { categoryNamed } from '#entities/category/domain/category';
 import { categoryRows } from '#entities/category/categoryRows.generated';
 import { cachedRecord } from '#replica/cachedRecord';
 import type { CaptureContext } from '#replica/pendingWrite';
@@ -21,6 +20,7 @@ import {
   decimalOf,
   RATE_SCALE,
 } from '#entities/currency/moneyInput';
+import { keptCategory } from './domain/keptCategory';
 import { packageSizeAt } from './restatedPackages';
 import { typedExpiryKind } from './restatedStack';
 import { readingOf } from './stockRows';
@@ -57,16 +57,14 @@ function countedIn(
   return piece ? unitRef(piece.id) : fields.trackingUnit;
 }
 
-/** The held category a typed name is, as the item's own; none for a name no held one has. */
+/** The category an add keeps, as its item's own. */
 function categoriesOf(
   read: RowRead,
   id: string,
   name: string | null | undefined,
 ): PantryItemFields['item']['categories'] {
-  const held = name
-    ? categoryNamed(read.select(categoryRows), name)
-    : undefined;
-  return held
+  const { category } = keptCategory(read.select(categoryRows), name);
+  return category
     ? [
         {
           __typename: 'ItemCategory',
@@ -74,8 +72,8 @@ function categoriesOf(
           isPrimary: true,
           category: {
             __typename: 'Category',
-            id: held.id,
-            version: held.version,
+            id: category.id,
+            version: category.version,
           },
         },
       ]
