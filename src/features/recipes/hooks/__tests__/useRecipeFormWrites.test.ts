@@ -215,11 +215,11 @@ describe('useRecipeFormWrites.createRecipe', () => {
     });
   });
 
-  it('opens a line with the unit and catalog item it was given, offline', async () => {
+  it('opens a line with the amount, unit and catalog item it was given, an amount of no unit in pieces, offline', async () => {
     goOffline();
     const server = queueing();
     const writes = renderWrites(server, {
-      seed: [ANA, noOtherRecipes(), theUnits('g')],
+      seed: [ANA, noOtherRecipes(), theUnits('g', 'pc')],
     });
 
     await sent(() =>
@@ -231,6 +231,8 @@ describe('useRecipeFormWrites.createRecipe', () => {
               unitId: unitIdOf('g'),
               itemId: 'item-flour',
             }),
+            line('Eggs', { quantity: 3 }),
+            line('Salt'),
           ],
         }),
         source: null,
@@ -240,12 +242,17 @@ describe('useRecipeFormWrites.createRecipe', () => {
     act(() => writes.current.open(mintedId(server)));
 
     expect(
-      writes.current.editable?.lines.map(({ name, unit, item }) => ({
+      writes.current.editable?.lines.map(({ name, quantity, unit, item }) => [
         name,
-        unit: unit?.id,
-        item: item?.id,
-      })),
-    ).toEqual([{ name: 'Flour', unit: unitIdOf('g'), item: 'item-flour' }]);
+        quantity,
+        unit?.id,
+        item?.id,
+      ]),
+    ).toEqual([
+      ['Flour', 500, unitIdOf('g'), 'item-flour'],
+      ['Eggs', 3, unitIdOf('pc'), undefined],
+      ['Salt', null, undefined, undefined],
+    ]);
   });
 });
 
@@ -415,7 +422,10 @@ describe('useRecipeFormWrites.updateRecipe', () => {
           servings: 2,
           tags: ['easy'],
           diets: ['VEGAN'],
-          lines: [line('Flour', { quantity: 2, unitId: 'unit-cup' })],
+          lines: [
+            line('Flour', { quantity: 2, unitId: 'unit-cup' }),
+            line('Eggs', { quantity: 3 }),
+          ],
           steps: ['Knead'],
         }),
         seen,
@@ -443,6 +453,12 @@ describe('useRecipeFormWrites.updateRecipe', () => {
               quantity: { value: 2, unit: { id: 'unit-cup' } },
               isOptional: false,
               sortOrder: 0,
+            },
+            {
+              name: 'Eggs',
+              quantity: { value: 3, unit: { symbol: 'pc' } },
+              isOptional: false,
+              sortOrder: 1,
             },
           ],
           instructions: [{ text: 'Knead' }],

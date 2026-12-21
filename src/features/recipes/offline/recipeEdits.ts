@@ -46,6 +46,7 @@ import {
   type ForkRecipeInputs,
 } from './localWrites';
 import { useRecipeRows } from './recipeData';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
@@ -135,14 +136,14 @@ export function useEditableRecipe(recipeId: string | undefined) {
   };
 }
 
-/** A line's amount in its unit. Undefined with no unit, as the API takes no amount without one. */
-function quantityInputOf({
+/** A line's amount in its unit, or in pieces with none: 3 eggs. */
+const quantityInputOf = ({
   quantity,
   unitId,
-}: RecipeLineContent): QuantityInput | null | undefined {
-  if (quantity === null) return null;
-  return unitId ? { value: quantity, unit: { id: unitId } } : undefined;
-}
+}: RecipeLineContent): QuantityInput | null =>
+  quantity === null
+    ? null
+    : { value: quantity, unit: unitId ? { id: unitId } : PIECE_REF };
 
 const lineInputOf = (
   line: RecipeLineContent,

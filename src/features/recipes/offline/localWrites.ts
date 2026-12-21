@@ -12,6 +12,7 @@ import {
   type CreateRecipeInput,
   type RecipeIngredientInput,
   type RecipeStepInput,
+  type UnitRefInput,
   type UpdateRecipeInput,
 } from '#graphql/generated/schemaTypes';
 import { firstNonBlank } from '#domain/firstNonBlank';
@@ -54,7 +55,7 @@ import {
   type SavedRecipeFields,
 } from '#entities/recipe/savedRecipeRows.generated';
 import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
-import { unitRef } from '#entities/unit/unitData';
+import { unitRef, unitsReadIn } from '#entities/unit/unitData';
 import { cachedRecord } from '#replica/cachedRecord';
 import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import type { CaptureContext } from '#replica/pendingWrite';
@@ -148,12 +149,16 @@ function linkedItems(
   );
 }
 
-/**
- * A line's amount as its row holds it. A unit sent by symbol or name has no id
- * until the answer states the one the server resolved, so the row holds the
- * unstated unit until then.
- */
+/** The unit a line names, as the device holds it; one it lacks is unstated until the answer. */
+function lineUnitId(read: RowRead, { id, symbol }: UnitRefInput): string {
+  if (id) return id;
+  const units = [...unitsReadIn(read).values()];
+  return units.find(unit => unit.symbol === symbol)?.id ?? '';
+}
+
+/** A line's amount as its row holds it. */
 function lineQuantity(
+  read: RowRead,
   quantity: RecipeIngredientInput['quantity'],
 ): Line['quantity'] {
   if (!quantity) return null;
@@ -163,11 +168,16 @@ function lineQuantity(
       : quantity.value;
   return value === null
     ? null
-    : { __typename: 'Quantity', value, unit: unitRef(quantity.unit.id ?? '') };
+    : {
+        __typename: 'Quantity',
+        value,
+        unit: unitRef(lineUnitId(read, quantity.unit)),
+      };
 }
 
 /** What a line states, shared by its row and a revision's copy of it. */
 function lineContent(
+  read: RowRead,
   input: RecipeIngredientInput,
   index: number,
   items: LineLinks,
@@ -175,7 +185,7 @@ function lineContent(
   const { itemId } = input;
   return {
     name: input.name,
-    quantity: lineQuantity(input.quantity),
+    quantity: lineQuantity(read, input.quantity),
     item: itemId ? items.get(itemId) ?? null : null,
     isOptional: input.isOptional ?? false,
     notes: input.notes ?? null,
@@ -187,13 +197,14 @@ function lineContent(
 
 /** A line a write puts, under an id of its own until the server answers its lines. */
 function lineRow(
+  read: RowRead,
   recipeId: string,
   id: string,
   input: RecipeIngredientInput,
   index: number,
   links: LineLinks,
 ): Line {
-  const content = lineContent(input, index, links);
+  const content = lineContent(read, input, index, links);
   return {
     id,
     recipeId,
@@ -479,7 +490,7 @@ const createRecipeRows: RowMutator<CreateRecipeInputs> = {
       if (lineId) {
         edit.put(
           RECIPE_INGREDIENT_TABLE,
-          lineRow(id, lineId, line, index, links),
+          lineRow(edit, id, lineId, line, index, links),
         );
       }
     });
@@ -591,6 +602,7 @@ function heldLinks(read: RowRead, held: RecipeFields): LineLinks {
 
 /** A published recipe's edit, held as its one pending revision over the one before. */
 function revisionOf(
+  read: RowRead,
   held: RecipeFields,
   lines: readonly Line[],
   input: UpdateRecipeInput,
@@ -610,7 +622,7 @@ function revisionOf(
       ingredients: input.ingredients
         ? input.ingredients.map((line, index) => ({
             __typename: 'RecipeIngredientLine',
-            ...lineContent(line, index, links),
+            ...lineContent(read, line, index, links),
           }))
         : base.ingredients,
     },
@@ -667,6 +679,7 @@ const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
     if (published && !takenDown) {
       edit.patch(RECIPE_TABLE, held.id, {
         pendingRevision: revisionOf(
+          edit,
           held,
           lines,
           input,
@@ -697,7 +710,7 @@ const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
         edit,
         lines,
         input.ingredients.map((line, index) =>
-          lineRow(held.id, lineIdOf(index), line, index, links),
+          lineRow(edit, held.id, lineIdOf(index), line, index, links),
         ),
       );
     } else if (takenDown && pending) {
