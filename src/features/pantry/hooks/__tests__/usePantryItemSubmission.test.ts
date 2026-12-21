@@ -35,6 +35,14 @@ const form = (
   ...over,
 });
 
+/** Each one holds four pieces. */
+const FOUR_PIECES: Partial<AddPantryItemFormData> = {
+  unitType: 'COUNT',
+  sizeInput: '4',
+  sizeUnitId: 'unit-pc',
+  sizeUnitType: 'COUNT',
+};
+
 const answered = () =>
   new EdgeServer().answers(CreatePantryItemDocument, {
     createPantryItem: {
@@ -83,6 +91,7 @@ function renderSubmission(
             { id: 'unit-cup', symbol: 'cup', type: 'VOLUME' },
             { id: 'unit-case', symbol: 'case', type: 'COUNT' },
             { id: 'unit-can', symbol: 'can', type: 'COUNT' },
+            { id: 'unit-pc', symbol: 'pc', type: 'COUNT' },
             { id: 'unit-g', symbol: 'g', type: 'WEIGHT' },
             { id: 'unit-lb', symbol: 'lb', type: 'WEIGHT' },
           ],
@@ -221,6 +230,15 @@ describe('what is sent', () => {
       },
     ],
     [
+      'packs of pieces as the pieces they hold',
+      { unit: '', unitId: null, ...FOUR_PIECES },
+      {
+        stockAmount: { measured: { value: 8, unit: { id: 'unit-pc' } } },
+        packageSize: undefined,
+        measurementProfile: undefined,
+      },
+    ],
+    [
       'nothing inside an amount in a measure',
       {
         unitType: 'WEIGHT',
@@ -259,6 +277,18 @@ describe('what was paid', () => {
         unitPrice: {
           money: { amount: '4.99', currencyCode: 'USD' },
           per: inCups(1),
+        },
+        acquisitionMethod: 'PURCHASED',
+      },
+    ],
+    [
+      'what a pack cost, shared by the pieces it holds',
+      true,
+      { ...FOUR_PIECES, unit: '', unitId: null, costPerUnit: '5' },
+      {
+        unitPrice: {
+          money: { amount: '1.25', currencyCode: 'USD' },
+          per: { value: 1, unit: { id: 'unit-pc' } },
         },
         acquisitionMethod: 'PURCHASED',
       },

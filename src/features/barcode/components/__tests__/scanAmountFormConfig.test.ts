@@ -1,5 +1,6 @@
 import type { ValidationError } from 'yup';
 import type { MeasureReadingShape, UnitType } from '#domain/measure';
+import { heldUnit, PIECE } from '#/test-utils/builders/measuringUnits';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import {
   isMultipack,
@@ -20,6 +21,11 @@ const cup = {
   symbol: 'cup',
   type: VOLUME,
 };
+
+/** The units the device holds. */
+const UNITS = new Map([
+  ['unit-pc', heldUnit(PIECE, { id: 'unit-pc', symbol: 'pc' })],
+]);
 
 /** A unit as a scan names a container: its symbol in each plural form. */
 const container = (id: string, symbol: string) => ({
@@ -208,7 +214,7 @@ describe('what a scan records', () => {
   const prefilled = scanAmountDefaults(honey, jar, 'IMPERIAL');
 
   it('leaves the record’s size to the API while the size is as prefilled', () => {
-    expect(scanAmountOf(prefilled, prefilled)).toEqual({
+    expect(scanAmountOf(prefilled, prefilled, UNITS)).toEqual({
       packaged: true,
       count: 1,
       unitId: 'unit-jar',
@@ -226,10 +232,27 @@ describe('what a scan records', () => {
           sizeUnitType: 'COUNT',
         },
         prefilled,
+        UNITS,
       ),
     ).toMatchObject({
       contents: { amount: 10, unitId: 'unit-can', unitType: 'COUNT' },
     });
+  });
+
+  it('records packs of pieces as the pieces they hold', () => {
+    const pieces = {
+      unitId: 'unit-pc',
+      sizeInput: '4',
+      sizeUnitId: 'unit-pc',
+      sizeUnitType: COUNT,
+    };
+    expect(
+      scanAmountOf(
+        { ...prefilled, ...pieces, quantityInput: '2' },
+        prefilled,
+        UNITS,
+      ),
+    ).toEqual({ packaged: false, quantity: 8, unitId: 'unit-pc' });
   });
 
   it('records a measured amount when the unit is a measure', () => {
@@ -242,6 +265,7 @@ describe('what a scan records', () => {
           unitType: 'WEIGHT',
         },
         prefilled,
+        UNITS,
       ),
     ).toEqual({ packaged: false, quantity: 3, unitId: 'unit-lb' });
   });
@@ -251,6 +275,7 @@ describe('what a scan records', () => {
       scanAmountOf(
         { ...prefilled, quantityInput: '1 1/2', sizeInput: '' },
         prefilled,
+        UNITS,
       ),
     ).toEqual({ packaged: false, quantity: 1.5, unitId: 'unit-jar' });
   });
@@ -330,7 +355,7 @@ describe('a multipack', () => {
     );
     expect(prefill).toMatchObject({ sizeInput: '1', sizeUnitId: 'unit-cup' });
     expect(
-      scanAmountOf(prefill, prefill, {
+      scanAmountOf(prefill, prefill, UNITS, {
         labelPiece: labelPieceOf(roundedForUs),
       }),
     ).toMatchObject({
@@ -346,7 +371,7 @@ describe('a multipack', () => {
       'METRIC',
     );
     expect(
-      scanAmountOf({ ...prefill, sizeInput: '330' }, prefill, {
+      scanAmountOf({ ...prefill, sizeInput: '330' }, prefill, UNITS, {
         labelPiece: labelPieceOf(sixPack),
       }),
     ).toMatchObject({ contents: { amount: 330, unitId: 'unit-ml' } });

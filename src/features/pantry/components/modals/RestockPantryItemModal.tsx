@@ -6,6 +6,7 @@ import {
   useForm,
   type Control,
   type UseFormGetValues,
+  useWatch,
 } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
@@ -31,7 +32,13 @@ import {
 import { useConversionPreview } from '#features/pantry/hooks/useConversionPreview';
 import { actionConversionOptions } from '#features/pantry/hooks/useQuantityFeedback';
 import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
-import { restockContentsOf, type RestockContents } from '#domain/stockAmount';
+import { piecesHeld } from '#entities/unit/domain/piecesHeld';
+import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
+import {
+  restockContentsOf,
+  type PackageContentsValues,
+  type RestockContents,
+} from '#domain/stockAmount';
 import { statedContents } from '#utils/packageContents';
 import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
@@ -80,6 +87,21 @@ interface RestockPantryItemModalProps {
 const countedInOwnUnit = ({ selectedUnitInfo }: PantryActionSharedState) =>
   selectedUnitInfo?.isTrackingUnit === true &&
   selectedUnitInfo.unitType === 'COUNT';
+
+/** What each new package is stated to hold, and how much of the stack's own unit that is. */
+function newPackage(
+  shared: PantryActionSharedState,
+  size: Omit<PackageContentsValues, 'unitType'>,
+  units: UnitIndex,
+) {
+  const contents = countedInOwnUnit(shared)
+    ? statedContents({ ...size, unitType: 'COUNT' })
+    : null;
+  return {
+    contents,
+    pack: contents && piecesHeld(contents, shared.activeUnitId, units),
+  };
+}
 
 export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
   visible,
@@ -130,6 +152,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
   const asksCost = useBudgetAndPricesEnabled();
   const [askingSize, setAskingSize] = useState(false);
   const countsPackages = countedInOwnUnit(shared);
+  const units = useUnitIndex();
   const {
     control,
     handleSubmit,
@@ -159,26 +182,21 @@ const RestockForm: React.FC<RestockFormProps> = ({
   const validate = handleSubmit(async values => {
     const quantity = parseFractionalInput(values.quantityInput);
     if (quantity === null) return;
-    const { sizeInput, sizeUnitDisplay, sizeUnitId, sizeUnitType } = values;
-    const contents = countsPackages
-      ? statedContents({
-          sizeInput,
-          sizeUnitDisplay,
-          sizeUnitId,
-          sizeUnitType,
-          unitType: 'COUNT',
-        })
-      : null;
+    const { contents: stated, pack } = newPackage(shared, values, units);
+    // Packs of the stack's own unit are an amount in it, with no size to refuse.
+    const contents = pack ? null : stated;
+    const each = pack?.quantity ?? 1;
     // Off, the cost fields are hidden: they send nothing.
     const paid = (input: string) =>
       asksCost ? parseMoneyInput(input) ?? undefined : undefined;
+    const costPerPackage = paid(values.costPerUnitInput);
     // Pass the quantity and unit directly — the backend handles conversion
     const answer = onConfirm(
-      quantity,
+      quantity * each,
       values.quantityInput,
       values.notes,
       shared.activeUnitId,
-      paid(values.costPerUnitInput),
+      costPerPackage === undefined ? undefined : costPerPackage / each,
       paid(values.totalCostInput),
       values.expiresAt,
       contents && restockContentsOf(contents, shared.portionUnitId),
@@ -246,7 +264,18 @@ const RestockFields: React.FC<{
     control,
     name: 'quantityInput',
   });
-  const addAmount = parseFractionalInput(amount.value);
+  const typedAmount = parseFractionalInput(amount.value);
+  const [sizeInput, sizeUnitDisplay, sizeUnitId, sizeUnitType] = useWatch({
+    control,
+    name: ['sizeInput', 'sizeUnitDisplay', 'sizeUnitId', 'sizeUnitType'],
+  });
+  const { pack } = newPackage(
+    shared,
+    { sizeInput, sizeUnitDisplay, sizeUnitId, sizeUnitType },
+    useUnitIndex(),
+  );
+  const addAmount =
+    typedAmount === null ? null : typedAmount * (pack?.quantity ?? 1);
 
   // For dual-tracked items, show conversion to net weight unit (e.g. cups → grams)
   const conversion = useConversionPreview(
@@ -331,7 +360,7 @@ const RestockFields: React.FC<{
           <FractionQuickSelect
             fractions={shared.commonFractions}
             onSelect={value => amount.onChange(formatQuantityForInput(value))}
-            selectedValue={addAmount ?? undefined}
+            selectedValue={typedAmount ?? undefined}
             unit={shared.activeUnit}
             isDisplayedAsFraction
           />

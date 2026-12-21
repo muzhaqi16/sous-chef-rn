@@ -34,7 +34,8 @@ interface PackageContentsFieldsProps {
 
 /**
  * The second half of an amount, "each holds 5 lb" or "each holds 10 can": a
- * measure is the package's size, a count what it is used by (`contentsOf`).
+ * measure is the package's size, a count what it is used by (`contentsOf`), or
+ * the amount itself where packs are counted in it (`piecesHeld`).
  */
 export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
   size,

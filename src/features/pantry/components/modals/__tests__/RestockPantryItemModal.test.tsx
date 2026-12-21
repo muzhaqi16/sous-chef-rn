@@ -419,6 +419,35 @@ describe('a package of a different size', () => {
     ]);
   });
 
+  it('adds what packs of the stack’s own unit hold, sharing the cost of one', async () => {
+    const server = openRestock({
+      ...SOUP,
+      unit: { symbol: 'can' },
+      restockUnits: [{ symbol: 'can' }],
+    });
+    askSize();
+    typeSize('4');
+    await pickSizeUnit(server, 'can', 'can');
+    typeQuantity('2');
+    typeCost(COST_PER_UNIT(), '5');
+
+    expect(
+      screen.getByText(`${t('restockItem.newQuantityPrefix')}13 cans`),
+    ).toBeOnTheScreen();
+    await confirm();
+    await server.receives(RestockPantryItemDocument);
+
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      soupRestocked({
+        stockAmount: measured(8, 'unit-can'),
+        unitPrice: {
+          money: { amount: '1.25', currencyCode: 'USD' },
+          per: { value: 1, unit: { id: 'unit-can' } },
+        },
+      }),
+    ]);
+  });
+
   it('counts in the held unit a typed plural names, not picked', async () => {
     const server = openRestock(SOUP, {
       units: [{ id: 'unit-can', name: 'can', symbol: 'can', type: 'COUNT' }],
