@@ -329,9 +329,15 @@ makes it in the account's and refuses an amount in another. The phone records
 that currency with the list's first price or budget (`priceListIn`). The list's
 store and price tracking go before its lines too, as a purchase is recorded at
 the list's store. Its schedule, template, completion or archiving goes once
-every table is sent, at the version the account reads for it. A line already
-moved to the pantry isn't sent: no input says a purchase is in the pantry, so
-the account would offer to move it again.
+every table is sent, at the version the account reads for it.
+
+A line moved to the pantry goes as bought and already there. Lists go before the
+pantry, so that the stock a line became can name it (`shoppingListItemId`): the
+two are then one purchase, counted once, and both state its price. No row names
+the other on the phone; a move dates the line and its package alike, which pairs
+them (`movedLines.ts`). Stock records a purchase of its own where the account
+didn't take its line whole, or where it was paid in another currency than its
+list's.
 
 The account table also holds the row of an account that signed in here. Only the
 phone's own person is sent (`phoneRowsOf`), as details of the account, without

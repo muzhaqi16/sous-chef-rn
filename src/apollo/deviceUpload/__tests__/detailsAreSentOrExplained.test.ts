@@ -178,11 +178,6 @@ const SAMPLES: Partial<Record<PhoneMadeTable, readonly Sample[]>> = {
     { stated: { status: ListStatus.Template } },
     { stated: { status: ListStatus.Archived } },
   ],
-  // One already in the pantry isn't sent.
-  shopping_list_item: [
-    { stated: { 'purchaseInfo.movedToPantryAt': null } },
-    {},
-  ],
   usual_store: [{}, { stated: { store: null } }],
 };
 
@@ -227,6 +222,7 @@ async function pathsSent(
           ...(beside?.[table.name as PhoneMadeTable] ?? []),
           ...(table.name === name ? [row] : []),
         ].map(held => decodeRow(table, held)),
+      isWhole: () => true,
     };
     const sent = upload === whole ? row : rowOf(whole.table);
     const { create, details } = whole.sends(sent, context);

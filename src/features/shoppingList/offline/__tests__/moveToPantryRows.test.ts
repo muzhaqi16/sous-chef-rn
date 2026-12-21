@@ -42,12 +42,15 @@ function reopen(pending: readonly PendingWrite[]) {
   rows.restore(pending);
 }
 
-const move = (shouldRemoveFromList = false): PendingWrite => {
+const move = (
+  shouldRemoveFromList = false,
+  { pantryItemId = 's-new', now = NOW } = {},
+): PendingWrite => {
   const operationName = operationNameOf(MoveShoppingItemToPantryDocument);
   const variables = {
     input: {
       id: 'line-1',
-      pantryItemId: 's-new',
+      pantryItemId,
       pantryId: 'pantry-1',
       shouldRemoveFromList,
     },
@@ -55,7 +58,7 @@ const move = (shouldRemoveFromList = false): PendingWrite => {
   const given = {
     row: { pantryId: 'pantry-1', itemName: 'Milk', quantity: 2 },
     listId: 'list-1',
-    now: NOW,
+    now,
   };
   return {
     id: `${operationName}-${Math.random()}`,
@@ -155,6 +158,25 @@ it('shows the stack and the line bought and stamped at once', () => {
     movedToPantryAt: NOW,
   });
   expect(list()).toMatchObject({ completedItems: 1 });
+});
+
+it('dates the package it opens a stack with, or adds to one, as it dates the line', () => {
+  store.setOwnsRows(true);
+  rows.begin(move());
+
+  const packageMoments = () =>
+    store
+      .read('SELECT createdAt FROM pantry_item_batch ORDER BY createdAt')
+      .map(({ createdAt }) => createdAt);
+  expect(packageMoments()).toEqual([line()?.purchaseInfo.movedToPantryAt]);
+
+  const LATER = '2026-12-02T12:00:00.000Z';
+  rows.applyServer({ rows: [serverLine()] });
+  rows.begin(move(false, { pantryItemId: 's-joining', now: LATER }));
+
+  expect(stacks()).toEqual([{ id: 's-new', pantryId: 'pantry-1' }]);
+  expect(line()?.purchaseInfo.movedToPantryAt).toBe(LATER);
+  expect(packageMoments()).toEqual([NOW, LATER]);
 });
 
 it('takes a line that leaves the list off it at once', () => {

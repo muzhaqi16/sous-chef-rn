@@ -44,6 +44,8 @@ export interface UploadContext {
   account: UploadAccount;
   /** Every row of `table` the phone holds, for a create that carries them. */
   rowsOf<TRow>(table: RowTable<TRow, unknown>): readonly TRow[];
+  /** Whether the account holds a row sent earlier, with every detail of it. */
+  isWhole(row: UploadedRowRef): boolean;
 }
 
 /** The kind of thing a table's row is, as the person calls it. */

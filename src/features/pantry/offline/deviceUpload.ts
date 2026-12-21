@@ -20,6 +20,7 @@ import {
   type PantryItemBatchFields,
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
+import { lineOfPackage } from '#entities/shoppingList/movedLines';
 import { isTypedLocation } from '#entities/storageLocation/localStorageLocation';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import {
@@ -109,9 +110,25 @@ type StatedStock = Required<
   Pick<CreatePantryItemInput, 'stockAmount' | 'expiresOn' | 'purchase'>
 >;
 
+/**
+ * The bought list line a package came off, which holds its purchase. The API
+ * refuses stock naming a line it doesn't hold as bought: one whose purchase
+ * wasn't taken is left out, and the package records its own.
+ */
+function boughtLineIdOf(
+  pack: PackageRow,
+  { rowsOf, isWhole }: UploadContext,
+): string | undefined {
+  const line = lineOfPackage(rowsOf, pack.id);
+  return line && isWhole({ table: 'shopping_list_item', id: line.id })
+    ? line.id
+    : undefined;
+}
+
 const stockOfPackage = (
   stack: StackRow,
   pack: PackageRow,
+  lineId: string | undefined,
   store = pack.store,
 ): StatedStock => ({
   stockAmount: stockOf(snapStock(batchHeld(pack)), stack, pack.unitPrice),
@@ -120,6 +137,7 @@ const stockOfPackage = (
     acquisitionMethod: stack.acquisitionMethod,
     storeId: store?.id ?? null,
     unitPrice: heldUnitPriceInputOf(pack.unitPrice),
+    ...(lineId !== undefined && { shoppingListItemId: lineId }),
   },
 });
 
@@ -130,11 +148,17 @@ const stockOfPackage = (
 function openingStock(
   stack: StackRow,
   packages: readonly PackageRow[],
+  context: UploadContext,
 ): StatedStock {
   const opening = openingPackage(stack, packages);
   // A create states one store, for the stack and the package it opens with.
   if (opening) {
-    return stockOfPackage(stack, opening, opening.store ?? stack.store);
+    return stockOfPackage(
+      stack,
+      opening,
+      boughtLineIdOf(opening, context),
+      opening.store ?? stack.store,
+    );
   }
   const isOnItsRow = packages.length === 0;
   const price = isOnItsRow ? stack.unitCost : null;
@@ -155,8 +179,9 @@ function openingStock(
 
 function stackInputOf(
   stack: StackRow,
-  packages: readonly PackageRow[],
+  context: UploadContext,
 ): CreatePantryItemInput {
+  const packages = packagesOf(stack.id, context);
   const category = stack.item.categories[0]?.category;
   return {
     id: stack.id,
@@ -168,7 +193,7 @@ function stackInputOf(
         category: category && { id: category.id },
       },
     },
-    ...openingStock(stack, packages),
+    ...openingStock(stack, packages, context),
     storage: storageOf(stack),
     lastUsedAt: stack.lastUsedAt,
     tags: stack.tags,
@@ -198,14 +223,14 @@ function restockedStock(
   stack: StackRow,
   pack: PackageRow,
 ): Pick<RestockPantryItemInput, 'stockAmount' | 'unitPrice'> {
-  const { stockAmount } = stockOfPackage(stack, pack);
+  const count = snapStock(batchHeld(pack));
+  const stockAmount = stockOf(count, stack, pack.unitPrice);
   const unitPrice = heldUnitPriceInputOf(pack.unitPrice);
   const size = contentsOf(pack.packageSize);
   const inside = contentsOf(pack.remaining);
   if (!size || !inside || isStackSize(stack, pack)) {
     return { stockAmount, unitPrice };
   }
-  const count = snapStock(batchHeld(pack));
   return Number.isInteger(count)
     ? {
         stockAmount: {
@@ -220,8 +245,13 @@ function restockedStock(
 }
 
 /** A package put in the stack its create opened, once however late it is sent. */
-const packageSendOf = (stack: StackRow, pack: PackageRow): UploadSend =>
-  needsRestock(stack, pack)
+function packageSendOf(
+  stack: StackRow,
+  pack: PackageRow,
+  context: UploadContext,
+): UploadSend {
+  const lineId = boughtLineIdOf(pack, context);
+  return needsRestock(stack, pack)
     ? sendOf(RestockPantryItemDocument, {
         input: {
           id: stack.id,
@@ -232,6 +262,7 @@ const packageSendOf = (stack: StackRow, pack: PackageRow): UploadSend =>
           portionsPerPackage: stack.portionUnitId
             ? pack.portionsPerTrackingUnit
             : null,
+          ...(lineId !== undefined && { shoppingListItemId: lineId }),
         },
       })
     : sendOf(CreatePantryItemDocument, {
@@ -240,11 +271,12 @@ const packageSendOf = (stack: StackRow, pack: PackageRow): UploadSend =>
           id: pack.id,
           pantryId: stack.pantryId,
           item: { inline: { id: stack.itemId, name: stack.itemName } },
-          ...stockOfPackage(stack, pack),
+          ...stockOfPackage(stack, pack, lineId),
           packageSize: contentsOf(pack.packageSize),
           shouldForceAdd: true,
         },
       });
+}
 
 const stackOf = (
   { pantryItemId }: PackageRow,
@@ -310,10 +342,11 @@ export const PANTRY_DEVICE_UPLOADS = {
       'item.shelfLifeOpenedDays': 'The server works it out',
       'item.shownNutrition': 'The catalog’s own',
     },
-    after: ['pantry', 'storage_location', 'store'],
+    // A bought line holds the purchase the stock it became is from.
+    after: ['pantry', 'shopping_list_item', 'storage_location', 'store'],
     sends: (stack, context) => ({
       create: sendOf(CreatePantryItemDocument, {
-        input: stackInputOf(stack, packagesOf(stack.id, context)),
+        input: stackInputOf(stack, context),
       }),
       details: [],
     }),
@@ -350,7 +383,7 @@ export const PANTRY_DEVICE_UPLOADS = {
         packages.some(({ id }) => id === pack.id) &&
         openingPackage(stack, packages)?.id !== pack.id;
       return isSentHere
-        ? { create: packageSendOf(stack, pack), details: [] }
+        ? { create: packageSendOf(stack, pack, context), details: [] }
         : NOTHING_SENT;
     },
     needs: ({ store }) => rowNamed('store', store?.id),

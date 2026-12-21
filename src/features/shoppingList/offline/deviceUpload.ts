@@ -1,12 +1,12 @@
 import { requireApolloClient } from '#apollo/clientRegistry';
 import {
-  NOTHING_SENT,
   rowNamed,
   sendAtHeldVersion,
   sendOf,
   uploadOf,
   type DeviceUploads,
   type HeldRead,
+  type UploadContext,
   type UploadSend,
 } from '#apollo/deviceUpload/deviceUploads';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
@@ -15,6 +15,12 @@ import {
   heldQuantityInputOf,
   heldUnitPriceInputOf,
 } from '#entities/currency/moneyInput';
+import type { PantryItemBatchFields } from '#entities/pantryItem/pantryRows.generated';
+import { boughtQuantity } from '#entities/shoppingList/domain/listLine';
+import {
+  listCurrencyIn,
+  packageOfLine,
+} from '#entities/shoppingList/movedLines';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
@@ -33,6 +39,7 @@ import {
 import {
   ListStatus,
   type BatchAddShoppingListItemInput,
+  type PurchaseTrackingInput,
   type QuantityInput,
 } from '#graphql/generated/schemaTypes';
 import {
@@ -48,28 +55,61 @@ const listState =
     return rawQuery(client, ShoppingListUploadStateDocument, { id });
   };
 
+type Bought = Pick<PurchaseTrackingInput, 'purchasedQuantity' | 'unitPrice'>;
+
+/**
+ * What a line was bought for. A price typed as the line moved to the pantry is
+ * on its package alone: the line states that total for its own amount, as the
+ * package may be in a unit the line's doesn't convert to.
+ */
+function boughtOf(
+  { purchaseInfo, quantity }: ShoppingListItemFields,
+  pack: PantryItemBatchFields | undefined,
+): Bought {
+  const { purchasedQuantity, unitPrice } = purchaseInfo;
+  const total = unitPrice ? null : heldMoneyInputOf(pack?.totalPrice ?? null);
+  if (!total) {
+    return {
+      purchasedQuantity: heldQuantityInputOf(purchasedQuantity),
+      unitPrice: heldUnitPriceInputOf(unitPrice),
+    };
+  }
+  const bought = heldQuantityInputOf({
+    value: boughtQuantity(purchasedQuantity?.value, quantity?.value),
+    unitId: quantity?.unitId ?? '',
+  });
+  return {
+    purchasedQuantity: bought,
+    unitPrice: bought && { money: total, per: bought },
+  };
+}
+
 /**
  * A line's amount. As in an add, an unpriced one of no unit is left out: the
- * API counts it in the unit the item is counted in.
+ * API counts it in the unit the item is counted in, which `bought` may not be in.
  */
-function lineQuantityOf({
-  quantity,
-  priceEstimate,
-}: ShoppingListItemFields): QuantityInput | null {
-  const unstated =
-    !quantity?.unitId && quantity?.value === 1 && !priceEstimate.unitPrice;
-  return unstated ? null : heldQuantityInputOf(quantity);
+function lineQuantityOf(
+  { quantity, priceEstimate }: ShoppingListItemFields,
+  bought: Bought | null,
+): QuantityInput | null {
+  const isFigured = Boolean(
+    priceEstimate.unitPrice ?? bought?.purchasedQuantity ?? bought?.unitPrice,
+  );
+  const held = quantity ?? { value: 1, unitId: '' };
+  const unstated = !held.unitId && held.value === 1 && !isFigured;
+  return unstated ? null : heldQuantityInputOf(held);
 }
 
 function lineInputOf(
   line: ShoppingListItemFields,
+  bought: Bought | null,
 ): BatchAddShoppingListItemInput {
   return {
     id: line.id,
     item: {
       inline: { id: line.item?.id ?? null, name: line.itemName },
     },
-    quantity: lineQuantityOf(line),
+    quantity: lineQuantityOf(line, bought),
     unitLabel: line.unitLabel,
     notes: line.notes,
     priority: line.priority,
@@ -95,9 +135,12 @@ function lineInputOf(
  * the account's currency and refuses an amount in another, so this comes after
  * the create and before the lines.
  */
-function listMoneySends(list: ShoppingListFields): UploadSend[] {
+function listMoneySends(
+  list: ShoppingListFields,
+  { rowsOf }: UploadContext,
+): UploadSend[] {
   const { budgetAmount } = list;
-  const currencyCode = list.currencyCode ?? budgetAmount?.currencyCode;
+  const currencyCode = listCurrencyIn(rowsOf, list);
   if (!currencyCode) return [];
   return [
     sendAtHeldVersion(
@@ -266,7 +309,7 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
       reminderOn: 'A reminder needs an account',
     },
     after: ['home', 'store'],
-    sends: (list, { account }) => ({
+    sends: (list, context) => ({
       create: sendOf(CreateShoppingListDocument, {
         // A setting the list lacks is left out, as `newListWrite` does: the
         // API refuses a null description.
@@ -277,10 +320,10 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
           ...(list.homeId != null && { homeId: list.homeId }),
           tags: list.tags,
           // An account's own default list stays its default.
-          isDefault: account === 'new' && list.isDefault,
+          isDefault: context.account === 'new' && list.isDefault,
         },
       }),
-      details: [...listMoneySends(list), ...listSettingsSends(list)],
+      details: [...listMoneySends(list, context), ...listSettingsSends(list)],
     }),
     finish: listStateSends,
     // A store the account refused leaves the list without it, not out.
@@ -296,26 +339,24 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
       purchaseHistory: 'The server works it out',
       storeDepartment: 'The server works it out',
       suggestedPrice: 'The server works it out',
-      'purchaseInfo.movedToPantryAt': 'A line in the pantry is not sent',
-      'purchaseInfo.purchasedAt': 'No write states it',
       'purchaseInfo.purchasedBy': 'It is the account’s',
       quantityInput: 'quantity states it',
       'sourceInfo.isFromMealPlan': 'No add states it',
     },
     after: ['shopping_list', 'store'],
-    sends: line => {
-      const { purchaseInfo } = line;
-      // Its food goes with the pantry, and no write can say it is there: sent,
-      // the line would offer to stock it again.
-      if (purchaseInfo.movedToPantryAt) return NOTHING_SENT;
+    sends: (line, { rowsOf }) => {
+      const { isPurchased, purchasedAt, movedToPantryAt } = line.purchaseInfo;
+      const bought = isPurchased
+        ? boughtOf(line, packageOfLine(rowsOf, line.id))
+        : null;
       return {
         create: sendOf(AddItemToShoppingListDocument, {
           input: {
             shoppingListId: line.shoppingList.id,
-            items: [lineInputOf(line)],
+            items: [lineInputOf(line, bought)],
           },
         }),
-        details: purchaseInfo.isPurchased
+        details: bought
           ? [
               // A purchase alone is not held to the line's version.
               sendOf(UpdateShoppingListItemDocument, {
@@ -324,10 +365,9 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
                   version: line.version,
                   purchaseTracking: {
                     isPurchased: true,
-                    purchasedQuantity: heldQuantityInputOf(
-                      purchaseInfo.purchasedQuantity,
-                    ),
-                    unitPrice: heldUnitPriceInputOf(purchaseInfo.unitPrice),
+                    ...bought,
+                    purchasedAt,
+                    movedToPantryAt,
                   },
                 },
               }),

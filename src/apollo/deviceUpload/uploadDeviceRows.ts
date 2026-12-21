@@ -179,7 +179,14 @@ export async function uploadDeviceRows(
     upload,
     held: storedOf(upload.table),
   }));
-  const context: UploadContext = { account: run.account, rowsOf };
+  const notAdded = [...(run.position?.notAdded ?? [])];
+  const isNamed = (ref: UploadedRowRef): boolean =>
+    notAdded.some(other => keyOf(other) === keyOf(ref));
+  const context: UploadContext = {
+    account: run.account,
+    rowsOf,
+    isWhole: ref => !isNamed(ref),
+  };
   const finishOf = (upload: TableUpload, row: SqlRow): RowSends => ({
     create: null,
     details: upload.finish(row, context),
@@ -201,7 +208,6 @@ export async function uploadDeviceRows(
   const resumed = after
     ? planned.findIndex(({ step }) => stepKeyOf(step) === stepKeyOf(after)) + 1
     : 0;
-  const notAdded = [...(run.position?.notAdded ?? [])];
   const refused = new Set(
     notAdded.filter(({ part }) => part !== 'details').map(keyOf),
   );
@@ -232,8 +238,7 @@ export async function uploadDeviceRows(
             report(index, state),
           );
     if (missing === 'row') refused.add(keyOf(ref));
-    const isNamed = notAdded.some(other => keyOf(other) === keyOf(ref));
-    if (missing && !isNamed) {
+    if (missing && !isNamed(ref)) {
       notAdded.push({
         ...ref,
         label: upload.label(row, context),

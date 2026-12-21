@@ -198,7 +198,11 @@ const REFUSED = {
 } as const;
 
 /** A new account, for a row sent on its own. */
-const FRESH = { account: 'new' as const, rowsOf: () => [] };
+const FRESH = {
+  account: 'new' as const,
+  rowsOf: () => [],
+  isWhole: () => true,
+};
 
 const sendsOf = ({ create, details }: RowSends) =>
   create ? [create, ...details] : details;
@@ -745,21 +749,184 @@ describe('sending the phone’s rows to an account', () => {
     });
   });
 
-  it('leaves out a line whose food is already in the pantry', async () => {
-    const server = signedInWithPhoneRows(accepting(), [
-      aShoppingList({
-        id: 'list-2',
-        lines: [
-          aListLine({ id: 'milk', name: 'Milk', stockedAt: '2026-12-01' }),
-          aListLine({ id: 'eggs', name: 'Eggs', bought: true }),
+  describe('a line moved to the pantry', () => {
+    const MOVED = '2026-12-01T09:00:00.000Z';
+    const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
+    const statedDollars = (amount: string) => ({
+      amount,
+      currencyCode: 'USD',
+    });
+    const PIECE_UNIT = { id: 'unit-pc' };
+
+    /** Milk that opened a stack at $6, and Eggs that joined one already there. */
+    const movedLines = (server = accepting()) =>
+      signedInWithPhoneRows(
+        server.answers(ShoppingListUploadStateDocument, {
+          shoppingList: {
+            id: 'list-2',
+            version: 1,
+            currencyCode: 'USD',
+            budgetAmount: null,
+          },
+        }),
+        [
+          aShoppingList({
+            id: 'list-2',
+            home: { id: HOME_ID, name: 'Home' },
+            lines: [
+              aListLine({
+                id: 'milk',
+                name: 'Milk',
+                quantity: 2,
+                unit: 'pc',
+                stockedAt: MOVED,
+              }),
+              aListLine({
+                id: 'eggs',
+                name: 'Eggs',
+                quantity: 12,
+                unit: 'pc',
+                purchase: {
+                  quantity: 12,
+                  price: dollars(0.25),
+                  on: '2026-11-30T18:00:00.000Z',
+                },
+                stockedAt: MOVED,
+              }),
+              aListLine({ id: 'bread', name: 'Bread', bought: true }),
+            ],
+          }),
+          aPantry({
+            id: 'pantry-2',
+            homeId: HOME_ID,
+            name: 'Cellar',
+            items: [
+              aPantryItem({
+                id: 'milk-stack',
+                name: 'Milk',
+                batches: [
+                  aPantryItemBatch({
+                    id: 'milk-package',
+                    batchNumber: 1,
+                    quantity: 2,
+                    costPerUnit: dollars(3),
+                    totalCost: dollars(6),
+                    createdAt: MOVED,
+                  }),
+                ],
+              }),
+              aPantryItem({
+                id: 'eggs-stack',
+                name: 'Eggs',
+                batches: [
+                  { ...EGGS_SOON, createdAt: '2026-11-01T09:00:00.000Z' },
+                  {
+                    ...EGGS_LATER,
+                    costPerUnit: dollars(0.25),
+                    totalCost: dollars(3),
+                    createdAt: MOVED,
+                  },
+                ],
+              }),
+            ],
+          }),
         ],
-      }),
-    ]);
+      );
+    const purchaseOf = (server: EdgeServer, id: string) =>
+      server
+        .requestsFor(CreatePantryItemDocument)
+        .flatMap(({ input }) =>
+          isRecord(input) && input.id === id ? [input.purchase] : [],
+        );
 
-    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+    it('goes as bought and in the pantry, with its price, and its stock names it', async () => {
+      const server = movedLines();
 
-    expect(rowsSent(server)).toContain('eggs');
-    expect(rowsSent(server)).not.toContain('milk');
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(
+        server
+          .requestsFor(UpdateShoppingListItemDocument)
+          .map(({ input }) => input),
+      ).toEqual([
+        {
+          id: 'milk',
+          version: expect.any(Number),
+          purchaseTracking: {
+            isPurchased: true,
+            purchasedQuantity: { value: 2, unit: PIECE_UNIT },
+            // Its total was typed as it moved, so only its package holds it.
+            unitPrice: {
+              money: statedDollars('6'),
+              per: { value: 2, unit: PIECE_UNIT },
+            },
+            purchasedAt: null,
+            movedToPantryAt: MOVED,
+          },
+        },
+        {
+          id: 'eggs',
+          version: expect.any(Number),
+          purchaseTracking: {
+            isPurchased: true,
+            purchasedQuantity: { value: 12, unit: PIECE_UNIT },
+            unitPrice: {
+              money: statedDollars('0.25'),
+              per: { value: 1, unit: PIECE_UNIT },
+            },
+            purchasedAt: '2026-11-30T18:00:00.000Z',
+            movedToPantryAt: MOVED,
+          },
+        },
+        {
+          id: 'bread',
+          version: expect.any(Number),
+          purchaseTracking: expect.objectContaining({
+            isPurchased: true,
+            movedToPantryAt: null,
+          }),
+        },
+      ]);
+      expect(purchaseOf(server, 'milk-stack')).toEqual([
+        expect.objectContaining({ shoppingListItemId: 'milk' }),
+      ]);
+      expect(purchaseOf(server, 'eggs-stack')).toEqual([
+        expect.not.objectContaining({ shoppingListItemId: expect.anything() }),
+      ]);
+      expect(purchaseOf(server, 'twelve')).toEqual([
+        expect.objectContaining({ shoppingListItemId: 'eggs' }),
+      ]);
+      const rows = rowsSent(server);
+      expect(rows.lastIndexOf('milk')).toBeLessThan(rows.indexOf('milk-stack'));
+    });
+
+    it('leaves its stock a purchase of its own when the account refuses its tick', async () => {
+      const server = movedLines(
+        accepting().answersFrom(UpdateShoppingListItemDocument, ({ input }) =>
+          idOf(input) === 'milk'
+            ? { updateShoppingListItem: { ...REFUSED, disposition: 'FAIL' } }
+            : {},
+        ),
+      );
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+        {
+          table: 'shopping_list_item',
+          id: 'milk',
+          label: 'Milk',
+          part: 'details',
+        },
+      ]);
+
+      const [purchase] = purchaseOf(server, 'milk-stack');
+      expect(purchase).not.toHaveProperty('shoppingListItemId');
+      expect(purchase).toMatchObject({
+        unitPrice: {
+          money: statedDollars('3'),
+          per: { value: 1, unit: PIECE_UNIT },
+        },
+      });
+    });
   });
 
   describe('what the person chose for a list and a store', () => {
