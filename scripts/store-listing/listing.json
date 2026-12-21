@@ -31,12 +31,20 @@
           "referenceName": "Receipt scanning",
           "promotionalText": "Snap a grocery receipt and Sous Chef picks out each item and what you paid. Check the matches, then add them to your pantry in one go.",
           "ppid": "7ee6fe6e-10f3-4dff-9e1d-9b6188ae044f",
+          "play": {
+            "listing": "receipts",
+            "shortDescription": "Snap a grocery receipt to add what you bought, with prices, to your pantry."
+          },
           "keywords": ["receipt", "budget"]
         },
         "expiry": {
           "referenceName": "Expiry tracking",
           "promotionalText": "See what expires next in your pantry, fridge and freezer, get a reminder before it does, and find recipes that use what you already have.",
           "ppid": "179f3861-0aa5-4290-88b8-240cc049dfb6",
+          "play": {
+            "listing": "expiry",
+            "shortDescription": "See what expires next, get reminders and cook food before it goes to waste."
+          },
           "keywords": [
             "expiration",
             "food",
@@ -50,12 +58,20 @@
           "referenceName": "Meal planning",
           "promotionalText": "Plan breakfast to dinner for the week, then turn the plan into a shopping list that skips what you already have.",
           "ppid": "5bb0a63d-3b2e-4cbe-8aa6-e4fbb1c4f18e",
+          "play": {
+            "listing": "meal-plan",
+            "shortDescription": "Plan the week's meals, then get a grocery list that skips what you have."
+          },
           "keywords": []
         },
         "shared-list": {
           "referenceName": "Shared grocery list",
           "promotionalText": "One shopping list for the whole household that updates for everyone as you shop. Invite your household and shop together.",
           "ppid": "1425f348-1237-4ec4-9a03-7f2911789129",
+          "play": {
+            "listing": "shared-list",
+            "shortDescription": "One shared grocery list for your household, updated for everyone as you shop."
+          },
           "keywords": ["shopping", "household"]
         }
       }
@@ -117,6 +133,7 @@
     }
   },
   "_customProductPages": "App Store custom product pages. Link: https://apps.apple.com/app/id6758162765?ppid=<ppid>. Keywords can only come from the latest APPROVED version's keyword field (4.8.6 today), so a keyword dropped from the app's field must leave every page here too. A new page version starts with NO keywords ticked: tick the whole list again. Screenshot order per page: frames.json customProductPages.",
+  "_playCustomListings": "Each page's `play` entry is its Play custom store listing, made by hand in Play Console (US English); its title and full description are the main listing's. Link: https://play.google.com/store/apps/details?id=dev.souschef.app&listing=<play.listing>. Screenshots: render.mjs's cpp-<page>/play-phone.",
   "_appStoreNames": "An App Store name must be unique across the store, and App Store Connect refused \"Sous Chef: Despensa y recetas\" and \"Sous Chef: Recetas y despensa\" as already used (2026-10-28), so each Spanish storefront has its own name (`nameByStoreLocale`).",
   "_playReleaseNotes": "Play saves a release's notes only for languages already published on the store listing; a <sq>, <it-IT> or <es-*> block saved while those listings were drafts was dropped (2026-10-28). Add each locale's play.releaseNotes to the release once its listing is live."
 }

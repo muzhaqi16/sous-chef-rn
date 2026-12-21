@@ -14,8 +14,8 @@
  * `xcrun simctl status_bar <udid> override --time 9:41`, its names set to
  * `frames.json` `demoNames` and its catalog names re-asked in that language.
  * The images land in
- * `<out-root>/<locale>/`, each custom product page's iPhone set (the same
- * frames, reordered) under `cpp-<page>/`.
+ * `<out-root>/<locale>/`, each custom product page's iPhone and Play sets (the
+ * same frames, reordered) under `cpp-<page>/`.
  * Needs Google Chrome (`CHROME` overrides its path) and macOS `sips`.
  */
 import { execFileSync } from 'node:child_process';
@@ -280,7 +280,7 @@ const shotName = id => {
   return `${String(i + 1).padStart(2, '0')}-${id}.png`;
 };
 for (const [page, order] of Object.entries(spec.customProductPages)) {
-  for (const target of ['ios-6.9', 'ios-6.3']) {
+  for (const target of Object.keys(TARGETS)) {
     const dir = join(OUT, `cpp-${page}`, target);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
