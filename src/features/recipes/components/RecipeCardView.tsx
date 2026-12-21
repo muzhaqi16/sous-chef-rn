@@ -7,6 +7,8 @@ import { StyleSheet } from 'react-native-unistyles';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { ListItem } from '#components/molecules/ListItem';
 import type { Icon } from '#components/atoms/Icon';
+import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
+import type { MatchStatus } from '#features/recipes/ui/matchStatus';
 
 /** A trailing icon button on a recipe row. */
 export interface RecipeCardAction {
@@ -25,6 +27,8 @@ interface RecipeCardViewProps {
   servings: number | null;
   /** Total minutes, or null to omit the time entirely. */
   totalMinutes: number | null;
+  /** Where it stands for the pantry, when that was asked. */
+  match?: MatchStatus;
   onPress: () => void;
   actions?: RecipeCardAction[];
 }
@@ -38,6 +42,7 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   imageUrl,
   servings,
   totalMinutes,
+  match,
   onPress,
   actions,
 }) => {
@@ -49,15 +54,21 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
     .filter(part => part !== null)
     .join(' • ');
 
+  const { subtitle, accessibilityLabel = name } = recipeRowText({
+    title: name,
+    subtitle: meta,
+    match,
+  });
+
   return (
     <RowCard>
       <ListItem
         leftElement={<RowThumbnail uri={imageUrl} />}
         title={name}
         titleNumberOfLines={1}
-        subtitle={meta || undefined}
+        subtitle={subtitle === '' ? undefined : subtitle}
         onPress={onPress}
-        accessibilityLabel={name}
+        accessibilityLabel={accessibilityLabel}
         trailingActions={
           actions?.length ? (
             <View style={styles.actions}>

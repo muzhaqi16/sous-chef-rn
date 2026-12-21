@@ -14,15 +14,18 @@ import {
   likesText,
   ratingText,
   recipeCardBasics,
-  timeAndServings,
 } from '#features/recipes/utils/recipeCardText';
-import { coverageBadge } from '#features/recipes/ui/coverageBadge';
-import { suggestionTier } from '#features/recipes/utils/recipeCoverage';
+import {
+  matchStatus,
+  type MatchStatus,
+} from '#features/recipes/ui/matchStatus';
 
 export interface DisplayItem {
   id: string;
   title: string;
   subtitle: string;
+  /** Where it stands for the pantry; absent for one not matched against it. */
+  match?: MatchStatus;
   badge?: BadgeContent;
   imageUrl?: string;
   target: RecipeTarget;
@@ -74,67 +77,42 @@ function randomDisplayItem(
   };
 }
 
-/** What the pantry can make, its badge how much of it the pantry holds. */
+/** A catalog recipe matched against what the pantry holds. */
 function pantryDisplayItem(
-  match: CatalogMatch,
+  { recipe: hit, usedIngredientCount, missedIngredientCount }: CatalogMatch,
   translate: Translate,
 ): CardContent {
-  const { recipe: hit, usedIngredientCount, missedIngredientCount } = match;
-  const totalIngredients = usedIngredientCount + missedIngredientCount;
-  const subtitleParts: string[] = [];
-  const likes = likesText(hit.likes);
-  if (likes) subtitleParts.push(likes);
-  subtitleParts.push(
-    ...timeAndServings(hit.totalTimeMinutes, hit.servings, translate),
-  );
-
+  const basics = recipeCardBasics(hit, translate);
   return {
-    title: hit.name,
-    subtitle: subtitleParts.join(' • '),
-    badge: {
-      text: translate('recipes.pantryMatchLabel', {
-        used: usedIngredientCount,
-        count: totalIngredients,
-        missing: missedIngredientCount,
-      }),
-      lines: [
-        {
-          icon: 'checkmark-circle',
-          text: String(usedIngredientCount),
-          variant: 'success',
-        },
-        {
-          icon: 'cart-outline',
-          text: String(missedIngredientCount),
-          variant: 'warning',
-        },
-      ],
-    },
-    imageUrl: hit.imageUrl ?? undefined,
+    ...basics,
+    subtitle: [likesText(hit.likes), basics.subtitle]
+      .filter(Boolean)
+      .join(' • '),
+    match: matchStatus(
+      {
+        usesHeld: usedIngredientCount > 0,
+        // Counted against the names asked about, not the whole pantry.
+        missingIngredientCount: null,
+        otherIngredientCount: missedIngredientCount,
+      },
+      translate,
+      translate('recipes.usesHeldCount', { used: usedIngredientCount }),
+    ),
     target: { catalog: catalogHintOf(hit) },
   };
 }
 
-/**
- * A suggestion as its card: its rating, where it stands for the pantry, then
- * the stock it uses up first. Only a recipe ready to cook shows how much is held.
- */
+/** A suggestion as its card: where it stands, its rating, the stock it uses up. */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
   translate: Translate,
 ): CardContent {
   const {
     recipe,
-    coverage,
     missingIngredientCount,
     usedIngredientCount,
     firstUsedItemName: usedName,
   } = suggestion;
-  const tier = suggestionTier({
-    coverage,
-    missingIngredientCount,
-    usedIngredientCount,
-  });
   // One name per item: two stacks of milk are still "Uses milk".
   const named = new Set<string>();
   const expiring = suggestion.expiringItemNames
@@ -148,19 +126,6 @@ function suggestionDisplayItem(
   const subtitleParts: string[] = [];
   const rating = ratingText(suggestion);
   if (rating) subtitleParts.push(rating);
-  if (tier === 'ready') {
-    subtitleParts.push(translate('recipes.readyToCook'));
-  } else if (tier === 'almost') {
-    // The stock about to expire already names what it uses.
-    subtitleParts.push(
-      expiring.length > 0 || !usedName
-        ? translate('recipes.moreToBuy', { count: missingIngredientCount })
-        : translate('recipes.usesYourMoreToBuy', {
-            item: usedName,
-            count: missingIngredientCount,
-          }),
-    );
-  }
   if (expiring.length > 0) {
     subtitleParts.push(
       translate('labels.usesExpiringSoon', {
@@ -182,7 +147,14 @@ function suggestionDisplayItem(
   return {
     title: recipe.name,
     subtitle: subtitleParts.join(' • '),
-    badge: coverageBadge(coverage, translate, tier === 'ready'),
+    match: matchStatus(
+      { usesHeld: usedIngredientCount > 0, missingIngredientCount },
+      translate,
+      // The stock about to expire already names what it uses.
+      usedName && expiring.length === 0
+        ? translate('recipes.usesYourItem', { item: usedName })
+        : null,
+    ),
     imageUrl,
     target: { recipeId: recipe.id, row: { name: recipe.name, imageUrl } },
   };

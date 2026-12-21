@@ -17,6 +17,10 @@ export const recipesTestIDs = {
   myRecipesScreen: 'my-recipes-screen',
   /** The prefix of each filter chip's id. */
   savedRecipesFilterTabPrefix: 'saved-recipes-filter-tab',
+  savedMatchServings: 'saved-recipes-match-servings',
+  savedMatchOwnServings: 'saved-recipes-match-own-servings',
+  savedMatchRetry: 'saved-recipes-match-retry',
+  savedMatchShowAll: 'saved-recipes-match-show-all',
 
   addManually: 'recipes-add-manually',
   addFromLink: 'recipes-add-from-link',

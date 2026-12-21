@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
-import { Pressable } from '#components/atoms/themedComponents';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAnimatedReaction } from 'react-native-reanimated';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -28,6 +27,7 @@ import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import {
@@ -51,6 +51,7 @@ import { recipesTestIDs } from '#features/recipes/testIDs';
 import type { BarAction } from '#components/molecules/BarActions';
 import { getRecipeTutorialSteps } from '#features/recipes/components/recipeTutorialSteps';
 import { RecipeSearchInput } from '#features/recipes/components/RecipeSearchInput';
+import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
 
 type RecipeSearchMode = 'name' | 'ingredients';
 const SEARCH_MODES: readonly RecipeSearchMode[] = ['name', 'ingredients'];
@@ -249,8 +250,9 @@ const RecipeMainInner: React.FC = () => {
     if (row) toRecipeDetail(row.target);
   };
 
-  // Two ways to search: by name with the diet filters, or by what the pantry
-  // holds. The API cannot combine them, so they are modes, not filters.
+  // Two ways to search: by name, or by what the pantry holds. The API cannot
+  // combine them, so they are modes; the filters narrow either.
+  const filtersIngredients = useFeatureFlag('ingredientSearchFilters');
   const [chosenSearchMode, setSearchMode] = useState<RecipeSearchMode>('name');
   const searchMode: RecipeSearchMode = canSearchByPantry
     ? chosenSearchMode
@@ -327,9 +329,9 @@ const RecipeMainInner: React.FC = () => {
   const recipeListHeader = (
     <>
       {capture.enabled ? <CaptureRows /> : null}
-      {/* Only text search takes filters, so the active-filter row shows only
-          while one drives the screen; the header badge is always on. */}
-      {screen.searchPerformed && screen.searchQuery.trim() !== '' ? (
+      {/* The active-filter row shows over a search that took them; the
+          filter button's badge is always on. */}
+      {screen.searchFiltered ? (
         <ActiveFilterChipsRow
           filters={screen.activeFilters}
           onRemoveFilter={screen.removeFilter}
@@ -387,23 +389,17 @@ const RecipeMainInner: React.FC = () => {
             ) : (
               // The same field, read-only: it shows the picked ingredients and
               // opens the pantry picker, whose Search button runs the search.
-              <Pressable
+              <SearchBar
+                value={ingredientNames}
+                onChangeText={noop}
+                placeholder={t('recipes.cookWithPantry')}
                 onPress={openIngredientSelector}
-                accessibilityRole="button"
                 accessibilityLabel={
                   ingredientNames || t('recipes.cookWithPantry')
                 }
                 testID={recipesTestIDs.ingredientPicker}
-              >
-                <View pointerEvents="none">
-                  <SearchBar
-                    value={ingredientNames}
-                    onChangeText={noop}
-                    placeholder={t('recipes.cookWithPantry')}
-                    editable={false}
-                  />
-                </View>
-              </Pressable>
+                accessory={filtersIngredients ? filterAccessory : undefined}
+              />
             )}
           </>
         }
@@ -418,7 +414,10 @@ const RecipeMainInner: React.FC = () => {
           <RecipeSkeleton header={recipeListHeader} />
         ) : (
           <ItemList
-            items={screen.items}
+            items={screen.items.map(item => ({
+              ...item,
+              ...recipeRowText(item),
+            }))}
             cover={<RecipeSkeleton header={recipeListHeader} />}
             onItemPress={handleItemPress}
             onRefresh={screen.handleRefresh}
@@ -482,9 +481,8 @@ const RecipeMainInner: React.FC = () => {
         activeFilters={screen.activeFilters}
         onApplyFilters={screen.applyFilters}
         onSheetChange={handleSheetChange}
-        // The sheet opens only in name search, where picks are left over
-        // from the other mode: only the pantry's suggestions take no filters.
-        isIngredientSearch={
+        // The pantry's suggestions take the meal type alone.
+        showsSuggestions={
           !screen.showSearchResults && screen.discovery.mode === 'pantry'
         }
       />

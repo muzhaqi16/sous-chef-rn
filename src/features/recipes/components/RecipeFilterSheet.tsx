@@ -4,6 +4,7 @@ import { Chip } from '#components/molecules/Chip';
 import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { Sheet } from '#components/templates/Sheet';
 import { useOpening } from '#hooks/ui/useOpening';
 import { Icon } from '#components/atoms/Icon';
@@ -31,7 +32,8 @@ interface RecipeFilterSheetProps {
   /** Commits a changed filter set; the parent re-runs the active search. */
   onApplyFilters: (next: RecipeFilters) => void;
   onSheetChange: (index: number) => void;
-  isIngredientSearch?: boolean;
+  /** The pantry's suggestions are on screen, which the meal type alone narrows. */
+  showsSuggestions?: boolean;
 }
 
 // ── Component ──
@@ -42,9 +44,10 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
   activeFilters,
   onApplyFilters,
   onSheetChange,
-  isIngredientSearch = false,
+  showsSuggestions = false,
 }) => {
   const { t } = useTranslation();
+  const filtersIngredients = useFeatureFlag('ingredientSearchFilters');
   // Null until the first opening, so nothing renders before one.
   const opening = useOpening(visible);
 
@@ -119,13 +122,17 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
     >
       {opening ? (
         <>
-          {isIngredientSearch ? (
+          {showsSuggestions ? (
             <View style={styles.infoBanner}>
               <View style={styles.infoBannerIconCircle}>
                 <Icon name="information-circle" size="xs" tone="onPrimary" />
               </View>
               <Text role="label" style={styles.infoBannerTitle}>
-                {t('recipeFilters.infoBanner')}
+                {t(
+                  filtersIngredients
+                    ? 'recipeFilters.infoBannerSearches'
+                    : 'recipeFilters.infoBanner',
+                )}
               </Text>
             </View>
           ) : null}

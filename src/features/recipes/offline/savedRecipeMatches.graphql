@@ -1,0 +1,53 @@
+# One page of the person's saves, each recipe judged against one pantry at
+# `servingsToCook`, or at its own servings when omitted. Never cached: stock
+# moves under it.
+query SavedRecipeMatches(
+  $pantryId: ID!
+  $servingsToCook: Float
+  $today: LocalDate!
+  $first: Int!
+  $after: String
+) {
+  me {
+    id
+    savedRecipesConnection(first: $first, after: $after) {
+      edges {
+        node {
+          id
+          recipe {
+            version
+            id
+            pantryMatch(
+              pantryId: $pantryId
+              servingsToCook: $servingsToCook
+              today: $today
+            ) {
+              servingsToCook
+              shortIngredients {
+                id
+                name
+              }
+              uncertainIngredients {
+                id
+                name
+              }
+              expiredIngredients {
+                id
+                name
+              }
+              untrackedBasics {
+                id
+                name
+              }
+              hasDietaryConflict
+            }
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

@@ -37,6 +37,7 @@ import {
   useUser,
   useUsesWithoutAccount,
 } from '#store/useAppStore';
+import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { todayTestIDs } from '#features/today/testIDs';
@@ -361,7 +362,7 @@ export const TodayMain: React.FC = () => {
                     key={suggestion.id}
                     id={suggestion.id}
                     title={suggestion.title}
-                    subtitle={suggestion.subtitle}
+                    {...recipeRowText(suggestion)}
                     badge={suggestion.badge}
                     leftElement={<RowThumbnail uri={suggestion.imageUrl} />}
                     onPress={() => toRecipeDetail(suggestion.target)}

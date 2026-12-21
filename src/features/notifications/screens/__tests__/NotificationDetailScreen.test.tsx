@@ -242,7 +242,10 @@ describe('NotificationDetailScreen', () => {
       await edge.answered(RecommendedRecipeDocument, 2);
       expect(screen.getByText('Turkey Chili')).toBeTruthy();
       expect(screen.getByText(/45 min • 4 servings/)).toBeTruthy();
-      expect(screen.getByText('80%')).toBeTruthy();
+      expect(
+        screen.getByText('80% of tracked ingredients when suggested'),
+      ).toBeTruthy();
+      expect(screen.getByText('Check your pantry before cooking')).toBeTruthy();
       expect(screen.queryByText('Tacos')).toBeNull();
       expect(screen.queryByText(server.message)).toBeNull();
 
@@ -264,7 +267,9 @@ describe('NotificationDetailScreen', () => {
       await edge.answered(RecommendedRecipeDocument, 2);
       expect(screen.getByText('Fish Tacos')).toBeTruthy();
       expect(screen.getByText('Chili')).toBeTruthy();
-      expect(screen.getByText('80%')).toBeTruthy();
+      expect(
+        screen.getByText('80% of tracked ingredients when suggested'),
+      ).toBeTruthy();
     });
 
     // `recipe` is nullable, so a resolver that throws answers null beside its
@@ -277,7 +282,9 @@ describe('NotificationDetailScreen', () => {
       await edge.answered(RecommendedRecipeDocument, 2);
       expect(screen.getByText('Fish Tacos')).toBeTruthy();
       expect(screen.getByText('Chili')).toBeTruthy();
-      expect(screen.getByText('80%')).toBeTruthy();
+      expect(
+        screen.getByText('80% of tracked ingredients when suggested'),
+      ).toBeTruthy();
     });
 
     it('shows its message when every recipe is gone', async () => {

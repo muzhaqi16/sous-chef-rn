@@ -99,8 +99,8 @@ export function useRecipeScreen() {
   // Re-run the current search with an explicit filter set (state updates are
   // async, so the caller passes the next filters rather than reading state).
   const rerunSearchWithFilters = async (nextFilters: RecipeFilters) => {
-    if (!searchPerformed || !searchQuery.trim()) return;
-    presentSearchOutcome(await recipeSearch.search(searchQuery, nextFilters));
+    if (!recipeSearch.filtered) return;
+    presentSearchOutcome(await recipeSearch.rerun(nextFilters));
   };
 
   // `useRecipeFilters` seeds itself from this the first time it carries data.
@@ -207,10 +207,11 @@ export function useRecipeScreen() {
       );
       return;
     }
-    // The search clears the text query, so the active-filter row and the
-    // filtered empty state stay scoped to text searches: filters don't apply.
     presentSearchOutcome(
-      await recipeSearch.searchByIngredients(Array.from(selectedIngredients)),
+      await recipeSearch.searchByIngredients(
+        Array.from(selectedIngredients),
+        activeFilters,
+      ),
     );
   };
 
@@ -249,11 +250,27 @@ export function useRecipeScreen() {
         title: t('errors.notAvailableOffline'),
         description: t('errors.offlineSearchUnavailable'),
       }
-    : searchPerformed && activeFilterCount > 0 && searchQuery.trim() !== ''
+    : searchPerformed && recipeSearch.failure !== null
     ? {
-        // No TEXT-search results under dietary filters: say why and offer a
-        // one-tap recovery. Ingredient search takes no filters, so it falls to
-        // the plain empty state.
+        // The alert said why; what stays says the search found nothing yet.
+        icon: 'alert-circle-outline',
+        title: t('recipes.discoveryFailedTitle'),
+        description:
+          recipeSearch.failure === 'rateLimited'
+            ? t('recipes.rateLimitMessage')
+            : t('recipes.discoveryFailedDescription'),
+      }
+    : searchPerformed && recipeSearch.partial
+    ? {
+        // The catalog was not searched: nothing says it holds no match.
+        icon: 'alert-circle-outline',
+        title: t('recipes.discoveryFailedTitle'),
+        description: t('recipes.discoveryFailedDescription'),
+      }
+    : recipeSearch.filtered && activeFilterCount > 0
+    ? {
+        // No results under the filters a search took: say why and offer a
+        // one-tap recovery, which keeps the search's words or ingredients.
         icon: 'search-outline',
         title: t('recipes.noRecipesFoundTitle'),
         description: t('recipes.noResultsFiltered', {
@@ -300,6 +317,8 @@ export function useRecipeScreen() {
     searchHasMore,
     loadMoreSearch,
     selectedIngredients,
+    /** The search shown took the filters, so they show over it. */
+    searchFiltered: recipeSearch.filtered,
 
     // Display
     showSearchResults,

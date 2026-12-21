@@ -221,11 +221,15 @@ function serving(
     .answers(RecipeSuggestionsDocument, {
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
         coveragePercent: coverage,
+        missingIngredientCount: 6,
+        usedIngredients: [{ item: { name: 'Eggs' } }],
         expiringStacks: [],
         recipe: {
           id: `s${index + 1}`,
           name: `Recipe ${index + 1}`,
           imageUrl: `https://img.test/s${index + 1}.jpg`,
+          servings: 4,
+          totalTimeMinutes: 35,
         },
       })),
     })
@@ -673,14 +677,21 @@ describe("today's meals", () => {
 });
 
 describe('based on your pantry', () => {
-  it('previews the first three, opening one', async () => {
+  it('previews the first three, each with what is left to buy, opening one', async () => {
     await openToday();
     await everything();
 
     expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
     expect(screen.getByText('Recipe 3')).toBeTruthy();
     expect(screen.queryByText('Recipe 4')).not.toBeOnTheScreen();
-    fireEvent.press(screen.getByText('Recipe 1'));
+    expect(screen.getAllByText('6 more to buy · Uses your Eggs')).toHaveLength(
+      3,
+    );
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: /^Recipe 1, 6 more to buy · Uses your Eggs, .*4 servings • 35 min/,
+      }),
+    );
 
     expect(
       screen.getByText(

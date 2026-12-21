@@ -60,6 +60,11 @@ type SearchBarProps = Omit<
    * Nothing else sits beside or inside a search field.
    */
   accessory?: SearchBarAction;
+  /**
+   * Makes the field a button that opens a picker, `value` showing what was
+   * picked; its label and testID go to the button, the accessory beside it.
+   */
+  onPress?: () => void;
   /** Extra handler invoked when the clear (✕) button is tapped, in addition to
    * emptying the field. Use to also reset dependent state (e.g. cancel a search
    * and return to the default list). */
@@ -92,7 +97,10 @@ export const SearchBar = ({
   containerStyle,
   inputStyle,
   accessory,
+  onPress,
   onClear,
+  accessibilityLabel,
+  testID,
   ...textInputProps
 }: SearchBarProps) => {
   const { t } = useTranslation();
@@ -136,25 +144,44 @@ export const SearchBar = ({
 
   useImperativeHandle(ref, () => ({ getValue: () => text }));
 
+  const field = (
+    <BaseInput
+      value={text}
+      onChangeText={handleChangeText}
+      placeholder={resolvedPlaceholder}
+      style={inputStyle}
+      containerStyle={[styles.inputContainer, commonStyles.shadow]}
+      // A picker's field takes no press of its own: the picker clears it.
+      showClearIcon={!onPress && text.length > 0}
+      isLoading={isLoading}
+      onClear={handleClear}
+      // Every search field shows it, so every one reads as the same field.
+      leftIcon={<Icon name="search" size="xs" tone="textTertiary" />}
+      // A search names stores, brands and dishes no dictionary knows: iOS
+      // turned "aldi" into "Adi". A caller may turn it back on.
+      autoCorrect={false}
+      {...textInputProps}
+      {...(onPress ? { editable: false } : { accessibilityLabel, testID })}
+    />
+  );
+
   return (
     <View style={[styles.container(!!accessory), containerStyle]}>
-      <BaseInput
-        value={text}
-        onChangeText={handleChangeText}
-        placeholder={resolvedPlaceholder}
-        style={inputStyle}
-        containerStyle={[styles.inputContainer, commonStyles.shadow]}
-        showClearIcon={text.length > 0}
-        isLoading={isLoading}
-        onClear={handleClear}
-        // Every search field shows it, so every one reads as the same field.
-        leftIcon={<Icon name="search" size="xs" tone="textTertiary" />}
-        // A search names stores, brands and dishes no dictionary knows: iOS
-        // turned "aldi" into "Adi". A caller may turn it back on.
-        autoCorrect={false}
-        {...textInputProps}
-      />
-
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          testID={testID}
+          style={styles.picker}
+        >
+          <View pointerEvents="none" style={styles.pickerField}>
+            {field}
+          </View>
+        </Pressable>
+      ) : (
+        field
+      )}
       {accessory ? <SearchAccessory action={accessory} /> : null}
     </View>
   );
@@ -176,6 +203,12 @@ const styles = StyleSheet.create(theme => {
       minHeight: box,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    picker: {
+      flex: 1,
+    },
+    pickerField: {
+      flexDirection: 'row',
     },
     inputContainer: {
       flex: 1,

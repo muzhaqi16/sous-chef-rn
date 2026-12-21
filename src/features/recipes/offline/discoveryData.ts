@@ -46,7 +46,6 @@ const suggestionOf = (
   const [firstUsed] = answer.usedIngredients;
   return {
     recipe,
-    coverage: answer.coveragePercent,
     missingIngredientCount: answer.missingIngredientCount,
     usedIngredientCount: answer.usedIngredients.length,
     firstUsedItemName: firstUsed?.item?.name ?? null,

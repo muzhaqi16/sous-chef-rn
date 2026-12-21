@@ -17,7 +17,7 @@ import {
   type SearchRecipesConnectionQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
 import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
-import type { RecipeFilters as RecipeFiltersInput } from '#graphql/generated/schemaTypes';
+import type { CatalogRecipeFilters } from '#graphql/generated/schemaTypes';
 import { heldRow } from '#replica/useRow';
 import {
   toCatalogMatch,
@@ -74,7 +74,8 @@ const pickedCopyOf = ({
   totalTimeMinutes,
 });
 
-const filtersInput = (filters: RecipeFilters): RecipeFiltersInput => ({
+/** The filters as both searches take them: the catalog's names are the text search's. */
+const filtersInput = (filters: RecipeFilters): CatalogRecipeFilters => ({
   ...(filters.diet.length > 0 && { diets: filters.diet }),
   ...(filters.intolerances.length > 0 && {
     intolerances: filters.intolerances,
@@ -120,15 +121,23 @@ async function askTextPage(
   }
 }
 
-/** What `ingredients` make: one page, ranked by the ingredients alone. */
+/**
+ * What `ingredients` make: one page, ranked by how many they use, of the
+ * recipes `filters` let through; null sends none.
+ */
 async function fetchIngredientPage(
   client: Client,
   ingredients: string[],
+  filters: CatalogRecipeFilters | null,
 ): Promise<FetchedPage> {
   try {
     const result = await client.query({
       query: CatalogRecipesByIngredientsDocument,
-      variables: { ingredientNames: ingredients, first: SEARCH_PAGE_SIZE },
+      variables: {
+        ingredientNames: ingredients,
+        first: SEARCH_PAGE_SIZE,
+        ...(filters && { filters }),
+      },
       fetchPolicy: 'no-cache',
     });
     const found = result.data?.catalogRecipesByIngredients;
@@ -190,8 +199,11 @@ export function useRecipeSearchPages() {
     };
   };
 
-  const ingredientPage = (ingredients: string[]) =>
-    fetchIngredientPage(client, ingredients);
+  const ingredientPage = (
+    ingredients: string[],
+    filters: RecipeFilters | null,
+  ) =>
+    fetchIngredientPage(client, ingredients, filters && filtersInput(filters));
 
   /**
    * Writes a picked recipe, the held row first, so the meal or template

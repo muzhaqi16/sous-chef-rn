@@ -9,12 +9,14 @@ export type FeatureFlag =
   | 'deviceReceiptReading'
   | 'gettingStarted'
   | 'ingredientPaste'
+  | 'ingredientSearchFilters'
   | 'pantrySuggestions'
   | 'pantryTrackingFoundation'
   | 'receiptParsing'
   | 'recipeCapturePhoto'
   | 'recipeCaptureText'
   | 'recipeCaptureUrl'
+  | 'savedRecipeMatching'
   | 'storeMode'
   | 'storeRoutes'
   | 'storeShelfPrices'
@@ -39,6 +41,10 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   gettingStarted: true,
   // Pasted ingredient lines read by the API's `parsedIngredientLines`.
   ingredientPaste: true,
+  // The recipe filters on a search by the pantry's ingredients (the API's
+  // `catalogRecipesByIngredients(filters:)`); off, they narrow a name search
+  // only. Goes on once production answers it.
+  ingredientSearchFilters: false,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,
   // The stock check, a use of one package and the reviewed cook (the API's
@@ -51,6 +57,10 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   recipeCapturePhoto: true,
   recipeCaptureText: true,
   recipeCaptureUrl: true,
+  // Saved Recipes narrowed by what the pantry covers (the API's
+  // `Recipe.pantryMatch`); off, by search, folder and tag. Goes on once production
+  // answers it and a library of several hundred is timed on a release build.
+  savedRecipeMatching: false,
   // Store mode: the list walked aisle by aisle on a screen of its own, which a
   // user turns on in Settings; off, the shopping list offers no way in.
   storeMode: true,

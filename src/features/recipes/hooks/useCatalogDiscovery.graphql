@@ -1,12 +1,18 @@
-# Catalog recipes that use the pantry's items, ranked by how many they use.
-# One page: the API offers no next one.
-query CatalogRecipesByIngredients($ingredientNames: [String!]!, $first: Int) {
+# Catalog recipes that use the pantry's items, ranked by how many they use,
+# `$filters` applied over the whole catalog first. One page: the API offers no
+# next one.
+query CatalogRecipesByIngredients(
+  $ingredientNames: [String!]!
+  $first: Int
+  $filters: CatalogRecipeFilters
+) {
   # The caller's own restrictions are always screened; this adds the ones
-  # members share, as every suggestion surface does.
+  # members share, as every suggestion surface does. Filters add to both.
   catalogRecipesByIngredients(
     ingredientNames: $ingredientNames
     first: $first
     shouldExcludeDietaryConflicts: true
+    filters: $filters
   ) {
     matches {
       usedIngredientCount

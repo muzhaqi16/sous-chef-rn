@@ -29,12 +29,13 @@ _does_, start at the [project README](../README.md).
 
 ## Features
 
-| Document                                                           | What's in it                                                                                              |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| [Meal planning](meal-planning.md)                                  | Domain model for plans, meal types, templates, and shopping-list generation.                              |
-| [Push notifications](push-notifications.md)                        | Delivery architecture, APNs/FCM credentials, and how notification taps route into the app.                |
-| [Pantry tracking: API alignment](pantry-tracking-api-alignment.md) | What the API shipped for pantry tracking and consumption (contracts C1–C5), checked against its releases. |
-| [Pantry tracking: API request](pantry-tracking-api-handoff.md)     | The pantry-tracking contract request sent to the API, and its answer.                                     |
+| Document                                                           | What's in it                                                                                                                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Meal planning](meal-planning.md)                                  | Domain model for plans, meal types, templates, and shopping-list generation.                                                                                              |
+| [Push notifications](push-notifications.md)                        | Delivery architecture, APNs/FCM credentials, and how notification taps route into the app.                                                                                |
+| [Recipe search](recipe-search.md)                                  | How the Recipes tab finds recipes by name and by ingredients, the filters each takes, what each search outcome says, and Saved Recipes narrowed by what the pantry holds. |
+| [Pantry tracking: API alignment](pantry-tracking-api-alignment.md) | What the API shipped for pantry tracking and consumption (contracts C1–C5), checked against its releases.                                                                 |
+| [Pantry tracking: API request](pantry-tracking-api-handoff.md)     | The pantry-tracking contract request sent to the API, and its answer.                                                                                                     |
 
 ## Language
 
