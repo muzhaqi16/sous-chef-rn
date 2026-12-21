@@ -3,7 +3,7 @@ import { waitFor } from '@testing-library/react-native';
 import { ServerError } from '@apollo/client/errors';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { anAccount } from '#/test-utils/builders/account';
-import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { deviceClient, relaunch } from '#/test-utils/builders/deviceClient';
 import {
   aDeviceProfile,
   signedInFromThePhone,
@@ -27,6 +27,7 @@ import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { aStore, aUsualStore } from '#/test-utils/builders/store';
+import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
 import {
   CreatePantryDocument,
@@ -48,9 +49,16 @@ import {
   CompleteShoppingListDocument,
   CreateShoppingListDocument,
   UpdateShoppingListDocument,
+  UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { addItemsInSlices } from '#features/shoppingList/offline/createShoppingListRow';
 import { SHOPPING_LIST_DEVICE_UPLOADS } from '#features/shoppingList/offline/deviceUpload';
 import { ShoppingListUploadStateDocument } from '#features/shoppingList/offline/deviceUpload.generated';
+import {
+  addItemToShoppingListWrite,
+  updateShoppingListItemWrite,
+} from '#features/shoppingList/offline/localWrites';
+import { newLines } from '#features/shoppingList/offline/newLines';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_DEFAULTS,
@@ -837,6 +845,60 @@ describe('sending the phone’s rows to an account', () => {
 
       expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
     });
+  });
+
+  it('sends a food added each week as the one line it is, bought', async () => {
+    const server = accepting();
+    const client = deviceClient({
+      server,
+      seed: [aDeviceProfile(), aShoppingList({ id: 'list-1' })],
+    });
+    const add = (id: string) => {
+      const { items, rowOf } = newLines([{ id, name: 'Milk' }], 'list-1');
+      return addItemsInSlices(
+        client.cache,
+        'list-1',
+        items,
+        rowOf,
+        write =>
+          client.mutate({ mutation: AddItemToShoppingListDocument, ...write }),
+        { write: addItemToShoppingListWrite, fallback: 'not added' },
+      );
+    };
+    const buy = (id: string) =>
+      sendLocalWrite(
+        client.cache,
+        updateShoppingListItemWrite,
+        { input: { id, version: 1, purchaseTracking: { isPurchased: true } } },
+        write =>
+          client.mutate({ mutation: UpdateShoppingListItemDocument, ...write }),
+        { fallback: 'not bought' },
+        {
+          purchase: {
+            listId: 'list-1',
+            isPurchased: true,
+            now: '2026-12-21T09:00:00.000Z',
+          },
+        },
+      );
+    for (const week of ['week-1', 'week-2', 'week-3']) {
+      await add(week);
+      await buy('week-1');
+    }
+    signedInFromThePhone().land();
+    await relaunch();
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+    expect(rowsSent(server)).toEqual(['list-1', 'week-1', 'week-1']);
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          id: 'week-1',
+          purchaseTracking: expect.objectContaining({ isPurchased: true }),
+        }),
+      },
+    ]);
   });
 
   it('takes a row the account already holds as sent', async () => {

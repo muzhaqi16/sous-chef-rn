@@ -1,5 +1,5 @@
-import { compareExpiry } from '#domain/expiry';
 import { sameFood } from '#domain/sameFood';
+import { byDrawOrder } from './packages';
 import type { PantryItem } from './pantryItem';
 
 /** What says whether a stack serves a food, and which is drawn first. */
@@ -14,30 +14,31 @@ interface AskedFood {
   readonly name: string;
 }
 
-const byText = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
+/** How the phone matches a food to the stacks it holds. */
+export interface FoodMatching {
+  /** By its name too, where there is no account whose server says which foods are one. */
+  readonly byName: boolean;
+  /** The stacks with a package opened, which are drawn first. */
+  readonly opened: ReadonlySet<string>;
+}
 
-const NONE: ReadonlySet<string> = new Set();
-
-/**
- * The stacks holding some of a food, one in `opened` first, then the soonest to
- * expire, then the oldest. By its item; `byName` too where there is no account,
- * whose server otherwise says which foods are one.
- */
-export const stacksOfFood = <S extends FoodStack>(
+/** The stacks holding some of a food, in the order a cook draws them. */
+export function stacksOfFood<S extends FoodStack>(
   stacks: readonly S[],
   food: AskedFood,
-  { byName, opened = NONE }: { byName: boolean; opened?: ReadonlySet<string> },
-): S[] =>
-  stacks
+  { byName, opened }: FoodMatching,
+): S[] {
+  const drawn = ({ id, expiresOn, createdAt }: S) => ({
+    id,
+    expiresOn,
+    createdAt,
+    isOpened: opened.has(id),
+  });
+  return stacks
     .filter(
       stack =>
         stack.heldQuantity > 0 &&
         (byName ? sameFood(stack, food) : stack.itemId === food.itemId),
     )
-    .sort(
-      (a, b) =>
-        Number(opened.has(b.id)) - Number(opened.has(a.id)) ||
-        compareExpiry(a.expiresOn, b.expiresOn) ||
-        byText(a.createdAt, b.createdAt) ||
-        byText(a.id, b.id),
-    );
+    .sort((a, b) => byDrawOrder(drawn(a), drawn(b)));
+}

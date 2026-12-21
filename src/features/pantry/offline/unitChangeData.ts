@@ -13,6 +13,7 @@ import {
 import { openSeen, see } from '#apollo/pendingWrites/seen';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { settleMutation } from '#apollo/utils/settleMutation';
+import { sameFood } from '#domain/sameFood';
 import type { Seen } from '#domain/seen';
 import type {
   ChangeOutcome,
@@ -29,6 +30,7 @@ import { unitChangeHere } from '#features/pantry/domain/unitChangeHere';
 import {
   PANTRY_ITEM_TABLE,
   pantryItemBatchRows,
+  type PantryItemFields,
   pantryItemRows,
 } from '#entities/pantryItem/pantryRows.generated';
 import { stackMeasureOf } from '#entities/pantryItem/stackMeasure';
@@ -151,6 +153,14 @@ const shownAsPreviewed = (preview: UnitChangePreview): UnitChangeInputs => ({
   willDropPortions: preview.willDropPortions,
 });
 
+const foodOf = ({
+  itemId,
+  itemName,
+}: Pick<PantryItemFields, 'itemId' | 'itemName'>) => ({
+  itemId,
+  name: itemName,
+});
+
 /** The preview worked out on the phone, whose rows are the only ones there are. */
 function previewHere(
   id: string,
@@ -165,15 +175,10 @@ function previewHere(
     .select()
     .from(pantryItemRows)
     .where(
-      and(
-        eq(pantryItemRows.pantryId, row.pantryId),
-        eq(pantryItemRows.itemId, row.itemId),
-        // A typed food names no catalog item to share.
-        ne(pantryItemRows.itemId, ''),
-        ne(pantryItemRows.id, id),
-      ),
+      and(eq(pantryItemRows.pantryId, row.pantryId), ne(pantryItemRows.id, id)),
     )
-    .all();
+    .all()
+    .filter(other => sameFood(foodOf(other), foodOf(row)));
   const batches = db
     .select()
     .from(pantryItemBatchRows)

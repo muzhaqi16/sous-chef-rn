@@ -1,6 +1,9 @@
 import type { ExpiryKind } from '#domain/expiry';
 import type { Amount } from '#domain/measure';
-import { stacksOfFood } from '#entities/pantryItem/domain/foodStacks';
+import {
+  stacksOfFood,
+  type FoodMatching,
+} from '#entities/pantryItem/domain/foodStacks';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import {
   stackHeldIn,
@@ -93,7 +96,7 @@ export const deviceCover =
   (
     stacks: readonly HeldStack[],
     units: MeasuringUnits,
-    matching: { byName: boolean },
+    matching: FoodMatching,
   ): PantryCover =>
   ({ needed, ...food }) => ({
     stacks: stacksOfFood(stacks, food, matching).map(stack =>

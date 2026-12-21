@@ -410,7 +410,10 @@ describe('a change', () => {
 
 describe('without an account', () => {
   /** The change to stack pi-1, and the stack as the phone shows it. */
-  const onThePhone = (item: Omit<PantryItemSeed, 'id'>) => {
+  const onThePhone = (
+    item: Omit<PantryItemSeed, 'id'>,
+    beside: readonly PantryItemSeed[] = [],
+  ) => {
     const server = new EdgeServer();
     const { result } = renderHookOnDevice(
       () => ({
@@ -420,7 +423,10 @@ describe('without an account', () => {
       }),
       {
         seed: [
-          aPantry({ id: 'p1', items: [aPantryItem({ id: 'pi-1', ...item })] }),
+          aPantry({
+            id: 'p1',
+            items: [{ id: 'pi-1', ...item }, ...beside].map(aPantryItem),
+          }),
           theKitchenUnits(),
           aDeviceProfile(),
         ],
@@ -505,6 +511,35 @@ describe('without an account', () => {
     expect(phone.result.current.stack).toMatchObject({
       quantity: 450,
       unit: { id: 'unit-g' },
+    });
+  });
+
+  it('refuses a unit another stack of the food is held in, whatever item each typed name made', async () => {
+    const phone = onThePhone(
+      {
+        name: 'flour',
+        item: { id: 'typed-1' },
+        quantity: 3,
+        unit: { symbol: 'cup' },
+      },
+      [
+        {
+          id: 'pi-2',
+          name: 'Flour',
+          item: { id: 'typed-2' },
+          quantity: 1,
+          unit: { symbol: 'kg' },
+        },
+      ],
+    );
+
+    let asked: PreviewOutcome | undefined;
+    await act(async () => {
+      asked = await phone.result.current.preview('pi-1', { unitId: 'unit-kg' });
+    });
+
+    expect(asked).toMatchObject({
+      preview: { conflictingPantryItemId: 'pi-2' },
     });
   });
 

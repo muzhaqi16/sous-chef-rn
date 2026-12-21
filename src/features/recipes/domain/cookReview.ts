@@ -8,6 +8,7 @@ import {
   stackHeldIn,
   type StackContents,
 } from '#entities/pantryItem/domain/stackAmount';
+import { snapStock } from '#entities/pantryItem/domain/stockDisplay';
 import type {
   IngredientMatch,
   IngredientUnit,
@@ -89,9 +90,15 @@ export interface LineStack {
   readonly held: Amount | null;
 }
 
-/** The stack a cook draws first: the first, in draw order, whose amount is known, else the first. */
+/**
+ * The stack a cook draws first: the first, in draw order, known to hold some,
+ * else the first whose amount can't be compared, else the first.
+ */
 export const firstDrawn = (stacks: readonly LineStack[]): LineStack | null =>
-  stacks.find(stack => stack.held !== null) ?? stacks[0] ?? null;
+  stacks.find(({ held }) => held !== null && held.quantity > 0) ??
+  stacks.find(({ held }) => held === null) ??
+  stacks[0] ??
+  null;
 
 /**
  * Whether the review's one draw covers a line: the pantry covers it once the
@@ -142,7 +149,7 @@ export function matchesOnPhone(
     const unit = stated ?? piece;
     const needed =
       unit && quantity !== null && quantity > 0
-        ? { quantity: quantity * scale, unitId: unit.id }
+        ? { quantity: snapStock(quantity * scale), unitId: unit.id }
         : null;
     const serving = stacksOfFood(
       stacks,
@@ -153,8 +160,11 @@ export function matchesOnPhone(
       const held = stackHeldIn(stack, unitId, units);
       return {
         id: stack.id,
+        // Rounded, so float noise is neither stock left nor a shortage.
         held:
-          held === null ? null : { quantity: held * shareOf(stack.id), unitId },
+          held === null
+            ? null
+            : { quantity: snapStock(held * shareOf(stack.id)), unitId },
       };
     });
     const drawn = firstDrawn(serving);

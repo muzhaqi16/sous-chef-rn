@@ -582,6 +582,12 @@ export function pantryItemNamesNow(
 export const holdsPantryItem = (id: string): boolean =>
   heldRow(PANTRY_ITEM_TABLE, id) !== null;
 
+/** The stacks with a package opened, read once with no watcher. */
+export const heldOpenedStackIds = (): ReadonlySet<string> => {
+  const store = heldReplica();
+  return store ? readOpenedStackIds(store) : new Set();
+};
+
 /** Whether any pantry the device holds has dated food, read once. */
 export const holdsDatedFood = (): boolean => {
   const store = heldReplica();

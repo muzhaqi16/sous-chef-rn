@@ -112,8 +112,8 @@ Without an account no server holds a copy, so the open `RowStore` states
   table. A kind with no rows is empty, never "not held".
 - **Writes:** what an answer would settle, the write works out. A write's
   `capture` takes `ownsRows` with its inputs, and only then does the phone
-  decide what a server otherwise would: a stack's packages, which stack an added
-  food joins (`sameFood`, by name), what a cook draws, a piece for an amount of
+  decide what a server otherwise would: a stack's packages, which stack or list
+  line an added food joins (`sameFood`, by name), what a cook draws, a piece for an amount of
   no unit, and the next default when one is deleted. What follows from what the
   person typed (an amount in another unit, a purchase, a default that moves)
   shows at once with or without an account.

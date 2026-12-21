@@ -297,6 +297,15 @@ and when higher refills part-used packages before it adds an undated one. A
 stack with no package row holds its stock on its own row, which becomes its
 first package at the next change.
 
+**A list holds a food once.** An add, or a line a new list carries, lands on the
+list's line of the same food (`landLines`, `sameFood`), by the API's rule
+(`lineAfterAdding`). On a line still to buy, the amount adds up in the line's
+unit, a price the add states replaces the line's, and an amount in a unit
+that doesn't convert goes in the notes ("+ 2 cup"). A bought line goes back to
+buy with the add's amount, its purchase and its move to the pantry cleared. The
+line keeps its id, so it goes to an account as one line. With an account each add
+shows as a line of its own until the server answers.
+
 ### Signing in from the phone
 
 A sign-in (`handleLogin`) from a phone that owns its rows starts the session but

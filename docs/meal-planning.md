@@ -312,7 +312,10 @@ and one with no catalog item is listed by its name.
   it is a pantry basic (salt, oil), which is named to check rather than listed.
 - With the API out of reach, or when any of those reads fails, the whole list uses the
   device's own match, the stacks of the exact item. It knows no basics. The two are
-  never mixed in one list.
+  never mixed in one list. Without an account this match is the only one, finds a
+  stack by its name too (`sameFood`), and is the whole pantry's, not a partial check.
+- The device gives a meal its stacks in the order a cook draws them (`stacksOfFood`):
+  one with a package opened first, then the soonest to expire, then the oldest.
 - A stack covers a meal only if its date has not passed on the meal's day; a long-life
   estimate never passes. Meals take their share of each stack in day order, so one pack
   covers an amount once.
@@ -325,7 +328,8 @@ and one with no catalog item is listed by its name.
 
 **What is listed**: an item is one line, summed over units that convert by their own
 factors (`src/entities/unit/domain/conversion.ts`), with a line for each unit that does
-not. `buyableAmount` then rounds once, always up: a count or package to a whole one, a
+not. Without an account an ingredient picked from the phone's food and one typed are one
+item when their names match, as in the pantry. `buyableAmount` then rounds once, always up: a count or package to a whole one, a
 measure to a readable step, and 15 g, 4 tbsp or less to no measure: the line is sent
 with no amount, which the app and the API both read as one to buy.
 
@@ -333,7 +337,7 @@ The derive answers three groups: the lines to buy, the ingredients at home and t
 check. The list opens on the Shopping tab under one toast with the two counts and, below
 them, what to check and, when the check was partial, that it was. The counts are of
 ingredients: one in two units is two lines, which the API merges into one with the
-second amount in its note.
+second amount in its note, as the phone does without an account.
 
 The derive runs on a WHOLE source only. A plan the device does not hold, or one naming
 a recipe it cannot read, is refused with a toast and nothing is sent, and so is a plan

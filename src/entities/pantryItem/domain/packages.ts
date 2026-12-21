@@ -6,6 +6,7 @@ import { packagesStarted, snapStock } from './stockDisplay';
 // A stack's packages, one per purchase, by the API's rules: the order a use
 // draws them in, and what the stack shows of them all.
 
+/** What says when stock is drawn. */
 type Drawn = Pick<
   PantryItemBatch,
   'id' | 'isOpened' | 'expiresOn' | 'createdAt'
@@ -14,7 +15,7 @@ type Drawn = Pick<
 const byText = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
 
 /** An opened package first, then the soonest to expire (undated last), then the oldest. */
-const byDrawOrder = (a: Drawn, b: Drawn): number =>
+export const byDrawOrder = (a: Drawn, b: Drawn): number =>
   Number(b.isOpened) - Number(a.isOpened) ||
   compareExpiry(a.expiresOn, b.expiresOn) ||
   byText(a.createdAt, b.createdAt) ||

@@ -121,5 +121,44 @@ describe('a recipe matched on the phone', () => {
       ['butter', true, 200, 'g'],
       ['butter', false, 200, 'g'],
     ]);
+
+    // One stack taken whole leaves the next line the other.
+    expect(
+      matched(
+        [line('flour', 200, GRAM), line('Flour', 50, GRAM)],
+        [
+          stack('bag', 'Flour', 1, 'kg'),
+          stack('tin', 'Flour', 200, 'g', { expiresOn: '2027-01-02' }),
+        ],
+      ),
+    ).toEqual([
+      ['tin', true, 200, 'g'],
+      ['bag', true, 50, 'g'],
+    ]);
+
+    // A loaf no scale weighs may still serve; bread used up does not.
+    expect(
+      matched(
+        [line('bread', 100, GRAM), line('Bread', 100, GRAM)],
+        [
+          stack('loaf', 'Bread', 1, 'pc'),
+          stack('sliced', 'Bread', 100, 'g', { expiresOn: '2027-01-02' }),
+        ],
+      ),
+    ).toEqual([
+      ['sliced', true, 100, 'g'],
+      ['loaf', false, 100, 'g'],
+    ]);
+
+    // 1 - 5/6 is a hair under the sixth it stands for.
+    expect(
+      matched(
+        [line('eggs', 5, PIECE), line('Eggs', 1, PIECE)],
+        [stack('eggs', 'Eggs', 6, 'pc')],
+      ),
+    ).toEqual([
+      ['eggs', true, 5, 'pc'],
+      ['eggs', true, 1, 'pc'],
+    ]);
   });
 });

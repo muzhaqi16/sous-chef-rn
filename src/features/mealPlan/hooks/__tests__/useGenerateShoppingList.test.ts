@@ -1,7 +1,12 @@
 import { act } from '@testing-library/react-native';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+} from '#/test-utils/builders/pantry';
 import {
   aRecipe,
   aRemovedRecipe,
@@ -675,6 +680,72 @@ describe('generating a shopping list from a meal plan', () => {
             )}`,
           },
         ],
+      ]);
+    });
+
+    it('draws an opened package first in a partial check', async () => {
+      useStore.setState({ apiReachable: false });
+      const { generate, server } = renderGenerate([
+        thePlan(2, [
+          aMealOf('recipe-1', { id: 'today', servings: 2 }),
+          aMealOf('recipe-1', {
+            id: 'tomorrow',
+            servings: 2,
+            plannedOn: TOMORROW,
+          }),
+        ]),
+        stew([ingredient('ri-1', 'item-1', 1)]),
+        aPantry({
+          id: 'pantry-1',
+          selected: true,
+          items: [
+            aPantryItem({
+              id: 'closed',
+              item: { id: 'item-1' },
+              quantity: 1,
+              expiresOn: TODAY,
+            }),
+            aPantryItem({
+              id: 'opened',
+              item: { id: 'item-1' },
+              quantity: 1,
+              batches: [aPantryItemBatch({ id: 'b-1', isOpened: true })],
+            }),
+          ],
+        }),
+      ]);
+
+      await generate({});
+
+      // Today's meal takes the opened one; the other is past its date tomorrow.
+      expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
+        { value: 1, unit: { id: 'unit-pc' } },
+      ]);
+    });
+
+    it('looks in the whole pantry by name without an account, and says nothing of a part', async () => {
+      const { generate } = renderGenerate([
+        aDeviceProfile(),
+        thePlan(2),
+        stew(twoLines()),
+        aPantry({
+          id: 'pantry-1',
+          selected: true,
+          items: [
+            aPantryItem({
+              id: 'typed',
+              item: { id: 'local-item-typed' },
+              name: 'ingredient RI-1',
+              quantity: 3,
+            }),
+          ],
+        }),
+      ]);
+
+      await generate({});
+
+      expect(summary()).toEqual([
+        ['1 item to buy · 1 already at home', { detail: undefined }],
       ]);
     });
 

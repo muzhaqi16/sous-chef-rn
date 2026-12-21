@@ -76,11 +76,13 @@ const derive = (
   meals: readonly MealToShopFor[],
   recipes: readonly PlannedRecipe[],
   coverOf: PantryCover = uncheckedCover,
+  { byName = false }: { byName?: boolean } = {},
 ) =>
   deriveShoppingListFromMealPlan(meals, {
     recipes: new Map(recipes.map(each => [each.id, each])),
     units: UNITS,
     coverOf,
+    byName,
     someAtHomeNote: NOTE,
     mintId: () => `minted-${++minted}`,
   });
@@ -150,10 +152,11 @@ describe('what a plan asks for', () => {
   });
 
   it('lists an item once, summed across meals, from the first meal it is for', () => {
-    const { lines } = derive(
-      [cook('a'), cook('b', { plannedOn: DAY_AFTER })],
-      [recipe('a', [line('onion', 2)]), recipe('b', [line('onion', 5)])],
-    );
+    const meals = [cook('a'), cook('b', { plannedOn: DAY_AFTER })];
+    const { lines } = derive(meals, [
+      recipe('a', [line('onion', 2)]),
+      recipe('b', [line('onion', 5)]),
+    ]);
 
     expect(lines).toEqual([
       {
@@ -170,6 +173,15 @@ describe('what a plan asks for', () => {
         },
       },
     ]);
+
+    // One picked from a suggestion and one typed: the phone alone reads the
+    // name, an account's server says which foods are one.
+    const picked = recipe('a', [line('Eggs', 2)]);
+    const typed = recipe('b', [line('eggs', 3, { itemId: null })]);
+    const listed = (byName: boolean) =>
+      read(derive(meals, [picked, typed], uncheckedCover, { byName }));
+    expect(listed(true)).toEqual(['Eggs 5 pc']);
+    expect(listed(false)).toEqual(['Eggs 2 pc', 'eggs 3 pc']);
   });
 
   it('sums units that convert, and keeps apart units that do not', () => {
@@ -300,7 +312,9 @@ const stack = (
 });
 
 /** With an account, whose server says which names are one food. */
-const BY_ITEM = { byName: false };
+const BY_ITEM = { byName: false, opened: new Set<string>() };
+/** Without one, where the phone goes by the name. */
+const BY_NAME = { byName: true, opened: new Set<string>() };
 
 /** The server matching a line of `recipeId` at one serving. */
 const matched = (
@@ -426,37 +440,58 @@ describe('food the recipe and the pantry each name', () => {
   const eggs = [recipe('r', [line('eggs', 3, { itemId: null })])];
   const typed = (name: string, held: number, fields: Partial<HeldStack> = {}) =>
     stack(name, held, { itemId: `typed-${name}`, ...fields });
-  const toBuy = (stacks: readonly HeldStack[], byName: boolean) =>
-    read(derive([cook('r')], eggs, deviceCover(stacks, UNITS, { byName })));
+  const toBuy = (stacks: readonly HeldStack[], matching: typeof BY_ITEM) =>
+    read(derive([cook('r')], eggs, deviceCover(stacks, UNITS, matching)));
 
   it('is found by its name where the phone alone can say, and only then', () => {
     const held = [typed('Eggs ', 2), typed('Eggplant', 6)];
 
-    expect(toBuy(held, true)).toEqual(['eggs 1 pc']);
-    expect(toBuy(held, false)).toEqual(['eggs 3 pc']);
+    expect(toBuy(held, BY_NAME)).toEqual(['eggs 1 pc']);
+    expect(toBuy(held, BY_ITEM)).toEqual(['eggs 3 pc']);
   });
 
-  it('is taken from the stack that expires first', () => {
-    const cover = deviceCover(
-      [
-        typed('Eggs', 1, { id: 'undated' }),
-        typed('eggs', 1, { id: 'later', expiresOn: DAY_AFTER }),
-        typed('EGGS', 1, { id: 'sooner', expiresOn: TOMORROW }),
-      ],
-      UNITS,
-      { byName: true },
-    );
-
-    expect(
-      cover({
+  it('is taken from the opened stack, then the one that expires first', () => {
+    const drawnFrom = (opened: readonly string[]) =>
+      deviceCover(
+        [
+          typed('Eggs', 1, { id: 'undated' }),
+          typed('eggs', 1, { id: 'later', expiresOn: DAY_AFTER }),
+          typed('EGGS', 1, { id: 'sooner', expiresOn: TOMORROW }),
+        ],
+        UNITS,
+        { ...BY_NAME, opened: new Set(opened) },
+      )({
         recipeId: 'r',
         servings: 1,
         ingredientId: 'line-eggs',
         name: 'eggs',
         itemId: null,
         needed: null,
-      }).stacks.map(({ id }) => id),
-    ).toEqual(['sooner', 'later', 'undated']);
+      }).stacks.map(({ id }) => id);
+
+    expect(drawnFrom([])).toEqual(['sooner', 'later', 'undated']);
+    expect(drawnFrom(['undated'])).toEqual(['undated', 'sooner', 'later']);
+
+    // The closed milk is past its date by the second meal, so opening the
+    // other leaves one to buy.
+    const milk = (opened: readonly string[]) =>
+      read(
+        derive(
+          [cook('a'), cook('b', { plannedOn: DAY_AFTER })],
+          [recipe('a', [line('milk', 1)]), recipe('b', [line('milk', 1)])],
+          deviceCover(
+            [
+              typed('Milk', 1, { id: 'opened', expiresOn: '2026-12-30' }),
+              typed('milk', 1, { id: 'closed', expiresOn: TOMORROW }),
+            ],
+            UNITS,
+            { ...BY_NAME, opened: new Set(opened) },
+          ),
+          BY_NAME,
+        ),
+      );
+    expect(milk(['opened'])).toEqual(['milk 1 pc']);
+    expect(milk([])).toEqual([]);
   });
 });
 

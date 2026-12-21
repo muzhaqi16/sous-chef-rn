@@ -34,6 +34,7 @@ import { ListStatus, StoreDepartment } from '#graphql/generated/schemaTypes';
 import { unitsReadIn } from '#entities/unit/unitData';
 import { addedLineFields } from './editedLineFields';
 import { restatedFigures } from './lineFigures';
+import { landLines } from './landedLines';
 import { inTheLineUnit } from './replayPreparers';
 import { isRecord } from '#utils/isRecord';
 import type { LocalShoppingListItem } from '#entities/shoppingList/items';
@@ -108,7 +109,11 @@ import {
 // none has a `commit`.
 
 /** New lines and lists, complete in the row's shape, taken as the write is made. */
-type CompletedLines = { lines?: readonly ShoppingListItemFields[] };
+type CompletedLines = {
+  lines?: readonly ShoppingListItemFields[];
+  /** The rows are only on this phone, so what a line joins is its to decide. */
+  ownsRows?: boolean;
+};
 type CompletedList = CompletedLines & { listRow?: ShoppingListFields };
 
 /**
@@ -136,7 +141,11 @@ function completeLine(
     updatedAt: now,
     shoppingList: { ...fields.shoppingList, id: listId },
     itemName: line.itemName,
-    quantity: localLineQuantity(null, line.quantity ?? 1, line.unitId ?? ''),
+    quantity: localLineQuantity(
+      null,
+      line.quantity ?? 1,
+      line.unitId ?? line.sent?.quantity?.unit.id ?? '',
+    ),
     quantityInput: line.quantityInput ?? null,
     unitLabel: line.unitLabel ?? null,
     categoryName: line.categoryName ?? null,
@@ -184,7 +193,7 @@ function completeList(
     isPublic: false,
     // The API tracks prices on a new list until it is told not to.
     isPriceTrackingEnabled: true,
-    canMoveToPantry: true,
+    canMoveToPantry: homeId !== null,
     totalItems: 0,
     completedItems: 0,
     remainingItems: 0,
@@ -207,20 +216,30 @@ function completeList(
   };
 }
 
+/**
+ * Puts new lines on their list. With a server each stands as its own row, as
+ * the server decides what it joins; on a phone that owns its rows the list
+ * holds a food once.
+ */
 function addLines(
   edit: RowEdit,
   listId: string,
-  lines: readonly ShoppingListItemFields[],
+  { lines = [], rows = [], ownsRows }: CompletedLines & Partial<AddRowsInputs>,
 ): void {
   const added = lines.filter(
     line => !edit.read(SHOPPING_LIST_ITEM_TABLE, line.id),
   );
-  added.forEach(line => {
-    edit.put(SHOPPING_LIST_ITEM_TABLE, line);
-    const price = line.priceEstimate.unitPrice;
+  if (ownsRows) {
+    const { made, reopened } = landLines(edit, listId, added, rows);
+    moveListCounts(edit, listId, made, -reopened);
+  } else {
+    added.forEach(line => edit.put(SHOPPING_LIST_ITEM_TABLE, line));
+    moveListCounts(edit, listId, added.length, 0);
+  }
+  for (const { priceEstimate } of added) {
+    const price = priceEstimate.unitPrice;
     if (price) priceListIn(edit, listId, price.money.currencyCode);
-  });
-  moveListCounts(edit, listId, added.length, 0);
+  }
 }
 
 const inputOf = (variables: OperationVariables): Record<string, unknown> =>
@@ -237,11 +256,11 @@ function removedIds(variables: OperationVariables): string[] {
 
 const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
   captures: ['lines'],
-  capture: (_read, _variables, { given, cache }) => ({
+  capture: (_read, _variables, { given, cache, ownsRows }) => ({
     lines: completeLines(cache, given.listId, given),
+    ownsRows,
   }),
-  apply: (edit, { inputs: { listId, lines = [] } }) =>
-    addLines(edit, listId, lines),
+  apply: (edit, { inputs }) => addLines(edit, inputs.listId, inputs),
 };
 
 /**
@@ -351,16 +370,18 @@ const otherDefaults = (
 
 const createListMutator: RowMutator<CreateListInputs & CompletedList> = {
   captures: ['listRow', 'lines'],
-  capture: (_read, _variables, { given, cache }) => ({
+  capture: (_read, _variables, { given, cache, ownsRows }) => ({
     listRow: completeList(cache, given),
     lines: completeLines(cache, given.list?.id, given),
+    ownsRows,
   }),
-  apply: (edit, { inputs: { list, listRow, lines = [] } }) => {
+  apply: (edit, { inputs }) => {
+    const { list, listRow } = inputs;
     if (!listRow) return;
     if (!edit.read(SHOPPING_LIST_TABLE, list.id)) {
       edit.put(SHOPPING_LIST_TABLE, listRow);
     }
-    addLines(edit, list.id, lines);
+    addLines(edit, list.id, inputs);
   },
 };
 
