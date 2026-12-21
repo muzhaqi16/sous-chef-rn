@@ -98,10 +98,10 @@ const rowAction = (lineId: string, actionName: string) =>
 /** Presses `label` on the last alert raised, as the person answers it. */
 async function answerAlert(label: string) {
   const [, , buttons] = jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
-  const { onPress } = buttons?.find(button => button.text === label) ?? {};
-  if (!onPress) throw new Error(`no ${label} on the last alert`);
+  const pressed = buttons?.find(button => button.text === label);
+  if (!pressed) throw new Error(`no ${label} on the last alert`);
   await act(async () => {
-    onPress();
+    pressed.onPress?.();
   });
 }
 
@@ -553,6 +553,13 @@ describe('the tabs', () => {
       buttons?.find(button => button.text === t('shoppingListTabs.moveAll'))
         ?.style,
     ).toBe('default');
+    await answerAlert(t('labels.cancel'));
+    expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
+    expect(moveAllButton()).toBeEnabled();
+
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
+    );
     await answerAlert(t('shoppingListTabs.moveAll'));
     await server.requested(MovePurchasedItemsToPantryDocument);
 
@@ -606,7 +613,7 @@ describe('an empty list', () => {
 
     expect(listCalledEmpty()).not.toBeOnTheScreen();
     fireEvent.press(purchasedTab());
-    expect(screen.getByLabelText('Oats')).toBeTruthy();
+    expect(screen.getByText('Oats')).toBeTruthy();
   });
 
   it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {
