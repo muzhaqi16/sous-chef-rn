@@ -246,7 +246,7 @@ const SavedRecipesContent: React.FC = () => {
   const renderItem = ({ item }: { item: SavedRecipeListing }) => (
     <SavedRecipeCard
       saved={item}
-      match={matching.matches.get(item.recipeId)}
+      match={matching.verdictOn(item)}
       onPress={handleItemPress}
       onRemove={handleRemoveRecipe}
     />

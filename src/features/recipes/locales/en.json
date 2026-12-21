@@ -215,6 +215,7 @@
     "pastItsDate": "Past its date: {{names}}",
     "checkYouHave": "Check you have: {{names}}",
     "breaksDiet": "Conflicts with a dietary restriction",
+    "notCheckedYet": "Not checked against your pantry yet",
     "notJudged": "Can’t be checked: it lists no ingredients",
     "savedRecipesEmptyTitle": "No saved recipes",
     "savedRecipesEmptyDescription": "Save recipes from search to see them here",

@@ -302,20 +302,24 @@ function screeningOf(store: RowStore, userId: string | null): string | null {
 }
 
 /**
- * Runs `onChange` once the server's copy of what screens suggestions (the
- * religious diet and the restrictions) changes, by this device's write or
- * another's.
+ * The server's copy of what screens recipes for the person (the religious diet
+ * and the restrictions), as a key that changes with it, by this device's write
+ * or another's; null before the account is held.
  */
-export function useScreeningChange(onChange: () => void): void {
+export function useScreening(): string | null {
   const userId = useUserId() ?? null;
-  const screening = useTableRead(
+  return useTableRead(
     heldReplica(),
     [ACCOUNT_TABLE.name, DIETARY_RESTRICTION_TABLE.name],
     `screening:${userId ?? ''}`,
     open => screeningOf(open, userId),
     null,
   );
-  useServerChange(screening, onChange);
+}
+
+/** Runs `onChange` once `useScreening`'s key changes. */
+export function useScreeningChange(onChange: () => void): void {
+  useServerChange(useScreening(), onChange);
 }
 
 const NO_LISTS: readonly BrandList[] = [];

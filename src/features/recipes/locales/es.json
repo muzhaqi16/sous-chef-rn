@@ -215,6 +215,7 @@
     "pastItsDate": "Fecha pasada: {{names}}",
     "checkYouHave": "Comprueba que tienes: {{names}}",
     "breaksDiet": "No respeta una restricción alimentaria",
+    "notCheckedYet": "Aún sin comprobar con tu despensa",
     "notJudged": "No se puede comprobar: no indica ingredientes",
     "savedRecipesEmptyTitle": "No hay recetas guardadas",
     "savedRecipesEmptyDescription": "Guarda recetas desde la búsqueda para verlas aquí",

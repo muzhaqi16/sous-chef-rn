@@ -4,6 +4,7 @@ import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import {
   standingIn,
   type SavedMatchMode,
+  type SavedVerdict,
 } from '#features/recipes/domain/savedMatch';
 import { useSavedRecipeMatches } from '#features/recipes/offline/savedRecipeMatches';
 import { useDataState } from '#hooks/app/useDataState';
@@ -39,14 +40,17 @@ export function useSavedMatching(
 
   const active = offered ? mode : null;
   const answered = judged && !reading && !failed;
+  const verdictOn = (save: SavedRecipeListing): SavedVerdict | undefined => {
+    const match = matches.get(save.recipeId);
+    return match === undefined && answered ? 'leftOut' : match;
+  };
   const standings = active
     ? listed.flatMap(save => {
-        const match = matches.get(save.recipeId);
+        const verdict = verdictOn(save);
         // An unpublished recipe's save is listed only to be taken off.
-        if (!save.recipe || (match === undefined && !answered)) return [];
-        // One the whole answer leaves out, as a save the server has yet to
-        // hear of, is one nobody judged.
-        return [{ save, standing: standingIn(active, match ?? null) }];
+        return save.recipe && verdict !== undefined
+          ? [{ save, standing: standingIn(active, verdict) }]
+          : [];
       })
     : [];
   const shown = active
@@ -69,7 +73,8 @@ export function useSavedMatching(
     pantryName: pantry?.name ?? '',
     servings,
     setServings,
-    matches,
+    /** What a save's card says of the pantry; undefined until it is answered. */
+    verdictOn,
     shown,
     reading,
     failed,

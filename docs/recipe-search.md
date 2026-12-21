@@ -60,14 +60,14 @@ Turning the flag off rolls the capability back.
 
 ## What a search says
 
-| Outcome                                                    | The screen                                                                                                                                              |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Found                                                      | The rows, under a count                                                                                                                                 |
-| The catalog could not answer (`isCatalogAvailable: false`) | A toast says more may exist. With no rows, the list says the recipes couldn't be loaded, never that none exist                                          |
-| Failed or rate-limited                                     | An alert. The list says the recipes couldn't be loaded, and a pull runs the same search again                                                           |
-| API unreachable                                            | A toast. A name search keeps its rows, narrowed to its words. An ingredient search shows nothing another search found. Either runs once the API is back |
-| Nothing, under filters the search took                     | "No matches" with the count of active filters, and a one-tap clear that searches again with the same words or ingredients                               |
-| Nothing                                                    | "No recipes found"                                                                                                                                      |
+| Outcome                                                    | The screen                                                                                                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Found                                                      | The rows, under a count                                                                                                                              |
+| The catalog could not answer (`isCatalogAvailable: false`) | A toast says more may exist. With no rows, the list says the recipes couldn't be loaded, never that none exist                                       |
+| Failed or rate-limited                                     | An alert. The list says the recipes couldn't be loaded, and a pull runs the same search again                                                        |
+| API unreachable                                            | A toast. A name search narrows what is on screen, naming no filter over ideas. An ingredient search shows no ideas. Either runs once the API is back |
+| Nothing, under filters the search took                     | "No matches" with the count of active filters, and a one-tap clear that searches again with the same words or ingredients                            |
+| Nothing                                                    | "No recipes found"                                                                                                                                   |
 
 Searching, changing filters and refreshing only read: they never change stock,
 a shopping list or the saved recipes.
@@ -91,6 +91,8 @@ whole library, then filters it on the device (`domain/savedMatch.ts`):
 - **Counted apart, as needing a check**: a recipe the API could not judge (a
   null match), one with an ingredient nobody can say is held in enough, and one
   covered only by stock past its date. The note under the filters counts them.
+  A save the answer leaves out counts here too, and its card says it is not
+  checked yet.
 
 Basics the pantry has no record of, such as salt or oil, exclude nothing; the
 card names them to check. Each recipe is judged at its own servings, which the
@@ -106,7 +108,9 @@ When a mode leaves none of the recipes the other filters kept, the list says so
 and offers a way back to all saved recipes. When matching stops, offline or
 failed, the note offers the same way back. A change to the pantry's stock judges
 the library again. Until the new answer arrives, the old results show as still
-checking, and they are dropped if the read fails.
+checking, and they are dropped if the read fails. A change to the person's diets,
+or to those shared in the pantry's home, judges it again too, and drops the old
+results at once: they say nothing of the new diet.
 
 Reading a match never changes stock: cooking deducts only through the cook
 review on the Meal Plan.

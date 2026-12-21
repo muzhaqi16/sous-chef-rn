@@ -282,6 +282,30 @@ export function useHomeListings({
 }
 
 /**
+ * The restrictions members share with the home of `pantryId`, as a key that
+ * changes with them; null while the device does not hold that home.
+ */
+export function useSharedNeedsAt(pantryId: string | null): string | null {
+  return useTableRead(
+    pantryId ? heldReplica() : null,
+    [PANTRY_TABLE.name, HOME_TABLE.name],
+    `shared-needs:${pantryId ?? ''}`,
+    store => {
+      const home = rowDb(store)
+        .select({ needs: homeRows.dietaryNeeds })
+        .from(pantryRows)
+        .innerJoin(homeRows, eq(homeRows.id, pantryRows.homeId))
+        .where(eq(pantryRows.id, pantryId ?? ''))
+        .get();
+      return home
+        ? JSON.stringify(home.needs.map(({ restrictions }) => restrictions))
+        : null;
+    },
+    null,
+  );
+}
+
+/**
  * Whether `pantryId` is one of `homeId`'s pantries, as the replica holds
  * them: `unknown` while the pantry is not held and not every pantry is.
  */

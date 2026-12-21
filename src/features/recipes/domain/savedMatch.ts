@@ -13,6 +13,13 @@ export interface SavedMatch {
   readonly breaksDiet: boolean;
 }
 
+/**
+ * What is known of a saved recipe: its match, null when it could not be
+ * judged, or that the server's whole answer left it out, as a save it has yet
+ * to hear of.
+ */
+export type SavedVerdict = SavedMatch | null | 'leftOut';
+
 /** How Saved Recipes is narrowed by the pantry. */
 export type SavedMatchMode = 'canMake' | 'missingFew';
 
@@ -21,14 +28,13 @@ const FEW = 2;
 
 /**
  * Whether a recipe belongs to a mode. `unsure` is one that might, once the
- * person has looked: it is never shown as fitting, nor counted as short. A
- * recipe nobody could judge is null.
+ * person has looked: it is never shown as fitting, nor counted as short.
  */
 export function standingIn(
   mode: SavedMatchMode,
-  match: SavedMatch | null,
+  match: SavedVerdict,
 ): 'fits' | 'unsure' | 'out' {
-  if (!match) return 'unsure';
+  if (!match || match === 'leftOut') return 'unsure';
   const missing = match.toBuy.length;
   if (match.breaksDiet || missing > (mode === 'canMake' ? 0 : FEW)) {
     return 'out';

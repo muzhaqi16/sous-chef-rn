@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { ApolloClient } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
+import { useScreening } from '#entities/account/accountData';
+import { useSharedNeedsAt } from '#entities/home/homeData';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import type { SavedMatch } from '#features/recipes/domain/savedMatch';
 import { useToday } from '#hooks/app/useToday';
@@ -112,8 +114,9 @@ async function readLibrary(
 
 /**
  * What a pantry covers of every recipe the person saved, as the server judges
- * it now: asked page by page, and again when the pantry's stock changes, the
- * day does, or `recipeIds` gains one. Null asks for nothing.
+ * it now: asked page by page, and again when the pantry's stock, the diets it
+ * screens by or the day changes, or `recipeIds` gains one. Null asks for
+ * nothing.
  */
 export function useSavedRecipeMatches(
   asked: LibraryAsked | null,
@@ -135,7 +138,11 @@ export function useSavedRecipeMatches(
     setKnown(new Set([...known, ...recipeIds]));
   }
 
-  const library = `${pantryId ?? ''}:${servings ?? ''}:${today}`;
+  // The diets are part of the question: a match read before one was added says
+  // nothing of it, so it never stands while the library is judged again.
+  const own = useScreening();
+  const shared = useSharedNeedsAt(pantryId);
+  const library = JSON.stringify([pantryId, servings, today, own, shared]);
   const [found, setFound] = useState({
     library,
     stacks,

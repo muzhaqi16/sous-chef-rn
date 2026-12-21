@@ -1,4 +1,4 @@
-import type { SavedMatch } from '#features/recipes/domain/savedMatch';
+import type { SavedVerdict } from '#features/recipes/domain/savedMatch';
 import type { Translate } from '#i18n/types';
 import { cappedNames } from '#utils/cappedNames';
 import type { MatchStatus } from './matchStatus';
@@ -12,9 +12,12 @@ const listed = (names: readonly string[], translate: Translate): string => {
 
 /** Where a saved recipe stands for the pantry it was judged against. */
 export function savedMatchStatus(
-  match: SavedMatch | null,
+  match: SavedVerdict,
   translate: Translate,
 ): MatchStatus {
+  if (match === 'leftOut') {
+    return { lines: [translate('recipes.notCheckedYet')], tone: 'neutral' };
+  }
   if (!match) {
     return { lines: [translate('recipes.notJudged')], tone: 'neutral' };
   }

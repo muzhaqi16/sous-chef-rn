@@ -18,6 +18,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
+import { Diet } from '#graphql/generated/schemaTypes';
 import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/recipe.generated';
 import { SavedRecipeMatchesDocument } from '#features/recipes/offline/savedRecipeMatches.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -396,8 +397,10 @@ const kitchenWith = (quantity: number): Seed =>
     items: [{ id: 'eggs', name: 'Eggs', quantity }],
   });
 
+const KITCHEN_HOME = { id: 'home-1', pantries: ['pantry-1', 'pantry-2'] };
+
 const HOME: Seed[] = [
-  aHome({ id: 'home-1', pantries: ['pantry-1', 'pantry-2'] }),
+  aHome(KITCHEN_HOME),
   aPantry({ id: 'pantry-2', name: 'Cabin', homeId: 'home-1' }),
   kitchenWith(2),
 ];
@@ -600,10 +603,10 @@ describe('the pantry filter', () => {
     expect(screen.getByText(t('recipes.breaksDiet'))).toBeVisible();
   });
 
-  it('counts a save the server left out as one to check, and an unpublished one as neither', async () => {
-    const server = judges(new EdgeServer(), () => ({}));
+  it('counts a save the server left out as one to check, which its card says, and an unpublished one as neither', async () => {
+    const server = judges(new EdgeServer(), () => ({ 'recipe-banana': null }));
     const user = openWithPantry(
-      [APPLE, { recipeId: 'recipe-gone', card: null }],
+      [APPLE, BANANA, { recipeId: 'recipe-gone', card: null }],
       server,
     );
 
@@ -613,9 +616,17 @@ describe('the pantry filter', () => {
     expect(screen.getByText(t('recipes.noSavedMatchTitle'))).toBeVisible();
     expect(
       screen.getByText(
-        t('recipes.moreToCheck', { count: 1, all: t('labels.all') }),
+        t('recipes.moreToCheck', { count: 2, all: t('labels.all') }),
       ),
     ).toBeVisible();
+
+    await user.press(tab('all'));
+    expect(card('Apple pie')).toHaveAccessibleName(
+      new RegExp(t('recipes.notCheckedYet')),
+    );
+    expect(card('Banana bread')).toHaveAccessibleName(
+      new RegExp(t('recipes.notJudged')),
+    );
   });
 
   it('keeps what it read when a page fails, says so, and reads again', async () => {
@@ -719,6 +730,53 @@ describe('the pantry filter', () => {
     expect(listed()).toEqual([]);
     expect(screen.getByTestId(kitTestIDs.stateError)).toBeOnTheScreen();
   });
+
+  it.each([
+    {
+      whose: 'the person’s own diet',
+      seed: anAccount({
+        id: 'user-1',
+        restrictions: [{ id: 'diet-vegan', diet: Diet.Vegan }],
+      }),
+    },
+    {
+      whose: 'a diet shared in the pantry’s home',
+      seed: aHome({
+        ...KITCHEN_HOME,
+        members: [
+          {
+            userId: 'user-2',
+            name: 'Ana',
+            restrictions: [{ id: 'diet-ana', diet: Diet.Vegan }],
+          },
+        ],
+      }),
+    },
+  ])(
+    'judges again when $whose changes, showing nothing judged before it',
+    async ({ seed }) => {
+      let vegan = false;
+      const server = judges(new EdgeServer(), () => ({
+        'recipe-apple': { breaksDiet: vegan },
+        'recipe-banana': {},
+      }));
+      const user = openWithPantry([APPLE, BANANA], server);
+      await user.press(tab('canMake'));
+      await answered(server);
+      expect(listed()).toEqual(['Apple pie', 'Banana bread']);
+
+      vegan = true;
+      server.holds(SavedRecipeMatchesDocument);
+      await act(async () => seedDevice(seed));
+      await server.receives(SavedRecipeMatchesDocument, 2);
+      expect(listed()).toEqual([]);
+      expect(screen.getByText(t('recipes.matchingSaved'))).toBeVisible();
+
+      await server.release(SavedRecipeMatchesDocument);
+      await answered(server, 2);
+      expect(listed()).toEqual(['Banana bread']);
+    },
+  );
 
   it('never shows one pantry’s answer for another', async () => {
     const server = judges(new EdgeServer(), ({ pantryId }) => ({

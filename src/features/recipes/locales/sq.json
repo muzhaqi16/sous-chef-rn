@@ -215,6 +215,7 @@
     "pastItsDate": "Data e kaluar: {{names}}",
     "checkYouHave": "Kontrollo që ke: {{names}}",
     "breaksDiet": "Nuk respekton një kufizim ushqimor",
+    "notCheckedYet": "Ende pa u kontrolluar me qilarin",
     "notJudged": "Nuk kontrollohet dot: nuk ka përbërës",
     "savedRecipesEmptyTitle": "Asnjë recetë e ruajtur",
     "savedRecipesEmptyDescription": "Ruaj receta nga kërkimi për t'i parë këtu",
