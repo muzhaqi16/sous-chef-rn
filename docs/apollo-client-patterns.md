@@ -825,7 +825,7 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 
 - **Render separation is already there.** Screen hooks such as
   `useShoppingListScreen()` run the queries in a parent, and children receive
-  plain values; cells read their own fragment with `useFragment`.
+  plain values; a cell reads its own row by id.
 - **No screen has a measured waterfall** that starting the request in a parent
   would remove. The reading side is `useReadQuery`, so the transition rule
   above applies to it too.

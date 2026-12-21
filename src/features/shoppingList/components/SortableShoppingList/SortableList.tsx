@@ -49,8 +49,8 @@ import {
   MVCP_DISABLED,
 } from '#constants/flashListDefaults';
 
-// 2× viewport — wider than one ITEMS_PAGE_SIZE, so an append can mount a whole
-// page in one commit. Read pantryDisplay/constants.ts DRAW_DISTANCE first.
+// 2× viewport. A tab goes to FlashList whole, so this alone bounds how many
+// rows mount. Read pantryDisplay/constants.ts DRAW_DISTANCE before changing it.
 const DRAW_DISTANCE = Math.round(Dimensions.get('window').height * 2);
 
 const keyExtractor = (entry: ShoppingListEntry) => entry.id;

@@ -15,12 +15,11 @@ const INLINE_LIMIT = 3;
 
 interface BatchSectionProps {
   /**
-   * Unmasked from the parent, which queries with NO status filter — active AND
-   * inactive are already present. `BatchListItem` runs its own `useFragment`
-   * for reactive per-row updates.
+   * Every batch the device holds of the stack, used-up ones included.
+   * `BatchListItem` reads its own row, so a change re-renders that row alone.
    */
   batches: ReadonlyArray<PantryItemBatch>;
-  /** Every batch, including pages this screen did not fetch. */
+  /** How many batches the stack has, used-up ones included. */
   totalCount?: number;
   onViewAll: () => void;
   onUse?: (batchId: string) => void;

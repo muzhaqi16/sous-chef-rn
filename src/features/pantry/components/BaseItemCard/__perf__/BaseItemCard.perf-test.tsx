@@ -15,10 +15,10 @@ import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
  *
  * **Why `BaseItemCard` and not `PantryItemCard`:** the row's render cost lives
  * here — on device, `BaseItemCard` measures 12.7 ms inclusive per recycled row
- * against `PantryItemCard`'s own 0.7 ms self. `PantryItemCard` adds only a
- * `useFragment` read and a context lookup on top, and wrapping this scenario in
- * an Apollo provider would measure provider setup and cache-read variance
- * rather than the tree that actually costs something.
+ * against `PantryItemCard`'s own 0.7 ms self. `PantryItemCard` adds only
+ * its row reads and context lookups on top, and opening a replica for this
+ * scenario would measure its setup and read variance rather than the tree that
+ * actually costs something.
  *
  * **What this guards:** the swipeable path. `hasSwipeActions` mounts
  * `SwipeableItem` (RNGH `ReanimatedSwipeable` + two gesture detectors), which is

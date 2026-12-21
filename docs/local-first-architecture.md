@@ -1,7 +1,6 @@
 # Local-First Architecture
 
-**Status:** Implemented for every write `queueLink` can replay (§10). Last validated 2026-10-31
-against the codebase.
+**Status:** Implemented for every write `queueLink` can replay (§10).
 
 **Goal.** A user can add, remove, and adjust items on their own data **instantly, with no network
 round-trip and while fully offline**. The API is for **syncing across collaborators and devices**, not a
@@ -122,7 +121,7 @@ server lists and pokes only a kind it is asked for.
   speaks for a row, not a write. A pull from no position (a null cursor) answers no `applied`, so a
   scope with no position is read in full, never pulled first, queued writes or not.
 - **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
-  hold yet (recipes, stores) is read again on a resync. A poke naming finished work
+  hold is read again on a resync. A poke naming finished work
   (`WORK_SETTLED`) goes to `announceWorkSettled`, never to the feed.
 - **A change of reach made elsewhere is announced** (`onReachChanged`, `useReachAnnouncements`): a
   `REACH_CHANGED` poke from another person or device re-reads the reach and says which lists or homes
@@ -1027,12 +1026,13 @@ replay only after their parent has landed — the drain reads the parent referen
 - **Every canonical mutation is safe to re-send** (§ 5): creates by id, updates by version, deletes
   converge, deltas by their key. A create that lands on a held row reports `outcome: MERGED`
   and returns the surviving row; later writes naming the minted id are refused.
-- **What the server does not give the client** (sous-chef-api, read 2026-10-30): no signal of which of
-  this device's writes an answer includes; no version on a list or pantry that moves when its rows are
-  added, removed or reordered (only row versions move); events delivered at most once, with no sequence
-  (`docs/api/subscriptions.md` § delivery); no changes-since read, and no tombstone for the types it
-  hard-deletes (meal plans and their items, template items, reviews, notifications). So the client
-  orders answers by timing (§12) and resyncs by refetching what is on screen (§1).
+- **The feed says what changed** (§1a, `docs/api/offline-sync.md` § Catching up from the change feed):
+  a pull answers a scope's changes since a cursor, a deleted row in `removed`, hard-deleted ones too,
+  and in `applied` the rows this device's own writes reached. The log keeps at least 30 days; a cursor
+  older than what it holds answers `RESYNC_REQUIRED`. Pokes are best-effort and delivered at most once.
+- **A read outside the feed says none of that**: no cursor, nothing of what was deleted, and no signal
+  of which of this device's writes it includes. So the client orders its rows by `version` (§12) and
+  resyncs by refetching what is on screen (§1).
 
 ## 12. Edge cases handled
 

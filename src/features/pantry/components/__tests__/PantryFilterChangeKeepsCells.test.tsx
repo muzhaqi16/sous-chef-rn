@@ -6,16 +6,16 @@ import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 /**
  * Changing the pantry filter must not re-render every mounted item cell.
  *
- * Verified against the installed `@shopify/flash-list@2.3.2`: `ViewHolder`'s
+ * Verified against the installed `@shopify/flash-list@2.3.3`: `ViewHolder`'s
  * `React.memo` comparator (`src/recyclerview/ViewHolder.tsx`) reads
  *
  *     prevProps.extraData === nextProps.extraData &&
  *     prevProps.renderItem === nextProps.renderItem &&
  *
  * so either one changing is enough on its own. No item cell needs the filter:
- * the renderer reads only `item`, and `PantryItemCard` owns its own cache
- * subscription via `useFragment`. So the renderer lives at module scope and
- * `locationFilter` stays out of `extraData`.
+ * the renderer reads only `item`, and `PantryItemCard` reads its own row by id.
+ * So the renderer lives at module scope and `locationFilter` stays out of
+ * `extraData`.
  *
  * This asserts the two props directly rather than counting renders, because
  * these two identities ARE the mechanism — FlashList's own comparator is the
