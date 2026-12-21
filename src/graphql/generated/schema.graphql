@@ -6580,10 +6580,12 @@ input InlineItemInput {
   """
   The barcode on the package, matched first and alone: the product holding it
   answers, else a new product takes it as its barcode, and `name` never
-  matches it to another item. An item this inline `id` already names has it
-  linked, with packageSize and brandName recorded on it, when that item is a
-  product the caller may edit. Blank is ignored; one that is not a valid
-  barcode is refused.
+  matches it to another item. A code that names no one product (a store's
+  weighed goods, a produce PLU) and that no product holds is set aside when
+  `name` is sent, and the name decides. An item this inline `id` already
+  names has it linked, with packageSize and brandName recorded on it, when
+  that item is a product the caller may edit. Blank is ignored; one that is
+  not a valid barcode is refused.
   """
   upc: String
 }
@@ -12079,10 +12081,11 @@ dimension, across one only through a recorded density or the item's own
 conversion. A size that cannot be converted is refused on
 `stockAmount.packages.size`. With no size, a create or a move counts the
 packages in a counted stack of the item instead; a restock's stack is fixed, so
-it is refused there. Packages stating neither `size` nor `unit` are priced
-over the whole package on record: the add's own `packageSize`, else the scanned
-barcode's size, the list line's, or the item's when it is one pack. With none
-of these, or sized by the list line's amount, they record what was paid and no
+it is refused there. Packages stating neither `size` nor `unit` take the
+whole package on record: the add's own `packageSize`, else the scanned
+barcode's size, the list line's, the item's when it is one pack, or the size of
+the counted stack they join. A total paid is priced over it. With none of
+these, or sized by the list line's amount, they record what was paid and no
 price per unit.
 """
 input PackagesInput {
@@ -12873,7 +12876,9 @@ scanned barcode's product record, or an item described inline.
 input PantryItemSourceInput @oneOf {
   """An existing catalog item"""
   id: ID
-  """An item described inline: matched by UPC, then by name, else created"""
+  """
+  An item described inline: matched by its barcode when it states one, else by name, else created
+  """
   inline: InlineItemInput
   """
   A barcode's product record, as Item.matchedVariation returned it: the stack
@@ -14910,10 +14915,11 @@ input ReceiptCheckInLineInput {
   expiresOn: LocalDate
   """
   The line's item: an existing catalog item by id, or one described inline
-  (matched by barcode, then name, else created under its client-minted id),
-  as createPantryItem takes it. A scanned product record (variation) is
-  refused here. A listed line names its list line's item by id, or an id
-  redirecting to it. The line's result names the item it recorded.
+  (matched by its barcode when it states one, else by name, else created under
+  its client-minted id), as createPantryItem takes it. A scanned product
+  record (variation) is refused here. A listed line names its list line's
+  item by id, or an id redirecting to it. The line's result names the item it
+  recorded.
   """
   item: PantryItemSourceInput!
   """
@@ -15412,7 +15418,8 @@ type Recipe {
   The recipe's non-optional ingredients that the pantries in scope lack,
   pantry basics (water, salt, pepper, a cooking oil, sugar, flour) left out,
   in display order: that home's pantries with homeId, else every pantry you
-  may view. What "add what's missing to the list" adds. Empty when
+  may view. A "pepper" whose item is the vegetable is no basic.
+  What "add what's missing to the list" adds. Empty when
   unauthenticated.
   """
   missingIngredientsConnection(
@@ -15958,7 +15965,8 @@ Filter criteria for recipe list queries (adminRecipesConnection,
 searchRecipesConnection). A field marked with queries applies to those only;
 the others apply to both. The searchRecipesConnection filters mirror the
 Spoonacular complexSearch parameters:
-  - diets               -> recipe must match ALL selected
+  - diets               -> recipe must match ALL selected, a stricter diet's
+                           tag counting (VEGAN matches VEGETARIAN)
   - intolerances        -> exclude recipes containing ANY selected intolerance
   - recipeCategory      -> meal type
   - mealType            -> meal type, by the categories that suit the meal
@@ -15968,7 +15976,9 @@ Spoonacular complexSearch parameters:
 input RecipeFilters {
   """Cuisines to match any of (searchRecipesConnection)"""
   cuisines: [Cuisine!]
-  """Dietary restrictions the recipe must match (searchRecipesConnection)"""
+  """
+  Diets every recipe must hold; a recipe tagged with a stricter diet counts (searchRecipesConnection)
+  """
   diets: [Diet!]
   """Filter by difficulty"""
   difficulty: Difficulty
@@ -15976,9 +15986,7 @@ input RecipeFilters {
   includeDeleted: Boolean
   """Intolerances to exclude (searchRecipesConnection)"""
   intolerances: [Intolerance!]
-  """
-  Maximum total ready time in minutes, at least 1 (searchRecipesConnection)
-  """
+  """Maximum total ready time in minutes (searchRecipesConnection)"""
   maxReadyTimeMinutes: Int
   """
   Only recipes stating a category that suits this meal, as recipeSuggestions
@@ -16450,7 +16458,8 @@ type RecipePantryMatch {
   """
   The pantry basics (water, salt, pepper, a cooking oil, sugar, flour) the
   pantry has no stack of, so likely held and not entered. A basic with a
-  stack, an empty one included, is judged as any other ingredient.
+  stack, an empty one included, is judged as any other ingredient, and so is
+  a "pepper" whose item is the vegetable ("1 pepper, sliced").
   """
   untrackedBasics: [RecipeIngredient!]!
 }
