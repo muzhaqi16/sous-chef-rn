@@ -79,14 +79,35 @@ const pickedCopy = (result: Searched, id: string) =>
   });
 
 describe('useRecipeSearchPages', () => {
+  // Only the ingredient search shares its document with a cached read, whose
+  // kept answer is no answer to this search.
   it.each<
-    [string, (pages: Searched['current']['pages']) => Promise<FetchedPage>]
+    [
+      string,
+      string,
+      (pages: Searched['current']['pages']) => Promise<FetchedPage>,
+      unknown,
+    ]
   >([
-    ['text', pages => pages.textPage('curry', DEFAULT_FILTERS, null)],
-    ['ingredient', pages => pages.ingredientPage(['Eggs'], DEFAULT_FILTERS)],
+    [
+      'text',
+      'lists',
+      pages => pages.textPage('curry', DEFAULT_FILTERS, null),
+      {
+        page: expect.objectContaining({
+          results: Array.from({ length: 4 }, () => expect.anything()),
+        }),
+      },
+    ],
+    [
+      'ingredient',
+      'drops',
+      pages => pages.ingredientPage(['Eggs'], DEFAULT_FILTERS),
+      { error: expect.any(Error) },
+    ],
   ])(
-    'reads a %s search answered beside a failure as failed',
-    async (_, search) => {
+    'a %s search %s what came beside a failed field',
+    async (_, __, search, expected) => {
       const beside = {
         errors: [aRefusal(TopLevelErrorCode.InternalServerError)],
       };
@@ -103,7 +124,7 @@ describe('useRecipeSearchPages', () => {
 
       const fetched = await act(() => search(result.current));
 
-      expect(fetched).toEqual({ error: expect.any(Error) });
+      expect(fetched).toEqual(expected);
     },
   );
 
