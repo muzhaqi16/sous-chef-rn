@@ -114,9 +114,9 @@ describe('usePantryAnalytics', () => {
     const { result } = analyticsOver(server);
     await settled(server);
 
-    expect(result.current.usageError).toBeDefined();
+    expect(result.current.usageFailed).toBe(true);
     expect(result.current.usageOffline).toBe(false);
-    expect(result.current.wasteError).toBeUndefined();
+    expect(result.current.wasteFailed).toBe(false);
     expect(result.current.wasteData).not.toBeNull();
   });
 
@@ -131,7 +131,7 @@ describe('usePantryAnalytics', () => {
     await settled(server);
 
     expect(result.current.usageOffline).toBe(true);
-    expect(result.current.usageError).toBeUndefined();
+    expect(result.current.usageFailed).toBe(false);
     expect(result.current.usageData).toBeNull();
     expect(result.current.wasteOffline).toBe(false);
     expect(result.current.wasteData).not.toBeNull();

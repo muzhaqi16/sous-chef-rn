@@ -328,6 +328,56 @@ describe('the screen', () => {
       expect(
         screen.getByText(t('pantryAnalytics.purposeCooking')),
       ).toBeVisible();
+      // The trend, the sources and the top items had nothing to draw before it.
+      expect(screen.getAllByText(t('labels.noDataAvailable'))).toHaveLength(3);
+    },
+  );
+
+  it.each([
+    {
+      tab: 'usage',
+      title: () => t('labels.usage'),
+      read: GetPantryUsageAnalyticsDocument,
+      figures: 2,
+    },
+    {
+      tab: 'waste',
+      title: () => t('pantryAnalytics.tabWaste'),
+      read: GetPantryWasteAnalyticsDocument,
+      figures: 5,
+    },
+    {
+      tab: 'ledger',
+      title: () => t('pantryAnalytics.tabLedger'),
+      read: GetPantryLedgerAnalyticsDocument,
+      figures: 6,
+    },
+  ])(
+    'says the $tab tab could not be loaded, never that it is empty, and loads it when asked again',
+    async ({ title, read, figures }) => {
+      const server = await openAnalytics({
+        server: stating =>
+          stating.fails(read, aRefusal(TopLevelErrorCode.InternalServerError), {
+            times: 1,
+          }),
+      });
+      openTab(title());
+
+      expect(screen.getByText(t('dataState.errorTitle'))).toBeVisible();
+      expect(screen.getAllByText(UNKNOWN_AMOUNT)).toHaveLength(figures);
+      expect(screen.queryByText('0')).toBeNull();
+      expect(screen.queryByText(t('labels.noDataAvailable'))).toBeNull();
+
+      fireEvent.press(
+        screen.getByRole('button', { name: t('labels.tryAgain') }),
+      );
+      await server.answered(read, 2);
+
+      expect(screen.queryByText(t('dataState.errorTitle'))).toBeNull();
+      expect(
+        screen.getAllByText(t('labels.noDataAvailable')).length,
+      ).toBeGreaterThan(0);
+      expect(toastService.error).not.toHaveBeenCalled();
     },
   );
 
@@ -350,17 +400,6 @@ describe('usage', () => {
 
     expect(screen.getByText('42')).toBeTruthy();
     expect(screen.getByText('2.5')).toBeTruthy();
-  });
-
-  it('says a failed read failed, never that nothing was used', async () => {
-    await openAnalytics({
-      server: server =>
-        server.fails(GetPantryUsageAnalyticsDocument, new Error('500')),
-    });
-
-    expect(screen.queryByText(t('labels.noDataAvailable'))).toBeNull();
-    expect(screen.queryByText('0')).toBeNull();
-    expect(screen.getAllByText(UNKNOWN_AMOUNT)).toHaveLength(2);
   });
 });
 

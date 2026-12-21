@@ -10,7 +10,6 @@ interface ChartSectionProps {
   title: string;
   children: React.ReactNode;
   loading?: boolean;
-  error?: string;
   emptyMessage?: string;
   isEmpty?: boolean;
 }
@@ -19,29 +18,17 @@ export const ChartSection: React.FC<ChartSectionProps> = ({
   title,
   children,
   loading = false,
-  error,
   emptyMessage,
   isEmpty = false,
 }) => {
   const { t } = useTranslation();
   const renderContent = () => {
-    // Data outranks a request in flight and one that failed, so a refetch does
-    // not blank a chart that already has something to draw.
+    // Data outranks a request in flight, so a refetch does not blank a chart
+    // that already has something to draw. A failed read is the tab's to say.
     if (loading && isEmpty) {
       return (
         <View style={styles.stateContainer}>
           <PrimaryActivityIndicator size="large" />
-        </View>
-      );
-    }
-
-    if (error && isEmpty) {
-      return (
-        <View style={styles.stateContainer}>
-          <Icon name="alert-circle-outline" size="xl" tone="error" />
-          <Text role="error" align="center" tone="error">
-            {error}
-          </Text>
         </View>
       );
     }

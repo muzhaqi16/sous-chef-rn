@@ -3,6 +3,7 @@ import { View, ScrollView } from 'react-native';
 import { useTranslation } from '#i18n';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import { BreakdownPieChart } from '#features/pantry/components/charts/BreakdownPieChart';
 import {
@@ -22,13 +23,13 @@ export const UsageTab: React.FC<
   SharedTabProps & {
     usageData: AnalyticsResult['usageData'];
     usageLoading: AnalyticsResult['usageLoading'];
-    usageError: AnalyticsResult['usageError'];
+    usageFailed: AnalyticsResult['usageFailed'];
     usageOffline: AnalyticsResult['usageOffline'];
   }
 > = ({
   usageData,
   usageLoading,
-  usageError,
+  usageFailed,
   usageOffline,
   refreshing,
   onRefresh,
@@ -86,53 +87,55 @@ export const UsageTab: React.FC<
         />
       </View>
 
-      {/* Usage Trend */}
-      <ChartSection
-        title={t('pantryAnalytics.usageTrend')}
-        loading={usageLoading}
-        error={usageError}
-        isEmpty={!usageData?.usageTrend.length}
-      >
-        <TrendLineChart
-          data={usageData?.usageTrend ?? []}
-          height={200}
-          uniProps={theme => ({ color: theme.colors.primaryText })}
-          subtitle={t('pantryAnalytics.usageTrendSubtitle')}
-        />
-      </ChartSection>
+      {usageFailed ? (
+        <DataStateView state="error" onRetry={onRefresh} />
+      ) : (
+        <>
+          {/* Usage Trend */}
+          <ChartSection
+            title={t('pantryAnalytics.usageTrend')}
+            loading={usageLoading}
+            isEmpty={!usageData?.usageTrend.length}
+          >
+            <TrendLineChart
+              data={usageData?.usageTrend ?? []}
+              height={200}
+              uniProps={theme => ({ color: theme.colors.primaryText })}
+              subtitle={t('pantryAnalytics.usageTrendSubtitle')}
+            />
+          </ChartSection>
 
-      {/* Usage by Purpose */}
-      <ChartSection
-        title={t('pantryAnalytics.usageByPurpose')}
-        loading={usageLoading}
-        error={usageError}
-        isEmpty={!usagePurposeData.length}
-      >
-        <BreakdownPieChart data={usagePurposeData} height={150} />
-      </ChartSection>
+          {/* Usage by Purpose */}
+          <ChartSection
+            title={t('pantryAnalytics.usageByPurpose')}
+            loading={usageLoading}
+            isEmpty={!usagePurposeData.length}
+          >
+            <BreakdownPieChart data={usagePurposeData} height={150} />
+          </ChartSection>
 
-      {/* Usage by Source */}
-      <ChartSection
-        title={t('pantryAnalytics.usageBySource')}
-        loading={usageLoading}
-        error={usageError}
-        isEmpty={!usageSourceData.length}
-      >
-        <BreakdownPieChart data={usageSourceData} height={150} />
-      </ChartSection>
+          {/* Usage by Source */}
+          <ChartSection
+            title={t('pantryAnalytics.usageBySource')}
+            loading={usageLoading}
+            isEmpty={!usageSourceData.length}
+          >
+            <BreakdownPieChart data={usageSourceData} height={150} />
+          </ChartSection>
 
-      {/* Top Used Items */}
-      <ChartSection
-        title={t('pantryAnalytics.topUsedItems')}
-        loading={usageLoading}
-        error={usageError}
-        isEmpty={!topUsedItemsData.length}
-      >
-        <TopItemsBarChart
-          data={topUsedItemsData}
-          uniProps={theme => ({ color: theme.colors.primaryText })}
-        />
-      </ChartSection>
+          {/* Top Used Items */}
+          <ChartSection
+            title={t('pantryAnalytics.topUsedItems')}
+            loading={usageLoading}
+            isEmpty={!topUsedItemsData.length}
+          >
+            <TopItemsBarChart
+              data={topUsedItemsData}
+              uniProps={theme => ({ color: theme.colors.primaryText })}
+            />
+          </ChartSection>
+        </>
+      )}
     </ScrollView>
   );
 };

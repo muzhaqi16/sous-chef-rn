@@ -4,12 +4,9 @@ import { render, screen } from '@testing-library/react-native';
 import { ChartSection } from '../ChartSection';
 
 describe('ChartSection', () => {
-  it.each([
-    ['is in flight', { loading: true }],
-    ['failed', { error: 'Could not load' }],
-  ])('keeps a drawn chart on screen when a refetch %s', (_, refetch) => {
+  it('keeps a drawn chart on screen while a refetch is in flight', () => {
     render(
-      <ChartSection title="Spend" isEmpty={false} {...refetch}>
+      <ChartSection title="Spend" loading isEmpty={false}>
         <Text role="body">chart</Text>
       </ChartSection>,
     );
@@ -24,17 +21,6 @@ describe('ChartSection', () => {
       </ChartSection>,
     );
 
-    expect(screen.queryByText('chart')).toBeNull();
-  });
-
-  it('says why there is nothing to draw when the read failed', () => {
-    render(
-      <ChartSection title="Spend" error="Could not load" isEmpty>
-        <Text role="body">chart</Text>
-      </ChartSection>,
-    );
-
-    expect(screen.getByText('Could not load')).toBeTruthy();
     expect(screen.queryByText('chart')).toBeNull();
   });
 });

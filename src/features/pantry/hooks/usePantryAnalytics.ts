@@ -24,9 +24,7 @@ import {
 import type { AnalyticsFilters } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
-import { useTranslation } from '#i18n';
 import { refreshedTogether, type RefreshOutcome } from '#utils/refreshOutcome';
-import { errorCopy } from '#services/errorService';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 import { moneyOf } from '#entities/currency/moneyData';
@@ -203,17 +201,17 @@ interface UsePantryAnalyticsOptions {
 interface UsePantryAnalyticsReturn {
   usageData: UsageAnalytics | null;
   usageLoading: boolean;
-  /** Localized copy for the failed read; never the server's message. */
-  usageError: string | undefined;
+  /** The read failed and nothing is held for these filters. */
+  usageFailed: boolean;
   /** No network was attempted and nothing was cached for these filters. */
   usageOffline: boolean;
   wasteData: WasteAnalytics | null;
   wasteLoading: boolean;
-  wasteError: string | undefined;
+  wasteFailed: boolean;
   wasteOffline: boolean;
   ledgerData: LedgerAnalytics | null;
   ledgerLoading: boolean;
-  ledgerError: string | undefined;
+  ledgerFailed: boolean;
   ledgerOffline: boolean;
   dateRange: AnalyticsRange;
   setDateRange: (range: AnalyticsRange) => void;
@@ -227,7 +225,6 @@ export function usePantryAnalytics({
   initialDateRange = 'LAST_MONTH',
   ledgerGranularity: initialLedgerGranularity = 'WEEKLY',
 }: UsePantryAnalyticsOptions): UsePantryAnalyticsReturn {
-  const { t } = useTranslation();
   const units = useUnitIndex();
   const [dateRange, setDateRange] = useState<AnalyticsRange>(initialDateRange);
   const [ledgerGranularity, setLedgerGranularity] = useState<PeriodGranularity>(
@@ -297,9 +294,6 @@ export function usePantryAnalytics({
   const ledgerAnswer = ledgerQueryData?.pantry?.ledgerAnalytics;
   const ledgerAnalytics = ledgerAnswer ? ledgerOf(ledgerAnswer, units) : null;
 
-  const toCopy = (error: unknown) =>
-    error ? errorCopy(error, t, t('errors.codes.genericRetry')) : undefined;
-
   // Filtered by `dateRange` / `granularity`, so each combination is its own
   // cache entry — offline, changing a filter is a guaranteed miss even when the
   // screen was populated a second ago. See `useOfflineAwareError`.
@@ -317,15 +311,15 @@ export function usePantryAnalytics({
   return {
     usageData: usageAnalytics,
     usageLoading: usageIsBlank,
-    usageError: toCopy(usage.error),
+    usageFailed: !usageIsBlank && !usageAnalytics && !!usage.error,
     usageOffline: usage.offline,
     wasteData: wasteAnalytics,
     wasteLoading: wasteIsBlank,
-    wasteError: toCopy(waste.error),
+    wasteFailed: !wasteIsBlank && !wasteAnalytics && !!waste.error,
     wasteOffline: waste.offline,
     ledgerData: ledgerAnalytics,
     ledgerLoading: ledgerIsBlank,
-    ledgerError: toCopy(ledger.error),
+    ledgerFailed: !ledgerIsBlank && !ledgerAnalytics && !!ledger.error,
     ledgerOffline: ledger.offline,
     dateRange,
     setDateRange,

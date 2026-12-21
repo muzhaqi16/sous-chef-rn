@@ -55,9 +55,9 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
     usageLoading,
     wasteLoading,
     ledgerLoading,
-    usageError,
-    wasteError,
-    ledgerError,
+    usageFailed,
+    wasteFailed,
+    ledgerFailed,
     usageOffline,
     wasteOffline,
     ledgerOffline,
@@ -81,7 +81,7 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
           <UsageTab
             usageData={usageData}
             usageLoading={usageLoading}
-            usageError={usageError}
+            usageFailed={usageFailed}
             usageOffline={usageOffline}
             refreshing={refreshing}
             onRefresh={onRefresh}
@@ -92,7 +92,7 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
           <WasteTab
             wasteData={wasteData}
             wasteLoading={wasteLoading}
-            wasteError={wasteError}
+            wasteFailed={wasteFailed}
             wasteOffline={wasteOffline}
             refreshing={refreshing}
             onRefresh={onRefresh}
@@ -103,7 +103,7 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
           <LedgerTab
             ledgerData={ledgerData}
             ledgerLoading={ledgerLoading}
-            ledgerError={ledgerError}
+            ledgerFailed={ledgerFailed}
             ledgerOffline={ledgerOffline}
             ledgerGranularity={ledgerGranularity}
             setLedgerGranularity={setLedgerGranularity}
