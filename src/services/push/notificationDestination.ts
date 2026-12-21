@@ -26,13 +26,9 @@ const isType = (
 ): boolean => type === expected;
 
 /**
- * The weekly digest opens the week it sums up. A reminder of planned meals
- * opens the Meal Plan, with the meal's recipe over it when the device holds the
- * one meal it names; a recommendation of one recipe opens that recipe, of
- * several its detail, which lists them. Any other whose category a feature
- * claims opens that feature's screen; the rest open the notification's own
- * detail when its id is known, else the feed: a summary push stands for
- * several and names no one notification.
+ * Where a notification leads. One of several recipes opens its own detail,
+ * which lists them; a summary push stands for several notifications and names
+ * none, so it opens the feed.
  */
 export function notificationDestination({
   type,

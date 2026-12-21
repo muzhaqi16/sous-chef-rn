@@ -237,8 +237,6 @@ export const ShoppingListMainContent: React.FC<
     setSelectedShoppingListId,
   });
 
-  // Local state
-
   // Coordinate swipeable items so only one is open at a time
   const { handleSwipeableWillOpen, handleSwipeableClose, closeAll } =
     useSwipeableCoordinator();

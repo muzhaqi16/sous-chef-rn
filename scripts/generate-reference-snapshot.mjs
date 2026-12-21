@@ -1,19 +1,8 @@
 #!/usr/bin/env node
 /**
- * Writes the units, categories, currencies and store chains a phone with no
- * account starts from, as the API's `REFERENCE` scope holds them. Read from
- * production, as each database gives its rows their own ids. The scope also
- * holds words product listings brought in, which serve only catalog products:
- * a unit is written where the app has a label for it, a category where the API
- * files it under a store department.
- *
- * Usage:  node scripts/generate-reference-snapshot.mjs [--url <graphql url>]
- *
- * The scope is read signed in: `SOUS_CHEF_TOKEN` in the environment, or
- * `SOUS_CHEF_EMAIL` and `SOUS_CHEF_PASSWORD`, whose session ends with the run.
- * Every request carries the app's API key, which a deployed API asks for:
- * `SOUS_CHEF_API_KEY`, else `API_KEY` from `.env.production`. None of them is
- * printed or written.
+ * Writes the reference data a phone with no account starts from, read from
+ * production, as each database gives its rows their own ids.
+ * How to run it, and as whom: docs/development.md § Reference snapshot.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,6 +24,7 @@ const { units: labels } = JSON.parse(
 const labelled = new Set(
   Object.keys(labels).map(key => key.replace(/_(one|other)$/, '')),
 );
+// The scope also holds words product listings brought in, for catalog products alone.
 const isWritten = row => {
   switch (row.__typename) {
     case 'Unit':

@@ -170,13 +170,9 @@ const rowFieldsOf = ({
 });
 
 /**
- * The one writer of the account's settings: shown on the account's row and the
- * store's mirror at once, replayed when the API is reachable, and put back
- * only when the server refuses it, where no later change has replaced it. A
- * change holding a setting that is never queued (`sendsOnline`) is put back
- * when it cannot be sent too; with no account the phone keeps it, as it alone
- * records costs. Module scope so the timezone effect's dependency
- * never re-arms it. True when the change counts as saved (queued included).
+ * The one writer of the account's settings; true when the change counts as
+ * saved, queued included. A setting that is never queued (`sendsOnline`) is put
+ * back when it cannot be sent, unless the phone is its only home.
  */
 export async function applyAccountSettings(
   client: ApolloClient,
