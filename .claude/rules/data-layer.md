@@ -77,7 +77,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - Resync is `RefetchEventManager` (`src/apollo/refetchEvents.ts`), each trigger waiting for the queue to drain; never add a refetch listener; a lazy query re-issued to refresh sets `nextFetchPolicy: 'network-only'`. (probe `lazyReexecuteFetchPolicy.library.test.tsx`)
 - A subscription is `useRecoveringSubscription`, which pairs `useSubscription` with its transport recovery; a WebSocket close is judged by its code (`src/apollo/links/wsCloseCodes.ts`), never its reason.
 
-## API contracts (`@muzhaqi16/api-schema` 5.0.0-b7d020b; its SDL doc comments are the source)
+## API contracts (the installed `@muzhaqi16/api-schema`; its SDL doc comments are the source)
 
 - Kept in step with the API by hand: `CLIENT_NAME` is the `MIN_CLIENT_VERSIONS` key, `clientVersion()` comes from the native build, WebSocket close 4411, the identity mirrored into `connectionParams`.
 - `TopLevelErrorCode` is the API's whole `ERROR_CODES` registry, and each value has an emitter.

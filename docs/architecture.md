@@ -198,10 +198,11 @@ so the host supplies the hooks themselves. `#platform/screen` exports them.
 
 ## Dependency rule
 
-Storage, the API and every library are details behind the app's own types, so
-replacing one (SQLite, Apollo, GraphQL for REST, Zustand), or reusing the code
-against another API, changes the data layer and not the screens, hooks, rules or
-tests. It is the dependency rule of Clean Architecture and of ports and
+Storage, the API and every library are details behind the app's own types. The
+aim is that replacing one (SQLite, Apollo, GraphQL for REST, Zustand), or
+reusing the code against another API, changes the data layer and not the
+screens, hooks, rules or tests; a hook that still runs an online read through
+Apollo changes with it. It is the dependency rule of Clean Architecture and of ports and
 adapters, applied to the folders the app already has. It is a second axis beside
 core and mobile: a file has a place on both.
 
@@ -469,8 +470,8 @@ the platform install, the Apollo client built over the native socket
 the core is `src/bootstrap/`, a core folder: `startCore` (the persisted stores
 and the client's resync sources), `useCoreReady` (the cache restored before the
 first query), `useCoreLifecycle` (the lifecycle hooks and the start-up sequence,
-around a `StartupHost`), and the providers that warm each feature's data and
-mount its subscriptions. Both know which features exist, so they sit outside
+around a `StartupHost`), and the providers that pick the default home and
+mount the change feed. Both know which features exist, so they sit outside
 the kit rather than being excused from its rule; a sibling host reuses the
 bootstrap and writes its own `src/app/`.
 
@@ -483,7 +484,7 @@ gate; the `.graphql` and naming halves are held by review.
 The **kernel** (`src/apollo/`, `src/store/`, `src/utils/`, …) carries no module
 NAMED after a feature either. Its feature IMPORTS are load-bearing — the offline
 queue replays every feature's writes, i18n bundles every feature's copy, the
-subscription layer mounts every feature's events — and are governed by the same
+change feed lands every feature's scopes — and are governed by the same
 `eslint/boundaries.js` policies: `graphql/` and `offline/` stay open to it,
 `context/`, `utils/`, `components/`, `cache/` and `hooks/mutations/` do not. The per-feature navigation stacks in
 `src/navigation/stacks/` are exempt by design.
@@ -497,9 +498,9 @@ neither a domain-free kit nor one feature's internals. Admission is by the same
 consumer count — two or more features, or it belongs in the one that uses it.
 
 `src/entities/<entity>/` holds an entity several features write: its cache
-writers, its local-first write descriptors and the documents they write to
-(`shoppingList`, `pantryItem`, `store`, `catalog`). Every feature may import it;
-it imports no feature (`eslint/boundaries.js`). Admission is the same consumer
+writers, its local-first write descriptors and the documents they write to, such
+as `shoppingList` and `pantryItem`. Every feature may import it; it imports no
+feature (`eslint/boundaries.js`). Admission is the same consumer
 count.
 
 Every feature has the same shape:
@@ -510,13 +511,11 @@ convention, not a deviation — see § Fragments.
 
 One asymmetry in those zones is deliberate: `graphql/` is absent from the
 shared-layer zone (while feature-to-feature zones do block it). The offline
-queue replays every feature's queued mutations and the subscription layer
-mounts every feature's event subscription centrally, so neither can move into
-a feature — listing `graphql/` would need ~19 `except` entries and excuse more
-than it forbids. Generated operation documents are typed and side-effect-free;
-treating them as a feature's data contract is the honest reading. `context/`,
-`utils/` and `hooks/mutations/` carry behaviour and stay private, with four
-named exceptions that each say why. Tests are exempt — a cache test has to
+queue replays every feature's queued mutations, so it can't move into a
+feature, and listing `graphql/` would excuse more than it forbids. Generated
+operation documents are typed and side-effect-free; treating them as a
+feature's data contract is the honest reading. `context/`, `utils/` and
+`hooks/mutations/` carry behaviour and stay private. Tests are exempt — a cache test has to
 import the fragment it exercises. The rules block NEW reach-across imports;
 migrating working code is not required.
 
@@ -559,8 +558,8 @@ Notifications are the worked example of that rule. The feed, each row's
 read-state and the unread count are server state, so they are the account's
 rows and nothing else: the count is read from them, so a mark-read from this
 device and one the feed brings from another can never leave the row and the
-badge disagreeing. What stays in the Zustand slice is the one part no row can
-hold: `openedFromPush`, the notification a tapped push opened before the
+badge disagreeing. What stays in Zustand, in the feature's own store, is the one
+part no row can hold: `openedFromPush`, the notification a tapped push opened before the
 signed-in app was there to mark it read.
 
 ### Reading from the store
@@ -580,24 +579,21 @@ Grouped hooks (`usePantryState`, `useHomeState`, `useNavigationUtils`, …) use
 `useShallow` internally, so destructuring several related values costs one
 subscription.
 
-For a one-off selection with no named hook, call `useAppStore` with an inline
-selector:
-
-```ts
-const someFlag = useAppStore(state => state.someFlag);
-```
-
-**Never subscribe to the whole store.** `useStore` from `#store` is the raw
-Zustand store — it exists for `storeApi` and non-React access, not for
-components. Subscribing to it re-renders on every state change anywhere.
+A selection with no named hook gets one, added to `#store/useAppStore`; outside
+React, a named reader or action goes in the store's accessor files. Nothing
+outside the store folders imports a store itself (`useAppStore`, `useStore`,
+`storeApi`, a feature's `use…Store`): `sous-chef/store-access` holds it, so a
+store's shape and Zustand's API stay inside it, and no component subscribes to
+the whole store.
 
 ### Slices
 
-`src/store/slices/` — `appSlice`, `authSlice`, `barcodeScannerSlice`,
-`navigationSlice`, `networkSlice`, `notificationSlice` (the expiration buffer
-only — see above), `performanceSlice`, `preferencesSlice`, `telemetrySlice`,
-`uiSlice`. `resetManager.ts` coordinates
-clearing them on logout.
+The root store (`src/store/index.ts`) is made of the slices in
+`src/store/slices/`: auth, preferences, app, navigation, UI, tutorial, telemetry
+and network. `resetManager.ts` coordinates clearing them on logout.
+Notifications and the barcode scanner are their features' own stores (below),
+and performance metrics are a store apart (`src/store/performanceStore.ts`), so
+a metric write re-renders nothing in the app.
 
 Session tokens are written through to the **Keychain**, not MMKV — see the
 `authSlice` write-through and hydration ordering.
@@ -634,10 +630,10 @@ useProductOrigin.generated.ts    # generated
 ```
 
 Codegen output is gitignored and rebuilt — by CI, and by the `npm run codegen`
-that setup already asks for. One artifact is tracked because nothing else
-carries what it holds: `schema.graphql`, where an API schema version's change lands
-in the branch. A pre-push hook fails if it is stale, and its pathspec names exactly
-that file — a gitignored path there would check nothing.
+that setup already asks for. Two generated files are tracked, because nothing
+else carries what they hold: `schema.graphql`, where an API schema version's
+change lands in the branch, and `src/replica/releasedTables/<version>.json`, the
+tables that version ships. CI fails when either is stale (`pr-checks.yml`).
 
 `npm run lint` validates every `.graphql` file against the checked-in schema through
 `@graphql-eslint`'s `flat/operations-recommended`, so a renamed or newly
@@ -744,9 +740,8 @@ Always pass `isFetchingMore` — without it the footer falls back to `hasMore`
 and shows persistent skeleton rows at the bottom of a list that merely _has_
 another page, which reads as flicker.
 
-New paginated connections use `itemsConnectionFieldPolicy()` or
-`mergeConnectionByNodeId()` for merge logic, and `extractNodes()` /
-`normalizeConnection()` to read edges.
+New paginated connections use `mergeConnectionByNodeId()` for merge logic, and
+`extractNodes()` to read edges.
 
 ---
 
@@ -780,8 +775,10 @@ knows, else an online answer, else its table's default, and its answer states
 every column it lands
 (`__tests__/apollo/optimisticEntityCompleteness.test.ts`).
 
-**3. Subscriptions.** `graphql-ws` pushes changes from other members of a shared
-home; handlers write entities through with `cache.writeFragment`.
+**3. The change feed.** One subscription, `FeedPokes`
+(`src/apollo/feed/feed.graphql`), names the scopes that changed and carries no
+row. The feed (`feedEngine.ts`) then pulls those scopes' changes and lands them
+as rows, so a lost poke only delays a pull.
 
 The user-visible surface is the offline banner (offline / server unreachable /
 _N_ pending / back online). Offline is detected, never a setting.
@@ -826,8 +823,9 @@ those repos.
 **Receipt check-in.** A confirmed receipt is recorded by one check-in, sent as `createReceiptCheckIn` requests of at most 50 lines that each name its id (`useReceiptCheckIn`), never by a write per line.
 
 - Its ids are minted once and kept in the draft (`receiptDraftStore.checkIn`): the check-in's own, and each line's purchase, stack and typed item. A retry, a restart and a replay send the same ids, so nothing is recorded twice.
-- Every line's local rows are written before the call fires, by the writers the pantry add and the list move use (`writeLocalIntake`, `writeLocalMove`). `applyReceiptCheckIn` settles each line from its result: a refused line withdraws only its own writes, and a merged stack or a matched item is adopted.
-- Queued, it replays through `reconcileReceiptCheckInReplay`, which also settles the saved receipt. Refused for good, `withdrawReceiptCheckIn` and `restoreReceiptCheckInListLines` undo every line.
+- Each request is one pending write, `createReceiptCheckInWrite` (the feature's `offline/localWrites.ts`), over everything its lines show: the stacks they mint, the list lines they tick and a store new to the household. It shows before the call fires, applies again over newer server rows, and goes whole if it is refused.
+- `offline/receiptCheckIn.ts` settles the saved receipt from the answer. `settleReceiptCheckIn` marks each line landed or refused, and a refused line stays on the receipt to send again.
+- Queued, it settles through `reconcileReceiptCheckInReplay`, which also moves a merged stack's queued writes to the stack that survives. One an earlier send already recorded settles its lines as added (`settleConvergedReceiptCheckIn`). Refused for good, its rows go with the write and `refuseReceiptCheckIn` hands every line back to the receipt, whose review is the retry, so the write is `recoverable: false`.
 - Every line states its amount through `resolveIntakeDraft`, as every intake route does. A line whose receipt prints no amount leaves `stockAmount` out where the API holds one: the list line in a unit it ticks (what the tick recorded, else what the line plans), or the earlier purchase it fills. The total is kept and no price per unit is observed. A line that still lacks its product, unit or amount is held back and named on the review. A price is not required: a line whose price went unread is sent with no `totalPaid`, so its purchase and stack keep an unknown cost and no price is observed (C1). A refused line stays on the saved receipt with its cause, and Add sends only the lines not yet recorded.
 - A line can be the receipt for an earlier purchase, picked by the user and never inferred. The line sheet offers the user's own purchases of the line's product that stocked this pantry in the 14 days before the receipt's day (`useEarlierPurchases`), beside "A new purchase", the default. Only the buyer may attach a receipt, so another member's purchases are not offered. A picked line goes as `existingPurchase { id, version }` with `shouldAddToPantry: false`: it fills in that purchase's price, store and day, and adds no stock, no second purchase and no list tick (C2). The API answers that purchase's id, which differs from the line's own `purchaseId`.
 - Worked examples, by line:
@@ -845,9 +843,9 @@ Four rules keep parallel work apart:
   it.
 - **New GraphQL operations live in the owning feature's folder,** not the shared
   `src/graphql/operations/item/item.graphql`.
-- **Generated files are regenerated after a rebase, never hand-merged:**
-  `schema.graphql` and `schemaTypes.ts`. One
-  session pulls the schema at a time, and commits it on its own.
+- **The tracked generated files are regenerated after a rebase, never
+  hand-merged:** `schema.graphql` and `src/replica/releasedTables/<version>.json`.
+  One session pulls the schema at a time, and commits it on its own.
 - **Append-only shared files** (`registry.ts`, `registry.static.ts`,
   `src/i18n/localeTypes.ts`, `useAppNavigation.ts`) take one-line or one-block additions in their
   own sections. A textual conflict there keeps both sides.
@@ -857,13 +855,13 @@ Four rules keep parallel work apart:
 ## Navigation
 
 React Navigation 8, static API. `RootNavigator.tsx` defines the top-level
-groups: `Auth`, `Verification`, `Onboarding`, `BiometricSetup`, `MainApp`, and
-`DeepLinks`.
+groups: `Auth`, `Verification`, `Onboarding`, `BiometricSetup`, `DeviceUpload`,
+`MainApp`, and `DeepLinks`.
 
 Inside `MainApp`, `HomeTabs` is a bottom tab navigator built from `TAB_FEATURES`
 (the registry, sorted by `order`) with a custom `FloatingTabBar`. Each tab hosts
-a per-feature native stack: `PantryStack`, `ShoppingListStack`, `RecipeStack`,
-`MealPlanStack`.
+a per-feature native stack: `TodayStack`, `PantryStack`, `ShoppingListStack`,
+`RecipeStack`, `MealPlanStack`.
 
 Two structural decisions worth knowing:
 
@@ -884,9 +882,10 @@ HomeDetail`) pauses the tabs from the second push down.
   subscribed: every Apollo `useQuery` in the hidden tabs keeps watching the
   cache and re-renders on any write touching its fields; subscriptions,
   `AppState`/`NetInfo` listeners and polling intervals keep firing; Reanimated
-  and gesture effects keep running on every commit. Right for four FlashLists,
-  wrong almost everywhere else — every other navigator stays on `'pause'`, and
-  adding a fifth tab or a heavy subscription should prompt re-measuring.
+  and gesture effects keep running on every commit. Right for the four
+  tabs it was judged on; the app has five now, and five haven't been measured.
+  Wrong almost everywhere else — every other navigator stays on `'pause'`, and
+  a heavy subscription on a tab should prompt a measurement.
   `satisfies` in `HomeTabs.tsx` and `RootNavigator.tsx` keeps each `'none'`, and
   the `inactiveBehaviorOutsideHome` restricted-syntax entry keeps them the only
   two.
@@ -992,8 +991,7 @@ too. Changing that config needs a Metro restart with `--reset-cache`.
 
 ### Lists
 
-**FlashList v2** for anything that can grow — it's in ~60 files. Plain
-`ScrollView` is for static, bounded content (settings, forms).
+**FlashList v2** for anything that can grow. Plain `ScrollView` is for static, bounded content (settings, forms).
 Never `.map()` an unbounded list inside a `ScrollView`.
 
 FlashList v2 takes no `estimatedItemSize`. List
@@ -1029,7 +1027,7 @@ is the Unistyles runtime.
 ### Internationalization
 
 `src/i18n/locales/` — `en`, `es`, `it`, `sq`, kept in lockstep. `npm run
-i18n:check` (also a pre-push hook) fails on drift between locale files.
+i18n:check` (also a pre-commit hook) fails on drift between locale files.
 
 ---
 
@@ -1107,11 +1105,13 @@ the same way, which `{@link other}` does not.
 ```
 src/
 ├── apollo/          Client, cache, links, offline queue, cache persistence
+├── app/             The mobile host's composition root
 ├── assets/          Bundled images and fonts
+├── bootstrap/       What every host runs to start the core
 ├── components/      Shared UI in four TIERS: atoms · molecules · organisms ·
 │                    templates, plus providers and performance. A component's
 │                    tier follows from what it renders
-├── config/          Generated env config
+├── config/          Env, app config (the fork-point) and feature flags
 ├── constants/
 ├── context/         App-level React context
 ├── domain/          Domain logic SEVERAL features share — neither kit nor one
@@ -1129,6 +1129,7 @@ src/
 │                    Native ambient types
 ├── platform/        Ports the core reaches the device through (§ Layers)
 ├── navigation/      RootNavigator, stacks, layouts
+├── replica/         The device's rows: SQLite tables, pending writes, reads
 ├── screens/         SplashScreen and NotFoundScreen only
 ├── services/        Push, subscriptions, telemetry, haptics, permissions,
 │                    performance, alerts, errors, toasts

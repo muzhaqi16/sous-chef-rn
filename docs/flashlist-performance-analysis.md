@@ -1,58 +1,40 @@
 # FlashList performance — current state
 
-How the two FlashList-heavy screens (pantry, shopping list) are fed today, what a
-page append costs, where the per-delete round-trips came from, why a hidden tab
-re-ran recipe discovery on every pantry write, how to read the dev
-instrumentation, and what is still open. Last measured 2026-08-20 (Android
-dev build, DevTools attached).
-
-An earlier version of this file was a one-off investigation into "shopping list
-gets slow after paginating, then the pantry gets slow too". Its eight issues are
-dispositioned at the end; the paths and numbers in it no longer matched the code.
+How the two FlashList-heavy screens (pantry, shopping list) are fed, what a page
+append costs, what makes a list render more than it must, how to read the dev
+instrumentation, and what is still open. Each figure names the run it comes from.
 
 ## How the lists are fed
 
-|                         | Pantry (`PantryContent`)                                                                                                                                                    | Shopping list (`SortableList`)                                                                                                      |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Query                   | `GetPantry`, one page, `itemsFirst: 100`                                                                                                                                    | `GetShoppingListItemsFiltered` × 2 (unpurchased / purchased), `first: 25` (`PAGINATION.ITEMS_PAGE_SIZE`), cursor `fetchMore`        |
-| Growth on scroll        | None — `sortedItems` goes to FlashList whole. The old client render window was a SECOND virtualization on top of FlashList's own; growing it re-rendered every mounted cell | Server page per `onEndReached`; each append runs cache merge → `useQuery` broadcast → `useConnectionData` → `wrapItems` → FlashList |
-| Row objects             | Apollo nodes passed through; structural sharing keeps unchanged rows `===`                                                                                                  | `wrapItems` caches rows **per node** (and per tab), so unchanged rows stay `===` across an append                                   |
-| Data → FlashList        | Direct. Never through `useDeferredValue` — see `flashlist-layout-index-race.md`                                                                                             | Same                                                                                                                                |
-| `drawDistance`          | **0.5× viewport** (`DRAW_DISTANCE`) — the ONLY bound on mounted cells now                                                                                                   | 2× viewport                                                                                                                         |
-| `maxItemsInRecyclePool` | 15                                                                                                                                                                          | 15 (`FLASHLIST_DEFAULTS.fullScreen`)                                                                                                |
-| `CellRendererComponent` | `useFlashListPerformance().CellRendererComponent` (tracks mounted cells, see below)                                                                                         | Same                                                                                                                                |
-| Row component           | `PantryItemCard`: swipeable + `useFragment`                                                                                                                                 | `SwipeableListItem`: swipeable + checkbox + image + `useFragment` + slide animation — heavier to mount                              |
+|                         | Pantry (`PantryContent`)                                                                                  | Shopping list (`SortableList`)                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Source                  | The replica's rows, every stack of the pantry (`useRowPantry`)                                            | The replica's rows, every line of a tab (`useRowListLines`)                                   |
+| Growth on scroll        | None: `sortedItems` goes to FlashList whole                                                               | None: a tab is whole                                                                          |
+| Row objects             | Each read maps every stack again (`readPantryItemsIn`), so any change to one gives every row a new object | An unchanged line keeps its object, and `wrapItems` keeps its wrapped row, one cache per tab  |
+| Data → FlashList        | Through `useRowPresence`, never `useDeferredValue` — see `flashlist-layout-index-race.md`                 | Same                                                                                          |
+| `drawDistance`          | **0.5× viewport** (`DRAW_DISTANCE`) — the only bound on mounted cells                                     | 2× viewport                                                                                   |
+| `maxItemsInRecyclePool` | 15                                                                                                        | 15 (`FLASHLIST_DEFAULTS.fullScreen`)                                                          |
+| `CellRendererComponent` | `useFlashListPerformance().CellRendererComponent` (tracks mounted cells, see below)                       | Same                                                                                          |
+| Row component           | `PantryItemCard`: swipeable, reads its own row by id                                                      | `SwipeableListItem`: swipeable + checkbox + image, reads its own row by id — heavier to mount |
 
-FlashList decides whether a cell re-renders by `item` identity (`ViewHolder`'s memo
-is `prevProps.item === nextProps.item`) — but it re-renders EVERY mounted cell when
-its own `data`, `ListFooterComponent` or `onEndReached` prop changes identity, and it
-names them in its re-render reason. That, not row identity, was the pantry's cost:
-the client render window changed the data array AND `handleEndReached`'s identity on
-every growth. Both are gone; `onEndReached` is now ref-stable.
+**What renders a cell again.** `ViewHolder` is memoised on its props and renders its
+content again only for a new `item`, `extraData` or `renderItem` (or another target), so
+one new identity among the last two renders every mounted cell. A new `data` array,
+`ListFooterComponent` or `onEndReached` renders FlashList's container alone: each cell is
+compared, and one whose `item` is the same object keeps its content. So `renderItem` lives
+at module scope, `extraData` is a primitive or stable, and an unchanged row keeps its
+object. (@shopify/flash-list 2.3.3, `ViewHolder.js`)
 
-## Cache merge and the persisted connection
+The pantry's rows therefore all render their wrapper again when one stack changes, while
+the shopping list renders the changed line alone.
 
-`ShoppingList.itemsConnection` (and the pantry's) use `itemsConnectionFieldPolicy()`
-with `keyArgs: ['filters']` — `first` is not a key arg. The merge is "authoritative
-first page": a response with `hasNextPage: false` replaces the whole connection; one
-with `hasNextPage: true` replaces the first page's worth of edges and keeps edges
-loaded by later `fetchMore` calls (minus any id the fresh page now carries). An
-empty or partial response cannot wipe a populated list unless `totalCount === 0`.
-The policy's `read()` drops edges whose node has been evicted, which is what lets a
-delete leave the list query complete without touching the edges array.
-
-The cache is persisted to MMKV as-is, so on a cold start the list paints the
-**entire** stored connection, and a page-1 refetch does not shrink it. Two
-consequences:
-
-- A relaunch does not exercise pagination. To measure a real `after:` fetch, sign
-  out and back in (`performLogoutCleanup` runs `client.clearStore()` and clears the
-  persisted cache), or use a list never scrolled past page 1 on that device.
-- A cold start with a long stored connection pushes every stored node through the
-  pipeline at once; a cold cache paints 25 rows and fetches the rest on demand
-  (362 ms vs 650–750 ms initial load in the runs below).
+An online list, such as purchase history, still pages through Apollo: its connection
+merges with `mergeConnectionByNodeId` ([`apollo-client-patterns.md`](apollo-client-patterns.md)).
 
 ## What an append costs (measured)
+
+These runs are from a paged shopping list fed by Apollo, so they hold for an online list
+that pages; the pantry and the shopping list no longer append.
 
 | Run (2026-08-20)                                               | Result                                                                                                                                                                                                |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,80 +42,18 @@ consequences:
 | 43 items, page size 25, rows cached per node, cold cache       | Page-2 `after:` fetch 271 ms on the wire; **0 long frames (>32 ms)** across the 20 s report that contains it; new rows visible within ~7 frames.                                                      |
 | 95 → 43 items by deleting 52 rows in 110 s                     | 132 data-reference changes, 27 long frames, 777 ms peak. That is the per-write cost: optimistic write + response + subscription event + **a full page refetch of the list query per delete** (below). |
 
-The pantry's local-window appends never registered a long frame in any run.
+## What re-reads a list behind a write
 
-## Refetch after every write — root cause and fix
+**A subscription result that names a row by id alone is never cached.** Written to
+Apollo's cache, it makes a bare `{ id }` entity: a watched list's node then lacks every
+other field its query selects, and Apollo fetches the whole page to repair it, once per
+delete (measured 2026-08-20 on the Android dev build; with the envelope uncached, three
+deletes on each list made no list query). The app's one subscription, `FeedPokes`, is
+`fetchPolicy: 'no-cache'`, and the feed pulls the rows it names (`useChangeFeed.ts`).
 
-Every pantry delete was followed by a `GetPantry` round-trip (`itemsFirst: 100`),
-and shopping-list writes by both `GetShoppingListItemsFiltered` variants. No code
-asked for those refetches; Apollo issued them to repair an incomplete cache result,
-and the thing that made the result incomplete was the **event subscription
-envelope**:
-
-1. `removeItem` evicts the row before the mutation fires (so the removal survives
-   an offline queue) and leaves the connection edge in place; the `read()` policy
-   hides it while the reference dangles.
-2. The server pushes `PantryEvents` / `MyShoppingListsEvents` for the delete
-   before the mutation resolves. The envelope selects `node { __typename id }`.
-3. A cacheable subscription result is normalised: the evicted entity is re-created
-   as a bare `{ id }`. The edge stops dangling, the node now lacks every other
-   field the list query selects, and the watched result is incomplete. Apollo's
-   `scheduleNotify` → `reobserveCacheFirst` finds the cache cannot satisfy the
-   query and fetches it — one full page per delete.
-4. The pantry handler saw `isPendingDelete` and returned early without re-evicting,
-   so nothing healed the cache first. The shopping-list handler re-evicts its own
-   deletes synchronously inside `onData`, and only avoided the refetch because
-   Apollo defers the notify by a tick — a timing dependency, not a guarantee.
-
-**Fix:** the subscription is `fetchPolicy: 'no-cache'`, as the change feed that
-replaced the per-list subscriptions still is (`useChangeFeed.ts`): its handlers
-read back what an event names, so nothing needs the envelope in the cache.
-
-**Validated on device (2026-08-20, Android dev build):** three pantry deletes and
-three shopping-list deletes produced zero list-query refetches — every
-`DeletePantryItem` / `RemoveItemFromShoppingList` now stands alone in the
-`consoleLink` log, where the control run showed each followed by `GetPantry` or both
-`GetShoppingListItemsFiltered` variants. `Data Ref Changes` per pantry delete fell
-from 3 to 2; no new long frames were recorded during the deletes; the subscription
-events still arrive (they log, they are just not written to the cache).
-
-**Rule:** a subscription result that names a row by id alone is never cached. No
-event subscription runs now: the app's one subscription, `FeedPokes`, is uncached and
-the feed pulls the rows.
-
-## Hidden Recipes tab re-ran discovery on every pantry write — root cause and fix
-
-Visible in the delete logs as `RecipeMain` re-rendering and `ItemList.items`
-changing after every `DeletePantryItem` while the **Pantry** tab was focused.
-`HomeTabs` runs `inactiveBehavior: 'none'`, so the Recipes tab stays mounted, and
-`useRecipeDiscovery` held a live `GetPantry` watcher through
-`usePantryManagement`. Each pantry write therefore:
-
-1. re-rendered the hidden `RecipeMain`;
-2. changed the discovery fetch key (`fetch|${pantryItems.length}`), re-running the
-   discovery effect; and
-3. because the discovery cache is keyed by the ingredient list, which the delete
-   had just changed, **called the recipe API again** (`searchRecipesByIngredients`)
-   from a hidden tab — the `ItemList.items` change was that response landing.
-
-**Fix:** `usePantryQuery` / `usePantryManagement` take a `PantryQueryOptions`
-argument (`skip`, `fetchPolicy`). `useRecipeDiscovery` tracks focus with
-`useFocusEffect` (the repo's preference over `useIsFocused`) and passes
-`{ skip: !isFocused, fetchPolicy: 'cache-first' }`: while blurred there is no
-watcher, and `usePreservedValue` holds the last result so nothing downstream
-moves; on focus it resumes from the cache the Pantry tab keeps current — no
-round-trip, because Apollo resets a re-enabled query to its initial policy and
-`cache-first` makes that a cache read — and discovery refreshes once if the pantry
-changed meanwhile. Starts focused because tabs are lazy (the screen mounts on its
-first focus); a blurred first render would fire a throwaway random-mode fetch.
-
-**Rule:** a screen that reads another tab's query as a secondary consumer must
-stand its watcher down while blurred. `inactiveBehavior: 'none'` keeps the tree
-mounted; it does not make every watcher in it free.
-
-`useRecipeDiscovery` no longer reads the pantry (it ranks through the server's
-suggestions), so no hook needs the gate today; the rule stands for the next
-secondary consumer.
+**A screen that reads another tab's online query as a secondary consumer stands its
+watcher down while blurred.** `HomeTabs`' `inactiveBehavior: 'none'` keeps a hidden tab's
+tree mounted, watchers included, so each write in the tab in front would run them.
 
 ## Reading the instrumentation
 
@@ -224,18 +144,11 @@ visual change.
 Net: the pantry's hitching is fixed; its frame-rate ceiling (~58 fps on a 96 Hz
 panel) is GPU-bound and unsolved.
 
-## Disposition of the earlier investigation's issues
+## What saving the cache costs
 
-| #   | Then                                                                        | Now                                                                                                                                                                                                          |
-| --- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Append-only merge never prunes; cache grows; cross-screen slowdown          | Merge is authoritative-first-page with a resilience guard (above). The surviving tail is the offline-first cold-start data, by design; deletes remove edges via `cache.modify`. **Closed (by design).**      |
-| 2   | `extractItems` rebuilt arrays every render; cascade through the pipeline    | `useConnectionData` → `extractNodes` inside compiled hooks; the `SortableList.items` tracker shows one reference change per page. **Closed.**                                                                |
-| 3   | Cache persistence serialises the whole cache on screen transition           | The save compares top-level keys by identity before any `JSON.stringify`; a detail-screen visit serialises once (~178 KB, median ~5 ms, p90 under 8 ms on an SM-S908U1, measured 2026-09-12). **Mitigated.** |
-| 4   | `resortEdges` sorts every `itemsConnection` variant on sort-changing events | Gone: the lists are rows (`useRowListLines`), with no connection to re-sort. **Closed.**                                                                                                                     |
-| 5   | No `maxItemsInRecyclePool` on either list                                   | Both lists use `FLASHLIST_DEFAULTS.fullScreen.maxItemsInRecyclePool` (15). **Closed.**                                                                                                                       |
-| 6   | `useDeferredValue` always on for the shopping list                          | Removed from all three lists — it opened the `not enough layouts` crash (`flashlist-layout-index-race.md`); the throughput it hid was issue 2 + per-array rows, fixed instead. **Closed.**                   |
-| 7   | Apollo watchers keep running on hidden tabs (`freezeOnBlur`)                | `HomeTabs` deliberately uses `inactiveBehavior: 'none'` — the background work is the accepted price of avoiding multi-second resumes (`.claude/rules/navigation.md`). **Closed (by design).**                |
-| 8   | Dead `ShoppingList.items` merge policy                                      | Removed. **Closed.**                                                                                                                                                                                         |
+The save compares top-level keys by identity before any `JSON.stringify`, so a
+detail-screen visit serialises once: about 178 KB, median ~5 ms, p90 under 8 ms
+(SM-S908U1, measured 2026-09-12).
 
 ## Instrumentation coverage — a scoped decision, not a backlog
 

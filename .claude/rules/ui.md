@@ -41,7 +41,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A tab header is its title and at most two actions for that tab; app-wide controls live on Today.
 - A title that names a switchable thing switches it (`header.switchable`); no separate action opens the same picker.
 - One way in per action: a menu or sheet never repeats an action a visible control offers.
-- A control in a header's action row carries the header action box (padding `xs`, 44 dp target).
+- A control in a header's action row carries the header action box: `theme.sizes.touchTarget.min`, 48 dp on Android and 44 pt on iOS (`gutterTargetGeometry`).
 - `scroll` and `none` pad by the bottom inset plus `pageBottom`; a `list` child reads `useScreenListInset()`.
 - Every scrolling page keeps a focused field above the keyboard; an action that must stay reachable while typing goes in `footer`.
 - `leadIn={false}` only where the first child brings its own lead-in.
@@ -76,7 +76,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A search field holds only the query and its clear control, and every screen draws `SearchBar`; at most one control sits beside it (`accessory`), and it sorts or filters the list.
 - Search runs on the keyboard's Search key; no submit button.
 - A chip is `Chip`, a row of them `ChipScrollRow`; a count sits in a badge; no per-item colour or drawing.
-- A selectable chip is the kit `Chip`, never a `Button` whose variant flips on its own press: the press-spring commit drops the label colour on Android. (react-native-reanimated 4.8.1, upstream #10622; seen on a device)
+- A selectable chip is the kit `Chip`, never a `Button` whose variant flips on its own press.
 - A count badge is the only sign a control is active; a filtered list hides what describes the whole pantry (the stock-check banner).
 - Store mode is its own screen; the main shopping list carries no aisle UI.
 
@@ -155,7 +155,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`).
 - Render code formats money through `useMoney` or `useFormatCurrency`.
 
-## API facts the UI shows (`@muzhaqi16/api-schema` 5.0.0-b7d020b)
+## API facts the UI shows (the installed `@muzhaqi16/api-schema`)
 
 - A shopping list is linked to a home only at creation (`UpdateShoppingListInput` takes no `homeId`); a home-linked list takes no collaborators.
 - An owner deletes a list and never leaves it: there is no transfer mutation.

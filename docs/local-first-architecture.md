@@ -28,16 +28,18 @@ carries to a new phone, so nothing secret or an account's goes there.
 - **Every scope a person changes offline is rows in the local replica** (`src/replica/`, §6): shopping
   lists, pantries and homes with their storage locations, meal plans and templates, the account, the
   recipes the person wrote or saved and the stores they or their homes own. The server's change feed
-  fills them (§1a). Their screens read rows through their feature's hooks, which return the generated
-  row types (`*Rows.generated.ts`), and none of them reads Apollo's cache for a held row. Online-only
+  fills them (§1a). Their screens read the app's own types, written in a `domain/` folder: the
+  entity's data module (`src/entities/<entity>/*Data.ts`) maps the generated row types
+  (`*Rows.generated.ts`) to them. None of them reads Apollo's cache for a held row. Online-only
   data reads through Apollo `InMemoryCache`,
   persisted to MMKV as one blob (`ApolloCachePersistence.ts`):
   `cache.extract()` / `cache.restore()`, so connection wrappers (`edges`, `pageInfo`) survive across
   launches. The only changes on the way are pruning `__META.extraRootIds` whose entity is gone, and
   skipping a save when no entity changed. The blob is stored with its shape (`apollo-cache-version`,
-  `shape-11`; a mismatch wipes it) and the language it was answered in (`apollo-cache-language`, which
-  the `languageChanged` resync reads). `cache.write/modify/evict/gc` are wrapped in `client.ts` to
-  re-persist (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
+  `CURRENT_CACHE_VERSION`; a mismatch wipes it) and the language it was answered in
+  (`apollo-cache-language`, which the `languageChanged` resync reads). `onCacheWrite`
+  (`src/apollo/utils/onCacheWrite.ts`) wraps `cache.write/modify/evict/gc` so each re-persists it
+  (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
   `useAppStateLifecycle` calls `flushCachePersistence()` (`ApolloCachePersistence.flushPending`) to write
   the owed snapshot immediately; a no-op when nothing is owed (see §6).
 - Default fetch policy `cache-and-network` → instant cache read + background refresh; after the first
@@ -210,10 +212,10 @@ changed. The write's `baseline` holds that fragment as the person saw it, and `c
 (`conflictRead.ts`) compares it with the server's row.
 
 `apply` gives the same result from the same variables, inputs and rows, because it runs again whenever
-the server's copy under it changes. `sous-chef/local-write-is-deterministic` bans clocks, id minting and
-store reads there: what it cannot re-derive is read once in `capture` and goes in `inputs`, which are
-queued with the write, so they are JSON. What is known only after the write is made goes in through
-`amend`, before the send.
+the server's copy under it changes. `sous-chef/local-write-is-deterministic` bans clocks (`todayKey`
+too), id minting and store accessors there and in the helper modules it runs through: what it cannot
+re-derive is read once in `capture` and goes in `inputs`, which are queued with the write, so they are
+JSON. What is known only after the write is made goes in through `amend`, before the send.
 
 A write shows everything it changes, including what the server does because of it. A check-in adds its
 store to the usual stores of the household and the shopper, so those rows are in the check-in's row
@@ -376,8 +378,8 @@ feed then reads the account in full.
 Rather than temp-ids + server reconciliation, **the client mints the real id at create time** and sends
 it as the create input's `id`. `generateEntityId()` (`src/utils/generateEntityId.ts`, backed by
 `@paralleldrive/cuid2`) returns a **cuid2** matching the backend's current `@default(cuid(2))` format.
-The server's id validator (`sous-chef-api/packages/core/src/utils/common/validateId.ts`,
-`/^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/`) accepts both cuid2 **and** the older cuid v1
+The server's id check (`DATABASE_ID_REGEX`, in `sous-chef-api`'s
+`packages/core/src/utils/validators/schemas.ts`) accepts both cuid2 **and** the older cuid v1
 (`c` + 24 chars), so ids minted by a previous app version stay valid; only new ids use cuid2.
 
 Consequences (this dissolves the entire temp-id problem class):
@@ -404,8 +406,8 @@ row in `src/entities/<entity>/`, so every add surface builds the same row:
   create knows. Barcode, pantry detail and filtered pantry add through `useAddShoppingRows`.
 - **`completeLocalStack`** (`src/entities/pantryItem/localStackRow.ts`) — a created stack, complete for
   every screen reading a stack, list and detail.
-- **`localBrand`, `localUnit`, `localStorageLocation`** (`src/entities/brand`, `unit`, `storageLocation`)
-  — the nested record a pending edit names: as held, else complete enough that no row reads a hole.
+- **`localBrand`, `localStorageLocation`** (`src/entities/brand`, `storageLocation`) — the nested
+  record a pending edit names: as held, else complete enough that no row reads a hole.
 
 **A pantry use moves the amount a person reads.** `amountLeft` is the server's, and `amountLeftOf`
 (`src/entities/pantryItem/domain/stockDisplay.ts`) is the client's copy of its rule for the moments before an answer, so
@@ -561,7 +563,9 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and
   surfaces its own error. On success it calls `queueManager.requestDrain()` (covers API-recovery where
   `isOnline` never flipped). GraphQL/validation errors pass through to the hook.
-  `NEVER_QUEUE_OPERATIONS` (auth) forward straight to transport. A queue at `MAX_QUEUE_SIZE` (500) with
+  A write that needs an identity or a session (`isNeverQueued`, from its `defineOnlineWrite`) is never
+  queued: it goes straight to transport, though an identity write made while the API is out of reach
+  is refused with `OfflineRejectedError` like any online write. A queue at `MAX_QUEUE_SIZE` (500) with
   nothing terminal to evict refuses the enqueue, and `withdrawUnqueueableWrite` withdraws the local
   write.
 
@@ -768,7 +772,7 @@ the reference data offline reads use:
    the server has not taken (§5). At launch `restorePersistedCache` hands it to `pendingWrites.restore`,
    so every queued write shows on its rows from the first paint. A sign-in does the same
    (`queueManager`), since a session end cleared the pending writes.
-2. **Raw cache persistence** (`ApolloCachePersistence` + the `client.ts` write wrapper).
+2. **Raw cache persistence** (`ApolloCachePersistence` + `onCacheWrite`).
    No local write reaches Apollo's cache, so none reaches the blob. It is re-persisted debounced ~3s and flushed on app **background** via
    `flushCachePersistence()` (§1). A kill inside the debounce loses only server data the next read
    brings back, never a write, so this store may be slow, late or lost without harm, which is what lets
@@ -793,9 +797,10 @@ as rows in one
 encrypted SQLite database (`src/replica/`, opened by `src/replica/localReplica.ts` over every scope a
 feed adapter declares), and only there: [`data-tiers.md`](data-tiers.md). Each kind's feed lands its pages there (§1a). A write declared with
 `defineRowWrite` changes rows through its `rows` part (§2), and the kernel derives `ROW_MUTATORS` from
-every feature's `*_ROW_WRITES`. Read hooks answer from rows through `useTableRead`, cached by the
-tables' versions, and return the generated row types, whole or not at all: `useRow`, `useRows` and
-`heldRow` (`src/replica/useRow.ts`) by id, Drizzle for the rest.
+every feature's `*_ROW_WRITES`. An entity's data module reads rows through `useTableRead`, cached by
+the tables' versions: `useRow`, `useRows` and `heldRow` (`src/replica/useRow.ts`) by id, Drizzle for
+the rest. They answer the generated row types, whole or not at all, and the module maps them to the
+app's types before a hook returns them.
 
 Every query outside the kernel is Drizzle: `rowDb(store)` over the query tables generated beside each
 `RowTable` (`shoppingListItemRows` in `listRows.generated.ts`), and a write filters with
@@ -838,8 +843,9 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   writes queued behind it to the kept row (§ 5). Custom (non-catalog) shopping items always keep the
   cuid.
 - **Meal-plan items converge on a natural key.** The server returns the existing row for a matching
-  (mealPlanId, date, mealType, recipeId). The write's `commit` lists it (`adoptServerMealPlanItem`),
-  and `reconcileCreateMealPlanItemReplay` moves the writes queued behind the minted id.
+  (mealPlanId, date, mealType, recipeId). The answer lands as that row and the minted one goes with
+  the write, which has no `commit`; `reconcileCreateMealPlanItemReplay` moves the writes queued behind
+  the minted id.
 - **Replay parity holds by construction.** `commit` runs for a foreground answer and a replay's alike,
   so `REPLAY_RECONCILERS` is left with what only a replay has: moving the writes queued behind a merged
   row onto the survivor. A queueable mutation takes no `update` of its own, which no replay would run
@@ -1008,8 +1014,7 @@ replay only after their parent has landed — the drain reads the parent referen
 - **Client-supplied `id`** is accepted on every named client-create input: `CreatePantryItemInput`,
   `BatchAddShoppingListItemInput`, `CreateShoppingListInput`, plus `createHome` /
   `createStorageLocation` / `createMealPlan(Item)` / `createMealTemplate` / `createRecipe` (top-level).
-  Format: cuid2 (validator `/^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/` also accepts legacy cuid v1
-  and 24-char hex); omitted → Prisma `@default(cuid(2))`. Note `createShoppingList`
+  Format: cuid2 (`DATABASE_ID_REGEX` also accepts legacy cuid v1 and 24-char hex); omitted → Prisma `@default(cuid(2))`. Note `createShoppingList`
   (like `createHome` & co.) answers a duplicate replay with its row and `converged: true`, and adds
   only the lines its first send missed that carry their own id or key.
 - **NOT id-capable by design:** `createNotification` (system/cross-user generated).

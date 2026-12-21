@@ -360,9 +360,12 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
   through the C++ ShadowTree, with no React re-render, as long as theme reads
   happen inside the factory. `styles.useVariants({ … })` carries runtime flags
   instead of conditional theme reads, and the variants are read from what it
-  returns: the sheet ignores them. Unistyles 3 styles are proxies, and two of
-  them spread through Reanimated's `StyleSheet.flatten()` lose their native
-  binding, which is why an element takes one `styles.*` entry.
+  returns: the sheet ignores them. Styles merge in an array, in its order, and
+  are never object-spread. Two themed styles in one array both follow a theme
+  change, on a plain node and on one with a Reanimated CSS transition
+  (react-native-unistyles 3.9.1, react-native-reanimated 4.8.1; Android 16
+  emulator, iOS unchecked). Lint takes one `styles.*` entry per array all the
+  same (`combinedUnistyles`).
 - **`withUnistyles(Component)`** wraps a third-party component taking
   theme-derived props, so only the wrapper re-renders on a theme tick. The
   shared wrappers are in `src/components/atoms/themedComponents.tsx`

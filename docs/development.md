@@ -19,7 +19,7 @@ organized see [`architecture.md`](architecture.md).
 
 ## Prerequisites
 
-- **Node.js `>= 22.11.0`**
+- **Node.js**, at the version `engines` in `package.json` names
 - A working React Native environment for
   [Android](https://reactnative.dev/docs/set-up-your-environment?platform=android)
   and/or [iOS](https://reactnative.dev/docs/set-up-your-environment?platform=ios)
@@ -40,13 +40,13 @@ organized see [`architecture.md`](architecture.md).
 git clone https://github.com/muzhaqi16/sous-chef-rn.git
 cd sous-chef-rn
 export NODE_AUTH_TOKEN=$(gh auth token)   # see Prerequisites
-npm install            # runs patch-package + generates src/config/env.generated.ts
+npm install            # also generates src/config/env.generated.ts
 cp .env.example .env   # fill in your values
 npm run codegen        # generate GraphQL types from the schema
 ```
 
-`postinstall` runs `patch-package` and `scripts/generate-env.js`, which turns
-your `.env` into `src/config/env.generated.ts`. If you edit `.env`, re-run:
+`postinstall` runs `scripts/generate-env.js`, which turns your `.env` into
+`src/config/env.generated.ts`. If you edit `.env`, re-run:
 
 ```bash
 npm run genenv
@@ -170,7 +170,7 @@ Run after **any** `.graphql` change and after moving `@muzhaqi16/api-schema` to 
 npm run codegen
 ```
 
-Two steps run in order:
+The `codegen` script in `package.json` runs these in order:
 
 1. `codegen:schema` — writes `src/graphql/generated/schema.graphql` from the
    first of these that applies, and prints which one it took:
@@ -195,8 +195,14 @@ Two steps run in order:
    `npm run typecheck`, here and in CI, and installing the published package
    clears it. No such mutation has existed yet, so the exact error is unrecorded.
 
-2. `graphql-codegen` — emits `*.generated.ts` next to each operation file; one it no longer writes is deleted (`codegen.ts`'s
-   `beforeAllFileWrite` hook)
+2. `codegen:readers` — writes `src/graphql/readers/<type>Readers.graphql`, what
+   the queries read on a type, for each `...<Type>Readers` a mutation spreads.
+3. `graphql-codegen` — emits `*.generated.ts` next to each operation file; one it no longer writes is deleted (`codegen.ts`'s
+   `beforeAllFileWrite` hook).
+4. `codegen:versioned` — writes the types whose rows carry a server `version`,
+   for `answerOrderingLink`.
+5. `codegen:rows` — writes the replica's tables from what each feed's pull
+   documents select, and `src/replica/releasedTables/<version>.json`.
 
 The version is pinned exactly; every version is a prerelease, so a range
 matches none. A version names what was built,
@@ -215,7 +221,8 @@ Before the client ships, the pin moves to the version `prod` names; the
 release check holds the release to what production serves
 (`.github/actions/release-check`).
 
-`schema.graphql` is committed; the rest of the output is gitignored.
+`schema.graphql` and `src/replica/releasedTables/<version>.json` are committed;
+the rest of the output is gitignored. CI fails when either is stale.
 
 ```bash
 npm run codegen:watch          # regenerate on change while developing
@@ -616,9 +623,9 @@ what one run would count and holds it to `jest.config.js`'s threshold. Locally,
 
 Every whole-tree gate runs somewhere: the cheap ones in `pre-commit`, the
 expensive ones in `pre-push` (§ Git hooks), and all of them again in
-`pr-checks.yml`. Five run in CI only: `codegen:schema -- --check`,
-`find-stale-cache-fields --check`, `check-bundled-secrets --self-test`
-(`pr-checks.yml`), `check-build-provenance` (the build workflows) and
+`pr-checks.yml`. These run in CI only: `codegen:schema -- --check`, the released
+tables' check, `find-stale-cache-fields --check`, `check-bundled-secrets
+--self-test` (`pr-checks.yml`), `check-build-provenance` (the build workflows) and
 `release-check` (a store build).
 
 `check-compiler-bailouts` (pre-push) guards a file COUNT; separately, WHICH
@@ -830,7 +837,7 @@ Pipelines, environments, and secrets: [`CI_CD.md`](CI_CD.md) and
 
 | Command          | Description                                          |
 | ---------------- | ---------------------------------------------------- |
-| `codegen`        | Schema pull + types                                  |
+| `codegen`        | Every step of § GraphQL codegen                      |
 | `codegen:schema` | Schema pull only                                     |
 | `codegen:watch`  | Regenerate on change                                 |
 | `genenv`         | Regenerate `src/config/env.generated.ts` from `.env` |
@@ -917,7 +924,7 @@ of it.
 
 **Android autofill offers nothing on a screen** — the screen's views report
 that they are not laid out, so no autofill session starts
-(react-native-screens#3130, open); saving a password still works. Diagnose with
+(react-native-screens#3130, open), and nothing typed there is offered for saving. Diagnose with
 `adb shell cmd autofill set log_level verbose` and
 `adb logcat | grep -E "AutofillSession|not laid out|no node"`, then set the log
 level back to `off`.
