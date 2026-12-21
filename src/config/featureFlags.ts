@@ -58,9 +58,8 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   recipeCaptureText: true,
   recipeCaptureUrl: true,
   // Saved Recipes narrowed by what the pantry covers (the API's
-  // `Recipe.pantryMatch`); off, by search, folder and tag. Goes on once production
-  // answers it and a library of several hundred is timed on a release build.
-  savedRecipeMatching: false,
+  // `Recipe.pantryMatch`); off, by search, folder and tag.
+  savedRecipeMatching: true,
   // Store mode: the list walked aisle by aisle on a screen of its own, which a
   // user turns on in Settings; off, the shopping list offers no way in.
   storeMode: true,
