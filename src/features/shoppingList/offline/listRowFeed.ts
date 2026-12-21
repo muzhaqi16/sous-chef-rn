@@ -8,10 +8,19 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
+import type { RowStore } from '#replica/rowStore';
+import type { RowKey } from '#replica/rowWrites';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
 } from './listFeed.generated';
+
+/** A list's own row, its lines and its collaborators. */
+export const rowsOfShoppingList = (store: RowStore, id: string): RowKey[] => [
+  { table: SHOPPING_LIST_TABLE.name, id },
+  ...heldUnder(store, SHOPPING_LIST_ITEM_TABLE.name, 'listId', [id]),
+  ...heldUnder(store, SHOPPING_LIST_COLLABORATOR_TABLE.name, 'listId', [id]),
+];
 
 /** The lists over the replica. */
 const LIST_ROWS: RowFeedSpec = {
@@ -19,11 +28,7 @@ const LIST_ROWS: RowFeedSpec = {
   tables: LIST_ROW_TABLES,
   changes: ListFeedChangesDocument,
   snapshot: ListFeedSnapshotDocument,
-  rowsOf: (store, id) => [
-    { table: SHOPPING_LIST_TABLE.name, id },
-    ...heldUnder(store, SHOPPING_LIST_ITEM_TABLE.name, 'listId', [id]),
-    ...heldUnder(store, SHOPPING_LIST_COLLABORATOR_TABLE.name, 'listId', [id]),
-  ],
+  rowsOf: rowsOfShoppingList,
   isOnScreen: id => selectedShoppingListId() === id,
 };
 

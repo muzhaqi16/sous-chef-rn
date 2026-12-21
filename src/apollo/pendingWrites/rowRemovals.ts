@@ -63,3 +63,9 @@ export const settleGone =
     if (!id || !store) return;
     heldReplicaWrites()?.applyServer({ removed: rowsOf(store, id) });
   };
+
+/** A write on one row, with nothing under it, that the server does not have. */
+export const settleGoneRow = (
+  table: RowTable<unknown, unknown>,
+): ReplayReconcilerTable[string] =>
+  settleGone((_store, id) => [{ table: table.name, id }]);

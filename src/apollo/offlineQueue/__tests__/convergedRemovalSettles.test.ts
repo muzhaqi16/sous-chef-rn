@@ -1,9 +1,11 @@
 /**
  * A removal replayed after the server already applied it answers a SUCCESS
- * payload — `converged: true` and no entity — never a not-found. Drained
- * against the schema through the real queue store and failure handler, so a
- * withdrawal would show as the toast it raises.
+ * payload — `converged: true` and no entity — or, once the server has erased
+ * the removed row, a not-found. Drained against the schema through the real
+ * queue store and failure handler, so a withdrawal would show as the toast it
+ * raises.
  */
+import type { DocumentNode } from 'graphql';
 import { useApolloClient } from '@apollo/client/react';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import {
@@ -14,10 +16,21 @@ import {
   clearApolloClient,
   registerApolloClient,
 } from '#apollo/clientRegistry';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import { operationNameOf, rootFieldOf } from '#apollo/utils/documentOperation';
 import { useStore } from '#store';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  DeleteShoppingListDocument,
+  RemoveItemFromShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  DeletePantryDocument,
+  DeletePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import { DeleteStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
+import { DeleteRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import { DeleteMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
+import { DeleteMealTemplateDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
 import { handleQueueFailure } from '../queueFailureHandler';
@@ -33,12 +46,15 @@ interface DeleteArgs {
   input: { id: string };
 }
 
-/** The server answering every `deleteShoppingList` with `payload`. */
-function serverAnswering(payload: Record<string, unknown>) {
+/** The server answering every `document` with `payload`. */
+function serverAnswering(
+  document: DocumentNode,
+  payload: Record<string, unknown>,
+) {
   const asked: string[] = [];
   const resolvers = () => ({
     Mutation: {
-      deleteShoppingList: (_: unknown, { input }: DeleteArgs) => {
+      [rootFieldOf(document)]: (_: unknown, { input }: DeleteArgs) => {
         asked.push(input.id);
         return payload;
       },
@@ -47,9 +63,12 @@ function serverAnswering(payload: Record<string, unknown>) {
   return { resolvers, asked };
 }
 
-/** Drains a queue holding one `DeleteShoppingList` of `list-1`. */
-async function drainQueuedDelete(payload: Record<string, unknown>) {
-  const server = serverAnswering(payload);
+/** Drains a queue holding one `document` removing `list-1`. */
+async function drainQueuedDelete(
+  payload: Record<string, unknown>,
+  document: DocumentNode = DeleteShoppingListDocument,
+) {
+  const server = serverAnswering(document, payload);
   const { result } = renderHookWithApollo(() => useApolloClient(), {
     resolvers: server.resolvers,
   });
@@ -57,7 +76,7 @@ async function drainQueuedDelete(payload: Record<string, unknown>) {
   queueStore.addMutation(
     makeQueuedMutation({
       id: 'delete-list-1',
-      ...queuedMutationFor(DeleteShoppingListDocument),
+      ...queuedMutationFor(document),
       variables: { input: { id: 'list-1' } },
     }),
   );
@@ -74,7 +93,7 @@ async function drainQueuedDelete(payload: Record<string, unknown>) {
 const queued = () =>
   queueStore.getMutationsForUser('user-1').map(m => [m.id, m.status]);
 
-describe('a queued shopping-list delete, replayed', () => {
+describe('a queued removal, replayed', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useStore.getState as jest.Mock).mockReturnValue({
@@ -112,6 +131,36 @@ describe('a queued shopping-list delete, replayed', () => {
     jest.advanceTimersByTime(5000);
     expect(queued()).toEqual([]);
   });
+
+  it.each(
+    [
+      DeletePantryItemDocument,
+      DeletePantryDocument,
+      DeleteStorageLocationDocument,
+      DeleteShoppingListDocument,
+      RemoveItemFromShoppingListDocument,
+      DeleteRecipeDocument,
+      DeleteMealPlanDocument,
+      DeleteMealTemplateDocument,
+    ].map(document => [rootFieldOf(document), document] as const),
+  )(
+    'settles %s as applied, saying nothing, once the server has erased the row',
+    async (_field, document) => {
+      const { asked, withdraw } = await drainQueuedDelete(
+        {
+          __typename: 'NotFoundError',
+          code: ErrorCode.NotFound,
+          message: 'Not found',
+        },
+        document,
+      );
+
+      expect(asked).toEqual(['list-1']);
+      expect(queued()).toEqual([['delete-list-1', QueueStatus.SUCCESS]]);
+      expect(withdraw).not.toHaveBeenCalled();
+      expect(toastService.error).not.toHaveBeenCalled();
+    },
+  );
 
   it('is kept and reported when the server refuses it', async () => {
     const { asked, withdraw } = await drainQueuedDelete({

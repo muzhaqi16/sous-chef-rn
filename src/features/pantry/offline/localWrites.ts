@@ -67,6 +67,8 @@ import {
   type PantryItemFields,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
+import { settleGone } from '#apollo/pendingWrites/rowRemovals';
+import { rowsOfPantry, rowsOfStack } from './pantryRowFeed';
 import {
   bumpStockFields,
   drawInsideFields,
@@ -979,6 +981,7 @@ export const recordPantryStockCheckWrite = defineRowWrite(
 export const deletePantryItemWrite = defineRowWrite(DeletePantryItemDocument, {
   rows: removeItemRows,
   prepare: asQueued,
+  gone: settleGone(rowsOfStack),
 });
 // A delta queued against a stack the server has since merged into another
 // (USM-3) lands on the survivor: deltas move with it, while a set or a
@@ -1038,6 +1041,7 @@ export const updatePantryWrite = defineRowWrite(UpdatePantryDocument, {
 });
 export const deletePantryWrite = defineRowWrite(DeletePantryDocument, {
   rows: removePantryRows,
+  gone: settleGone(rowsOfPantry),
 });
 export const markPantryAsDefaultWrite = defineRowWrite(
   MarkPantryAsDefaultDocument,

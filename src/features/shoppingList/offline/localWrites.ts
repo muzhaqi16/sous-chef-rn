@@ -83,6 +83,8 @@ import {
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
+import { settleGone, settleGoneRow } from '#apollo/pendingWrites/rowRemovals';
+import { rowsOfShoppingList } from './listRowFeed';
 import {
   markLineBought,
   moveListCounts,
@@ -576,7 +578,7 @@ export const createShoppingListWrite = defineRowWrite(
 );
 export const deleteShoppingListWrite = defineRowWrite(
   DeleteShoppingListDocument,
-  { rows: deleteListMutator },
+  { rows: deleteListMutator, gone: settleGone(rowsOfShoppingList) },
 );
 export const updateShoppingListItemWrite = defineRowWrite(
   UpdateShoppingListItemDocument,
@@ -591,7 +593,12 @@ export const updateShoppingListItemWrite = defineRowWrite(
 );
 export const removeItemFromShoppingListWrite = defineRowWrite(
   RemoveItemFromShoppingListDocument,
-  { subject: { deletes: true }, rows: removeRowsMutator, prepare: asQueued },
+  {
+    subject: { deletes: true },
+    rows: removeRowsMutator,
+    prepare: asQueued,
+    gone: settleGoneRow(SHOPPING_LIST_ITEM_TABLE),
+  },
 );
 export const bulkRemoveItemsFromShoppingListWrite = defineRowWrite(
   BulkRemoveItemsFromShoppingListDocument,

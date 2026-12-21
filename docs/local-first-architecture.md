@@ -696,10 +696,14 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
   other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
   first refused row is `Settled.refusedElement`, which the sending hook tells the person.
-- **A replay refused because its row is gone can settle silently.** An operation listed in
-  `GONE_REPLAYS` (`replayRegistry.ts`: notification mark-read and delete, meal-plan item delete) treats a replayed
-  `NotFoundError` as settled: its reconciler removes the row locally and the entry dequeues with no
-  failure toast, since the user's intent (read or gone) already holds.
+- **A replay refused because its row is gone can settle silently.** A write that declares `gone`
+  (collected into `GONE_REPLAYS`, `replayRegistry.ts`) treats a replayed `NotFoundError` as settled:
+  its reconciler removes the row and what sits under it locally, and the entry dequeues with no
+  failure toast, since the user's intent (read or gone) already holds. Notification mark-read
+  declares one, and so does every delete of a row the server may have erased: a stack, list, list
+  line, recipe, meal plan, template, or a meal on either, which goes once the replay window has
+  passed, and a pantry or storage location, which goes with its home. Removing several list lines
+  needs none: the server ignores a line that is gone.
 - **Replay reconcilers read the UNMASKED result.** Data masking applies only to the value
   `client.mutate` returns, so `executeMutation` captures the payload in an `update` callback and hands
   that to `reconcileReplaySuccess`; a reconciler reading the returned value sees fragment spreads as
