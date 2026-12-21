@@ -1173,7 +1173,7 @@
         "one": "piece",
         "other": "pieces"
       },
-      "spellings": "pieces, pcs, small, medium, large, extra large, extra-large, jumbo"
+      "spellings": "pieces, pcs, ct, count, small, medium, large, extra large, extra-large, jumbo"
     },
     "itm": {
       "symbol": {

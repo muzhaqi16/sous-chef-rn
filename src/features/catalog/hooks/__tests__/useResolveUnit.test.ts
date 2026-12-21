@@ -22,6 +22,7 @@ const HELD: HeldUnit[] = [
   { id: 'unit-carton', name: 'carton', symbol: 'carton', type: 'COUNT' },
   { id: 'unit-can', name: 'can', symbol: 'can', type: 'COUNT' },
   { id: 'unit-cup', name: 'cup', symbol: 'cup', type: 'VOLUME' },
+  { id: 'unit-pc', name: 'piece', symbol: 'pc', type: 'COUNT' },
 ];
 
 const TABLESPOON: HeldUnit = {
@@ -105,6 +106,8 @@ describe('useResolveUnit', () => {
     ['periods and spaces, as the API spells it', 'Fl. Oz.', 'unit-floz'],
     ['its words run together', 'fl.oz.', 'unit-floz'],
     ['its words spaced out', 'fl   oz', 'unit-floz'],
+    ['the count a pack prints', 'ct.', 'unit-pc'],
+    ['that count in full', 'Count', 'unit-pc'],
   ])(
     'resolves a held unit by %s without asking the API',
     async (_how, text, id) => {
