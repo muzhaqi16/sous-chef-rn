@@ -375,6 +375,7 @@
             "mealCount",
             "mealTime",
             "meals",
+            "meals[].mealPlanItemId",
             "meals[].name",
             "newRole",
             "pantryName",
@@ -720,7 +721,7 @@
     },
     {
       "table": "pantry_item_batch",
-      "phoneMade": false,
+      "phoneMade": true,
       "columns": [
         { "name": "id", "kind": "text" },
         { "name": "batchNumber", "kind": "integer" },
