@@ -30,7 +30,7 @@
     "addCustom": "Add \"{{query}}\" as custom meal",
     "searchAllRecipes": "Search all recipes for \"{{query}}\"",
     "yourRecipes": "Your Recipes",
-    "noSavedRecipes": "No saved recipes yet",
+    "noSavedRecipes": "No recipes yet",
     "noResults": "No recipes match your search",
     "addRecipeFailed": "Failed to add recipe. Please try again."
   },

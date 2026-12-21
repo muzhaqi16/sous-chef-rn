@@ -30,7 +30,7 @@
     "addCustom": "Añadir «{{query}}» como comida personalizada",
     "searchAllRecipes": "Buscar «{{query}}» en todas las recetas",
     "yourRecipes": "Tus recetas",
-    "noSavedRecipes": "Aún no hay recetas guardadas",
+    "noSavedRecipes": "Aún no hay recetas",
     "noResults": "No hay recetas que coincidan con tu búsqueda",
     "addRecipeFailed": "No se pudo añadir la receta. Inténtalo de nuevo."
   },
