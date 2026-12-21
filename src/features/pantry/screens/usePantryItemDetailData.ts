@@ -11,6 +11,7 @@ import { isResourceNotFoundError } from '#features/pantry/offline/notFound';
 import { isResourceAccessLostError } from '#apollo/utils/graphqlErrors';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 /** The stack's latest uses, and how many it has in all. */
 interface RecentUsage {
@@ -77,7 +78,7 @@ export function usePantryItemDetailData(itemId: string) {
       }
     : null;
 
-  const refreshAll = async () => {
+  const refreshAll = async (): Promise<RefreshOutcome | null> => {
     if (isUnconfirmed) return null;
     return refetch();
   };
@@ -94,7 +95,7 @@ export function usePantryItemDetailData(itemId: string) {
     hiddenFromViewer,
     mergedIntoId,
     itemLoading,
-    itemError,
+    loadFailed: itemError !== undefined,
     isUnconfirmed,
     refreshAll,
   };

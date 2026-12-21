@@ -1,26 +1,20 @@
 const ts = require('typescript');
 
-/**
- * Types that couple a screen to Apollo. The import boundary keeps the client
- * out of what renders; this is the other half — a hook can hold the client
- * correctly and still hand back one of these.
- */
-const BANNED = [
-  'ApolloError',
-  'ApolloClient',
-  'ApolloCache',
-  'ApolloQueryResult',
-  'InMemoryCache',
-  'NetworkStatus',
-  'ObservableQuery',
-  'FetchResult',
-  'MutationResult',
-  'QueryResult',
-  'SubscriptionResult',
-];
+const LIBRARY = /[\\/]node_modules[\\/]/;
+const APOLLO = /[\\/]node_modules[\\/]@apollo[\\/]client[\\/]/;
 
-const FORMAT =
-  ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType;
+/** Property steps walked: the hook's result, then what a property holds. */
+const DEPTH = 2;
+
+const declaredIn = (symbol, pattern) =>
+  symbol?.declarations?.some(d => pattern.test(d.getSourceFile().fileName)) ??
+  false;
+
+/** An Apollo type's name; an inline one (`__type`) is judged by what it holds. */
+const apolloName = symbol =>
+  symbol && !symbol.name.startsWith('__') && declaredIn(symbol, APOLLO)
+    ? symbol.name
+    : null;
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
@@ -33,7 +27,7 @@ module.exports = {
     schema: [],
     messages: {
       libraryType:
-        '`{{hook}}` hands back `{{banned}}`. A screen that destructures it is coupled to Apollo by TYPE while importing nothing, so the import boundary cannot see it. Return plain values and callbacks: a message rather than an `ApolloError`, a boolean rather than a `NetworkStatus`, what `settleMutation` settled rather than a result object.',
+        "`{{hook}}` hands back Apollo's `{{type}}`. A screen that destructures it is coupled to Apollo by TYPE while importing nothing, so the import boundary cannot see it. Return plain values and callbacks: a boolean or a message rather than an `ErrorLike`, a boolean rather than a `NetworkStatus`, a `RefreshOutcome` rather than what `refetch` resolves to, what `settleMutation` settled rather than a result object.",
     },
   },
   create(context) {
@@ -41,20 +35,49 @@ module.exports = {
     if (!services?.program) return {};
     const checker = services.program.getTypeChecker();
 
-    /** The type itself plus each property one level down, where a leak shows. */
-    const render = (type, node) =>
-      [
-        checker.typeToString(type, node, FORMAT),
-        ...checker
-          .getPropertiesOfType(type)
-          .map(property =>
-            checker.typeToString(
-              checker.getTypeOfSymbolAtLocation(property, node),
-              node,
-              FORMAT,
-            ),
-          ),
-      ].join('\n');
+    /** The Apollo type this type is, or holds within `depth` property steps. */
+    const find = (type, at, depth, seen) => {
+      if (seen.has(type)) return null;
+      seen.add(type);
+      const symbol = type.getSymbol();
+      const named = apolloName(type.aliasSymbol) ?? apolloName(symbol);
+      if (named) return named;
+
+      const same = [...(type.aliasTypeArguments ?? [])];
+      // A union keeps the alias it was written with here.
+      if (type.origin) same.push(type.origin);
+      if (type.isUnionOrIntersection()) same.push(...type.types);
+      const held = [];
+      if (type.flags & ts.TypeFlags.Object) {
+        if (type.objectFlags & ts.ObjectFlags.Reference) {
+          same.push(...checker.getTypeArguments(type));
+        }
+        for (const signature of type.getCallSignatures()) {
+          same.push(
+            checker.getReturnTypeOfSignature(signature),
+            ...signature
+              .getParameters()
+              .map(p => checker.getTypeOfSymbolAtLocation(p, at)),
+          );
+        }
+        const foreign =
+          declaredIn(symbol, LIBRARY) && !declaredIn(symbol, APOLLO);
+        if (depth > 0 && !foreign) {
+          for (const property of checker.getPropertiesOfType(type)) {
+            held.push(checker.getTypeOfSymbolAtLocation(property, at));
+          }
+        }
+      }
+      for (const inner of same) {
+        const found = find(inner, at, depth, seen);
+        if (found) return found;
+      }
+      for (const inner of held) {
+        const found = find(inner, at, depth - 1, seen);
+        if (found) return found;
+      }
+      return null;
+    };
 
     const check = (node, name) => {
       if (!/^use[A-Z]/.test(name)) return;
@@ -68,19 +91,18 @@ module.exports = {
         .getCallSignatures();
       if (!signature) return;
 
-      const rendered = render(
+      const type = find(
         checker.getReturnTypeOfSignature(signature),
         tsNode,
+        DEPTH,
+        new Set(),
       );
-      for (const banned of BANNED) {
-        if (new RegExp(`\\b${banned}\\b`).test(rendered)) {
-          context.report({
-            node,
-            messageId: 'libraryType',
-            data: { hook: name, banned },
-          });
-          return;
-        }
+      if (type) {
+        context.report({
+          node,
+          messageId: 'libraryType',
+          data: { hook: name, type },
+        });
       }
     };
 

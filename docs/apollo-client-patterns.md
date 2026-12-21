@@ -42,8 +42,8 @@ returns plain values and callbacks — `loading` as a boolean, an outcome the
 caller branches on, named functions — and a mutate wrapper hands back what
 `settleMutation` settled (`Settled<TData>`), or its own outcome union, never
 Apollo's own result generic. `sous-chef/hook-returns-no-library-type` resolves
-every feature hook's return type through the checker and fails on a library
-type in it or one property down.
+every feature hook's return type through the checker and fails on a type
+`@apollo/client` declares, in it or in what it holds.
 
 `useFragment` and the masking types belong in the hook that owns the online
 read: it subscribes to the entity and returns the app's values, and the cell

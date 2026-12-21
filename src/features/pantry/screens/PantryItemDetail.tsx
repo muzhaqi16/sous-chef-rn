@@ -67,7 +67,7 @@ const PantryItemDetailContent: React.FC<
     hiddenFromViewer,
     mergedIntoId,
     itemLoading,
-    itemError,
+    loadFailed,
     isUnconfirmed,
     refreshAll,
   } = data;
@@ -130,7 +130,7 @@ const PantryItemDetailContent: React.FC<
     // An unconfirmed create IS a load in progress: the query is skipped and
     // fires the moment the create lands, so the skip must not read as empty.
     loading: itemLoading || isUnconfirmed,
-    error: itemError,
+    error: loadFailed,
     // "Something to show" is the cache entity, not `data`.
     hasResult: !!item,
     isEmpty: !item,
