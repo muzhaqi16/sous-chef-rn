@@ -325,11 +325,22 @@ states. A stack whose packages all go on their own opens empty. A package used
 up or thrown out is not sent, an opened one arrives closed, and one with no date
 stays undated. A refused stack is named once, not for each package (`partOf`).
 
-`ALREADY_EXISTS` counts as sent; a passing failure
-waits (for the connection, or the backoff the queue's error policy gives) and
-sends the same row again; a lasting refusal names the row and skips each row
-that names it. The stored device profile records the last step answered, so a
-launch resumes from there and sends nothing twice.
+`ALREADY_EXISTS` counts as sent, as only this phone's row can hold the id; a
+passing failure waits (for the connection, or the backoff the queue's error
+policy gives) and sends the same row again; a lasting refusal names the row and
+skips each row that names it. The stored device profile records the last step
+answered, so a launch, or a later sign-in to the same account, resumes from
+there and sends nothing twice.
+
+That position holds only for rows no one changes, so from its first send until
+the person closes its end screen an upload keeps the phone's person out
+(`phonePerson`). The welcome screen offers both ways on: sign in to finish it,
+or go on without an account. Going on, or signing in to another account, leaves
+the upload, and an account may then hold the phone's ids: a resend under them
+answers as the first send did, or is refused as another account's. So each later
+upload sends the rows as a copy (`rowCopies.ts`), with every id the phone gave a
+row or a food replaced, wherever it is named, by one derived from the upload's
+own id, which a resumed run derives again.
 
 Once the person has seen what wasn't added, the rows are emptied, `ownsRows`
 turns off, the profile is forgotten and the account's row is read again; the

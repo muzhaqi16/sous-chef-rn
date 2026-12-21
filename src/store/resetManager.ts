@@ -1,6 +1,7 @@
 import type { RootState } from './index';
 import { TRANSIENT_UI_STATE } from './slices/uiSlice';
 import { storage, zustandStorage } from '#store/deviceStorage';
+import { phonePerson } from '#store/deviceProfile';
 import { STORAGE_KEY } from '#store/persistedKeys';
 import { requirePlatform } from '#platform/install';
 import { runSessionTeardown } from './sessionTeardown';
@@ -120,7 +121,10 @@ const runSessionEnd = async (
       ui: true,
       clearApolloCache: true,
     });
-    if (options?.deliberate) get().setNavigationState('auth');
+    // Signed in from a phone whose data hasn't left it: it is there to go back to.
+    const person = get().deviceProfile ? null : phonePerson();
+    if (person) set({ deviceProfile: person });
+    if (person || options?.deliberate) get().setNavigationState('auth');
   });
 };
 

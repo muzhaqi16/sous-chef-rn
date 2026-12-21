@@ -39,7 +39,11 @@ import type { NetworkState } from './slices/networkSlice';
 import { createNetworkSlice } from './slices/networkSlice';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { STORAGE_KEY } from '#store/persistedKeys';
-import { storedDeviceProfile, storeDeviceProfile } from '#store/deviceProfile';
+import {
+  phonePerson,
+  storedDeviceProfile,
+  storeDeviceProfile,
+} from '#store/deviceProfile';
 import { pickFresherSessionTokens } from '#services/auth/sessionTokens';
 import { requirePlatform } from '#platform/install';
 import { logger } from '#utils/environment';
@@ -108,7 +112,7 @@ const restoreDeviceProfile = (): void => {
   // One marked as leaving is finished as the replica opens, never resumed.
   if (!stored || stored.leaving) return;
   const { user, setDeviceProfile, setDeviceUpload } = useStore.getState();
-  setDeviceProfile(stored.profile);
+  setDeviceProfile(phonePerson());
   const upload = stored.upload;
   if (user && upload?.userId === user.id) {
     setDeviceUpload({ account: upload.account, stage: upload.stage });

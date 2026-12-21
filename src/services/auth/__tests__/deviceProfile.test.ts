@@ -31,6 +31,7 @@ import { Telemetry } from '#services/telemetry';
 import { handleStoreRehydration, useStore } from '#store';
 import {
   markDeviceProfileLeaving,
+  recordSignUpOnPhone,
   storedDeviceProfile,
 } from '#store/deviceProfile';
 import { currentViewer } from '#store/sessionAccessors';
@@ -45,6 +46,7 @@ import {
   phoneKeepsData,
   sendPhoneData,
   startWithoutAccount,
+  takeBackPhoneData,
 } from '../deviceProfile';
 import { isRecord } from '#utils/isRecord';
 
@@ -248,6 +250,84 @@ describe('signing in from the phone', () => {
     });
     expect(heldList()).toBe('Weekend');
     expect(sentLists()).toEqual([]);
+  });
+
+  it('goes back to the phone’s person when the session ends before any of it is sent', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server.answers(LoginDocument, signedIn());
+    await authService.login(CREDENTIALS);
+
+    await useStore.getState().endSession('refresh_rejected');
+
+    expect(currentViewer()?.id).toBe('device-1');
+    expect(stage()).toBe('auth');
+    openWithoutAccount();
+    expect(stage()).toBe('main_app');
+    expect(heldList()).toBe('Weekend');
+  });
+
+  it('keeps an upload cut short for its account, or sends it all as a copy once the person has gone on without one', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server
+      .answers(LoginDocument, signedIn())
+      .holds(CreateShoppingListDocument, { times: 1 });
+    await authService.login(CREDENTIALS);
+    addPhoneData();
+    const cutShort = sendPhoneData(jest.fn()).catch(String);
+    await server.receives(CreateShoppingListDocument);
+    await useStore.getState().endSession('refresh_rejected');
+
+    // No one changes the rows meanwhile, a relaunch later either.
+    expect(currentViewer()).toBeNull();
+    await relaunch();
+    handleStoreRehydration(useStore.getState(), undefined);
+    expect(currentViewer()).toBeNull();
+    expect(heldList()).toBe('Weekend');
+
+    act(takeBackPhoneData);
+    expect(currentViewer()?.id).toBe('device-1');
+    expect(stage()).toBe('main_app');
+    act(() => aShoppingList({ id: 'list-2', name: 'Party' }).land());
+
+    await authService.login(CREDENTIALS);
+    expect(useStore.getState().deviceUpload).toEqual({
+      account: 'existing',
+      stage: 'asking',
+    });
+    addPhoneData();
+    await sendPhoneData(jest.fn());
+    await server.release();
+    expect(await cutShort).toContain('The upload stopped');
+    expect(useStore.getState().deviceUpload?.stage).toBe('sent');
+
+    const lists = server
+      .requestsFor(CreateShoppingListDocument)
+      .map(({ input }) => (isRecord(input) ? input : {}));
+    expect(lists.map(({ name }) => name).sort()).toEqual([
+      'Party',
+      'Weekend',
+      'Weekend',
+    ]);
+    expect(new Set(sentLists()).size).toBe(3);
+    expect(sentLists()).not.toContain('list-2');
+  });
+
+  it('asks the account it signed up before a copy, once that account holds part of it', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server.answers(LoginDocument, signedIn());
+    recordSignUpOnPhone('user-1');
+    await authService.login(CREDENTIALS);
+    expect(useStore.getState().deviceUpload?.stage).toBe('sending');
+    await sendPhoneData(jest.fn());
+    await useStore.getState().endSession('refresh_rejected');
+    act(takeBackPhoneData);
+
+    await authService.login(CREDENTIALS);
+
+    expect(useStore.getState().deviceUpload).toEqual({
+      account: 'existing',
+      stage: 'asking',
+    });
   });
 
   it('deletes the phone’s data when the person leaves it out of the account', async () => {

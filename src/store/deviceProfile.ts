@@ -5,6 +5,7 @@
  */
 import { storage } from '#store/deviceStorage';
 import { DEVICE_PROFILE_KEY } from '#store/persistedKeys';
+import { generateEntityId } from '#utils/generateEntityId';
 import { isRecord } from '#utils/isRecord';
 import type { DeviceUploadStage, User } from './slices/authSlice';
 
@@ -16,8 +17,11 @@ export type DeviceProfileEnd = 'account' | 'deleted' | 'uploaded';
 
 /** Where the phone's rows stand on their way to an account, should the app close. */
 export interface StoredUpload {
+  id: string;
   /** The account they go to; a sign-in to another starts again. */
   userId: string;
+  /** The rows go under new ids: an account may hold some under their own. */
+  asCopy: boolean;
   account: 'new' | 'existing';
   stage: DeviceUploadStage;
   after: { table: string; id: string; phase: 'create' | 'finish' } | null;
@@ -30,6 +34,8 @@ interface StoredDeviceProfile {
   signedUp?: string;
   /** Set while the rows go to an account: the phone still owns them. */
   upload?: StoredUpload;
+  /** Set once an upload was left part-way: an account may hold some rows' ids. */
+  idsTaken?: true;
   /** Set while the phone is being emptied: a launch that finds it finishes. */
   leaving?: DeviceProfileEnd;
   /** The version of the units and categories the app ships that its rows hold. */
@@ -80,17 +86,41 @@ export function recordSignUpOnPhone(userId: string): void {
   if (stored) store({ ...stored, signedUp: userId });
 }
 
+/** Whether the rows have started for an account that hasn't taken them over yet. */
+const isUnderWay = (upload: StoredUpload | undefined): boolean =>
+  upload !== undefined && upload.stage !== 'asking';
+
+/**
+ * `stored` with its upload left where it stands. An account that answered a
+ * step holds part of the phone's data, so it is asked before it takes more.
+ */
+function leftPartWay({
+  upload,
+  signedUp,
+  ...stored
+}: StoredDeviceProfile): StoredDeviceProfile {
+  const holdsPart = upload?.after != null && upload.userId === signedUp;
+  return {
+    ...stored,
+    ...(signedUp !== undefined && !holdsPart && { signedUp }),
+    ...(isUnderWay(upload) && { idsTaken: true }),
+  };
+}
+
 /**
  * The upload to `userId` the phone's rows are on, begun at this sign-in or
  * resumed; null when the phone has no rows of its own.
  */
 export function uploadTo(userId: string): StoredUpload | null {
-  const stored = storedDeviceProfile();
-  if (!stored || stored.leaving) return null;
-  if (stored.upload?.userId === userId) return stored.upload;
+  const held = storedDeviceProfile();
+  if (!held || held.leaving) return null;
+  if (held.upload?.userId === userId) return held.upload;
+  const stored = leftPartWay(held);
   const account = stored.signedUp === userId ? 'new' : 'existing';
   const upload: StoredUpload = {
+    id: generateEntityId(),
     userId,
+    asCopy: stored.idsTaken === true,
     account,
     stage: account === 'new' ? 'sending' : 'asking',
     after: null,
@@ -98,6 +128,29 @@ export function uploadTo(userId: string): StoredUpload | null {
   };
   store({ ...stored, upload });
   return upload;
+}
+
+/**
+ * The person whose data is on the phone, free to change it; null with none,
+ * and while an upload is under way, whose position holds only for rows no one
+ * changes.
+ */
+export function phonePerson(): User | null {
+  const stored = storedDeviceProfile();
+  if (!stored || stored.leaving || isUnderWay(stored.upload)) return null;
+  return stored.profile;
+}
+
+/** Whether an upload waits for its account's next sign-in to go on. */
+export const hasUploadUnderWay = (): boolean => {
+  const stored = storedDeviceProfile();
+  return stored !== null && !stored.leaving && isUnderWay(stored.upload);
+};
+
+/** Leaves the upload where it stands: the phone's person may change the rows again. */
+export function leaveUpload(): void {
+  const stored = storedDeviceProfile();
+  if (stored) store(leftPartWay(stored));
 }
 
 export function recordReferenceVersion(reference: string): void {

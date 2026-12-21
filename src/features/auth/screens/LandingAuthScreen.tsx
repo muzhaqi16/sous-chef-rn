@@ -85,14 +85,16 @@ export function LandingAuthScreen() {
           ) : null}
         </View>
 
-        {withoutAccount && !withoutAccount.kept ? (
+        {withoutAccount?.isUploadUnderWay || withoutAccount?.kept === false ? (
           <Text
             role="caption"
             tone="secondary"
             align="center"
-            style={styles.notKept}
+            style={styles.phoneData}
           >
-            {t('withoutAccount.notKept')}
+            {withoutAccount.isUploadUnderWay
+              ? t('withoutAccount.uploadWaits')
+              : t('withoutAccount.notKept')}
           </Text>
         ) : null}
 
@@ -152,7 +154,7 @@ const styles = StyleSheet.create(theme => ({
     marginTop: theme.spacing.xl,
   },
 
-  notKept: {
+  phoneData: {
     marginTop: theme.spacing.sm,
   },
   footerText: {

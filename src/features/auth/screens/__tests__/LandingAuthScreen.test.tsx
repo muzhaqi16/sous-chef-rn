@@ -1,7 +1,10 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { Linking } from 'react-native';
-import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import {
+  aDeviceProfile,
+  signedInFromThePhone,
+} from '#/test-utils/builders/deviceProfile';
 import {
   renderOnDevice,
   standIn,
@@ -10,6 +13,7 @@ import {
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
+import { recordUpload, uploadTo } from '#store/deviceProfile';
 import { getWebAppUrl } from '#utils/environment';
 import { LandingAuthScreen } from '../LandingAuthScreen';
 
@@ -126,6 +130,42 @@ describe('using the app without an account', () => {
 
     expect(offer()).toBeNull();
     expect(screen.getByText(t('withoutAccount.notKept'))).toBeVisible();
+  });
+
+  it('says what an account may hold before going on from an upload cut short', async () => {
+    openLanding({
+      seed: [
+        aDeviceProfile(),
+        signedInFromThePhone(),
+        {
+          land() {
+            const upload = uploadTo('user-1');
+            if (upload) recordUpload({ ...upload, stage: 'sending' });
+            useStore.setState({ user: null });
+          },
+        },
+      ],
+      buildFlags: { useWithoutAccount: false },
+    });
+    expect(screen.getByText(t('withoutAccount.uploadWaits'))).toBeVisible();
+
+    await userEvent
+      .setup()
+      .press(screen.getByText(t('withoutAccount.continue')));
+
+    expect(stage()).toBe('auth');
+    const [title, body, buttons = []] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    expect([title, body]).toEqual([
+      t('withoutAccount.uploadCutTitle'),
+      t('withoutAccount.uploadCutBody'),
+    ]);
+
+    await act(async () => {
+      buttons.find(({ text }) => text === t('labels.continue'))?.onPress?.();
+    });
+    expect(stage()).toBe('main_app');
+    expect(screen.queryByText(t('withoutAccount.uploadWaits'))).toBeNull();
   });
 
   it('goes straight back to the app for someone using it, switched on or off', async () => {

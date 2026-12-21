@@ -1,6 +1,7 @@
-import type { OperationVariables } from '@apollo/client';
+import type { DocumentNode, OperationVariables } from '@apollo/client';
 import { ServerError } from '@apollo/client/errors';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import { anAccount } from '#/test-utils/builders/account';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import {
   aDeviceProfile,
@@ -35,6 +36,10 @@ import {
   AddRecipeToFavoritesDocument,
   CreateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
+import {
+  CreateMealPlanDocument,
+  CreateMealPlanItemDocument,
+} from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateItemDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import {
   AddItemToShoppingListDocument,
@@ -61,7 +66,9 @@ import {
   type ErrorCode,
   ListStatus,
 } from '#graphql/generated/schemaTypes';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { CreateHomeDocument } from '#operations/home/home.generated';
+import { AddDietaryRestrictionDocument } from '#operations/user/user.generated';
 import { encodeRow } from '#replica/rowTables';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
@@ -201,6 +208,11 @@ const rowsSent = (server: EdgeServer) =>
       isRecord(input) && Array.isArray(input.items) ? input.items : [];
     const id = idOf(input) ?? idOf(lines[0]);
     return id === undefined ? [] : [id];
+  });
+
+const signIn = (id: string) =>
+  useStore.setState({
+    user: { id, email: null, isEmailVerified: true, isOnboarded: true },
   });
 
 const keysSent = (server: EdgeServer) =>
@@ -669,9 +681,18 @@ describe('sending the phone’s rows to an account', () => {
     expect(sent(server)).toContain('CreatePantryItem');
   });
 
-  it('goes on from the last row answered when it runs again', async () => {
+  it('goes on from the row it was sending when its session ended', async () => {
     const server = signedInWithPhoneRows(
-      accepting().holds(CreatePantryItemDocument),
+      accepting()
+        .fails(
+          CreatePantryItemDocument,
+          {
+            message: 'Not signed in',
+            extensions: { code: 'UNAUTHENTICATED', disposition: 'FAIL' },
+          },
+          { times: 1 },
+        )
+        .holds(CreatePantryItemDocument),
     );
     const first = runDeviceUpload(jest.fn());
     await server.receives(CreatePantryItemDocument);
@@ -679,19 +700,107 @@ describe('sending the phone’s rows to an account', () => {
     await server.release(CreatePantryItemDocument);
     await expect(first).rejects.toThrow('The upload stopped');
 
-    useStore.setState({
-      user: {
-        id: 'user-1',
-        email: null,
-        isEmailVerified: true,
-        isOnboarded: true,
-      },
-    });
-    await runDeviceUpload(jest.fn());
+    signIn('user-1');
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
 
+    const [cutShort, again] = server.keysFor(CreatePantryItemDocument);
+    expect(again).toBe(cutShort);
     const keys = keysSent(server);
-    expect(new Set(keys).size).toBe(keys.length);
+    expect(new Set(keys).size).toBe(keys.length - 1);
     expect(rowsSent(server)).toContain('template-meal-1');
+  });
+
+  it('sends a copy of its rows under ids of its own once an account may hold theirs', async () => {
+    const server = signedInWithPhoneRows();
+    await runDeviceUpload(jest.fn());
+    const own = rowsSent(server);
+    const before = server.received.length;
+
+    signIn('user-2');
+    server.holds(CreateMealPlanDocument);
+    const cutShort = runDeviceUpload(jest.fn());
+    await server.receives(CreateMealPlanDocument);
+    useStore.setState({ user: null });
+    await server.release(CreateMealPlanDocument);
+    await expect(cutShort).rejects.toThrow('The upload stopped');
+    signIn('user-2');
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+    const copies = server.received.slice(before);
+    const stated = JSON.stringify(copies);
+    expect(own.filter(id => stated.includes(`"${id}"`))).toEqual([]);
+    // The plan is sent again as the row it was: under one id and one key.
+    const ids = copies.flatMap(({ variables: { input } }) => idOf(input) ?? []);
+    expect(new Set(ids).size).toBe(ids.length - 1);
+    for (const id of ids) expect(id).toMatch(/^[a-z][0-9a-z]{23}$/);
+
+    const inputsOf = (document: DocumentNode) =>
+      server
+        .requestsFor(document)
+        .map(({ input }) => (isRecord(input) ? input : {}));
+    const [, home] = inputsOf(CreateHomeDocument);
+    const [, pantry] = inputsOf(CreatePantryDocument);
+    const [, recipe] = inputsOf(CreateRecipeDocument);
+    const [, plan] = inputsOf(CreateMealPlanDocument);
+    expect(pantry?.homeId).toBe(home?.id);
+    expect(plan?.homeId).toBe(home?.id);
+    expect(inputsOf(CreatePantryItemDocument).at(-1)).toMatchObject({
+      pantryId: pantry?.id,
+      item: {
+        inline: {
+          id: expect.stringMatching(/^[a-z][0-9a-z]{23}$/),
+          name: 'Food 12',
+        },
+      },
+      stockAmount: amountOf(1),
+    });
+    expect(inputsOf(CreateMealPlanItemDocument).at(-1)).toMatchObject({
+      mealPlanId: plan?.id,
+      meal: { recipeId: recipe?.id },
+    });
+  });
+
+  it.each([
+    {
+      account: 'new' as const,
+      takes: 'takes the person’s settings, diet and default list',
+      isDefault: true,
+      stated: [UpdateUserPreferencesDocument, AddDietaryRestrictionDocument],
+    },
+    {
+      account: 'existing' as const,
+      takes: 'keeps its own settings, diet and default list',
+      isDefault: false,
+      stated: [],
+    },
+  ])('$account account $takes', async ({ account, isDefault, stated }) => {
+    const server = accepting();
+    deviceClient({
+      server,
+      seed: [
+        aDeviceProfile(),
+        anAccount({
+          id: 'device-1',
+          restrictions: [{ id: 'diet-1', diet: 'KETO' }],
+        }),
+        aShoppingList({ id: 'list-1', isDefault: true }),
+        signedInFromThePhone({ account }),
+      ],
+    });
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([
+      { input: expect.objectContaining({ id: 'list-1', isDefault }) },
+    ]);
+    const others = sent(server).filter(
+      name => name !== operationNameOf(CreateShoppingListDocument),
+    );
+    expect(others).toEqual(
+      stated.length === 0
+        ? []
+        : expect.arrayContaining(stated.map(operationNameOf)),
+    );
   });
 
   it('states each table’s row in variables the account takes', async () => {

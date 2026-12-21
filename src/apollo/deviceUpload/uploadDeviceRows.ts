@@ -56,7 +56,7 @@ export interface UploadRun {
   /** Resolves once the API can be asked again: true when it had to wait. */
   untilInReach(): Promise<boolean>;
   wait(ms: number): Promise<void>;
-  /** The session the upload runs for is still the live one. */
+  /** The upload and the session it runs for are still the live ones. */
   isCurrent(): boolean;
 }
 
@@ -93,7 +93,8 @@ function verdictOf({ data, error, settled }: UploadAnswer): Verdict {
     return { kind: 'sent' };
   }
   if (typename) {
-    // An id already taken is this row, put by a send whose answer was lost.
+    // An id already taken is this row, put by a send whose answer was lost: a
+    // phone whose ids an earlier upload left behind sends its rows as copies.
     if (payload.code === ALREADY_EXISTS) return { kind: 'sent' };
     const disposition: unknown = Reflect.get(payload, 'disposition');
     return asDisposition(disposition) === ErrorDisposition.Retry
@@ -235,9 +236,10 @@ async function sendRow(
       const idempotencyKey = sha256(
         keyAttempt === 0 ? key : `${key}:retry-${keyAttempt}`,
       );
-      const verdict = verdictOf(
-        await send.run({ skipQueueLink: true, idempotencyKey }),
-      );
+      const answer = await send.run({ skipQueueLink: true, idempotencyKey });
+      // A session that ended meanwhile fails the send, not the row.
+      if (!run.isCurrent()) throw new UploadStoppedError();
+      const verdict = verdictOf(answer);
       if (verdict.kind === 'sent') break;
       if (verdict.kind === 'refused') return false;
       let afterMs: number | undefined;

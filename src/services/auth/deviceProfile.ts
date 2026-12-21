@@ -14,7 +14,9 @@ import { confirmDeletePhoneData } from '#services/destructiveConfirm';
 import { Telemetry } from '#services/telemetry';
 import {
   forgetDeviceProfile,
+  leaveUpload,
   markDeviceProfileLeaving,
+  phonePerson,
   recordUpload,
   rowsOwnerUnknown,
   storedDeviceProfile,
@@ -87,6 +89,16 @@ export async function startWithoutAccount(): Promise<void> {
     createdAt: new Date().toISOString(),
   });
   Telemetry.trackEvent('device_profile_started');
+  openWithoutAccount();
+}
+
+/**
+ * Goes on without an account from an upload left part-way. What the account
+ * took stays there; the phone keeps it all, and sends it as a copy next time.
+ */
+export function takeBackPhoneData(): void {
+  leaveUpload();
+  setDeviceProfile(phonePerson());
   openWithoutAccount();
 }
 
@@ -190,21 +202,28 @@ const send = async (): Promise<void> => {
   moveUploadTo('sent');
 };
 
-let sending: Promise<void> | null = null;
+let sending: { uploadId: string | undefined; done: Promise<void> } | null =
+  null;
 
 /**
  * Sends the phone's rows from where they stopped, then shows what wasn't
  * added; the phone keeps them until the person has seen that. A second call
- * joins the run under way, its progress reported to the latest caller.
+ * joins the upload's run under way, its progress reported to the latest caller.
  */
 export function sendPhoneData(
   onProgress: (progress: UploadProgress) => void,
 ): Promise<void> {
   reportProgress = onProgress;
-  sending ??= send().finally(() => {
-    sending = null;
-  });
-  return sending;
+  const uploadId = storedDeviceProfile()?.upload?.id;
+  if (sending?.uploadId === uploadId && sending) return sending.done;
+  const run = {
+    uploadId,
+    done: send().finally(() => {
+      if (sending === run) sending = null;
+    }),
+  };
+  sending = run;
+  return run.done;
 }
 
 /** What the account didn't take, for the person to see before the phone's copy goes. */

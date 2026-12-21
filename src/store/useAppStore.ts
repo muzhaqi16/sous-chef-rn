@@ -6,6 +6,7 @@ import { holdsSessionTokens, isSignedIn, viewerOf } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
 import { effectiveUsageConsent } from './slices/telemetrySlice';
 import { isApiOutOfReach, isApiUnavailable } from './slices/networkSlice';
+import { hasUploadUnderWay } from './deviceProfile';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
 import {
   useDisplayStore,
@@ -141,6 +142,8 @@ export const useAccountUser = () => useAppStore(selectAccountUser);
 /** The app is in use without an account: its data is only on this phone. */
 export const useUsesWithoutAccount = () =>
   useAppStore(selectUsesWithoutAccount);
+/** The phone's rows wait part-way to an account for its next sign-in. */
+export const useUploadUnderWay = () => useAppStore(hasUploadUnderWay);
 export const useIsSignedIn = () => useAppStore(isSignedIn);
 /** Where the phone's own rows stand on their way to the account signed in. */
 export const useDeviceUpload = () => useAppStore(state => state.deviceUpload);
