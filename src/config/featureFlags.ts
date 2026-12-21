@@ -43,8 +43,8 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   ingredientPaste: true,
   // The recipe filters on a search by the pantry's ingredients (the API's
   // `catalogRecipesByIngredients(filters:)`); off, they narrow a name search
-  // only. Goes on once production answers it.
-  ingredientSearchFilters: false,
+  // only.
+  ingredientSearchFilters: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,
   // The stock check, a use of one package and the reviewed cook (the API's

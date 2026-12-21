@@ -50,8 +50,7 @@ The meal type is sent as `recipeCategory`. The app sends neither `mealType` nor
 `cuisines`. A combination the catalog has no equivalent for gets an empty answer
 from the API, and the app never builds one.
 
-With `ingredientSearchFilters` off, which is the build default until production
-answers the argument:
+With `ingredientSearchFilters` off:
 
 - a search by ingredients sends no filters;
 - the pantry picker has no filter button beside it;
