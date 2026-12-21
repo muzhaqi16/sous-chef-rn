@@ -33,6 +33,20 @@ export function moveListCounts(
 }
 
 /**
+ * A list with no currency of its own keeps that of the first amount recorded
+ * on it: the API holds a list's amounts in one, and the account's may change.
+ */
+export function priceListIn(
+  edit: ListEdit,
+  listId: string,
+  currencyCode: string,
+): void {
+  const list = edit.read(SHOPPING_LIST_TABLE, listId);
+  if (!list || list.currencyCode) return;
+  edit.patch(SHOPPING_LIST_TABLE, listId, { currencyCode });
+}
+
+/**
  * A line a purchase names, left bought as the server leaves it, and stamped
  * moved to the pantry when its stock went there; its list counts it bought.
  */

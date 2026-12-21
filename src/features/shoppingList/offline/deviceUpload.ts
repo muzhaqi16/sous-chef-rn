@@ -21,6 +21,7 @@ import {
   CompleteShoppingListDocument,
   CreateShoppingListDocument,
   MarkShoppingListAsTemplateDocument,
+  UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
   UpdateShoppingListRecurrenceDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -123,6 +124,38 @@ function lineInputOf(
   };
 }
 
+/**
+ * A priced list's own currency, and its budget in it. The API makes a list in
+ * the account's currency and refuses an amount in another, so this comes after
+ * the create and before the lines.
+ */
+function listMoneySends(list: ShoppingListFields): UploadSend[] {
+  const { budgetAmount } = list;
+  const currencyCode = list.currencyCode ?? budgetAmount?.currencyCode;
+  if (!currencyCode) return [];
+  return [
+    sendAtHeldVersion(
+      listState(list.id),
+      UpdateShoppingListDocument,
+      ({ shoppingList }) =>
+        shoppingList &&
+        (shoppingList.currencyCode !== currencyCode ||
+          (budgetAmount && !shoppingList.budgetAmount))
+          ? {
+              input: {
+                id: list.id,
+                version: shoppingList.version,
+                planning: {
+                  currencyCode,
+                  ...(budgetAmount && { budgetAmount: moneyOf(budgetAmount) }),
+                },
+              },
+            }
+          : null,
+    ),
+  ];
+}
+
 /** What a list states once its lines are in: its schedule, then template or done. */
 function listStateSends(list: ShoppingListFields): UploadSend[] {
   const sends: UploadSend[] = [];
@@ -202,13 +235,11 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
           ...(list.description != null && { description: list.description }),
           ...(list.homeId != null && { homeId: list.homeId }),
           tags: list.tags,
-          ...(list.budgetAmount != null && {
-            budgetAmount: moneyOf(list.budgetAmount),
-          }),
           // An account's own default list stays its default.
           isDefault: account === 'new' && list.isDefault,
         },
       }),
+      ...listMoneySends(list),
     ],
     finish: listStateSends,
     needs: list => (list.homeId ? [{ table: 'home', id: list.homeId }] : []),

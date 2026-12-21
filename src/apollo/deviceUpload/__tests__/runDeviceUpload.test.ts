@@ -32,6 +32,7 @@ import {
   AddItemToShoppingListDocument,
   CompleteShoppingListDocument,
   CreateShoppingListDocument,
+  UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { SHOPPING_LIST_DEVICE_UPLOADS } from '#features/shoppingList/offline/deviceUpload';
 import { ShoppingListUploadStateDocument } from '#features/shoppingList/offline/deviceUpload.generated';
@@ -250,6 +251,76 @@ describe('sending the phone’s rows to an account', () => {
       await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
 
       expect(server.requestsFor(CompleteShoppingListDocument)).toEqual([]);
+    });
+  });
+
+  describe('a list priced in another currency than the account’s', () => {
+    const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
+    const PRICED = aShoppingList({
+      id: 'list-2',
+      home: { id: HOME_ID, name: 'Home' },
+      currency: 'EUR',
+      budget: eur(50),
+      lines: [aListLine({ id: 'priced-1', name: 'Bread', estimate: eur(3.5) })],
+    });
+    const holding = (currencyCode: string, budgetAmount: object | null) =>
+      accepting().answers(ShoppingListUploadStateDocument, {
+        shoppingList: { id: 'list-2', version: 1, currencyCode, budgetAmount },
+      });
+
+    it('is put in its own before its budget and its lines are stated', async () => {
+      const server = signedInWithPhoneRows(holding('USD', null), [PRICED]);
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      const [, created] = server.requestsFor(CreateShoppingListDocument);
+      expect(created).toEqual({
+        input: expect.not.objectContaining({ budgetAmount: expect.anything() }),
+      });
+      expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([
+        {
+          input: {
+            id: 'list-2',
+            version: 1,
+            planning: {
+              currencyCode: 'EUR',
+              budgetAmount: { amount: '50', currencyCode: 'EUR' },
+            },
+          },
+        },
+      ]);
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toContainEqual({
+        input: expect.objectContaining({
+          shoppingListId: 'list-2',
+          items: [
+            expect.objectContaining({
+              id: 'priced-1',
+              pricing: {
+                unitPrice: expect.objectContaining({
+                  money: { amount: '3.5', currencyCode: 'EUR' },
+                }),
+              },
+            }),
+          ],
+        }),
+      });
+      const operations = sent(server);
+      expect(
+        operations.indexOf(operationNameOf(UpdateShoppingListDocument)),
+      ).toBeLessThan(
+        operations.indexOf(operationNameOf(AddItemToShoppingListDocument)),
+      );
+    });
+
+    it('is left as it is once the account holds both', async () => {
+      const server = signedInWithPhoneRows(
+        holding('EUR', { amount: '50', currencyCode: 'EUR' }),
+        [PRICED],
+      );
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
     });
   });
 

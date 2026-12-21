@@ -440,6 +440,8 @@ export function useEditList() {
                 __typename: 'CurrencyAmount',
                 ...budgetAmount,
               },
+              // Its amounts stay in the currency its first was recorded in.
+              ...(budgetAmount && { currencyCode: budgetAmount.currencyCode }),
             },
           };
         }),

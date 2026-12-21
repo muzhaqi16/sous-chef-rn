@@ -302,7 +302,10 @@ after the rows it names, under the row's id and an `Idempotency-Key` that is
 the SHA-256 hex of `<table>:<id>` (the API takes 1 to 64 letters, digits, `-`
 or `_`), with `skipQueueLink`, so the queue never holds them. A list's
 schedule, template or completion goes once every table is sent, at the version
-the account reads for it. `ALREADY_EXISTS` counts as sent; a passing failure
+the account reads for it. A list holding an amount is put in its own currency,
+with its budget, before its lines go: the API makes it in the account's and
+refuses an amount in another. The phone records that currency with the list's
+first price or budget (`priceListIn`). `ALREADY_EXISTS` counts as sent; a passing failure
 waits (for the connection, or the backoff the queue's error policy gives) and
 sends the same row again; a lasting refusal names the row and skips each row
 that names it. The stored device profile records the last step answered, so a

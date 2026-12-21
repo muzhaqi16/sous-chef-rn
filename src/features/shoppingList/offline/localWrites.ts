@@ -75,6 +75,7 @@ import {
 import {
   markLineBought,
   moveListCounts,
+  priceListIn,
 } from '#entities/shoppingList/listRowEdits';
 import { cachedRecord } from '#replica/cachedRecord';
 import { localMoveRow } from '#entities/shoppingList/localMove';
@@ -247,11 +248,10 @@ const updateRowMutator: RowMutator<UpdateRowInputs> = {
     const line = edit.read(SHOPPING_LIST_ITEM_TABLE, id);
     if (!line) return;
     if (fields) {
-      edit.patch(
-        SHOPPING_LIST_ITEM_TABLE,
-        id,
-        columnFieldsOf(SHOPPING_LIST_ITEM_TABLE, fields),
-      );
+      const changed = columnFieldsOf(SHOPPING_LIST_ITEM_TABLE, fields);
+      edit.patch(SHOPPING_LIST_ITEM_TABLE, id, changed);
+      const price = changed.priceEstimate?.unitPrice;
+      if (price) priceListIn(edit, line.listId, price.money.currencyCode);
     }
     if (purchase && purchase.isPurchased !== line.isPurchased) {
       edit.patch(SHOPPING_LIST_ITEM_TABLE, id, {
