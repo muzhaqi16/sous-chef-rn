@@ -238,6 +238,12 @@ const EGGS = aListLine({ id: 'line-2', name: 'Eggs' });
 const BREAD = aListLine({ id: 'line-3', name: 'Bread' });
 const BOUGHT_OATS = aListLine({ id: 'line-9', name: 'Oats', bought: true });
 const BOUGHT_RICE = aListLine({ id: 'line-10', name: 'Rice', bought: true });
+const STOCKED_BEANS = aListLine({
+  id: 'line-11',
+  name: 'Beans',
+  bought: true,
+  stockedAt: '2026-12-01T10:00:00.000Z',
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -516,9 +522,20 @@ describe('the tabs', () => {
     expect(clearButton()).not.toBeOnTheScreen();
   });
 
-  it('move every bought line to the pantry once asked, from the bought tab alone', async () => {
+  it('offer no move once every bought line is in the pantry, and say why', async () => {
+    await openListTab({ lines: [MILK, STOCKED_BEANS] });
+
+    fireEvent.press(purchasedTab());
+
+    expect(moveAllButton()).toBeDisabled();
+    expect(
+      screen.getByText(t('moveToPantry.nothingLeftToMove')),
+    ).toBeOnTheScreen();
+  });
+
+  it('move every bought line not yet in the pantry once asked, from the bought tab alone', async () => {
     server.holds(MovePurchasedItemsToPantryDocument);
-    await openListTab({ lines: [MILK, BOUGHT_OATS] });
+    await openListTab({ lines: [MILK, BOUGHT_OATS, STOCKED_BEANS] });
     expect(moveAllButton()).not.toBeOnTheScreen();
 
     fireEvent.press(purchasedTab());

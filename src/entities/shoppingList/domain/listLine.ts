@@ -83,6 +83,12 @@ export interface LinePurchase {
   readonly purchasedQuantity: number | null;
 }
 
+/** Whether a line is bought and its stock has not reached the pantry. */
+export const awaitsPantry = (line: {
+  readonly purchaseInfo: Pick<LinePurchase, 'isPurchased' | 'movedToPantryAt'>;
+}): boolean =>
+  line.purchaseInfo.isPurchased && !line.purchaseInfo.movedToPantryAt;
+
 /** A line as the list's tabs show it; its cell reads the rest by its id. */
 export interface ListedLine {
   readonly id: string;

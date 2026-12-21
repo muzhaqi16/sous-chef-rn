@@ -1,6 +1,9 @@
 import type { DataState } from '#hooks/app/useDataState';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
-import type { ListedLine } from '#entities/shoppingList/domain/listLine';
+import {
+  awaitsPantry,
+  type ListedLine,
+} from '#entities/shoppingList/domain/listLine';
 
 /**
  * The list's lines to buy naming one of `itemIds`, from the lines the device
@@ -22,9 +25,7 @@ export function useOpenListLinesFor(
   const asking = !!listId && itemIds.length > 0;
   const { state, actions } = useRowListLines(asking ? listId : null);
   const wanted = new Set(itemIds);
-  const ticked = unstocked
-    ? state.purchased.items.filter(line => !line.purchaseInfo.movedToPantryAt)
-    : [];
+  const ticked = unstocked ? state.purchased.items.filter(awaitsPantry) : [];
   return {
     lines: [...ticked, ...state.unpurchased.items].filter(
       line => !!line.item && wanted.has(line.item.id),

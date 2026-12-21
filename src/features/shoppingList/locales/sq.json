@@ -321,7 +321,7 @@
     "clearAll": "Pastro të gjitha",
     "moveAllTitle": "Zhvendos të gjitha te qilari",
     "moveAllBody_one": "Ta zhvendosësh {{count}} artikull të blerë te qilari yt?",
-    "moveAllBody_other": "T'i zhvendosësh të gjithë {{count}} artikujt e blerë te qilari yt?",
+    "moveAllBody_other": "T'i zhvendosësh {{count}} artikuj të blerë te qilari yt?",
     "moveAll": "Zhvendos të gjitha",
     "clearShoppingTitle": "Pastro të gjithë artikujt e listës",
     "clearShoppingBody_one": "Vërtet dëshiron të heqësh {{count}} artikull nga lista jote e blerjeve?",

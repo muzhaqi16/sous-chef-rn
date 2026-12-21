@@ -321,7 +321,7 @@
     "clearAll": "Clear All",
     "moveAllTitle": "Move All to Pantry",
     "moveAllBody_one": "Move {{count}} purchased item to your pantry?",
-    "moveAllBody_other": "Move all {{count}} purchased items to your pantry?",
+    "moveAllBody_other": "Move {{count}} purchased items to your pantry?",
     "moveAll": "Move All",
     "clearShoppingTitle": "Clear All Shopping Items",
     "clearShoppingBody_one": "Are you sure you want to remove {{count}} item from your shopping list?",

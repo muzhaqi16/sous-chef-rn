@@ -27,6 +27,7 @@ import { ShoppingListMainContent } from '#features/shoppingList/components/Shopp
 import { Screen } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { awaitsPantry } from '#entities/shoppingList/domain/listLine';
 
 /**
  * Inner component that runs all heavy hooks.
@@ -69,9 +70,7 @@ const ShoppingListMainInner: React.FC = () => {
     <FirstShopTourProvider
       hasList={screenData.state.lists.length > 0}
       unpurchasedCount={screenData.state.rawUnpurchasedItems.length}
-      hasPurchasedToMove={screenData.state.rawPurchasedItems.some(
-        item => !item.purchaseInfo.movedToPantryAt,
-      )}
+      hasPurchasedToMove={screenData.state.rawPurchasedItems.some(awaitsPantry)}
       addButtonRect={addButtonRect}
       isPaused={!isFocused || isOverlayOpen}
     >

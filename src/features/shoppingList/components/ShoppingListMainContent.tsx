@@ -54,6 +54,7 @@ import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import type { BarAction } from '#components/molecules/BarActions';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { awaitsPantry } from '#entities/shoppingList/domain/listLine';
 
 /** When store mode reached production (4.8.1). */
 const STORE_MODE_RELEASED = '2026-10-20T00:00:00Z';
@@ -210,8 +211,9 @@ export const ShoppingListMainContent: React.FC<
   };
 
   // --- Batch Move to Pantry Hook ---
+  const toPutAway = rawPurchasedItems.filter(awaitsPantry);
   const { batchMoveToPantry, loading: batchMoveToPantryLoading } =
-    useBatchMoveToPantry({ currentListId, purchasedItems: rawPurchasedItems });
+    useBatchMoveToPantry({ currentListId, purchasedItems: toPutAway });
 
   // --- Selector Hook ---
   const {
@@ -357,6 +359,7 @@ export const ShoppingListMainContent: React.FC<
     disabled: !!searchQuery.trim(),
     isTransitioning,
     batchMoveToPantryLoading,
+    toPutAwayCount: toPutAway.length,
     // Data
     unpurchasedItems,
     purchasedItems,
@@ -590,7 +593,7 @@ export const ShoppingListMainContent: React.FC<
         if (guideStep) {
           const featureId = guideStep.featureId;
           const firstUnpurchased = rawUnpurchasedItems[0]?.id;
-          const firstToPutAway = rawPurchasedItems[0]?.id;
+          const firstToPutAway = toPutAway[0]?.id;
           const openSheet = () => {
             Telemetry.trackEvent('add_item_from_tab_bar', {
               list_id: currentListId,

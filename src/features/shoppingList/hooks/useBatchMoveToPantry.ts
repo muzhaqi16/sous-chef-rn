@@ -18,9 +18,8 @@ const LINES_PER_MOVE = 50;
 interface UseBatchMoveToPantryOptions {
   currentListId: string | undefined;
   /**
-   * The purchased rows the screen renders, passed in rather than re-read: the
-   * move sends exactly these lines, and a wrong match on the filtered
-   * connection's field key would silently move none offline.
+   * The lines still to put away, passed in rather than re-read: the move sends
+   * exactly the lines the confirmation counts.
    */
   purchasedItems: readonly { id: string }[];
   onSuccess?: () => void;

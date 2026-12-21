@@ -321,7 +321,7 @@
     "clearAll": "Cancella tutto",
     "moveAllTitle": "Sposta tutto nella dispensa",
     "moveAllBody_one": "Spostare {{count}} articolo acquistato nella tua dispensa?",
-    "moveAllBody_other": "Spostare tutti i {{count}} articoli acquistati nella tua dispensa?",
+    "moveAllBody_other": "Spostare {{count}} articoli acquistati nella tua dispensa?",
     "moveAll": "Sposta tutto",
     "clearShoppingTitle": "Cancella tutti gli articoli della spesa",
     "clearShoppingBody_one": "Vuoi davvero rimuovere {{count}} articolo dalla tua lista della spesa?",
