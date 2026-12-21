@@ -27,6 +27,8 @@ export interface TableSchema {
 /** What a store holds: each table is brought to its definition on open. */
 export interface RowSchema {
   tables: readonly TableSchema[];
+  /** The tables whose rows are scopes: what the person reaches, with no server to say. */
+  roots?: readonly string[];
 }
 
 /** The table a read of the reach watches: each reach read writes it. */
@@ -190,6 +192,7 @@ export class RowStore {
     /** Whether a table holding rows was brought to a new definition. */
     readonly migrated: boolean,
     ownsRows: boolean,
+    private readonly roots: readonly string[],
   ) {
     this.owned = ownsRows;
   }
@@ -249,7 +252,13 @@ export class RowStore {
       connection.close();
       throw error;
     }
-    return new RowStore(connection, opening, changed, ownsRows);
+    return new RowStore(
+      connection,
+      opening,
+      changed,
+      ownsRows,
+      schema.roots ?? [],
+    );
   }
 
   read(sql: string, params: readonly SqlValue[] = []): SqlRow[] {
@@ -279,15 +288,23 @@ export class RowStore {
    */
   transaction(write: (writer: RowWriter) => void): void {
     const touched = new Map<string, Set<string>>();
-    const touch = (table: string, id: string) => {
+    const touch = (table: string, id?: string) => {
       const ids = touched.get(table) ?? new Set<string>();
-      ids.add(id);
+      if (id !== undefined) ids.add(id);
       touched.set(table, ids);
     };
     const run = (sql: string, params: readonly SqlValue[] = []) =>
       this.connection.run(sql, params);
+    // With no server to say what the person reaches, the scopes held say it: a
+    // new one, or one gone, moves it, and an edit of one does not.
+    const touchReach = (table: string, id: string, whenHeld: boolean) => {
+      if (!this.owned || !this.roots.includes(table)) return;
+      const held = run(`SELECT 1 FROM ${table} WHERE id = ?`, [id]).length > 0;
+      if (held === whenHeld) touch(REACH_TABLE);
+    };
     const writer: RowWriter = {
       put: (table, row) => {
+        touchReach(table, row.id, false);
         putRow(this.connection, table, row);
         touch(table, row.id);
       },
@@ -303,6 +320,7 @@ export class RowStore {
         touch(table, id);
       },
       remove(table, id) {
+        touchReach(table, id, true);
         run(`DELETE FROM ${table} WHERE id = ?`, [id]);
         touch(table, id);
       },
@@ -367,12 +385,8 @@ export class RowStore {
     this.connection.close();
   }
 
-  private notify(written: ReadonlyMap<string, ReadonlySet<string>>): void {
-    if (written.size === 0) return;
-    // With no server to say what the person reaches, the rows held say it.
-    const touched = this.owned
-      ? new Map([[REACH_TABLE, new Set<string>()], ...written])
-      : written;
+  private notify(touched: ReadonlyMap<string, ReadonlySet<string>>): void {
+    if (touched.size === 0) return;
     for (const [table, ids] of touched) {
       this.tableChanges.set(table, this.tableVersion(table) + 1);
       for (const id of ids) {

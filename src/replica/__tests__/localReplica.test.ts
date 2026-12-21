@@ -35,7 +35,7 @@ import {
 } from '../localReplica';
 import { heldReplica, heldReplicaWrites } from '../heldReplica';
 import { replicaStatus, watchReplicaStatus } from '../replicaStatus';
-import { REACH_TABLE, type RowStore } from '../rowStore';
+import { REACH_TABLE, type RowStore, type RowWriter } from '../rowStore';
 
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
 jest.mock('#utils/emitHistogram');
@@ -434,16 +434,28 @@ describe('on a phone that owns its rows', () => {
 
     store.transaction(tx => tx.remove(table, 'made-here'));
     expect(reachOf(store, kind)).toEqual(new Set());
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 
-  it('gives the same reach after a change that adds no scope', () => {
+  it.each<[string, (tx: RowWriter) => void]>([
+    ['an edit of one', tx => tx.patch('home', 'home-1', { name: 'Cabin' })],
+    [
+      'one written again',
+      tx => tx.put('home', { id: 'home-1', name: 'Cabin' }),
+    ],
+    ['a row that is none', tx => tx.put('pantry_item', { id: 'eggs' })],
+    ['a removal of one not held', tx => tx.remove('home', 'home-2')],
+  ])('keeps the reach, and wakes no read of it, for %s', (_change, write) => {
     const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS)!;
     store.transaction(tx => tx.put('home', { id: 'home-1', name: 'Home' }));
     const before = reachOf(store, SyncScopeKind.Home);
+    const heard = jest.fn();
+    store.watch([REACH_TABLE], heard);
 
-    store.transaction(tx => tx.patch('home', 'home-1', { name: 'Cabin' }));
+    store.transaction(write);
 
     expect(reachOf(store, SyncScopeKind.Home)).toBe(before);
+    expect(heard).not.toHaveBeenCalled();
   });
 
   it('opens nothing in its place when it cannot be read, and shows the rows on a retry', () => {

@@ -254,7 +254,8 @@ describe('UpdateStorageLocation', () => {
     expect(location('loc-1')).toMatchObject({ name: 'Cold room' });
   });
 
-  it('names it anew on the stacks kept there, and still once answered', () => {
+  describe('on the stacks kept there', () => {
+    const FRIDGE = { name: 'Fridge', type: StorageType.Refrigerator };
     const stackIn = (id: string, locationId: string) => ({
       table: 'pantry_item',
       row: {
@@ -262,30 +263,78 @@ describe('UpdateStorageLocation', () => {
         id,
         version: 1,
         pantryId: 'pantry-1',
-        storageLocation: { id: locationId, name: 'As it was' },
+        storageLocation: { id: locationId, ...FRIDGE },
       },
-    });
-    rows.applyServer({
-      rows: [stackIn('s-1', 'loc-1'), stackIn('s-2', 'loc-2')],
     });
     const nameOn = (id: string) => {
       const [row] = store.read('SELECT * FROM pantry_item WHERE id = ?', [id]);
       return row && decodeRow(PANTRY_ITEM_TABLE, row).storageLocation?.name;
     };
-    const write = rename();
+    /** The edit form's save: the name and type go with every field. */
+    const saved = (fields: Record<string, unknown>) =>
+      writeOf(
+        UpdateStorageLocationDocument,
+        { input: { id: 'loc-1' } },
+        { id: 'loc-1', fields: { ...FRIDGE, ...fields } },
+      );
+    const answer = (id: string, over: Record<string, unknown>) =>
+      rows.confirm(id, {
+        updateStorageLocation: serverLocation('loc-1', {
+          ...FRIDGE,
+          version: 2,
+          ...over,
+        }).row,
+      });
 
-    rows.begin(write);
-    expect(nameOn('s-1')).toBe('Cold room');
-    expect(nameOn('s-2')).toBe('As it was');
-
-    rows.confirm(write.id, {
-      updateStorageLocation: serverLocation('loc-1', {
-        name: 'Cold room',
-        version: 2,
-      }).row,
+    beforeEach(() => {
+      rows.applyServer({
+        rows: [
+          serverLocation('loc-1', FRIDGE),
+          stackIn('s-1', 'loc-1'),
+          stackIn('s-2', 'loc-2'),
+        ],
+      });
     });
-    expect(nameOn('s-1')).toBe('Cold room');
-    expect(shadowCount()).toBe(0);
+
+    it('names it anew at once, after a reopen, and once answered', () => {
+      const write = saved({ name: 'Cold room' });
+
+      rows.begin(write);
+      expect(nameOn('s-1')).toBe('Cold room');
+      expect(nameOn('s-2')).toBe('Fridge');
+
+      reopen([write]);
+      expect(nameOn('s-1')).toBe('Cold room');
+
+      answer(write.id, { name: 'Cold room' });
+      expect(nameOn('s-1')).toBe('Cold room');
+      expect(shadowCount()).toBe(0);
+    });
+
+    it('takes the name back when it is refused, under a later edit too', () => {
+      const write = saved({ name: 'Cold room' });
+      rows.begin(write);
+      rows.begin(saved({ color: '#4caf50' }));
+
+      rows.refuse(write.id);
+
+      expect(nameOn('s-1')).toBe('Fridge');
+    });
+
+    it('writes none for a new colour, unless its answer names it anew', () => {
+      const written = () => store.tableVersion('pantry_item');
+      const before = written();
+      const write = saved({ color: '#4caf50' });
+      rows.begin(write);
+      answer(write.id, { color: '#4caf50' });
+      expect(location('loc-1')).toMatchObject({ color: '#4caf50' });
+      expect(written()).toBe(before);
+
+      const next = saved({ color: '#2196f3' });
+      rows.begin(next);
+      answer(next.id, { color: '#2196f3', name: 'Cellar', version: 3 });
+      expect(nameOn('s-1')).toBe('Cellar');
+    });
   });
 
   // A stale edit settles against the row as the person saw it.

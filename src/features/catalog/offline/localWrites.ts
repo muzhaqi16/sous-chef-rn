@@ -346,6 +346,12 @@ const otherDefaults = (read: RowRead, homeId: string, id: string) =>
     .select(storageLocationRows, eq(storageLocationRows.homeId, homeId))
     .filter(location => location.isDefault && location.id !== id);
 
+/** Whether a stack's copy of its location shows it as it is. */
+const showsAsIs = (
+  copy: PantryItemFields['storageLocation'],
+  location: PantryItemFields['storageLocation'],
+): boolean => copy?.name === location?.name && copy?.type === location?.type;
+
 const editedLocationRows: RowMutator<LocationFieldsInputs> = {
   captures: ['stackIds'],
   capture: (read, variables) => {
@@ -366,22 +372,24 @@ const editedLocationRows: RowMutator<LocationFieldsInputs> = {
     );
     const storageLocation = heldStorageLocation(edit, id);
     for (const stack of stacksIn(edit, id)) {
+      if (showsAsIs(stack.storageLocation, storageLocation)) continue;
       edit.patch(PANTRY_ITEM_TABLE, stack.id, { storageLocation });
     }
   },
   // Its answer states the location, not the stacks that show its name.
   commit: (read, { inputs: { id, stackIds = [] } }) => {
     const storageLocation = heldStorageLocation(read, id);
-    return stackIds.flatMap(stackId =>
-      read.read(PANTRY_ITEM_TABLE, stackId)?.storageLocation?.id === id
+    return stackIds.flatMap(stackId => {
+      const copy = read.read(PANTRY_ITEM_TABLE, stackId)?.storageLocation;
+      return copy?.id === id && !showsAsIs(copy, storageLocation)
         ? [
             {
               table: PANTRY_ITEM_TABLE.name,
               row: { id: stackId, storageLocation },
             },
           ]
-        : [],
-    );
+        : [];
+    });
   },
 };
 

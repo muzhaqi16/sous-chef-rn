@@ -68,12 +68,19 @@ export function openReplica(
   if (opened) return opened;
   const started = performance.now();
   const tables = scopes.flatMap(scope => scope.tables);
+  const roots = new Map(
+    scopes.flatMap(({ kind, tables: [root] }) =>
+      root ? [[kind, root.name]] : [],
+    ),
+  );
   let store: RowStore | null = null;
   let engine: RowWrites;
   try {
-    store = RowStore.open(REPLICA_DATABASE, schemaOf(tables, COLUMN_MOVES), {
-      ownsRows: phoneOwnsRows(),
-    });
+    store = RowStore.open(
+      REPLICA_DATABASE,
+      { ...schemaOf(tables, COLUMN_MOVES), roots: [...roots.values()] },
+      { ownsRows: phoneOwnsRows() },
+    );
     engine = new RowWrites(store, tables, mutators);
     holdKeptPositions(store, scopes);
   } catch (error) {
@@ -85,11 +92,7 @@ export function openReplica(
   }
   holdReplica({ store, writes: engine });
   heldTables = tables.map(table => table.name);
-  rootTables = new Map(
-    scopes.flatMap(({ kind, tables: [root] }) =>
-      root ? [[kind, root.name]] : [],
-    ),
-  );
+  rootTables = roots;
   keptScopes = keptAcrossSessions(scopes);
   reportOpen(
     store.migrated ? 'migrated' : store.opening,

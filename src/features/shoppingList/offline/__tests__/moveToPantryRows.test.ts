@@ -1,5 +1,6 @@
 import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import { makeCache } from '#apollo/cache';
+import type { DocumentNode } from 'graphql';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
@@ -7,6 +8,7 @@ import {
   PANTRY_ROW_TABLES,
 } from '#entities/pantryItem/pantryRows.generated';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
@@ -42,28 +44,16 @@ function reopen(pending: readonly PendingWrite[]) {
   rows.restore(pending);
 }
 
-const move = (
-  shouldRemoveFromList = false,
-  { pantryItemId = 's-new', now = NOW } = {},
+const writeOf = (
+  document: DocumentNode,
+  variables: Record<string, unknown>,
+  given: Record<string, unknown>,
 ): PendingWrite => {
-  const operationName = operationNameOf(MoveShoppingItemToPantryDocument);
-  const variables = {
-    input: {
-      id: 'line-1',
-      pantryItemId,
-      pantryId: 'pantry-1',
-      shouldRemoveFromList,
-    },
-  };
-  const given = {
-    row: { pantryId: 'pantry-1', itemName: 'Milk', quantity: 2 },
-    listId: 'list-1',
-    now,
-  };
+  const operationName = operationNameOf(document);
   return {
     id: `${operationName}-${Math.random()}`,
     operationName,
-    document: MoveShoppingItemToPantryDocument,
+    document,
     variables,
     inputs: {
       ...given,
@@ -74,6 +64,43 @@ const move = (
     },
   };
 };
+
+const move = (
+  shouldRemoveFromList = false,
+  { pantryItemId = 's-new', now = NOW } = {},
+) =>
+  writeOf(
+    MoveShoppingItemToPantryDocument,
+    {
+      input: {
+        id: 'line-1',
+        pantryItemId,
+        pantryId: 'pantry-1',
+        shouldRemoveFromList,
+      },
+    },
+    {
+      row: { pantryId: 'pantry-1', itemName: 'Milk', quantity: 2 },
+      listId: 'list-1',
+      now,
+    },
+  );
+
+/** Every line of `ids` moved at once, each to a stack `s-<its id>`. */
+const moveAll = (ids: readonly string[]) =>
+  writeOf(
+    MovePurchasedItemsToPantryDocument,
+    {
+      input: {
+        shoppingListId: 'list-1',
+        lines: ids.map(id => ({
+          shoppingListItemId: id,
+          pantryItemId: `s-${id}`,
+        })),
+      },
+    },
+    { now: NOW },
+  );
 
 const line = () => {
   const [row] = store.read('SELECT * FROM shopping_list_item WHERE id = ?', [
@@ -231,4 +258,73 @@ it('replays the one write after a restart, and settles on its answer', () => {
   expect(stacks()).toEqual([{ id: 's-new', pantryId: 'pantry-1' }]);
   expect(line()).toMatchObject({ version: 2 });
   expect(shadowCount()).toBe(0);
+});
+
+describe('a whole shop moved on a phone that owns its rows', () => {
+  const bought = (id: string, itemName: string, value: number, unit = 'pc') =>
+    serverLine({
+      id,
+      itemName,
+      quantity: {
+        value,
+        unitId: `unit-${unit}`,
+        unit: { id: `unit-${unit}` },
+      },
+      purchaseInfo: { isPurchased: true, movedToPantryAt: null },
+    });
+  const amounts = () =>
+    store
+      .read('SELECT * FROM pantry_item ORDER BY id')
+      .map(row => decodeRow(PANTRY_ITEM_TABLE, row))
+      .map(({ id, quantity, trackingUnit }) => [
+        id,
+        quantity.value,
+        trackingUnit.id,
+      ]);
+
+  beforeEach(() => {
+    store.setOwnsRows(true);
+    rows.applyServer({
+      rows: [
+        serverList({ homeId: 'home-1' }),
+        {
+          table: 'pantry',
+          row: {
+            __typename: 'Pantry',
+            id: 'pantry-1',
+            homeId: 'home-1',
+            isDefault: true,
+          },
+        },
+        bought('milk', 'Milk', 2),
+        bought('milk-too', 'milk ', 3),
+        bought('bread', 'Bread', 1),
+        bought('bread-too', 'BREAD', 4),
+        bought('bread-by-weight', 'Bread', 500, 'g'),
+      ],
+    });
+    rows.begin(moveAll(['milk']));
+  });
+
+  it('lands each food on one stack, held or made by the move, and another unit apart', () => {
+    rows.begin(moveAll(['milk-too', 'bread', 'bread-too', 'bread-by-weight']));
+
+    expect(amounts()).toEqual([
+      ['s-bread', 5, 'unit-pc'],
+      ['s-bread-by-weight', 500, 'unit-g'],
+      ['s-milk', 5, 'unit-pc'],
+    ]);
+  });
+
+  it('reads the units and the pantry once, however many lines it moves', () => {
+    const write = moveAll(['milk-too', 'bread', 'bread-too']);
+    const selected = jest.spyOn(store, 'readValues');
+
+    rows.begin(write);
+
+    const readsOf = (table: string) =>
+      selected.mock.calls.filter(([sql]) => sql.includes(`from "${table}"`));
+    expect(readsOf('unit')).toHaveLength(1);
+    expect(readsOf('pantry_item')).toHaveLength(1);
+  });
 });

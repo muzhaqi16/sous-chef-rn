@@ -41,7 +41,7 @@ import {
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
-import { landStack } from '#entities/pantryItem/packageRows';
+import { landStacks } from '#entities/pantryItem/packageRows';
 import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import { markLineBought } from '#entities/shoppingList/listRowEdits';
 import type { RowMutator } from '#replica/rowWrites';
@@ -240,7 +240,7 @@ const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
     edit,
     { inputs: { listId, lines, now, newStore, stackRows = [], ownsRows } },
   ) => {
-    for (const row of stackRows) landStack(edit, row, { ownsRows });
+    landStacks(edit, stackRows, { ownsRows });
     for (const row of newStore?.rows ?? []) {
       const held = edit.read(USUAL_STORE_TABLE, row.id);
       if (held) edit.patch(USUAL_STORE_TABLE, row.id, usedOn(held, row));

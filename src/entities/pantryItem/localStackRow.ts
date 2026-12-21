@@ -63,6 +63,7 @@ function categoriesOf(
   id: string,
   name: string | null | undefined,
 ): PantryItemFields['item']['categories'] {
+  if (!name?.trim()) return [];
   const { category } = keptCategory(read.select(categoryRows), name);
   return category
     ? [

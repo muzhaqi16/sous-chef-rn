@@ -3,7 +3,7 @@
  * on them first, and the stack is then written from what they hold, as the
  * server does for an account (`domain/packages.ts` has the rules).
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { Money } from '#domain/money';
 import { sameFood } from '#domain/sameFood';
 import { moneyOf } from '#entities/currency/moneyData';
@@ -251,10 +251,10 @@ function packaged(
   edit: RowEdit,
   stackId: string,
   now: string,
+  units: UnitIndex = unitsReadIn(edit),
 ): PackagedStack | null {
   const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
   if (!stack) return null;
-  const units = unitsReadIn(edit);
   if (batchesOf(edit, stackId).length === 0) {
     putPackage(edit, stack, firstPackageOf(stack), now, units);
   }
@@ -368,8 +368,9 @@ export function addPackage(
   stackId: string,
   pack: NewPackage,
   now: string,
+  units?: UnitIndex,
 ): void {
-  const held = packaged(edit, stackId, now);
+  const held = packaged(edit, stackId, now, units);
   if (!held) return;
   putPackage(edit, held.stack, pack, now, held.units);
   restack(edit, stackId, now, held.units);
@@ -416,15 +417,20 @@ function joining(
   };
 }
 
-/** The held stack `added` joins: the same food, in its unit before one that converts. */
-function stackJoined(edit: RowEdit, added: StackRow, units: UnitIndex) {
+/** Which of `stacks` `added` joins: the same food, in its unit before one that converts. */
+function stackJoined(
+  stacks: readonly StackRow[],
+  added: StackRow,
+  units: UnitIndex,
+) {
   const food = { itemId: added.itemId, name: added.itemName };
   const inItsUnit = (stack: StackRow) =>
     Number(stack.trackingUnit.id === added.trackingUnit.id);
-  const held = edit
-    .select(pantryItemRows, eq(pantryItemRows.pantryId, added.pantryId))
-    .filter(({ itemId, itemName }) =>
-      sameFood({ itemId, name: itemName }, food),
+  const held = stacks
+    .filter(
+      ({ pantryId, itemId, itemName }) =>
+        pantryId === added.pantryId &&
+        sameFood({ itemId, name: itemName }, food),
     )
     .sort(
       (a, b) =>
@@ -439,33 +445,28 @@ function stackJoined(edit: RowEdit, added: StackRow, units: UnitIndex) {
   return null;
 }
 
-/**
- * Lands a stack a write makes. With a server the row stands as it is, as the
- * server decides what it joins; on a phone that owns its rows the stock joins
- * the stack of the same food, else starts one, as a package either way.
- */
-export function landStack(
+interface LandingOptions {
+  ownsRows?: boolean | undefined;
+  /** What the add says of its package. */
+  notes?: string | null | undefined;
+}
+
+/** Lands `added` on a phone that owns its rows; the id of the stack it is in. */
+function landOwned(
   edit: RowEdit,
   added: StackRow,
-  {
-    ownsRows,
-    notes = null,
-  }: { ownsRows?: boolean | undefined; notes?: string | null | undefined },
-): void {
-  if (edit.read(PANTRY_ITEM_TABLE, added.id)) return;
-  if (!ownsRows) {
-    edit.put(PANTRY_ITEM_TABLE, added);
-    return;
-  }
+  stacks: readonly StackRow[],
+  units: UnitIndex,
+  notes: string | null,
+): string {
   const now = added.createdAt;
-  const units = unitsReadIn(edit);
-  const target = stackJoined(edit, added, units);
+  const target = stackJoined(stacks, added, units);
   const first = { ...firstPackageOf(added), notes };
   if (!target) {
     edit.put(PANTRY_ITEM_TABLE, added);
     putPackage(edit, added, first, now, units);
     restack(edit, added.id, now, units);
-    return;
+    return added.id;
   }
   addPackage(
     edit,
@@ -473,8 +474,48 @@ export function landStack(
     // The stack keeps its own storage notes, so the add's go with its package.
     { ...first, ...target.joined, notes: notes ?? added.storageNotes },
     now,
+    units,
   );
+  return target.stackId;
 }
+
+/**
+ * Lands the stacks a write makes. With a server each row stands as it is, as
+ * the server decides what it joins; on a phone that owns its rows the stock
+ * joins the stack of the same food, one landed before it included, else starts
+ * one, as a package either way.
+ */
+export function landStacks(
+  edit: RowEdit,
+  added: readonly StackRow[],
+  { ownsRows, notes = null }: LandingOptions,
+): void {
+  const landing = added.filter(({ id }) => !edit.read(PANTRY_ITEM_TABLE, id));
+  if (!ownsRows) {
+    landing.forEach(stack => edit.put(PANTRY_ITEM_TABLE, stack));
+    return;
+  }
+  if (landing.length === 0) return;
+  const units = unitsReadIn(edit);
+  const pantryIds = [...new Set(landing.map(({ pantryId }) => pantryId))];
+  const held = new Map(
+    edit
+      .select(pantryItemRows, inArray(pantryItemRows.pantryId, pantryIds))
+      .map(stack => [stack.id, stack]),
+  );
+  for (const stack of landing) {
+    const id = landOwned(edit, stack, [...held.values()], units, notes);
+    const landed = edit.read(PANTRY_ITEM_TABLE, id);
+    if (landed) held.set(id, landed);
+  }
+}
+
+/** `landStacks`, for a write that makes one. */
+export const landStack = (
+  edit: RowEdit,
+  added: StackRow,
+  options: LandingOptions,
+): void => landStacks(edit, [added], options);
 
 /** What a use takes: a figure in the stack's unit, and the amount as stated. */
 export interface PackageDraw {

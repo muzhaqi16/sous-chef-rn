@@ -1,7 +1,7 @@
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { moneyOf } from '#entities/currency/moneyData';
-import { landStack } from '#entities/pantryItem/packageRows';
+import { landStack, landStacks } from '#entities/pantryItem/packageRows';
 import { takingDefault } from '#replica/oneDefault';
 import { columnFieldsOf } from '#replica/rowTables';
 import {
@@ -757,10 +757,18 @@ const movePurchasedMutator: RowMutator<
   },
   apply: (edit, { variables, inputs: { stackRows = [], now, ownsRows } }) => {
     const minted = new Map(stackRows.map(row => [row.id, row]));
-    for (const { lineId, pantryItemId } of purchasedLinesOf(variables)) {
-      const stackRow = minted.get(pantryItemId);
-      if (!stackRow) continue;
-      landStack(edit, stackRow, { ownsRows });
+    const moved = purchasedLinesOf(variables).flatMap(
+      ({ lineId, pantryItemId }) => {
+        const stackRow = minted.get(pantryItemId);
+        return stackRow ? [{ lineId, stackRow }] : [];
+      },
+    );
+    landStacks(
+      edit,
+      moved.map(({ stackRow }) => stackRow),
+      { ownsRows },
+    );
+    for (const { lineId } of moved) {
       markLineBought(edit, lineId, now, { movedToPantry: true });
     }
   },

@@ -4,6 +4,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { useScreening } from '#entities/account/accountData';
 import { useSharedNeedsAt } from '#entities/home/homeData';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { foodNameKey } from '#domain/sameFood';
 import type { SavedMatch } from '#features/recipes/domain/savedMatch';
@@ -111,6 +112,27 @@ async function readLibrary(
   return true;
 }
 
+/** What a match depends on in the pantry: a note or a picture asks for nothing. */
+const stockKeyOf = (stacks: readonly PantryItem[]): string =>
+  JSON.stringify(
+    stacks.map(stack => [
+      stack.id,
+      stack.itemId,
+      stack.name,
+      stack.quantity,
+      stack.unitId,
+      stack.netWeight,
+      stack.netWeightUnit?.id,
+      stack.heldQuantity,
+      stack.remainingNetWeight,
+      stack.portionsPerTrackingUnit,
+      stack.portionUnitId,
+      stack.activeBatchCount,
+      stack.expiresOn,
+      stack.expiryKind,
+    ]),
+  );
+
 /**
  * What a pantry covers of every recipe the person saved, as the server judges
  * it now: asked page by page, and again when the pantry's stock, the diets it
@@ -127,6 +149,7 @@ export function useSavedRecipeMatches(
   const pantryId = asked?.pantryId ?? null;
   const servings = asked?.servings ?? null;
   const stacks = usePantryItemsIn(pantryId);
+  const stock = stacks && stockKeyOf(stacks);
   const [attempt, setAttempt] = useState(0);
 
   // Grows only: a recipe taken off the list asks for nothing again.
@@ -144,16 +167,16 @@ export function useSavedRecipeMatches(
   const library = JSON.stringify([pantryId, servings, today, own, shared]);
   const [found, setFound] = useState({
     library,
-    stacks,
+    stock,
     matches: NO_MATCHES,
     /** Judged on the stock as it was before, for what is not read again yet. */
     before: NO_MATCHES,
   });
   const ofLibrary = found.library === library;
-  const ofStock = ofLibrary && found.stacks === stacks;
+  const ofStock = ofLibrary && found.stock === stock;
   const [ended, setEnded] = useState<{
     library: string;
-    stacks: typeof stacks;
+    stock: typeof stock;
     known: typeof known;
     attempt: number;
     whole: boolean;
@@ -171,16 +194,16 @@ export function useSavedRecipeMatches(
         setFound(last => {
           if (last.library !== library) {
             const matches = new Map(page);
-            return { library, stacks, matches, before: NO_MATCHES };
+            return { library, stock, matches, before: NO_MATCHES };
           }
-          return last.stacks === stacks
+          return last.stock === stock
             ? { ...last, matches: new Map([...last.matches, ...page]) }
-            : { ...last, stacks, matches: new Map(page), before: last.matches };
+            : { ...last, stock, matches: new Map(page), before: last.matches };
         });
       },
     ).then(whole => {
       if (!signal.aborted) {
-        setEnded({ library, stacks, known, attempt, whole });
+        setEnded({ library, stock, known, attempt, whole });
       }
     });
     return () => reading.abort();
@@ -191,7 +214,7 @@ export function useSavedRecipeMatches(
     servings,
     today,
     offline,
-    stacks,
+    stock,
     known,
     attempt,
   ]);
@@ -200,7 +223,7 @@ export function useSavedRecipeMatches(
   const settled =
     ended !== null &&
     ended.library === library &&
-    ended.stacks === stacks &&
+    ended.stock === stock &&
     ended.known === known &&
     ended.attempt === attempt;
 

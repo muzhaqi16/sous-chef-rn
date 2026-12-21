@@ -3,7 +3,7 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
-import { aPantry } from '#/test-utils/builders/pantry';
+import { aPantry, type PantryItemSeed } from '#/test-utils/builders/pantry';
 import {
   aRecipe,
   aRemovedRecipe,
@@ -733,6 +733,75 @@ describe('the pantry filter', () => {
 
     expect(listed()).toEqual([]);
     expect(screen.getByTestId(kitTestIDs.stateError)).toBeOnTheScreen();
+  });
+
+  /** A held jar of eggs, a stack with every fact a match may read. */
+  const jarOf = (over: Partial<PantryItemSeed> = {}): Seed =>
+    aPantry({
+      id: 'pantry-1',
+      name: 'Kitchen',
+      homeId: 'home-1',
+      selected: true,
+      items: [
+        {
+          id: 'eggs',
+          name: 'Eggs',
+          quantity: 2,
+          netWeight: 400,
+          netWeightUnit: { symbol: 'g' },
+          remainingNetWeight: 800,
+          expiresOn: '2027-01-10',
+          expiryKind: 'LABEL',
+          ...over,
+        },
+      ],
+    });
+
+  const judgedOnce = async (server: EdgeServer) => {
+    const user = openWithPantry([APPLE], server);
+    await act(async () => seedDevice(jarOf()));
+    await user.press(tab('canMake'));
+    await answered(server);
+  };
+
+  it.each<[string, Partial<PantryItemSeed>]>([
+    ['another food', { item: { id: 'item-duck' }, name: 'Duck eggs' }],
+    ['a new amount', { quantity: 5 }],
+    ['a new unit', { unit: { symbol: 'jar' } }],
+    ['a new package size', { netWeight: 500 }],
+    ['a part used', { heldQuantity: 1.5, remainingNetWeight: 600 }],
+    ['a new date', { expiresOn: '2026-01-01' }],
+    ['a date of another kind', { expiryKind: 'LONG_LIFE_ESTIMATE' }],
+  ])('judges again for a stack with %s', async (_change, over) => {
+    const server = judges(new EdgeServer(), () => ({ 'recipe-apple': {} }));
+    await judgedOnce(server);
+
+    await act(async () => seedDevice(jarOf(over)));
+    await answered(server, 2);
+
+    expect(server.requestsFor(SavedRecipeMatchesDocument)).toHaveLength(2);
+  });
+
+  it.each<[string, Partial<PantryItemSeed>]>([
+    ['a note', { storageNotes: 'Top shelf' }],
+    [
+      'a picture',
+      {
+        image: {
+          entryImage: { url: 'https://cdn.test/a.jpg', source: 'CATALOG' },
+        },
+      },
+    ],
+  ])('asks nothing for a stack with %s', async (_change, over) => {
+    const server = judges(new EdgeServer(), () => ({ 'recipe-apple': {} }));
+    await judgedOnce(server);
+
+    await act(async () => seedDevice(jarOf(over)));
+    // The stock changing next is the second question, so the first asked none.
+    await act(async () => seedDevice(jarOf({ ...over, quantity: 5 })));
+    await answered(server, 2);
+
+    expect(server.requestsFor(SavedRecipeMatchesDocument)).toHaveLength(2);
   });
 
   it.each([
