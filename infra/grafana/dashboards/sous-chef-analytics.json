@@ -883,7 +883,7 @@
         "type": "loki",
         "uid": "${DS_LOKI}"
       },
-      "description": "Each action per interval. `getting_started_item_done`, `tour_step_viewed`, `tour_step_completed`, `tour_completed`, `tour_dismissed`.",
+      "description": "Each action per interval. `getting_started_item_done`, `tour_step_viewed`, `tour_step_completed`, `tour_completed`, `tour_dismissed`. Getting started's `cook` and `shop` steps are complete only in builds after 5.0.4.",
       "id": 15,
       "fieldConfig": {
         "defaults": {

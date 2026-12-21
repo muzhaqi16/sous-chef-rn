@@ -140,15 +140,27 @@ describe('useGettingStarted', () => {
     expect(doneOf(result.current.card).cook).toBe(true);
   });
 
-  it('counts each item done once in the funnel', () => {
-    const { countsAgain } = renderCard(3);
+  it('counts each item done once in the funnel, however it was seen done', async () => {
+    const server = cooked(1).holds(GettingStartedDocument);
+    const { countsAgain, answered } = renderCard(3, { server });
     countsAgain(4);
+    act(() => emitTutorialEvent('recipe.cooked'));
+    act(() => emitTutorialEvent('list.movedToPantry'));
+    act(() => emitTutorialEvent('list.movedToPantry'));
+
+    // The account counts the same recipe.
+    await act(() => server.release(GettingStartedDocument));
+    await answered();
 
     expect(
       jest
         .mocked(Telemetry.trackEvent)
         .mock.calls.filter(([name]) => name === 'getting_started_item_done'),
-    ).toEqual([['getting_started_item_done', { item: 'stock' }]]);
+    ).toEqual([
+      ['getting_started_item_done', { item: 'stock' }],
+      ['getting_started_item_done', { item: 'cook' }],
+      ['getting_started_item_done', { item: 'shop' }],
+    ]);
   });
 
   it('ticks shopping once a bought item is moved to the pantry', async () => {

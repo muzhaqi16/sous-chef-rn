@@ -407,6 +407,17 @@ table's first column here names a metric.
   sent.
 - **home_joined** / **list_joined** `{method: link|code|email}`: `link`
   includes a join an invite link carried through the install.
+- **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
+  Today's Getting started card, once per account, as the step is added to the
+  account's tutorial progress (`useGettingStarted`). A step that progress
+  already holds is not counted again, on any device, and Replay tips does not
+  clear it. For a new account, `shop` counts a bought item moved to the pantry
+  on the device, `cook` a recipe cooked on the device or the account's own
+  count of them, whichever is seen first, and `plan` a planned meal while the
+  card shows. `stock` counts a pantry that holds something, for anyone who may
+  add to it. Builds up to 5.0.4 never count `shop`, and count `cook` only when
+  the device did not see the cooking itself, so compare those two only from
+  the build after it.
 
 `acq_source` and `acq_medium` are bounded by the allowlists in
 `src/domain/acquisition.ts`; any other tag becomes `other`. Those allowlists
