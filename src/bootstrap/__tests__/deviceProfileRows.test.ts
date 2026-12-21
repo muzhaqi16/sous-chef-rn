@@ -7,6 +7,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { useAccount } from '#entities/account/accountData';
 import { useCategories } from '#entities/category/categoryData';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { useUnits } from '#entities/unit/unitData';
@@ -60,6 +61,33 @@ it('adds 500 g of flour in its category, with nothing read from a server', async
       unit: expect.objectContaining({ symbol: 'g' }),
     }),
   ]);
+});
+
+describe('the person’s own settings', () => {
+  const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    { reported: 'Europe/Rome', kept: 'Europe/Rome' },
+    { reported: '', kept: 'UTC' },
+  ])(
+    'start in $kept on a phone whose zone reads "$reported"',
+    ({ reported, kept }) => {
+      jest
+        .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+        .mockImplementation(function (this: Intl.DateTimeFormat) {
+          return { ...resolved.call(this), timeZone: reported };
+        });
+      deviceClient({
+        seed: [aDeviceProfile(), { land: prepareDeviceProfileRows }],
+      });
+
+      expect(
+        renderHook(useAccount).result.current.account?.settings?.timezone,
+      ).toBe(kept);
+    },
+  );
 });
 
 describe('the units the app ships', () => {

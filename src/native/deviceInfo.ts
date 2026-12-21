@@ -1,7 +1,7 @@
 import { Dimensions, Platform } from 'react-native';
 import DeviceInfo from 'react-native-device-info';
 import { logger } from '#utils/environment';
-import { getDeviceLocale } from '#utils/deviceLocale';
+import { getDeviceLocale, getDeviceTimezone } from '#utils/deviceLocale';
 import { getDeviceId } from '#services/auth/deviceId';
 import { DeviceType, MobilePlatform } from '#graphql/generated/schemaTypes';
 
@@ -474,8 +474,7 @@ export const collectDeviceInformation =
         collectDisplayInfo(),
       ]);
 
-      const timezone =
-        Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      const timezone = getDeviceTimezone() ?? 'UTC';
 
       // Combine all collected comprehensive information
       const deviceInfo: DeviceInformation = {

@@ -6,6 +6,7 @@ import {
 } from '#domain/serverSettings';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
+import { getDeviceTimezone } from '#utils/deviceLocale';
 import { heldAccountRow } from './accountRow';
 import { ACCOUNT_DEFAULTS, ACCOUNT_TABLE } from './accountRows.generated';
 
@@ -37,7 +38,7 @@ export function landDeviceAccount(person: {
             isShoppingListItemImagesEnabled:
               UNMIRRORED_SETTING_DEFAULTS.isShoppingListItemImagesEnabled,
             id: person.id,
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            timezone: getDeviceTimezone() ?? 'UTC',
             deviceUnitSystem:
               deviceRegionUnitSystem() === 'IMPERIAL'
                 ? UnitSystem.Imperial
