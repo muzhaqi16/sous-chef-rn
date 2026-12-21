@@ -13461,9 +13461,10 @@ type ParsedReceiptLine {
   """
   name: String
   """
-  An ITEM's packages, when its product prints a weight or volume: "WHOLE MILK
-  64 FL OZ" bought 1 package of 64 fl oz, "2 @" before it 2. Null on a
-  weighed line and on any line naming no size. Check it in as
+  An ITEM's packages, when its product prints what one holds: "WHOLE MILK
+  64 FL OZ" bought 1 package of 64 fl oz, "2 @" before it 2, and "4 ct.
+  Muffins" 1 package of 4 pc. Null on a weighed line and on any line naming
+  no size. Check it in as
   StockAmountInput.packages { count, size { value: size.value,
   unit: { id: size.unit.id } } }
   """
