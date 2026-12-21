@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { AlertBanner } from '../AlertBanner';
 
 describe('AlertBanner', () => {
@@ -29,6 +30,27 @@ describe('AlertBanner', () => {
     render(<AlertBanner title="Action" onPress={onPress} />);
     await user.press(screen.getByText('Action'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes from a control beside its own press, only where it can be dismissed', async () => {
+    const user = userEvent.setup();
+    const onPress = jest.fn();
+    const onDismiss = jest.fn();
+    const close = { name: t('labels.close') };
+    const { rerender } = render(
+      <AlertBanner title="Action" onPress={onPress} onDismiss={onDismiss} />,
+    );
+
+    await user.press(screen.getByRole('button', close));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole('button', { name: 'Action' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+
+    rerender(<AlertBanner title="Action" onPress={onPress} />);
+    expect(screen.queryByRole('button', close)).toBeNull();
   });
 
   it('applies testID to container', () => {

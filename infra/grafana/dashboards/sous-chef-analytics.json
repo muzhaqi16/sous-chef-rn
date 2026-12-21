@@ -1310,7 +1310,7 @@
         "type": "loki",
         "uid": "${DS_LOKI}"
       },
-      "description": "Invites shared (link, copied code, email) against joins (link, typed code, email invite) in the selected range. Joins over invites shared is the invite loop's yield.",
+      "description": "Invites shared (link, copied code, email) against joins (link, typed code, email invite) in the selected range. Joins over invites shared is the invite loop's yield. The share offer is counted beside them: how many lists were offered to be shared, and how many of those offers were taken.",
       "id": 24,
       "fieldConfig": {
         "defaults": {
@@ -1343,6 +1343,16 @@
           "refId": "A",
           "queryType": "instant",
           "legendFormat": "{{event_name}} \u00b7 {{method}}"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (event_name) (count_over_time({service_name=\"sous-chef-app\"} |= \"\\\"message\\\":\\\"Event: \" | json | env=~\"$environment\" | platform=~\"$platform\" | app_version=~\"$version\" | device_type=~\"$device_type\" | event_name != \"\" | event_name=~\"list_share_offer_shown|list_share_offer_taken\" [$__range]))",
+          "refId": "B",
+          "queryType": "instant",
+          "legendFormat": "{{event_name}}"
         }
       ],
       "title": "Invites Shared and Joins",

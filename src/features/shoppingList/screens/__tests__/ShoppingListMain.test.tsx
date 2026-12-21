@@ -1,8 +1,10 @@
 import {
   act,
   fireEvent,
+  renderHook,
   screen,
   userEvent,
+  waitFor,
   within,
 } from '@testing-library/react-native';
 import { withDeadline } from '#/test-utils/cacheWaits';
@@ -16,6 +18,7 @@ import {
   pressAdd,
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   standIn,
@@ -55,6 +58,7 @@ import {
   ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
+import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
@@ -81,6 +85,7 @@ const reached = {
   ItemDetail: standIn,
   EditItem: standIn,
   StoreMode: standIn,
+  ShareList: standIn,
   ListBudget: standIn,
   ListSettings: standIn,
   Barcode: standIn,
@@ -654,6 +659,81 @@ describe('an empty list', () => {
     expect(
       screen.queryByText(t('shoppingListScreens.emptyTitle')),
     ).not.toBeOnTheScreen();
+  });
+});
+
+describe('the offer to share a list nobody else sees', () => {
+  const MINE: ShoppingListSeed = {
+    id: 'list-1',
+    name: 'Groceries',
+    owner: { id: USER_ID, name: 'Me' },
+  };
+  const FIVE = ['Milk', 'Eggs', 'Bread', 'Rice', 'Oats'].map((name, index) =>
+    aListLine({ id: `line-${index}`, name }),
+  );
+  const offer = () => screen.queryByTestId(shoppingListTestIDs.shareOffer);
+
+  it('opens the list’s sharing, and is gone from the list then', async () => {
+    await openListTab({ lists: [MINE], lines: FIVE });
+
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: new RegExp(t('shoppingListScreen.shareOfferTitle').slice(0, -1)),
+      }),
+    );
+
+    expect(
+      screen.getByText(standInText('ShareList', { listId: 'list-1' })),
+    ).toBeVisible();
+    await waitFor(() => expect(offer()).toBeNull());
+  });
+
+  it('is closed for good, the lines staying where they are', async () => {
+    await openListTab({ lists: [MINE], lines: FIVE });
+    const banner = screen.getByTestId(shoppingListTestIDs.shareOffer);
+
+    fireEvent.press(
+      within(banner).getByRole('button', { name: t('labels.close') }),
+    );
+
+    await waitFor(() => expect(offer()).toBeNull());
+    expect(screen.getByLabelText('Milk')).toBeTruthy();
+  });
+
+  it('is not made offline', async () => {
+    useStore.setState({ apiReachable: false });
+    await openListTab({ lists: [MINE], lines: FIVE });
+
+    expect(screen.getByLabelText('Milk')).toBeTruthy();
+    expect(offer()).toBeNull();
+  });
+
+  it('waits for what covers the list to close, then is made', async () => {
+    const cover = renderHook(() => useModalPresence(true));
+    await openListTab({ lists: [MINE], lines: FIVE });
+    expect(offer()).toBeNull();
+    expect(Telemetry.trackEvent).not.toHaveBeenCalledWith(
+      'list_share_offer_shown',
+    );
+
+    cover.unmount();
+
+    expect(offer()).toBeOnTheScreen();
+  });
+
+  it('waits behind store mode for the list to be back', async () => {
+    await openListTab({
+      lists: [MINE],
+      lines: FIVE.slice(0, 4),
+      storeMode: true,
+    });
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeButton));
+    const storeMode = standInText('StoreMode', { listId: 'list-1' });
+    expect(screen.getByText(storeMode)).toBeVisible();
+
+    act(() => seedDevice(aShoppingList({ ...MINE, lines: FIVE })));
+
+    expect(offer()).toBeNull();
   });
 });
 

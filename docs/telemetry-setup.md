@@ -407,6 +407,10 @@ table's first column here names a metric.
   sent.
 - **home_joined** / **list_joined** `{method: link|code|email}`: `link`
   includes a join an invite link carried through the install.
+- **list_share_offer_shown** / **list_share_offer_taken**: the shopping list's
+  offer to share a list nobody else sees yet, each once per list for an
+  account while it stays signed in on the phone (a sign-out forgets which
+  lists were offered). A share that follows is a `list_invite_shared`.
 - **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
   Today's Getting started card, once per account, as the step is added to the
   account's tutorial progress (`useGettingStarted`). A step that progress

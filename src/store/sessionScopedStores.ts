@@ -35,6 +35,8 @@ const SESSION_SCOPED_PERSISTED = {
     'features/onboarding/store/onboardingProgressStore.ts: answers and the step reached',
   'sous-chef-stock-check-entry':
     'features/pantry/store/stockCheckEntryStore.ts: the stacks Not now put away',
+  'sous-chef-list-share-offers':
+    'features/shoppingList/store/shareOfferStore.ts: the lists offered to share',
 };
 
 /** A persisted key a session end deletes. */

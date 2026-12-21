@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { useIsFocused, useRoute } from '@react-navigation/native';
 import { SearchBar } from '#components/molecules/SearchBar';
@@ -18,9 +18,11 @@ import type { BarAction } from '#components/molecules/BarActions';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';
 import { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
+import { useListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { ShoppingListModalsProvider } from '#features/shoppingList/context/ShoppingListModalsContext';
 import { FirstShopTourProvider } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTabBarState } from '#context/TabBarActionsContext';
+import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 
 import { ShoppingListMainContent } from '#features/shoppingList/components/ShoppingListMainContent';
@@ -52,6 +54,15 @@ const ShoppingListMainInner: React.FC = () => {
   const screenData = useShoppingListScreen();
   const { addButtonRect, isOverlayOpen } = useTabBarState();
   const isFocused = useIsFocused();
+  const overlayOpen = useOverlayOpen();
+  const shareOffer = useListShareOffer({
+    listId: screenData.state.currentListId,
+    toBuy: screenData.state.totalCountUnpurchased,
+    // Items are added from a sheet over the list: the offer waits for it.
+    inView: isFocused && !overlayOpen,
+  });
+  // As the offer last came to rest: until it does again, the rows slide with it.
+  const [offerRests, setOfferRests] = useState(shareOffer.open);
 
   // --- Lifecycle: optimistic restoration, cache persistence, perf tracking ---
   useTabScreenLifecycle({
@@ -73,6 +84,7 @@ const ShoppingListMainInner: React.FC = () => {
       hasPurchasedToMove={screenData.state.rawPurchasedItems.some(awaitsPantry)}
       addButtonRect={addButtonRect}
       isPaused={!isFocused || isOverlayOpen}
+      rowsMoving={offerRests !== shareOffer.open}
     >
       <ShoppingListModalsProvider
         currentListId={screenData.state.currentListId}
@@ -84,7 +96,11 @@ const ShoppingListMainInner: React.FC = () => {
         searchQuery={screenData.state.searchQuery}
         onSearchQueryClear={() => screenData.actions.setSearchQuery('')}
       >
-        <ShoppingListMainContent screenData={screenData} />
+        <ShoppingListMainContent
+          screenData={screenData}
+          shareOffer={shareOffer}
+          onShareOfferRest={setOfferRests}
+        />
       </ShoppingListModalsProvider>
     </FirstShopTourProvider>
   );

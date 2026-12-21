@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import { Pressable, ThemedIcon } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
 import type { IconLibrary } from '#components/atoms/Icon';
+import { IconButton } from '#components/atoms/IconButton';
 import { Text } from '#components/atoms/Text';
+import { useTranslation } from '#i18n';
 
 export type AlertBannerVariant = 'error' | 'warning' | 'info' | 'success';
 
@@ -18,6 +20,8 @@ export interface AlertBannerProps {
   onPress?: () => void;
   /** Navigation chevron; defaults to true when `onPress` is given. */
   showChevron?: boolean;
+  /** Adds a close control beside the banner's own press. */
+  onDismiss?: () => void;
   testID?: string;
 }
 
@@ -30,20 +34,24 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
   variant = 'error',
   onPress,
   showChevron,
+  onDismiss,
   testID,
 }) => {
+  const { t } = useTranslation();
   const variantStyles = styles.useVariants({ variant });
 
   const shouldShowChevron = showChevron ?? !!onPress;
 
-  const content = (
-    <View style={variantStyles.container} testID={testID}>
+  const body = (
+    <>
       <View style={variantStyles.iconContainer}>
         {iconLibrary ? (
           <ThemedIcon
             name={icon}
             size="sm"
-            uniProps={t => ({ color: t.colors.alertBanner[variant].text })}
+            uniProps={theme => ({
+              color: theme.colors.alertBanner[variant].text,
+            })}
             library={iconLibrary}
           />
         ) : (
@@ -66,9 +74,48 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
         <ThemedIcon
           name="chevron-forward"
           size="md"
-          uniProps={t => ({ color: t.colors.alertBanner[variant].text })}
+          uniProps={theme => ({
+            color: theme.colors.alertBanner[variant].text,
+          })}
         />
       )}
+    </>
+  );
+
+  // Beside the press, never inside it: a control nested in a pressable is lost
+  // to a tap and to a screen reader alike.
+  if (onDismiss) {
+    return (
+      <View
+        style={[variantStyles.container, variantStyles.dismissible]}
+        testID={testID}
+      >
+        {onPress ? (
+          <Pressable
+            style={variantStyles.surface}
+            onPress={onPress}
+            accessibilityRole="button"
+          >
+            {body}
+          </Pressable>
+        ) : (
+          <View style={variantStyles.surface}>{body}</View>
+        )}
+        <IconButton
+          name="close"
+          size="sm"
+          tone="textSecondary"
+          pulled="end"
+          onPress={onDismiss}
+          accessibilityLabel={t('labels.close')}
+        />
+      </View>
+    );
+  }
+
+  const content = (
+    <View style={variantStyles.container} testID={testID}>
+      {body}
     </View>
   );
 
@@ -108,6 +155,18 @@ const styles = StyleSheet.create(theme => ({
         },
       },
     },
+  },
+  // The banner's insets move onto its press, which reaches the edges.
+  dismissible: {
+    padding: 0,
+    paddingRight: theme.spacing.md,
+  },
+  surface: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: theme.spacing.base,
+    paddingRight: 0,
   },
   iconContainer: {
     width: theme.sizes.icon.lg,

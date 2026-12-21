@@ -13,6 +13,8 @@ export const shoppingListTestIDs = {
   pendingInviteDecline: (id: string) =>
     `shopping-list-pending-invite-${id}-decline`,
   searchInput: 'shopping-list-search-input',
+  /** The offer to share a list nobody else sees. */
+  shareOffer: 'shopping-list-share-offer',
   batchMoveToPantryButton: 'shopping-list-batch-move-pantry',
   moveToPantryPackageSizeUnit: 'move-to-pantry-package-size-unit',
   moveToPantryConfirm: 'move-to-pantry-confirm',

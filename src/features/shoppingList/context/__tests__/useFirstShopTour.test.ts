@@ -96,6 +96,22 @@ describe('useFirstShopTour', () => {
     }
   });
 
+  it('lets a row’s target go while what is above the rows slides, and wants it again at rest', () => {
+    const { result, rerender } = renderTour(
+      { unpurchasedCount: 3 },
+      {
+        shown: Object.values(FIRST_SHOP_STEP),
+      },
+    );
+    expect(result.current.wanted.itemCard).toBe(true);
+
+    rerender({ ...baseInput, unpurchasedCount: 3, rowsMoving: true });
+    expect(result.current.wanted.itemCard).toBe(false);
+
+    rerender({ ...baseInput, unpurchasedCount: 3, rowsMoving: false });
+    expect(result.current.wanted.itemCard).toBe(true);
+  });
+
   it('Adding manually: an item added outside the suggestions continues the guide', () => {
     const { result } = renderTour();
     act(() => result.current.guide.advanceInPlace());
