@@ -1,3 +1,4 @@
+import { isRecord } from '#utils/isRecord';
 import type { LogEntry } from './types';
 
 /**
@@ -26,7 +27,18 @@ const USER_TEXT_KEYS: ReadonlySet<string> = new Set([
   'variables',
   'result',
   'additionalProperties',
+  'graphQLErrors',
+  'extraInfo',
   'imageUri',
+]);
+
+/** Errors that say what the server said, by class: Apollo's, and the app's own. */
+const SERVER_WORDED: ReadonlySet<unknown> = new Set([
+  'CombinedGraphQLErrors',
+  'CombinedProtocolErrors',
+  'ServerParseError',
+  'ReplayRejectedError',
+  'RefreshRejectedError',
 ]);
 
 // cuid2, as the API mints ids; a digit is required, so no plain word matches.
@@ -37,6 +49,13 @@ const UUID =
 
 const anonymizeString = (value: string): string =>
   value.replace(UUID, '[ID]').replace(CUID2, '[ID]');
+
+/** A stack without the message it opens with, which may run over many lines. */
+const framesOf = (stack: string): string =>
+  stack
+    .split('\n')
+    .filter(line => /^\s+at /.test(line))
+    .join('\n');
 
 const isIdentifying = (key: string): boolean =>
   USER_TEXT_KEYS.has(key) ||
@@ -49,26 +68,61 @@ function anonymizeValue(value: unknown): unknown {
   return value;
 }
 
-const anonymizeFields = (fields: object): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(fields)
+/** `fields` with an error's stack at `stackKey` cut to its frames, and its `message` gone. */
+const withoutServerWords = (
+  { message, ...fields }: Record<string, unknown>,
+  stackKey: string,
+): Record<string, unknown> => {
+  const stack = fields[stackKey];
+  return typeof stack === 'string'
+    ? { ...fields, [stackKey]: framesOf(stack) }
+    : fields;
+};
+
+const anonymizeFields = (fields: object): Record<string, unknown> => {
+  const told =
+    isRecord(fields) && SERVER_WORDED.has(fields.name)
+      ? withoutServerWords(fields, 'stack')
+      : fields;
+  return Object.fromEntries(
+    Object.entries(told)
       .filter(([key]) => !isIdentifying(key))
       .map(([key, value]) => [key, anonymizeValue(value)]),
   );
+};
+
+/** The class of the error a record is of, when the server worded it. */
+const serverWordedType = ({
+  extra,
+  exception,
+}: LogEntry): string | undefined => {
+  const reported = extra?.serialized_error;
+  return [exception?.type, isRecord(reported) ? reported.name : undefined].find(
+    (name): name is string => SERVER_WORDED.has(name),
+  );
+};
 
 /** A copy of `entry`, already scrubbed and so bounded in depth. */
 export function anonymizeLogEntry(entry: LogEntry): LogEntry {
   const { extra, exception } = entry;
+  const worded = serverWordedType(entry);
+  const textOf = (text: string) => worded ?? anonymizeString(text);
+  const stackOf = (stack: string) =>
+    anonymizeString(worded ? framesOf(stack) : stack);
   return {
     ...entry,
-    message: anonymizeString(entry.message),
-    ...(extra && { extra: anonymizeFields(extra) }),
+    message: textOf(entry.message),
+    ...(extra && {
+      extra: anonymizeFields(
+        worded ? withoutServerWords(extra, 'error_stack') : extra,
+      ),
+    }),
     ...(exception && {
       exception: {
-        type: exception.type,
-        message: anonymizeString(exception.message),
+        type: worded ?? exception.type,
+        message: textOf(exception.message),
         ...(exception.stacktrace !== undefined && {
-          stacktrace: anonymizeString(exception.stacktrace),
+          stacktrace: stackOf(exception.stacktrace),
         }),
       },
     }),
