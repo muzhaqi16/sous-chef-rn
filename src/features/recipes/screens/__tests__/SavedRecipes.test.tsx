@@ -460,6 +460,8 @@ describe('the pantry filter', () => {
         expired: [
           { name: 'Cream', item: null },
           { name: 'cream', item: null },
+          { name: 'Crème fraîche', item: null },
+          { name: 'creme fraiche', item: null },
         ],
       },
     }));
@@ -492,7 +494,9 @@ describe('the pantry filter', () => {
     await user.press(tab('all'));
     expect(listed()).toEqual(['Apple pie', 'Banana bread', 'Carrot cake']);
     expect(
-      screen.getByText(t('recipes.pastItsDate', { names: 'Cream' })),
+      screen.getByText(
+        t('recipes.pastItsDate', { names: 'Cream, Crème fraîche' }),
+      ),
     ).toBeVisible();
     // What the cards say is still of this pantry, at these servings.
     expect(

@@ -5,6 +5,7 @@ import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { useScreening } from '#entities/account/accountData';
 import { useSharedNeedsAt } from '#entities/home/homeData';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { foodNameKey } from '#domain/sameFood';
 import type { SavedMatch } from '#features/recipes/domain/savedMatch';
 import { useToday } from '#hooks/app/useToday';
 import { errorService } from '#services/errorService';
@@ -45,7 +46,7 @@ type MatchAnswer = NonNullable<
 const namesOf = (lines: MatchAnswer['shortIngredients']): string[] =>
   dedupeById(
     lines.map(({ name, item }) => ({
-      id: item?.id ?? name.toLocaleLowerCase(),
+      id: item?.id ?? foodNameKey(name),
       name,
     })),
   ).map(line => line.name);
