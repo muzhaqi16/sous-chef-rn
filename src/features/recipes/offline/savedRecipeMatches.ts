@@ -7,6 +7,7 @@ import type { SavedMatch } from '#features/recipes/domain/savedMatch';
 import { useToday } from '#hooks/app/useToday';
 import { errorService } from '#services/errorService';
 import { useIsApiUnavailable } from '#store/useAppStore';
+import { dedupeById } from '#utils/dedupeById';
 import {
   SavedRecipeMatchesDocument,
   type SavedRecipeMatchesQuery,
@@ -35,8 +36,17 @@ type MatchAnswer = NonNullable<
   NonNullable<SavesPage['edges'][number]['node']['recipe']>['pantryMatch']
 >;
 
-const namesOf = (lines: readonly { name: string }[]): string[] =>
-  lines.map(line => line.name);
+/**
+ * Each ingredient once: cornstarch for the slurry and for the sauce is one
+ * thing to buy. A line linked to no item is known by its name.
+ */
+const namesOf = (lines: MatchAnswer['shortIngredients']): string[] =>
+  dedupeById(
+    lines.map(({ name, item }) => ({
+      id: item?.id ?? name.toLocaleLowerCase(),
+      name,
+    })),
+  ).map(line => line.name);
 
 const toSavedMatch = (answer: MatchAnswer): SavedMatch => ({
   servings: answer.servingsToCook,

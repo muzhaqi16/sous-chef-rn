@@ -320,18 +320,29 @@ describe('the tag filter', () => {
 
 /** What the server says a pantry covers of a recipe, by ingredient name. */
 interface Judged {
-  short?: readonly string[];
-  unsure?: readonly string[];
-  expired?: readonly string[];
-  basics?: readonly string[];
+  short?: readonly Line[];
+  unsure?: readonly Line[];
+  expired?: readonly Line[];
+  basics?: readonly Line[];
   breaksDiet?: boolean;
 }
 
 /** By recipe; null for one it could not judge. */
 type Library = Record<string, Judged | null>;
 
-const lines = (names: readonly string[] = []) =>
-  names.map(name => ({ id: `line-${name}`, name }));
+/** One of a recipe's ingredient lines, of the item it names unless told. */
+type Line = string | { name: string; item: string | null };
+
+const lines = (stated: readonly Line[] = []) =>
+  stated.map((line, at) => {
+    const { name, item } =
+      typeof line === 'string' ? { name: line, item: line } : line;
+    return {
+      id: `line-${at}-${name}`,
+      name,
+      item: item === null ? null : { id: item, version: 1 },
+    };
+  });
 
 const matchOf = (judged: Judged, servings: number) => ({
   servingsToCook: servings,
@@ -438,8 +449,16 @@ describe('the pantry filter', () => {
   it('shows what can be made, then what is missing one or two, and All with each one’s standing', async () => {
     const server = judges(new EdgeServer(), () => ({
       'recipe-apple': { basics: ['Salt'] },
-      'recipe-banana': { short: ['Eggs', 'Milk'] },
-      'recipe-carrot': { expired: ['Cream'] },
+      // An ingredient on two lines is one to buy, or to check.
+      'recipe-banana': {
+        short: ['Eggs', 'Milk', { name: 'eggs, beaten', item: 'Eggs' }],
+      },
+      'recipe-carrot': {
+        expired: [
+          { name: 'Cream', item: null },
+          { name: 'cream', item: null },
+        ],
+      },
     }));
     const user = openWithPantry([APPLE, BANANA, CARROT], server);
     expect(server.requestsFor(SavedRecipeMatchesDocument)).toEqual([]);

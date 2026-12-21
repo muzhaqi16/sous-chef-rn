@@ -26,18 +26,34 @@ query SavedRecipeMatches(
               shortIngredients {
                 id
                 name
+                item {
+                  version
+                  id
+                }
               }
               uncertainIngredients {
                 id
                 name
+                item {
+                  version
+                  id
+                }
               }
               expiredIngredients {
                 id
                 name
+                item {
+                  version
+                  id
+                }
               }
               untrackedBasics {
                 id
                 name
+                item {
+                  version
+                  id
+                }
               }
               hasDietaryConflict
             }

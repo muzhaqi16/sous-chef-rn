@@ -85,7 +85,8 @@ over every page of `savedRecipesConnection`, 100 saves a page. It judges the
 whole library, then filters it on the device (`domain/savedMatch.ts`):
 
 - **Can make**: nothing left to buy.
-- **Missing 1 or 2**: one or two ingredients left to buy.
+- **Missing 1 or 2**: one or two ingredients left to buy. An ingredient the
+  recipe uses twice counts once.
 - **Out of both modes**: a recipe that breaks a diet the person keeps, or one
   shared in the pantry's home.
 - **Counted apart, as needing a check**: a recipe the API could not judge (a
