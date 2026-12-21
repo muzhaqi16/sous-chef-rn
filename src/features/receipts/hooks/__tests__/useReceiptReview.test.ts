@@ -1696,26 +1696,54 @@ describe('useReceiptReview', () => {
       }).toMatchObject(expected);
     });
 
-    it('shows the amount a bare count takes from a counted list line, and sends it', async () => {
-      const { review, chooseOnList, addChosen, sentLines } = await setupOnList({
+    it.each([
+      { name: 'the list planned', milk: milkInBottles(2), quantity: 2 },
+      {
+        name: 'the tick in the shop recorded',
+        milk: aListLine({ ...milkInBottles(2), purchase: { quantity: 3 } }),
+        quantity: 3,
+      },
+    ])(
+      'shows the amount $name for a bare count, and leaves the API to record it',
+      async ({ milk, quantity }) => {
+        const api = anApi().holds(CreateReceiptCheckInDocument);
+        const { current, review, chooseOnList, confirm, sentLines } =
+          await setupOnList({ api, milk });
+        // The receipt printed only "1", which says nothing of how many bottles.
+        await chooseOnList({ 1: MILK });
+        expect(review().rows[0]?.fromList).toMatchObject({
+          quantity,
+          unitId: 'unit-btl',
+        });
+
+        const added = await confirm();
+
+        expect(sentLines()).toEqual([
+          expect.objectContaining({ shoppingListItemId: 'sli-milk' }),
+        ]);
+        expect(sentLines()[0]).not.toHaveProperty('stockAmount');
+        // In the pantry before the API answers.
+        expect(current().stacks).toEqual([
+          expect.objectContaining({ quantity }),
+        ]);
+        await api.release(CreateReceiptCheckInDocument);
+        await act(() => added.stocked);
+      },
+    );
+
+    it('claims no amount from the list for a line filling an earlier purchase', async () => {
+      const { review, chooseOnList } = await setupOnList({
         milk: milkInBottles(2),
       });
-      // The receipt printed only "1": one of what the list asked for. The API
-      // would count a bare package of a counted line as one bottle.
-      await chooseOnList({ 1: MILK });
-      expect(review().rows[0]?.fromList).toMatchObject({
-        quantity: 2,
-        unitId: 'unit-btl',
+      await chooseOnList({
+        1: {
+          ...MILK,
+          notStocked: true,
+          existingPurchase: pickedPurchase('earlier-milk', 3),
+        },
       });
 
-      await addChosen();
-
-      expect(sentLines()).toEqual([
-        expect.objectContaining({
-          shoppingListItemId: 'sli-milk',
-          stockAmount: { measured: { value: 2, unit: { id: 'unit-btl' } } },
-        }),
-      ]);
+      expect(review().rows[0]).not.toHaveProperty('fromList');
     });
 
     it('asks the amount of a count a counted list line cannot read, starting from the list', async () => {

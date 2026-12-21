@@ -89,6 +89,15 @@ export const awaitsPantry = (line: {
 }): boolean =>
   line.purchaseInfo.isPurchased && !line.purchaseInfo.movedToPantryAt;
 
+/**
+ * How much of a line was bought, in its unit: what its tick recorded, else what
+ * it plans, as the API reads one for a receipt that prints no amount.
+ */
+export const boughtQuantity = (line: {
+  readonly quantity: number | null;
+  readonly purchaseInfo: Pick<LinePurchase, 'purchasedQuantity'>;
+}): number => line.purchaseInfo.purchasedQuantity ?? line.quantity ?? 1;
+
 /** A line as the list's tabs show it; its cell reads the rest by its id. */
 export interface ListedLine {
   readonly id: string;

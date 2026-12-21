@@ -159,8 +159,12 @@ export const localCheckInLines = (
           item: listLine,
           pantryId,
           amount,
-          // An unread price stays unknown on the row, never zero.
-          totalCost: input.totalPrice ? moneyOf(input.totalPrice) : undefined,
+          // An unread price stays unknown on the row, never zero; so does a
+          // price per unit of an amount the receipt left out.
+          totalCost:
+            input.stockAmount && input.totalPrice
+              ? moneyOf(input.totalPrice)
+              : undefined,
         })
       : localIntakeRow(pantryId, itemName, {
           item: input.item,

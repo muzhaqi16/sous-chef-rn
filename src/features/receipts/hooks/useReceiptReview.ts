@@ -81,6 +81,7 @@ import {
   type StoreChoice,
 } from '#domain/stores';
 import { toDateKey } from '#domain/dateKey';
+import { boughtQuantity } from '#entities/shoppingList/domain/listLine';
 import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { useReceiptCurrency } from './useReceiptCurrency';
@@ -170,7 +171,7 @@ async function withUnitIds(
   };
 }
 
-/** What a linked list line asked for, in its own unit; null with no unit. */
+/** What a linked list line says was bought, in its own unit; null with no unit. */
 const askedBy = (
   listLine:
     | (Omit<ListLineAmount, 'unit'> & {
@@ -183,7 +184,7 @@ const askedBy = (
 ): ListAmount | null =>
   listLine?.unit
     ? {
-        quantity: listLine.quantity ?? 1,
+        quantity: boughtQuantity(listLine),
         unitId: listLine.unit.id,
         unitText: listLine.unit.symbol,
         unit: {
@@ -485,8 +486,12 @@ export function useReceiptReview() {
     const listLine = links.get(line.index);
     const asked = askedBy(listLine, units);
     const bought = choice && asked ? receiptLineAmount(choice, listLine) : null;
+    // A line filling an earlier purchase takes that purchase's amount.
     const measured =
-      bought && 'amount' in bought && bought.fromList
+      bought &&
+      'amount' in bought &&
+      bought.fromList &&
+      !choice?.existingPurchase
         ? bought.amount.measured
         : undefined;
     const fromListQuantity = measured

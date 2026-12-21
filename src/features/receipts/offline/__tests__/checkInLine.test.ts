@@ -19,6 +19,7 @@ const EGGS_LINE = {
   id: 'line-eggs',
   quantity: 12,
   unit: { id: 'unit-pc', type: UnitType.Count },
+  purchaseInfo: { purchasedQuantity: null },
 };
 
 describe('checkInLineOf', () => {
@@ -104,11 +105,40 @@ describe('checkInLineOf', () => {
     expect(result).toMatchObject({
       input: {
         shoppingListItemId: 'line-eggs',
-        stockAmount: { measured: { value: 12, unit: { id: 'unit-pc' } } },
         shouldAddToPantry: false,
       },
     });
     expect(result).not.toHaveProperty('input.pantryItemId');
+  });
+
+  // An amount sent is one the receipt stated: the API prices each unit from it.
+  it.each([
+    ['leaves out the amount of a line that prints none', 1, undefined],
+    [
+      'states a printed count in the unit of the list line',
+      12,
+      { measured: { value: 12, unit: { id: 'unit-pc' } } },
+    ],
+  ])('%s', (_case, quantity, stockAmount) => {
+    const result = checkInLineToSend({
+      line: { index: 0, printed: 'EGGS' },
+      choice: lineChoice({ itemId: 'item-eggs', quantity, price: 4.2 }),
+      ids: IDS,
+      currencyCode: 'USD',
+      listLine: EGGS_LINE,
+      heldUnit: null,
+    });
+
+    if (!('line' in result)) throw new Error('The line was held back');
+    expect(result.line.input.stockAmount).toEqual(stockAmount);
+    expect(result.line.input.totalPrice).toEqual({
+      amount: '4.2',
+      currencyCode: 'USD',
+    });
+    // The pantry row shows the twelve either way.
+    expect(result.line.amount).toEqual({
+      measured: { quantity: 12, unitId: 'unit-pc' },
+    });
   });
 
   it('holds back a count a counted list line cannot read, to ask its amount', () => {
@@ -236,6 +266,8 @@ describe('checkInLineOf', () => {
     });
     expect(result).not.toHaveProperty('input.pantryItemId');
     expect(result).not.toHaveProperty('input.shoppingListItemId');
+    // The receipt printed no amount, so the purchase's own stands.
+    expect(result).not.toHaveProperty('input.stockAmount');
   });
 
   it('holds back a line whose purchase was not picked as it reads, to pick it again', () => {

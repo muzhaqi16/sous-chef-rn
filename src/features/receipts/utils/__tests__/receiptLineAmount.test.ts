@@ -9,15 +9,18 @@ const line = (
   unitText: unit.unitText ?? '',
 });
 
+const NOT_TICKED = { purchaseInfo: { purchasedQuantity: null } };
 const LIST_IN_POUNDS = {
+  ...NOT_TICKED,
   quantity: 2,
   unit: { id: 'unit-lb', type: 'WEIGHT' as const },
 };
 const LIST_OF_EGGS = {
+  ...NOT_TICKED,
   quantity: 12,
   unit: { id: 'unit-pc', type: 'COUNT' as const },
 };
-const LIST_WITHOUT_UNIT = { quantity: 3, unit: null };
+const LIST_WITHOUT_UNIT = { ...NOT_TICKED, quantity: 3, unit: null };
 /** What one carton holds, as the line sheet saves it once its unit resolves. */
 const CARTON_OF_MILK = {
   quantity: 64,
@@ -89,6 +92,15 @@ describe('receiptLineAmount', () => {
       LIST_OF_EGGS,
       {
         amount: { measured: { quantity: 12, unitId: 'unit-pc' } },
+        fromList: true,
+      },
+    ],
+    [
+      'a bare 1 against a line ticked in the shop is what the tick recorded',
+      line(1),
+      { ...LIST_OF_EGGS, purchaseInfo: { purchasedQuantity: 6 } },
+      {
+        amount: { measured: { quantity: 6, unitId: 'unit-pc' } },
         fromList: true,
       },
     ],

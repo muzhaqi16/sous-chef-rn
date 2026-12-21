@@ -101,6 +101,12 @@ describe('a check-in', () => {
 });
 
 describe("a check-in's lines on the device", () => {
+  const LIST_LINE = {
+    id: 'line-1',
+    quantity: 2,
+    unit: null,
+    purchaseInfo: { purchasedQuantity: null },
+  };
   const sent = (
     index: number,
     input: Partial<CheckInLineToSend['input']> = {},
@@ -172,10 +178,33 @@ describe("a check-in's lines on the device", () => {
           'Spinach',
           { measured: { quantity: 0.5, unitId: 'unit-lb' } },
         ),
-        listLine: { id: 'line-1', unit: null, item: { id: 'cat-milk' } },
+        listLine: { ...LIST_LINE, item: { id: 'cat-milk' } },
       },
     ]);
     expect(spinach?.stack?.row.costPerUnit ?? null).toBeNull();
+  });
+
+  it.each([
+    ['a stated amount', { measured: { value: 2, unit: { id: 'pc' } } }, 2.95],
+    ['an amount the receipt left out', undefined, null],
+  ])('prices each unit from %s', (_case, stockAmount, perUnit) => {
+    const [avocados] = localCheckInLines(PANTRY_ID, [
+      {
+        ...sent(
+          0,
+          {
+            shoppingListItemId: 'line-1',
+            stockAmount,
+            totalPrice: { amount: '5.90', currencyCode: 'USD' },
+          },
+          'Avocados',
+          { measured: { quantity: 2, unitId: 'pc' } },
+        ),
+        listLine: { ...LIST_LINE, item: { id: 'cat-avocado' } },
+      },
+    ]);
+    expect(avocados?.stack?.row).toMatchObject({ quantity: 2, unitId: 'pc' });
+    expect(avocados?.stack?.row.costPerUnit?.amount ?? null).toBe(perUnit);
   });
 
   it('ticks the list line of a line kept out of the pantry', () => {
@@ -183,7 +212,7 @@ describe("a check-in's lines on the device", () => {
       {
         ...sent(0, { pantryItemId: undefined, shouldAddToPantry: false }),
         stocked: false,
-        listLine: { id: 'line-1', unit: null },
+        listLine: LIST_LINE,
       },
     ]);
     expect(kept).toEqual({ listLineId: 'line-1' });

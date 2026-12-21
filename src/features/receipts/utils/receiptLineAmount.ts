@@ -1,12 +1,31 @@
 import type { UnitType } from '#domain/measure';
 import { resolveIntakeDraft, type IntakeFacts } from '#domain/intakeDraft';
+import {
+  boughtQuantity,
+  type LinePurchase,
+} from '#entities/shoppingList/domain/listLine';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
 
 /** The open list line a receipt line ticks off. */
 export interface ListLineAmount {
-  quantity?: number | null;
+  quantity: number | null;
+  purchaseInfo: Pick<LinePurchase, 'purchasedQuantity'>;
   unit: { id: string; type: UnitType } | null;
 }
+
+type PrintedAmount = Pick<
+  ReceiptLineChoice,
+  'quantity' | 'unitId' | 'unitText' | 'packageSize'
+>;
+
+/** Whether a line says nothing of how much was bought: one, of no unit or size. */
+export const printsNoAmount = ({
+  quantity,
+  unitId,
+  unitText,
+  packageSize,
+}: PrintedAmount): boolean =>
+  quantity === 1 && unitId === null && unitText === '' && !packageSize;
 
 /** An amount as the intake rules state one. */
 type StatedAmount = NonNullable<
@@ -30,10 +49,7 @@ export type ReceiptLineAmount =
  * in that unit; any other count is packages, which a counted line asks about.
  */
 export function receiptLineAmount(
-  choice: Pick<
-    ReceiptLineChoice,
-    'quantity' | 'unitId' | 'unitText' | 'packageSize'
-  >,
+  choice: PrintedAmount,
   listLine: ListLineAmount | undefined,
 ): ReceiptLineAmount {
   const { quantity, unitId, unitText, packageSize } = choice;
@@ -64,15 +80,11 @@ export function receiptLineAmount(
   if (!Number.isInteger(quantity)) return { needs: 'unit' };
   const unit = listLine?.unit;
   if (!unit) return stated({ quantity, intent: 'packages' });
-  const asked = listLine.quantity ?? 1;
+  const listed = boughtQuantity(listLine);
   const counted = unit.type === 'COUNT';
-  if (quantity === 1 || (counted && quantity === asked)) {
+  if (printsNoAmount(choice) || (counted && quantity === listed)) {
     return stated(
-      {
-        quantity: quantity === 1 ? asked : quantity,
-        unitId: unit.id,
-        intent: 'measured',
-      },
+      { quantity: listed, unitId: unit.id, intent: 'measured' },
       true,
     );
   }
