@@ -23,7 +23,9 @@ import {
   useCategoryIndex,
 } from '#entities/category/categoryData';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
-import { dedupeById } from '#utils/dedupeById';
+import { foodNameKey } from '#domain/sameFood';
+import { useUsesWithoutAccount } from '#store/useAppStore';
+import { dedupeBy } from '#utils/dedupeBy';
 import { heldEntry } from '#utils/heldEntry';
 import { useHeldItems } from './useHeldItems';
 import {
@@ -224,6 +226,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
       .map(item => ref('Item')(item.id)),
   });
   const held = useHeldItems();
+  const withoutAccount = useUsesWithoutAccount();
   const seenSuggestions = complete(seenSuggestionRead).map(item =>
     foundItemToSuggestion(item, units),
   );
@@ -231,14 +234,19 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
     semanticItemToSuggestion(node, units, categories),
   );
   const seenOrder = new Map(seen.map((item, index) => [item.id, index]));
-  const fallbackItems = dedupeById([
-    ...held.map(heldItemToSuggestion),
-    ...[...seenSuggestions, ...seenItems].sort(
-      (a, b) =>
-        (seenOrder.get(a.id) ?? seen.length) -
-        (seenOrder.get(b.id) ?? seen.length),
-    ),
-  ]);
+  // Without an account each row of a typed food has an item id of its own, so
+  // the name tells one food from another.
+  const fallbackItems = dedupeBy(
+    [
+      ...held.map(heldItemToSuggestion),
+      ...[...seenSuggestions, ...seenItems].sort(
+        (a, b) =>
+          (seenOrder.get(a.id) ?? seen.length) -
+          (seenOrder.get(b.id) ?? seen.length),
+      ),
+    ],
+    ({ id, name }) => (withoutAccount ? foodNameKey(name) : id),
+  );
 
   return useAutocompleteSearch<ItemSuggestion>({
     search,
