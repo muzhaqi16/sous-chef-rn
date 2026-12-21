@@ -351,7 +351,7 @@ export function useReceiptReview() {
     };
   });
   // A list line links by its catalog item: the lines naming an item a receipt
-  // line is.
+  // line is, a line ticked in the shop included, so its stock lands once.
   const {
     lines: openLines,
     loading: openLinesLoading,
@@ -363,6 +363,7 @@ export function useReceiptReview() {
     chosen
       .flatMap(({ choice }) => choice?.itemId ?? [])
       .concat(pickingItemId ?? []),
+    { unstocked: true },
   );
   const { createStore } = useCreateStore();
   // What the user picked, else the store the receipt's header names.

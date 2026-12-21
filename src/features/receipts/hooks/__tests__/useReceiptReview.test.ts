@@ -1627,6 +1627,35 @@ describe('useReceiptReview', () => {
       expect(current().draft?.added).toEqual([1, 3]);
     });
 
+    it.each([
+      {
+        name: 'settles the milk ticked in the shop, so its stock lands once',
+        milk: aListLine({ ...MILK_LINE, bought: true }),
+        onList: true,
+      },
+      {
+        name: 'adds the milk anew once the ticked line is already in the pantry',
+        milk: aListLine({
+          ...MILK_LINE,
+          bought: true,
+          stockedAt: '2026-12-01T10:00:00.000Z',
+        }),
+        onList: false,
+      },
+    ])('$name', async ({ milk, onList }) => {
+      const { review, choose, addChosen, sentLines } = await setupOnList({
+        milk,
+      });
+      await choose({ 1: MILK });
+      expect(review().rows[0]?.onList).toBe(onList);
+
+      await addChosen();
+
+      expect(sentLines()[0]?.shoppingListItemId).toBe(
+        onList ? 'sli-milk' : undefined,
+      );
+    });
+
     it('holds the add until the list lines have loaded', async () => {
       const { review, choose } = await setupOnList({ milk: null });
       await choose({ 1: MILK });
