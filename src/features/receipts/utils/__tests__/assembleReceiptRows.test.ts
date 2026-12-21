@@ -134,6 +134,28 @@ describe('assembleReceiptRows', () => {
     ]);
   });
 
+  it('reads long lines printed over each other as rows of their own, however tall their boxes', () => {
+    // A receipt folded across these rows: ML Kit boxes one line at three times
+    // its text's height.
+    const folded: Row[] = [
+      ['BEEF BROTH', 0.29, 0.6466, 0.315, 0.0307, -0.0216],
+      ['3.29 F', 0.62, 0.6498, 0.266, 0.0331, 0.0078],
+      ['SC 6000 BEEF BROTH 1.29-F', 0.154, 0.643, 0.743, 0.0957, -0.041],
+      ['BEEF BROTH 3.29 F', 0.311, 0.6885, 0.577, 0.0415, 0.0286],
+      ['SC 6000 BEEF BROTH 1.29-F', 0.155, 0.6865, 0.743, 0.0921, -0.041],
+      ['KIDNEY BEANS 3.49 F', 0.285, 0.7351, 0.602, 0.0339, 0.0126],
+    ];
+    expect(rowTexts([page(folded)])).toEqual([
+      [
+        'BEEF BROTH  3.29 F',
+        'SC 6000 BEEF BROTH 1.29-F',
+        'BEEF BROTH 3.29 F',
+        'SC 6000 BEEF BROTH 1.29-F',
+        'KIDNEY BEANS 3.49 F',
+      ],
+    ]);
+  });
+
   // Alexander's and 99 Cents Only, as Vision read them.
   it('joins a figure split after its decimal mark, never two printed figures', () => {
     const rows = (texts: string[]): Row[] =>
