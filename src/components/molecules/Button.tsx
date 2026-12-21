@@ -165,6 +165,8 @@ const styles = StyleSheet.create(theme => ({
     },
   },
   text: {
+    // A title that wraps leaves the icon its room.
+    flexShrink: 1,
     textAlign: 'center',
     variants: {
       variant: {

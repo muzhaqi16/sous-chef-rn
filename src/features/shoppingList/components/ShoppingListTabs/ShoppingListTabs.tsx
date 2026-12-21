@@ -35,6 +35,7 @@ import { useFirstShopTourContext } from '#features/shoppingList/context/FirstSho
 import { StyleSheet } from 'react-native-unistyles';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ListWithControls } from '#components/templates/ListWithControls';
+import { Button } from '#components/molecules/Button';
 
 type ShoppingListTabId = 'shopping' | 'purchased';
 
@@ -283,16 +284,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
 
   const actionButtons: TabBarAction[] = [];
 
-  if (index === 1 && purchasedItems.length > 0 && onBatchMoveToPantry) {
-    actionButtons.push({
-      icon: 'archive-outline',
-      onPress: handleBatchMoveToPantryWithConfirmation,
-      disabled: batchMoveToPantryLoading,
-      accessibilityLabel: t('shoppingListTabs.moveAllTitle'),
-      testID: shoppingListTestIDs.batchMoveToPantryButton,
-    });
-  }
-
   if (showClear) {
     actionButtons.push({
       label: t('labels.clear'),
@@ -313,6 +304,21 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
       />
     </View>
   );
+
+  // A row of its own: beside the tabs its words would take their room on a
+  // narrow phone, at a large text size or in a longer language.
+  const moveAllAction =
+    index === 1 && purchasedItems.length > 0 && onBatchMoveToPantry ? (
+      <Button
+        variant="outline"
+        size="small"
+        icon="archive-outline"
+        title={t('shoppingListTabs.moveAllTitle')}
+        onPress={handleBatchMoveToPantryWithConfirmation}
+        loading={batchMoveToPantryLoading}
+        testID={shoppingListTestIDs.batchMoveToPantryButton}
+      />
+    ) : null;
 
   // Kept out of renderScene so TabView never re-calls it on a data change,
   // which would destroy the FlashList recycling pools.
@@ -385,6 +391,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
                 <>
                   {leadingControls}
                   {tabBar}
+                  {moveAllAction}
                 </>
               }
             >

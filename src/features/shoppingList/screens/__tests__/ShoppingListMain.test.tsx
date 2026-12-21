@@ -433,8 +433,7 @@ describe('the bought lines', () => {
     fireEvent.press(purchasedTab());
 
     expect(
-      screen.queryByTestId(shoppingListTestIDs.batchMoveToPantryButton) !==
-        null,
+      screen.queryByText(t('shoppingListTabs.moveAllTitle')) !== null,
     ).toBe(offered);
   });
 });

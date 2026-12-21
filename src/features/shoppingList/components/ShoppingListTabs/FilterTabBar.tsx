@@ -1,21 +1,16 @@
 import React from 'react';
 import type { NavigationState, Route } from 'react-native-tab-view';
 import { ModeTabs } from '#components/molecules/ModeTabs';
-import { IconButton } from '#components/atoms/IconButton';
 import { TextLink } from '#components/atoms/TextLink';
 import { kitTestIDs } from '#components/testIDs';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
-/** A labelled action after the tabs, or an icon-only one its `accessibilityLabel` names. */
-export type TabBarAction = {
-  iconLibrary?: string;
+/** A labelled action after the tabs: a short one, as it takes the tabs' room. */
+export interface TabBarAction {
+  label: string;
   onPress: () => void;
   testID?: string;
-  disabled?: boolean;
-} & (
-  | { label: string; icon?: string; accessibilityLabel?: string }
-  | { label?: undefined; icon: string; accessibilityLabel: string }
-);
+}
 
 interface FilterTabBarRoute<TKey extends string> extends Route {
   key: TKey;
@@ -55,26 +50,11 @@ export function FilterTabBar<TKey extends string>({
       }
       trailing={actionButtons?.map((btn, idx) => {
         const testID = btn.testID ?? shoppingListTestIDs.tabBarAction(idx);
-        return btn.label === undefined ? (
-          <IconButton
-            key={testID}
-            name={btn.icon}
-            library={btn.iconLibrary}
-            tone="primary"
-            onPress={btn.onPress}
-            disabled={btn.disabled}
-            accessibilityLabel={btn.accessibilityLabel}
-            testID={testID}
-            // Beside another target its start stays whole.
-            pulled={idx === actionButtons.length - 1 && 'end'}
-          />
-        ) : (
+        return (
           <TextLink
             key={testID}
             label={btn.label}
             onPress={btn.onPress}
-            disabled={btn.disabled}
-            accessibilityLabel={btn.accessibilityLabel}
             testID={testID}
           />
         );
