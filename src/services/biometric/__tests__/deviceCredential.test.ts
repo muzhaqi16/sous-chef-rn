@@ -237,6 +237,18 @@ describe("revoking this device's credential", () => {
     expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([]);
   });
 
+  it('says it could not when the list came beside a failure', async () => {
+    server
+      .answers(MyDeviceCredentialsDocument, listing('other-device'), {
+        errors: [aRefusal(TopLevelErrorCode.InternalServerError)],
+      })
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
+
+    expect(await biometricService.revokeDeviceCredentialForThisDevice()).toBe(
+      false,
+    );
+  });
+
   it('is not tried while the API is unreachable', async () => {
     useStore.setState({ apiReachable: false });
     server.answers(MyDeviceCredentialsDocument, listing(thisDevice));

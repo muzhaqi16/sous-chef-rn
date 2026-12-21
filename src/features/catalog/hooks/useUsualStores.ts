@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { chainOption, storeOption, type StoreOption } from '#domain/stores';
 import {
   byUse,
@@ -76,9 +75,6 @@ export function useUsualStores(
       !!owner &&
       heldReadLoading({ held: held !== null, offline, stalled }),
     /** Settles once the feed has read what changed. */
-    refetch: async (): Promise<void> => {
-      await readFeedAgain();
-      return feedEngine.whenSettled();
-    },
+    refetch: readFeedAgain,
   };
 }

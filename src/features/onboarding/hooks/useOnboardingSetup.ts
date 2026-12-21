@@ -4,7 +4,6 @@ import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { defaultPantryOf } from '#domain/homePantries';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { errorService } from '#services/errorService';
-import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useDataState } from '#hooks/app/useDataState';
 import {
   useCreateHome,
@@ -163,11 +162,6 @@ export function useOnboardingSetup() {
   const userId = user?.id;
   const hasUnverifiedEmail = useHasUnverifiedEmail();
   const homesQuery = useHomesRead({ skip: !userId });
-  const homesHeld = usePreservedValue(
-    homesQuery.homes,
-    undefined,
-    userId ?? '',
-  );
   const {
     lists,
     loading: listsLoading,
@@ -184,10 +178,10 @@ export function useOnboardingSetup() {
   const setSelectedPantryId = useSetSelectedPantryId();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
-  const home = homesHeld?.[0];
+  const home = homesQuery.homes?.[0];
   const homesState = useDataState({
     loading: homesQuery.loading,
-    hasResult: homesHeld !== undefined,
+    hasResult: homesQuery.homes !== undefined,
     isEmpty: !home,
     skipped: !userId,
   });
@@ -199,7 +193,7 @@ export function useOnboardingSetup() {
     /** The account's homes and lists have not been read yet. */
     loading:
       !userId ||
-      (homesQuery.loading && !homesHeld) ||
+      (homesQuery.loading && !homesQuery.homes) ||
       (listsLoading && lists.length === 0),
     /** What is missing gets created, so a read that failed must stop setup. */
     readState:

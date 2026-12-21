@@ -25,6 +25,7 @@ import type { AnalyticsFilters } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useTranslation } from '#i18n';
+import { refreshedTogether, type RefreshOutcome } from '#utils/refreshOutcome';
 import { errorCopy } from '#services/errorService';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
@@ -218,7 +219,7 @@ interface UsePantryAnalyticsReturn {
   setDateRange: (range: AnalyticsRange) => void;
   ledgerGranularity: PeriodGranularity;
   setLedgerGranularity: (granularity: PeriodGranularity) => void;
-  refetch: () => Promise<void>;
+  refetch: () => Promise<RefreshOutcome>;
 }
 
 export function usePantryAnalytics({
@@ -284,14 +285,10 @@ export function usePantryAnalytics({
   useApolloErrorLogger(GetPantryWasteAnalyticsDocument, wasteError);
   useApolloErrorLogger(GetPantryLedgerAnalyticsDocument, ledgerError);
 
-  /**
-   * `allSettled`, not `all`, so a refresh always resolves whatever the global
-   * `errorPolicy` default happens to be; each query reports its own error state.
-   */
-  const refetch = async () => {
-    if (!validPantryId) return;
-    await Promise.allSettled([refetchUsage(), refetchWaste(), refetchLedger()]);
-  };
+  const refetch = async (): Promise<RefreshOutcome> =>
+    validPantryId
+      ? refreshedTogether([refetchUsage(), refetchWaste(), refetchLedger()])
+      : {};
 
   const usageAnswer = usageQueryData?.pantry?.usageAnalytics;
   const usageAnalytics = usageAnswer ? usageOf(usageAnswer, units) : null;

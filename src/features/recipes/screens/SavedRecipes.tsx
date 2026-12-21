@@ -38,7 +38,7 @@ import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 
@@ -156,11 +156,10 @@ const SavedRecipesContent: React.FC = () => {
     matching.pickMode(null);
   };
 
-  const [refreshing, setRefreshing] = useState(false);
-  const handleRefresh = () => {
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(() => {
     matching.readAgain();
-    return executeRefreshWithFinally(refetch, setRefreshing);
-  };
+    return refetch();
+  });
 
   const handleRemoveRecipe = async (recipeId: string) => {
     await unfavoriteRecipe(recipeId);

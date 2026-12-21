@@ -2,16 +2,21 @@ import { useApolloClient } from '@apollo/client/react';
 import { act } from '@testing-library/react-native';
 import type { MockDataFor } from '#/test-utils/apolloMockProvider';
 import { aRecipe } from '#/test-utils/builders/recipe';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { UseRecipeSummaries_RecipeFragmentDoc } from '#entities/recipe/recipeData.generated';
+import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
 import { SearchRecipesConnectionDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
-import { ExternalSource } from '#graphql/generated/schemaTypes';
-import { useRecipeSearchPages } from '../recipeSearchData';
+import {
+  ExternalSource,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
+import { type FetchedPage, useRecipeSearchPages } from '../recipeSearchData';
 
 const recipe = (n: number) => ({
   id: `recipe-${n}`,
@@ -74,6 +79,34 @@ const pickedCopy = (result: Searched, id: string) =>
   });
 
 describe('useRecipeSearchPages', () => {
+  it.each<
+    [string, (pages: Searched['current']['pages']) => Promise<FetchedPage>]
+  >([
+    ['text', pages => pages.textPage('curry', DEFAULT_FILTERS, null)],
+    ['ingredient', pages => pages.ingredientPage(['Eggs'], DEFAULT_FILTERS)],
+  ])(
+    'reads a %s search answered beside a failure as failed',
+    async (_, search) => {
+      const beside = {
+        errors: [aRefusal(TopLevelErrorCode.InternalServerError)],
+      };
+      const server = new EdgeServer()
+        .answers(SearchRecipesConnectionDocument, curry, beside)
+        .answers(
+          CatalogRecipesByIngredientsDocument,
+          { catalogRecipesByIngredients: { isCatalogAvailable: true } },
+          beside,
+        );
+      const { result } = renderHookOnDevice(() => useRecipeSearchPages(), {
+        link: server.link,
+      });
+
+      const fetched = await act(() => search(result.current));
+
+      expect(fetched).toEqual({ error: expect.any(Error) });
+    },
+  );
+
   it('keeps nothing a search lists, and nothing for an id it did not list', async () => {
     const result = await searchedCurry();
 

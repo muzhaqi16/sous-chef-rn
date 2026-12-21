@@ -1,5 +1,4 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useDataState } from '#hooks/app/useDataState';
 import { ShareLinkPreviewDocument } from '#operations/home/home.generated';
 import { shareLinkPreview } from '../domain/shareLink';
@@ -14,12 +13,11 @@ export function useResolveShareLink(code: string) {
     code ? { variables: { code }, refetchOn: false } : skipToken,
   );
   // A null link is the server's "no match"; a failed read is `undefined`.
-  const held = usePreservedValue(data, undefined, code);
-  const link = shareLinkPreview(held?.shareLinkPreview);
+  const link = shareLinkPreview(data?.shareLinkPreview);
   const state = useDataState({
     loading,
     error,
-    hasResult: held !== undefined,
+    hasResult: data !== undefined,
     isEmpty: !link,
     skipped: !code,
   });

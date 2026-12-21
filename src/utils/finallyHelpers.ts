@@ -6,10 +6,8 @@
  */
 
 /**
- * The ONLY correct way to drive a pull-to-refresh flag: Apollo's `refetch()`
- * REJECTS on a network error, so an inline set-true/await/set-false never
- * reaches the third line and the spinner hangs. The swallow is part of the
- * contract — the query's own error state already surfaces the failure.
+ * Drives a refresh's flag: one that rejects still clears it. A screen's pull
+ * is `usePullToRefresh`, which also tells the person when it failed.
  */
 export async function executeRefreshWithFinally(
   refreshFn: () => Promise<unknown>,

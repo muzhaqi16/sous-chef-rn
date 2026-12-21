@@ -11,6 +11,7 @@ import {
 } from '#/test-utils/builders/pantry';
 import { aRecipe, type RecipeLineSeed } from '#/test-utils/builders/recipe';
 import { theKitchenUnits, theReference } from '#/test-utils/builders/reference';
+import { aRefusal, type AnswerOptions } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -26,6 +27,7 @@ import {
 import {
   ErrorCode,
   RecipeIngredientStockState,
+  TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { toastService } from '#services/toastService';
@@ -38,6 +40,9 @@ import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
 const MINTED = /^[a-z][0-9a-z]{23,31}$/;
 
 const RECIPE = 'recipe-1';
+
+/** A failure the server states beside its answer. */
+const FAILED = { errors: [aRefusal(TopLevelErrorCode.InternalServerError)] };
 
 /** recipe-1, written for two, with these lines. */
 const theRecipe = (...lines: RecipeLineSeed[]) =>
@@ -643,20 +648,43 @@ describe('the review', () => {
 
   // A cook that asked for the review deducts nothing unreviewed; offline the
   // read fails, and the cook sheet says so, not the review.
-  it('stays open with the review off when the review cannot be read, recording nothing', async () => {
-    const server = taking(new EdgeServer()).fails(
-      RecipeIngredientMatchesDocument,
-      new Error('Network request failed'),
-    );
-    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
+  it.each([
+    [
+      'cannot be read',
+      () =>
+        new EdgeServer().fails(
+          RecipeIngredientMatchesDocument,
+          new Error('Network request failed'),
+        ),
+    ],
+    [
+      'is answered beside a failure',
+      () =>
+        new EdgeServer().answers(
+          RecipeIngredientMatchesDocument,
+          {
+            recipeIngredientMatches: [aMatch({ line: 'ing-1', stack: 'pi-1' })],
+          },
+          FAILED,
+        ),
+    ],
+  ])(
+    'stays open with the review off when the review %s, recording nothing',
+    async (_, unread) => {
+      const server = taking(unread());
+      const cooking = cookingOn(server, [
+        theRecipe(aLine('ing-1')),
+        thePantry(aStack('pi-1')),
+      ]);
 
-    const outcome = await review(cooking);
+      const outcome = await review(cooking);
 
-    expect(outcome).toBe('reviewUnavailable');
-    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
-    expect(cooksSent(server)).toEqual([]);
-    expect(info).not.toHaveBeenCalled();
-  });
+      expect(outcome).toBe('reviewUnavailable');
+      expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+      expect(cooksSent(server)).toEqual([]);
+      expect(info).not.toHaveBeenCalled();
+    },
+  );
 
   it('asks for a pantry when none is selected', async () => {
     const server = matching({ line: 'ing-1', stack: 'pi-1' });
@@ -834,33 +862,37 @@ describe('confirming the review', () => {
   });
 
   /** The server offering milk and lemon for the buttermilk, for the recipe as written. */
-  const offeringSwap = (server: EdgeServer) =>
-    server.answers(RecipeSubstitutesDocument, {
-      recipe: {
-        id: RECIPE,
-        ingredientsConnection: {
-          edges: [
-            { node: { id: 'ing-flour', substitutes: [] } },
-            {
-              node: {
-                id: 'ing-buttermilk',
-                substitutes: [
-                  {
-                    substitute: { id: 's-milk-lemon' },
-                    isScaled: true,
-                    parts: [
-                      swapPart('milk', 'Whole Milk', 'cup'),
-                      swapPart('lemon', 'Lemon Juice', 'tbsp'),
-                    ],
-                    alerts: [],
-                  },
-                ],
+  const offeringSwap = (server: EdgeServer, options: AnswerOptions = {}) =>
+    server.answers(
+      RecipeSubstitutesDocument,
+      {
+        recipe: {
+          id: RECIPE,
+          ingredientsConnection: {
+            edges: [
+              { node: { id: 'ing-flour', substitutes: [] } },
+              {
+                node: {
+                  id: 'ing-buttermilk',
+                  substitutes: [
+                    {
+                      substitute: { id: 's-milk-lemon' },
+                      isScaled: true,
+                      parts: [
+                        swapPart('milk', 'Whole Milk', 'cup'),
+                        swapPart('lemon', 'Lemon Juice', 'tbsp'),
+                      ],
+                      alerts: [],
+                    },
+                  ],
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
-    });
+      options,
+    );
 
   /** A cook of four servings missing buttermilk, its swap taken. */
   async function cookWithSwap(answer: CookAnswer = {}) {
@@ -951,6 +983,21 @@ describe('confirming the review', () => {
     expect(buttermilk?.substitutes.map(swap => swap.label)).toEqual([
       '2 cups Whole Milk, 2 tbsp Lemon Juice',
     ]);
+  });
+
+  it('offers no swap read beside a failure, leaving the review as it opened', async () => {
+    const server = offeringSwap(
+      matching(
+        { line: 'ing-flour', stack: 'pi-flour', unit: 'cup' },
+        { line: 'ing-buttermilk', amount: 473, unit: 'mL' },
+      ),
+      FAILED,
+    );
+    const cooking = cookingOn(server, SWAP_SEED);
+    await review(cooking);
+    await server.answered(RecipeSubstitutesDocument);
+
+    expect(reviewed(cooking).map(line => line.substitutes)).toEqual([[], []]);
   });
 
   // A skip names the part's stack; the toast counts the ingredient it stands in for.
@@ -1119,25 +1166,29 @@ describe('what a reviewed cook recorded', () => {
   });
 
   /** A server whose cook answers one empty page, then `uses` on the next. */
-  const pagingTo = (uses: UseSeed[]) => {
+  const pagingTo = (uses: UseSeed[], options: AnswerOptions = {}) => {
     const server = taking(matching(FOUR_EGGS), {
       uses: [],
       hasNextPage: true,
     });
-    return server.answersFrom(RecipeCookUsesDocument, () => ({
-      recipeCookingLogsConnection: {
-        edges: [
-          {
-            node: {
-              id: cookIdOf(
-                server.requestsFor(MarkRecipeAsCookedDocument)[0] ?? {},
-              ),
-              pantryItemsUsedConnection: usesPage(uses, false, true),
+    return server.answersFrom(
+      RecipeCookUsesDocument,
+      () => ({
+        recipeCookingLogsConnection: {
+          edges: [
+            {
+              node: {
+                id: cookIdOf(
+                  server.requestsFor(MarkRecipeAsCookedDocument)[0] ?? {},
+                ),
+                pantryItemsUsedConnection: usesPage(uses, false, true),
+              },
             },
-          },
-        ],
-      },
-    }));
+          ],
+        },
+      }),
+      options,
+    );
   };
 
   it("reads the cook's rows past its answer's first page", async () => {
@@ -1162,18 +1213,25 @@ describe('what a reviewed cook recorded', () => {
     expect(success).toHaveBeenCalledWith('Deducted 1 ingredient from pantry');
   });
 
-  // Another cook of the recipe landed first, so its newest log is not this one.
-  it('claims no outcome for rows it could not read', async () => {
-    const server = taking(matching(FOUR_EGGS), {
-      uses: [],
-      hasNextPage: true,
-    }).answers(RecipeCookUsesDocument, {
-      recipeCookingLogsConnection: {
-        edges: [{ node: { id: 'another-cook' } }],
-      },
-    });
-
-    await cookEggs(server);
+  it.each([
+    [
+      'another cook of the recipe landed first, so its newest log is not this one',
+      () =>
+        taking(matching(FOUR_EGGS), {
+          uses: [],
+          hasNextPage: true,
+        }).answers(RecipeCookUsesDocument, {
+          recipeCookingLogsConnection: {
+            edges: [{ node: { id: 'another-cook' } }],
+          },
+        }),
+    ],
+    [
+      'a later page came beside a failure',
+      () => pagingTo([{ stack: 'pi-eggs', quantity: 4, unit: 'pc' }], FAILED),
+    ],
+  ])('claims no outcome for rows it could not read: %s', async (_, unread) => {
+    await cookEggs(unread());
 
     expect(success).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledWith(

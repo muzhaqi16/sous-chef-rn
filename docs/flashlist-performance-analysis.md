@@ -120,7 +120,7 @@ changing after every `DeletePantryItem` while the **Pantry** tab was focused.
 argument (`skip`, `fetchPolicy`). `useRecipeDiscovery` tracks focus with
 `useFocusEffect` (the repo's preference over `useIsFocused`) and passes
 `{ skip: !isFocused, fetchPolicy: 'cache-first' }`: while blurred there is no
-watcher, and `usePreservedConnection` holds the last result so nothing downstream
+watcher, and `usePreservedValue` holds the last result so nothing downstream
 moves; on focus it resumes from the cache the Pantry tab keeps current — no
 round-trip, because Apollo resets a re-enabled query to its initial policy and
 `cache-first` makes that a cache read — and discovery refreshes once if the pantry
@@ -229,7 +229,7 @@ panel) is GPU-bound and unsolved.
 | #   | Then                                                                        | Now                                                                                                                                                                                                          |
 | --- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Append-only merge never prunes; cache grows; cross-screen slowdown          | Merge is authoritative-first-page with a resilience guard (above). The surviving tail is the offline-first cold-start data, by design; deletes remove edges via `cache.modify`. **Closed (by design).**      |
-| 2   | `extractItems` rebuilt arrays every render; cascade through the pipeline    | `useConnectionData` → `usePreservedConnection` → `extractNodes` inside compiled hooks; the `SortableList.items` tracker shows one reference change per page. **Closed.**                                     |
+| 2   | `extractItems` rebuilt arrays every render; cascade through the pipeline    | `useConnectionData` → `extractNodes` inside compiled hooks; the `SortableList.items` tracker shows one reference change per page. **Closed.**                                                                |
 | 3   | Cache persistence serialises the whole cache on screen transition           | The save compares top-level keys by identity before any `JSON.stringify`; a detail-screen visit serialises once (~178 KB, median ~5 ms, p90 under 8 ms on an SM-S908U1, measured 2026-09-12). **Mitigated.** |
 | 4   | `resortEdges` sorts every `itemsConnection` variant on sort-changing events | Gone: the lists are rows (`useRowListLines`), with no connection to re-sort. **Closed.**                                                                                                                     |
 | 5   | No `maxItemsInRecyclePool` on either list                                   | Both lists use `FLASHLIST_DEFAULTS.fullScreen.maxItemsInRecyclePool` (15). **Closed.**                                                                                                                       |

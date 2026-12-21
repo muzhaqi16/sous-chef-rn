@@ -899,7 +899,7 @@ HomeDetail`) pauses the tabs from the second push down.
   `{ skip: !isFocused, fetchPolicy: 'cache-first' }` driven by
   `useFocusEffect`. `cache-first` is load-bearing: Apollo resets a re-enabled
   query to its initial policy, so `skip` alone costs a `cache-and-network`
-  round-trip per focus. `usePreservedConnection` holds the last result across
+  round-trip per focus. `usePreservedValue` holds the last result across
   the skip, so nothing downstream moves while blurred.
 
 ---

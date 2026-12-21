@@ -1,8 +1,10 @@
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aNotification } from '#/test-utils/builders/notification';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { NotificationDetailDocument } from '../useNotificationDetail.generated';
 import { useNotificationDetail } from '../useNotificationDetail';
@@ -38,6 +40,20 @@ describe('useNotificationDetail', () => {
 
     expect(result.current.notification?.id).toBe('n1');
     expect(result.current.state).toBe('ready');
+  });
+
+  it('says one answered beside a failure could not be loaded', async () => {
+    const server = new EdgeServer().answers(
+      NotificationDetailDocument,
+      { notification: { __typename: 'Notification', id: 'n1' } },
+      { errors: [aRefusal(TopLevelErrorCode.InternalServerError)] },
+    );
+    const { result } = openDetail(server);
+
+    await server.answered(NotificationDetailDocument);
+
+    expect(result.current.notification).toBeNull();
+    expect(result.current.state).toBe('error');
   });
 
   it('says it is not available offline, never that it was not found', () => {

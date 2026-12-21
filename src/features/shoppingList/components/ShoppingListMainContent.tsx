@@ -46,7 +46,7 @@ import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShop
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';
 import { Telemetry } from '#services/telemetry';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useDataState } from '#hooks/app/useDataState';
@@ -229,7 +229,6 @@ export const ShoppingListMainContent: React.FC<
   });
 
   // Local state
-  const [refreshing, setRefreshing] = useState(false);
 
   // Coordinate swipeable items so only one is open at a time
   const { handleSwipeableWillOpen, handleSwipeableClose, closeAll } =
@@ -243,10 +242,8 @@ export const ShoppingListMainContent: React.FC<
     if (rowStep) closeRows();
   }, [rowStep]);
 
-  // Handle refresh
-  const handleRefresh = () => {
-    return executeRefreshWithFinally(() => refetchItems(), setRefreshing);
-  };
+  const { refreshing, onRefresh: handleRefresh } =
+    usePullToRefresh(refetchItems);
 
   // Classified on the LIST query, not the items query: with no lists there is
   // no list to have items for, so the question is only whether the list fetch
@@ -342,7 +339,7 @@ export const ShoppingListMainContent: React.FC<
     onTogglePurchase: handleTogglePurchaseAction,
     onMoveToPantry: openMoveToPantry,
     onQuantityPress: openQuantityEdit,
-    // `onRefresh` is NOT here: the template injects it from its own prop.
+    // The refresh is NOT here: the template injects it from its own props.
     onClearAllPurchased: handleClearAllPurchased,
     onClearAllShopping: handleClearAllShopping,
     onSwipeableWillOpen: handleSwipeableWillOpen,
@@ -355,7 +352,6 @@ export const ShoppingListMainContent: React.FC<
       : undefined,
     // State
     loading: isLoadingInitial,
-    refreshing,
     disabled: !!searchQuery.trim(),
     isTransitioning,
     batchMoveToPantryLoading,
@@ -574,6 +570,7 @@ export const ShoppingListMainContent: React.FC<
               },
             ],
           })}
+          refreshing={refreshing}
           onRefresh={handleRefresh}
           emptyState={emptyStateConfig}
           customListComponent={ShoppingListTabs}

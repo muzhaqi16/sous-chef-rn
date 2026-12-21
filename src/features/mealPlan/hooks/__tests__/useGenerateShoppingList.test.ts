@@ -12,6 +12,7 @@ import {
   aRemovedRecipe,
   type RecipeLineSeed,
 } from '#/test-utils/builders/recipe';
+import { aRefusal, type AnswerOptions } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -24,7 +25,10 @@ import {
   reachRead,
   reachReads,
 } from '#/test-utils/builders/feed';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  SyncScopeKind,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
@@ -474,29 +478,36 @@ describe('generating a shopping list from a meal plan', () => {
     const named = (id: string) => ({ ingredient: { id } });
     const unmatched = { stock: { stacks: [] } };
     /** The server matching `ri-1` to the pantry's stack of two, and `ri-2` to none. */
-    const matching = ({ missing }: { missing: readonly string[] }) =>
-      serving().answersFrom(PlanPantryMatchesDocument, ({ recipeId }) => ({
-        recipeIngredientMatches: [
-          {
-            ...named('ri-1'),
-            stock: {
-              stacks: [
-                {
-                  heldQuantity: { value: 2, unitId: 'unit-pc' },
-                  pantryItem: { id: 'stack-1' },
-                },
-              ],
+    const matching = ({
+      missing,
+      ...options
+    }: { missing: readonly string[] } & AnswerOptions) =>
+      serving().answersFrom(
+        PlanPantryMatchesDocument,
+        ({ recipeId }) => ({
+          recipeIngredientMatches: [
+            {
+              ...named('ri-1'),
+              stock: {
+                stacks: [
+                  {
+                    heldQuantity: { value: 2, unitId: 'unit-pc' },
+                    pantryItem: { id: 'stack-1' },
+                  },
+                ],
+              },
+            },
+            { ...named('ri-2'), ...unmatched },
+          ],
+          recipe: {
+            id: String(recipeId),
+            missingIngredientsConnection: {
+              edges: missing.map(id => ({ node: { id } })),
             },
           },
-          { ...named('ri-2'), ...unmatched },
-        ],
-        recipe: {
-          id: String(recipeId),
-          missingIngredientsConnection: {
-            edges: missing.map(id => ({ node: { id } })),
-          },
-        },
-      }));
+        }),
+        options,
+      );
     const summary = () => jest.mocked(toastService.success).mock.calls;
 
     it('asks the server once for each recipe and number of servings', async () => {
@@ -609,6 +620,17 @@ describe('generating a shopping list from a meal plan', () => {
             new Error('timeout'),
             { when: ({ recipeId }) => recipeId === 'recipe-2' },
           ),
+      ],
+      [
+        'when one recipe is matched beside a failure',
+        () =>
+          matching({
+            missing: [],
+            errors: ({ recipeId }) =>
+              recipeId === 'recipe-2'
+                ? [aRefusal(TopLevelErrorCode.InternalServerError)]
+                : [],
+          }),
       ],
     ])(
       'takes off its exact items %s, and says the check was partial',

@@ -405,7 +405,7 @@ export function useRecipeIngredientMatching(
         operation: 'Load recipe substitutes error:',
       });
     }
-    const answered = result?.data?.recipe;
+    const answered = result?.error ? null : result?.data?.recipe;
     if (!answered || read !== substitutesRead.current) return;
     const ratio = scaleFor(servings);
     const swaps = new Map<string, OfferedSwap[]>();
@@ -460,6 +460,7 @@ export function useRecipeIngredientMatching(
       } catch (error) {
         errorService.reportError(error, { operation: 'Read cook uses' });
       }
+      if (result?.error) return null;
       const [edge] = result?.data?.recipeCookingLogsConnection.edges ?? [];
       if (edge?.node.id !== cookingLogId) return null;
       const connection = edge.node.pantryItemsUsedConnection;
@@ -492,7 +493,9 @@ export function useRecipeIngredientMatching(
         operation: 'Load recipe matches error:',
       });
     }
-    // A read that failed (offline) is not an empty answer.
+    // A read that failed (offline) is not an empty answer, and the matches held
+    // from before it are not the stock as it stands.
+    if (result?.error) return null;
     return (
       result?.data?.recipeIngredientMatches.map(answer =>
         toIngredientMatch(answer, units),

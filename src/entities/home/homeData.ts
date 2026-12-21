@@ -34,6 +34,7 @@ import {
   type HomeMembershipRow,
   type HomeRow,
 } from './homeRows.generated';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 const toHome = (row: HomeRow): Home => ({ id: row.id, name: row.name });
 
@@ -244,7 +245,7 @@ export function useHomeListings({
   loading: boolean;
   /** Not every pantry the person reaches is held, and the rest are on their way. */
   pantriesLoading: boolean;
-  refetch: () => Promise<void>;
+  refetch: () => Promise<RefreshOutcome>;
 } {
   const store = heldReplica();
   const stalled = useFeedStalled();

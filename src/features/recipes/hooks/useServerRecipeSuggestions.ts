@@ -24,8 +24,6 @@ export function useServerRecipeSuggestions(
     fromPantry: read.fromPantry,
     /** It answered with nothing, or could not answer: someone else may fill in. */
     unanswered: read.unanswered,
-    refresh: async () => {
-      if (enabled) await read.refetch();
-    },
+    refresh: async () => (enabled ? read.refetch() : null),
   };
 }

@@ -16,6 +16,7 @@ import { scheduleIdle } from '#utils/scheduleIdle';
 import { serverWaitMs, withJitter } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { markSinceStart } from '#utils/measureMarks';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 import { isApiUnavailable } from '#store/networkAccessors';
 import type { FeedPokesSubscription } from './feed.generated';
 import { FeedScopesDocument } from './feed.generated';
@@ -106,11 +107,15 @@ export class FeedEngine {
   private passAnswered = false;
   /** This pass: a read was refused for a reason asking again will not change. */
   private passRefused = false;
+  /** This pass: what first kept it from reading, a wait it was told included. */
+  private passError: unknown;
+  /** The refusal that named the wait `notBefore` holds. */
+  private waitError: unknown;
   private stalled = false;
   private readonly stallWatchers = new Set<() => void>();
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
   private wakeAt = Number.POSITIVE_INFINITY;
-  private pass: Promise<void> = Promise.resolve();
+  private pass: Promise<RefreshOutcome> = Promise.resolve({});
   /** Moves on at each stop, so a pass outlived by its session writes nothing. */
   private session = 0;
 
@@ -180,10 +185,14 @@ export class FeedEngine {
     };
   };
 
-  /** Asked for by the person: what failed is loading again while it is read. */
-  retry(): void {
+  /**
+   * Asked for by the person: what failed is loading again while it is read.
+   * Settles when the pass that reads it ends, with what kept it from reading.
+   */
+  retry(): Promise<RefreshOutcome> {
     this.setStalled(false);
     this.catchUp();
+    return this.whenSettled();
   }
 
   private setStalled(next: boolean): void {
@@ -270,11 +279,14 @@ export class FeedEngine {
     this.passFailed = false;
     this.passAnswered = false;
     this.passRefused = false;
+    this.passError = undefined;
     this.pass = this.runOwed(session)
       .catch((error: unknown) => {
         logger.warn('Feed: a pass stopped', error);
+        this.passError ??= error;
       })
-      .finally(() => {
+      .then(() => {
+        const outcome = { error: this.passError };
         this.draining = false;
         this.countFailures(this.passFailed, this.passAnswered);
         if (session === this.session) {
@@ -292,6 +304,7 @@ export class FeedEngine {
         // A stop and start while it ran left the new session's work waiting on it.
         if (session !== this.session) this.drain();
         this.scheduleFill();
+        return outcome;
       });
   }
 
@@ -301,8 +314,8 @@ export class FeedEngine {
     else if (answered) this.failures = 0;
   }
 
-  /** Resolves when the pass running now has ended. */
-  whenSettled(): Promise<void> {
+  /** Settles when the pass running now has ended, with what kept it from reading. */
+  whenSettled(): Promise<RefreshOutcome> {
     return this.pass;
   }
 
@@ -351,6 +364,7 @@ export class FeedEngine {
     if (isApiUnavailable()) return false;
     const wait = this.notBefore - Date.now();
     if (wait <= 0) return true;
+    this.passError ??= this.waitError;
     this.wakeIn(wait);
     return false;
   }
@@ -377,8 +391,10 @@ export class FeedEngine {
    * and stalls the feed meanwhile.
    */
   private paceAfter(error: unknown): void {
+    this.passError ??= error ?? new Error('Feed: an answer held no data');
     const wait = serverWaitMs(error);
     if (wait !== null) {
+      this.waitError = error;
       this.notBefore = Math.max(this.notBefore, Date.now() + withJitter(wait));
       this.wakeIn(this.notBefore - Date.now());
       return;

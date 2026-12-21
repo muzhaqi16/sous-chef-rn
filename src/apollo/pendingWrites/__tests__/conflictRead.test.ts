@@ -1,5 +1,39 @@
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { aRefusal, EdgeServer } from '#/test-utils/builders/edgeServer';
+import { RecipeForConflictDocument } from '#features/recipes/offline/recipeConflict.generated';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
-import { conflictOutcome } from '../conflictRead';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import type { ConflictRow } from '../types';
+import { conflictOutcome, readServerRow } from '../conflictRead';
+
+describe('readServerRow', () => {
+  const RECIPE: ConflictRow = {
+    typename: 'Recipe',
+    query: RecipeForConflictDocument,
+  };
+
+  it('hands over the row the server answers with', async () => {
+    const server = new EdgeServer().answers(RecipeForConflictDocument, {
+      recipe: { id: 'r1', version: 4 },
+    });
+
+    expect(
+      await readServerRow(deviceClient({ server }), RECIPE, 'r1'),
+    ).toMatchObject({ id: 'r1', version: 4 });
+  });
+
+  it('hands over no row answered beside a failure', async () => {
+    const server = new EdgeServer().answers(
+      RecipeForConflictDocument,
+      { recipe: { id: 'r1', version: 4 } },
+      { errors: [aRefusal(TopLevelErrorCode.InternalServerError)] },
+    );
+
+    expect(
+      await readServerRow(deviceClient({ server }), RECIPE, 'r1'),
+    ).toBeUndefined();
+  });
+});
 
 describe('conflictOutcome', () => {
   it('reads every changed field holding what was sent as landed', () => {

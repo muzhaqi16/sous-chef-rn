@@ -8,7 +8,7 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import { reachRead, reachReads, refuseReach } from '#/test-utils/builders/feed';
 import {
   aListLine,
   aShoppingList,
@@ -18,6 +18,7 @@ import {
 import { controlNear } from '#/test-utils/controlNear';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { kitTestIDs } from '#components/testIDs';
 import {
   UpdateShoppingListDocument,
@@ -439,6 +440,14 @@ describe('when the lines are not held', () => {
 
     await reachRead(server, 2);
     expect(reachReads(server)).toHaveLength(2);
+    expect(screen.getByLabelText('Apples')).toBeTruthy();
+    expect(toastService.error).not.toHaveBeenCalled();
+
+    refuseReach(server);
+    await pullToRefresh(screen.getByTestId(shoppingListTestIDs.linesList));
+
+    await reachRead(server, 3);
+    expect(toastService.error).toHaveBeenCalledWith(t('errors.refreshFailed'));
     expect(screen.getByLabelText('Apples')).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 import type { PagedQuery } from '#hooks/utils/fetchPage';
 import { usePagination } from '#hooks/utils/usePagination';
-import { usePreservedConnection } from '#hooks/apollo/usePreservedConnection';
+import { extractNodes, getConnectionTotalCount } from '#utils/connectionUtils';
 
 /**
  * Structural constraint over codegen connection types AS SELECTED: only
@@ -21,11 +21,6 @@ export interface UseConnectionDataConfig<TData, C extends ConnectionResult> {
   data: TData | undefined;
   /** Selector to extract the connection from query data */
   selector: (data: TData) => C | null | undefined;
-  /**
-   * The subject the query reads (its identifying variables): a connection
-   * preserved across a failed read is only re-served for the same key.
-   */
-  key: string;
   /** Whether the query is currently loading */
   loading: boolean;
   /** The list's query: `observable` from its `useQuery`. */
@@ -63,7 +58,6 @@ export function useConnectionData<TData, C extends ConnectionResult>(
   const {
     data,
     selector,
-    key,
     loading,
     observable,
     fetchMoreVariables,
@@ -72,14 +66,13 @@ export function useConnectionData<TData, C extends ConnectionResult>(
   } = config;
 
   const connection = data ? selector(data) : undefined;
-  // Preserved BEFORE extracting nodes, or a transient blip flattens
-  // `undefined → []` and wipes a list still safely in the cache.
-  const preserved = usePreservedConnection(connection, key);
-  const items = preserved.nodes;
-  const totalCount = preserved.totalCount;
+  const items = extractNodes(connection) as NodeOfConnection<C>[];
+  const totalCount = connection
+    ? getConnectionTotalCount(connection)
+    : undefined;
 
   const pagination = usePagination({
-    pageInfo: preserved.pageInfo,
+    pageInfo: connection?.pageInfo,
     loading,
     itemCount: items.length,
     observable,

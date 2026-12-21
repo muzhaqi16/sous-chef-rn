@@ -29,7 +29,7 @@ import type {
   ListCollaborator,
 } from '#entities/shoppingList/domain/collaborator';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
@@ -66,8 +66,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
     name: listName,
     refetch,
   } = useShoppingListDetails(listId);
-  // Set by this screen's refresh only: a resync refetches the list unseen.
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = usePullToRefresh(refetch);
 
   const isHomeLinked = !!shoppingList?.homeId;
 
@@ -142,12 +141,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
     <SubScreen
       title={t('shoppingListScreens.shareTitle')}
       scrollTestID={shoppingListTestIDs.shareListScroll}
-      refresh={{
-        refreshing,
-        onRefresh: () => {
-          void executeRefreshWithFinally(refetch, setRefreshing);
-        },
-      }}
+      refresh={refresh}
       state={{
         value: dataState,
         onRetry: () => {

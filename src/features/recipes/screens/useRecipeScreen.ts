@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { usesWithoutAccount } from '#store/accessors';
 import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { filterByTerm } from '#hooks/search/useLocalSearch';
 import { alertService } from '#services/alertService';
 import { goToAccount } from '#services/auth/accountOffer';
@@ -220,13 +221,13 @@ export function useRecipeScreen() {
 
   // The partial-results toast says to pull down: a pull goes on with a search
   // the catalog could not finish, and repeats any other.
-  const handleRefresh = async () => {
-    if (searchPerformed) {
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(
+    async () => {
+      if (!searchPerformed) return discovery.refresh();
       presentSearchOutcome(await recipeSearch.retry(activeFilters));
-    } else {
-      await discovery.refresh();
-    }
-  };
+      return null;
+    },
+  );
 
   const loadMoreSearch = async () => {
     presentSearchOutcome(await recipeSearch.loadMore());
@@ -341,6 +342,7 @@ export function useRecipeScreen() {
     // Actions
     handleTextSearch,
     handleIngredientSearch,
+    refreshing,
     handleRefresh,
     clearSearch: recipeSearch.clear,
     toggleIngredient,

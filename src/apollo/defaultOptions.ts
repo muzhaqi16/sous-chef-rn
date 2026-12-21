@@ -26,7 +26,9 @@ export const APOLLO_DEFAULT_OPTIONS = {
     fetchPolicy: 'cache-and-network',
     // After first fetch, use cache-first to reduce network calls
     nextFetchPolicy: 'cache-first',
-    errorPolicy: 'all', // Return both cached data and errors for observability
+    // One failed field keeps the rest of its answer. A refresh that fails
+    // outright would drop the shown data: `heldFieldLink` answers it instead.
+    errorPolicy: 'all',
     // Stated, not defaulted: an incomplete cache read yields NO data (not a
     // partial object) and goes to the network, which is why every writer
     // writes the full shape its reader selects. Flipping this to `true` is an

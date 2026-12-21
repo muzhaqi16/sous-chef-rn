@@ -8,6 +8,7 @@ import { logger } from '#utils/environment';
 import { isAbortError } from '#utils/isAbortError';
 import { isStoreResetCancellation } from '#utils/errors/libraryErrorMessages';
 import { isNetworkError } from '#utils/isNetworkError';
+import { failureOf } from '#utils/errors/carriedFailure';
 import { serializeError } from '#utils/errorSerialization';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isOwnKey } from '#domain/isOwnKey';
@@ -275,9 +276,10 @@ export class ErrorService {
    * rate limit) is a warning; anything else counts in `app_errors_total`.
    */
   reportError(
-    error: unknown,
+    reported: unknown,
     context?: { operation?: string; [key: string]: unknown },
   ): void {
+    const error = failureOf(reported);
     // A cancelled request is never a failure: the caller tore it down, or a
     // store reset (a session ending) failed what was still in flight.
     if (isAbortError(error) || isStoreResetCancellation(error)) return;
@@ -323,11 +325,12 @@ export class ErrorService {
    * refusal named. It builds no copy, so it can be read while rendering. A
    * null `diagnostic` is the version conflict's, whose only text is copy.
    */
-  private classify(error: unknown): {
+  private classify(raised: unknown): {
     errorCode: string;
     diagnostic: string | null;
     validationErrors: Record<string, string> | undefined;
   } {
+    const error = failureOf(raised);
     let errorCode = 'UNKNOWN_ERROR';
     let diagnostic: string | null = 'An unexpected error occurred';
     let validationErrors: Record<string, string> | undefined;

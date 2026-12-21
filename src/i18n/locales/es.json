@@ -79,6 +79,8 @@
     "verificationFailed": "Verificación fallida",
     "resetPasswordFailed": "No se pudo restablecer la contraseña",
     "networkError": "Error de red. Revisa tu conexión.",
+    "refreshNoConnection": "No se pudo actualizar. Revisa tu conexión.",
+    "refreshFailed": "No se pudo actualizar. El problema es nuestro, así que inténtalo de nuevo en breve.",
     "notAvailableOffline": "No disponible sin conexión",
     "linkNotOpenable": "Este enlace no se puede abrir. No es una dirección web.",
     "unknownError": "Ocurrió un error desconocido",

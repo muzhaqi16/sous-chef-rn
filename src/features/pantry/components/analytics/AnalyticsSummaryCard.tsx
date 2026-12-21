@@ -5,10 +5,12 @@ import { ThemedIcon } from '#components/atoms/themedComponents';
 import type { IconName } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { Card } from '#components/atoms/Card';
+import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 
 interface AnalyticsSummaryCardProps {
   title: string;
-  value: string | number;
+  /** The figure; none reads as unknown, never zero: not answered, or withheld. */
+  value: string | number | null | undefined;
   subtitle?: string;
   icon?: IconName;
   color?: string;
@@ -47,7 +49,7 @@ export const AnalyticsSummaryCard: React.FC<AnalyticsSummaryCardProps> = ({
           {title}
         </Text>
       </View>
-      <Text role="title">{value}</Text>
+      <Text role="title">{value ?? UNKNOWN_AMOUNT}</Text>
       {!!subtitle && (
         <Text role="caption" tone="secondary" style={styles.subtitle}>
           {subtitle}

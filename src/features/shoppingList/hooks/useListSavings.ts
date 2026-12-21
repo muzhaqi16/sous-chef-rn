@@ -2,7 +2,6 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { ReadingSystem } from '#domain/measure';
-import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -249,14 +248,8 @@ export function useListSavings(
       : skipToken,
   );
   const asked = !!listId && pricesShown;
-  // A failed refresh answers no data: this list's last answer stands. A
-  // skipped query keeps its last answer too, which may be another list's.
-  const preserved = usePreservedValue(
-    asked ? data?.shoppingListStoreSavings : undefined,
-    undefined,
-    listId ?? '',
-  );
-  const answer = asked ? preserved : undefined;
+  // A skipped query keeps its last answer, which may be another list's.
+  const answer = asked ? data?.shoppingListStoreSavings : undefined;
   const lineNamed = useNamedLines([
     ...new Set(
       (answer?.candidates ?? []).flatMap(candidate =>

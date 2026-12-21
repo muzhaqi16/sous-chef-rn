@@ -79,6 +79,8 @@
     "verificationFailed": "Verification failed",
     "resetPasswordFailed": "Failed to reset password",
     "networkError": "Network error. Please check your connection.",
+    "refreshNoConnection": "Couldn't refresh. Check your connection.",
+    "refreshFailed": "Couldn't refresh. The problem is on our side, so please try again shortly.",
     "notAvailableOffline": "Not available offline",
     "linkNotOpenable": "This link can't be opened. It isn't a web address.",
     "unknownError": "An unknown error occurred",

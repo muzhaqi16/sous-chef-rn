@@ -420,6 +420,7 @@ const RecipeMainInner: React.FC = () => {
             }))}
             cover={<RecipeSkeleton header={recipeListHeader} />}
             onItemPress={handleItemPress}
+            refreshing={screen.refreshing}
             onRefresh={screen.handleRefresh}
             emptyState={screen.emptyStateConfig}
             dataMode={screen.showSearchResults ? 'search' : 'discovery'}

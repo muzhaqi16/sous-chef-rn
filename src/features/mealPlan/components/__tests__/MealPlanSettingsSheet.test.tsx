@@ -24,7 +24,7 @@ const figuresWith = (
   generatedListIds: [],
   drewFromPantry: () => false,
   state: 'ready',
-  refetch: async () => {},
+  refetch: async () => null,
   ...overrides,
 });
 

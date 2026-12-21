@@ -2,7 +2,7 @@ import React from 'react';
 import { View, ScrollView } from 'react-native';
 import { moneyByCurrency } from '#domain/money';
 import { useFormatCurrency } from '#hooks/settings/useMoney';
-import { formatPercent, UNKNOWN_AMOUNT } from '#utils/formatters/number';
+import { formatPercent } from '#utils/formatters/number';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
@@ -76,14 +76,14 @@ export const WasteTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.totalWaste')}
-          value={wasteData?.totalWasteCount ?? 0}
+          value={wasteData?.totalWasteCount}
           icon="trash-outline"
           uniProps={theme => ({ color: theme.colors.error })}
           subtitle={t('pantryAnalytics.itemsWasted')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.wasteRate')}
-          value={formatPercent(wasteData?.wasteRate ?? 0)}
+          value={wasteData ? formatPercent(wasteData.wasteRate) : null}
           icon="pie-chart"
           uniProps={theme => ({ color: theme.colors.warning })}
           subtitle={t('pantryAnalytics.ofTotal')}
@@ -95,10 +95,7 @@ export const WasteTab: React.FC<
           <AnalyticsSummaryCard
             title={t('pantryAnalytics.estValueLost')}
             // No costed batch among the waste is an unknown value, never zero.
-            value={
-              moneyByCurrency(wasteData?.valueByCurrency ?? [], money) ??
-              UNKNOWN_AMOUNT
-            }
+            value={moneyByCurrency(wasteData?.valueByCurrency ?? [], money)}
             icon="cash-outline"
             uniProps={theme => ({ color: theme.colors.error })}
           />
@@ -108,14 +105,14 @@ export const WasteTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.composted')}
-          value={String(wasteData?.composted ?? 0)}
+          value={wasteData?.composted}
           icon="leaf-outline"
           uniProps={theme => ({ color: theme.colors.success })}
           subtitle={t('labels.units')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.recycled')}
-          value={String(wasteData?.recycled ?? 0)}
+          value={wasteData?.recycled}
           icon="refresh-outline"
           uniProps={theme => ({ color: theme.colors.info })}
           subtitle={t('labels.units')}

@@ -31,7 +31,7 @@ import { useLowStockListPicker } from '#features/pantry/hooks/useLowStockListPic
 import { useSelectedShoppingListId, useUser } from '#store/useAppStore';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { useAddPantryItemToShoppingList } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
 import {
   useTutorialSequence,
@@ -260,8 +260,6 @@ const FilteredPantryItemsContent: React.FC<
   const { toPantryItemDetail } = useAppNavigation();
   const listInset = useScreenListInset();
 
-  const [refreshing, setRefreshing] = React.useState(false);
-
   const [isScreenFocused, setIsScreenFocused] = useState(true);
   const [onScreenFocus] = useState(() => () => {
     setIsScreenFocused(true);
@@ -352,9 +350,7 @@ const FilteredPantryItemsContent: React.FC<
     isPaused: !isScreenFocused,
   });
 
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(refetch, setRefreshing);
-  };
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
   const handleAddToList = async (
     itemId: string,

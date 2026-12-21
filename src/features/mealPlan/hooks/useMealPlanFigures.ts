@@ -16,6 +16,7 @@ import {
   MealPlanFiguresDocument,
   type MealPlanFiguresQuery,
 } from './useMealPlanFigures.generated';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 type Figures = NonNullable<MealPlanFiguresQuery['mealPlan']>;
 type GoalsRead = NonNullable<Figures['nutritionGoalProgress']>;
@@ -109,9 +110,8 @@ export function useMealPlanFigures(planId: string | null) {
         ({ node }) => node.id === mealId,
       )?.node.usedPantryItems.length,
     state,
-    refetch: async () => {
-      if (asked) await refetch();
-    },
+    refetch: async (): Promise<RefreshOutcome | null> =>
+      asked ? refetch() : null,
   };
 }
 

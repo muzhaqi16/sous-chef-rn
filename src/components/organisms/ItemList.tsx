@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import type { NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
@@ -30,7 +30,6 @@ import { useFlashListPerformance } from '#hooks/performance/useFlashListPerforma
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import {
   ItemSwipeActionsProvider,
   useItemSwipeActions,
@@ -133,7 +132,9 @@ interface ItemListProps {
     right?: SwipeAction[];
   };
   /** Called before a row-removing action runs, to prepare the layout animation. */
-  onRefresh?: () => Promise<void>;
+  /** The pull in progress, from `usePullToRefresh` with `onRefresh`. */
+  refreshing?: boolean;
+  onRefresh?: () => void;
   onSwipeableWillOpen?: (ref: SwipeableRef) => void;
   onEndReached?: () => void;
   onEndReachedThreshold?: number;
@@ -176,6 +177,7 @@ export const ItemList: React.FC<ItemListProps> = ({
   items,
   onItemPress,
   itemSwipeActions,
+  refreshing = false,
   onRefresh,
   onSwipeableWillOpen,
   onEndReached,
@@ -193,7 +195,6 @@ export const ItemList: React.FC<ItemListProps> = ({
   emptyState,
   cover,
 }) => {
-  const [refreshing, setRefreshing] = useState(false);
   const flashListRef = useRef<FlashListRef<Item>>(null);
   const { bottom: safeBottom } = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
@@ -243,16 +244,8 @@ export const ItemList: React.FC<ItemListProps> = ({
   // `flexGrow` lets the empty state fill the viewport rather than sit at the top.
   const emptyContentStyle = { ...contentStyle, flexGrow: 1 };
 
-  // Through the helper, never inline: an `await onRefresh()` between two
-  // `setRefreshing` calls strands the spinner when the refresh rejects, which
-  // Apollo's `refetch()` does on any network error.
-  const handleRefresh = () => {
-    if (!onRefresh) return;
-    void executeRefreshWithFinally(onRefresh, setRefreshing);
-  };
-
   const refreshControl = onRefresh ? (
-    <ThemedRefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+    <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
   ) : undefined;
 
   const actions: ItemListActions = {

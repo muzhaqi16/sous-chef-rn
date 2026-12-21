@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useKeepAwake } from '@sayem314/react-native-keep-awake';
 import { useTranslation } from '#i18n';
@@ -14,7 +14,7 @@ import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useScreenTelemetry } from '#hooks/performance/useScreenTelemetry';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { useIsApiUnavailable } from '#store/useAppStore';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { SortableShoppingList } from '#features/shoppingList/components/SortableShoppingList/SortableList';
 import { StoreModeHeader } from '#features/shoppingList/components/storeMode/StoreModeHeader';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
@@ -42,7 +42,7 @@ const StoreModeBody: React.FC<{
     useShoppingListModalActions();
   const showImages = useShowShoppingListImages();
   const networkWithheld = useIsApiUnavailable();
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = usePullToRefresh(actions.refetch);
 
   // A read, failed or in flight, leaves the lines the trip holds on screen: in
   // a store with weak signal, a refresh must not take the list away. A trip
@@ -115,10 +115,8 @@ const StoreModeBody: React.FC<{
             networkWithheld={networkWithheld}
           />
         }
-        refreshing={refreshing}
-        onRefresh={() =>
-          executeRefreshWithFinally(() => actions.refetch(), setRefreshing)
-        }
+        refreshing={refresh.refreshing}
+        onRefresh={refresh.onRefresh}
         ListEmptyComponent={
           inCart ? (
             <EmptyState

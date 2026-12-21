@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from '#i18n';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import type { SettingItem } from '#components/organisms/SettingRow';
@@ -18,7 +18,7 @@ import {
   type ProfileVisibility,
 } from '#entities/account/domain/account';
 import { extractDateString } from '#utils/dateUtils';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 
@@ -35,7 +35,7 @@ export const PersonalInformationScreen: React.FC = () => {
   const withoutAccount = useUsesWithoutAccount();
   // A refused write reverts and is alerted inside the hook.
   const { updateProfile } = useUpdateProfile(profile);
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = usePullToRefresh(refetch);
 
   // Every write needs the profile's id, so a screen without one would show
   // blank fields whose edits go nowhere.
@@ -44,10 +44,6 @@ export const PersonalInformationScreen: React.FC = () => {
     hasResult: profile !== null,
     isEmpty: false,
   });
-
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(() => refetch(), setRefreshing);
-  };
 
   const translateOptions = (options?: SettingOptionConfig[]) =>
     options?.map(opt => ({ value: opt.value, label: t(opt.labelKey) }));
@@ -182,10 +178,7 @@ export const PersonalInformationScreen: React.FC = () => {
   }
 
   return (
-    <SubScreen
-      title={t('labels.personalInformation')}
-      refresh={{ refreshing, onRefresh: handleRefresh }}
-    >
+    <SubScreen title={t('labels.personalInformation')} refresh={refresh}>
       {sections.map((section, index) => (
         <SettingsSection
           key={`section-${index}`}

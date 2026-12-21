@@ -75,7 +75,6 @@ export function useMyReports() {
   const connection = useConnectionData({
     data,
     selector: result => result.me?.reviewSubmissionsConnection,
-    key: 'MyReviewSubmissions',
     loading,
     observable,
     refetch,

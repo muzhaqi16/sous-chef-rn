@@ -79,6 +79,8 @@
     "verificationFailed": "Verifikimi dështoi",
     "resetPasswordFailed": "Nuk u rivendos dot fjalëkalimi",
     "networkError": "Gabim rrjeti. Kontrollo lidhjen tënde.",
+    "refreshNoConnection": "Nuk u rifreskua. Kontrollo lidhjen tënde.",
+    "refreshFailed": "Nuk u rifreskua. Problemi është te ne, provo sërish së shpejti.",
     "notAvailableOffline": "Nuk është i disponueshëm pa internet",
     "linkNotOpenable": "Kjo lidhje nuk mund të hapet. Nuk është një adresë uebi.",
     "unknownError": "Ndodhi një gabim i panjohur",

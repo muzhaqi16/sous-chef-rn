@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { useRoute } from '@react-navigation/native';
 import { useNavigationIntents } from '#platform/screen';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
+import { toastService } from '#services/toastService';
 import { sleep } from '#utils/backoff';
 import { useRecipeData } from '../../hooks/useRecipeData';
 import { useRecipeFavoriteState } from '../../hooks/useRecipeFavoriteState';
@@ -47,18 +47,23 @@ export function useRecipeDetail() {
   // the same stub. So a pull opens again until the recipe is complete.
   const details = data.displayData?.details;
   const awaitsFetch = details === 'pending' || details === 'unavailable';
-  const refreshRecipe = () =>
-    !recipeId || (catalogHint && awaitsFetch)
-      ? catalogOpen.reopen()
-      : refetchRecipe();
-
-  const [refreshing, setRefreshing] = useState(false);
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(
-      () => Promise.all([refreshRecipe(), sleep(MIN_REFRESH_MS)]),
-      setRefreshing,
-    );
+  const openAgain = async () => {
+    const failure = await catalogOpen.reopen();
+    // With no recipe to show, the screen itself says why.
+    if (failure && recipeId) toastService.error(failure);
+    return null;
   };
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(
+    async () => {
+      const [outcome] = await Promise.all([
+        !recipeId || (catalogHint && awaitsFetch)
+          ? openAgain()
+          : refetchRecipe(),
+        sleep(MIN_REFRESH_MS),
+      ]);
+      return outcome;
+    },
+  );
 
   const shoppingList = useRecipeShoppingList({
     recipeId,

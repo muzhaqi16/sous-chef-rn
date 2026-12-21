@@ -1,4 +1,3 @@
-import { feedEngine } from '#apollo/feed/feedEngine';
 import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
 import { useSavedRecipeList } from '#features/recipes/offline/recipeData';
 import { useDataState } from '#hooks/app/useDataState';
@@ -34,9 +33,6 @@ export function useSavedRecipes() {
       isEmpty: saves.length === 0,
     }),
     /** Settles once the feed has read what changed. */
-    refetch: async (): Promise<void> => {
-      await readFeedAgain();
-      return feedEngine.whenSettled();
-    },
+    refetch: readFeedAgain,
   };
 }

@@ -137,8 +137,7 @@ describe('usePantryAnalytics', () => {
     expect(result.current.wasteData).not.toBeNull();
   });
 
-  // The screen's pull-to-refresh clears its spinner when this resolves.
-  it('settles a refresh even when a read fails', async () => {
+  it('settles a refresh once every read has, with the failure of one that failed', async () => {
     const server = answering().fails(
       GetPantryUsageAnalyticsDocument,
       new Error('500'),
@@ -147,7 +146,9 @@ describe('usePantryAnalytics', () => {
     await settled(server);
 
     await act(async () => {
-      await expect(result.current.refetch()).resolves.toBeUndefined();
+      await expect(result.current.refetch()).resolves.toEqual({
+        error: expect.objectContaining({ message: '500' }),
+      });
     });
     expect(server.requestsFor(GetPantryLedgerAnalyticsDocument)).toHaveLength(
       2,

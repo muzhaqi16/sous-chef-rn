@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, ScrollView } from 'react-native';
-import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { moneyByCurrency } from '#domain/money';
 import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
@@ -42,6 +41,10 @@ const formatPeriod = (
     ? formatMonthYear(date)
     : formatMonthDay(date);
 };
+
+/** A total as shown: none until the server answers, nor over mixed units. */
+const quantityOf = (total: number | null | undefined): string | null =>
+  total == null ? null : formatQuantityForDisplay(total);
 
 /** What a cost is per ("lata"): its unit, else the symbol it was tallied by. */
 const costUnitOf = (cost: {
@@ -141,16 +144,14 @@ export const LedgerTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.added')}
-          value={formatQuantityForDisplay(ledgerData?.summary.totalAdded ?? 0)}
+          value={quantityOf(ledgerData?.summary.totalAdded)}
           icon="add-circle-outline"
           uniProps={theme => ({ color: theme.colors.success })}
           subtitle={t('pantryAnalytics.totalQuantity')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.consumed')}
-          value={formatQuantityForDisplay(
-            ledgerData?.summary.totalConsumed ?? 0,
-          )}
+          value={quantityOf(ledgerData?.summary.totalConsumed)}
           icon="restaurant"
           uniProps={theme => ({ color: theme.colors.primaryText })}
           subtitle={t('pantryAnalytics.totalQuantity')}
@@ -160,14 +161,14 @@ export const LedgerTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.wasted')}
-          value={formatQuantityForDisplay(ledgerData?.summary.totalWasted ?? 0)}
+          value={quantityOf(ledgerData?.summary.totalWasted)}
           icon="trash-outline"
           uniProps={theme => ({ color: theme.colors.error })}
           subtitle={t('pantryAnalytics.totalQuantity')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.netChange')}
-          value={formatQuantityForDisplay(ledgerData?.summary.netQuantity ?? 0)}
+          value={quantityOf(ledgerData?.summary.netQuantity)}
           icon="trending-up"
           uniProps={theme => ({
             color:
@@ -183,13 +184,13 @@ export const LedgerTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.additions')}
-          value={ledgerData?.summary.additionCount ?? 0}
+          value={ledgerData?.summary.additionCount}
           icon="add-circle-outline"
           subtitle={t('pantryAnalytics.transactions')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.consumptions')}
-          value={ledgerData?.summary.consumptionCount ?? 0}
+          value={ledgerData?.summary.consumptionCount}
           icon="remove-circle-outline"
           subtitle={t('pantryAnalytics.transactions')}
         />
@@ -201,10 +202,7 @@ export const LedgerTab: React.FC<
           <AnalyticsSummaryCard
             title={t('labels.totalSpent')}
             // No costed restock in the period is an unknown spend, never zero.
-            value={
-              moneyByCurrency(costAnalytics.totalSpentByCurrency, money) ??
-              UNKNOWN_AMOUNT
-            }
+            value={moneyByCurrency(costAnalytics.totalSpentByCurrency, money)}
             icon="cash-outline"
             uniProps={theme => ({ color: theme.colors.warning })}
           />

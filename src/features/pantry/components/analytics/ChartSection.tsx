@@ -25,8 +25,8 @@ export const ChartSection: React.FC<ChartSectionProps> = ({
 }) => {
   const { t } = useTranslation();
   const renderContent = () => {
-    // Data outranks a request in flight, so a refetch does not blank a chart
-    // that already has something to draw.
+    // Data outranks a request in flight and one that failed, so a refetch does
+    // not blank a chart that already has something to draw.
     if (loading && isEmpty) {
       return (
         <View style={styles.stateContainer}>
@@ -35,7 +35,7 @@ export const ChartSection: React.FC<ChartSectionProps> = ({
       );
     }
 
-    if (error) {
+    if (error && isEmpty) {
       return (
         <View style={styles.stateContainer}>
           <Icon name="alert-circle-outline" size="xl" tone="error" />

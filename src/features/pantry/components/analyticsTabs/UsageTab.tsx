@@ -74,13 +74,13 @@ export const UsageTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.totalUsage')}
-          value={usageData?.totalUsageCount ?? 0}
+          value={usageData?.totalUsageCount}
           icon="restaurant"
           subtitle={t('pantryAnalytics.itemsUsed')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.avgPerDay')}
-          value={(usageData?.averageUsageCountPerDay ?? 0).toFixed(1)}
+          value={usageData?.averageUsageCountPerDay.toFixed(1)}
           icon="time-outline"
           subtitle={t('pantryAnalytics.itemsPerDay')}
         />

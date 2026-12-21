@@ -115,7 +115,7 @@ async function askTextPage(
       fetchPolicy: 'no-cache',
     });
     const found = result.data?.searchRecipesConnection;
-    return found ? { found } : { error: result.error };
+    return found && !result.error ? { found } : { error: result.error };
   } catch (error) {
     return { error };
   }
@@ -141,7 +141,7 @@ async function fetchIngredientPage(
       fetchPolicy: 'no-cache',
     });
     const found = result.data?.catalogRecipesByIngredients;
-    if (!found) return { error: result.error };
+    if (!found || result.error) return { error: result.error };
     return {
       page: {
         results: found.matches.map(

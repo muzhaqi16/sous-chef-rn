@@ -24,8 +24,7 @@ import {
 import { commonStyles } from '#styles/commonStyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useDataState } from '#hooks/app/useDataState';
-import { errorService } from '#services/errorService';
-import { executeWithLoadingState } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { SubScreen } from '#components/templates/SubScreen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
@@ -44,7 +43,6 @@ const HomeManagementContent: React.FC = () => {
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [mode, setMode] = useState<'create' | 'join'>('create');
-  const [refreshing, setRefreshing] = useState(false);
   const [highlightedHomeId, setHighlightedHomeId] = useState<string | null>(
     null,
   );
@@ -145,19 +143,7 @@ const HomeManagementContent: React.FC = () => {
     toHomeDetail({ homeId });
   };
 
-  const handleRefresh = () => {
-    void executeWithLoadingState(
-      async () => {
-        await refetchHomes();
-      },
-      setRefreshing,
-      error => {
-        errorService.reportError(error, {
-          operation: 'HomeManagement.refreshData',
-        });
-      },
-    );
-  };
+  const refresh = usePullToRefresh(refetchHomes);
 
   // The default home sorts first, keyed off the server's `Home.isDefault`, not
   // the local selection: a home picked this session (a join, a deep link) may
@@ -187,12 +173,12 @@ const HomeManagementContent: React.FC = () => {
         actions={headerActions}
         scroll="scroll"
         scrollTestID={homeTestIDs.managementScroll}
-        refresh={{ refreshing, onRefresh: handleRefresh }}
+        refresh={refresh}
         // Create and join are local-first; an open form outranks an unanswered read.
         state={
           showCreateForm
             ? undefined
-            : { value: dataState, onRetry: handleRefresh }
+            : { value: dataState, onRetry: refresh.onRefresh }
         }
       >
         {/* The form grows under the stats, the homes moving with it. It

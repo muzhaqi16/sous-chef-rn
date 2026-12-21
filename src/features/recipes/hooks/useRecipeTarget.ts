@@ -40,10 +40,12 @@ function useCatalogOpen(hint: CatalogRecipeHint | undefined) {
     };
   }, [hint]);
 
-  // A pull asks again.
-  const reopen = async () => {
-    if (!hint) return;
-    setFailed(failureOf(hint, await openCatalogRecipe(hint)));
+  /** A pull asks again: why it could not be opened, or null. */
+  const reopen = async (): Promise<string | null> => {
+    if (!hint) return null;
+    const refused = failureOf(hint, await openCatalogRecipe(hint));
+    setFailed(refused);
+    return refused && refused.failure;
   };
 
   return {

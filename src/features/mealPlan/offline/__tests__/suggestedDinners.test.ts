@@ -11,8 +11,9 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import type { AnswerOf } from '#/test-utils/builders/edgeServer';
+import { aRefusal, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import type { Seed } from '#/test-utils/builders/seed';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { useSuggestedDinners } from '../suggestedDinners';
 import { DinnerSuggestionsDocument } from '../dinnerSuggestions.generated';
 
@@ -217,12 +218,23 @@ describe('the dinners the server suggests for a week', () => {
     ).toEqual(['new']);
   });
 
-  it('is unread when the server cannot answer', async () => {
-    const server = new EdgeServer().fails(
-      DinnerSuggestionsDocument,
-      new Error('Network request failed'),
-    );
-
+  it.each([
+    [
+      'cannot answer',
+      new EdgeServer().fails(
+        DinnerSuggestionsDocument,
+        new Error('Network request failed'),
+      ),
+    ],
+    [
+      'answers beside a failure',
+      new EdgeServer().answers(
+        DinnerSuggestionsDocument,
+        { recipeSuggestions: [suggestion('curry')] },
+        { errors: [aRefusal(TopLevelErrorCode.InternalServerError)] },
+      ),
+    ],
+  ])('is unread when the server %s', async (_, server) => {
     expect(await suggestedDinners(server)).toBeNull();
   });
 });

@@ -251,7 +251,7 @@ describe('useCatalogDiscovery', () => {
     await server.answered(CatalogRecipesByIngredientsDocument);
 
     server.holds(CatalogRecipesByIngredientsDocument);
-    let refreshed: Promise<void> = Promise.resolve();
+    let refreshed: Promise<unknown> = Promise.resolve();
     act(() => {
       refreshed = result.current.refresh();
     });

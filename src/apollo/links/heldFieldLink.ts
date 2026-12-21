@@ -1,6 +1,8 @@
 import { ApolloLink } from '@apollo/client';
 import { isQueryOperation } from '@apollo/client/utilities';
-import { map } from 'rxjs';
+import { catchError, map, of, throwError } from 'rxjs';
+import { carryFailure } from '#utils/errors/carriedFailure';
+import { isAbortError } from '#utils/isAbortError';
 import { isRecord } from '#utils/isRecord';
 
 type ErrorPath = readonly (string | number)[];
@@ -47,28 +49,47 @@ function restored(answer: unknown, held: unknown, path: ErrorPath): unknown {
 }
 
 /**
- * A read's failed field answers `null`, which would overwrite what the device
- * holds. The held value goes back at each error's path; the errors still reach
- * the caller. With no complete copy held, the answer lands as it came.
+ * A read that fails keeps what the device holds, and its errors still reach the
+ * caller. A failed field's held value goes back at its error's path. A read with
+ * no data at all, or no answer, is answered with the whole held copy: under
+ * `errorPolicy: 'all'` Apollo drops the shown data otherwise (probe
+ * `failedRefreshDropsData.library.test.ts`). With no complete copy held, the
+ * failure lands as it came, and so does a page's, whose rows are never held.
  */
 export const createHeldFieldLink = () =>
   new ApolloLink((operation, forward) => {
     if (!isQueryOperation(operation.query)) return forward(operation);
+    const readHeld = (): unknown =>
+      operation.client.cache.readQuery({
+        query: operation.query,
+        variables: operation.variables,
+      });
+    const heldAnswer = () =>
+      operation.getContext().page === true ? null : readHeld();
+
     return forward(operation).pipe(
       map(result => {
-        if (!('data' in result) || !result.data || !result.errors?.length) {
-          return result;
+        if (!('errors' in result) || !result.errors?.length) return result;
+        // An answer refused before it ran states no `data` at all.
+        const answered = 'data' in result ? result.data : null;
+        if (!answered) {
+          const data = heldAnswer();
+          return isRecord(data) ? { ...result, data } : result;
         }
-        const held: unknown = operation.client.cache.readQuery({
-          query: operation.query,
-          variables: operation.variables,
-        });
+        const held = readHeld();
         if (!isRecord(held)) return result;
         const data = result.errors.reduce<unknown>(
           (answer, { path }) => (path ? restored(answer, held, path) : answer),
-          result.data,
+          answered,
         );
         return isRecord(data) ? { ...result, data } : result;
+      }),
+      catchError((failure: unknown) => {
+        // A cancelled read has nobody left to show anything to.
+        const data = isAbortError(failure) ? null : heldAnswer();
+        return isRecord(data)
+          ? of({ data, errors: [carryFailure(failure)] })
+          : throwError(() => failure);
       }),
     );
   });

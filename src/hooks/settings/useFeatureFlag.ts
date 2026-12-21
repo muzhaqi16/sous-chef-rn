@@ -43,16 +43,14 @@ export function overrideBuildFlags(
  */
 export const useFeatureFlag = (flag: FeatureFlag): boolean => {
   const user = useAccountUser();
-  const { data, previousData, error } = useQuery(
+  const { data, error } = useQuery(
     MyFeatureFlagsDocument,
     user ? { fetchPolicy: 'cache-first' } : skipToken,
   );
   useApolloErrorLogger(MyFeatureFlagsDocument, error);
-  // A failed re-read empties `data`; the answer before it still stands.
-  const answer = data ?? previousData;
   if (!allowedByBuild(flag)) return false;
   if (!isServerOwned(flag)) return true;
-  const me = answer?.me;
+  const me = data?.me;
   if (!me) return false;
   // A flag the schema adds and this build has not mapped fails to compile here.
   const states: readonly { flag: ServerFlagName; enabled: boolean }[] =

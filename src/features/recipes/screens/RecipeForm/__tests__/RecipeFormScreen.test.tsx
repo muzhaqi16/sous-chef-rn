@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { anAccount } from '#/test-utils/builders/account';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
@@ -31,6 +32,7 @@ import {
   FeatureFlagName,
   ImageUploadPurpose,
   RecipeCaptureStatus,
+  TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
 import {
@@ -106,12 +108,13 @@ function openForm(
   server: EdgeServer,
   params?: { recipeId?: string; captureId?: string },
   seed: Seed[] = [anAccount({ id: 'user-1' }), theUnits('tbsp')],
+  { realLinks = false } = {},
 ) {
   const route = params?.recipeId ? 'RecipeEdit' : 'RecipeCreate';
   return renderScreenOnDevice(
     recipeDetailScreens[route],
     { name: route, params },
-    { from: { name: 'Home' }, seed, link: server.link },
+    { from: { name: 'Home' }, seed, link: server.link, realLinks },
   );
 }
 
@@ -138,9 +141,13 @@ const feast = (
 });
 
 /** An edit of recipe-1, opened once the server's answer lands. */
-async function openEdit(server: EdgeServer, recipe: RecipeAnswer = feast()) {
+async function openEdit(
+  server: EdgeServer,
+  recipe: RecipeAnswer = feast(),
+  links?: { realLinks: boolean },
+) {
   server.answers(GetRecipeDocument, recipe);
-  openForm(server, { recipeId: 'recipe-1' });
+  openForm(server, { recipeId: 'recipe-1' }, undefined, links);
   await server.answered(GetRecipeDocument);
 }
 
@@ -748,10 +755,13 @@ describe('an edit', () => {
 
   it('keeps the form, with what was typed, and says so when that reload fails', async () => {
     const server = refusedAsStale();
-    await openEdit(server);
+    await openEdit(server, feast(), { realLinks: true });
     await userEvent.setup().press(formSave());
     await server.answered(UpdateRecipeDocument);
-    server.fails(GetRecipeDocument, new Error('Network request failed'));
+    server.fails(
+      GetRecipeDocument,
+      aRefusal(TopLevelErrorCode.InternalServerError),
+    );
 
     await answerAlert(t('labels.refresh'));
     await server.answered(GetRecipeDocument, 2);

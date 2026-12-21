@@ -10,7 +10,7 @@ import {
   type LocationFilter,
   filterByLocation,
 } from '#features/pantry/utils/pantryFilters';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { endSpansAtPaint, startSpan } from '#utils/measureMarks';
 import { useDataState } from '#hooks/app/useDataState';
 import type { ChipOption } from '#components/molecules/ChipScrollRow';
@@ -162,17 +162,14 @@ export function usePantryScreen() {
     endSpansAtPaint('filterToPaint', 'pantryFilter', [{ id: locationFilter }]);
   }, [locationFilter]);
 
-  // Set by this refresh only: a resync refetches the same query unseen.
-  const [isRefreshing, setRefreshing] = useState(false);
-  const handleRefresh = () => executeRefreshWithFinally(refetch, setRefreshing);
+  const { refreshing: isRefreshing, onRefresh: handleRefresh } =
+    usePullToRefresh(refetch);
 
   const itemsFailure: PantryItemsFailure | null =
     itemsState === 'error' || itemsState === 'offline'
       ? {
           state: itemsState,
-          onRetry: () => {
-            void handleRefresh();
-          },
+          onRetry: handleRefresh,
         }
       : null;
 

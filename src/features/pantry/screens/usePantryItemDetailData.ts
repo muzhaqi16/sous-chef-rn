@@ -78,8 +78,8 @@ export function usePantryItemDetailData(itemId: string) {
     : null;
 
   const refreshAll = async () => {
-    if (isUnconfirmed) return;
-    await refetch();
+    if (isUnconfirmed) return null;
+    return refetch();
   };
 
   return {

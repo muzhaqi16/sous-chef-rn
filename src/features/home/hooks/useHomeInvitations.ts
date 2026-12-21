@@ -30,7 +30,7 @@ const addInviteToHomeCache = createAddToParentConnectionUpdater(
 
 interface UseHomeInvitationsOptions {
   homes: readonly HomeListing[];
-  refetch: () => Promise<void>;
+  refetch: () => Promise<unknown>;
   setSelectedHomeId: (homeId: string) => void;
 }
 

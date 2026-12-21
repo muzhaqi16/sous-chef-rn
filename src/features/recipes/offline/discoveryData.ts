@@ -23,7 +23,6 @@ import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useSelectedHomeId, useUserId } from '#store/useAppStore';
 import {
   apiDiets,
@@ -32,6 +31,7 @@ import {
   toCatalogRecipe,
   toRecipeSummary,
 } from './recipeAnswers';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 /** The server ranks one page; there is no later one to ask for. */
 const SUGGESTION_COUNT = 20;
@@ -102,9 +102,7 @@ export function useSuggestionsRead(
         }`
       : null,
   );
-  // A failed ask answers `undefined`: the last answer for this day, home and
-  // meal stands until a new one, and never stands in for another's.
-  const ranked = usePreservedValue(data?.recipeSuggestions, undefined, asked);
+  const ranked = data?.recipeSuggestions;
   const stacks = usePantryItems(
     (ranked ?? []).flatMap(answer =>
       answer.expiringStacks.map(stack => stack.id),
@@ -133,9 +131,7 @@ export function useSuggestionsRead(
     fromPantry: (ranked ?? []).some(answer => answer.coveragePercent > 0),
     /** It answered with nothing, or could not answer: someone else may fill in. */
     unanswered: enabled && (ranked?.length === 0 || (!!error && !ranked)),
-    refetch: async (): Promise<void> => {
-      await refetch();
-    },
+    refetch: (): Promise<RefreshOutcome> => refetch(),
   };
 }
 
@@ -249,8 +245,6 @@ export function useCatalogIdeas(
     /** Asked, and nothing to show yet. */
     waiting: mode !== 'none' && active.loading && !active.data,
     failed: error !== undefined,
-    refetch: async (): Promise<void> => {
-      await active.refetch();
-    },
+    refetch: (): Promise<RefreshOutcome> => active.refetch(),
   };
 }

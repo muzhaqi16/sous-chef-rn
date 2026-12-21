@@ -377,7 +377,7 @@ const PRODUCTION_SYNTAX = [
     selector:
       "MemberExpression[object.name='NetworkStatus'][property.name='refetch']",
     message:
-      'Do not read a refresh from `NetworkStatus.refetch`: every resync (foreground, API reachable, socket reconnect, queue drained) refetches too, so a spinner or busy state shows for a refresh nobody asked for. Let the refresh set its own flag: `executeRefreshWithFinally(refetch, setRefreshing)` from #utils/finallyHelpers.',
+      'Do not read a refresh from `NetworkStatus.refetch`: every resync (foreground, API reachable, socket reconnect, queue drained) refetches too, so a spinner or busy state shows for a refresh nobody asked for. Let the refresh hold its own flag: `usePullToRefresh(refetch)` from #hooks/app/usePullToRefresh, which also says when it failed.',
   },
   {
     id: 'sqlString',

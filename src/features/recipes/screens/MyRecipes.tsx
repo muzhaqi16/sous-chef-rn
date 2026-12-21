@@ -20,7 +20,7 @@ import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 const keyExtractor = (item: Recipe) => item.id;
@@ -91,9 +91,7 @@ const MyRecipesContent: React.FC = () => {
     void deleteRecipe(id);
   };
 
-  const [refreshing, setRefreshing] = useState(false);
-  const handleRefresh = () =>
-    executeRefreshWithFinally(() => refetch(), setRefreshing);
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
   const renderItem = ({ item }: { item: Recipe }) => (
     <MyRecipeCard

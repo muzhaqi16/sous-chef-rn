@@ -3,6 +3,7 @@ import {
   fireEvent,
   screen,
   userEvent,
+  waitFor,
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
@@ -950,6 +951,25 @@ describe('what a search says', () => {
       expect(alertService.alert).not.toHaveBeenCalled();
       expect(screen.getByText('Tomato soup')).toBeTruthy();
       expect(screen.queryByText('Bean stew')).not.toBeOnTheScreen();
+    });
+
+    it('says so once on a pull', async () => {
+      const server = await outage();
+      await searched(server, 'soup');
+      jest.mocked(toastService.info).mockClear();
+      server.fails(
+        SearchRecipesConnectionDocument,
+        new Error('Network request failed'),
+      );
+
+      await pull();
+      await waitFor(() => {
+        expect(toastService.info).toHaveBeenCalledWith(
+          t('errors.offlineSearchUnavailable'),
+        );
+      });
+
+      expect(toastService.error).not.toHaveBeenCalled();
     });
 
     it('shows no filter over the ideas it narrows, which took none', async () => {

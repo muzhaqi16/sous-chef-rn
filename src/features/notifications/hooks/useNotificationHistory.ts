@@ -14,13 +14,14 @@ import {
 import type { Notification } from '#features/notifications/domain/notification';
 import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
 import { useNotificationFeed } from '#features/notifications/offline/notificationData';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 interface NotificationHistory {
   notifications: readonly Notification[];
   /** Why there is no feed to show: not held yet, offline, or none. */
   state: DataState;
   /** Reads the account's feed again. */
-  retry: () => Promise<void>;
+  retry: () => Promise<RefreshOutcome>;
 }
 
 export function useNotificationHistory(

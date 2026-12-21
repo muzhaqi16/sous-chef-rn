@@ -23,7 +23,7 @@ import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
 import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { useToday } from '#hooks/app/useToday';
@@ -55,7 +55,6 @@ const PantryItemDetailContent: React.FC<
   const selectedPantryId = useSelectedPantryId();
   const today = useToday();
   const readingSystem = useReadingSystem();
-  const [refreshing, setRefreshing] = useState(false);
   const sheets = useActiveSheet<PantryItemSheet>();
 
   const data = usePantryItemDetailData(itemId);
@@ -80,9 +79,7 @@ const PantryItemDetailContent: React.FC<
     if (mergedIntoId) replaceWithPantryItemDetail({ itemId: mergedIntoId });
   }, [mergedIntoId, replaceWithPantryItemDetail]);
 
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(refreshAll, setRefreshing);
-  };
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refreshAll);
 
   const permissions = usePantryPermissions();
   const withoutAccount = useUsesWithoutAccount();

@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
+import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
 import {
   recordMock,
   renderHookWithApollo,
@@ -35,7 +36,12 @@ const renderRead = <T>(
   hook: () => T,
   operationMocks: MockedResponse[],
   cache = makeCache(),
-) => renderHookWithApollo(hook, { operationMocks, cache, links: [log.link] });
+) =>
+  renderHookWithApollo(hook, {
+    operationMocks,
+    cache,
+    links: [log.link, createHeldFieldLink()],
+  });
 
 describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
   const today = todayKey();

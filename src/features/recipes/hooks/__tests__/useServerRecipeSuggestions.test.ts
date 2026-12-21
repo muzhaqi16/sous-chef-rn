@@ -58,6 +58,7 @@ const renderSuggestions = (
 ) =>
   renderHookOnDevice(() => useServerRecipeSuggestions(enabled), {
     link: server.link,
+    realLinks: true,
     seed,
   });
 

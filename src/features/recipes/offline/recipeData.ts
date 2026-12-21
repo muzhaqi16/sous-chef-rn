@@ -64,7 +64,6 @@ import {
   SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
@@ -76,6 +75,7 @@ import { heldEntry } from '#utils/heldEntry';
 import { extractNodes } from '#utils/connectionUtils';
 import { generateEntityId } from '#utils/generateEntityId';
 import { moneyOf } from '#entities/currency/moneyData';
+import { refreshedTogether, type RefreshOutcome } from '#utils/refreshOutcome';
 
 /** What only the server works out for a line: none until it answers. */
 type LineFigures = Pick<
@@ -137,19 +137,11 @@ export function useRecipeRows(recipeId: string | undefined) {
   // `skipToken` keeps the last run's variables, data and error: a result for
   // another recipe is not this one's.
   const current = !!recipeId && query.variables.id === recipeId;
-  // A read again that fails keeps the last answer on screen.
-  const data = usePreservedValue(
-    current ? query.data : undefined,
-    undefined,
-    recipeId ?? '',
-  );
-  const figuresData = usePreservedValue(
+  const data = current ? query.data : undefined;
+  const figuresData =
     recipeId && figuresQuery.variables.id === recipeId
       ? figuresQuery.data
-      : undefined,
-    undefined,
-    recipeId ?? '',
-  );
+      : undefined;
   // Live: a save changes only fields behind the query's mask, which leaves
   // `data.recipe` the same object.
   const answered = useFragment({
@@ -222,20 +214,16 @@ export function useRecipeRows(recipeId: string | undefined) {
     error: current ? query.error : undefined,
     /**
      * Settles once the recipe is read again: a held one's scope by the feed,
-     * and the online answer. True when there is a recipe read since.
+     * and the online answer. Null with no recipe to read.
      */
-    refetch: async (): Promise<boolean> => {
-      if (!recipeId) return false;
-      if (onDevice) {
-        feedEngine.refresh(SyncScopeKind.Recipe, recipeId);
-        await Promise.all([
-          feedEngine.whenSettled(),
-          figuresQuery.refetch().catch(() => null),
-        ]);
-        return true;
-      }
-      const read = await query.refetch().catch(() => null);
-      return !!read && !read.error;
+    refetch: async (): Promise<RefreshOutcome | null> => {
+      if (!recipeId) return null;
+      if (!onDevice) return query.refetch();
+      feedEngine.refresh(SyncScopeKind.Recipe, recipeId);
+      return refreshedTogether([
+        feedEngine.whenSettled(),
+        figuresQuery.refetch(),
+      ]);
     },
   };
 }

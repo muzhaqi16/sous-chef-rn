@@ -9,7 +9,11 @@ jest.mock('#native/storage/keychain', () =>
 import { ApolloLink } from '@apollo/client';
 import { getOperationAST } from 'graphql';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
-import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import {
+  aRefusal,
+  EdgeServer,
+  type AnswerOf,
+} from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import type { SignInCredentials } from '#features/auth/domain/credentials';
 import { useStore } from '#store';
@@ -19,6 +23,7 @@ import {
   LoginDocument,
   MyDeviceCredentialsDocument,
 } from '#operations/auth/auth.generated';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { authService } from '#services/authService';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
@@ -218,13 +223,26 @@ describe('a stored fingerprint sign-in, after a password sign-in', () => {
     expect(state().navigationState).toBe('main_app');
   });
 
-  it('is kept, asked once, when the server cannot be asked', async () => {
+  it.each([
+    [
+      'cannot be asked',
+      // The transport's own failure, which the retry link would try again.
+      () =>
+        server.fails(
+          MyDeviceCredentialsDocument,
+          new NetworkRequestError('Network request failed'),
+        ),
+    ],
+    [
+      'answers beside a failure',
+      () =>
+        server.answers(MyDeviceCredentialsDocument, listing(), {
+          errors: [aRefusal(TopLevelErrorCode.InternalServerError)],
+        }),
+    ],
+  ])('is kept, asked once, when the server %s', async (_, fails) => {
     useStore.setState({ hasStoredCredentials: true });
-    // The transport's own failure, which the retry link would try again.
-    server.fails(
-      MyDeviceCredentialsDocument,
-      new NetworkRequestError('Network request failed'),
-    );
+    fails();
 
     await signIn();
 

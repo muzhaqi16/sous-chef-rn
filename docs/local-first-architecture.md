@@ -49,9 +49,8 @@ carries to a new phone, so nothing secret or an account's goes there.
   5 s); the resync waits for the queue to drain, then refetches the active queries on screen that have
   not opted out with `refetchOn: false` and have not answered since the trigger. A hidden home tab
   catches up when it is shown (`docs/apollo-client-patterns.md` § Resync).
-- A transient API failure does not wipe a cached read: `usePreservedConnection` /
-  `usePreservedValue` keep the last good value for the subject it was loaded for (each takes the
-  subject's key, so switching subject never shows the previous one's rows).
+- A transient API failure does not wipe a cached read: `createHeldFieldLink` answers a read that
+  failed with the copy the cache holds, and the error beside it.
 - A first-page background refetch that lands **before** the queue replays an offline create cannot
   lose that item: the row is in its pending write (§2), over the page, so the page lands as it
   stands. A genuinely **server-deleted** item has no pending write holding it and drops.

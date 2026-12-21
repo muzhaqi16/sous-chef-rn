@@ -86,9 +86,9 @@ export function useShoppingListScreen() {
 
   // The no-lists state retries through here too. One catch-up of the feed
   // reads the lists and the open list's lines alike.
-  const refetchWithImageSync = async () => {
+  const refetchWithImageSync = () => {
     setDisplayedShowImages(showImagesPreference);
-    await refetchLists();
+    return refetchLists();
   };
 
   // These reach FlashList as-is — NEVER through `useDeferredValue` or a

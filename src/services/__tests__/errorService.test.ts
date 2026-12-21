@@ -2,6 +2,7 @@ import { errorService, localizedErrorMessage } from '../errorService';
 import { GraphQLNetworkError } from '#apollo/utils/graphqlErrors';
 import { Telemetry } from '#services/telemetry';
 import { logger } from '#utils/environment';
+import { carryFailure } from '#utils/errors/carriedFailure';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import {
   CombinedGraphQLErrors,
@@ -204,6 +205,24 @@ describe('errorService', () => {
       expect(result.error?.message).toBe(
         errorService.getUserFriendlyMessage('NETWORK_ERROR'),
       );
+    });
+
+    it.each([
+      ['no answer', new NetworkRequestError('Network request failed')],
+      ['a server fault', httpStatus(500, 'Internal Server Error')],
+      ['a refusal by status', httpStatus(403, 'Forbidden')],
+    ])('reads %s behind held data as it reads it alone', (_, failure) => {
+      const besideHeldData = new CombinedGraphQLErrors({
+        errors: [carryFailure(failure)],
+      });
+
+      expect(errorService.classifyError(besideHeldData)).toEqual(
+        errorService.classifyError(failure),
+      );
+      errorService.reportError(besideHeldData);
+      errorService.reportError(failure);
+      const [behind, alone] = jest.mocked(Telemetry.trackError).mock.calls;
+      expect(behind).toEqual(alone);
     });
 
     it('detects a page limit refusal first', () => {

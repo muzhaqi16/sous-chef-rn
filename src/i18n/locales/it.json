@@ -79,6 +79,8 @@
     "verificationFailed": "Verifica non riuscita",
     "resetPasswordFailed": "Impossibile reimpostare la password",
     "networkError": "Errore di rete. Controlla la tua connessione.",
+    "refreshNoConnection": "Aggiornamento non riuscito. Controlla la tua connessione.",
+    "refreshFailed": "Aggiornamento non riuscito. Il problema è nostro, riprova a breve.",
     "notAvailableOffline": "Non disponibile offline",
     "linkNotOpenable": "Impossibile aprire questo link. Non è un indirizzo web.",
     "unknownError": "Si è verificato un errore sconosciuto",
