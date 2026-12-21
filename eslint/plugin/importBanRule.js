@@ -93,8 +93,8 @@ const optionsSchema = bans => {
 /**
  * A rule that refuses imports by where they point, each ban with its own
  * message; `listeners` adds checks beyond imports, with their `messages`.
- * Every boundary of the dependency rule gets its own rule ID because bulk
- * suppressions count findings per file and per rule ID.
+ * Every boundary of the dependency rule gets its own rule ID, so a file-scoped
+ * override lifts one of them alone.
  *
  * A ban with `option` holds only when that boolean option is set, so a ban can
  * land before the config turns it on.

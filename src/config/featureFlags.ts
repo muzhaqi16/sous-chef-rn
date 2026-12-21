@@ -69,7 +69,8 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   // a list line's detail and store mode's scan card show no shelf prices.
   storeShelfPrices: true,
   // Using the app with no account, its data only on the phone; off, the
-  // welcome screen doesn't offer it. Goes once signing up takes the data along.
+  // welcome screen doesn't offer it. Stays as the way to switch it off until the
+  // upload of that data into an account has shipped and held up.
   useWithoutAccount: true,
   // A week of dinners proposed, changed and put on the plan with its list; off,
   // meals are added one by one.

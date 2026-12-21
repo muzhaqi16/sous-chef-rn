@@ -36,11 +36,6 @@ registerApolloClient(client);
 jest.mock('#services/errorService', () => ({
   errorService: { reportError: jest.fn() },
 }));
-jest.mock('#features/receipts/offline/receiptCheckIn', () => ({
-  ...jest.requireActual('#features/receipts/offline/receiptCheckIn'),
-  restoreReceiptCheckInListLines: jest.fn(),
-  withdrawReceiptCheckIn: jest.fn(),
-}));
 // These factories are called at MODULE scope by the pantry and home cache
 // updaters, which `queueManager` reaches through `queueReplayReconcilers`. A
 // factory omitting one makes this suite fail to LOAD, not fail an assertion —

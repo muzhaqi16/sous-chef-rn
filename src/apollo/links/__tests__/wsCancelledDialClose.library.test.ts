@@ -1,8 +1,8 @@
 /**
  * A subscription cancelled mid-dial, on a socket the server acks and closes at
  * once (1001 from an API instance shutting down), must not leave the close as an
- * unhandled rejection. graphql-ws handles it from 6.5.0; 6.2.1 leaked the raw
- * `CloseEvent`, which reached Loki as "Unhandled Promise Rejection".
+ * unhandled rejection: it would reach Loki as "Unhandled Promise Rejection".
+ * graphql-ws handles it from 6.4.0.
  */
 
 // The REAL library, not the module mock the other wsLink tests rely on.

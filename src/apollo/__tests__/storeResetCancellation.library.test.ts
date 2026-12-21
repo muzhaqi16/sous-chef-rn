@@ -1,6 +1,7 @@
 /**
- * Pins `isStoreResetCancellation` to the error the INSTALLED Apollo Client
- * fails an in-flight query with when the store clears, by driving the client.
+ * What the INSTALLED Apollo Client's `clearStore` does to work in flight, by
+ * driving the client: a query fails with the error `isStoreResetCancellation`
+ * knows, and a mutation lands.
  */
 import {
   ApolloClient,
@@ -38,6 +39,45 @@ const storeResetError = async (): Promise<unknown> => {
   await client.clearStore();
   return pending;
 };
+
+describe('clearStore under an in-flight mutation', () => {
+  it('lets it land, in the cleared cache too', async () => {
+    let answer = () => {};
+    const client = new ApolloClient({
+      cache: new InMemoryCache(),
+      link: new ApolloLink(
+        () =>
+          new Observable(observer => {
+            answer = () => {
+              observer.next({
+                data: { rename: { __typename: 'Probe', id: '1', name: 'new' } },
+              });
+              observer.complete();
+            };
+          }),
+      ),
+      defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    });
+    const sent = client.mutate({
+      mutation: gql`
+        mutation Rename {
+          rename {
+            id
+            name
+          }
+        }
+      `,
+    });
+
+    await client.clearStore();
+    answer();
+
+    expect(await sent).toMatchObject({ data: { rename: { name: 'new' } } });
+    expect(client.cache.extract()).toMatchObject({
+      'Probe:1': { name: 'new' },
+    });
+  });
+});
 
 describe('clearStore under an in-flight query', () => {
   afterEach(() => {

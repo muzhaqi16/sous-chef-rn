@@ -111,8 +111,7 @@ export function useBatchMoveToPantry({
       }
     }
 
-    // Queued (offline / API down): no summary, and `purchasedItems` is only the
-    // slice on screen, so report pending rather than a possibly-wrong count.
+    // A queued move has no summary yet, so it reports as pending.
     if (queued) {
       emitTutorialEvent('list.movedToPantry');
       toastService.success(t('moveToPantry.queued'));

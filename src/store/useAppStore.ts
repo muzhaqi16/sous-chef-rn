@@ -19,7 +19,7 @@ import {
   type DisplaySettings,
 } from './displayStore';
 
-/** Core store hook. Prefer the named hooks below; use this for one-offs. */
+/** What the named hooks below are built on: a selection without one gets one here. */
 export function useAppStore<T>(
   selector: (state: RootState) => T,
   equalityFn?: (a: T, b: T) => boolean,

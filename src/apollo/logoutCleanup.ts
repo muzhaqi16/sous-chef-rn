@@ -41,9 +41,9 @@ export class LogoutCleanup {
       // 3. Close the socket
       LogoutCleanup.closeSocket();
 
-      // 4. Clear Apollo cache, which cancels the fetches in flight. Never
-      // `client.stop()`: this client serves the next session, and `stop()`
-      // ends its watched queries and disconnects resync for good.
+      // 4. Clear Apollo cache, which cancels the queries in flight; a mutation
+      // still lands. Never `client.stop()`: this client serves the next
+      // session, and `stop()` ends its watched queries and resync for good.
       await LogoutCleanup.clearApolloCache();
 
       // 5. Forget which queries were answered since a language switch: the
