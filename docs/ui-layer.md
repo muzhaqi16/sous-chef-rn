@@ -182,10 +182,11 @@ because no check can tell them apart:
 - **`FormScreen`** is a screen with a form's chrome. The name is the only thing
   it shares with a modal.
   - **Unsaved input** (`ui.md` § Sheets and dialogs). `useFormScreenExit(hasInput)`
-    hands the form `unsavedChanges`, and while it is true, leaving by the
+    hands the form `unsavedChanges`, and while it holds input, leaving by the
     close, Back or a gesture asks "Discard changes?". A landed save calls
-    `leave`, which goes back from an Effect: `usePreventRemove` lifts its guard
-    at commit, so a `goBack` in the save handler would still meet it.
+    `leave`, which goes back through the guard without asking. The guard is
+    never lifted first: that changes the header of a screen being removed, and
+    `react-native-screens` then crashes on Android.
 
 ## Spacing
 
@@ -359,9 +360,13 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
   through the C++ ShadowTree, with no React re-render, as long as theme reads
   happen inside the factory. `styles.useVariants({ … })` carries runtime flags
   instead of conditional theme reads, and the variants are read from what it
-  returns: the sheet ignores them. Unistyles 3 styles are proxies, and two of
-  them spread through Reanimated's `StyleSheet.flatten()` lose their native
-  binding, which is why an element takes one `styles.*` entry.
+  returns: the sheet ignores them. Styles merge in an array, in its order, and
+  are never object-spread, which loses that order
+  ([Merging styles](https://www.unistyl.es/v3/guides/merging-styles); lint
+  entry `combinedUnistyles`). Two themed styles in one array both follow a
+  theme change, on a plain node and on one with a Reanimated CSS transition
+  (react-native-unistyles 3.9.1, react-native-reanimated 4.8.1; Android 16
+  emulator, iOS unchecked).
 - **`withUnistyles(Component)`** wraps a third-party component taking
   theme-derived props, so only the wrapper re-renders on a theme tick. The
   shared wrappers are in `src/components/atoms/themedComponents.tsx`

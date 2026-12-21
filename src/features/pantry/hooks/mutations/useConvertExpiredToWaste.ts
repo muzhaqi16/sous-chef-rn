@@ -30,6 +30,7 @@ export function useConvertExpiredToWaste({
     const today = todayKey();
     const inputs: DiscardExpiredInputs = {
       whole: !hasBatches,
+      today,
       now: new Date().toISOString(),
     };
     const settled = await convert.send(

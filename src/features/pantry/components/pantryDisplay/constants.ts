@@ -14,9 +14,6 @@ export const EMPTY_STATE_MIN_HEIGHT = Math.round(
   Dimensions.get('window').height * 0.45,
 );
 
-// Module-level constant — avoids creating a new object reference per render
-export const MVCP_DISABLED = { disabled: true };
-
 // How many leading items get their images warmed. A bound on preload work
 // only — it does NOT limit what the list renders (that is DRAW_DISTANCE's job).
 export const IMAGE_PRELOAD_COUNT = 24;

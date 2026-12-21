@@ -16,7 +16,7 @@ import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLoca
 import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { StyleSheet } from 'react-native-unistyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { ModeTabs } from '#components/molecules/ModeTabs';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
@@ -52,7 +52,6 @@ const StorageLocationsScreenContent: React.FC<
   const [editingLocation, setEditingLocation] =
     useState<StorageLocationInitialData | null>(null);
   const [viewMode, setViewMode] = useState<'flat' | 'tree'>('flat');
-  const [refreshing, setRefreshing] = useState(false);
 
   const {
     locations,
@@ -184,9 +183,7 @@ const StorageLocationsScreenContent: React.FC<
     await setDefaultLocation(id);
   };
 
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(() => refetch(), setRefreshing);
-  };
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
   const isEmpty = locationsState !== 'ready';
   const sections = [

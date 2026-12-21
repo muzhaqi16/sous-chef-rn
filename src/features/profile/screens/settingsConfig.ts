@@ -26,6 +26,8 @@ export interface SettingItemConfig {
   /** `text` only: the keypad the edit sheet opens. */
   keyboardType?: TextEditKeyboardType;
   options?: SettingOptionConfig[];
+  /** Left out for a person with no account: it has nothing to act on. */
+  needsAccount?: true;
 }
 
 /**
@@ -45,6 +47,20 @@ export interface SettingSectionConfig<
   items: Item[];
 }
 
+/** The sections one person sees: without an account, what needs none. */
+export const settingSectionsFor = <Item extends SettingItemConfig>(
+  config: readonly SettingSectionConfig<Item>[],
+  withoutAccount: boolean,
+): readonly SettingSectionConfig<Item>[] =>
+  withoutAccount
+    ? config
+        .map(section => ({
+          ...section,
+          items: section.items.filter(item => !item.needsAccount),
+        }))
+        .filter(section => section.items.length > 0)
+    : config;
+
 /** Personal information is fields: each shown, typed in, or picked. */
 export type PersonalInfoItemConfig = SettingItemConfig & {
   type: 'info' | 'text' | 'modal';
@@ -61,6 +77,7 @@ export const PERSONAL_INFO_CONFIG: SettingSectionConfig<PersonalInfoItemConfig>[
           key: 'email',
           labelKey: 'personalInformation.email',
           type: 'info',
+          needsAccount: true,
         },
         {
           key: 'firstName',
@@ -130,6 +147,7 @@ export const PERSONAL_INFO_CONFIG: SettingSectionConfig<PersonalInfoItemConfig>[
           labelKey: 'personalInformation.profileVisibility',
           type: 'modal',
           subtitleKey: 'personalInformation.profileVisibilitySubtitle',
+          needsAccount: true,
           // Values come from the generated enum, never typed by hand: the server
           // refuses a value the schema has no member for.
           options: [
@@ -195,6 +213,7 @@ export const PROFILE_SETTINGS_CONFIG: SettingSectionConfig[] = [
         key: 'notifications',
         labelKey: 'labels.notifications',
         type: 'navigation',
+        needsAccount: true,
       },
     ],
   },
@@ -211,6 +230,7 @@ export const PROFILE_SETTINGS_CONFIG: SettingSectionConfig[] = [
         key: 'brandLists',
         labelKey: 'brandLists.title',
         type: 'navigation',
+        needsAccount: true,
       },
     ],
   },
@@ -232,6 +252,7 @@ export const PROFILE_SETTINGS_CONFIG: SettingSectionConfig[] = [
         key: 'myReports',
         labelKey: 'reports.myReportsTitle',
         type: 'navigation',
+        needsAccount: true,
       },
     ],
   },
@@ -243,11 +264,13 @@ export const PROFILE_SETTINGS_CONFIG: SettingSectionConfig[] = [
         key: 'biometricAuthentication',
         labelKey: 'profile.labels.biometricAuthentication',
         type: 'switch',
+        needsAccount: true,
       },
       {
         key: 'changePassword',
         labelKey: 'labels.changePassword',
         type: 'navigation',
+        needsAccount: true,
       },
     ],
   },

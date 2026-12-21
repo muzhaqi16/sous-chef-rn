@@ -1,7 +1,13 @@
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
 import { formatCurrency } from '#utils/formatters/number';
 import { t } from '#i18n';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -15,7 +21,15 @@ const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
  * $4 to go and one unpriced, bought at Giant Eagle. The person signed in has
  * Budget & prices on, so "Could you save?" shows.
  */
-const renderScreen = ({ signedIn = 'user-1', tracksPrices = true } = {}) =>
+const renderScreen = ({
+  signedIn = 'user-1',
+  tracksPrices = true,
+  more = {},
+}: {
+  signedIn?: string;
+  tracksPrices?: boolean;
+  more?: Partial<ShoppingListSeed>;
+} = {}) =>
   renderScreenOnDevice(
     shoppingListDetailScreens.ListBudget,
     { name: 'ListBudget', params: { listId: 'list-1' } },
@@ -36,6 +50,7 @@ const renderScreen = ({ signedIn = 'user-1', tracksPrices = true } = {}) =>
             aListLine({ id: 'priced', name: 'Milk', estimate: usd(4) }),
             aListLine({ id: 'unpriced', name: 'Bread' }),
           ],
+          ...more,
         }),
       ],
     },
@@ -73,6 +88,24 @@ describe('ListBudget', () => {
     );
   });
 
+  it('adds up the bought lines while the list states no total', () => {
+    renderScreen({
+      more: {
+        totalCost: undefined,
+        lines: [
+          aListLine({
+            id: 'bought',
+            purchase: { quantity: 2, price: usd(3.2) },
+          }),
+        ],
+      },
+    });
+
+    expect(
+      screen.getByText(formatCurrency(6.4, 'USD', undefined)),
+    ).toBeTruthy();
+  });
+
   it('answers first: the cost, then what other stores would save, then the settings', () => {
     renderScreen();
 
@@ -87,6 +120,14 @@ describe('ListBudget', () => {
     expect(at(shoppingListTestIDs.listSavings)).toBeLessThan(
       at(shoppingListTestIDs.listPriceSettings),
     );
+  });
+
+  it('compares no stores without an account, the list’s own money staying', () => {
+    renderScreen();
+    act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
+
+    expect(screen.queryByTestId(shoppingListTestIDs.listSavings)).toBeNull();
+    expect(screen.getByTestId(shoppingListTestIDs.costToGo)).toBeTruthy();
   });
 
   it('offers the owner the budget, store and tracking controls', () => {

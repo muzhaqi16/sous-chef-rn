@@ -168,6 +168,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
             unitLabel: unit || null,
             categoryName: category || null,
             unitId: unitData.unit?.id ?? undefined,
+            labels: { brand: brandName, store: storeName },
           },
           {
             item: typedItemRef(itemName),

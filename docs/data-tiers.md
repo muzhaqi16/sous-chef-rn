@@ -103,6 +103,39 @@ session survives being offline: a refresh that fails on the network never signs
 the person out, and signing out offline ends the session on the device at once
 and tells the server when it next answers (`docs/session-and-transport.md`).
 
+## Rows only the phone holds
+
+Without an account no server holds a copy, so the open `RowStore` states
+`ownsRows`, from the device profile kept in device storage. With it on:
+
+- **Reads:** every kind is held whole, and its scopes are the rows of its first
+  table. A kind with no rows is empty, never "not held".
+- **Writes:** what an answer would settle, the write works out. A write's
+  `capture` takes `ownsRows` with its inputs, and only then does the phone
+  decide what a server otherwise would: a stack's packages, which stack or list
+  line an added food joins (`sameFood`, by name), what a cook draws, a piece for an amount of
+  no unit, and the next default when one is deleted. What follows from what the
+  person typed (an amount in another unit, a purchase, a default that moves)
+  shows at once with or without an account.
+- **An update that changes a table** carries its rows over: each value stays, a
+  new column or a new field inside a JSON column takes the table's default, and
+  `src/replica/columnMoves.ts` names the columns that were renamed.
+  `releasedTables.test.ts` holds this against the tables of every release
+  (`src/replica/releasedTables/<version>.json`), since a phone can update from
+  any of them: a column gone with no move, a column of another kind, or a new
+  nested field the defaults don't fill fails it.
+- **A file that cannot be opened** is left as it is, and nothing opens in its
+  place. The screens say so and offer to try again; clearing it asks first.
+- **A session's end**, such as a sign-in that failed, leaves the rows and the
+  person's selections.
+- **A sign-in** keeps them owned while they go to the account
+  (`docs/local-first-architecture.md` § Signing in from the phone): the feed,
+  the socket and the home selection wait until the account holds them, or the
+  person leaves them out. Then the rows are emptied, `ownsRows` turns off, and
+  the feed reads the account's copy in their place.
+
+The feed, its positions and the shadows of pending writes play no part.
+
 ## How the replica stores what it holds
 
 - **Nested entities.** A value object the row owns, such as purchase info or an
@@ -117,7 +150,8 @@ and tells the server when it next answers (`docs/session-and-transport.md`).
   what a JSON column nests included, and the store records it. On open, a table
   whose hash moved starts empty: a copied row would hand its reader the old
   shape of a column whose name and SQL type held, and a column it lacked would
-  read as null. Held data survives an app update that leaves a table's shape
+  read as null. Rows only the phone holds are carried over instead. Held data
+  survives an app update that leaves a table's shape
   alone; a changed table reads in full once the server is reachable.
 - **The engine's API is narrow**: tables, transactions, watches and mutators,
   over a synchronous `RowDatabase` port, so a sync engine could replace it.

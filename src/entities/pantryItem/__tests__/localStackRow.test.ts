@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
+import { categoryRows } from '#entities/category/categoryRows.generated';
 import { ExpiryKind, StorageType } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
@@ -37,7 +38,7 @@ const held: RowRead = {
 const stackOf = (row: Omit<LocalPantryItem, 'pantryId'>, cache = makeCache()) =>
   completeLocalStack(
     held,
-    cache,
+    { cache, ownsRows: false },
     'row-1',
     { pantryId: 'pantry-1', ...row },
     NOW,
@@ -225,6 +226,28 @@ describe('completeLocalStack', () => {
       type: StorageType.Freezer,
       version: 4,
     });
+  });
+
+  it('keeps the held category an add names, reading none for an add that names none', () => {
+    landListSeed([
+      { __typename: 'Category', id: 'cat-dairy', version: 3, name: 'Dairy' },
+    ]);
+    const select = jest.spyOn(held, 'select');
+
+    expect(
+      stackOf({ itemName: 'Milk', category: 'dairy' }).item.categories,
+    ).toMatchObject([
+      { isPrimary: true, category: { id: 'cat-dairy', version: 3 } },
+    ]);
+    expect(select).toHaveBeenCalledWith(categoryRows);
+
+    select.mockClear();
+    expect(
+      stackOf({ itemName: 'Milk', category: ' ' }).item.categories,
+    ).toEqual([]);
+    expect(stackOf({ itemName: 'Milk' }).item.categories).toEqual([]);
+    expect(select).not.toHaveBeenCalledWith(categoryRows);
+    select.mockRestore();
   });
 
   it('names a typed location as a custom one', () => {

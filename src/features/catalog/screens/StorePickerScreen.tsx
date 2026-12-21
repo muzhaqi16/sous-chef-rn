@@ -14,6 +14,7 @@ import { Button } from '#components/molecules/Button';
 import { ListItem } from '#components/molecules/ListItem';
 import { Loading } from '#components/molecules/Loading';
 import { SearchBar } from '#components/molecules/SearchBar';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
@@ -109,7 +110,7 @@ export const StorePickerScreen: React.FC<
   const noMatch = useNoMatchCopy(term);
   // A refused zip says why on its field, with nothing under it. Offline, a
   // term the held stores miss says the rest needs a connection.
-  const empty = search.isOffline ? (
+  const empty = search.unavailable ? (
     term ? (
       <View style={styles.offline}>
         <Text role="bodyStrong">{noMatch.title}</Text>
@@ -134,7 +135,7 @@ export const StorePickerScreen: React.FC<
   const unlisted = search.unlistedName;
   // The row that adds a store needs a typed name, so a list near a place says so.
   const canTypeToAdd =
-    search.answered && !term && !search.isOffline && !search.zipRefused;
+    search.answered && !term && !search.unavailable && !search.zipRefused;
   const busy = <Loading size="small" />;
   // A name added this visit reads as its store, so it can be taken back.
   const unlistedPick = unlisted
@@ -193,7 +194,7 @@ export const StorePickerScreen: React.FC<
               isLoading={search.loading}
               testID={catalogTestIDs.storePickerSearch}
             />
-            {!search.isOffline ? (
+            {!search.unavailable ? (
               <>
                 <FormInput
                   ref={zipInput}
@@ -249,6 +250,15 @@ export const StorePickerScreen: React.FC<
                   </Link>
                 ) : null}
               </>
+            ) : search.unavailable === 'needsAccount' ? (
+              // A typed name's rows need its room above the keyboard.
+              term ? null : (
+                <NeedsAccountState
+                  title={t('storePicker.needsAccountTitle')}
+                  description={t('storePicker.needsAccountBody')}
+                  size="compact"
+                />
+              )
             ) : (
               <View style={styles.offline}>
                 <Text role="bodyStrong">

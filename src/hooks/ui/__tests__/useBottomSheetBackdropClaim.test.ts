@@ -212,6 +212,10 @@ describe('useBottomSheetBackdropClaim', () => {
     view.rerender(createElement(ScreenWithSheet, { sheetShown: false }));
 
     expect(dimmed()).toBe(false);
+
+    // gorhom still animates a sheet whose owner has left.
+    act(() => sheet?.onAnimate(-1, 0));
+    expect(dimmed()).toBe(false);
   });
 
   it('exposes animatedIndex, onChange, onAnimate and release', () => {

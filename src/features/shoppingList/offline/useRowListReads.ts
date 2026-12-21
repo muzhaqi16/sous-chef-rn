@@ -1,10 +1,13 @@
 import { asc, desc, eq, isNull, ne, or } from 'drizzle-orm';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useSyncExternalStore } from 'react';
 import { positionOf, subscribeToPositions } from '#replica/feedPositions';
 import { useIsApiUnavailable } from '#store/useAppStore';
+import type { Home } from '#entities/home/domain/home';
+import { useHeldHome } from '#entities/home/homeData';
+import { HOME_TABLE, homeRows } from '#entities/home/homeRows.generated';
 import type {
   ListCollaborator,
   ListOwnership,
@@ -21,7 +24,7 @@ import {
   type ShoppingListCollaboratorRow,
   type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
-import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { holdsKind, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
@@ -36,22 +39,38 @@ import {
   useFeedStalled,
 } from '#hooks/data/feedState';
 import { moneyOf } from '#entities/currency/moneyData';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 const NO_LISTS: ListSummary[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
 
-const listedOf = (list: ShoppingListRow): ListSummary => ({
+// The home's own row has its name as it is now; the list's copy is for a home
+// the person is not in, whose joined name reads blank.
+const homeOf = (list: ShoppingListRow, heldName: string | null | undefined) =>
+  list.home && {
+    id: list.home.id,
+    name: firstNonBlank(heldName, list.home.name) ?? '',
+  };
+
+const listedOf = (
+  list: ShoppingListRow,
+  homeName: string | null,
+): ListSummary => ({
   id: list.id,
   name: list.name,
   isDefault: list.isDefault,
   totalItems: list.totalItems,
   completedItems: list.completedItems,
   homeId: list.homeId,
-  home: list.home,
+  home: homeOf(list, homeName),
   ownerships: list.ownerships,
 });
 
-const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
+const detailOf = (
+  list: ShoppingListRow,
+  chains: ChainIndex,
+  home: Home | null,
+): ListDetail => ({
   id: list.id,
   name: list.name,
   currencyCode: list.currencyCode,
@@ -61,7 +80,7 @@ const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
   isDefault: list.isDefault,
   isPublic: list.isPublic,
   homeId: list.homeId,
-  home: list.home,
+  home: homeOf(list, home?.name),
   totalItems: list.totalItems,
   completedItems: list.completedItems,
   canMoveToPantry: list.canMoveToPantry,
@@ -108,8 +127,9 @@ const ownershipsOf = (list: ShoppingListRow): ListOwnership[] =>
 // A row landed without its status (an upgrade's import) is not a template.
 const readLists = (store: RowStore) =>
   rowDb(store)
-    .select()
+    .select({ list: shoppingListRows, homeName: homeRows.name })
     .from(shoppingListRows)
+    .leftJoin(homeRows, eq(homeRows.id, shoppingListRows.homeId))
     .where(
       or(
         isNull(shoppingListRows.status),
@@ -122,7 +142,7 @@ const readLists = (store: RowStore) =>
       asc(shoppingListRows.id),
     )
     .all()
-    .map(listedOf);
+    .map(({ list, homeName }) => listedOf(list, homeName));
 
 const readList = (store: RowStore, listId: string) =>
   rowDb(store)
@@ -154,7 +174,7 @@ export function useRowShoppingLists(active: boolean) {
   const stalled = useFeedStalled();
   const lists = useTableRead(
     store,
-    SHOPPING_LIST_TABLE.name,
+    [SHOPPING_LIST_TABLE.name, HOME_TABLE.name],
     'lists',
     readLists,
     NO_LISTS,
@@ -192,6 +212,7 @@ export function useRowListDetail(listId: string | null) {
     held => (listId ? readList(held, listId) : null),
     null,
   );
+  const home = useHeldHome(list?.homeId ?? null);
   const collaborators = useTableRead(
     store,
     SHOPPING_LIST_COLLABORATOR_TABLE.name,
@@ -213,7 +234,7 @@ export function useRowListDetail(listId: string | null) {
     !reach.has(listId) &&
     !queueStore.holdsCreateFor(listId);
   return {
-    shoppingList: list ? detailOf(list, chains) : null,
+    shoppingList: list ? detailOf(list, chains, home) : null,
     collaborators: collaborators.map(collaboratorOf),
     ownerships: list ? ownershipsOf(list) : [],
     notFound,
@@ -238,7 +259,8 @@ export function useRowLineGone(listId: string | null): boolean {
   );
   const readInFull = useSyncExternalStore(
     subscribeToPositions,
-    () => !!store && !!listId && !!positionOf(listId)?.cursor,
+    () =>
+      !!store && !!listId && (store.ownsRows || !!positionOf(listId)?.cursor),
   );
   const outOfReach = !!listId && reach !== null && !reach.has(listId);
   return outOfReach || readInFull;
@@ -287,8 +309,9 @@ export function useRowList(listId: string | null) {
     held => (listId ? readList(held, listId) : null),
     null,
   );
+  const home = useHeldHome(list?.homeId ?? null);
   return {
-    list: list ? detailOf(list, chains) : null,
+    list: list ? detailOf(list, chains, home) : null,
     ownerships: list ? ownershipsOf(list) : [],
     loading: !!listId && heldReadLoading({ held: !!list, offline, stalled }),
     refetch: readFeedAgain,

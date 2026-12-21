@@ -4,14 +4,16 @@ A row mutator's `apply` reads only its write and the rows it edits.
 
 ## Reports
 
-Inside `apply` in a row mutator (a feature's `offline/localWrites.ts`, an entity's `*Writes.ts`, the kernel's `sharedWrites.ts` and `rowRemovals.ts`, and `src/replica/entityFieldsMutator.ts`):
+In a row mutator's module (a feature's `offline/localWrites.ts`, an entity's `*Writes.ts`, the kernel's `sharedWrites.ts` and `rowRemovals.ts`, and `src/replica/entityFieldsMutator.ts`), inside `apply` and inside a function whose first parameter is its `RowEdit`:
 
-- `new Date`, `Date.*`, `generateEntityId`, `generateId` or `requirePlatform`;
-- a store read (`useStore`, `storeApi`).
+- `new Date`, `Date.*`, `todayKey`, `generateEntityId`, `generateId` or `requirePlatform`;
+- anything imported from a store folder (`#store/*`, a feature's `store/`): an accessor, a named hook or the store itself.
+
+With `runsInApply`, the same anywhere in the file. The config sets it for the helper modules `apply` runs through, such as `src/entities/pantryItem/packageRows.ts`; a new one is added to that list.
 
 ## Use instead
 
-Read an outside value once in `capture` and take it from `write.inputs`.
+Read an outside value once in `capture`, take it from `write.inputs` in `apply`, and hand it to a helper as an argument.
 
 ## Why
 

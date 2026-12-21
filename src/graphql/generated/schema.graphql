@@ -365,8 +365,9 @@ type AdditionCostAnalytics {
   """
   The average cost of one unit restocked, one per currency and unit, rounded
   to the currency's minor unit. Costs in different currencies, or of
-  different units, are never averaged together; a restock that named no unit
-  is in none.
+  different units, are never averaged together. A restock that named no unit
+  is in none, nor is one that nobody stated the amount of: its cost is in
+  totalSpentByCurrency alone.
   """
   averageUnitCosts: [UnitPrice!]!
   """
@@ -400,7 +401,7 @@ input AdjustPantryItemQuantityInput {
   keeps it as stated. A count lost is drawn from the held batches in
   proportion, at their cost, as an ADJUSTMENT; a count found joins as a new
   batch valued at the stack's unitCost, its known value over every unit held
-  (uncosted when no batch is costed), recorded as a RESTOCK correction.
+  (uncosted when unitCost is null), recorded as a RESTOCK correction.
   """
   quantity: QuantityInput!
   """Why the adjustment was made (required for audit trail)"""
@@ -1142,6 +1143,36 @@ type CatalogRecipeDraw {
   isCatalogAvailable: Boolean!
   """The drawn recipes, at most first"""
   recipes: [CatalogRecipeHit!]!
+}
+
+"""
+The recipe filters the external catalog can apply, for
+catalogRecipesByIngredients. Each field selects as the same RecipeFilters
+field does for the catalog part of searchRecipesConnection: the catalog
+applies it by its own data, and a recipe stating no ready time, or not
+tagged with a selected diet, is also left out here. A filter with no catalog
+equivalent (only cuisines the catalog does not list, or a recipeCategory
+that does not suit the mealType) selects no recipe.
+"""
+input CatalogRecipeFilters {
+  """Cuisines a recipe must be tagged with, any one of them"""
+  cuisines: [Cuisine!]
+  """
+  Diets every recipe must hold; a recipe tagged with a stricter diet counts
+  """
+  diets: [Diet!]
+  """Intolerances no recipe may contain"""
+  intolerances: [Intolerance!]
+  """
+  The longest total time in minutes, at least 1; a recipe stating no time fails it
+  """
+  maxReadyTimeMinutes: Int
+  """Only recipes the catalog tags for this meal"""
+  mealType: MealType
+  """
+  Only recipes the catalog tags with this category; with mealType, the category must suit the meal
+  """
+  recipeCategory: RecipeCategory
 }
 
 """
@@ -2798,7 +2829,7 @@ input CreatePantryItemInput {
   pantryId: ID!
   """
   What the stock cost and where it was bought, recorded on its batch and
-  ledger row. acquisitionMethod is PURCHASED when omitted.
+  ledger row, and the bought list line it came from.
   """
   purchase: PurchaseInfoInput
   """
@@ -6547,10 +6578,14 @@ input InlineItemInput {
   """
   packageSize: QuantityInput
   """
-  The barcode on the package, matched first. An item created inline takes it
-  as its barcode; an item matched by name has it linked, with packageSize and
-  brandName recorded on it. Blank is ignored; one that is not a valid barcode is
-  refused.
+  The barcode on the package, matched first and alone: the product holding it
+  answers, else a new product takes it as its barcode, and `name` never
+  matches it to another item. A code that names no one product (a store's
+  weighed goods, a produce PLU) and that no product holds is set aside when
+  `name` is sent, and the name decides. An item this inline `id` already
+  names has it linked, with packageSize and brandName recorded on it, when
+  that item is a product the caller may edit. Blank is ignored; one that is
+  not a valid barcode is refused.
   """
   upc: String
 }
@@ -7705,9 +7740,12 @@ runs if zero or two are provided.
 """
 input ItemRefInput @oneOf {
   """
-  An item typed for the line: matched by name, else created under its
-  client-minted id with the packaging InlineItemInput describes. Its upc is
-  not read here: a scanned product is named by variationId.
+  An item typed for the line: one the caller typed before under that name,
+  else created under its client-minted id with the packaging InlineItemInput
+  describes. A catalog item is never taken by name, so the line shows no
+  catalog photo, and a suggestedPrice drawn from the catalog is a
+  substitute's; send a picked suggestion's itemId for one. Its upc is not
+  read here: a scanned product is named by variationId.
   """
   inline: InlineItemInput
   """A catalog item, by id"""
@@ -9012,8 +9050,12 @@ enum MealPlanOrderField {
 type MealPlanReminderNotificationData {
   """How many meals were planned."""
   mealCount: Int!
-  """Each planned meal."""
+  """Each planned meal, in the order of the day's meals."""
   meals: [NotificationPlannedMeal!]!
+  """
+  The day the meals are planned for, on the recipient's calendar when sent.
+  """
+  plannedOn: LocalDate!
 }
 
 """
@@ -9823,8 +9865,9 @@ input MoveShoppingItemToPantryInput {
   The total paid for the line, as the receipt states it. Recorded exactly;
   the unit price is derived from it. Omitted, the line's unitPrice is
   the price paid, recorded as PURCHASE whatever priceSource says; with
-  neither, the purchase records no price. An estimate is never a price paid,
-  though it still values the stock.
+  neither, the purchase records no price. A line bought earlier with no price
+  has its purchase priced by either. An estimate is never a price paid, though
+  it still values the stock.
   """
   totalPrice: CurrencyAmountInput
 }
@@ -9974,7 +10017,8 @@ type Mutation {
   automatically. A loss is an ADJUSTMENT drawn from the held batches at their
   cost. A find is a RESTOCK correction: a count found is valued at the
   stack's unitCost, its known value over every unit held; weight found joins
-  its batches at their cost basis. Neither is consumption or a purchase. For
+  its batches at their cost basis. Stock whose unit cost is unknown is found
+  at no cost. Neither is consumption or a purchase. For
   a plain quantity set with no audit record, use updatePantryItemQuantity —
   the two are intentional variants: audited adjust vs. quick set.
   """
@@ -11032,8 +11076,10 @@ type Mutation {
   
   An update carrying only `purchaseTracking` claims the purchase state
   rather than editing the line: it is not refused for a stale version, and
-  asking for the state the line is already in succeeds without a write. Any
-  other update is held to `version`.
+  asking for the state the line is already in succeeds without a write, but
+  for a first `movedToPantryAt`, which it records. Any other update, an
+  amount or a price stated on a line already bought included, is held to
+  `version`.
   """
   updateShoppingListItem(
     """The line, the version read and the changes"""
@@ -11416,6 +11462,10 @@ type NotificationPantryItem {
 
 """A planned meal a notification names, as it was when sent."""
 type NotificationPlannedMeal {
+  """The planned meal; it may since have been removed."""
+  mealPlanItemId: ID!
+  """The meal it was planned for when the notification was sent."""
+  mealType: MealType!
   """Its name when the notification was sent."""
   name: String!
 }
@@ -12026,27 +12076,38 @@ input PackageSizeCorrectionInput @oneOf {
 
 """
 A count of packages, each holding `size`. Counted stock (pieces, jars) takes the
-count in its own unit, with the size recorded on the batch. Stock counted by
-weight or volume takes count × size, converted into its unit through recorded
-facts only: directly within a dimension, across one only through a recorded
-density or the item's own conversion. A size that cannot be converted is
-refused on `stockAmount.packages.size`. With no size, a create or a move counts the
-packages in a counted stack of the item instead; a restock's stack is fixed,
-so it is refused there.
+count in its own unit, with the size recorded on the batch; packages naming no
+`unit` whose size is a count of what the stock counts are that many (1 package
+of 6 pc adds 6 pieces). Stock counted by weight or volume takes count × size,
+converted into its unit through recorded facts only: directly within a
+dimension, across one only through a recorded density or the item's own
+conversion. A size that cannot be converted is refused on
+`stockAmount.packages.size`. With no size, a create or a move counts the
+packages in a counted stack of the item instead; a restock's stack is fixed, so
+it is refused there. Packages stating neither `size` nor `unit` take the
+whole package on record: the add's own `packageSize`, else the scanned
+barcode's size, the list line's, the item's when it is one pack, or the size of
+the counted stack they join. A total paid is priced over it. With none of
+these, or sized by the list line's amount, they record what was paid and no
+price per unit.
 """
 input PackagesInput {
   """Whole packages; greater than zero."""
   count: Int!
   """
   One package's net content, greater than zero, in a unit of measure such as
-  oz or g (a 22 oz jar is 22 oz); a unit no symbol finds is refused.
-  Omitted: the list line's stated size, else the
-  item's own PACKAGE size when the item is one pack (a product holding one
-  barcode), else, on a move, the list line's own amount as one package, and
-  on a restock, the stack's last purchase (one more of what was last bought).
-  One of these that cannot be expressed in the stack's unit is skipped; a size
-  the catalog only infers is never used. With none, a create or a move counts
-  the packages in a counted stack of the item; a restock is refused.
+  oz or g (a 22 oz jar is 22 oz), or the pieces it holds, which prices each
+  piece (1 bag of avocados holding 6 pc). On a create or a move naming no
+  `unit`, stock the item would otherwise weigh lands in those pieces. A unit
+  no symbol finds is refused. Omitted: the list line's stated size, or on a
+  create the size the scanned barcode records, else the item's own PACKAGE size
+  when the item is one pack (a product holding one barcode), else, on a move or
+  a receipt line kept out of the pantry, the list line's own amount as one
+  package, and on a restock, the stack's last purchase (one more of what was
+  last bought). One of these that cannot be expressed in the stack's unit is
+  skipped; a size the catalog only infers is never used. With none, a create or
+  a move counts the packages in a counted stack of the item; a restock is
+  refused.
   """
   size: QuantityInput
   """
@@ -12501,7 +12562,9 @@ type PantryItem {
   
   Null, not zero, when no remaining batch carries a known cost: an unpriced
   pantry has no average, and reporting one as $0.00 is worse than reporting
-  nothing. For what a particular acquisition cost, read its batch.
+  nothing. Null too while a remaining batch's price is known only as a total,
+  nobody having stated how much it bought: totalCost still holds that value.
+  For what a particular acquisition cost, read its batch.
   """
   unitCost: UnitPrice
   """
@@ -12623,14 +12686,16 @@ type PantryItemBatch {
   
   This is the term the parent item's derived value is summed from. Null when
   the cost was never known, which is why an unpriced batch leaves the stack's
-  value incomplete rather than dragging it toward zero.
+  value incomplete rather than dragging it toward zero; and null when
+  unitPrice is null beside a totalPrice, whose value the stack still counts.
   """
   unitCostBasis: UnitPrice
   """
   What was paid per one of the unit ENTERED at intake (the shopper's receipt
   figure), in that unit. A record of the purchase, unchanged as the batch is
-  drawn down or its stack changes unit. Null when no cost was recorded, or on
-  a batch whose entered unit was never known.
+  drawn down or its stack changes unit. Null when no cost was recorded, when
+  nobody stated how much totalPrice bought (2 packages of no stated size), or
+  on a batch whose entered unit was never known.
   """
   unitPrice: UnitPrice
   """When the batch last changed"""
@@ -12814,7 +12879,9 @@ scanned barcode's product record, or an item described inline.
 input PantryItemSourceInput @oneOf {
   """An existing catalog item"""
   id: ID
-  """An item described inline: matched by UPC, then by name, else created"""
+  """
+  An item described inline: matched by its barcode when it states one, else by name, else created
+  """
   inline: InlineItemInput
   """
   A barcode's product record, as Item.matchedVariation returned it: the stack
@@ -12965,7 +13032,7 @@ type PantryItemUsage {
   """
   unitLabel: String!
   """
-  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one of quantityUsed's unit; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
+  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one of quantityUsed's unit; never an estimate. Null when the price is unknown (0 is a known price), when nobody stated how much totalPrice bought, and on every other row.
   """
   unitPrice: UnitPrice
   """
@@ -13772,7 +13839,9 @@ type Purchase {
   The store's name when the purchase was recorded; null when no store was
   """
   storeName: String
-  """Null with unitPrice."""
+  """
+  What was paid. Null when no price was observed: the purchase still counts, its cost unknown rather than zero.
+  """
   totalPrice: CurrencyAmount
   """
   The label shown for quantity.unit, as stored when the purchase was recorded and the same in every language: the list line's label, else the unit's symbol, which the client renders in its own language
@@ -13780,8 +13849,8 @@ type Purchase {
   unitLabel: String!
   """
   The price per one of quantity's unit. Null when the price was never
-  observed — a line moved to the pantry or marked purchased without one.
-  The purchase still counts; its amount is unknown rather than zero.
+  observed — a line moved to the pantry or marked purchased without one —
+  and when only the total is known, nobody having stated how much it bought.
   """
   unitPrice: UnitPrice
   """
@@ -13848,13 +13917,16 @@ type PurchaseHistorySummary {
 
 """Reusable sub-input for purchase/acquisition info"""
 input PurchaseInfoInput {
-  """How the stock was acquired; PURCHASED when omitted"""
+  """
+  How the stock was acquired; when omitted, SHOPPING_LIST beside shoppingListItemId, else PURCHASED
+  """
   acquisitionMethod: AcquisitionMethod
   """Where the price came from: PURCHASE (default) or RECEIPT_SCAN."""
   priceSource: PriceSource
   """
   A purchase of the caller's own to link the stock to; the cost is recorded in
-  its currency. Omitted, a paid add records a purchase of its own.
+  its currency, and a purchase recorded with no price takes the stock's.
+  Omitted, a paid add records a purchase of its own.
   """
   purchaseId: ID
   """
@@ -13862,6 +13934,15 @@ input PurchaseInfoInput {
   item's price history as a price observed at that store on that day.
   """
   receipt: ReceiptRefInput
+  """
+  The purchased shopping list line this stock is from; the caller needs the
+  right to mark it purchased. The stock joins the purchase the line recorded
+  instead of recording one, and the line reads as in the pantry, as a move of
+  it would leave it. A purchase recorded with no price takes the stock's, where
+  the stock's amount converts to the purchase's unit. One purchase of a line is stocked once: a second stocking is refused. Refused on
+  a line not purchased, and beside purchaseId or receipt.
+  """
+  shoppingListItemId: ID
   """
   The store the stock was bought at; when a receipt names a store too, the two must agree
   """
@@ -13924,6 +14005,22 @@ input PurchaseTrackingInput {
   """Whether the line is purchased; null is refused"""
   isPurchased: Boolean
   """
+  When the purchase reached the pantry, for one no move stocked: its stock is
+  added by createPantryItem or restockPantryItem, which name the line, or is
+  used up already. The line then reads as in the pantry and no move stocks it;
+  this adds no stock itself. Omitted or null states nothing, and a line already
+  in the pantry keeps the time it has. Bounded as purchasedAt is; refused on a
+  line that is not purchased.
+  """
+  movedToPantryAt: DateTime
+  """
+  When it was bought, for a purchase recorded after the fact: it dates the
+  purchase and its price. The moment of the call when omitted or null, and for
+  a time up to a day ahead; later than that, or before 2000, is refused. Read
+  only when the line becomes purchased; refused on a line that is not.
+  """
+  purchasedAt: DateTime
+  """
   The product bought when not the line's own item, such as a store-mode scan: the purchase is recorded
   on it while the line keeps its item. The line's item or one under it; refused beside isPurchased false.
   Read only when the line becomes purchased: on a line already purchased, as a replayed tick, it is
@@ -13939,7 +14036,9 @@ input PurchaseTrackingInput {
   """
   The price paid, in the list's currency, for an amount the line's item
   converts to its unit; kept per one of the line's unit. Refused on per.unit
-  when nothing converts it, and beside isPurchased false.
+  when nothing converts it, and beside isPurchased false. Given to a line
+  already bought, it prices a purchase recorded with no price; one that has a
+  price keeps it.
   """
   unitPrice: UnitPriceInput
 }
@@ -14077,9 +14176,19 @@ type Query {
   diet. A held copy is judged by its ingredients, a catalog card by its name
   and ingredient names, and a card whose ingredients are unknown is left out
   for anyone it could harm. While screening, up to twice first cards are
-  read, and the page holds fewer than first only when fewer pass.
+  read, at most the 25 the ranking returns, and the page holds fewer than
+  first only when fewer pass.
+  
+  With filters, the catalog is asked only for recipes that pass them, ranked
+  the same way, so a match below the first unfiltered page is still found.
+  Filters narrow what the screen leaves and never replace it. Recipes using
+  equally many of the ingredients may come in another order than unfiltered.
   """
   catalogRecipesByIngredients(
+    """
+    Narrows the catalog before the limit; omitted, null or empty, nothing is narrowed
+    """
+    filters: CatalogRecipeFilters
     """How many recipes: 25 when omitted, at most 25"""
     first: Int = 25
     """
@@ -14426,7 +14535,9 @@ type Query {
   ): CookingLogConnection!
   """
   Match a recipe's ingredients against a pantry's contents, so the caller can
-  confirm what would be consumed before marking the recipe as cooked.
+  confirm what would be consumed before marking the recipe as cooked. Each
+  match's stock counts every stack and shares them between the recipe's
+  ingredients, as Recipe.pantryMatch does for a list of recipes.
   """
   recipeIngredientMatches(
     """The pantry to match against"""
@@ -14437,6 +14548,10 @@ type Query {
     Servings to cook: amounts scale by servingsToCook / Recipe.servings. Omitted, the whole recipe
     """
     servingsToCook: Float
+    """
+    The caller's own calendar date, as YYYY-MM-DD. Without it all stock counts and no ingredient is EXPIRED
+    """
+    today: LocalDate
   ): [RecipeIngredientMatch!]!
   """
   A review by id, read as its recipe reads by id: null when no review has
@@ -14591,9 +14706,9 @@ type Query {
   and saved ones ahead of published ones; then the external catalog's, in
   its order. A catalog recipe already listed in the first part, or one an
   admin removed, is left out. Every RecipeFilters field but includeDeleted
-  applies; a difficulty, or a status other than PUBLISHED, has no catalog
-  equivalent, so no catalog result follows. The cursor belongs to this query
-  only. endCursor marks where the catalog continues even when a page has no
+  applies; a difficulty, a status other than PUBLISHED, or a recipeCategory
+  that does not suit the mealType has no catalog equivalent, so no catalog
+  result follows. The cursor belongs to this query only. endCursor marks where the catalog continues even when a page has no
   catalog result; hasNextPage is false while isCatalogAvailable is false.
   """
   searchRecipesConnection(
@@ -14833,10 +14948,11 @@ input ReceiptCheckInLineInput {
   expiresOn: LocalDate
   """
   The line's item: an existing catalog item by id, or one described inline
-  (matched by barcode, then name, else created under its client-minted id),
-  as createPantryItem takes it. A scanned product record (variation) is
-  refused here. A listed line names its list line's item by id, or an id
-  redirecting to it. The line's result names the item it recorded.
+  (matched by its barcode when it states one, else by name, else created under
+  its client-minted id), as createPantryItem takes it. A scanned product
+  record (variation) is refused here. A listed line names its list line's
+  item by id, or an id redirecting to it. The line's result names the item it
+  recorded.
   """
   item: PantryItemSourceInput!
   """
@@ -14871,8 +14987,16 @@ input ReceiptCheckInLineInput {
   False records the purchase, ticks its list line, and leaves the pantry as it is; true when omitted
   """
   shouldAddToPantry: Boolean
-  """What was bought: an amount in a unit, or a count of packages"""
-  stockAmount: StockAmountInput!
+  """
+  What was bought: an amount in a unit, or a count of packages. Omitted or null
+  when the receipt prints no amount for a line that names its shoppingListItemId:
+  the list line's own amount is recorded and stocked (what its tick recorded,
+  else what it planned). With existingPurchase, the purchase's own amount
+  stands. Either way totalPrice is kept in full and no price per unit is
+  observed, since the receipt never said how much it bought. Any other line
+  leaving it out fails with VALIDATION_FAILED on stockAmount.
+  """
+  stockAmount: StockAmountInput
   """
   The total paid for the line, after any discount. Absent or null when the
   price is unknown: the purchase and its stock are recorded with no cost, no
@@ -15327,7 +15451,8 @@ type Recipe {
   The recipe's non-optional ingredients that the pantries in scope lack,
   pantry basics (water, salt, pepper, a cooking oil, sugar, flour) left out,
   in display order: that home's pantries with homeId, else every pantry you
-  may view. What "add what's missing to the list" adds. Empty when
+  may view. A "pepper" whose item is the vegetable is no basic.
+  What "add what's missing to the list" adds. Empty when
   unauthenticated.
   """
   missingIngredientsConnection(
@@ -15356,6 +15481,26 @@ type Recipe {
   stated.
   """
   originalAuthor: String
+  """
+  What one pantry covers of the recipe at the servings asked for, by amount:
+  the recipe can be made from stock when shortIngredients,
+  uncertainIngredients and expiredIngredients are all empty. Each recipe is
+  matched on its own, and a match reserves nothing. Null, with nothing
+  judged, for a recipe holding no ingredients and for an anonymous viewer;
+  refused for a pantry you may not view.
+  """
+  pantryMatch(
+    """The pantry to match against"""
+    pantryId: ID!
+    """
+    Servings to cook: amounts scale by servingsToCook / Recipe.servings. Omitted, the whole recipe
+    """
+    servingsToCook: Float
+    """
+    The caller's own calendar date, as YYYY-MM-DD. Without it all stock counts and expiredIngredients is empty
+    """
+    today: LocalDate
+  ): RecipePantryMatch
   """
   The author's edit waiting for review; the recipe as served is the published
   one. Null when there is none, and for anyone but the author and admins.
@@ -15853,16 +15998,20 @@ Filter criteria for recipe list queries (adminRecipesConnection,
 searchRecipesConnection). A field marked with queries applies to those only;
 the others apply to both. The searchRecipesConnection filters mirror the
 Spoonacular complexSearch parameters:
-  - diets               -> recipe must match ALL selected
+  - diets               -> recipe must match ALL selected, a stricter diet's
+                           tag counting (VEGAN matches VEGETARIAN)
   - intolerances        -> exclude recipes containing ANY selected intolerance
   - recipeCategory      -> meal type
+  - mealType            -> meal type, by the categories that suit the meal
   - cuisines            -> match ANY of the selected
   - maxReadyTimeMinutes -> maxReadyTime: the longest total time
 """
 input RecipeFilters {
   """Cuisines to match any of (searchRecipesConnection)"""
   cuisines: [Cuisine!]
-  """Dietary restrictions the recipe must match (searchRecipesConnection)"""
+  """
+  Diets every recipe must hold; a recipe tagged with a stricter diet counts (searchRecipesConnection)
+  """
   diets: [Diet!]
   """Filter by difficulty"""
   difficulty: Difficulty
@@ -15870,8 +16019,16 @@ input RecipeFilters {
   includeDeleted: Boolean
   """Intolerances to exclude (searchRecipesConnection)"""
   intolerances: [Intolerance!]
-  """Maximum total ready time (searchRecipesConnection)"""
+  """Maximum total ready time in minutes (searchRecipesConnection)"""
   maxReadyTimeMinutes: Int
+  """
+  Only recipes stating a category that suits this meal, as recipeSuggestions
+  selects them: a MAIN_COURSE suits LUNCH and DINNER, and a recipe stating no
+  category suits none. With recipeCategory, both must match. The external
+  catalog is asked for its own tag for the meal, so a catalog recipe tagged
+  dinner there may state another category here.
+  """
+  mealType: MealType
   """
   Filter by meal-type category. MAIN_COURSE also matches a recipe stating none
   """
@@ -16087,35 +16244,39 @@ type RecipeIngredientMatch {
   """
   Up to 3 other stacks that could serve the ingredient: stacks holding stock first, each group in the order a cook draws them
   """
-  alternativeMatches: [PantryItem!]!
+  alternativeMatches: [PantryItem!]! @deprecated(reason: "Use stock.stacks, which lists every stack")
   """
   What the matched stack holds, in suggestedQuantity's unit; 0 with no match
   or an empty stack. Null when the stack holds stock that unit cannot express
   (a loaf against a pound): unknown, not none.
   """
-  availableQuantity: Quantity
+  availableQuantity: Quantity @deprecated(reason: "Use heldQuantity on stock.stacks for one stack, or stock.availableQuantity for all of them")
   """The recipe's ingredient line"""
   ingredient: RecipeIngredient!
   """
   Whether the stack covers the amount; for an ingredient stating none, whether it holds any stock.
   """
-  isAvailable: Boolean!
+  isAvailable: Boolean! @deprecated(reason: "Use stock.state, which counts every stack")
   """
   How matchedPantryItem was found: by ITEM or CONCEPT, its
   alternativeMatches included. A line with no catalog item matches nothing
   and answers NONE.
   """
-  matchKind: RecipeIngredientMatchKind!
+  matchKind: RecipeIngredientMatchKind! @deprecated(reason: "Use stock.stacks, and compare a stack's item with the ingredient's")
   """
   The first stack in draw order whose stock the unit can express without an assumption, else the first with availableQuantity null
   """
-  matchedPantryItem: PantryItem
+  matchedPantryItem: PantryItem @deprecated(reason: "Use stock.stacks: a cook draws the first holding stock whose heldQuantity is not null")
   """
   How much more the ingredient needs, in suggestedQuantity's unit. Null when it
   is available, when `availableQuantity` is unknown, or when the recipe states
   no amount.
   """
-  shortfall: Quantity
+  shortfall: Quantity @deprecated(reason: "Use stock.shortfall, which counts every stack")
+  """
+  What the pantry has for the ingredient, every stack that serves it counted
+  """
+  stock: RecipeIngredientStock!
   """
   The ingredient's amount scaled to the servings asked for, in its own unit; a
   line naming no unit counts in the matched stack's unit, else in the item's
@@ -16165,6 +16326,74 @@ input RecipeIngredientSourceInput {
   originalString: String
   """The external source"""
   source: ExternalSource!
+}
+
+"""One stack that serves a recipe ingredient."""
+type RecipeIngredientStack {
+  """
+  What the stack holds, whatever other ingredients use of it. Null when the
+  ingredient's unit cannot express it (a loaf against a pound): unknown, not
+  none.
+  """
+  heldQuantity: Quantity
+  """The stack"""
+  pantryItem: PantryItem!
+}
+
+"""
+What a pantry has for one recipe ingredient, every stack that serves it
+counted, listed or not. The recipe's ingredients share stock as
+Recipe.pantryMatch shares it, where state is the list that names a required
+ingredient. An optional one is judged after them. Amounts are in the
+ingredient's unit. Without one they are in its item's count unit, or in its
+first stack's unit when the recipe states no amount either.
+"""
+type RecipeIngredientStock {
+  """
+  What the stacks hold between them, less what the required ingredients before
+  it use. Null when it is not known: UNCERTAIN, UNTRACKED_BASIC, or no amount
+  stated and only stock the ingredient's unit cannot express.
+  """
+  availableQuantity: Quantity
+  """
+  How much more the ingredient needs. Null unless it is SHORT and the recipe states an amount.
+  """
+  shortfall: Quantity
+  """
+  The stacks that serve the ingredient, in the order a cook draws them, those holding nothing last.
+  """
+  stacks(
+    """How many stacks: 100 when omitted, at most 100"""
+    first: Int = 100
+  ): [RecipeIngredientStack!]!
+  """Whether the pantry covers the ingredient"""
+  state: RecipeIngredientStockState!
+}
+
+"""
+Whether a pantry covers a recipe ingredient, once the required ingredients before it have taken their stock.
+"""
+enum RecipeIngredientStockState {
+  """
+  The stock left covers the amount; for an ingredient stating none, some stock is left.
+  """
+  COVERED
+  """
+  Covered only by counting expired stock, which a cook still draws. Only when today is sent.
+  """
+  EXPIRED
+  """Too little stock is left, or none."""
+  SHORT
+  """
+  It cannot be judged: known stock in date falls short and a stack holds an
+  amount the ingredient's unit cannot express, or the ingredient has no
+  catalog item and is not a pantry basic.
+  """
+  UNCERTAIN
+  """
+  A pantry basic the pantry has no stack of, so likely held and not entered.
+  """
+  UNTRACKED_BASIC
 }
 
 """A recipe's media: its image, and a link to a video of it."""
@@ -16222,6 +16451,50 @@ type RecipeNutrition {
   sodiumMg: Float
   """Sugars, the label's total sugars"""
   sugarsGrams: Float
+}
+
+"""
+What one pantry covers of a recipe. Every non-optional ingredient is covered,
+or in exactly one of the lists, each in display order. Every stack that serves
+an ingredient counts, and ingredients of the recipe share stock as a cook
+draws it: what one uses is not there for the next. markRecipeAsCooked differs
+in two ways: it uses whole portions (half an egg takes a whole one), and it
+draws nothing for an amount stored with no unit until ingredientsUsed states
+one.
+"""
+type RecipePantryMatch {
+  """
+  The ingredients covered only by counting expired stock, which a cook still
+  draws. Stock expires the day after its date, package by package; a
+  LONG_LIFE_ESTIMATE never expires it.
+  """
+  expiredIngredients: [RecipeIngredient!]!
+  """
+  Whether the recipe breaks a dietary restriction you hold, or one shared in
+  the pantry's home, by its ingredients, its name or the intolerances it is
+  tagged with. A recipe without a diet's tag is not a conflict.
+  """
+  hasDietaryConflict: Boolean!
+  """The servings the match judged: servingsToCook, else Recipe.servings"""
+  servingsToCook: Float!
+  """
+  The ingredients the pantry holds too little of, or none. One stating no
+  amount ("parsley, to taste") is short only when no stock serves it.
+  """
+  shortIngredients: [RecipeIngredient!]!
+  """
+  The ingredients that cannot be judged: known stock in date falls short and a
+  stack holds an amount the ingredient's unit cannot express (loaves against
+  grams), or the ingredient has no catalog item and is not a pantry basic.
+  """
+  uncertainIngredients: [RecipeIngredient!]!
+  """
+  The pantry basics (water, salt, pepper, a cooking oil, sugar, flour) the
+  pantry has no stack of, so likely held and not entered. A basic with a
+  stack, an empty one included, is judged as any other ingredient, and so is
+  a "pepper" whose item is the vegetable ("1 pepper, sliced").
+  """
+  untrackedBasics: [RecipeIngredient!]!
 }
 
 """Recipes matching the recipient's pantries (RECIPE_RECOMMENDATIONS)."""
@@ -17196,6 +17469,13 @@ input RestockPantryItemInput {
   When the stock arrived, dating the ledger row and the purchase; the time it is received when omitted. At most a day ahead, and not before 2000.
   """
   restockedAt: DateTime
+  """
+  The purchased shopping list line this stock is from, as
+  PurchaseInfoInput.shoppingListItemId: the stock joins the line's purchase
+  instead of recording one, once per purchase, and the line reads as in the
+  pantry.
+  """
+  shoppingListItemId: ID
   """
   What was restocked: an amount in the unit it states, or a count of packages.
   """

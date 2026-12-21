@@ -5,6 +5,7 @@ import type { RankedUnit } from '#entities/pantryItem/domain/pantryItem';
 import { countFactorOver } from '#entities/pantryItem/domain/stockDisplay';
 import { useStackUnits } from '#entities/pantryItem/pantryItemData';
 import type { PickableUnit } from '#features/pantry/types';
+import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 
 export enum PantryOperation {
@@ -28,9 +29,6 @@ export interface RankedUnitInfo {
   isDisplayedAsFraction: boolean;
   /** 12 for a dozen of the pieces the stack counts in; null for any other unit. */
   countFactor: number | null;
-  // For useConversionPreview compatibility (not available from ranked queries)
-  conversionRatio: number | null;
-  conversionConfidence: number | null;
 }
 
 export interface RankedUnitGroup {
@@ -82,8 +80,6 @@ function toRankedUnitInfo(
     isWholeContainer: ru.isWholeContainer,
     isDisplayedAsFraction: ru.unit.isDisplayedAsFraction,
     countFactor: countFactorOver(ru.unit, trackingUnitId),
-    conversionRatio: null,
-    conversionConfidence: null,
   };
 }
 
@@ -128,8 +124,6 @@ function toSelectedUnitInfo(unit: RankedUnitInfo): SelectedUnitInfo {
     unit: unit.unit,
     unitType: unit.unitType,
     isTrackingUnit: unit.isTrackingUnit,
-    conversionRatio: unit.conversionRatio,
-    conversionConfidence: unit.conversionConfidence,
   };
 }
 
@@ -145,13 +139,11 @@ export function useOperationUnits({
     operation === PantryOperation.Consume ||
     operation === PantryOperation.Waste;
 
-  // The server ranks each stack's units from its whole measurement profile,
-  // which the device holds only part of; the stack's row carries both lists.
-  const units = useStackUnits(pantryItemId ?? null);
+  const units = useStackUnits(pantryItemId ?? null, useReadingSystem());
   const rawUnits = units ? (isConsumption ? units.use : units.restock) : [];
   const loading = pantryItemId !== undefined && units === null;
 
-  // The server's per-stack list is the eligibility; it accepts every unit it lists.
+  // The stack's list is the eligibility: every unit on it is accepted.
   const allUnits = rawUnits.map(ru => toRankedUnitInfo(ru, trackingUnitId));
   const groups = buildGroups(allUnits, trackingUnitType, t);
 

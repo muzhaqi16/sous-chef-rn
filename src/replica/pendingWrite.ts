@@ -18,9 +18,16 @@ export interface PendingWrite<TInputs extends LocalInputs = LocalInputs> {
  * cache, the online tier a create reads the entities it names from (a catalog
  * item, a unit, a user's profile).
  */
-export interface CaptureContext<TInputs extends LocalInputs = LocalInputs> {
+export interface CaptureSource<TInputs extends LocalInputs = LocalInputs> {
   given: Partial<TInputs>;
   cache: ApolloCache;
+}
+
+/** A write's source, and whether this phone settles it with no server to ask. */
+export interface CaptureContext<TInputs extends LocalInputs = LocalInputs>
+  extends CaptureSource<TInputs> {
+  /** The rows are only on this phone, so the write works out what the server would. */
+  ownsRows: boolean;
 }
 
 /**
@@ -38,7 +45,7 @@ export interface LocalEffects {
   capture(
     operationName: string,
     variables: OperationVariables,
-    context: CaptureContext,
+    context: CaptureSource,
   ): LocalInputs;
   /** A new write: it shows at once, over the writes before it. */
   begin(write: PendingWrite): void;

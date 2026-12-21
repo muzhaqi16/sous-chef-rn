@@ -1,7 +1,10 @@
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { moneyOf } from '#entities/currency/moneyData';
+import { landStack, landStacks } from '#entities/pantryItem/packageRows';
+import { takingDefault } from '#replica/oneDefault';
 import { columnFieldsOf } from '#replica/rowTables';
 import {
-  PANTRY_ITEM_TABLE,
   pantryRows,
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
@@ -28,8 +31,13 @@ import {
   reconcileShoppingCreateReplay,
 } from './replayReconcilers';
 import { ListStatus, StoreDepartment } from '#graphql/generated/schemaTypes';
+import { unitsReadIn } from '#entities/unit/unitData';
+import { addedLineFields } from './editedLineFields';
+import { restatedFigures } from './lineFigures';
+import { landLines } from './landedLines';
 import { inTheLineUnit } from './replayPreparers';
 import { isRecord } from '#utils/isRecord';
+import { boughtQuantity } from '#entities/shoppingList/domain/listLine';
 import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 import type {
   AddRowsInputs,
@@ -67,14 +75,18 @@ import {
   SHOPPING_LIST_TABLE,
   shoppingListCollaboratorRows,
   shoppingListItemRows,
+  shoppingListRows,
   SHOPPING_LIST_DEFAULTS,
   SHOPPING_LIST_ITEM_DEFAULTS,
   type ShoppingListFields,
   type ShoppingListItemFields,
+  type ShoppingListItemRow,
+  type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
 import {
   markLineBought,
   moveListCounts,
+  priceListIn,
 } from '#entities/shoppingList/listRowEdits';
 import { cachedRecord } from '#replica/cachedRecord';
 import { localMoveRow } from '#entities/shoppingList/localMove';
@@ -98,7 +110,11 @@ import {
 // none has a `commit`.
 
 /** New lines and lists, complete in the row's shape, taken as the write is made. */
-type CompletedLines = { lines?: readonly ShoppingListItemFields[] };
+type CompletedLines = {
+  lines?: readonly ShoppingListItemFields[];
+  /** The rows are only on this phone, so what a line joins is its to decide. */
+  ownsRows?: boolean;
+};
 type CompletedList = CompletedLines & { listRow?: ShoppingListFields };
 
 /**
@@ -126,7 +142,11 @@ function completeLine(
     updatedAt: now,
     shoppingList: { ...fields.shoppingList, id: listId },
     itemName: line.itemName,
-    quantity: localLineQuantity(null, line.quantity ?? 1, line.unitId ?? ''),
+    quantity: localLineQuantity(
+      null,
+      line.quantity ?? 1,
+      line.unitId ?? line.sent?.quantity?.unit.id ?? '',
+    ),
     quantityInput: line.quantityInput ?? null,
     unitLabel: line.unitLabel ?? null,
     categoryName: line.categoryName ?? null,
@@ -134,12 +154,8 @@ function completeLine(
     positionKey: line.positionKey ?? '',
     storeDepartment: item?.storeDepartment ?? StoreDepartment.Other,
     storeDepartmentOverride: null,
-    purchaseInfo: {
-      ...fields.purchaseInfo,
-      isPurchased: false,
-      movedToPantryAt: null,
-    },
     item,
+    ...(line.sent && addedLineFields(cache, line.sent, line.labels)),
   };
 }
 
@@ -167,10 +183,18 @@ function completeList(
     isDefault: list.isDefault ?? false,
     homeId,
     home: homeId ? { ...records.home, id: homeId } : null,
+    description: list.description ?? null,
+    tags: [...(list.tags ?? [])],
+    ...(list.budgetAmount && {
+      budgetAmount: { __typename: 'CurrencyAmount', ...list.budgetAmount },
+      currencyCode: list.budgetAmount.currencyCode,
+    }),
     status: ListStatus.Active,
     isRecurring: false,
     isPublic: false,
-    canMoveToPantry: true,
+    // The API tracks prices on a new list until it is told not to.
+    isPriceTrackingEnabled: true,
+    canMoveToPantry: homeId !== null,
     totalItems: 0,
     completedItems: 0,
     remainingItems: 0,
@@ -193,16 +217,30 @@ function completeList(
   };
 }
 
+/**
+ * Puts new lines on their list. With a server each stands as its own row, as
+ * the server decides what it joins; on a phone that owns its rows the list
+ * holds a food once.
+ */
 function addLines(
   edit: RowEdit,
   listId: string,
-  lines: readonly ShoppingListItemFields[],
+  { lines = [], rows = [], ownsRows }: CompletedLines & Partial<AddRowsInputs>,
 ): void {
   const added = lines.filter(
     line => !edit.read(SHOPPING_LIST_ITEM_TABLE, line.id),
   );
-  added.forEach(line => edit.put(SHOPPING_LIST_ITEM_TABLE, line));
-  moveListCounts(edit, listId, added.length, 0);
+  if (ownsRows) {
+    const { made, reopened } = landLines(edit, listId, added, rows);
+    moveListCounts(edit, listId, made, -reopened);
+  } else {
+    added.forEach(line => edit.put(SHOPPING_LIST_ITEM_TABLE, line));
+    moveListCounts(edit, listId, added.length, 0);
+  }
+  for (const { priceEstimate } of added) {
+    const price = priceEstimate.unitPrice;
+    if (price) priceListIn(edit, listId, price.money.currencyCode);
+  }
 }
 
 const inputOf = (variables: OperationVariables): Record<string, unknown> =>
@@ -219,12 +257,32 @@ function removedIds(variables: OperationVariables): string[] {
 
 const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
   captures: ['lines'],
-  capture: (_read, _variables, { given, cache }) => ({
+  capture: (_read, _variables, { given, cache, ownsRows }) => ({
     lines: completeLines(cache, given.listId, given),
+    ownsRows,
   }),
-  apply: (edit, { inputs: { listId, lines = [] } }) =>
-    addLines(edit, listId, lines),
+  apply: (edit, { inputs }) => addLines(edit, inputs.listId, inputs),
 };
+
+/**
+ * A line's purchase after a tick, an un-tick or a recorded amount. An un-tick
+ * ends the purchase, so its facts go with it, as the API clears them.
+ */
+function purchasedAs(
+  line: ShoppingListItemRow,
+  { isPurchased, paid, now }: NonNullable<UpdateRowInputs['purchase']>,
+): ShoppingListItemFields['purchaseInfo'] {
+  if (!isPurchased) return SHOPPING_LIST_ITEM_DEFAULTS.fields.purchaseInfo;
+  return {
+    ...line.purchaseInfo,
+    ...(!line.isPurchased && {
+      isPurchased,
+      purchasedAt: now,
+      movedToPantryAt: null,
+    }),
+    ...paid,
+  };
+}
 
 const updateRowMutator: RowMutator<UpdateRowInputs> = {
   // What the person saw: a stale edit is compared with it (`conflictOutcome`).
@@ -247,22 +305,30 @@ const updateRowMutator: RowMutator<UpdateRowInputs> = {
     const line = edit.read(SHOPPING_LIST_ITEM_TABLE, id);
     if (!line) return;
     if (fields) {
-      edit.patch(
-        SHOPPING_LIST_ITEM_TABLE,
-        id,
-        columnFieldsOf(SHOPPING_LIST_ITEM_TABLE, fields),
-      );
-    }
-    if (purchase && purchase.isPurchased !== line.isPurchased) {
+      const changed = columnFieldsOf(SHOPPING_LIST_ITEM_TABLE, fields);
+      const { quantity } = changed;
       edit.patch(SHOPPING_LIST_ITEM_TABLE, id, {
-        // A flip clears the move to pantry, as `resolveStamp` does.
-        purchaseInfo: {
-          ...line.purchaseInfo,
-          isPurchased: purchase.isPurchased,
-          movedToPantryAt: null,
-        },
-        updatedAt: purchase.now,
+        // Its figures are for one of its unit, so a new unit restates them.
+        ...(quantity &&
+          quantity.unitId !== line.quantity?.unitId &&
+          restatedFigures(line, quantity.unitId, unitsReadIn(edit), {
+            statesEstimate: changed.priceEstimate !== undefined,
+          })),
+        ...changed,
       });
+      const price = changed.priceEstimate?.unitPrice;
+      if (price) priceListIn(edit, line.listId, price.money.currencyCode);
+    }
+    if (!purchase) return;
+    const flips = purchase.isPurchased !== line.isPurchased;
+    if (!flips && !purchase.paid) return;
+    edit.patch(SHOPPING_LIST_ITEM_TABLE, id, {
+      purchaseInfo: purchasedAs(line, purchase),
+      updatedAt: purchase.now,
+    });
+    const price = purchase.paid?.unitPrice;
+    if (price) priceListIn(edit, line.listId, price.money.currencyCode);
+    if (flips) {
       moveListCounts(edit, line.listId, 0, purchase.isPurchased ? 1 : -1);
     }
   },
@@ -289,25 +355,54 @@ const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
   },
 };
 
+/** The other lists `ownerId` owns that hold their default. */
+const otherDefaults = (
+  read: RowRead,
+  ownerId: string | undefined,
+  id: string,
+) =>
+  read
+    .select(shoppingListRows, eq(shoppingListRows.isDefault, true))
+    .filter(
+      list =>
+        list.id !== id &&
+        list.ownerships.some(({ userId }) => userId === ownerId),
+    );
+
 const createListMutator: RowMutator<CreateListInputs & CompletedList> = {
   captures: ['listRow', 'lines'],
-  capture: (_read, _variables, { given, cache }) => ({
+  capture: (_read, _variables, { given, cache, ownsRows }) => ({
     listRow: completeList(cache, given),
     lines: completeLines(cache, given.list?.id, given),
+    ownsRows,
   }),
-  apply: (edit, { inputs: { list, listRow, lines = [] } }) => {
+  apply: (edit, { inputs }) => {
+    const { list, listRow } = inputs;
     if (!listRow) return;
     if (!edit.read(SHOPPING_LIST_TABLE, list.id)) {
       edit.put(SHOPPING_LIST_TABLE, listRow);
     }
-    addLines(edit, list.id, lines);
+    addLines(edit, list.id, inputs);
   },
 };
 
 type DeleteListInputs = {
+  /** The rows are only on this phone, so the next default is its to choose. */
+  ownsRows?: boolean;
   lineIds?: readonly string[];
   collaboratorIds?: readonly string[];
 };
+
+/** The list changed last, which the app opens on with no default. */
+const latestOf = (
+  lists: readonly ShoppingListRow[],
+): ShoppingListRow | undefined =>
+  lists
+    .filter(list => list.status !== ListStatus.Template)
+    .sort(
+      (a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
+    )[0];
 
 const rowsOfList = (read: RowRead, listId: string) => ({
   lineIds: read
@@ -324,19 +419,24 @@ const rowsOfList = (read: RowRead, listId: string) => ({
 /** A list goes with its lines and collaborators; its answer names only the list. */
 const deleteListMutator: RowMutator<DeleteListInputs> = {
   captures: ['lineIds', 'collaboratorIds'],
-  capture: (read, variables) => {
+  capture: (read, variables, { ownsRows }) => {
     const { id } = inputOf(variables);
-    return typeof id === 'string' ? rowsOfList(read, id) : {};
+    return typeof id === 'string' ? { ownsRows, ...rowsOfList(read, id) } : {};
   },
-  apply: (edit, { variables }) => {
+  apply: (edit, { variables, inputs: { ownsRows } }) => {
     const { id } = inputOf(variables);
     if (typeof id !== 'string') return;
+    const removed = edit.read(SHOPPING_LIST_TABLE, id);
     const { lineIds, collaboratorIds } = rowsOfList(edit, id);
     lineIds.forEach(lineId => edit.remove(SHOPPING_LIST_ITEM_TABLE, lineId));
     collaboratorIds.forEach(collaboratorId =>
       edit.remove(SHOPPING_LIST_COLLABORATOR_TABLE, collaboratorId),
     );
     edit.remove(SHOPPING_LIST_TABLE, id);
+    // With a server the next default is its to choose, and its feed's to state.
+    if (!ownsRows || !removed?.isDefault) return;
+    const next = latestOf(edit.select(shoppingListRows));
+    if (next) edit.patch(SHOPPING_LIST_TABLE, next.id, { isDefault: true });
   },
   removes: ({ variables, inputs: { lineIds = [], collaboratorIds = [] } }) => {
     const { id } = inputOf(variables);
@@ -370,7 +470,7 @@ const listStateBinding = {
 };
 
 /** What each local-first list write changes in the row store. */
-type CompletedMove = { stackRow?: PantryItemFields };
+type CompletedMove = { stackRow?: PantryItemFields; ownsRows?: boolean };
 
 /**
  * A move to the pantry, one write over two scopes: the stack it makes, and
@@ -379,26 +479,26 @@ type CompletedMove = { stackRow?: PantryItemFields };
  */
 const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
   captures: ['stackRow'],
-  capture: (read, variables, { given: { row, now }, cache }) => {
+  capture: (read, variables, context) => {
+    const { row, now } = context.given;
     const moved = movedLineOf(variables);
     return moved && row && now
       ? {
           stackRow: completeLocalStack(
             read,
-            cache,
+            context,
             moved.pantryItemId,
             row,
             now,
           ),
+          ownsRows: context.ownsRows,
         }
       : {};
   },
-  apply: (edit, { variables, inputs: { stackRow, now } }) => {
+  apply: (edit, { variables, inputs: { stackRow, now, notes, ownsRows } }) => {
     const moved = movedLineOf(variables);
     if (!moved) return;
-    if (stackRow && !edit.read(PANTRY_ITEM_TABLE, stackRow.id)) {
-      edit.put(PANTRY_ITEM_TABLE, stackRow);
-    }
+    if (stackRow) landStack(edit, stackRow, { ownsRows, notes });
     const line = edit.read(SHOPPING_LIST_ITEM_TABLE, moved.lineId);
     if (!line) return;
     if (moved.shouldRemoveFromList) {
@@ -438,7 +538,12 @@ export const addItemToShoppingListWrite = defineRowWrite(
 export const createShoppingListWrite = defineRowWrite(
   CreateShoppingListDocument,
   {
-    rows: createListMutator,
+    rows: takingDefault(
+      SHOPPING_LIST_TABLE,
+      (read, { list, owner }) =>
+        list?.isDefault && owner ? otherDefaults(read, owner.id, list.id) : [],
+      createListMutator,
+    ),
     prepare: withCurrentUnits,
     mergeReporter: reconcileShoppingCreateReplay,
     refusedRows: (mutation, payload) => {
@@ -506,7 +611,19 @@ export const markShoppingListAsActiveWrite = defineRowWrite(
 );
 export const markShoppingListAsDefaultWrite = defineRowWrite(
   MarkShoppingListAsDefaultDocument,
-  listStateBinding,
+  {
+    ...listStateBinding,
+    rows: takingDefault(
+      SHOPPING_LIST_TABLE,
+      (read, { entity }) => {
+        const list = entity && read.read(SHOPPING_LIST_TABLE, entity.id);
+        return list
+          ? otherDefaults(read, list.ownerships[0]?.userId, list.id)
+          : [];
+      },
+      listFieldsMutator,
+    ),
+  },
 );
 export const markShoppingListAsTemplateWrite = defineRowWrite(
   MarkShoppingListAsTemplateDocument,
@@ -530,9 +647,10 @@ export const deleteShoppingListReminderWrite = defineRowWrite(
 );
 /** What a move shows until the server answers: the stack it makes. */
 export const moveToPantryInputs = (
-  move: Parameters<typeof localMoveRow>[0],
+  move: Parameters<typeof localMoveRow>[0] & { notes?: string | undefined },
 ): MoveToPantryInputs => ({
   row: localMoveRow(move),
+  notes: firstNonBlank(move.notes) ?? null,
   now: new Date().toISOString(),
 });
 
@@ -551,7 +669,10 @@ export const moveShoppingItemToPantryWrite = defineRowWrite(
 export type MovePurchasedInputs = { now: string };
 
 /** The stacks a batch move makes, one per line it moves, complete. */
-type CompletedPurchasedMove = { stackRows?: PantryItemFields[] };
+type CompletedPurchasedMove = {
+  stackRows?: PantryItemFields[];
+  ownsRows?: boolean;
+};
 
 /** Each line a batch move sends, and the stack it mints for it. */
 function purchasedLinesOf(
@@ -585,10 +706,6 @@ function defaultPantryIdOf(read: RowRead, listId: string): string | undefined {
   return pantry?.id;
 }
 
-/** An amount the API counts: neither unset nor zero. */
-const counted = (value: number | null): number | undefined =>
-  value === null || value === 0 ? undefined : value;
-
 /**
  * A batch move: each line it sends bought and not yet moved goes to the home's
  * default pantry as the single move lands it, its bought amount in its own
@@ -599,12 +716,14 @@ const movePurchasedMutator: RowMutator<
   MovePurchasedInputs & CompletedPurchasedMove
 > = {
   captures: ['stackRows'],
-  capture: (read, variables, { given: { now }, cache }) => {
+  capture: (read, variables, context) => {
+    const { now } = context.given;
     const { shoppingListId: listId } = inputOf(variables);
     const pantryId =
       typeof listId === 'string' ? defaultPantryIdOf(read, listId) : undefined;
     if (!pantryId || !now) return { stackRows: [] };
     return {
+      ownsRows: context.ownsRows,
       stackRows: purchasedLinesOf(variables).flatMap(
         ({ lineId, pantryItemId }) => {
           const line = read.read(SHOPPING_LIST_ITEM_TABLE, lineId);
@@ -615,30 +734,41 @@ const movePurchasedMutator: RowMutator<
           ) {
             return [];
           }
-          const quantity =
-            counted(line.purchaseInfo.purchasedQuantity?.value ?? null) ??
-            counted(line.quantity?.value ?? null) ??
-            1;
-          const row = localMoveRow({
-            item: { itemName: line.itemName, item: line.item, unit: null },
-            pantryId,
-            amount: {
-              measured: { quantity, unitId: lineUnitIdOf(line.quantity) },
-            },
-          });
-          return [completeLocalStack(read, cache, pantryItemId, row, now)];
+          const paid = line.purchaseInfo.unitPrice;
+          const quantity = boughtQuantity(
+            line.purchaseInfo.purchasedQuantity?.value,
+            line.quantity?.value,
+          );
+          const row = {
+            ...localMoveRow({
+              item: { itemName: line.itemName, item: line.item, unit: null },
+              pantryId,
+              amount: {
+                measured: { quantity, unitId: lineUnitIdOf(line.quantity) },
+              },
+            }),
+            // Its price is for one of the line's own unit, as the amount is.
+            costPerUnit: paid && moneyOf(paid.money),
+          };
+          return [completeLocalStack(read, context, pantryItemId, row, now)];
         },
       ),
     };
   },
-  apply: (edit, { variables, inputs: { stackRows = [], now } }) => {
+  apply: (edit, { variables, inputs: { stackRows = [], now, ownsRows } }) => {
     const minted = new Map(stackRows.map(row => [row.id, row]));
-    for (const { lineId, pantryItemId } of purchasedLinesOf(variables)) {
-      const stackRow = minted.get(pantryItemId);
-      if (!stackRow) continue;
-      if (!edit.read(PANTRY_ITEM_TABLE, stackRow.id)) {
-        edit.put(PANTRY_ITEM_TABLE, stackRow);
-      }
+    const moved = purchasedLinesOf(variables).flatMap(
+      ({ lineId, pantryItemId }) => {
+        const stackRow = minted.get(pantryItemId);
+        return stackRow ? [{ lineId, stackRow }] : [];
+      },
+    );
+    landStacks(
+      edit,
+      moved.map(({ stackRow }) => stackRow),
+      { ownsRows },
+    );
+    for (const { lineId } of moved) {
       markLineBought(edit, lineId, now, { movedToPantry: true });
     }
   },

@@ -1,6 +1,7 @@
 import {
   deviceLanguage,
   getDeviceDecimalSeparator,
+  getDeviceTimezone,
   resetDeviceLocaleCache,
 } from '../deviceLocale';
 
@@ -64,6 +65,23 @@ describe('getDeviceDecimalSeparator', () => {
     // is the point: this must not re-resolve on every keystroke.
     setNumberFormat(realNumberFormat);
     expect(getDeviceDecimalSeparator()).toBe(',');
+  });
+});
+
+describe('getDeviceTimezone', () => {
+  it('reports the engine-resolved IANA zone', () => {
+    expect(getDeviceTimezone()).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
+  it('returns null when the engine cannot resolve one', () => {
+    const spy = jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
+      throw new Error('no Intl');
+    });
+
+    expect(getDeviceTimezone()).toBeNull();
+    spy.mockRestore();
   });
 });
 

@@ -204,7 +204,7 @@ behind each choice — is in [`docs/architecture.md`](docs/architecture.md).
 ```bash
 git clone https://github.com/muzhaqi16/sous-chef-rn.git
 cd sous-chef-rn
-npm install            # also runs patch-package + generates src/config/env.generated.ts
+npm install            # also generates src/config/env.generated.ts
 cp .env.example .env   # fill in API_URL and friends
 npm run codegen        # generate GraphQL types from the schema
 
@@ -213,7 +213,8 @@ npm run ios            # iOS simulator (macOS + Xcode)
 npm run android        # Android device or emulator
 ```
 
-Requires Node `>= 22.11.0` and a working React Native environment. See
+Requires the Node version `engines` in `package.json` names, and a working React
+Native environment. See
 [`docs/development.md`](docs/development.md) for build variants, environment
 files, codegen, testing, and the full command reference.
 

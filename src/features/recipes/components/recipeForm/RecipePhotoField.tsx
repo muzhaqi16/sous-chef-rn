@@ -10,7 +10,7 @@ import { ImagePicker } from '#components/organisms/ImagePicker/ImagePicker';
 import type { RecipePhoto } from '#features/recipes/domain/recipeContent';
 import { useRecipePhotoUpload } from '#features/recipes/hooks/useRecipePhotoUpload';
 import { recipesTestIDs } from '#features/recipes/testIDs';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useUnavailableReason } from '#store/useAppStore';
 import type { ImageFile } from '#types/media';
 
 interface RecipePhotoFieldProps {
@@ -20,29 +20,32 @@ interface RecipePhotoFieldProps {
 
 /**
  * The recipe's one photo, uploaded as it is picked. Picking needs the server,
- * so offline it is off and says so; removing saves offline like any edit. A
- * capture's staged photo has nothing to show until the recipe is saved.
+ * so offline or without an account it is off and says so; removing saves
+ * offline like any edit. A capture's staged photo has nothing to show until the
+ * recipe is saved.
  */
 export const RecipePhotoField: React.FC<RecipePhotoFieldProps> = ({
   value,
   onChange,
 }) => {
   const { t } = useTranslation();
-  const offline = useIsApiUnavailable();
+  const unavailable = useUnavailableReason();
   const { upload, uploading } = useRecipePhotoUpload();
 
   const pick = async (file: ImageFile) => {
     const photo = await upload(file);
     if (photo) onChange(photo);
   };
-  const pickOff = offline || uploading;
+  const pickOff = unavailable !== null || uploading;
   const staged = value !== null && value.uri === null;
 
   return (
     <FormFieldWrapper
       label={t('recipes.photo')}
       hint={
-        offline
+        unavailable === 'needsAccount'
+          ? t('recipes.photoNeedsAccount')
+          : unavailable === 'offline'
           ? t('imageUpload.offlineError')
           : staged
           ? t('recipes.capturedPhotoKept')

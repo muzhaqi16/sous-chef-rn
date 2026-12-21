@@ -3,9 +3,11 @@ import {
   fireEvent,
   screen,
   userEvent,
+  waitFor,
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import type { LaidOut } from '#/test-utils/builders/layout';
@@ -28,6 +30,7 @@ import {
   ExternalSource,
   FeatureFlagName,
   Intolerance,
+  RecipeCategory,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
@@ -54,6 +57,7 @@ import {
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { kitTestIDs } from '#components/testIDs';
+import { NeedsAccountError } from '#utils/errors/needsAccountError';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const ME = 'user-1';
@@ -80,6 +84,7 @@ type Hit = ReturnType<typeof hit>;
 
 const SOUP = hit('101', 'Tomato soup');
 const STEW = hit('102', 'Bean stew');
+const FRITTATA = hit('103', 'Spinach frittata');
 
 const randomAnswer = (
   recipes: Hit[],
@@ -115,6 +120,8 @@ interface Visit {
   accountLate?: boolean;
   /** Other rows the device holds: the person's saves and recipes. */
   holding?: Seed[];
+  /** A search by ingredients takes the filters (`ingredientSearchFilters`). */
+  ingredientFilters?: boolean;
 }
 
 /** The recipes tab as HomeTabs mounts it, its discovery read answered. */
@@ -127,6 +134,7 @@ async function openRecipes(
     flags = [],
     accountLate = false,
     holding = [],
+    ingredientFilters = false,
   }: Visit = {},
   server = new EdgeServer(),
 ) {
@@ -181,6 +189,7 @@ async function openRecipes(
       ],
       link: server.link,
       layout: TARGET,
+      buildFlags: { ingredientSearchFilters: ingredientFilters },
     },
   );
   const accountRead = () =>
@@ -212,6 +221,10 @@ function sheetOpened(title: string) {
     onChange(0);
   });
 }
+
+/** Closes a sheet as gorhom reports it, which commits the filter sheet's picks. */
+const sheetClosed = (title: string) =>
+  fireEvent(screen.getByText(title), 'change', -1);
 
 /** The list of recipes, what a search found or the ideas. */
 const recipeList = () => screen.getByTestId(kitTestIDs.itemList);
@@ -567,16 +580,30 @@ describe('the search modes', () => {
     expect(screen.getByLabelText('Tomato')).toBeTruthy();
   });
 
-  it("tell the pantry's suggestions that filters apply only to text search", async () => {
-    await openRecipes({ pantry: ['Tomato', 'Beans'] });
+  it.each([
+    {
+      searches: 'text search alone',
+      ingredientFilters: false,
+      note: t('recipeFilters.infoBanner'),
+    },
+    {
+      searches: 'both searches',
+      ingredientFilters: true,
+      note: t('recipeFilters.infoBannerSearches'),
+    },
+  ])(
+    "tell the pantry's suggestions that the other filters apply to $searches",
+    async ({ ingredientFilters, note }) => {
+      await openRecipes({ pantry: ['Tomato', 'Beans'], ingredientFilters });
 
-    await userEvent
-      .setup()
-      .press(screen.getByLabelText(t('recipes.dietaryRestrictions')));
-    sheetOpened(t('recipeFilters.title'));
+      await userEvent
+        .setup()
+        .press(screen.getByLabelText(t('recipes.dietaryRestrictions')));
+      sheetOpened(t('recipeFilters.title'));
 
-    expect(screen.getByText(t('recipeFilters.infoBanner'))).toBeTruthy();
-  });
+      expect(screen.getByText(note)).toBeTruthy();
+    },
+  );
 
   // Picks survive a switch back to name search, where filters do apply.
   it('never tell a name search that filters apply only to text search', async () => {
@@ -738,6 +765,71 @@ describe('captures', () => {
   });
 });
 
+describe('without an account', () => {
+  /** The tab with no idea to show, its person using the app without an account. */
+  const withoutAccount = async (visit: Visit = {}) => {
+    const { server } = await openRecipes({ found: [], ...visit });
+    await server.answered(MyFeatureFlagsDocument);
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+    return server;
+  };
+
+  it('says finding recipes needs one, and offers to create it', async () => {
+    await withoutAccount();
+
+    expect(screen.getByText(t('errors.searchNeedsAccount'))).toBeVisible();
+    fireEvent.press(screen.getByText(t('withoutAccount.create')));
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.leaveTitle'),
+      t('withoutAccount.leaveBody'),
+      expect.any(Array),
+    );
+  });
+
+  it('searches by name only, since the server matches recipes to the pantry', async () => {
+    const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
+    await server.answered(MyFeatureFlagsDocument);
+    expect(
+      screen.getByTestId(recipesTestIDs.searchModeTab('ingredients')),
+    ).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(
+      screen.queryByTestId(recipesTestIDs.searchModeTab('ingredients')),
+    ).toBeNull();
+    expect(screen.getByTestId(recipesTestIDs.searchInput)).toBeVisible();
+  });
+
+  it('says a search needs one', async () => {
+    const server = await withoutAccount();
+    server.fails(SearchRecipesConnectionDocument, new NeedsAccountError());
+
+    searchFor('lasagna');
+    await server.answered(SearchRecipesConnectionDocument);
+    await act(async () => undefined);
+
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('errors.searchNeedsAccount'),
+    );
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('offers one from a capture the + lists', async () => {
+    await withoutAccount({ flags: [FeatureFlagName.RecipeCaptureUrl] });
+
+    await pressAdd();
+    fireEvent.press(screen.getByTestId(recipesTestIDs.addFromLink));
+
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.neededTitle'),
+      t('withoutAccount.neededBody'),
+      expect.any(Array),
+    );
+  });
+});
+
 describe('what a search says', () => {
   /** Waits out the search's own settling after its answer lands. */
   const searched = async (server: EdgeServer, query: string, nth = 1) => {
@@ -772,13 +864,38 @@ describe('what a search says', () => {
       aRefusal(TopLevelErrorCode.RateLimitExceeded),
       [t('recipes.rateLimitTitle'), t('recipes.rateLimitMessage')],
     ],
-  ])('alerts %s', async (_, refusal, said) => {
-    const { server } = await openRecipes();
-    server.fails(SearchRecipesConnectionDocument, refusal);
+  ])(
+    'alerts %s, and never says nothing was found',
+    async (_, refusal, said) => {
+      const { server } = await openRecipes();
+      server.fails(SearchRecipesConnectionDocument, refusal);
 
-    await searched(server, 'pasta');
+      await searched(server, 'pasta');
 
-    expect(alertService.alert).toHaveBeenCalledWith(...said);
+      expect(alertService.alert).toHaveBeenCalledWith(...said);
+      expect(screen.getByText(t('recipes.discoveryFailedTitle'))).toBeTruthy();
+      expect(
+        screen.queryByText(t('recipes.noRecipesFoundTitle')),
+      ).not.toBeOnTheScreen();
+    },
+  );
+
+  it('never says nothing was found when the catalog could not be searched', async () => {
+    const { server } = await openRecipes({ profile: { diets: [Diet.Vegan] } });
+    server.answers(
+      SearchRecipesConnectionDocument,
+      searchAnswer([], { isCatalogAvailable: false }),
+    );
+
+    await searched(server, 'lasagna');
+
+    expect(screen.getByText(t('recipes.discoveryFailedTitle'))).toBeTruthy();
+    expect(
+      screen.queryByText(t('recipes.noResultsFiltered', { count: 1 })),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('recipes.noRecipesFoundTitle')),
+    ).not.toBeOnTheScreen();
   });
 
   it('searches nothing for a blank query', async () => {
@@ -803,8 +920,8 @@ describe('what a search says', () => {
 
   describe('while the API is out', () => {
     /** The tab with Tomato soup and Bean stew shown, the API then lost. */
-    const outage = async () => {
-      const { server } = await openRecipes();
+    const outage = async (visit?: Visit) => {
+      const { server } = await openRecipes(visit);
       server
         .fails(
           SearchRecipesConnectionDocument,
@@ -834,6 +951,36 @@ describe('what a search says', () => {
       expect(alertService.alert).not.toHaveBeenCalled();
       expect(screen.getByText('Tomato soup')).toBeTruthy();
       expect(screen.queryByText('Bean stew')).not.toBeOnTheScreen();
+    });
+
+    it('says so once on a pull', async () => {
+      const server = await outage();
+      await searched(server, 'soup');
+      jest.mocked(toastService.info).mockClear();
+      server.fails(
+        SearchRecipesConnectionDocument,
+        new Error('Network request failed'),
+      );
+
+      await pull();
+      await waitFor(() => {
+        expect(toastService.info).toHaveBeenCalledWith(
+          t('errors.offlineSearchUnavailable'),
+        );
+      });
+
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+
+    it('shows no filter over the ideas it narrows, which took none', async () => {
+      const server = await outage({ profile: { maxCookTimeMinutes: 30 } });
+
+      await searched(server, 'soup');
+
+      expect(screen.getByText('Tomato soup')).toBeTruthy();
+      expect(
+        screen.queryByTestId(recipesTestIDs.activeFiltersSummary),
+      ).not.toBeOnTheScreen();
     });
 
     it('says a wider search needs the connection when nothing shown matches', async () => {
@@ -953,6 +1100,181 @@ describe('the filters', () => {
     expect(
       server.requestsFor(SearchRecipesConnectionDocument)[1],
     ).not.toHaveProperty('filters.diets');
+  });
+
+  describe('over a search by ingredients', () => {
+    /** The ingredient searches sent: discovery sends no filters. */
+    const searches = (server: EdgeServer) =>
+      server
+        .requestsFor(CatalogRecipesByIngredientsDocument)
+        .filter(sent => 'filters' in sent);
+
+    /** Every ingredient request sent so far answered, the screen settled. */
+    const allAnswered = async (server: EdgeServer) => {
+      await act(async () => undefined);
+      await server.answered(
+        CatalogRecipesByIngredientsDocument,
+        server.requestsFor(CatalogRecipesByIngredientsDocument).length,
+      );
+      await act(async () => undefined);
+    };
+
+    type User = ReturnType<typeof userEvent.setup>;
+
+    /** Picks in the filter sheet, opened beside the pantry picker. */
+    const filtersPicked = async (user: User, labels: string[]) => {
+      await user.press(
+        screen.getByLabelText(t('recipes.dietaryRestrictions'), {
+          exact: false,
+        }),
+      );
+      sheetOpened(t('recipeFilters.title'));
+      for (const label of labels) {
+        await user.press(screen.getByRole('button', { name: label }));
+      }
+      sheetClosed(t('recipeFilters.title'));
+    };
+
+    /** Eggs and spinach, for a vegetarian who cooks in 30 minutes and picks dinner. */
+    async function eggsAndSpinachForDinner(
+      found: Hit[],
+      { fails }: { fails?: Error } = {},
+    ) {
+      const { server } = await openRecipes({
+        pantry: ['Eggs', 'Spinach', 'Rice'],
+        profile: { diets: [Diet.Vegetarian], maxCookTimeMinutes: 30 },
+        ingredientFilters: true,
+      });
+      server.answersFrom(CatalogRecipesByIngredientsDocument, variables =>
+        pantryAnswer('filters' in variables ? found : [SOUP, STEW]),
+      );
+      if (fails) {
+        server.fails(CatalogRecipesByIngredientsDocument, fails, {
+          when: variables => 'filters' in variables,
+        });
+      }
+      const user = userEvent.setup();
+      await user.press(
+        screen.getByTestId(recipesTestIDs.searchModeTab('ingredients')),
+      );
+      await filtersPicked(user, [t('labels.dinner')]);
+      await allAnswered(server);
+      await user.press(screen.getByTestId(recipesTestIDs.ingredientPicker));
+      await user.press(screen.getByText('Eggs'));
+      await user.press(screen.getByText('Spinach'));
+      await user.press(
+        screen.getByText(t('recipes.searchWithCount', { count: 2 })),
+      );
+      await act(async () => undefined);
+      if (!fails) await allAnswered(server);
+      return { server, user };
+    }
+
+    const EGGS_AND_SPINACH = {
+      ingredientNames: ['eggs', 'spinach'],
+      first: 25,
+    };
+    const VEGETARIAN_DINNER = {
+      diets: [Diet.Vegetarian],
+      recipeCategory: RecipeCategory.Dinner,
+    };
+
+    it('go with the picked ingredients, show over what was found, and search the same ingredients again when one changes', async () => {
+      const { server, user } = await eggsAndSpinachForDinner([FRITTATA]);
+
+      expect(screen.getByText('Spinach frittata')).toBeTruthy();
+      expect(
+        screen.getByTestId(recipesTestIDs.activeFiltersSummary),
+      ).toBeTruthy();
+      await filtersPicked(user, [
+        t('recipeFilters.cookTimeOption', { minutes: 15 }),
+      ]);
+      await allAnswered(server);
+
+      expect(searches(server)).toEqual([
+        {
+          ...EGGS_AND_SPINACH,
+          filters: { ...VEGETARIAN_DINNER, maxReadyTimeMinutes: 30 },
+        },
+        {
+          ...EGGS_AND_SPINACH,
+          filters: { ...VEGETARIAN_DINNER, maxReadyTimeMinutes: 15 },
+        },
+      ]);
+      expect(screen.getByLabelText('Eggs, Spinach')).toBeTruthy();
+    });
+
+    it('are blamed for a search that found nothing, and cleared to search the same ingredients again', async () => {
+      const { server, user } = await eggsAndSpinachForDinner([]);
+
+      expect(
+        screen.getByText(t('recipes.noResultsFiltered', { count: 3 })),
+      ).toBeTruthy();
+      await user.press(screen.getByText(t('recipes.clearFiltersAction')));
+      await allAnswered(server);
+
+      expect(searches(server).at(-1)).toEqual({
+        ...EGGS_AND_SPINACH,
+        filters: {},
+      });
+      expect(screen.getByLabelText('Eggs, Spinach')).toBeTruthy();
+    });
+
+    it('find nothing while the API is out, which it says, keeping the ingredients and filters until it is back', async () => {
+      const { server, user } = await eggsAndSpinachForDinner([FRITTATA]);
+      server.fails(
+        CatalogRecipesByIngredientsDocument,
+        new Error('Network request failed'),
+        { times: 1 },
+      );
+      await act(async () => {
+        useStore.setState({ apiReachable: false });
+      });
+
+      await filtersPicked(user, [
+        t('recipeFilters.cookTimeOption', { minutes: 15 }),
+      ]);
+      await allAnswered(server);
+
+      expect(screen.getByText(t('errors.notAvailableOffline'))).toBeTruthy();
+      for (const { name } of [SOUP, STEW, FRITTATA]) {
+        expect(screen.queryByText(name)).not.toBeOnTheScreen();
+      }
+      expect(screen.getByLabelText('Eggs, Spinach')).toBeTruthy();
+      expect(
+        screen.getByTestId(recipesTestIDs.activeFiltersSummary),
+      ).toBeTruthy();
+
+      await act(async () => {
+        useStore.setState({ apiReachable: true });
+      });
+      await allAnswered(server);
+      expect(searches(server).at(-1)).toEqual({
+        ...EGGS_AND_SPINACH,
+        filters: { ...VEGETARIAN_DINNER, maxReadyTimeMinutes: 15 },
+      });
+      expect(screen.getByText('Spinach frittata')).toBeTruthy();
+    });
+
+    it('go again with the same ingredients on a pull after a search that failed', async () => {
+      const { server } = await eggsAndSpinachForDinner([FRITTATA], {
+        fails: new Error('boom'),
+      });
+      await act(async () => undefined);
+      expect(screen.getByText(t('recipes.discoveryFailedTitle'))).toBeTruthy();
+
+      server.recovers(CatalogRecipesByIngredientsDocument);
+      await pull();
+      await allAnswered(server);
+
+      const [failed, retried] = searches(server);
+      expect(retried).toEqual(failed);
+      expect(retried).toEqual({
+        ...EGGS_AND_SPINACH,
+        filters: { ...VEGETARIAN_DINNER, maxReadyTimeMinutes: 30 },
+      });
+      expect(screen.getByText('Spinach frittata')).toBeTruthy();
+    });
   });
 });
 

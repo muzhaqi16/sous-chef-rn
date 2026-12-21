@@ -4,8 +4,11 @@ import {
   fireEvent,
   screen,
   userEvent,
+  waitFor,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aRecipe,
@@ -21,7 +24,7 @@ import {
   standInText,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import type { CatalogFetchStatus } from '#entities/recipe/domain/recipe';
 import { useStore } from '#store';
@@ -29,11 +32,13 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { recordOpenedCatalogRecipe } from '#features/recipes/store/openedCatalogRecipes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import {
   CreateOutcome,
   Diet,
   DietaryAlertState,
   ExternalSource,
+  TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { RECIPE_OPENED } from '#entities/account/domain/tutorialProgress';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
@@ -347,6 +352,22 @@ describe("one's own recipe", () => {
       screen.getByText(standInText('RecipeEdit', { recipeId: 'recipe-1' })),
     ).toBeVisible();
   });
+
+  it('is the person’s alone without an account: edited, with no draft mark and no publishing', async () => {
+    await openRecipe({
+      recipe: answerOf(
+        { status: 'DRAFT' },
+        { createdBy: { id: ME, displayName: 'Sam', profile: null } },
+      ),
+    });
+    expect(screen.getByText(t('recipes.draftBadge'))).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(screen.queryByText(t('recipes.draftBadge'))).toBeNull();
+    expect(headerOffers(recipesTestIDs.editButton)).toBe(true);
+    expect(headerOffers(recipesTestIDs.publishButton)).toBe(false);
+  });
 });
 
 /** The `input` a request sent. */
@@ -476,14 +497,24 @@ describe('a recipe it cannot read', () => {
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
   });
 
-  it('keeps one on screen while it is read again', async () => {
-    const server = await openRecipe();
-    server.holds(GetRecipeDocument);
+  it('keeps one on screen while it is read again, and when that read fails', async () => {
+    const server = await openRecipe({ realLinks: true });
+    server
+      .fails(GetRecipeDocument, aRefusal(TopLevelErrorCode.InternalServerError))
+      .holds(GetRecipeDocument);
 
     await pull();
     await server.receives(GetRecipeDocument, 2);
-
     expect(screen.getAllByText('Lasagna').length).toBeGreaterThan(0);
+
+    await server.release(GetRecipeDocument);
+    await server.answered(GetRecipeDocument, 2);
+    expect(screen.getAllByText('Lasagna').length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('errors.refreshFailed'),
+      );
+    });
   });
 });
 
@@ -800,7 +831,7 @@ describe('a catalog recipe', () => {
     await act(async () => undefined);
   });
 
-  it('keeps one not yet fetched on screen when opening it again fails', async () => {
+  it('keeps one not yet fetched on screen when opening it again fails, and says why', async () => {
     const server = opens(new EdgeServer(), pho('PENDING'));
     await openRecipe(
       { params: { catalog: PHO }, recipe: pho('PENDING'), awaitRead: false },
@@ -809,11 +840,19 @@ describe('a catalog recipe', () => {
     await server.answered(OpenCatalogRecipeDocument);
     await act(async () => undefined);
 
-    cannotOpen(server);
+    server.fails(
+      OpenCatalogRecipeDocument,
+      aRefusal(TopLevelErrorCode.RateLimitExceeded, { retryAfter: 3600 }),
+    );
     await pull();
     await server.answered(OpenCatalogRecipeDocument, 2);
-    await act(async () => undefined);
 
+    await waitFor(() => {
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('recipes.catalogDailyLimit'),
+      );
+    });
+    expect(toastService.error).toHaveBeenCalledTimes(1);
     expect(screen.getByText(t('recipes.catalogPendingSubtitle'))).toBeTruthy();
     expect(screen.queryByText(t('labels.tryAgain'))).not.toBeOnTheScreen();
   });

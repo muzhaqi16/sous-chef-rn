@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useSelectedHomeId, useUser } from '#store/useAppStore';
 import {
@@ -7,6 +7,7 @@ import {
   stepKey,
 } from '#entities/account/domain/tutorialProgress';
 import {
+  heldTutorialProgress,
   useChangeTutorialProgress,
   useTutorialProgress,
 } from '#entities/account/tutorialProgressData';
@@ -95,29 +96,36 @@ export function useGettingStarted({
     id => ({ id, done: keys.has(stepKey(id)) || doneNow[id] }),
   );
 
-  // Kept on the account, so a done item never reads as undone offline.
+  // Kept on the account, so a done item never reads as undone offline, and
+  // counted as its key is added: the progress held now says which are new.
+  const finish = useEffectEvent((done: readonly string[]) => {
+    const { keys: held } = heldTutorialProgress();
+    const finished = done.filter(item => !held.has(stepKey(item)));
+    if (finished.length === 0) return;
+    changeProgress({ add: finished.map(stepKey) });
+    for (const item of finished) {
+      Telemetry.trackEvent('getting_started_item_done', { item });
+    }
+  });
+
   const newlyDone = items
     .filter(item => item.done && !keys.has(stepKey(item.id)))
     .map(item => item.id)
     .join(',');
   useEffect(() => {
     if (!userId || newlyDone === '') return;
-    const done = newlyDone.split(',');
-    changeProgress({ add: done.map(stepKey) });
-    for (const item of done) {
-      Telemetry.trackEvent('getting_started_item_done', { item });
-    }
-  }, [userId, newlyDone, changeProgress]);
+    finish(newlyDone.split(','));
+  }, [userId, newlyDone]);
 
-  // No server record says an item was put away, so the device notes it.
+  // No server record says an item was put away, and without an account none
+  // counts the recipes cooked, so the device notes both.
   useEffect(() => {
     if (!userId || !eligible) return;
     return onTutorialEvent(event => {
-      if (event === 'list.movedToPantry') {
-        changeProgress({ add: [stepKey('shop')] });
-      }
+      if (event === 'list.movedToPantry') finish(['shop']);
+      if (event === 'recipe.cooked') finish(['cook']);
     });
-  }, [userId, eligible, changeProgress]);
+  }, [userId, eligible]);
 
   // Said once, while Today shows; the next visit finds the card gone.
   const allDone = items.length > 0 && items.every(item => item.done);

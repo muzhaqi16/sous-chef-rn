@@ -3,7 +3,7 @@ import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { useHeldMealTemplates } from '#entities/mealPlan/mealTemplateData';
 import { useIsApiUnavailable } from '#store/useAppStore';
-import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
+import { useHasViewer } from '#hooks/auth/useHasViewer';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 
 const NO_TEMPLATES: readonly MealTemplate[] = [];
@@ -11,13 +11,13 @@ const NO_TEMPLATES: readonly MealTemplate[] = [];
 /** The person's meal templates from the device, by name, narrowed by a search and a category. */
 export function useMealTemplates() {
   const offline = useIsApiUnavailable();
-  const isLoggedOut = useIsLoggedOut();
+  const hasViewer = useHasViewer();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<
     TemplateCategory | undefined
   >(undefined);
   const { templates, loading, refetch } = useHeldMealTemplates({
-    active: !isLoggedOut,
+    active: hasViewer,
     offline,
   });
   const held = templates ?? NO_TEMPLATES;

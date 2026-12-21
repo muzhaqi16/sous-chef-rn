@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from '#i18n';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import type { SettingItem } from '#components/organisms/SettingRow';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useProfileData } from '#features/profile/hooks/useProfileData';
-import { useUser } from '#store/useAppStore';
+import { useAccountUser, useUsesWithoutAccount } from '#store/useAppStore';
 import {
   PERSONAL_INFO_CONFIG,
+  settingSectionsFor,
   type PersonalInfoItemConfig,
   type SettingOptionConfig,
 } from './settingsConfig';
@@ -17,7 +18,7 @@ import {
   type ProfileVisibility,
 } from '#entities/account/domain/account';
 import { extractDateString } from '#utils/dateUtils';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 
@@ -30,10 +31,11 @@ const isProfileVisibility = (value: string): value is ProfileVisibility =>
 export const PersonalInformationScreen: React.FC = () => {
   const { t } = useTranslation();
   const { profile, loading, refetch } = useProfileData();
-  const user = useUser();
+  const user = useAccountUser();
+  const withoutAccount = useUsesWithoutAccount();
   // A refused write reverts and is alerted inside the hook.
   const { updateProfile } = useUpdateProfile(profile);
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = usePullToRefresh(refetch);
 
   // Every write needs the profile's id, so a screen without one would show
   // blank fields whose edits go nowhere.
@@ -42,10 +44,6 @@ export const PersonalInformationScreen: React.FC = () => {
     hasResult: profile !== null,
     isEmpty: false,
   });
-
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(() => refetch(), setRefreshing);
-  };
 
   const translateOptions = (options?: SettingOptionConfig[]) =>
     options?.map(opt => ({ value: opt.value, label: t(opt.labelKey) }));
@@ -157,10 +155,12 @@ export const PersonalInformationScreen: React.FC = () => {
   };
 
   const sections = (() => {
-    return PERSONAL_INFO_CONFIG.map(configSection => ({
-      title: configSection.titleKey ? t(configSection.titleKey) : '',
-      items: configSection.items.map(createSettingItem),
-    }));
+    return settingSectionsFor(PERSONAL_INFO_CONFIG, withoutAccount).map(
+      configSection => ({
+        title: configSection.titleKey ? t(configSection.titleKey) : '',
+        items: configSection.items.map(createSettingItem),
+      }),
+    );
   })();
 
   if (dataState !== 'ready') {
@@ -178,10 +178,7 @@ export const PersonalInformationScreen: React.FC = () => {
   }
 
   return (
-    <SubScreen
-      title={t('labels.personalInformation')}
-      refresh={{ refreshing, onRefresh: handleRefresh }}
-    >
+    <SubScreen title={t('labels.personalInformation')} refresh={refresh}>
       {sections.map((section, index) => (
         <SettingsSection
           key={`section-${index}`}

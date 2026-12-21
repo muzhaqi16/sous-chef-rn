@@ -9,6 +9,7 @@ import { useTranslation } from '#i18n';
 import { useAnimatedReaction } from 'react-native-reanimated';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
@@ -34,7 +35,7 @@ import { GUIDE_TOURS } from '#domain/guides';
 import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
 import { takePantryScrollToTop } from '#store/accessors';
-import { useIsApiUnavailable, useSetSelectedHomeId } from '#store/useAppStore';
+import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -264,7 +265,7 @@ function PantryMainContent({
   momentumEndHandler,
 }: PantryMainContentProps) {
   const { t } = useTranslation();
-  const { toBarcode, toReceiptScan } = useAppNavigation();
+  const { toReceiptScan } = useAppNavigation();
   const {
     handleConsumeItem,
     handleWasteItem,
@@ -292,7 +293,9 @@ function PantryMainContent({
   const stockGuideStarted = useTutorialSession().startedGuides.has(
     GUIDE_TOURS.stock,
   );
-  const offline = useIsApiUnavailable();
+  const unavailable = useUnavailableReason();
+  const withoutAccount = unavailable === 'needsAccount';
+  const openScanner = useOpenScanner(openAddManually);
   // Dated food is the other half of a new account's activation.
   const activationReached = useActivationReached();
   const noteActivationStep = useNoteActivationStep();
@@ -387,7 +390,7 @@ function PantryMainContent({
             label: t('labels.scanBarcode'),
             icon: 'barcode-outline',
             onPress: () =>
-              toBarcode({ source: 'pantry', pantryId: screen.pantry?.id }),
+              openScanner({ source: 'pantry', pantryId: screen.pantry?.id }),
             disabledReason: addRefusal,
           },
           {
@@ -420,9 +423,13 @@ function PantryMainContent({
     steps: [
       {
         featureId: 'stock_guide_receipt',
-        title: t('labels.scanReceipt'),
+        title: withoutAccount
+          ? t('pantryScreen.tutorialAddItemsTitle')
+          : t('labels.scanReceipt'),
         // Reading a receipt is the server's.
-        subtitle: offline
+        subtitle: withoutAccount
+          ? t('pantryScreen.tutorialAddItemsSubtitle')
+          : unavailable === 'offline'
           ? t('pantryScreen.stockGuideOffline')
           : t('pantryScreen.stockGuideSubtitle'),
         rectKey: 'addButton',
@@ -501,7 +508,7 @@ function PantryMainContent({
           onDismiss={stockGuide.skipAll}
           onClose={stockGuide.pause}
           onTargetPress={() => {
-            if (!offline) toReceiptScan();
+            if (!unavailable) toReceiptScan();
             stockGuide.advance();
           }}
         />

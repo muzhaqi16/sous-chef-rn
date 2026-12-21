@@ -17,6 +17,8 @@ import {
   usePantryItems,
 } from '#entities/pantryItem/pantryItemData';
 import {
+  coversAlone,
+  firstDrawn,
   getAvailabilityStatus,
   matchSummaryOf,
   type CookSubstitute,
@@ -27,6 +29,7 @@ import {
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import {
   ErrorCode,
+  RecipeIngredientStockState,
   type IngredientUsageInput,
 } from '#graphql/generated/schemaTypes';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
@@ -36,10 +39,13 @@ import {
   type CookOutcome,
   type RecordedUse,
 } from '#features/recipes/utils/cookOutcome';
+import { skippedCopy } from '#features/recipes/utils/skippedCopy';
+import { phoneMatches, phoneUses } from '#features/recipes/offline/phoneCook';
 import { cappedNames } from '#utils/cappedNames';
+import { usesWithoutAccount } from '#store/accessors';
 import { useSelectedHomeId, useSelectedPantryId } from '#store/useAppStore';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
-import { formatQuantityWithUnit } from '#utils/formatQuantity';
+import { formatQuantityWithUnit, formatReading } from '#utils/formatQuantity';
 import {
   RecipeSubstitutesDocument,
   type RecipeSubstitutesQuery,
@@ -60,21 +66,41 @@ import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
 import { completingMeal } from '#features/recipes/offline/cookReplay';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import { insideOf } from '#entities/pantryItem/domain/stackAmount';
+import { type Amount, readingOf } from '#domain/measure';
+import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 
 type MatchAnswer =
   RecipeIngredientMatchesQuery['recipeIngredientMatches'][number];
 
+const amountOf = (
+  figure: { value: number; unitId: string } | null,
+): Amount | null => figure && { quantity: figure.value, unitId: figure.unitId };
+
 const toIngredientMatch = (
-  answer: MatchAnswer,
+  { ingredient, suggestedQuantity, stock }: MatchAnswer,
   units: UnitIndex,
-): IngredientMatch => ({
-  ingredientId: answer.ingredient.id,
-  isAvailable: answer.isAvailable,
-  suggestedQuantity: answer.suggestedQuantity?.value ?? null,
-  suggestedUnit: heldEntry(units, answer.suggestedQuantity?.unit),
-  matchedStackId: answer.matchedPantryItem?.id ?? null,
-  alternativeStackIds: answer.alternativeMatches.map(stack => stack.id),
-});
+): IngredientMatch => {
+  const stacks = stock.stacks.map(({ pantryItem, heldQuantity }) => ({
+    id: pantryItem.id,
+    held: amountOf(heldQuantity),
+  }));
+  const drawn = firstDrawn(stacks);
+  return {
+    ingredientId: ingredient.id,
+    isAvailable: coversAlone(
+      stock.state === RecipeIngredientStockState.Covered,
+      drawn,
+      amountOf(suggestedQuantity),
+    ),
+    suggestedQuantity: suggestedQuantity?.value ?? null,
+    suggestedUnit: heldEntry(units, suggestedQuantity?.unit),
+    matchedStackId: drawn?.id ?? null,
+    alternativeStackIds: stacks
+      .filter(stack => stack !== drawn)
+      .map(stack => stack.id),
+  };
+};
 
 /** What the cook entered before the review: the cooking log records it. */
 export interface CookEntry {
@@ -251,7 +277,7 @@ interface CookedUseRow {
 
 const recordedUses = (
   rows: readonly { node: CookedUseRow }[],
-  reviewed: ReadonlyMap<string, number>,
+  drawnOn: ReadonlyMap<string, PantryItem>,
   units: UnitIndex,
 ) =>
   rows.flatMap(({ node }): RecordedUse[] =>
@@ -265,7 +291,7 @@ const recordedUses = (
             // it, which is what the device holds until the feed brings the cook.
             stackLeft:
               node.pantryItem.quantity?.value ??
-              reviewed.get(node.pantryItem.id) ??
+              drawnOn.get(node.pantryItem.id)?.quantity ??
               0,
           },
         ]
@@ -291,6 +317,7 @@ export function useRecipeIngredientMatching(
 ) {
   const { t } = useTranslation();
   const units = useUnitIndex();
+  const readingSystem = useReadingSystem();
   const pantryId = useSelectedPantryId();
   const homeId = useSelectedHomeId();
   const client = useApolloClient();
@@ -378,11 +405,9 @@ export function useRecipeIngredientMatching(
         operation: 'Load recipe substitutes error:',
       });
     }
-    const answered = result?.data?.recipe;
+    const answered = result?.error ? null : result?.data?.recipe;
     if (!answered || read !== substitutesRead.current) return;
-    // As the cook scales every amount: servings / Recipe.servings.
-    const written = recipe?.servings ?? 0;
-    const ratio = written > 0 ? servings / written : 1;
+    const ratio = scaleFor(servings);
     const swaps = new Map<string, OfferedSwap[]>();
     for (const { node } of answered.ingredientsConnection.edges) {
       if (!uncovered.has(node.id) || node.substitutes.length === 0) continue;
@@ -418,7 +443,7 @@ export function useRecipeIngredientMatching(
   const remainingUses = async (
     cookingLogId: string,
     after: string | null | undefined,
-    reviewed: ReadonlyMap<string, number>,
+    drawnOn: ReadonlyMap<string, PantryItem>,
   ): Promise<RecordedUse[] | null> => {
     if (!recipeId) return null;
     const uses: RecordedUse[] = [];
@@ -435,15 +460,47 @@ export function useRecipeIngredientMatching(
       } catch (error) {
         errorService.reportError(error, { operation: 'Read cook uses' });
       }
+      if (result?.error) return null;
       const [edge] = result?.data?.recipeCookingLogsConnection.edges ?? [];
       if (edge?.node.id !== cookingLogId) return null;
       const connection = edge.node.pantryItemsUsedConnection;
-      uses.push(...recordedUses(connection.edges, reviewed, units));
+      uses.push(...recordedUses(connection.edges, drawnOn, units));
       cursor = connection.pageInfo.hasNextPage
         ? connection.pageInfo.endCursor
         : null;
     }
     return cursor ? null : uses;
+  };
+
+  /** As the cook scales every amount: servings / Recipe.servings. */
+  const scaleFor = (servings: number): number => {
+    const written = recipe?.servings ?? 0;
+    return written > 0 ? servings / written : 1;
+  };
+
+  /** Each line's draw as the server matches it; null when it could not say. */
+  const serverMatches = async (
+    servings: number,
+    from: { recipeId: string; pantryId: string },
+  ): Promise<IngredientMatch[] | null> => {
+    let result;
+    try {
+      result = await loadMatchesQuery({
+        variables: { ...from, servingsToCook: servings },
+      });
+    } catch (error) {
+      errorService.reportError(error, {
+        operation: 'Load recipe matches error:',
+      });
+    }
+    // A read that failed (offline) is not an empty answer, and the matches held
+    // from before it are not the stock as it stands.
+    if (result?.error) return null;
+    return (
+      result?.data?.recipeIngredientMatches.map(answer =>
+        toIngredientMatch(answer, units),
+      ) ?? null
+    );
   };
 
   /**
@@ -458,22 +515,11 @@ export function useRecipeIngredientMatching(
       return 'unavailable';
     }
 
-    let result;
-    try {
-      result = await loadMatchesQuery({
-        variables: { recipeId, pantryId, servingsToCook: servings },
-      });
-    } catch (error) {
-      errorService.reportError(error, {
-        operation: 'Load recipe matches error:',
-      });
-    }
-    if (!result) return 'unavailable';
-
-    const answered = result.data?.recipeIngredientMatches;
-    // A read that failed (offline) is not an empty answer.
-    if (!answered) return 'unavailable';
-    const matches = answered.map(answer => toIngredientMatch(answer, units));
+    const withoutAccount = usesWithoutAccount();
+    const matches = withoutAccount
+      ? phoneMatches(lines, scaleFor(servings), pantryId)
+      : await serverMatches(servings, { recipeId, pantryId });
+    if (!matches) return 'unavailable';
     if (matches.length === 0) return 'empty';
 
     const lineOf = new Map(lines.map(line => [line.id, line]));
@@ -506,6 +552,8 @@ export function useRecipeIngredientMatching(
 
     setReview(reviewed);
     setIsSheetVisible(true);
+    // Only the server knows what stands in for a food.
+    if (withoutAccount) return 'loaded';
     void loadSubstitutes(
       new Set(
         reviewed
@@ -606,13 +654,13 @@ export function useRecipeIngredientMatching(
       }),
     );
     // What each drawn stack held as the cook confirmed.
-    const reviewed = new Map(
-      editableMatches.flatMap(({ selectedStack, selectedSubstitute }) =>
-        [
+    const drawnOn = new Map(
+      editableMatches
+        .flatMap(({ selectedStack, selectedSubstitute }) => [
           ...(selectedStack ? [selectedStack] : []),
           ...(selectedSubstitute?.parts.map(part => part.stack) ?? []),
-        ].map((stack): [string, number] => [stack.id, stack.quantity]),
-      ),
+        ])
+        .map((stack): [string, PantryItem] => [stack.id, stack]),
     );
     const cookingLogId = generateEntityId();
     const variables = {
@@ -658,6 +706,10 @@ export function useRecipeIngredientMatching(
     setIsSheetVisible(false);
     setReview([]);
 
+    if (usesWithoutAccount()) {
+      reportPhoneCook(entries, phoneUses(pantryId, drawnOn), drawnOn);
+      return;
+    }
     // Queued, nothing is deducted yet: the server has not taken it.
     if (settled.status === 'queued') {
       toastService.info(t('recipes.cookedQueued'));
@@ -676,12 +728,12 @@ export function useRecipeIngredientMatching(
     // swap's parts are entries of one.
     const page = data?.cookingLog.pantryItemsUsedConnection;
     const rest = page?.pageInfo.hasNextPage
-      ? await remainingUses(cookingLogId, page.pageInfo.endCursor, reviewed)
+      ? await remainingUses(cookingLogId, page.pageInfo.endCursor, drawnOn)
       : [];
     const outcome = cookOutcome(
       entries,
       data?.skippedIngredients ?? [],
-      [...recordedUses(page?.edges ?? [], reviewed, units), ...(rest ?? [])],
+      [...recordedUses(page?.edges ?? [], drawnOn, units), ...(rest ?? [])],
       { complete: !!page && rest !== null },
     );
     const failed = outcome.undeducted.size;
@@ -691,7 +743,7 @@ export function useRecipeIngredientMatching(
         failed -
         outcome.unconfirmed.size,
     );
-    reportCook(deductedCount, failed, outcome);
+    reportCook(deductedCount, failed, outcome, drawnOn);
 
     Telemetry.trackEvent('recipe_consumption_confirmed', {
       recipe_id: recipeId,
@@ -701,11 +753,54 @@ export function useRecipeIngredientMatching(
     });
   };
 
+  /**
+   * What a cook drew with no server to say: each ingredient the pantry gave
+   * nothing for is named. One the cook switched off, or that states no amount,
+   * asked for nothing.
+   */
+  const reportPhoneCook = (
+    entries: readonly CookDraw[],
+    uses: readonly RecordedUse[],
+    drawnOn: ReadonlyMap<string, PantryItem>,
+  ): void => {
+    const outcome = cookOutcome(entries, [], uses, { complete: true });
+    const asked = new Map(
+      entries.map(entry => [entry.usage.recipeIngredientId, entry]),
+    );
+    const skipped = editableMatches.filter(
+      ({ ingredient, match, selectedStack }) =>
+        outcome.undeducted.has(ingredient.id) ||
+        (!selectedStack &&
+          !ingredient.isOptional &&
+          match.suggestedQuantity !== null),
+    );
+    Telemetry.trackEvent('recipe_consumption_confirmed', {
+      recipe_id: recipeId,
+      pantry_id: pantryId,
+      consumed_count: asked.size - outcome.undeducted.size,
+      failed_count: skipped.length,
+    });
+    if (skipped.length === 0) {
+      reportCook(asked.size, 0, outcome, drawnOn);
+      return;
+    }
+    toastService.warning(t('recipes.markedCooked'), {
+      detail: skippedCopy(t, {
+        count: skipped.length,
+        names: skipped.map(({ ingredient }) => ingredient.name),
+        allUnitConversion: skipped.every(
+          ({ ingredient }) => asked.get(ingredient.id)?.inStackUnit === null,
+        ),
+      }),
+    });
+  };
+
   /** What the cook drew, stated from what it recorded. */
   const reportCook = (
     count: number,
     failed: number,
     { short, unconfirmed }: CookOutcome,
+    drawnOn: ReadonlyMap<string, PantryItem>,
   ) => {
     if (unconfirmed.size > 0) {
       toastService.info(t('recipes.cookedUnconfirmed'));
@@ -720,18 +815,26 @@ export function useRecipeIngredientMatching(
       return;
     }
     const { shown, remainder } = cappedNames(
-      short.map(draw =>
-        t('recipes.substitutes.part', {
-          amount: formatQuantityWithUnit(draw.recorded, draw.unit),
+      short.map(draw => {
+        const stack = drawnOn.get(draw.stackId);
+        const inside =
+          stack && stack.unitId === draw.unit?.id
+            ? insideOf(draw.recorded, stack)
+            : null;
+        return t('recipes.substitutes.part', {
+          amount: inside
+            ? formatReading(readingOf(inside, readingSystem))
+            : formatQuantityWithUnit(draw.recorded, draw.unit),
           name: draw.stackName,
-        }),
-      ),
+        });
+      }),
     );
-    toastService.warning(
-      remainder > 0
-        ? t('recipes.onlyLeftMore', { drawn, left: shown, count: remainder })
-        : t('recipes.onlyLeft', { drawn, left: shown, count: short.length }),
-    );
+    toastService.warning(drawn, {
+      detail:
+        remainder > 0
+          ? t('recipes.onlyLeftMore', { left: shown, count: remainder })
+          : t('recipes.onlyLeft', { left: shown, count: short.length }),
+    });
   };
 
   const closeSheet = () => {

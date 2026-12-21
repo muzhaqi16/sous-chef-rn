@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
@@ -36,6 +37,20 @@ describe('useShoppingListsLite', () => {
     ).toEqual([
       ['sl-2', true],
       ['sl-1', false],
+    ]);
+  });
+
+  // A list made on the phone holds its home's id alone.
+  it('names the home a list is in as the home is named now', () => {
+    const lists = renderLists([
+      aHome({ id: 'home-1', name: 'Our place' }),
+      aShoppingList({ id: 'sl-1', home: { id: 'home-1', name: '' } }),
+      aShoppingList({ id: 'sl-2', home: { id: 'home-2', name: 'Theirs' } }),
+    ]);
+
+    expect(lists.current.lists.map(list => list.home?.name).sort()).toEqual([
+      'Our place',
+      'Theirs',
     ]);
   });
 

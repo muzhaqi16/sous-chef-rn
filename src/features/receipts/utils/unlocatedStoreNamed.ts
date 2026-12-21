@@ -1,4 +1,4 @@
-import { storeNameKey } from './storeNameKey';
+import { nameKey } from '#domain/nameKey';
 
 /** A store as the device holds it; an address left out is one not known. */
 export interface HeldStore {
@@ -19,14 +19,14 @@ export function unlocatedStoreNamed(
 ): { id: string; name: string } | null {
   const keys = new Set(
     names.flatMap(name => {
-      const key = name ? storeNameKey(name) : '';
+      const key = name ? nameKey(name) : '';
       return key ? [key] : [];
     }),
   );
   const matches = new Map<string, string>();
   for (const store of held) {
     if (store.address?.trim() || store.storeNumber?.trim()) continue;
-    if (keys.has(storeNameKey(store.name))) matches.set(store.id, store.name);
+    if (keys.has(nameKey(store.name))) matches.set(store.id, store.name);
   }
   const [only, ...others] = matches;
   if (!only || others.length > 0) return null;

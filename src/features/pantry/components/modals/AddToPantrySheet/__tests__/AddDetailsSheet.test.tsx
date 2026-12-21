@@ -11,6 +11,7 @@ import {
 import { isRecord } from '#utils/isRecord';
 import { aPantry } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
@@ -280,6 +281,32 @@ describe('adding', () => {
 
     await server.release(CreatePantryItemDocument);
     expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('without an account', () => {
+  it('asks for a category the phone knows, on its field, then adds', async () => {
+    renderSheet({ prefilledItemName: 'Oats' }, [
+      aDeviceProfile(),
+      theReference({
+        units: SEARCHED,
+        categories: [{ id: 'cat-1', name: 'Breakfast', type: 'GENERAL' }],
+      }),
+    ]);
+    const category = () =>
+      screen.getByPlaceholderText(t('labels.eGDairyProduce'));
+    fireEvent.changeText(category(), 'Zzfood');
+
+    await submit();
+
+    expect(screen.getByText(t('errors.unknownCategory'))).toBeTruthy();
+
+    fireEvent.changeText(category(), 'breakfast');
+    await submit();
+
+    expect(await sentAdd()).toMatchObject({
+      input: { item: { inline: { category: { name: 'breakfast' } } } },
+    });
   });
 });
 

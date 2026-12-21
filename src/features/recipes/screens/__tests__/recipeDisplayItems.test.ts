@@ -4,6 +4,7 @@ import type {
   RecipeResult,
   RecipeSuggestion,
 } from '#features/recipes/domain/discovery';
+import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 import { toDisplayItems } from '../recipeDisplayItems';
 
 const frittata = {
@@ -15,16 +16,21 @@ const frittata = {
 };
 
 const suggestion = (
-  coverage: number,
   missingIngredientCount: number,
   used: string[],
   expiringItemNames: string[] = [],
-  { averageRating = null, likes = null }: Partial<RecipeSuggestion> = {},
+  {
+    averageRating = null,
+    likes = null,
+    totalTimeMinutes = null,
+  }: Partial<
+    Pick<RecipeSuggestion, 'averageRating' | 'likes'> &
+      Pick<RecipeSummary, 'totalTimeMinutes'>
+  > = {},
 ): RecipeResult => ({
   source: 'suggestion',
   suggestion: {
-    recipe: frittata,
-    coverage,
+    recipe: { ...frittata, totalTimeMinutes },
     missingIngredientCount,
     usedIngredientCount: used.length,
     firstUsedItemName: used[0] ?? null,
@@ -50,60 +56,70 @@ const card = (row: RecipeResult, saved: ReadonlySet<string> = new Set()) =>
 describe('a suggestion card', () => {
   it.each([
     {
-      name: 'says what a new pantry uses and how much is left to buy, with no percentage',
-      row: suggestion(18, 3, ['eggs']),
-      says: t('recipes.usesYourMoreToBuy', { item: 'eggs', count: 3 }),
-      badge: undefined,
+      name: 'six short says what is left to buy',
+      row: suggestion(6, ['eggs', 'cheddar']),
+      lines: ['6 more to buy · Uses your eggs'],
     },
     {
-      name: 'calls a recipe half held ready to cook, with the share held',
-      row: suggestion(60, 3, ['eggs', 'cheddar']),
-      says: t('recipes.readyToCook'),
-      badge: t('recipes.pantryCoverage', { percent: 60 }),
+      name: 'two short says what is left to buy',
+      row: suggestion(2, ['lemon']),
+      lines: ['2 more to buy · Uses your lemon'],
     },
     {
-      name: 'calls a recipe two short ready to cook, with no share under half',
-      row: suggestion(33, 2, ['lemon']),
-      says: t('recipes.readyToCook'),
-      badge: undefined,
+      name: 'with nothing to buy claims only what is tracked, basics left out',
+      row: suggestion(0, ['eggs']),
+      lines: [
+        'Tracked ingredients on hand',
+        'Basics like salt and oil not counted',
+      ],
     },
+    {
+      name: 'that uses nothing held is an idea',
+      row: suggestion(6, []),
+      lines: ['Recipe idea · 6 to buy'],
+    },
+    {
+      name: 'leaves naming what it uses to the stock about to expire',
+      row: suggestion(4, ['spinach'], ['Spinach']),
+      lines: ['4 more to buy'],
+    },
+  ])('$name', ({ row, lines }) => {
+    const item = card(row);
+
+    expect(item?.match?.lines).toEqual(lines);
+    expect(item?.badge).toBeUndefined();
+  });
+
+  it.each([
     {
       name: 'names the stock about to expire that it uses',
-      row: suggestion(70, 4, ['spinach'], ['Spinach']),
-      says: 'Uses Spinach before it expires',
-      badge: t('recipes.pantryCoverage', { percent: 70 }),
+      row: suggestion(4, ['spinach'], ['Spinach']),
+      facts: 'Uses Spinach before it expires • 2 servings',
     },
     {
       name: 'names an item once however many of its stacks are expiring',
-      row: suggestion(70, 4, ['milk'], ['milk', 'Milk ', 'eggs']),
-      says: 'Uses milk, eggs before they expire',
-      badge: t('recipes.pantryCoverage', { percent: 70 }),
+      row: suggestion(4, ['milk'], ['milk', 'Milk ', 'eggs']),
+      facts: 'Uses milk, eggs before they expire • 2 servings',
     },
     {
       name: 'leads with the mean of its reviews',
-      row: suggestion(60, 3, ['eggs'], [], { averageRating: 4.46, likes: 900 }),
-      says: '⭐ 4.5 • ',
-      badge: t('recipes.pantryCoverage', { percent: 60 }),
+      row: suggestion(3, ['eggs'], [], { averageRating: 4.46, likes: 900 }),
+      facts: '⭐ 4.5 • 2 servings',
     },
     {
       name: 'leads with its catalog likes when it has no reviews',
-      row: suggestion(60, 3, ['eggs'], [], { likes: 900 }),
-      says: '❤️ 900 • ',
-      badge: t('recipes.pantryCoverage', { percent: 60 }),
+      row: suggestion(3, ['eggs'], [], { likes: 900 }),
+      facts: '❤️ 900 • 2 servings',
     },
-  ])('$name', ({ row, says, badge }) => {
+    {
+      name: 'keeps its time and servings with no rating',
+      row: suggestion(6, [], [], { totalTimeMinutes: 35 }),
+      facts: '2 servings • 35 min',
+    },
+  ])('$name', ({ row, facts }) => {
     const item = card(row);
 
-    expect(item?.subtitle).toContain(says);
-    expect(item?.badge?.text).toBe(badge);
-  });
-
-  it('names no tier, and no rating, for an unrated recipe that uses nothing held', () => {
-    const item = card(suggestion(0, 6, []));
-
-    expect(item?.subtitle).not.toContain(t('recipes.readyToCook'));
-    expect(item?.subtitle).not.toMatch(/⭐|❤️/);
-    expect(item?.badge).toBeUndefined();
+    expect(item?.subtitle).toBe(facts);
     expect(item?.target).toMatchObject({ recipeId: 'r1' });
   });
 });
@@ -147,14 +163,16 @@ describe('a catalog idea', () => {
     });
   });
 
-  it('counts what the pantry holds of one it can make', () => {
+  it('says what a matched one needs besides the held ones, not that it must be bought', () => {
     const item = card({
       source: 'pantry',
       match: { recipe: stew, usedIngredientCount: 2, missedIngredientCount: 1 },
     });
 
-    expect(item?.badge?.text).toBe(
-      t('recipes.pantryMatchLabel', { used: 2, count: 3, missing: 1 }),
-    );
+    expect(item?.match?.lines).toEqual([
+      'Needs 1 more ingredient · Uses 2 you have',
+    ]);
+    expect(item?.subtitle).toBe('4 servings');
+    expect(item?.badge).toBeUndefined();
   });
 });

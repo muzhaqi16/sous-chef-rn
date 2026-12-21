@@ -1,20 +1,46 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { useStore } from '#store';
+import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import { ItemSuggestionsList } from '../ItemSuggestionsList';
 
-const renderEmptyList = () =>
-  render(
+const found = (id: string, name: string): ItemSuggestion => ({
+  id,
+  name,
+  imageUrl: null,
+  defaultUnit: null,
+  brands: [],
+  category: null,
+});
+
+const renderList = (searchQuery: string, suggestions: ItemSuggestion[]) =>
+  renderOnDevice(
     <ItemSuggestionsList
-      searchQuery="kale"
-      suggestions={[]}
-      addManuallyPosition="bottom"
+      searchQuery={searchQuery}
+      suggestions={suggestions}
       testIDPrefix="test"
       onAddManually={jest.fn()}
       onSelectSuggestion={jest.fn()}
     />,
   );
+
+describe('ItemSuggestionsList with results', () => {
+  it('offers adding the typed name as written before any result', () => {
+    renderList('Peppers', [
+      found('bell', 'Bell Peppers'),
+      found('banana', 'Banana Peppers'),
+    ]);
+
+    const [first, second, third] = screen.getAllByText(/Peppers/);
+    expect(first).toHaveTextContent(
+      t('addItemSheet.addManuallyWithTerm', { term: 'Peppers' }),
+    );
+    expect(second).toHaveTextContent('Bell Peppers');
+    expect(third).toHaveTextContent('Banana Peppers');
+  });
+});
 
 describe('ItemSuggestionsList with no match', () => {
   afterEach(() => {
@@ -22,7 +48,7 @@ describe('ItemSuggestionsList with no match', () => {
   });
 
   it('says there are no matches online', () => {
-    renderEmptyList();
+    renderList('kale', []);
 
     expect(
       screen.getByText(
@@ -36,7 +62,7 @@ describe('ItemSuggestionsList with no match', () => {
 
   it('says a wider search needs a connection offline, and still offers adding it', () => {
     useStore.setState({ isOnline: false, apiReachable: null });
-    renderEmptyList();
+    renderList('kale', []);
 
     expect(
       screen.getByText(t('empty.noHeldMatchFor', { query: 'kale' })),

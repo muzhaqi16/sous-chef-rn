@@ -40,8 +40,12 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
     if (!active) reset();
   }, [active, reset]);
 
-  const notice = search.offline
-    ? t('dietaryProfile.avoidSearchNeedsConnection')
+  const notice = search.unavailable
+    ? t(
+        search.unavailable === 'needsAccount'
+          ? 'dietaryProfile.avoidSearchNeedsAccount'
+          : 'dietaryProfile.avoidSearchNeedsConnection',
+      )
     : search.failure ??
       (search.noMatches
         ? t('empty.noResultsFor', { query: search.searchTerm })

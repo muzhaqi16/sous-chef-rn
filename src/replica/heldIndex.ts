@@ -7,9 +7,9 @@ export const NOTHING_HELD: ReadonlyMap<string, never> = new Map<
   never
 >();
 
-/** Whether the feed has read a scope of `kind` in full. */
+/** Whether the feed has read a scope of `kind` in full, or the phone owns its rows. */
 export const kindRead = (store: RowStore, kind: string): boolean =>
-  scopesReadOf(store, kind).size > 0;
+  store.ownsRows || scopesReadOf(store, kind).size > 0;
 
 /**
  * A read of one table by id, kept per store until the table moves, and empty

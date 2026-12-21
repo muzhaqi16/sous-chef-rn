@@ -83,6 +83,24 @@ export interface LinePurchase {
   readonly purchasedQuantity: number | null;
 }
 
+/** Whether a line is bought and its stock has not reached the pantry. */
+export const awaitsPantry = (line: {
+  readonly purchaseInfo: Pick<LinePurchase, 'isPurchased' | 'movedToPantryAt'>;
+}): boolean =>
+  line.purchaseInfo.isPurchased && !line.purchaseInfo.movedToPantryAt;
+
+/**
+ * How much of a line was bought, in its unit: what its tick recorded, else what
+ * it plans, else one. As the API reads them, an amount of zero states none.
+ */
+export const boughtQuantity = (
+  recorded: number | null | undefined,
+  planned: number | null | undefined,
+): number => [recorded, planned].find(isStated) ?? 1;
+
+const isStated = (amount: number | null | undefined): amount is number =>
+  typeof amount === 'number' && amount !== 0;
+
 /** A line as the list's tabs show it; its cell reads the rest by its id. */
 export interface ListedLine {
   readonly id: string;

@@ -1004,7 +1004,7 @@ const summary = (view: ListView | null) =>
  * waiting on an answer the server holds back ends when it is delivered.
  */
 async function settleFeed(server: ListServer): Promise<void> {
-  let pass: Promise<void>;
+  let pass: ReturnType<typeof feedEngine.whenSettled>;
   do {
     if (server.withholds) return;
     pass = feedEngine.whenSettled();

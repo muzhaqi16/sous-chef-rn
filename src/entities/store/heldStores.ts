@@ -4,9 +4,9 @@ import type { StoreChoice } from '#domain/stores';
 import { HOME_TABLE, homeRows } from '#entities/home/homeRows.generated';
 import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import { heldReplica } from '#replica/heldReplica';
-import { holdsScope, reachOf, REACH_TABLE } from '#replica/localReplica';
+import { holdsScope, reachOf } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import {
   STORE_TABLE,

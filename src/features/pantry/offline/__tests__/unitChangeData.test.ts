@@ -1,13 +1,22 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
-import { theReference } from '#/test-utils/builders/reference';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import { theKitchenUnits, theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import {
+  usePantryItem,
+  usePantryItemBatches,
+} from '#entities/pantryItem/pantryItemData';
 import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import type {
@@ -395,6 +404,157 @@ describe('a change', () => {
       status: 'failed',
       field: 'quantity',
       message: t('errors.field.quantity'),
+    });
+  });
+});
+
+describe('without an account', () => {
+  /** The change to stack pi-1, and the stack as the phone shows it. */
+  const onThePhone = (
+    item: Omit<PantryItemSeed, 'id'>,
+    beside: readonly PantryItemSeed[] = [],
+  ) => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(
+      () => ({
+        ...usePantryUnitChange(),
+        stack: usePantryItem('pi-1'),
+        batches: usePantryItemBatches('pi-1'),
+      }),
+      {
+        seed: [
+          aPantry({
+            id: 'p1',
+            items: [{ id: 'pi-1', ...item }, ...beside].map(aPantryItem),
+          }),
+          theKitchenUnits(),
+          aDeviceProfile(),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    return { result, server };
+  };
+
+  type OnThePhone = ReturnType<typeof onThePhone>;
+
+  /** Previews `request`, then makes it as previewed; what the preview said. */
+  const change = async (
+    { result }: OnThePhone,
+    request: Parameters<OnThePhone['result']['current']['preview']>[1],
+  ) => {
+    let outcome: PreviewOutcome | undefined;
+    await act(async () => {
+      outcome = await result.current.preview('pi-1', request);
+    });
+    if (outcome?.status !== 'ready') throw new Error('Not previewed');
+    const { seen, preview } = outcome;
+    await act(async () => {
+      await result.current.change('pi-1', request, seen, preview);
+    });
+    return preview;
+  };
+
+  it('moves the amount and its minimum by the units’ factor, sending nothing', async () => {
+    const phone = onThePhone({
+      quantity: 1500,
+      minQuantity: 500,
+      unit: { symbol: 'g', type: 'WEIGHT' },
+    });
+
+    await change(phone, { unitId: 'unit-kg' });
+
+    expect(phone.result.current.stack).toMatchObject({
+      quantity: 1.5,
+      minQuantity: 0.5,
+      unit: { id: 'unit-kg' },
+    });
+    expect(phone.server.received).toEqual([]);
+  });
+
+  it('restates each package with the stack', async () => {
+    const phone = onThePhone({
+      quantity: 1500,
+      unit: { symbol: 'g', type: 'WEIGHT' },
+      batches: [
+        aPantryItemBatch({ id: 'b1', quantity: 500, expiresOn: '2027-01-01' }),
+        aPantryItemBatch({ id: 'b2', quantity: 1000 }),
+      ],
+    });
+
+    await change(phone, { unitId: 'unit-kg' });
+
+    expect(phone.result.current.batches).toMatchObject([
+      { id: 'b1', quantity: 0.5, expiresOn: '2027-01-01' },
+      { id: 'b2', quantity: 1 },
+    ]);
+  });
+
+  it('takes the amount held where no factor joins the units', async () => {
+    const phone = onThePhone({ quantity: 3, unit: { symbol: 'pc' } });
+
+    let asked: PreviewOutcome | undefined;
+    await act(async () => {
+      asked = await phone.result.current.preview('pi-1', { unitId: 'unit-g' });
+    });
+    expect(asked).toMatchObject({
+      status: 'ready',
+      preview: { method: null, quantityAfter: null },
+    });
+
+    await change(phone, {
+      unitId: 'unit-g',
+      resolution: 'RECOUNT',
+      quantity: 450,
+    });
+    expect(phone.result.current.stack).toMatchObject({
+      quantity: 450,
+      unit: { id: 'unit-g' },
+    });
+  });
+
+  it('refuses a unit another stack of the food is held in, whatever item each typed name made', async () => {
+    const phone = onThePhone(
+      {
+        name: 'flour',
+        item: { id: 'typed-1' },
+        quantity: 3,
+        unit: { symbol: 'cup' },
+      },
+      [
+        {
+          id: 'pi-2',
+          name: 'Flour',
+          item: { id: 'typed-2' },
+          quantity: 1,
+          unit: { symbol: 'kg' },
+        },
+      ],
+    );
+
+    let asked: PreviewOutcome | undefined;
+    await act(async () => {
+      asked = await phone.result.current.preview('pi-1', { unitId: 'unit-kg' });
+    });
+
+    expect(asked).toMatchObject({
+      preview: { conflictingPantryItemId: 'pi-2' },
+    });
+  });
+
+  it('shows pieces in dozens, and back in pieces', async () => {
+    const phone = onThePhone({ quantity: 24, unit: { symbol: 'pc' } });
+
+    await change(phone, { unitId: 'unit-doz' });
+    expect(phone.result.current.stack).toMatchObject({
+      quantity: 24,
+      displayAmount: { quantity: 2, unitId: 'unit-doz' },
+    });
+
+    await change(phone, { unitId: 'unit-pc' });
+    expect(phone.result.current.stack).toMatchObject({
+      displayAmount: { quantity: 24, unitId: 'unit-pc' },
     });
   });
 });

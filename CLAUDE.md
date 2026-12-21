@@ -58,7 +58,7 @@ npm start / npm run ios / npm run android    # dev loop
 npm run codegen      # schema + types, after any .graphql change (docs/development.md § GraphQL codegen)
 npm run typecheck    # app (tests included), core AND e2e tsconfigs
 npm run lint         # ESLint incl. every .graphql vs the checked-in schema; --max-warnings 0
-npm test             # full suite, unfiltered (~1,170 test files)
+npm test             # full suite, unfiltered
 
 # after a change, before pushing
 npm run typecheck && npm run lint && npm test
@@ -110,14 +110,15 @@ with the version it was seen on, and its probe if it has one.
 
 ## Architecture
 
-Storage and the API are details behind the app's own types, so swapping one
-stays inside the data layer; UI libraries are used directly. New code follows
-the rules below; old code moves when a change touches it. Map, folder roles and
-reasoning: `docs/architecture.md`.
+Storage and the API are details behind the app's own types. The aim is that
+swapping one stays inside the data layer; a hook may still use Apollo for an
+online read. UI libraries are used directly. New code follows the rules below;
+old code moves when a change touches it. Map, folder roles and reasoning:
+`docs/architecture.md`.
 
 - **Dependencies point toward the domain**: presentation → hooks → domain ←
-  data layer, where presentation may also read an entity data module's read
-  hooks and a hook its feature's `offline/`. The data layer is `offline/`,
+  data layer. Presentation may also read an entity data module's read hooks,
+  and a hook may read its feature's `offline/`. The data layer is `offline/`,
   `cache/`, `graphql/`, all of `src/entities/<entity>/` but its `domain/`,
   generated files, `src/hooks/data/`, `src/hooks/apollo/`, `src/replica/` and
   `src/apollo/`. Every `src/` file has exactly one role

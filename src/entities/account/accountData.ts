@@ -27,7 +27,8 @@ import { useServerChange } from '#replica/useServerChange';
 import {
   mirrorSettings,
   mirroredSettings,
-  signedInUserId,
+  usesWithoutAccount,
+  viewerId,
 } from '#store/accessors';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { snapshotFields } from '#utils/snapshotFields';
@@ -173,7 +174,8 @@ const rowFieldsOf = ({
  * store's mirror at once, replayed when the API is reachable, and put back
  * only when the server refuses it, where no later change has replaced it. A
  * change holding a setting that is never queued (`sendsOnline`) is put back
- * when it cannot be sent too. Module scope so the timezone effect's dependency
+ * when it cannot be sent too; with no account the phone keeps it, as it alone
+ * records costs. Module scope so the timezone effect's dependency
  * never re-arms it. True when the change counts as saved (queued included).
  */
 export async function applyAccountSettings(
@@ -181,7 +183,7 @@ export async function applyAccountSettings(
   updates: SettingsChange,
   settle: WriteSettle,
 ): Promise<boolean> {
-  const userId = signedInUserId() ?? undefined;
+  const userId = viewerId() ?? undefined;
   const settings = userId ? heldAccountRow(userId)?.settings : null;
   // The store's mirror is no row, so its refusal is put back here.
   const previous = snapshotFields<SettingValues>(
@@ -198,7 +200,7 @@ export async function applyAccountSettings(
       client.mutate({ mutation: UpdateUserPreferencesDocument, ...write }),
     settle,
     { userId, fields: rowFieldsOf(updates) },
-    sendsOnline(updates) ? { online: true } : {},
+    sendsOnline(updates) && !usesWithoutAccount() ? { online: true } : {},
   );
   const landed = settled.status !== 'failed';
   if (!landed) {
@@ -300,20 +302,24 @@ function screeningOf(store: RowStore, userId: string | null): string | null {
 }
 
 /**
- * Runs `onChange` once the server's copy of what screens suggestions (the
- * religious diet and the restrictions) changes, by this device's write or
- * another's.
+ * The server's copy of what screens recipes for the person (the religious diet
+ * and the restrictions), as a key that changes with it, by this device's write
+ * or another's; null before the account is held.
  */
-export function useScreeningChange(onChange: () => void): void {
+export function useScreening(): string | null {
   const userId = useUserId() ?? null;
-  const screening = useTableRead(
+  return useTableRead(
     heldReplica(),
     [ACCOUNT_TABLE.name, DIETARY_RESTRICTION_TABLE.name],
     `screening:${userId ?? ''}`,
     open => screeningOf(open, userId),
     null,
   );
-  useServerChange(screening, onChange);
+}
+
+/** Runs `onChange` once `useScreening`'s key changes. */
+export function useScreeningChange(onChange: () => void): void {
+  useServerChange(useScreening(), onChange);
 }
 
 const NO_LISTS: readonly BrandList[] = [];

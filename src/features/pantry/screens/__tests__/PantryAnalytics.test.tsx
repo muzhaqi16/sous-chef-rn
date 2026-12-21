@@ -1,19 +1,24 @@
 'use no memo';
 
 import type { ComponentProps } from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { DeepPartial } from '@apollo/client/utilities';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome, noHomes } from '#/test-utils/builders/home';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aPantry } from '#/test-utils/builders/pantry';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { namedUnit, theUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
+import { toastService } from '#services/toastService';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import {
   GetPantryLedgerAnalyticsDocument,
@@ -139,7 +144,7 @@ function renderAnalytics({
             totalUsageCount: 42,
             averageUsageCountPerDay: 2.5,
             usageTrend: [],
-            usageByPurpose: [],
+            usageByPurpose: [{ purpose: 'COOKING', count: 42, percent: 100 }],
             usageBySource: [],
             topUsedItems: [],
           },
@@ -159,6 +164,7 @@ function renderAnalytics({
         ...household,
       ],
       link: server.link,
+      realLinks: true,
     },
   );
   return server;
@@ -292,7 +298,88 @@ describe('the screen', () => {
     await pullToRefresh(screen.getByTestId(pantryTestIDs.analyticsTab));
 
     for (const read of READS) await server.answered(read, 2);
+    expect(toastService.error).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      'gets no answer',
+      new NetworkRequestError('Network request failed'),
+      'errors.refreshNoConnection',
+    ],
+    [
+      'is refused',
+      aRefusal(TopLevelErrorCode.InternalServerError),
+      'errors.refreshFailed',
+    ],
+  ] as const)(
+    'keeps its figures and charts when a pull %s, and says why',
+    async (_, failure, message) => {
+      const server = await openAnalytics();
+      server.fails(GetPantryUsageAnalyticsDocument, failure);
+
+      await pullToRefresh(screen.getByTestId(pantryTestIDs.analyticsTab));
+      await waitFor(() => {
+        expect(toastService.error).toHaveBeenCalledWith(t(message));
+      });
+
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('42')).toBeVisible();
+      expect(
+        screen.getByText(t('pantryAnalytics.purposeCooking')),
+      ).toBeVisible();
+      // The trend, the sources and the top items had nothing to draw before it.
+      expect(screen.getAllByText(t('labels.noDataAvailable'))).toHaveLength(3);
+    },
+  );
+
+  it.each([
+    {
+      tab: 'usage',
+      title: () => t('labels.usage'),
+      read: GetPantryUsageAnalyticsDocument,
+      figures: 2,
+    },
+    {
+      tab: 'waste',
+      title: () => t('pantryAnalytics.tabWaste'),
+      read: GetPantryWasteAnalyticsDocument,
+      figures: 5,
+    },
+    {
+      tab: 'ledger',
+      title: () => t('pantryAnalytics.tabLedger'),
+      read: GetPantryLedgerAnalyticsDocument,
+      figures: 6,
+    },
+  ])(
+    'says the $tab tab could not be loaded, never that it is empty, and loads it when asked again',
+    async ({ title, read, figures }) => {
+      const server = await openAnalytics({
+        server: stating =>
+          stating.fails(read, aRefusal(TopLevelErrorCode.InternalServerError), {
+            times: 1,
+          }),
+      });
+      openTab(title());
+
+      expect(screen.getByText(t('dataState.errorTitle'))).toBeVisible();
+      expect(screen.getAllByText(UNKNOWN_AMOUNT)).toHaveLength(figures);
+      expect(screen.queryByText('0')).toBeNull();
+      expect(screen.queryByText(t('labels.noDataAvailable'))).toBeNull();
+
+      fireEvent.press(
+        screen.getByRole('button', { name: t('labels.tryAgain') }),
+      );
+      await server.answered(read, 2);
+
+      expect(screen.queryByText(t('dataState.errorTitle'))).toBeNull();
+      expect(
+        screen.getAllByText(t('labels.noDataAvailable')).length,
+      ).toBeGreaterThan(0);
+      expect(toastService.error).not.toHaveBeenCalled();
+    },
+  );
 
   it('titles its three tabs', async () => {
     await openAnalytics();
@@ -313,15 +400,6 @@ describe('usage', () => {
 
     expect(screen.getByText('42')).toBeTruthy();
     expect(screen.getByText('2.5')).toBeTruthy();
-  });
-
-  it('says a failed read failed, never that nothing was used', async () => {
-    await openAnalytics({
-      server: server =>
-        server.fails(GetPantryUsageAnalyticsDocument, new Error('500')),
-    });
-
-    expect(screen.queryByText(t('labels.noDataAvailable'))).toBeNull();
   });
 });
 
@@ -344,6 +422,25 @@ describe('offline', () => {
     openTab(title());
 
     expect(screen.getByText(t('pantryAnalytics.offlineTitle'))).toBeTruthy();
+  });
+});
+
+describe('without an account', () => {
+  it('says the charts need one, and offers to create it', async () => {
+    useStore.setState({ apiReachable: false });
+    await openAnalytics({
+      server: server =>
+        READS.reduce(
+          (refusing, read) => refusing.fails(read, new Error('offline')),
+          server,
+        ),
+    });
+    act(() => seedDevice(aDeviceProfile()));
+
+    expect(
+      screen.getByText(t('pantryAnalytics.needsAccountTitle')),
+    ).toBeVisible();
+    expect(screen.getByText(t('withoutAccount.create'))).toBeVisible();
   });
 });
 
@@ -506,6 +603,26 @@ describe('the ledger', () => {
     expect(screen.getByText('-177.441')).toBeTruthy();
     expect(screen.getByText(t('pantryAnalytics.additionsByUnit'))).toBeTruthy();
     expect(screen.getByText('1.5 kg')).toBeTruthy();
+  });
+
+  it('shows totals over mixed units, which no number states, as unknown', async () => {
+    await openAnalytics({
+      ledgerAnswer: ledger({
+        summary: {
+          totalAdded: null,
+          totalConsumed: null,
+          totalWasted: null,
+          netQuantity: null,
+          additionCount: 3,
+          consumptionCount: 2,
+        },
+      }),
+    });
+
+    openTab(t('pantryAnalytics.tabLedger'));
+
+    expect(screen.getAllByText(UNKNOWN_AMOUNT)).toHaveLength(4);
+    expect(screen.queryByText('0')).toBeNull();
   });
 
   describe('what it cost', () => {

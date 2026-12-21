@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHandler';
 import { ensureDeviceId } from '#services/auth/deviceId';
+import { finishLeavingDeviceProfile } from '#services/auth/deviceProfile';
 import { startInstallReferral } from '#services/telemetry/installReferral';
 import { Telemetry } from '#services/telemetry';
 import { requirePlatform } from '#platform/install';
@@ -56,6 +57,7 @@ export function useCoreStartup(host: StartupHost): void {
     const options = steps.beforeStart();
 
     void ensureDeviceId();
+    void finishLeavingDeviceProfile();
     registerQueueFailureHandler();
 
     const config = telemetryConfig();

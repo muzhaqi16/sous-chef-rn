@@ -2,6 +2,7 @@ import React from 'react';
 import { act } from '@testing-library/react-native';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import {
@@ -230,6 +231,28 @@ describe('useFirstShopTour', () => {
       expect(result.current.receiptTip.currentStep?.featureId).toBe(
         'list_receipt_offer',
       );
+    });
+
+    it('offers no receipt without an account, which reading one needs', () => {
+      const { result } = renderHookOnDevice(
+        (props: Input) => useFirstShopTour(props),
+        {
+          initialProps: {
+            ...baseInput,
+            hasPurchasedToMove: true,
+          },
+          seed: [
+            signedIn([
+              ...Object.values(FIRST_SHOP_STEP),
+              'shopping_list_swipe',
+            ]),
+            aDeviceProfile({ id: 'user-1' }),
+          ],
+        },
+      );
+
+      expect(result.current.guide.currentStep).toBeNull();
+      expect(result.current.receiptTip.currentStep).toBeNull();
     });
 
     it('offers the receipt while the list is too short for the swipe tip', () => {

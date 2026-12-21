@@ -1,9 +1,11 @@
 import type { WriteSettle } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
+import { toDateKey } from '#domain/dateKey';
 import type { Money } from '#domain/money';
 import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 import { currencyAmountInputOf } from '#entities/currency/moneyInput';
+import { advanceRecurringDate } from '#features/shoppingList/utils/nextRecurringList';
 import { useHeldListWrite } from './listWrites';
 import {
   cancelRecurringWrite,
@@ -38,17 +40,23 @@ export function useCompleteList(settle: WriteSettle) {
   const { send, sending } = useHeldListWrite(completeShoppingListWrite, settle);
   const complete = async (listId: string, totalCost?: Money) => {
     const completedAt = new Date().toISOString();
+    const totalPrice = totalCost && currencyAmountInputOf(totalCost);
     return stands(
       await send(listId, list => ({
         input: {
           id: listId,
           version: list.version,
           completedAt,
-          ...(totalCost !== undefined && {
-            totalPrice: currencyAmountInputOf(totalCost),
+          ...(totalPrice && { totalPrice }),
+        },
+        fields: {
+          status: ListStatus.Completed,
+          completedAt,
+          ...(totalPrice && {
+            totalPrice: { __typename: 'CurrencyAmount', ...totalPrice },
+            currencyCode: totalPrice.currencyCode,
           }),
         },
-        fields: { status: ListStatus.Completed, completedAt },
       })),
     );
   };
@@ -101,7 +109,19 @@ export function useListSchedule(settle: WriteSettle) {
           recurringPattern,
           recurringInterval,
         },
-        fields: { isRecurring: true, recurringPattern, recurringInterval },
+        fields: {
+          isRecurring: true,
+          recurringPattern,
+          recurringInterval,
+          // The day the server names when the write names none.
+          nextRecurrenceOn: toDateKey(
+            advanceRecurringDate(
+              recurringPattern,
+              recurringInterval,
+              new Date(),
+            ),
+          ),
+        },
       })),
     );
   /** `nextRecurrenceOn` is a day, `YYYY-MM-DD`. */

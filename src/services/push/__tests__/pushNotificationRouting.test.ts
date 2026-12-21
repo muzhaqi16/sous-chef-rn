@@ -5,6 +5,10 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { routeNotificationTap } from '../pushNotificationRouting';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import { aNotification } from '#/test-utils/builders/notification';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { navigationRef } from '#services/NavigationService';
 import { useNotificationStore } from '#features/notifications/store/notificationStore';
 
 const tap = (data: Parameters<typeof routeNotificationTap>[0]) => {
@@ -60,6 +64,7 @@ describe('routeNotificationTap', () => {
           Home: standIn,
           Notifications: standIn,
           PantryAnalytics: standIn,
+          RecipeDetail: standIn,
         },
       },
     );
@@ -133,6 +138,142 @@ describe('routeNotificationTap', () => {
     expect(tabShown('Recipe')).toBeVisible();
   });
 
+  describe('a recipe notification', () => {
+    const recipeShown = (recipeId: string) =>
+      screen.getByText(standInText('RecipeDetail', { recipeId }));
+    const mealPlanShown = () =>
+      screen.getByText(standInText('Home', { screen: 'MealPlan' }));
+    // As the API sends it: the planned meal it is about is its source.
+    const cooking = {
+      category: 'RECIPE',
+      type: 'COOKING_REMINDER',
+      notificationId: 'cook',
+      sourceType: 'MEAL_PLAN_ITEM',
+      sourceId: 'meal-1',
+    };
+    const dayOfMeals = {
+      category: 'RECIPE',
+      type: 'MEAL_PLAN_REMINDER',
+      notificationId: 'meals',
+    };
+    const recommending = {
+      category: 'RECIPE',
+      type: 'RECIPE_RECOMMENDATIONS',
+      notificationId: 'recs',
+    };
+
+    /** The device holds these when the push is tapped. */
+    const holding = (...seeds: Seed[]) => {
+      act(() => {
+        seedDevice(...seeds);
+      });
+    };
+
+    const recommendation = (recipeIds: readonly string[]) =>
+      aNotification({
+        id: 'recs',
+        type: 'RECIPE_RECOMMENDATIONS',
+        category: 'RECIPE',
+        data: {
+          kind: 'recipeRecommendations',
+          recipeCount: recipeIds.length,
+          recipes: recipeIds.map(recipeId => ({
+            recipeId,
+            name: `Recipe ${recipeId}`,
+            matchPercentage: 90,
+          })),
+        },
+        sourceId: 'user-1',
+        sourceType: 'USER',
+      });
+
+    const planOfOneRecipe = () =>
+      aMealPlan({
+        id: 'plan-1',
+        meals: [
+          aPlannedMeal({
+            id: 'meal-1',
+            recipe: { id: 'recipe-1' },
+            customMealName: null,
+          }),
+        ],
+      });
+
+    // The push is tapped before the feed brings its notification.
+    it('opens a cooking reminder on its meal’s recipe, over the meal plan', () => {
+      holding(planOfOneRecipe());
+
+      tap(cooking);
+      expect(recipeShown('recipe-1')).toBeVisible();
+      act(() => {
+        navigationRef.goBack();
+      });
+
+      expect(mealPlanShown()).toBeVisible();
+    });
+
+    it('opens the meal plan for a cooking reminder whose meal the device does not hold yet', () => {
+      tap(cooking);
+
+      expect(mealPlanShown()).toBeVisible();
+    });
+
+    // A push names no meal: the notification the feed brought does.
+    it('opens a reminder of the day’s one meal on its recipe, over the meal plan', () => {
+      holding(
+        planOfOneRecipe(),
+        aNotification({
+          id: 'meals',
+          type: 'MEAL_PLAN_REMINDER',
+          category: 'RECIPE',
+          data: {
+            kind: 'mealPlanReminder',
+            mealCount: 1,
+            meals: [{ name: 'Overnight oats', mealPlanItemId: 'meal-1' }],
+          },
+          sourceId: 'user-1',
+          sourceType: 'USER',
+        }),
+      );
+
+      tap(dayOfMeals);
+      expect(recipeShown('recipe-1')).toBeVisible();
+      act(() => {
+        navigationRef.goBack();
+      });
+
+      expect(mealPlanShown()).toBeVisible();
+    });
+
+    it('opens the meal plan for the day’s meals the device does not hold yet', () => {
+      tap(dayOfMeals);
+
+      expect(mealPlanShown()).toBeVisible();
+    });
+
+    it('opens the recipe a recommendation of one recipe names', () => {
+      holding(recommendation(['recipe-1']));
+
+      tap(recommending);
+
+      expect(recipeShown('recipe-1')).toBeVisible();
+    });
+
+    it('opens the detail of a recommendation of several recipes, which lists them', () => {
+      holding(recommendation(['recipe-1', 'recipe-2']));
+
+      tap(recommending);
+
+      expect(detailShown('recs')).toBeVisible();
+    });
+
+    it('opens the detail of a recommendation the device does not hold yet', () => {
+      tap(recommending);
+
+      expect(detailShown('recs')).toBeVisible();
+    });
+  });
+
   it('matches the category case-insensitively', () => {
     tap({ category: 'pantry' });
 
@@ -188,7 +329,7 @@ describe('routeNotificationTap', () => {
       expect(tabShown('ShoppingList')).toBeVisible();
     });
 
-    it('never routes on sourceId', () => {
+    it('opens the feed for a source alone', () => {
       // `sourceId` names one entity; the category is what maps to a screen.
       tap({ sourceId: 'pib_first' });
 

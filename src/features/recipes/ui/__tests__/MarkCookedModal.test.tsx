@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -8,6 +9,8 @@ import {
 import { t } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { MarkCookedModal } from '../MarkCookedModal';
 
@@ -161,6 +164,23 @@ describe('MarkCookedModal while the cook settles', () => {
     );
     return onClose;
   };
+  it('offers to deduct, and to skip the review only with an account, whose server picks the stacks', () => {
+    renderWith(jest.fn());
+    expect(
+      screen.getByLabelText(t('markCookedModal.smartDeduction')),
+    ).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile()));
+
+    expect(
+      screen.getByLabelText(t('markCookedModal.deductFromPantry')),
+    ).toBeChecked();
+    expect(
+      screen.queryByLabelText(t('markCookedModal.smartDeduction')),
+    ).toBeNull();
+    expect(servingsField()).toBeVisible();
+  });
+
   it('closes once the cook is taken', async () => {
     const onClose = renderWith(jest.fn().mockResolvedValue('done'));
 

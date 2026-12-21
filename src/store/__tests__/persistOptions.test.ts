@@ -94,6 +94,8 @@ describe('store persist options', () => {
       expect(keys).not.toContain('enableLogs');
       expect(keys).not.toContain('enableConsoleInDev');
       expect(keys).toContain('userConsent');
+      // Where the device is now, so one that moves follows it on its next launch
+      expect(keys).not.toContain('usageOptInRequired');
       // v13 — hydration gate + auth lifecycle flags
       expect(keys).not.toContain('isHydrated');
       // v14 — the scanner owns its state, and its own persisted key

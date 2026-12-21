@@ -1,9 +1,11 @@
-import { act } from '@testing-library/react-native';
+import { createElement } from 'react';
+import { act, render } from '@testing-library/react-native';
 import notifee from 'react-native-notify-kit';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { useStore } from '#store';
+import { UsageConsentPrompt } from '#features/profile/ui/UsageConsentPrompt';
 import {
   anAccount,
   type NotificationPreferencesSeed,
@@ -150,6 +152,19 @@ describe('useExpiryPushAsk', () => {
     await openPantry({ more: [onboarding] });
 
     expect(asked()).toEqual([]);
+  });
+
+  it('waits while the app asks about usage data', async () => {
+    useStore.setState({ userConsent: null, usageOptInRequired: true });
+    render(createElement(UsageConsentPrompt, null, null));
+    await openPantry();
+    expect(asked()).toEqual([]);
+
+    act(() => {
+      useStore.setState({ userConsent: false });
+    });
+
+    expect(asked()).toHaveLength(1);
   });
 
   it('turns push and expiry alerts on when the person agrees', async () => {

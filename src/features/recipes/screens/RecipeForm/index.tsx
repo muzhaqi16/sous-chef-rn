@@ -115,7 +115,7 @@ export const RecipeFormScreen: React.FC<
     presentFailure(failure, {
       onConflictRefresh: () => {
         void reloadRecipe().then(read => {
-          if (read) {
+          if (read && !read.error) {
             setFillRound(round => round + 1);
             return;
           }

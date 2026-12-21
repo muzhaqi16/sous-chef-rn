@@ -20,6 +20,7 @@ import {
 
 // Hooks & Context
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
@@ -45,7 +46,7 @@ import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShop
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';
 import { Telemetry } from '#services/telemetry';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useDataState } from '#hooks/app/useDataState';
@@ -53,6 +54,7 @@ import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import type { BarAction } from '#components/molecules/BarActions';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { awaitsPantry } from '#entities/shoppingList/domain/listLine';
 
 /** When store mode reached production (4.8.1). */
 const STORE_MODE_RELEASED = '2026-10-20T00:00:00Z';
@@ -120,7 +122,6 @@ export const ShoppingListMainContent: React.FC<
   const anySheetVisible = useAnyShoppingListSheetVisible();
 
   const {
-    toBarcode,
     toReceiptScan,
     toListSettings,
     toShoppingListItemDetail,
@@ -128,6 +129,7 @@ export const ShoppingListMainContent: React.FC<
     toStoreMode,
     toListBudget,
   } = useAppNavigation();
+  const openScanner = useOpenScanner(openAddItemManually);
   const storeModeEnabled = useStoreModeEnabled();
   const storeModeTourAllowed = useNewFeatureTour({
     introducedOn: STORE_MODE_RELEASED,
@@ -209,8 +211,9 @@ export const ShoppingListMainContent: React.FC<
   };
 
   // --- Batch Move to Pantry Hook ---
+  const toPutAway = rawPurchasedItems.filter(awaitsPantry);
   const { batchMoveToPantry, loading: batchMoveToPantryLoading } =
-    useBatchMoveToPantry({ currentListId, purchasedItems: rawPurchasedItems });
+    useBatchMoveToPantry({ currentListId, purchasedItems: toPutAway });
 
   // --- Selector Hook ---
   const {
@@ -226,7 +229,6 @@ export const ShoppingListMainContent: React.FC<
   });
 
   // Local state
-  const [refreshing, setRefreshing] = useState(false);
 
   // Coordinate swipeable items so only one is open at a time
   const { handleSwipeableWillOpen, handleSwipeableClose, closeAll } =
@@ -240,10 +242,8 @@ export const ShoppingListMainContent: React.FC<
     if (rowStep) closeRows();
   }, [rowStep]);
 
-  // Handle refresh
-  const handleRefresh = () => {
-    return executeRefreshWithFinally(() => refetchItems(), setRefreshing);
-  };
+  const { refreshing, onRefresh: handleRefresh } =
+    usePullToRefresh(refetchItems);
 
   // Classified on the LIST query, not the items query: with no lists there is
   // no list to have items for, so the question is only whether the list fetch
@@ -339,7 +339,7 @@ export const ShoppingListMainContent: React.FC<
     onTogglePurchase: handleTogglePurchaseAction,
     onMoveToPantry: openMoveToPantry,
     onQuantityPress: openQuantityEdit,
-    // `onRefresh` is NOT here: the template injects it from its own prop.
+    // The refresh is NOT here: the template injects it from its own props.
     onClearAllPurchased: handleClearAllPurchased,
     onClearAllShopping: handleClearAllShopping,
     onSwipeableWillOpen: handleSwipeableWillOpen,
@@ -352,10 +352,10 @@ export const ShoppingListMainContent: React.FC<
       : undefined,
     // State
     loading: isLoadingInitial,
-    refreshing,
     disabled: !!searchQuery.trim(),
     isTransitioning,
     batchMoveToPantryLoading,
+    toPutAwayCount: toPutAway.length,
     // Data
     unpurchasedItems,
     purchasedItems,
@@ -421,7 +421,7 @@ export const ShoppingListMainContent: React.FC<
             label: t('labels.scanBarcode'),
             icon: 'barcode-outline',
             onPress: () =>
-              toBarcode({
+              openScanner({
                 source: 'shoppingList',
                 shoppingListId: currentListId,
               }),
@@ -570,6 +570,7 @@ export const ShoppingListMainContent: React.FC<
               },
             ],
           })}
+          refreshing={refreshing}
           onRefresh={handleRefresh}
           emptyState={emptyStateConfig}
           customListComponent={ShoppingListTabs}
@@ -589,7 +590,7 @@ export const ShoppingListMainContent: React.FC<
         if (guideStep) {
           const featureId = guideStep.featureId;
           const firstUnpurchased = rawUnpurchasedItems[0]?.id;
-          const firstToPutAway = rawPurchasedItems[0]?.id;
+          const firstToPutAway = toPutAway[0]?.id;
           const openSheet = () => {
             Telemetry.trackEvent('add_item_from_tab_bar', {
               list_id: currentListId,

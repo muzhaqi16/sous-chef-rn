@@ -30,7 +30,7 @@
     "addCustom": "Añadir «{{query}}» como comida personalizada",
     "searchAllRecipes": "Buscar «{{query}}» en todas las recetas",
     "yourRecipes": "Tus recetas",
-    "noSavedRecipes": "Aún no hay recetas guardadas",
+    "noSavedRecipes": "Aún no hay recetas",
     "noResults": "No hay recetas que coincidan con tu búsqueda",
     "addRecipeFailed": "No se pudo añadir la receta. Inténtalo de nuevo."
   },
@@ -41,6 +41,7 @@
   "mealPlanEmpty": {
     "title": "Planifica tus comidas",
     "subtitle": "Crea un plan de comidas para organizar tus comidas semanales o mensuales, hacer seguimiento de la nutrición y generar listas de la compra.",
+    "subtitleWithoutAccount": "Crea un plan de comidas para organizar tus comidas semanales o mensuales y generar listas de la compra.",
     "createFirst": "Crea tu primer plan de comidas",
     "createFromTemplate": "Crear desde plantilla"
   },

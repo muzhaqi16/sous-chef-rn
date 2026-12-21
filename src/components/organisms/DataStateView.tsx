@@ -6,8 +6,10 @@ import {
   EmptyState,
   type EmptyStateProps,
 } from '#components/molecules/EmptyState';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import type { DataState } from '#hooks/app/useDataState';
 import { kitTestIDs } from '#components/testIDs';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface DataStateViewProps {
   /** From `useDataState`. Renders nothing at `'ready'`. */
@@ -38,6 +40,7 @@ export const DataStateView: React.FC<DataStateViewProps> = ({
   testID,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
 
   if (state === 'ready') return null;
 
@@ -60,7 +63,11 @@ export const DataStateView: React.FC<DataStateViewProps> = ({
       <ErrorState
         icon="alert-circle-outline"
         title={t('dataState.unavailableTitle')}
-        message={t('dataState.unavailableBody')}
+        message={t(
+          withoutAccount
+            ? 'withoutAccount.unavailableBody'
+            : 'dataState.unavailableBody',
+        )}
         onRetry={onRetry}
         retryLabel={t('labels.tryAgain')}
         secondaryAction={
@@ -72,6 +79,10 @@ export const DataStateView: React.FC<DataStateViewProps> = ({
         testID={testID ?? kitTestIDs.stateUnavailable}
       />
     );
+  }
+
+  if (state === 'offline' && withoutAccount) {
+    return <NeedsAccountState testID={testID} />;
   }
 
   const offline = state === 'offline';

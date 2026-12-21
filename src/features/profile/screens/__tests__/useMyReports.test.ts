@@ -1,8 +1,10 @@
 import { act } from '@testing-library/react-native';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { MyReviewSubmissionsDocument } from '../useMyReports.generated';
 import { useMyReports } from '../useMyReports';
 
@@ -52,6 +54,31 @@ describe('useMyReports', () => {
       { first: 20 },
       { first: 20, after: 'cursor-1' },
     ]);
+  });
+
+  it('keeps every page it read when asking again fails', async () => {
+    const server = paging();
+    const { result } = renderHookOnDevice(() => useMyReports(), {
+      link: server.link,
+      realLinks: true,
+    });
+    await server.answered(MyReviewSubmissionsDocument);
+    act(() => {
+      result.current.loadMore();
+    });
+    await server.answered(MyReviewSubmissionsDocument, 2);
+
+    server.fails(
+      MyReviewSubmissionsDocument,
+      aRefusal(TopLevelErrorCode.InternalServerError),
+    );
+    act(() => {
+      result.current.retry();
+    });
+    await server.answered(MyReviewSubmissionsDocument, 3);
+
+    expect(ids(result)).toEqual(['report-3', 'report-2', 'report-1']);
+    expect(result.current.state).toBe('ready');
   });
 
   it('reports an answered, empty list as empty rather than as a failure', async () => {

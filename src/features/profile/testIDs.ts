@@ -8,6 +8,10 @@ export const profileTestIDs = {
   moreButton: 'profile-more-button',
   verifyEmailBanner: 'verify-email-banner',
   logoutRow: 'profile-logout-row',
+  /** Without an account: where the data is, the way to one, and the delete. */
+  keptOnPhoneNote: 'profile-kept-on-phone-note',
+  accountRow: 'profile-account-row',
+  deletePhoneDataRow: 'profile-delete-phone-data-row',
   /** The person's photo in the profile's hero, once they have one. */
   heroPhoto: 'profile-hero-photo',
 
@@ -37,6 +41,10 @@ export const profileTestIDs = {
   /** One food the avoid sheet's search found. */
   avoidCandidate: (itemId: string) => `dietary-avoid-candidate-${itemId}`,
   settingsShareUsageDataSwitch: 'settings-share-usage-data-switch',
+  /** The launch prompt on usage data, where an opt-in is needed. */
+  usageConsentAllow: 'usage-consent-allow',
+  usageConsentDontAllow: 'usage-consent-dont-allow',
+  usageConsentPrivacyLink: 'usage-consent-privacy-link',
   /** The photo the crop screen loads before it can be cropped. */
   cropSourceImage: 'profile-crop-source-image',
 

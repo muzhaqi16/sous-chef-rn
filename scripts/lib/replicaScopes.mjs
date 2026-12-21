@@ -123,7 +123,6 @@ export const REPLICA_SCOPES = [
         rowType: 'PantryItemBatchRow',
         lifted: [],
         indexes: [['pantryItemId']],
-        serverMade: true,
       },
     ],
   },
@@ -192,6 +191,8 @@ export const REPLICA_SCOPES = [
         indexes: [],
         // The viewer's own; an author, a member or a reviewer is no row.
         reach: { roots: ['Query.me'] },
+        // A person with no account starts from these; the server makes the rest.
+        records: ['settings', 'profile', 'dietaryProfile'],
       },
       {
         table: 'dietary_restriction',

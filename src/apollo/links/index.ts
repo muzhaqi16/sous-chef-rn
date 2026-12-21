@@ -3,6 +3,7 @@ import { authLink } from './authLink';
 import { languageLink } from './languageLink';
 import { createConsoleLink } from './consoleLink';
 import { createTelemetryLink } from './telemetryLink';
+import { createNeedsAccountLink } from './needsAccountLink';
 import { createOfflineReadLink } from './offlineReadLink';
 import { createAnswerOrderingLink } from './answerOrderingLink';
 import { createHeldFieldLink } from './heldFieldLink';
@@ -51,22 +52,23 @@ export function createLink({
   // Queue link for offline mutation support
   const queueLink = createQueueLink();
 
-  // Order matters: offlineReadLink first, so blocked queries never reach
-  // retryLink/errorLink as doomed requests. Deduplication is Apollo's own
+  // Order matters: what is refused or answered on the device comes first, so it
+  // never reaches retryLink/errorLink as a doomed request. Deduplication is Apollo's own
   // `queryDeduplication: true`.
 
   return ApolloLink.from([
+    createNeedsAccountLink(), // With no account, only a sign-in leaves the phone
     offlineReadLink, // Answer queries from the cache when offline (before telemetry to skip tracking)
     // Sees every read that may reach the network, so Apollo only sees ordered answers.
     createAnswerOrderingLink(), // An answer's older copy of a row never replaces a newer one
-    createHeldFieldLink(), // A failed field keeps the value the device holds
+    createHeldFieldLink(), // A failed field, or a whole failed read, keeps what the device holds
     createAnswerNotesLink(FEATURE_ANSWER_NOTES), // What only a server's answer records
     createOnlineWriteCatchUpLink(), // An online write of held rows brings them in through the feed
     networkStatusLink, // Feed the API-reachability circuit breaker (one outcome/op)
     clientReleaseLink, // Surface the server's "newer build available" extension
     telemetryLink, // Track operations for monitoring
     retryLink, // Retry transient network failures (queries only)
-    errorLink, // Handle/log errors + return cached data on network failures
+    errorLink, // Refresh an expired session and record what failed; answers nothing itself
     languageLink, // Accept-Language: catalog names resolve by it
     authLink, // Authentication headers (keeps the headers set before it)
     queueLink, // Queue mutations when offline

@@ -2,6 +2,7 @@
 import type { OperationVariables } from '@apollo/client';
 import type { RowFields } from '#apollo/pendingWrites/conflictRead';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
+import type { CurrencyAmountInput } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import { ShoppingListItemForConflictDocument } from './shoppingListItemConflict.generated';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
@@ -18,7 +19,18 @@ export type AddRowsInputs = {
 export type UpdateRowInputs = {
   /** What the row shows meanwhile, in its own field names. */
   fields?: RowFieldEdits<ShoppingListItemRow>;
-  purchase?: { listId: string; isPurchased: boolean; now: string };
+  purchase?: {
+    listId: string;
+    isPurchased: boolean;
+    now: string;
+    /** What was bought and what one of it cost, where the purchase states them. */
+    paid?: Partial<
+      Pick<
+        ShoppingListItemRow['purchaseInfo'],
+        'purchasedQuantity' | 'unitPrice'
+      >
+    >;
+  };
   /** The row as the person saw it. */
   baseline?: RowFields;
   /**
@@ -57,6 +69,9 @@ export type CreateListInputs = {
     name: string;
     isDefault?: boolean | null;
     homeId?: string | null;
+    description?: string | null;
+    tags?: readonly string[] | null;
+    budgetAmount?: CurrencyAmountInput | null;
   };
   /** No auth identity means no ownership row, so the list waits for its answer. */
   owner: {
@@ -71,6 +86,8 @@ export type CreateListInputs = {
 
 export type MoveToPantryInputs = {
   row: LocalPantryItem;
+  /** Kept with the package the move makes. */
+  notes?: string | null;
   now: string;
 };
 

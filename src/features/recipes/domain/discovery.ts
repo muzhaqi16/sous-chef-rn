@@ -47,8 +47,6 @@ export interface CatalogMatch {
 /** The server's suggestion from what the household holds. */
 export interface RecipeSuggestion {
   readonly recipe: RecipeSummary;
-  /** The share of its ingredients the pantries hold, 0–100. */
-  readonly coverage: number;
   /** What is left to buy, pantry basics aside. */
   readonly missingIngredientCount: number;
   /** How many of its ingredients the pantries hold. */

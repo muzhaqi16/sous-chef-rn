@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   aLookupAnswer,
@@ -19,6 +20,7 @@ import {
 import { useItemForEdit } from '#features/catalog/hooks/useItemForEdit';
 import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
 import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
@@ -362,6 +364,34 @@ describe('a failed lookup', () => {
 
     expect(lookupsSent(server)).toHaveLength(1);
     expect(result.current.sheetOpen).toBe(false);
+  });
+
+  it('opens no new-item sheet on the "none" an earlier scan was told', async () => {
+    const server = lookingUp();
+    const { result, rerender } = renderHookOnDevice(
+      ({ code }: { code: string }) => ({
+        ...useSearchResults(code, 'ean-13'),
+        sheetOpen: useBottomSheetState().scannerSheetVisible,
+      }),
+      { link: server.link, realLinks: true, initialProps: { code: CODE } },
+    );
+    await server.answered(ItemByLookupDocument, 2);
+    expect(result.current.sheetOpen).toBe(true);
+    rerender({ code: 'ANOTHER' });
+    await server.answered(ItemByLookupDocument, 4);
+    server.fails(
+      ItemByLookupDocument,
+      aRefusal(TopLevelErrorCode.InternalServerError),
+      { when: variables => !byBarcode(variables) },
+    );
+
+    rerender({ code: CODE });
+    await server.answered(ItemByLookupDocument, 6);
+
+    expect(result.current).toMatchObject({
+      error: t('errors.codes.genericRetry'),
+      sheetOpen: false,
+    });
   });
 
   // Offline the device answers an uncached read itself: the failure is the

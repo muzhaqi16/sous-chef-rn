@@ -13,8 +13,7 @@ import { UNIT_TABLE, unitRows, type UnitRow } from './unitRows.generated';
 /** The reference data's units by id; empty until it is held. */
 export type UnitIndex = ReadonlyMap<string, Unit>;
 
-const unitOf = ({ isMetric, minPrecision, unitRole, ...unit }: UnitRow): Unit =>
-  unit;
+const unitOf = ({ minPrecision, unitRole, ...unit }: UnitRow): Unit => unit;
 
 /**
  * The unit a row names before the server states one, its table's default:
@@ -26,6 +25,7 @@ const UNSTATED_UNIT: Unit = {
   symbol: '',
   type: 'COUNT',
   isCommon: false,
+  isMetric: false,
   sortOrder: 0,
   isDisplayedAsFraction: false,
   commonFractions: null,
@@ -112,14 +112,14 @@ export const unitIndexIn = heldIndex(
   store => rowDb(store).select().from(unitRows).all().map(unitOf),
 );
 
-/** The units `ids` name, as a row write reads them over the rows. */
+/** The units `ids` name, or every one, as a row write reads them over the rows. */
 export const unitsReadIn = (
   read: Pick<RowRead, 'select'>,
-  ids: readonly string[],
+  ids?: readonly string[],
 ): UnitIndex =>
   new Map(
     read
-      .select(unitRows, inArray(unitRows.id, [...ids]))
+      .select(unitRows, ids && inArray(unitRows.id, [...ids]))
       .map(row => [row.id, unitOf(row)]),
   );
 

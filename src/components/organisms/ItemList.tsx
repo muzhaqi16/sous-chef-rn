@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import type { NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
@@ -19,7 +19,10 @@ import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 import { preloadImages } from '#components/atoms/CachedImage';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { StyleSheet } from 'react-native-unistyles';
@@ -27,7 +30,6 @@ import { useFlashListPerformance } from '#hooks/performance/useFlashListPerforma
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import {
   ItemSwipeActionsProvider,
   useItemSwipeActions,
@@ -121,9 +123,6 @@ const renderItem = (info: ListRenderItemInfo<Item>) => (
 const getItemType = (item: Item) =>
   item.sectionTitle ? 'sectionStart' : 'item';
 
-// Stable config — prevents scroll jumps during data updates (matches PantryContent & SortableList)
-const MVCP_DISABLED = { disabled: true };
-
 interface ItemListProps {
   items: Item[];
   onItemPress: (id: string) => void;
@@ -133,7 +132,9 @@ interface ItemListProps {
     right?: SwipeAction[];
   };
   /** Called before a row-removing action runs, to prepare the layout animation. */
-  onRefresh?: () => Promise<void>;
+  /** The pull in progress, from `usePullToRefresh` with `onRefresh`. */
+  refreshing?: boolean;
+  onRefresh?: () => void;
   onSwipeableWillOpen?: (ref: SwipeableRef) => void;
   onEndReached?: () => void;
   onEndReachedThreshold?: number;
@@ -155,15 +156,18 @@ interface ItemListProps {
   scrollEventThrottle?: number;
   /** When this key changes, scroll resets to top (prevents FlashList v2 blank-cell regression). */
   dataMode?: string;
-  emptyState?: {
-    icon: IconName;
-    title: string;
-    description?: string;
-    action?: {
-      label: string;
-      onPress: () => void;
-    };
-  };
+  /** What an empty list says, or the state drawn in its place. */
+  emptyState?:
+    | {
+        icon: IconName;
+        title: string;
+        description?: string;
+        action?: {
+          label: string;
+          onPress: () => void;
+        };
+      }
+    | React.ReactElement;
   /**
    * The rows' skeleton, header included, shown until the list's first layout:
    * FlashList holds every row at `opacity: 0` until then while its header
@@ -176,6 +180,7 @@ export const ItemList: React.FC<ItemListProps> = ({
   items,
   onItemPress,
   itemSwipeActions,
+  refreshing = false,
   onRefresh,
   onSwipeableWillOpen,
   onEndReached,
@@ -193,7 +198,6 @@ export const ItemList: React.FC<ItemListProps> = ({
   emptyState,
   cover,
 }) => {
-  const [refreshing, setRefreshing] = useState(false);
   const flashListRef = useRef<FlashListRef<Item>>(null);
   const { bottom: safeBottom } = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
@@ -243,16 +247,8 @@ export const ItemList: React.FC<ItemListProps> = ({
   // `flexGrow` lets the empty state fill the viewport rather than sit at the top.
   const emptyContentStyle = { ...contentStyle, flexGrow: 1 };
 
-  // Through the helper, never inline: an `await onRefresh()` between two
-  // `setRefreshing` calls strands the spinner when the refresh rejects, which
-  // Apollo's `refetch()` does on any network error.
-  const handleRefresh = () => {
-    if (!onRefresh) return;
-    void executeRefreshWithFinally(onRefresh, setRefreshing);
-  };
-
   const refreshControl = onRefresh ? (
-    <ThemedRefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+    <ThemedRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
   ) : undefined;
 
   const actions: ItemListActions = {
@@ -290,7 +286,11 @@ export const ItemList: React.FC<ItemListProps> = ({
           ) : (
             ListHeaderComponent
           ))}
-        <EmptyState {...emptyState} />
+        {React.isValidElement(emptyState) ? (
+          emptyState
+        ) : (
+          <EmptyState {...emptyState} />
+        )}
       </SwipeAwareScrollComponent>
     );
   }

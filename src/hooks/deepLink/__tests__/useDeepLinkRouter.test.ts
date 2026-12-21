@@ -3,6 +3,7 @@ import { useStore } from '#store';
 import type { NavigationState } from '#store/slices/appSlice';
 import { useDeepLinkRouter } from '../useDeepLinkRouter';
 import { getI18n } from '#i18n/config';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   renderHookOnDevice,
   standIn,
@@ -14,7 +15,11 @@ import { toastService } from '#services/toastService';
 /** The router on a screen that can open either join screen. */
 const renderRouter = () =>
   renderHookOnDevice(() => useDeepLinkRouter(), {
-    screens: { JoinHomeByCode: standIn, JoinByShareCode: standIn },
+    screens: {
+      JoinHomeByCode: standIn,
+      JoinByShareCode: standIn,
+      JoinByLink: standIn,
+    },
   });
 
 /** The join-home stand-in for `joinCode`, landing on `list`. */
@@ -60,6 +65,42 @@ describe('useDeepLinkRouter', () => {
       ),
     ).toBeVisible();
     expect(pending()).toBeNull();
+  });
+
+  it('replays a link whose kind the server says, once authenticated', () => {
+    useStore.setState({
+      pendingDeepLinkAction: {
+        type: 'join_link',
+        code: 'LINK123',
+        timestamp: Date.now(),
+      },
+    });
+
+    renderRouter();
+
+    expect(
+      screen.getByText(standInText('JoinByLink', { code: 'LINK123' })),
+    ).toBeVisible();
+    expect(pending()).toBeNull();
+  });
+
+  it('keeps a join waiting while the app is used without an account', () => {
+    useStore.setState({
+      user: null,
+      pendingDeepLinkAction: {
+        type: 'join_list',
+        code: 'LIST123',
+        timestamp: Date.now(),
+      },
+    });
+
+    renderHookOnDevice(() => useDeepLinkRouter(), {
+      seed: [aDeviceProfile()],
+      screens: { JoinByShareCode: standIn },
+    });
+
+    expect(opened('JoinByShareCode')).toBeNull();
+    expect(pending()).not.toBeNull();
   });
 
   it('replays a pending join_home once authenticated, with its landing list', () => {

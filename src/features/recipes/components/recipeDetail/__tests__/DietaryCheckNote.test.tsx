@@ -1,6 +1,8 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { DietaryCheckNote } from '../DietaryCheckNote';
 
@@ -37,6 +39,24 @@ describe('DietaryCheckNote', () => {
 
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('says without an account that the check needs one, only where there is something to check', () => {
+    const note = (restrictionsApply: boolean) => (
+      <DietaryCheckNote
+        check="unchecked"
+        flagged={false}
+        restrictionsApply={restrictionsApply}
+        onRetry={retry}
+      />
+    );
+    const { rerender } = renderOnDevice(note(true), {
+      seed: [aDeviceProfile()],
+    });
+    expect(screen.getByText(t('dietaryAlerts.needsAccount'))).toBeTruthy();
+
+    rerender(note(false));
+    expect(screen.queryByTestId(recipesTestIDs.householdUnchecked)).toBeNull();
   });
 
   it('offers no retry when the check needs a connection', () => {

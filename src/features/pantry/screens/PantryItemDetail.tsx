@@ -11,6 +11,7 @@ import { pantryItemHeaderActions } from './pantryItemHeaderActions';
 import {
   useSelectedShoppingListId,
   useSelectedPantryId,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
@@ -22,7 +23,7 @@ import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
 import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { useToday } from '#hooks/app/useToday';
@@ -54,7 +55,6 @@ const PantryItemDetailContent: React.FC<
   const selectedPantryId = useSelectedPantryId();
   const today = useToday();
   const readingSystem = useReadingSystem();
-  const [refreshing, setRefreshing] = useState(false);
   const sheets = useActiveSheet<PantryItemSheet>();
 
   const data = usePantryItemDetailData(itemId);
@@ -67,7 +67,7 @@ const PantryItemDetailContent: React.FC<
     hiddenFromViewer,
     mergedIntoId,
     itemLoading,
-    itemError,
+    loadFailed,
     isUnconfirmed,
     refreshAll,
   } = data;
@@ -79,11 +79,10 @@ const PantryItemDetailContent: React.FC<
     if (mergedIntoId) replaceWithPantryItemDetail({ itemId: mergedIntoId });
   }, [mergedIntoId, replaceWithPantryItemDetail]);
 
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(refreshAll, setRefreshing);
-  };
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refreshAll);
 
   const permissions = usePantryPermissions();
+  const withoutAccount = useUsesWithoutAccount();
 
   const actions = usePantryItemDetailActions({
     itemId,
@@ -131,7 +130,7 @@ const PantryItemDetailContent: React.FC<
     // An unconfirmed create IS a load in progress: the query is skipped and
     // fires the moment the create lands, so the skip must not read as empty.
     loading: itemLoading || isUnconfirmed,
-    error: itemError,
+    error: loadFailed,
     // "Something to show" is the cache entity, not `data`.
     hasResult: !!item,
     isEmpty: !item,
@@ -209,6 +208,7 @@ const PantryItemDetailContent: React.FC<
             batches: data.batches,
             today,
             permissions,
+            withoutAccount,
             actions,
             onEdit: handleEdit,
             openSheet: sheets.open,
@@ -244,7 +244,9 @@ const PantryItemDetailContent: React.FC<
           actions={actions}
           canEdit={permissions.canEditItems}
         />
-        <PantryItemRecipesSection itemName={item.name} />
+        {withoutAccount ? null : (
+          <PantryItemRecipesSection itemName={item.name} />
+        )}
       </CollapsingHeroDetail>
 
       <PantryItemDetailSheets

@@ -1,7 +1,7 @@
-import { useHoldsSessionTokens, useUser } from '#store/useAppStore';
+import { useHoldsSessionTokens, useAccountUser } from '#store/useAppStore';
 
 export const useIsLoggedOut = () => {
-  const user = useUser();
+  const user = useAccountUser();
   const holdsTokens = useHoldsSessionTokens();
   return !user && !holdsTokens;
 };

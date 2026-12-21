@@ -23,6 +23,7 @@ import {
   preferredCurrency,
   setPreferredCurrency,
 } from '#store/preferenceAccessors';
+import { resolveNavTarget } from '#store/resolveNavTarget';
 import {
   discardSignIn,
   endSession,
@@ -51,6 +52,8 @@ import {
   RegisterDocument,
 } from '#operations/auth/auth.generated';
 import { ensureDeviceId } from '#services/auth/deviceId';
+import { beginDeviceUpload } from '#services/auth/deviceProfile';
+import { phoneOwnsRows, recordSignUpOnPhone } from '#store/deviceProfile';
 import {
   Account_RowFragmentDoc,
   type Account_RowFragment,
@@ -61,7 +64,6 @@ import {
 } from '#entities/account/accountRow';
 import { mirroredFrom } from '#domain/serverSettings';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
-import { isRecord } from '#utils/isRecord';
 import {
   deviceRegionCurrency,
   isUnchosenCurrency,
@@ -134,7 +136,7 @@ async function applyRegionCurrencyDefault(
   );
   const payload = data?.updateSettings;
   const landed =
-    isRecord(payload) && isRecord(payload.userSettings)
+    payload?.__typename === 'UpdateSettingsPayload'
       ? landRawAccountRow(payload.userSettings.user)
       : null;
   if (landed) {
@@ -249,15 +251,24 @@ async function handleLogin(
   loginResponse: ResolvedAuthPayload,
   loginCredentials?: { email: string },
   showRememberPrompt = false,
+  signsUp = false,
 ): Promise<boolean> {
   const { user, account, accessToken, refreshToken } = loginResponse;
+  // The phone's own rows stay until the account holds them or the person
+  // leaves them behind, so nothing below lands the account over them.
+  const fromPhone = phoneOwnsRows();
   const previousUserId = queueStore.getCurrentUserId();
 
   // The gate resolves BEFORE auth state changes: RootNavigator routes from
   // `user`, so setting it first flashes main_app behind the gate. Deciding
   // first commits auth and the final navigation state together.
   let gate: PostSignInGate = null;
-  if (loginCredentials && user.isEmailVerified && user.isOnboarded) {
+  if (
+    !fromPhone &&
+    loginCredentials &&
+    user.isEmailVerified &&
+    user.isOnboarded
+  ) {
     gate = await sessionHost().postSignInGate(
       user,
       loginCredentials.email,
@@ -267,26 +278,24 @@ async function handleLogin(
   }
 
   if (!startSession(authUserOf(user), accessToken, refreshToken)) return false;
-  if (account) landAccountAnswer(account);
+  // `register` answers alike for an address that already has an account, so
+  // only an unverified account admitted here is a sign-up.
+  if (signsUp && !user.isEmailVerified) recordSignUp(user.id);
+  if (fromPhone) beginDeviceUpload(user.id);
+  else if (account) landAccountAnswer(account);
   queueManager.onUserChange(user.id, previousUserId);
   bootstrapUserStore(user);
-  void applyRegionCurrencyDefault(user);
+  // The phone's own settings go to a new account with its rows.
+  if (!fromPhone) void applyRegionCurrencyDefault(user);
 
   logger.info('Auth success: Login successful');
   sessionHost().afterSignIn();
   recordSignIn(user.id);
 
-  // Navigation flow control
+  // A previous session's "skip for now" doesn't carry into a fresh login;
+  // clearing it also keeps resolveNavTarget from routing past this screen.
   if (!user.isEmailVerified) {
-    // A previous session's "skip for now" doesn't carry into a fresh login;
-    // clearing it also keeps resolveNavTarget from routing past this screen.
     recordAccountNavigationState(user.id, { verificationSkipped: false });
-    enterAppStage('verification');
-    return true;
-  }
-  if (!user.isOnboarded) {
-    enterAppStage('onboarding');
-    return true;
   }
 
   // An eligible returning user gets one set-up step of its own (the
@@ -305,8 +314,14 @@ async function handleLogin(
     return true;
   }
 
-  startTodayClock('sign_in');
-  enterAppStage('main_app');
+  const stage = resolveNavTarget({
+    user,
+    verificationSkipped: false,
+    withoutAccount: false,
+    uploading: fromPhone,
+  });
+  if (stage === 'main_app') startTodayClock('sign_in');
+  enterAppStage(stage);
   return true;
 }
 
@@ -323,6 +338,8 @@ async function login(
     onRefusal?: (refusal: SignInRefusal) => boolean;
     /** Logs a failure without telling the user, for a caller whose fallback does. */
     quiet?: boolean;
+    /** The sign-up this sign-in follows. */
+    signsUp?: boolean;
   },
 ): Promise<boolean> {
   const showRememberPrompt = options?.showRememberPrompt ?? true;
@@ -332,6 +349,17 @@ async function login(
   const reportError = (error: unknown) => {
     if (quiet) logger.warn('Login failed', error);
     else handleAuthError(error);
+  };
+  const reportRefusal = (refusal: { code: ErrorCode; message: string }) => {
+    const actionable = signInRefusalOf(refusal.code);
+    const shownByCaller =
+      actionable !== null && (options?.onRefusal?.(actionable) ?? false);
+    if (quiet || shownByCaller) {
+      logger.warn(`Login rejected by the server: ${refusal.code}`);
+      setSigningIn(false);
+    } else {
+      handleRejectedAuthPayload(refusal, operationNameOf(LoginDocument));
+    }
   };
 
   try {
@@ -368,6 +396,7 @@ async function login(
         unmaskedLogin,
         loginCredentials,
         showRememberPrompt,
+        options?.signsUp,
       );
       if (!signedIn && !quiet)
         toastService.error(t('errors.codes.genericRetry'));
@@ -377,15 +406,7 @@ async function login(
 
     const refusal = result.data?.login;
     if (refusal && 'code' in refusal) {
-      const actionable = signInRefusalOf(refusal.code);
-      const shownByCaller =
-        actionable !== null && (options?.onRefusal?.(actionable) ?? false);
-      if (quiet || shownByCaller) {
-        logger.warn(`Login rejected by the server: ${refusal.code}`);
-        setSigningIn(false);
-      } else {
-        handleRejectedAuthPayload(refusal, operationNameOf(LoginDocument));
-      }
+      reportRefusal(refusal);
       return false;
     }
 
@@ -410,6 +431,12 @@ async function login(
  * password just typed, as one held by another account or a deleted one does.
  */
 type RegisterOutcome = 'signedIn' | 'verificationSent' | 'failed';
+
+const recordSignUp = (userId: string): void => {
+  attributeInstallTo(userId);
+  trackFunnelStep('signup_completed', 'email_password');
+  recordSignUpOnPhone(userId);
+};
 
 /** The install's source is added to what the person signed up with. */
 async function register(input: NewAccount): Promise<RegisterOutcome> {
@@ -464,17 +491,9 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
   // ORIGINAL password, which this one need not be.
   const signedIn = await login(
     { email: input.email, password: input.password },
-    { showRememberPrompt: false, quiet: true },
+    { showRememberPrompt: false, quiet: true, signsUp: true },
   );
-  if (!signedIn) return 'verificationSent';
-  // `register` answers alike for an address that already has an account, so
-  // only an unverified account admitted here is a sign-up.
-  const user = signedInUser();
-  if (user && !user.isEmailVerified) {
-    attributeInstallTo(user.id);
-    trackFunnelStep('signup_completed', 'email_password');
-  }
-  return 'signedIn';
+  return signedIn ? 'signedIn' : 'verificationSent';
 }
 
 /**

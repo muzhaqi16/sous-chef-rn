@@ -1,5 +1,6 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, type MealPlanSeed } from '#/test-utils/builders/mealPlan';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
@@ -23,7 +24,7 @@ const figuresWith = (
   generatedListIds: [],
   drewFromPantry: () => false,
   state: 'ready',
-  refetch: async () => {},
+  refetch: async () => null,
   ...overrides,
 });
 
@@ -183,6 +184,15 @@ describe('MealPlanSettingsSheet', () => {
     expect(screen.getByText('Duplicate Plan')).toBeTruthy();
     expect(screen.queryByText('Save as Template')).toBeNull();
     expect(screen.queryByText('Delete Plan')).toBeNull();
+  });
+
+  // The server works out a plan's nutrition.
+  it('offers no nutrition without an account', () => {
+    renderSheet({}, aDeviceProfile(), plan());
+
+    expect(screen.getByText('Duplicate Plan')).toBeTruthy();
+    expect(screen.queryByText('View Nutrition')).toBeNull();
+    expect(screen.queryByText('Track nutrition goals')).toBeNull();
   });
 
   it('says it is deleting while the plan goes', () => {

@@ -16,6 +16,10 @@ export function useIsBiometricSetup(): boolean {
   return useNavigationState() === 'biometric_setup';
 }
 
+export function useIsDeviceUpload(): boolean {
+  return useNavigationState() === 'device_upload';
+}
+
 export function useIsMainApp(): boolean {
   return useNavigationState() === 'main_app';
 }

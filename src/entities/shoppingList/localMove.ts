@@ -47,7 +47,7 @@ export function localMoveRow({
   const { measured, packages } = amount;
   const quantity = localQuantity(amount);
   const perUnitAmount =
-    measured && totalCost && quantity !== null
+    totalCost && quantity !== null
       ? unitPriceFromTotal(totalCost.amount, quantity)
       : null;
   const perUnit =

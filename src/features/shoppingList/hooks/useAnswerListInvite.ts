@@ -11,7 +11,7 @@ import {
 } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
-import { useUserId } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { InviteReference } from '#features/shoppingList/domain/invite';
 import {
@@ -53,7 +53,7 @@ const isSpentById = (result: AnswerResult | undefined): boolean =>
  */
 export function useAnswerListInvite() {
   const { t } = useTranslation();
-  const userId = useUserId();
+  const userId = useAccountUser()?.id;
 
   const dropInvite = (
     cache: InMemoryCache,

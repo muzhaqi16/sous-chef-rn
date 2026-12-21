@@ -113,17 +113,15 @@ describe('useOperationUnits', () => {
         unit: expect.objectContaining({ symbol: 'g' }),
         unitType: 'WEIGHT',
         isTrackingUnit: true,
-        conversionRatio: null,
-        conversionConfidence: null,
       });
       expect(units.defaultIncrement).toBe(50);
       expect(units.defaultCommonFractions).toEqual([0.25, 0.5, 0.75]);
     });
 
-    it('is null with no units', () => {
+    it('is what the stack is kept in, before the server ranks its units', () => {
       const units = unitsOf(PantryOperation.Consume, [stackUsedIn([])]);
 
-      expect(units.defaultUnit).toBeNull();
+      expect(units.defaultUnit?.unitId).toBe('unit-g');
       expect(units.defaultIncrement).toBeNull();
       expect(units.defaultCommonFractions).toBeNull();
     });

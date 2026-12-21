@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import type { OperationVariables } from '@apollo/client';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
@@ -115,6 +116,7 @@ async function renderShopping({
   withoutRecipeId = false,
   lists = [myList()],
   missing = [],
+  person = anAccount({ id: 'user-1' }),
 }: {
   server?: EdgeServer;
   recipe?: RecipeLines | null;
@@ -124,6 +126,7 @@ async function renderShopping({
   lists?: Seed[];
   /** The ingredients the server says the home's pantries lack. */
   missing?: string[];
+  person?: Seed;
 } = {}) {
   const recipeId = withoutRecipeId ? undefined : 'recipe-1';
   server.answers(RecipeMissingIngredientsDocument, {
@@ -156,7 +159,7 @@ async function renderShopping({
       };
     },
     {
-      seed: [anAccount({ id: 'user-1' }), aHome({ id: 'home-1' }), ...lists],
+      seed: [person, aHome({ id: 'home-1' }), ...lists],
       link: server.link,
     },
   );
@@ -660,6 +663,34 @@ describe('useRecipeShoppingList — Add All', () => {
       succeeded('Added 2 items to "My List", updated 1'),
     );
     expect(marked(result)).toEqual(['ing-1', 'ing-2', 'ing-3']);
+  });
+
+  it('without an account, adds to the lines of the same foods, and reports only a line the list showed as updated', async () => {
+    const { result, server } = await renderShopping({
+      person: aDeviceProfile(),
+      recipe: recipeWith([
+        ingredient({ id: 'ing-1', name: 'Eggs' }),
+        ingredient({ id: 'ing-2', name: 'Flour' }),
+        ingredient({ id: 'ing-3', name: 'Milk' }),
+      ]),
+      lists: [
+        myList([
+          { id: 'sli-flour', name: 'flour' },
+          { id: 'sli-milk', name: 'milk', bought: true },
+        ]),
+      ],
+    });
+
+    await addAllTo(result, server);
+
+    const [eggs] = sentRowIds(server);
+    expect(lineIds(result)).toEqual({
+      toBuy: [eggs, 'sli-flour', 'sli-milk'].sort(),
+      bought: [],
+    });
+    expect(toasts()).toEqual(
+      succeeded('Added 2 items to "My List", updated 1'),
+    );
   });
 
   it.each([

@@ -354,9 +354,9 @@ mutation UpdateFavoriteRecipe($input: UpdateFavoriteRecipeInput!) {
   }
 }
 
-# The pick and up to three `alternativeMatches` come in the order a cook draws
-# them, so an empty stack is last. Each stack is read from the pantry's rows,
-# and each line from the recipe's, the held row first.
+# A line's stock counts every stack that serves it, shared with the lines
+# before it, its stacks in the order a cook draws them. Each stack is read from
+# the pantry's rows, and each line from the recipe's, the held row first.
 query RecipeIngredientMatches(
   $pantryId: ID!
   $recipeId: ID!
@@ -370,12 +370,6 @@ query RecipeIngredientMatches(
     ingredient {
       id
     }
-    isAvailable
-    matchKind
-    availableQuantity {
-      value
-      unitId
-    }
     suggestedQuantity {
       value
       unitId
@@ -383,17 +377,18 @@ query RecipeIngredientMatches(
         id
       }
     }
-    shortfall {
-      value
-      unitId
-    }
-    matchedPantryItem {
-      version
-      id
-    }
-    alternativeMatches {
-      version
-      id
+    stock {
+      state
+      stacks {
+        heldQuantity {
+          value
+          unitId
+        }
+        pantryItem {
+          version
+          id
+        }
+      }
     }
   }
 }

@@ -142,6 +142,7 @@
     "avoidHint": "Se marca cualquier variedad, para ti y para los hogares con los que compartes.",
     "avoidSearchPlaceholder": "Buscar alimentos",
     "avoidSearchNeedsConnection": "Para buscar alimentos hace falta conexión. Inténtalo de nuevo cuando vuelvas a tenerla.",
+    "avoidSearchNeedsAccount": "Para buscar alimentos hace falta una cuenta.",
     "avoidSuggestionsTitle": "Evitados con frecuencia",
     "avoidNamed": "Evitar {{name}}",
     "avoidSeverityLabel": "Motivo",
@@ -378,5 +379,13 @@
     "nameTooLong": "El nombre no puede pasar de 100 caracteres.",
     "pickList": "Elige una lista",
     "alreadyOn": "Ya está en ella"
+  },
+  "usageConsent": {
+    "title": "¿Vincular los datos de uso a este dispositivo?",
+    "message": "{{appName}} cuenta qué pantallas se abren y qué acciones se realizan, para ver qué funciona y qué hay que arreglar. Si lo permites, las tuyas se vinculan a este dispositivo. Si no, se cuentan de forma anónima.",
+    "changeLater": "Puedes cambiarlo en cualquier momento en Ajustes de la app.",
+    "privacyLink": "Política de privacidad",
+    "allow": "Permitir",
+    "dontAllow": "No permitir"
   }
 }

@@ -18,6 +18,7 @@ import type { ReceiptCandidate } from '../domain/receiptMatch';
 import type { PickedPurchase } from '../domain/earlierPurchase';
 import type { ReceiptReviewLine } from '../utils/receiptReviewLines';
 import {
+  printsNoAmount,
   receiptLineAmount,
   type ListLineAmount,
 } from '../utils/receiptLineAmount';
@@ -106,6 +107,18 @@ const filledPurchase = ({ id, seen }: PickedPurchase) => {
 };
 
 /**
+ * Whether the API reads a line's amount off its own record, the receipt
+ * printing none: the purchase it fills, else its list line. Stating the list's
+ * amount would have it price each unit from a count nobody saw. A list line in
+ * no unit takes the one package sold.
+ */
+const amountOnRecord = (
+  choice: ReceiptLineChoice,
+  listLine: CheckInListLine | undefined,
+): boolean =>
+  printsNoAmount(choice) && (!!choice.existingPurchase || !!listLine?.unit);
+
+/**
  * The check-in's input for one confirmed line, or what it still needs. The
  * total is what was paid after the line's discounts, which it states apart, so
  * the API records the original price; a line its discount made free is paid 0.
@@ -123,7 +136,7 @@ function checkInLineOf({
 }: CheckInLineSource): CheckInLine {
   const item = itemOf(choice, ids);
   if (!item) return { needs: 'item' };
-  const bought = receiptLineAmount(choice, listLine, heldUnit);
+  const bought = receiptLineAmount(choice, listLine);
   if ('needs' in bought) return { needs: bought.needs };
   const { amount } = bought;
   const discount =
@@ -147,7 +160,14 @@ function checkInLineOf({
         ? { shouldAddToPantry: false }
         : { pantryItemId: ids.pantryItemId }),
       item,
-      stockAmount: stockAmountInputOf(amount, landingUnit(listLine, heldUnit)),
+      ...(amountOnRecord(choice, listLine)
+        ? {}
+        : {
+            stockAmount: stockAmountInputOf(
+              amount,
+              landingUnit(listLine, heldUnit),
+            ),
+          }),
       ...(price === null
         ? {}
         : {

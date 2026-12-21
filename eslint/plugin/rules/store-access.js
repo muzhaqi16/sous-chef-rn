@@ -32,8 +32,7 @@ module.exports = importBanRule({
     storeApi:
       "Outside React, read or change state through a named reader or action exported by `#store`, not a store's `getState()`, `setState()` or `subscribe()`: those are Zustand's API, so a store swap would reach this file. Add one there if none fits.",
   },
-  // Each use is reported beside the import, so a new call in a file already
-  // suppressed raises its count.
+  // Each use is reported beside the import, at the line to change.
   listeners: context => ({
     'CallExpression[callee.type="Identifier"][callee.name=/^use(?:App)?Store$/]':
       node => {

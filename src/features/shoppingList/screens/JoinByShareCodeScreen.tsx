@@ -16,6 +16,7 @@ import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
 import { SubScreen } from '#components/templates/SubScreen';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { CodeEntryForm } from '#components/organisms/CodeEntryForm';
 
 export const JoinByShareCodeScreen: React.FC<
@@ -27,7 +28,7 @@ export const JoinByShareCodeScreen: React.FC<
 
   // Joining requires auth — queue the code and redirect to sign-in when logged
   // out (replayed after login by useDeepLinkRouter).
-  const isLoggedOut = useJoinLinkAuthGate('join_list', initialCode);
+  const gate = useJoinLinkAuthGate('join_list', initialCode);
 
   const [joining, setJoining] = useState(false);
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
@@ -62,7 +63,15 @@ export const JoinByShareCodeScreen: React.FC<
     }, setJoining);
   };
 
-  if (isLoggedOut) {
+  if (gate === 'needsAccount') {
+    return (
+      <SubScreen title={t('shoppingListScreens.joinTitle')} scroll="none">
+        <NeedsAccountState title={t('withoutAccount.joining')} />
+      </SubScreen>
+    );
+  }
+
+  if (gate === 'signingIn') {
     return (
       <SubScreen title={t('shoppingListScreens.joinTitle')} scroll="none">
         <View style={styles.loader}>

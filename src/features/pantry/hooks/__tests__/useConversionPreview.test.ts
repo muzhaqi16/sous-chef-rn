@@ -7,7 +7,7 @@ import { QuantityConversionDocument } from '#operations/item/conversions.generat
 import { DEBOUNCE_MS, useConversionPreview } from '../useConversionPreview';
 
 // 1 1/4 cup of this item weighs 177.4412 g.
-const CUP_PER_GRAM = 1.25 / 177.4412;
+const GRAMS_PER_CUP = 177.4412 / 1.25;
 type Options = Parameters<typeof useConversionPreview>[0];
 
 /** The preview over `options`, its amount typed by `type`. */
@@ -39,7 +39,7 @@ describe('useConversionPreview', () => {
       selectedUnit: { symbol: 'cup' },
       trackingUnitId: 'g',
       trackingUnit: { symbol: 'g' },
-      conversionRatio: CUP_PER_GRAM,
+      convertHere: ({ quantity }) => quantity * GRAMS_PER_CUP,
     });
 
     type(1.25);
@@ -56,7 +56,7 @@ describe('useConversionPreview', () => {
       trackingUnitId: 'kg',
       trackingUnit: { symbol: 'kg' },
       trackingDisplayAsFraction: false,
-      conversionRatio: 1000,
+      convertHere: ({ quantity }) => quantity / 1000,
     });
 
     type(250);
@@ -81,7 +81,7 @@ describe('useConversionPreview', () => {
         trackingUnitId: 'ml',
         trackingUnit: { symbol: 'mL' },
         trackingDisplayAsFraction: false,
-        conversionRatio: null,
+        convertHere: () => null,
       },
       server,
     );

@@ -342,6 +342,7 @@
   },
   "autocomplete": {
     "offlineTitle": "Ricerca non disponibile offline",
+    "needsAccountTitle": "Per cercare serve un account",
     "offlineSubtitle": "Puoi comunque digitare un valore personalizzato e premere Fatto",
     "selectStorageLocation": "Seleziona una posizione di conservazione",
     "storageLocationPlaceholder": "Seleziona posizione di conservazione",
@@ -467,7 +468,9 @@
     "typeToAdd": "Non c'è? Scrivi il nome per aggiungerlo.",
     "addedToStores": "Aggiunto ai tuoi negozi",
     "needsConnectionTitle": "Per trovare negozi serve una connessione",
+    "needsAccountTitle": "Per trovare negozi serve un account",
     "needsConnectionBody": "Questi sono i negozi dove fai la spesa. Connettiti per trovarne altri.",
+    "needsAccountBody": "Questi sono i negozi dove fai la spesa. Scrivi un nome per aggiungerne un altro.",
     "nothingNear": "Nessun negozio trovato qui vicino.",
     "nothingNamed": "Nessun negozio corrisponde a «{{term}}».",
     "hint": "Cerca per nome o inserisci un CAP per vedere i negozi vicini.",

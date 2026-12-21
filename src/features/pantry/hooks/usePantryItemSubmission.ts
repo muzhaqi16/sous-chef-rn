@@ -43,6 +43,7 @@ export function usePantryItemSubmission({
     minQuantity,
     restockQuantity,
     storeId,
+    storeName,
     costPerUnit,
     acquisitionMethod,
   }: AddPantryItemFormData) => {
@@ -141,6 +142,7 @@ export function usePantryItemSubmission({
       condition,
       acquisitionMethod,
       costPerUnit: cost ?? null,
+      store: storeId ? { id: storeId, name: storeName.trim() } : null,
       storageNotes: storageNotes.trim() || null,
       tags: tagList ?? [],
     };

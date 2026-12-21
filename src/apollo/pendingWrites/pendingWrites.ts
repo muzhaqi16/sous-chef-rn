@@ -52,6 +52,7 @@ interface Answered {
 
 /** The replica, while it shows some operations' writes. */
 type Replica = LocalEffects & {
+  keep(id: string): boolean;
   uncaptured(write: PendingWrite): boolean;
   landRead(data: unknown): void;
 };
@@ -324,6 +325,14 @@ export class PendingWrites {
   /** The queue holds the write now: a later enqueue may supersede it. */
   markQueued(id: string): void {
     this.queued.add(id);
+  }
+
+  /**
+   * No server is to have the write, so its rows stand as they show. False
+   * where no row shows it, and nothing would hold it.
+   */
+  keep(id: string): boolean {
+    return this.replica?.keep(id) ?? false;
   }
 
   /** Refused, or superseded: the screen ends on what is under it. */

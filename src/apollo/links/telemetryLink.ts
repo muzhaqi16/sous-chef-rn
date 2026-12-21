@@ -5,7 +5,6 @@ import { Telemetry } from '#services/telemetry';
 import { Environment } from '#utils/environment';
 import { serializeError } from '#utils/errorSerialization';
 import { isOfflineRejectedError } from '../offlineQueue/OfflineRejectedError';
-import { isUsageDataDeclined } from '#store/accessors';
 import { isNetworkError } from '#utils/isNetworkError';
 
 interface GraphQLTiming {
@@ -31,11 +30,6 @@ export const createTelemetryLink = () => {
   const sampleRate = parseSampleRate(buildEnv.GRAPHQL_TELEMETRY_SAMPLE_RATE);
 
   return new ApolloLink((operation, forward) => {
-    // Skip all telemetry overhead when user has explicitly disabled data sharing
-    if (isUsageDataDeclined()) {
-      return forward(operation);
-    }
-
     if (!Environment.shouldEnableAnalytics() && !Environment.isDevelopment()) {
       return forward(operation);
     }
@@ -138,6 +132,8 @@ export const createTelemetryLink = () => {
                 Telemetry.error(`GraphQL Error in ${operationName}`, {
                   operation_name: operationName,
                   operation_type: operationType,
+                  // Apart from the extensions, which an anonymous record drops.
+                  error_code: error.extensions?.code,
                   error_message: error.message,
                   error_path: errorPath,
                   duration_ms: duration,

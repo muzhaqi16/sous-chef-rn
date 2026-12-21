@@ -52,8 +52,12 @@ describe('NavigationService', () => {
   });
 
   // A cold-launch push tap arrives before onReady.
-  it('holds an action until the container is ready, then dispatches it once', () => {
-    NavigationService.dispatch(StackActions.push('ChangesNotSaved'));
+  it('holds a request until the container is ready, then dispatches its actions once, in order', () => {
+    const list = standInText('Notifications', { screen: 'NotificationList' });
+    NavigationService.dispatch(
+      rootNavigate('Notifications', { screen: 'NotificationList' }),
+      StackActions.push('ChangesNotSaved'),
+    );
     mountContainer();
     expect(held(standInText('ChangesNotSaved'))).toBe(false);
 
@@ -65,9 +69,14 @@ describe('NavigationService', () => {
     act(() => {
       navigationRef.goBack();
     });
+    expect(screen.getByText(list)).toBeVisible();
+    act(() => {
+      navigationRef.goBack();
+    });
 
     expect(screen.getByText(standInText('Profile'))).toBeVisible();
     expect(held(standInText('ChangesNotSaved'))).toBe(false);
+    expect(held(list)).toBe(false);
   });
 
   it('keeps only the latest action requested before ready', () => {

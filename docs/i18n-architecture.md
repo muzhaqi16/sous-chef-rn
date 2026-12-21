@@ -22,9 +22,11 @@ module-level config) imports it aliased as `tGlobal`, which makes a bare `t(...)
 in JSX unambiguously the hook's.
 
 Both are `TranslateFn` (`src/i18n/types.ts`) when passed across a function
-boundary. Both take i18next's full options — `t('key', { count })`,
-`t('key', 'English fallback')` — so nothing needs `getI18n().t(...)`; a
-`no-restricted-imports` entry bans `getI18n` outside `src/i18n`.
+boundary. Both take i18next's interpolation and plural options —
+`t('key', { count })` — so nothing needs `getI18n().t(...)`; a
+`no-restricted-imports` entry bans `getI18n` outside `src/i18n`. Neither takes an
+English fallback, as a second argument or as `defaultValue`: the key resolves in
+every locale (`sous-chef/no-t-default-value`).
 
 ### Where copy lives
 
@@ -121,9 +123,8 @@ Two duplicates are not duplicates, and one is:
 - **One English word, two grammatical roles.** `Default` is _Predeterminado_ or
   _Predeterminada_ depending on the noun; `Invite` is _Invitación_ (the thing)
   or _Invitar_ (the button); `Back` is _Atrás_ (direction) or _Reverso_ (of a
-  package). Collapsing those makes one context ungrammatical. They go in
-  `INTENTIONAL` with the variants named — a fact about the language belongs in
-  the key, never in a runtime parameter.
+  package). Collapsing those makes one context ungrammatical. A fact about the
+  language belongs in the key, never in a runtime parameter.
 - **Everything else is drift and collapses.** If two keys hold the same English
   for the same concept, they will eventually hold different Spanish.
 
@@ -197,39 +198,43 @@ itself is not checkable — a participle may correctly agree with some other nou
 
 ## Guards that exist today
 
-| guard                                                                                                                         | catches                                                                          |
-| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `i18next/no-literal-string` (jsx-only)                                                                                        | literals in JSX text and copy-carrying attributes                                |
-| `no-restricted-syntax` (`toast*`)                                                                                             | untranslated text reaching `alertService` / `toastService`                       |
-| `sous-chef/no-module-level-t`                                                                                                 | module-scope `t` used where a component renders                                  |
-| `no-restricted-imports` on `getI18n` + `no-restricted-syntax` `getI18nCall`                                                   | reaching the i18next instance to translate instead of `t`                        |
-| `TranslationKey` (`src/i18n/i18next.d.ts`)                                                                                    | a key passed to `t`, or stored in a typed field, that `en.json` does not declare |
-| `Translations` (`src/i18n/localeTypes.ts`), each manifest's `locales` and `config.ts`                                         | a key missing from, or extra in, a locale                                        |
-| `no-restricted-syntax` (`moduleLevelProse`, `moduleLevelTranslate`)                                                           | copy held in module-level tables                                                 |
-| `sous-chef/no-number-noun-concat`                                                                                             | `${count} ${t('noun')}` shapes and literal `'s'` appends                         |
-| `completePluralCategories` (`src/i18n/config.ts`)                                                                             | a locale missing a CLDR plural category it needs                                 |
-| types: data-layer enum → domain union → `TranslationKey`; `KeyUnder<'ns'>` on the message helpers; `PerspectivesAreCaptioned` | runtime-composed key namespaces with holes                                       |
+| guard                                                                                                                         | catches                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `i18next/no-literal-string` (jsx-only)                                                                                        | literals in JSX text and copy-carrying attributes                                                 |
+| `no-restricted-syntax` (`toast*`)                                                                                             | untranslated text reaching `alertService` / `toastService`                                        |
+| `sous-chef/no-prose-literal`                                                                                                  | English in a copy-named variable, property, setter or return, or in one rendered in the same file |
+| `sous-chef/no-rendered-enum`                                                                                                  | a schema enum value on screen, raw or re-cased                                                    |
+| `sous-chef/no-rendered-server-message`                                                                                        | a server error's `message`, or other copy the server writes, on screen                            |
+| `sous-chef/no-t-default-value`                                                                                                | inline English handed to `t` as a fallback                                                        |
+| `sous-chef/no-module-level-t`                                                                                                 | module-scope `t` used where a component renders                                                   |
+| `no-restricted-imports` on `getI18n` + `no-restricted-syntax` `getI18nCall`                                                   | reaching the i18next instance to translate instead of `t`                                         |
+| `TranslationKey` (`src/i18n/i18next.d.ts`)                                                                                    | a key passed to `t`, or stored in a typed field, that `en.json` does not declare                  |
+| `Translations` (`src/i18n/localeTypes.ts`), each manifest's `locales` and `config.ts`                                         | a key missing from, or extra in, a locale                                                         |
+| `no-restricted-syntax` (`moduleLevelProse`, `moduleLevelTranslate`)                                                           | copy held in module-level tables                                                                  |
+| `sous-chef/no-number-noun-concat`                                                                                             | `${count} ${t('noun')}` shapes and literal `'s'` appends                                          |
+| `completePluralCategories` (`src/i18n/config.ts`)                                                                             | a locale missing a CLDR plural category it needs                                                  |
+| types: data-layer enum → domain union → `TranslationKey`; `KeyUnder<'ns'>` on the message helpers; `PerspectivesAreCaptioned` | runtime-composed key namespaces with holes                                                        |
 
-None of them proves completeness. A string reaching JSX through a variable is
-invisible to all of them — that is the gap pseudolocalization would close.
+None of them proves completeness. Prose under a name no rule reads (not a copy
+name, and rendered in another file) passes them all — that is the gap
+pseudolocalization would close.
 
 ## Right-to-left: the cost, recorded
 
 The four shipped locales (en, es, it, sq) are all left-to-right, so nothing in
 the app has ever been laid out for RTL. This section records what adding one
-would cost, so the decision is made against a number rather than an impression.
-**No migration is planned; do not treat this as a worklist.**
+would take. **No migration is planned; do not treat this as a worklist.**
 
-| what                             | count | why it matters                                             |
-| -------------------------------- | ----- | ---------------------------------------------------------- |
-| `marginLeft` / `marginRight`     | 124   | a physical edge; RTL wants `marginStart`/`marginEnd`       |
-| `paddingLeft` / `paddingRight`   | 14    | same                                                       |
-| absolute `left:` / `right:`      | 61    | positioned chrome — badges, close buttons, overlay handles |
-| `textAlign: 'left' \| 'right'`   | 2     | `'auto'` follows the writing direction                     |
-| `marginStart` / `marginEnd` etc. | 0     | nothing uses the logical properties today                  |
-| `I18nManager` references         | 0     | the direction is never read, so nothing branches on it     |
+| what                           | why it matters                                             |
+| ------------------------------ | ---------------------------------------------------------- |
+| `marginLeft` / `marginRight`   | a physical edge; RTL wants `marginStart`/`marginEnd`       |
+| `paddingLeft` / `paddingRight` | same                                                       |
+| absolute `left:` / `right:`    | positioned chrome — badges, close buttons, overlay handles |
+| `textAlign: 'left' \| 'right'` | `'auto'` follows the writing direction                     |
+| `I18nManager`                  | the direction is never read, so nothing branches on it     |
 
-Two things the numbers do not show, and which dominate the real cost:
+A few styles already use the logical properties (`marginStart`, `paddingStart`); most
+do not. Two things dominate the real cost:
 
 - **Icons that encode direction.** A back chevron, a disclosure arrow and a
   progress indicator all have to mirror; a play button and a logo must not.
@@ -240,7 +245,6 @@ Two things the numbers do not show, and which dominate the real cost:
   and that name reaches `BaseItemCard`, `ItemCard` and `ItemList`.
 
 The honest order if it is ever taken on: rename the swipe descriptors to
-leading/trailing first (it is the one API change), then codemod the 138 margin
-and padding sites to the logical properties, then audit the 61 absolute
-positions by hand, then the icons. The `textAlign` pair and `I18nManager`
-plumbing are an afternoon; the icons are not.
+leading/trailing first (it is the one API change), then codemod the margins and
+paddings to the logical properties, then audit the absolute positions by hand,
+then the icons, which are the most work.

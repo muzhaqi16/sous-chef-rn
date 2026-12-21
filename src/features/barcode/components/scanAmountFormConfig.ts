@@ -15,7 +15,7 @@ import {
 import { statedContents } from '#utils/packageContents';
 import type { ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
-import { pieceUnitIn } from '#features/barcode/domain/pieceUnit';
+import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
 import { readingOf, type ReadingSystem, type UnitType } from '#domain/measure';
 import {
   isPickedWhenSized,

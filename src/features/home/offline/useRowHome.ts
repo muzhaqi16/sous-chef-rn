@@ -13,9 +13,9 @@ import {
   type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { REACH_TABLE, reachOf } from '#replica/localReplica';
+import { reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { rowDb } from '#replica/rowDb';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
 

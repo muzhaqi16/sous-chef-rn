@@ -342,6 +342,7 @@
   },
   "autocomplete": {
     "offlineTitle": "Búsqueda no disponible sin conexión",
+    "needsAccountTitle": "Para buscar hace falta una cuenta",
     "offlineSubtitle": "Aún puedes escribir un valor personalizado y pulsar Listo",
     "selectStorageLocation": "Selecciona una ubicación de almacenamiento",
     "storageLocationPlaceholder": "Seleccionar ubicación",
@@ -467,7 +468,9 @@
     "typeToAdd": "¿No aparece? Escribe su nombre para añadirla.",
     "addedToStores": "Añadida a tus tiendas",
     "needsConnectionTitle": "Buscar tiendas requiere conexión",
+    "needsAccountTitle": "Para encontrar tiendas hace falta una cuenta",
     "needsConnectionBody": "Estas son las tiendas donde compras. Conéctate para encontrar otras.",
+    "needsAccountBody": "Estas son las tiendas donde compras. Escribe un nombre para añadir otra.",
     "nothingNear": "No se encontraron tiendas cerca de aquí.",
     "nothingNamed": "Ninguna tienda coincide con «{{term}}».",
     "hint": "Busca por nombre o escribe un código postal para ver las tiendas cercanas.",

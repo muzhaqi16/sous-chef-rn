@@ -37,7 +37,6 @@ export const shoppingListSheetConfig: AddItemSheetConfig<ListSuggestion> = {
   },
   deferFetch: true,
   barcodeSource: 'shoppingList',
-  addManuallyPosition: 'bottom',
   emptyStateMessageKey: 'addItemSheet.emptyTitle',
   emptyStateSubtextKey: 'addItemSheet.emptyShoppingListSubtext',
 };

@@ -19,14 +19,6 @@ import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 // Environment is auto-mocked via jest.setup.js. Tests below override
 // `shouldEnableAnalytics` / `isDevelopment` per-suite via `mockReturnValue`.
 
-jest.mock('#store', () => ({
-  useStore: {
-    getState: jest.fn(() => ({
-      network: { isConnected: true },
-    })),
-  },
-}));
-
 jest.mock('#utils/errorSerialization', () => ({
   serializeError: jest.fn(
     (err: { message?: string; name?: string; stack?: string } | null) => ({
@@ -38,11 +30,8 @@ jest.mock('#utils/errorSerialization', () => ({
 }));
 
 import { createTelemetryLink } from '../telemetryLink';
-
-const { useStore: mockedStore } = jest.requireMock<{
-  useStore: { getState: jest.Mock };
-}>('#store');
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { useStore } from '#store';
 
 const mockedEnvironment = Environment as jest.Mocked<typeof Environment>;
 const clockNow = jest.spyOn(performance, 'now');
@@ -112,22 +101,23 @@ describe('createTelemetryLink', () => {
       expect(Telemetry.increment).not.toHaveBeenCalled();
     });
 
-    it('skips telemetry for a person who declined usage data', done => {
+    it('counts a request whatever the person answered on usage data', done => {
       mockedEnvironment.shouldEnableAnalytics.mockReturnValue(true);
       mockedEnvironment.isDevelopment.mockReturnValue(true);
-      mockedStore.getState.mockReturnValueOnce({ userConsent: false });
+      useStore.setState({ userConsent: false });
 
-      const link = createTelemetryLink();
-      const operation = createMockOperation('TestQuery');
-      const forward = createMockForward();
-
-      link.request(operation, forward).subscribe({
-        complete: () => {
-          expect(forward).toHaveBeenCalledWith(operation);
-          expect(Telemetry.increment).not.toHaveBeenCalled();
-          done();
-        },
-      });
+      createTelemetryLink()
+        .request(createMockOperation('TestQuery'), createMockForward())
+        .subscribe({
+          complete: () => {
+            expect(Telemetry.increment).toHaveBeenCalledWith(
+              'graphql_requests_total',
+              1,
+              expect.objectContaining({ name: 'TestQuery' }),
+            );
+            done();
+          },
+        });
     });
 
     it('enables telemetry in development mode', done => {

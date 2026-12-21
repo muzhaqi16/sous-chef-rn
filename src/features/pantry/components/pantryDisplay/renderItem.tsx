@@ -8,10 +8,9 @@ import type { PantryListItemNode } from '#features/pantry/hooks/usePantryQuery';
 export type PantryListNode = PantryListItemNode;
 
 /**
- * Module scope so its identity never changes: `ViewHolder` in flash-list 2.3.2
+ * Module scope so its identity never changes: `ViewHolder` in flash-list 2.3.3
  * memo-compares `renderItem` by reference, so an inline renderer re-renders
- * every mounted cell when anything it closes over changes. Each leaf owns its
- * cache subscription via useFragment.
+ * every mounted cell when anything it closes over changes.
  */
 export const renderItem = ({ item }: ListRenderItemInfo<PantryListNode>) => (
   <PresenceRow rowKey={item.id}>

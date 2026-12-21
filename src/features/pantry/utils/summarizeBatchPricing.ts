@@ -27,6 +27,13 @@ export interface BatchPricingSummary {
   } | null;
 }
 
+/**
+ * A batch recorded at 0.00 is priced at zero, not unpriced; one whose amount
+ * nobody stated has its total and no price per unit.
+ */
+const isPriced = (batch: Priced): boolean =>
+  batch.costPerUnit != null || batch.totalCost != null;
+
 const acquiredAt = (batch: Priced): string =>
   batch.purchasedOn ?? batch.createdAt;
 
@@ -39,14 +46,12 @@ export function summarizeBatchPricing(
   batches: readonly Priced[],
 ): BatchPricingSummary {
   const active = batches.filter(b => b.status === 'ACTIVE');
-  // A batch recorded at 0.00 is priced at zero, not unpriced — counting it as
-  // unknown makes a fully-known set look partial.
-  const priced = active.filter(b => b.costPerUnit != null);
+  const priced = active.filter(isPriced);
 
   // ALL batches, not just active: consuming the newest would otherwise walk
   // this back to an older acquisition. Newest by when it was bought, so an old
   // receipt confirmed late doesn't pass for the latest purchase.
-  const acquired = batches.filter(b => b.costPerUnit != null);
+  const acquired = batches.filter(isPriced);
   const newest =
     acquired.length > 0
       ? acquired.reduce((latest, b) => {

@@ -1,6 +1,7 @@
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
@@ -8,15 +9,23 @@ import {
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
-import type { AnswerOf } from '#/test-utils/builders/edgeServer';
+import {
+  aRefusal,
+  type AnswerOf,
+  type AnswerOptions,
+} from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderScreenOnDevice,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { addDaysToKey, fromDateKey } from '#domain/dateKey';
-import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  ErrorDisposition,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import {
   CreateMealPlanDocument,
@@ -558,8 +567,13 @@ describe('what the household cannot eat', () => {
     ],
   });
 
+  const FAILED = [aRefusal(TopLevelErrorCode.InternalServerError)];
+
   /** A server that finds peanuts in the ingredients of `recipeIds`. */
-  const findingPeanutsIn = (...recipeIds: readonly string[]) =>
+  const findingPeanutsIn = (
+    recipeIds: readonly string[],
+    options: AnswerOptions = {},
+  ) =>
     making().answersFrom(
       RecipeDietaryAlertsDocument,
       ({ recipeId }): AnswerOf<typeof RecipeDietaryAlertsDocument> => ({
@@ -579,28 +593,41 @@ describe('what the household cannot eat', () => {
           },
         },
       }),
+      options,
     );
 
-  it('is left out of the week, and of what a swap brings', async () => {
-    openPlanner({
-      server: findingPeanutsIn('a', 'c'),
-      recipes: saved('a', 'b', 'c', 'd'),
-      home: withAllergy,
-    });
-    const user = userEvent.setup();
-    await chooseNights(user, 1);
-    await propose(user);
-    expect(shownOn(1)).toEqual(['b']);
+  it.each<[string, AnswerOptions]>([
+    ['', {}],
+    [
+      ', found beside a failure too',
+      {
+        errors: ({ recipeId }) =>
+          recipeId === 'a' || recipeId === 'c' ? FAILED : [],
+      },
+    ],
+  ])(
+    'is left out of the week, and of what a swap brings%s',
+    async (_, options) => {
+      openPlanner({
+        server: findingPeanutsIn(['a', 'c'], options),
+        recipes: saved('a', 'b', 'c', 'd'),
+        home: withAllergy,
+      });
+      const user = userEvent.setup();
+      await chooseNights(user, 1);
+      await propose(user);
+      expect(shownOn(1)).toEqual(['b']);
 
-    await user.press(
-      screen.getByTestId(mealPlanTestIDs.plannerSwap(inDays(1))),
-    );
+      await user.press(
+        screen.getByTestId(mealPlanTestIDs.plannerSwap(inDays(1))),
+      );
 
-    expect(shownOn(1)).toEqual(['d']);
-    expect(
-      screen.queryByText(t('weekPlanner.notChecked')),
-    ).not.toBeOnTheScreen();
-  });
+      expect(shownOn(1)).toEqual(['d']);
+      expect(
+        screen.queryByText(t('weekPlanner.notChecked')),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it.each([
     ['offline', () => useStore.setState({ apiReachable: false }), making()],
@@ -611,6 +638,11 @@ describe('what the household cannot eat', () => {
         RecipeDietaryAlertsDocument,
         new Error('Network request failed'),
       ),
+    ],
+    [
+      'when the server finds nothing beside a failure',
+      () => undefined,
+      findingPeanutsIn([], { errors: FAILED }),
     ],
   ])(
     'is said not to have been checked on each dinner %s',
@@ -758,6 +790,19 @@ describe('accepting the week', () => {
     expect(toastService.error).toHaveBeenCalledTimes(1);
     const [list] = sent(server, CreateShoppingListDocument);
     expect(list?.items).toHaveLength(1);
+  });
+
+  it('misses no suggestions without an account, which has none', async () => {
+    openPlanner({ server: queueing() });
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+    const user = userEvent.setup();
+    await chooseNights(user, 1, 2);
+    await propose(user);
+
+    expect(shownOn(1, 2)).toHaveLength(2);
+    expect(
+      screen.queryByText(t('weekPlanner.savedOnly')),
+    ).not.toBeOnTheScreen();
   });
 
   it('holds the week offline from the saved recipes, and says where they come from', async () => {

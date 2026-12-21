@@ -26,6 +26,7 @@ import { TemplateSection } from '#features/shoppingList/components/listSettings/
 import { SubScreen } from '#components/templates/SubScreen';
 import { reportValidationErrors } from '#utils/validation/common';
 import type { ListSettingsValues } from '#features/shoppingList/hooks/listSettings/useListDetailsSection';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import {
   EMPTY_LIST_SETTINGS,
   listSettingsSchema,
@@ -42,6 +43,7 @@ const ListSettingsContent: React.FC<
 > = ({ route }) => {
   useScreenTransition('ListSettings');
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const { toShareList, toHomeDetail } = useAppNavigation();
   const {
     listId,
@@ -376,14 +378,17 @@ const ListSettingsContent: React.FC<
         templateName={templateName}
       />
 
-      <ReminderSection
-        handleClearReminder={handleClearReminder}
-        handleSetReminderDate={handleSetReminderDate}
-        canEdit={canEdit}
-        listId={listId}
-        reminderDate={reminderDate}
-        isReminderEnabled={isReminderEnabled}
-      />
+      {/* The server sends the reminder. */}
+      {withoutAccount ? null : (
+        <ReminderSection
+          handleClearReminder={handleClearReminder}
+          handleSetReminderDate={handleSetReminderDate}
+          canEdit={canEdit}
+          listId={listId}
+          reminderDate={reminderDate}
+          isReminderEnabled={isReminderEnabled}
+        />
+      )}
 
       {!!listId && !!isOwner && (
         <View>

@@ -9,10 +9,10 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { holdsKind, reachOf } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
+import { REACH_TABLE, type RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
 import {
@@ -34,6 +34,7 @@ import {
   type HomeMembershipRow,
   type HomeRow,
 } from './homeRows.generated';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 const toHome = (row: HomeRow): Home => ({ id: row.id, name: row.name });
 
@@ -244,7 +245,7 @@ export function useHomeListings({
   loading: boolean;
   /** Not every pantry the person reaches is held, and the rest are on their way. */
   pantriesLoading: boolean;
-  refetch: () => Promise<void>;
+  refetch: () => Promise<RefreshOutcome>;
 } {
   const store = heldReplica();
   const stalled = useFeedStalled();
@@ -279,6 +280,30 @@ export function useHomeListings({
       }),
     refetch: readFeedAgain,
   };
+}
+
+/**
+ * The restrictions members share with the home of `pantryId`, as a key that
+ * changes with them; null while the device does not hold that home.
+ */
+export function useSharedNeedsAt(pantryId: string | null): string | null {
+  return useTableRead(
+    pantryId ? heldReplica() : null,
+    [PANTRY_TABLE.name, HOME_TABLE.name],
+    `shared-needs:${pantryId ?? ''}`,
+    store => {
+      const home = rowDb(store)
+        .select({ needs: homeRows.dietaryNeeds })
+        .from(pantryRows)
+        .innerJoin(homeRows, eq(homeRows.id, pantryRows.homeId))
+        .where(eq(pantryRows.id, pantryId ?? ''))
+        .get();
+      return home
+        ? JSON.stringify(home.needs.map(({ restrictions }) => restrictions))
+        : null;
+    },
+    null,
+  );
 }
 
 /**

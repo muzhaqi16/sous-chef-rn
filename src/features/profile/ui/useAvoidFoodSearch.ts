@@ -3,7 +3,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useUnavailableReason } from '#store/useAppStore';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import type { AvoidableFood } from '#features/profile/domain/avoidableFood';
@@ -53,7 +53,8 @@ export function useAvoidFoodSearch({
   avoided: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
-  const offline = useIsApiUnavailable();
+  const unavailable = useUnavailableReason();
+  const offline = unavailable !== null;
   const categories = useCategoryIndex();
   // The term last searched; only `useAutocompleteSearch` sets it, at 3+ characters.
   const [term, setTerm] = useState('');
@@ -111,7 +112,8 @@ export function useAvoidFoodSearch({
     suggestions,
     searchTerm,
     searching: loading,
-    offline,
+    /** Why no food can be searched for; null when it can. */
+    unavailable,
     noMatches: answered && !error && results.length === 0,
     failure:
       answered && error

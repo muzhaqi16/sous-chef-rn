@@ -25,7 +25,8 @@ interface ListTemplateProps<TItem extends { id: string } = { id: string }> {
     left?: SwipeAction[];
     right?: SwipeAction[];
   };
-  onRefresh?: () => Promise<void>;
+  refreshing?: boolean;
+  onRefresh?: () => void | Promise<void>;
   emptyState?: EmptyStateConfig;
 
   ListHeaderComponent?:
@@ -62,7 +63,8 @@ interface CustomListComponentProps<
     left?: SwipeAction[];
     right?: SwipeAction[];
   };
-  onRefresh: () => Promise<void>;
+  refreshing: boolean;
+  onRefresh: () => void | Promise<void>;
   ListHeaderComponent?:
     | React.ComponentType<unknown>
     | React.ReactElement
@@ -85,7 +87,8 @@ export const ListTemplate = <TItem extends { id: string } = { id: string }>({
   items = [],
   onItemPress = () => {},
   itemSwipeActions,
-  onRefresh = async () => {},
+  refreshing = false,
+  onRefresh = () => {},
   emptyState,
 
   ListHeaderComponent,
@@ -120,6 +123,7 @@ export const ListTemplate = <TItem extends { id: string } = { id: string }>({
           items={items}
           onItemPress={isLoading ? () => {} : onItemPress}
           itemSwipeActions={isLoading ? undefined : itemSwipeActions}
+          refreshing={refreshing}
           onRefresh={onRefresh}
           ListHeaderComponent={ListHeaderComponent}
           ListFooterComponent={ListFooterComponent}
@@ -135,6 +139,7 @@ export const ListTemplate = <TItem extends { id: string } = { id: string }>({
           }
           onItemPress={isLoading ? () => {} : onItemPress}
           itemSwipeActions={isLoading ? undefined : itemSwipeActions}
+          refreshing={refreshing}
           onRefresh={onRefresh}
           ListHeaderComponent={ListHeaderComponent}
           ListFooterComponent={ListFooterComponent}

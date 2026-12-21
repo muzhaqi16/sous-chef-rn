@@ -12,7 +12,10 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import type { RecipeResult } from '#features/recipes/domain/discovery';
-import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
+import {
+  DEFAULT_FILTERS,
+  type RecipeFilters,
+} from '#features/recipes/utils/recipeFilterOptions';
 import {
   Diet,
   Intolerance,
@@ -57,8 +60,45 @@ const network = (pageFor: (after: unknown) => ReturnType<typeof page>) =>
     pageFor(after),
   );
 
-const renderSearch = (server: EdgeServer, seed: Seed[] = []) =>
-  renderHookOnDevice(() => useRecipeSearch(), { link: server.link, seed });
+const renderSearch = (
+  server: EdgeServer,
+  seed: Seed[] = [],
+  buildFlags = { ingredientSearchFilters: false },
+) =>
+  renderHookOnDevice(() => useRecipeSearch(), {
+    link: server.link,
+    seed,
+    buildFlags,
+  });
+
+/** What eggs and spinach make, the API answering each request in turn. */
+const ingredientNetwork = (
+  answer: (variables: Record<string, unknown>) => {
+    matches: { recipe: { providerRecipeId: string; name: string } }[];
+    isCatalogAvailable: boolean;
+  },
+) =>
+  new EdgeServer().answersFrom(
+    CatalogRecipesByIngredientsDocument,
+    variables => ({
+      catalogRecipesByIngredients: answer(variables),
+    }),
+  );
+
+/** The time limit a request's filters set, as text. */
+const minutesOf = (filters: unknown): string =>
+  typeof filters === 'object' &&
+  filters !== null &&
+  'maxReadyTimeMinutes' in filters
+    ? String(filters.maxReadyTimeMinutes)
+    : 'any time';
+
+const VEGETARIAN_DINNER_IN_30: RecipeFilters = {
+  diet: [Diet.Vegetarian],
+  intolerances: [],
+  mealType: RecipeCategory.Dinner,
+  maxReadyTime: 30,
+};
 
 /** The results as their source and id, in the order listed. */
 const listed = (results: readonly RecipeResult[]) =>
@@ -195,37 +235,78 @@ describe('useRecipeSearch', () => {
     const outcome = await settled(() => result.current.loadMore());
 
     expect(outcome).toEqual({ status: 'shown', partial: true });
+    expect(result.current.partial).toBe(true);
     expect(listed(result.current.rows)).toEqual(['recipe r-1', 'recipe r-2']);
     expect(result.current.hasMore).toBe(false);
   });
 
-  it('lets a newer search win over one still in flight', async () => {
-    const server = new EdgeServer()
-      .answersFrom(SearchRecipesConnectionDocument, ({ query }) =>
-        page([held(`r-${String(query)}`, String(query))]),
-      )
-      .holds(SearchRecipesConnectionDocument, {
-        when: ({ query }) => query === 'old',
+  it.each([
+    {
+      mode: 'by text',
+      document: SearchRecipesConnectionDocument,
+      server: () =>
+        new EdgeServer()
+          .answersFrom(SearchRecipesConnectionDocument, ({ query }) =>
+            page([held(`r-${String(query)}`, String(query))]),
+          )
+          .holds(SearchRecipesConnectionDocument, {
+            when: ({ query }) => query === 'old',
+          }),
+      older: (search: Search) => search.current.search('old', DEFAULT_FILTERS),
+      newer: (search: Search) => search.current.search('new', DEFAULT_FILTERS),
+      shown: ['recipe r-new'],
+    },
+    {
+      mode: 'by ingredients, under other filters',
+      document: CatalogRecipesByIngredientsDocument,
+      server: () =>
+        ingredientNetwork(({ filters }) => ({
+          matches: [
+            {
+              recipe: {
+                providerRecipeId: `in ${minutesOf(filters)}`,
+                name: 'Frittata',
+              },
+            },
+          ],
+          isCatalogAvailable: true,
+        })).holds(CatalogRecipesByIngredientsDocument, {
+          when: ({ filters }) => minutesOf(filters) === '30',
+        }),
+      older: (search: Search) =>
+        search.current.searchByIngredients(['Eggs'], VEGETARIAN_DINNER_IN_30),
+      newer: (search: Search) =>
+        search.current.searchByIngredients(['Eggs'], {
+          ...VEGETARIAN_DINNER_IN_30,
+          maxReadyTime: 15,
+        }),
+      shown: ['pantry in 15'],
+    },
+  ])(
+    'lets a newer search win over one still in flight, $mode',
+    async ({ document, server: serving, older, newer, shown }) => {
+      const server = serving();
+      const { result } = renderSearch(server, [], {
+        ingredientSearchFilters: true,
       });
-    const { result } = renderSearch(server);
 
-    let older: Promise<SearchOutcome> = Promise.resolve({
-      status: 'superseded',
-    });
-    act(() => {
-      older = result.current.search('old', DEFAULT_FILTERS);
-    });
-    await server.receives(SearchRecipesConnectionDocument);
-    expect(result.current.loading).toBe(true);
-    await settled(() => result.current.search('new', DEFAULT_FILTERS));
-    await server.release(SearchRecipesConnectionDocument);
-    const outcome = await settled(() => older);
+      let inFlight: Promise<SearchOutcome> = Promise.resolve({
+        status: 'superseded',
+      });
+      act(() => {
+        inFlight = older(result);
+      });
+      await server.receives(document);
+      expect(result.current.loading).toBe(true);
+      await settled(() => newer(result));
+      await server.release(document);
+      const outcome = await settled(() => inFlight);
 
-    expect(outcome).toEqual({ status: 'superseded' });
-    expect(result.current.query).toBe('new');
-    expect(listed(result.current.rows)).toEqual(['recipe r-new']);
-    expect(result.current.loading).toBe(false);
-  });
+      expect(outcome).toEqual({ status: 'superseded' });
+      expect(listed(result.current.rows)).toEqual(shown);
+      expect(result.current.loading).toBe(false);
+    },
+  );
 
   it.each([
     {
@@ -319,7 +400,12 @@ describe('useRecipeSearch', () => {
 
       expect(outcome).toEqual({ status: 'failed', failure });
       expect(result.current.rows).toEqual([]);
+      expect(result.current.failure).toBe(failure);
       expect(result.current.waitingForApi).toBe(false);
+
+      server.recovers(SearchRecipesConnectionDocument);
+      await settled(() => result.current.retry(DEFAULT_FILTERS));
+      expect(result.current.failure).toBeNull();
     },
   );
 
@@ -341,7 +427,7 @@ describe('useRecipeSearch', () => {
     expect(result.current.loadingMore).toBe(false);
   });
 
-  it('searches by ingredients: one page of what they make, named as the API counts them', async () => {
+  it('searches by ingredients: one page of what they make, named as the API counts them, unfiltered while filters narrow text alone', async () => {
     const server = network(() => page([]));
     server.answers(CatalogRecipesByIngredientsDocument, {
       catalogRecipesByIngredients: {
@@ -362,7 +448,7 @@ describe('useRecipeSearch', () => {
     ];
 
     const outcome = await settled(() =>
-      result.current.searchByIngredients(names),
+      result.current.searchByIngredients(names, VEGETARIAN_DINNER_IN_30),
     );
 
     expect(outcome).toEqual({ status: 'shown', partial: false });
@@ -382,7 +468,110 @@ describe('useRecipeSearch', () => {
       recipe: { providerRecipeId: '42', name: 'Tomato pasta' },
     });
     expect(result.current.query).toBe('');
+    expect(result.current.filtered).toBe(false);
     expect(result.current.hasMore).toBe(false);
+  });
+
+  it('searches by ingredients under the filters, which a change, a pull and a clear send again for the same ingredients', async () => {
+    const server = ingredientNetwork(({ filters }) => ({
+      matches: [
+        {
+          recipe: {
+            providerRecipeId: JSON.stringify(filters),
+            name: 'Spinach frittata',
+          },
+        },
+      ],
+      isCatalogAvailable: true,
+    }));
+    const { result } = renderSearch(server, [], {
+      ingredientSearchFilters: true,
+    });
+    const in15 = { ...VEGETARIAN_DINNER_IN_30, maxReadyTime: 15 };
+
+    await settled(() =>
+      result.current.searchByIngredients(
+        ['Eggs', 'Spinach'],
+        VEGETARIAN_DINNER_IN_30,
+      ),
+    );
+    expect(result.current.filtered).toBe(true);
+    await settled(() => result.current.rerun(in15));
+    await settled(() => result.current.retry(in15));
+    await settled(() => result.current.rerun(DEFAULT_FILTERS));
+
+    const vegetarianDinner = {
+      diets: [Diet.Vegetarian],
+      recipeCategory: RecipeCategory.Dinner,
+    };
+    expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([
+      {
+        ingredientNames: ['eggs', 'spinach'],
+        first: 25,
+        filters: { ...vegetarianDinner, maxReadyTimeMinutes: 30 },
+      },
+      {
+        ingredientNames: ['eggs', 'spinach'],
+        first: 25,
+        filters: { ...vegetarianDinner, maxReadyTimeMinutes: 15 },
+      },
+      {
+        ingredientNames: ['eggs', 'spinach'],
+        first: 25,
+        filters: { ...vegetarianDinner, maxReadyTimeMinutes: 15 },
+      },
+      { ingredientNames: ['eggs', 'spinach'], first: 25, filters: {} },
+    ]);
+    // One page, read and nothing written: a search changes no stock.
+    expect(listed(result.current.rows)).toEqual(['pantry {}']);
+    expect(result.current.hasMore).toBe(false);
+    expect(new Set(server.received.map(request => request.operation))).toEqual(
+      new Set(['CatalogRecipesByIngredients']),
+    );
+  });
+
+  it('says an ingredient search the catalog could not finish is partial', async () => {
+    const server = ingredientNetwork(() => ({
+      matches: [],
+      isCatalogAvailable: false,
+    }));
+    const { result } = renderSearch(server, [], {
+      ingredientSearchFilters: true,
+    });
+
+    const outcome = await settled(() =>
+      result.current.searchByIngredients(['Eggs'], VEGETARIAN_DINNER_IN_30),
+    );
+
+    expect(outcome).toEqual({ status: 'shown', partial: true });
+    expect(result.current.partial).toBe(true);
+    expect(result.current.rows).toEqual([]);
+  });
+
+  it('shows nothing another ingredient search found when one cannot reach the API, and waits for it', async () => {
+    const server = ingredientNetwork(() => ({
+      matches: [{ recipe: { providerRecipeId: '42', name: 'Frittata' } }],
+      isCatalogAvailable: true,
+    }));
+    const { result } = renderSearch(server, [], {
+      ingredientSearchFilters: true,
+    });
+    await settled(() =>
+      result.current.searchByIngredients(['Eggs'], DEFAULT_FILTERS),
+    );
+
+    useStore.setState({ isOnline: true, apiReachable: false });
+    server.fails(
+      CatalogRecipesByIngredientsDocument,
+      new Error('Network request failed'),
+    );
+    const outcome = await settled(() =>
+      result.current.searchByIngredients(['Eggs'], VEGETARIAN_DINNER_IN_30),
+    );
+
+    expect(outcome).toEqual({ status: 'failed', failure: 'offline' });
+    expect(result.current.rows).toEqual([]);
+    expect(result.current.waitingForApi).toBe(true);
   });
 
   it('asks for no more on scroll after a page the catalog cut short', async () => {
@@ -445,7 +634,9 @@ describe('useRecipeSearch', () => {
     });
     const { result } = renderSearch(server);
 
-    await settled(() => result.current.searchByIngredients(['Tomato']));
+    await settled(() =>
+      result.current.searchByIngredients(['Tomato'], DEFAULT_FILTERS),
+    );
     await settled(() => result.current.retry(DEFAULT_FILTERS));
     expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([
       { ingredientNames: ['tomato'], first: 25 },

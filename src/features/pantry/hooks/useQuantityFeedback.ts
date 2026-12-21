@@ -44,16 +44,13 @@ export function actionConversionOptions(
         ? shared.netWeightUnit
         : shared.trackingUnit,
     trackingDisplayAsFraction: shared.displayAsFractionOf(trackingUnitId),
-    conversionRatio: shared.isDualTracked
-      ? null
-      : shared.selectedUnitInfo?.conversionRatio ?? null,
+    convertHere: shared.convertHere,
   };
 }
 
 /**
  * Shared quantity feedback for consume / waste modals. A dual-tracked item's
- * input converts to net weight through the API; what is left reads as the row
- * will.
+ * input converts to its net weight; what is left reads as the row will.
  */
 export function useQuantityFeedback(
   inputQuantity: number | null,

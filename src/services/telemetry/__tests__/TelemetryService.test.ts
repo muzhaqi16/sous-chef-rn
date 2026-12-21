@@ -1,11 +1,12 @@
 import { logger } from '#utils/environment';
+import { ensureDeviceId } from '#services/auth/deviceId';
 import { TelemetryService } from '../TelemetryService';
 import { setTelemetryStateSource } from '../telemetryState';
 import type { TelemetryConfig } from '../types';
 
-// Mutable so individual tests can simulate consent being granted/denied, not
-// yet read, and the device going offline.
-let mockUserConsent: boolean | null = null;
+// Mutable so individual tests can simulate consent being given or not, not yet
+// read, and the device going offline.
+let mockUsageConsent = true;
 let mockIsOnline = true;
 let mockConsentKnown = true;
 let mockAnnounceConsentKnown: (() => void) | undefined;
@@ -14,13 +15,16 @@ setTelemetryStateSource({
   onConsentKnown: listener => {
     mockAnnounceConsentKnown = listener;
   },
-  userConsent: () => mockUserConsent,
+  usageConsent: () => mockUsageConsent,
   isOnline: () => mockIsOnline,
 });
 
+/** Past the first backoff window, jitter included. */
+const FLUSH_RETRY_MS = 6_250;
+
 /** The saved choices finish loading, as the store announces it. */
-const readSavedConsent = (consent: boolean | null): void => {
-  mockUserConsent = consent;
+const readSavedConsent = (consent: boolean): void => {
+  mockUsageConsent = consent;
   mockConsentKnown = true;
   mockAnnounceConsentKnown?.();
 };
@@ -156,13 +160,36 @@ const metricBatches = () =>
       ]);
   });
 
+/** The fields of every record sent, oldest first. */
+const sentExtras = () =>
+  logBatches()
+    .flat()
+    .map(({ extra }) => extra);
+
+/** What ties a record to an install and to its launch. */
+const IDENTIFIED = {
+  device_id: expect.any(String),
+  session_id: expect.any(String),
+};
+
+const expectAnonymous = (extras: Record<string, unknown>[]) => {
+  expect(extras).not.toEqual([]);
+  for (const extra of extras) {
+    expect(Object.keys(extra).filter(key => /_?id$/i.test(key))).toEqual([]);
+  }
+};
+
 describe('TelemetryService', () => {
+  beforeAll(async () => {
+    await ensureDeviceId();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     collector.mockReset();
     collector.mockResolvedValue(answer(200));
     jest.useFakeTimers();
-    mockUserConsent = null; // default: consent not denied
+    mockUsageConsent = true; // default: usage data may name the device
     mockIsOnline = true; // default: device online
     mockConsentKnown = true; // default: the saved choices are read
   });
@@ -508,32 +535,10 @@ describe('TelemetryService', () => {
         ).toBe(false);
       });
 
-      it('is false once the user has denied consent', () => {
-        mockUserConsent = false;
-        expect(
-          telemetry({
-            enabled: true,
-            enableLogs: true,
-            minLogLevel: 'debug',
-          }).isLevelEnabled('error'),
-        ).toBe(false);
+      it('does not depend on consent', () => {
+        mockUsageConsent = false;
+        expect(prodLike().isLevelEnabled('warn')).toBe(true);
       });
-    });
-
-    it('emits nothing when the user has denied consent', async () => {
-      mockUserConsent = false;
-      const service = telemetry({
-        enabled: true,
-        enableLogs: true,
-        enableMetrics: true,
-      });
-
-      service.log('error', 'should not ship'); // error would normally auto-flush
-      service.incrementCounter('should_not_ship_total');
-      await service.flush();
-
-      expect(logBatches()).toEqual([]);
-      expect(metricBatches()).toEqual([]);
     });
 
     describe('before the saved consent is read', () => {
@@ -544,7 +549,7 @@ describe('TelemetryService', () => {
           enableMetrics: true,
         });
 
-      it('holds an error, then sends it once consent is read as not declined', async () => {
+      it('holds an error, then sends it once consent is read', async () => {
         mockConsentKnown = false;
         const service = createService();
 
@@ -552,7 +557,7 @@ describe('TelemetryService', () => {
         await service.flush();
         expect(logBatches()).toEqual([]);
 
-        readSavedConsent(null);
+        readSavedConsent(true);
         await jest.runOnlyPendingTimersAsync();
 
         expect(logBatches()).toContainEqual([
@@ -569,7 +574,7 @@ describe('TelemetryService', () => {
         }
         await service.flush();
         expect(logBatches()).toEqual([]);
-        readSavedConsent(null);
+        readSavedConsent(true);
         await service.flush();
 
         const [sent] = logBatches();
@@ -578,19 +583,28 @@ describe('TelemetryService', () => {
         expect(sent?.[999]?.message).toBe('held 1000');
       });
 
-      it('discards everything held once consent is read as declined', async () => {
+      it('takes the saved choice as the one it was made under', async () => {
         mockConsentKnown = false;
         const service = createService();
-
-        service.log('error', 'should not ship');
-        service.incrementCounter('should_not_ship_total');
-        readSavedConsent(false);
+        service.log('error', 'early failure');
+        readSavedConsent(true);
         await jest.runOnlyPendingTimersAsync();
 
-        mockUserConsent = null;
+        expect(sentExtras()).toEqual([expect.objectContaining(IDENTIFIED)]);
+      });
+
+      it('stays anonymous when the person says yes before it is sent', async () => {
+        mockConsentKnown = false;
+        mockIsOnline = false; // the flush keeps what it holds
+        const service = createService();
+        service.log('warn', 'made before the choice was read');
+        readSavedConsent(false);
+
+        mockUsageConsent = true;
+        mockIsOnline = true;
         await service.flush();
-        expect(logBatches()).toEqual([]);
-        expect(metricBatches()).toEqual([]);
+
+        expectAnonymous(sentExtras());
       });
 
       // A push handled with the app closed: nothing else loads the store.
@@ -624,7 +638,7 @@ describe('TelemetryService', () => {
           onConsentKnown: listener => {
             announce = listener;
           },
-          userConsent: () => null,
+          usageConsent: () => true,
           isOnline: () => true,
         });
         announce?.();
@@ -636,28 +650,6 @@ describe('TelemetryService', () => {
         ]);
         expect(metricBatches()).not.toEqual([]);
       });
-    });
-
-    it('sends nothing it held once consent is withdrawn mid-session', async () => {
-      mockIsOnline = false; // the flush keeps what it holds
-      const service = telemetry({
-        enabled: true,
-        enableLogs: true,
-        enableMetrics: true,
-      });
-
-      service.log('warn', 'recorded under consent');
-      service.incrementCounter('recorded_total');
-      await service.flush();
-
-      mockUserConsent = false;
-      mockIsOnline = true;
-      await service.flush();
-      mockUserConsent = null;
-      await service.flush();
-
-      expect(logBatches()).toEqual([]);
-      expect(metricBatches()).toEqual([]);
     });
 
     it('redacts sensitive values before buffering', async () => {
@@ -1018,16 +1010,6 @@ describe('TelemetryService', () => {
       );
     });
 
-    it('ships nothing when the person declined telemetry', async () => {
-      mockUserConsent = false;
-      const service = prodLike();
-      service.trackActivity('app_launched');
-      await service.flush();
-
-      expect(logBatches()).toEqual([]);
-      expect(metricBatches()).toEqual([]);
-    });
-
     it('ships no record when logs are switched off', async () => {
       const service = telemetry({
         enabled: true,
@@ -1156,6 +1138,89 @@ describe('TelemetryService', () => {
           }),
         ]),
       );
+    });
+  });
+
+  // ------------------------------------------------------------------ consent
+  describe('consent', () => {
+    const started = () =>
+      telemetry({
+        enabled: true,
+        enableLogs: true,
+        enableMetrics: true,
+        minLogLevel: 'warn',
+      });
+
+    it('names the install, the launch and the data with consent', async () => {
+      const service = started();
+      service.trackEvent('delete_item', { item_id: 'milk' });
+      await service.flush();
+
+      expect(sentExtras()).toEqual([
+        expect.objectContaining({ ...IDENTIFIED, item_id: 'milk' }),
+      ]);
+    });
+
+    it('counts a person who has not consented, naming nothing of theirs', async () => {
+      mockUsageConsent = false;
+      const service = started();
+      service.trackScreenView('PantryMain');
+      service.trackActivity('app_launched');
+      service.trackEvent('delete_item', { item_id: 'milk' });
+      service.log('error', 'it broke', { pantry_id: 'pantry-1' });
+      await service.flush();
+
+      expectAnonymous(sentExtras());
+      expect(
+        logBatches()
+          .flat()
+          .map(({ message }) => message),
+      ).toEqual([
+        'Screen: PantryMain',
+        'Activity: app_launched',
+        'Event: delete_item',
+        'it broke',
+      ]);
+      expect(sentExtras()[0]).toMatchObject({
+        screen_name: 'PantryMain',
+        app_version: expect.any(String),
+        device_type: 'physical',
+      });
+      expect(metricBatches().flat()).toContainEqual(
+        expect.objectContaining({ name: 'screen_views_total', value: 1 }),
+      );
+    });
+
+    it('sends what it holds anonymously once consent is withdrawn', async () => {
+      const service = started();
+      collector.mockRejectedValueOnce(NETWORK_DOWN);
+      service.log('warn', 'made under consent');
+      await service.flush(); // refused, so held again
+
+      mockUsageConsent = false;
+      jest.advanceTimersByTime(FLUSH_RETRY_MS);
+      collector.mockClear();
+      await service.flush();
+
+      expectAnonymous(sentExtras());
+    });
+
+    it('names only what is recorded from a yes on', async () => {
+      mockUsageConsent = false;
+      const service = started();
+      collector.mockRejectedValueOnce(NETWORK_DOWN);
+      service.log('warn', 'before the yes');
+      await service.flush(); // refused, so held again
+
+      mockUsageConsent = true;
+      service.log('warn', 'after the yes');
+      jest.advanceTimersByTime(FLUSH_RETRY_MS);
+      collector.mockClear();
+      await service.flush();
+
+      const [before, after] = sentExtras();
+      expectAnonymous([before!]);
+      expect(after).toMatchObject(IDENTIFIED);
     });
   });
 

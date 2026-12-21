@@ -131,7 +131,7 @@ describe('usePantryItemDetailData: a stack the server holds nothing for', () => 
 
     expect(result.current.deletedOnServer).toBe(true);
     expect(result.current.item).toBeNull();
-    expect(result.current.itemError).toBeUndefined();
+    expect(result.current.loadFailed).toBe(false);
   });
 
   it('reads a NOT_FOUND refusal as removed', async () => {
@@ -168,7 +168,7 @@ describe('usePantryItemDetailData: a stack the server holds nothing for', () => 
     const { result } = detailOver(server);
     await server.answered(GetPantryItemDocument);
 
-    expect(result.current.itemError).toBeDefined();
+    expect(result.current.loadFailed).toBe(true);
     expect(result.current.itemLoading).toBe(false);
     expect(result.current.deletedOnServer).toBe(false);
     expect(result.current.item?.name).toBe('Milk');

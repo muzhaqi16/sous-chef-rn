@@ -6,6 +6,7 @@ import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import type { HouseholdCheck } from '#domain/dietary';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface DietaryCheckNoteProps {
   check: HouseholdCheck;
@@ -29,6 +30,10 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
   onRetry,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
+
+  // With nothing to check for, an account would add nothing to say here.
+  if (withoutAccount && !restrictionsApply) return null;
 
   if (check === 'unchecked' || check === 'failed') {
     return (
@@ -37,6 +42,8 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
           {t(
             check === 'failed'
               ? 'dietaryAlerts.checkFailed'
+              : withoutAccount
+              ? 'dietaryAlerts.needsAccount'
               : 'dietaryAlerts.needsConnection',
           )}
         </Text>

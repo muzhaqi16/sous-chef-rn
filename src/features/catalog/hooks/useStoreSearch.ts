@@ -1,6 +1,6 @@
 import { skipToken, useLazyQuery, useQuery } from '@apollo/client/react';
 import { logger } from '#utils/environment';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useUnavailableReason } from '#store/useAppStore';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { filterByTerm, matchesTerm } from '#hooks/search/useLocalSearch';
 import { ErrorCode, StorePlaceCategory } from '#graphql/generated/schemaTypes';
@@ -85,7 +85,8 @@ export function useStoreSearch({
   listBeforeTyping = true,
   maxResults = 10,
 }: StoreSearchOptions = {}) {
-  const isOffline = useIsApiUnavailable();
+  const unavailable = useUnavailableReason();
+  const isOffline = unavailable !== null;
   const { stores: usualStores } = useUsualStores(household?.homeId ?? null, {
     skip: !household,
   });
@@ -230,6 +231,7 @@ export function useStoreSearch({
         : null,
     /** The zip searched near is not one the API has on file. */
     zipRefused: refusal?.code === ErrorCode.ValidationFailed,
-    isOffline,
+    /** Why only the held stores were searched; null when the API was asked. */
+    unavailable,
   };
 }

@@ -38,10 +38,9 @@ orchestrated together".
 
 ## Layout animations run on the new engine
 
-Reanimated's new layout-animation engine is the default, and the app runs on it. The app
-has 36 `entering`/`exiting`/`layout` props in 16 files, none of them an `exiting` on a view
-that stays in the flow (below). The ones that break visibly when the
-engine regresses are listed under [Device checks](#device-checks).
+Reanimated's new layout-animation engine is the default, and the app runs on it. The
+`entering`/`exiting`/`layout` props that break visibly when the engine regresses are
+listed under [Device checks](#device-checks).
 
 ### `exiting` runs when an ancestor unmounts
 
@@ -104,22 +103,22 @@ fallback turns them off too:
 }
 ```
 
-Report the regression upstream: the legacy engine is a stopgap. The flag is also the maintainers' workaround for
-[#10734](https://github.com/software-mansion/react-native-reanimated/issues/10734), an
-Android SIGSEGV in `MountingCoordinator::pullTransaction` that is still open.
+Report the regression upstream: the legacy engine is a stopgap.
 
 ## Upgrading Reanimated
 
-- **Bump Reanimated and Worklets in one command.** Each Reanimated minor pins one Worklets
-  minor (`react-native-worklets@0.14.x` for 4.8), and each pins a range of React Native
-  minors that `pod install` and Gradle enforce (`compatibility.json` in the package). Both
-  are native: run `pod install`, then rebuild iOS and Android.
+- **Bump Reanimated and Worklets in one command.** `compatibility.json` in the Reanimated
+  package lists the Worklets versions and the React Native minors each Reanimated minor
+  takes, and `pod install` and Gradle enforce it. Both are native: run `pod install`, then
+  rebuild iOS and Android.
 - **Run the Babel gate:** `npm run check:compiler-bailouts`. It compiles through the Worklets
   Babel plugin, which has to stay last.
 - **Re-check reduce motion on a device:** with the OS setting on, a `withTiming`, `withSpring`, `withRepeat` and an entering builder finish at once (no probe: under Jest, worklets' mock never reduces an animation).
-- **Check the deep imports into Reanimated.** `react-native-gesture-handler` imports
-  `react-native-reanimated/src/createAnimatedComponent/NativeEventsManager`, and
-  `@shopify/react-native-skia` imports `react-native-reanimated/lib/typescript/commonTypes`.
+- **Check the deep imports into Reanimated.** `@shopify/react-native-skia` names
+  `react-native-reanimated/lib/typescript/commonTypes` in its types only, so a moved file
+  breaks nothing at run time. `react-native-gesture-handler` probes
+  `react-native-reanimated/src/createAnimatedComponent/AnimatedComponent` for
+  `_refreshComponentRef` and goes on without it, with no error.
 - **Jest is no signal.** `__tests__/setup/mocks/react-native-reanimated.js` replaces the
   library wholesale, so a green suite says nothing about the engine.
 - **Run the [device checks](#device-checks)**, on a release build for anything that looks
@@ -140,10 +139,8 @@ switch tabs mid-fade.
 - `src/components/performance/DeferredScreen.tsx`: the placeholder crossfade on the Pantry,
   Meal plan, Recipes and Shopping list tabs
 
-**Layout transitions driven by state or the keyboard:**
+**Layout transitions driven by state:**
 
-- `src/features/auth/components/AuthFormTemplate.tsx`: `LinearTransition` timed to the
-  keyboard. Open and dismiss the keyboard, and drag-dismiss it, on login and register.
 - `src/features/home/screens/HomeManagement.tsx`: the staggered home rows on first paint
 - `src/features/profile/screens/DietaryProfileScreen.tsx`: staggered `FadeIn` sections
   with `LinearTransition`
@@ -174,12 +171,6 @@ code row (Share List, public sharing on and off), the Homes create/join form and
 mode's store field.
 
 **Small enter/exit toggles:** `StorageLocationAdvancedSection`, `EmptyState`, `HomeStats`
-
-## The keyboard handler's `[]` stays
-
-`AuthFormTemplate.tsx` passes `[]` as the deps of `useGenericKeyboardHandler`. Keep it:
-keyboard-controller uses it as the deps of its own `useLayoutEffect`, so removing it
-re-registers the keyboard handler on every render.
 
 ## Shared element transitions
 

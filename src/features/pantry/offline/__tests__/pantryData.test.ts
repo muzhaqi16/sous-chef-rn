@@ -11,6 +11,8 @@ import {
   queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { theKitchenUnits } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import type {
@@ -388,7 +390,32 @@ describe('a recount', () => {
     });
   });
 
-  // Only the server converts a figure stated in another unit.
+  it('counts a stack in another unit that converts to its own', async () => {
+    const rice = aPantryItem({
+      id: 'jars',
+      quantity: 2,
+      unit: { symbol: 'kg', type: 'WEIGHT' },
+    });
+    const server = new EdgeServer().answers(AdjustPantryItemQuantityDocument, {
+      adjustPantryItemQuantity: null,
+    });
+    const writes = onDevice(server, [
+      aPantry({ id: 'p1', items: [rice] }),
+      theKitchenUnits(),
+    ]);
+
+    await act(async () => {
+      await writes.current.adjustQuantity('jars', {
+        newQuantity: 750,
+        reason: 'Recount',
+        units: { newQuantityUnitId: 'unit-g' },
+      });
+    });
+
+    expect(writes.current.stack).toMatchObject({ quantity: 0.75 });
+  });
+
+  // Only the server converts a figure no fixed factor joins to the stack's.
   it.each([
     {
       stated: 'the count',
@@ -449,8 +476,26 @@ describe('a package size correction', () => {
     });
   });
 
-  // The batch records its size in oz; only the server converts grams.
-  it('shows a size stated in another unit only once the server has', async () => {
+  it('shows a size stated in another weight as the batch records its own', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [
+      held({ netWeightUnit: { symbol: 'kg', type: 'WEIGHT' } }),
+      theKitchenUnits(),
+    ]);
+
+    act(() => {
+      void correct(writes.current, { amount: 16000, unitId: 'unit-g' });
+    });
+    await server.receives(CorrectPantryItemPackageSizeDocument);
+
+    expect(writes.current.batch).toMatchObject({
+      netWeight: 16,
+      remainingNetWeight: 8,
+    });
+  });
+
+  // The device holds no unit that says what an ounce is in grams.
+  it('shows a size no held unit converts only once the server has', async () => {
     const server = new EdgeServer();
     const writes = onDevice(server);
 
@@ -689,10 +734,10 @@ describe('an edit of a stack', () => {
       changes: { netWeight: 22, netWeightUnitId: 'unit-oz' },
       shows: { netWeight: 22 },
     },
-    // 1 against the stack's ounces would read "1 oz" until the server
-    // restates every batch in pounds.
+    // 1 against the stack's ounces would read "1 oz": the device holds no
+    // unit that says what a pound is.
     {
-      what: 'nothing new for a size stated in another unit',
+      what: 'nothing new for a size no held unit converts',
       changes: { netWeight: 1, netWeightUnitId: 'unit-lb' },
       shows: { netWeight: 32 },
     },
@@ -835,6 +880,122 @@ describe('an edit of a stack', () => {
     buttons?.find(button => button.text === t('labels.refresh'))?.onPress?.();
     expect(catchUp).toHaveBeenCalledTimes(1);
     catchUp.mockRestore();
+  });
+});
+
+describe('without an account', () => {
+  /** Two bags of flour, 1.5 kg of their 2 left. */
+  const flour = aPantryItem({
+    id: 'jars',
+    quantity: 2,
+    unit: { symbol: 'bag' },
+    netWeight: 1,
+    netWeightUnit: { symbol: 'kg', type: 'WEIGHT' },
+    remainingNetWeight: 1.5,
+    batches: [
+      aPantryItemBatch({ id: 'b1', netWeight: 1, remainingNetWeight: 0.5 }),
+      aPantryItemBatch({ id: 'b2', netWeight: 1, remainingNetWeight: 1 }),
+    ],
+  });
+  const onThePhone = () =>
+    onDevice(
+      new EdgeServer(),
+      [
+        aDeviceProfile(),
+        aPantry({ id: 'p1', items: [flour] }),
+        theKitchenUnits(),
+      ],
+      true,
+    );
+
+  it('restates what a stack holds in the unit its new package size is in', async () => {
+    const writes = onThePhone();
+
+    await act(async () => {
+      await writes.current.updatePantryItem('jars', {
+        netWeight: 800,
+        netWeightUnitId: 'unit-g',
+      });
+    });
+
+    expect(writes.current.stack).toMatchObject({
+      netWeight: 800,
+      netWeightUnit: { id: 'unit-g' },
+      remainingNetWeight: 1500,
+    });
+  });
+
+  it.each([
+    [
+      'a package size of another kind',
+      (writes: Writes) =>
+        writes.updatePantryItem('jars', {
+          netWeight: 750,
+          netWeightUnitId: 'unit-mL',
+        }),
+      () => t('errors.field.packageSize'),
+    ],
+    [
+      'a package size in the unit the stack is counted in',
+      (writes: Writes) =>
+        writes.updatePantryItem('jars', {
+          netWeight: 2,
+          netWeightUnitId: 'unit-bag',
+        }),
+      () => t('errors.field.packageSize'),
+    ],
+    [
+      'a recount in a unit nothing converts',
+      (writes: Writes) =>
+        writes.adjustQuantity('jars', {
+          newQuantity: 1,
+          reason: 'Recount',
+          units: { newQuantityUnitId: 'unit-mL' },
+        }),
+      () => t('errors.unitNotConvertible'),
+    ],
+    [
+      'a weight left of another kind',
+      (writes: Writes) =>
+        writes.adjustQuantity('jars', {
+          newQuantity: 1,
+          reason: 'Recount',
+          remainingNetWeight: 300,
+          units: { remainingNetWeightUnitId: 'unit-mL' },
+        }),
+      () => t('errors.unitNotConvertible'),
+    ],
+  ])('refuses %s, and says why', async (_what, write, why) => {
+    const writes = onThePhone();
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await write(writes.current);
+    });
+
+    expect(stands).toBe(false);
+    expect(alertService.alert).toHaveBeenCalledWith(expect.any(String), why());
+    expect(writes.current.stack).toMatchObject({
+      quantity: 2,
+      netWeight: 1,
+      remainingNetWeight: 1.5,
+    });
+  });
+
+  it('refuses a corrected size of another kind on its field', async () => {
+    const writes = onThePhone();
+
+    let refused: string | null | undefined;
+    await act(async () => {
+      refused = await correct(writes.current, {
+        amount: 750,
+        unitId: 'unit-mL',
+        unitType: 'VOLUME',
+      });
+    });
+
+    expect(refused).toBe(t('errors.field.packageSize'));
+    expect(writes.current.batch).toMatchObject({ netWeight: 1 });
   });
 });
 

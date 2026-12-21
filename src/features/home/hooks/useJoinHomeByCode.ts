@@ -5,7 +5,6 @@ import {
 } from '#operations/home/home.generated';
 import { holdsHome } from '#entities/home/homeData';
 import { homeLink } from '#features/home/domain/shareLink';
-import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { useDataState } from '#hooks/app/useDataState';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
@@ -42,12 +41,11 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
     asked ? { variables: { code }, refetchOn: false } : skipToken,
   );
   // A null link is the server's "no match"; a failed read is `undefined`.
-  const held = usePreservedValue(data, undefined, code);
-  const home = homeLink(held?.shareLinkPreview);
+  const home = homeLink(data?.shareLinkPreview);
   const previewState = useDataState({
     loading,
     error,
-    hasResult: held !== undefined,
+    hasResult: data !== undefined,
     isEmpty: !home,
     skipped: !asked,
   });

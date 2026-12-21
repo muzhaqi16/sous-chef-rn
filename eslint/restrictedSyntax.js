@@ -303,9 +303,9 @@ const PRODUCTION_SYNTAX = [
   {
     id: 'combinedUnistyles',
     selector:
-      'ArrayExpression > MemberExpression[object.name=/^(styles|variantStyles\\d*)$/] ~ MemberExpression[object.name=/^(styles|variantStyles\\d*)$/]',
+      ':matches(ObjectExpression > SpreadElement > MemberExpression, ObjectExpression > SpreadElement > CallExpression > MemberExpression.callee)[object.name=/^(styles|variantStyles\\d*)$/]',
     message:
-      "Avoid combining multiple `styles.*` on the same element — Unistyles v3 proxies break when spread by reanimated's StyleSheet.flatten(). Use `const variantStyles = styles.useVariants()` instead.",
+      'Never object-spread a `styles.*` entry — Unistyles loses the order its styles apply in, so an override is unpredictable. Merge in an array, which keeps it: `style={[styles.row, styles.active, { opacity }]}`.',
   },
   {
     id: 'modalPropsOverride',
@@ -377,7 +377,7 @@ const PRODUCTION_SYNTAX = [
     selector:
       "MemberExpression[object.name='NetworkStatus'][property.name='refetch']",
     message:
-      'Do not read a refresh from `NetworkStatus.refetch`: every resync (foreground, API reachable, socket reconnect, queue drained) refetches too, so a spinner or busy state shows for a refresh nobody asked for. Let the refresh set its own flag: `executeRefreshWithFinally(refetch, setRefreshing)` from #utils/finallyHelpers.',
+      'Do not read a refresh from `NetworkStatus.refetch`: every resync (foreground, API reachable, socket reconnect, queue drained) refetches too, so a spinner or busy state shows for a refresh nobody asked for. Let the refresh hold its own flag: `usePullToRefresh(refetch)` from #hooks/app/usePullToRefresh, which also says when it failed.',
   },
   {
     id: 'sqlString',

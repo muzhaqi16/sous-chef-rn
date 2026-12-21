@@ -5,6 +5,8 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { alertService } from '#services/alertService';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { t } from '#i18n';
 import {
   useEmailVerificationActions,
   useVerifiedEmailGate,
@@ -60,6 +62,19 @@ describe('useVerifiedEmailGate', () => {
 
     expect(result.current.requireVerifiedEmail()).toBe(true);
     expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('offers an account to someone using the app without one', () => {
+    const { result } = renderHookOnDevice(() => useVerifiedEmailGate(), {
+      seed: [aDeviceProfile()],
+    });
+
+    expect(result.current.requireVerifiedEmail()).toBe(false);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.neededTitle'),
+      t('withoutAccount.neededBody'),
+      expect.any(Array),
+    );
   });
 
   it('blocks the action and explains why when unverified', () => {

@@ -1,6 +1,6 @@
 import { env } from '#config/env';
 import { getApiRestUrl } from '#apollo/links/apiHealthProbe';
-import { isApiUnavailable } from '#store/networkAccessors';
+import { isApiOutOfReach } from '#store/networkAccessors';
 import {
   sessionAccessToken,
   sessionRefreshToken,
@@ -60,7 +60,7 @@ let drainInFlight: Promise<void> | null = null;
 async function drainOnce(): Promise<void> {
   const pending = await secureStore().loadPendingRevocations();
   for (const revocation of pending) {
-    if (isApiUnavailable()) return;
+    if (isApiOutOfReach()) return;
     const outcome = await postRevoke(revocation);
     // The API is not answering; the next reconnect retries the rest.
     if (outcome === 'retry') return;
@@ -70,7 +70,7 @@ async function drainOnce(): Promise<void> {
 
 /** Revoke every parked token. Single-flight; a no-op while offline. */
 export function drainPendingRevocations(): Promise<void> {
-  if (isApiUnavailable()) return Promise.resolve();
+  if (isApiOutOfReach()) return Promise.resolve();
   drainInFlight ??= drainOnce()
     .catch(error => logger.warn('Pending revocation drain failed:', error))
     .finally(() => {

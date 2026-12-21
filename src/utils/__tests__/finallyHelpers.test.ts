@@ -72,9 +72,6 @@ describe('finallyHelpers', () => {
   });
 
   describe('executeRefreshWithFinally', () => {
-    // Deliberately unchanged: a refetch's failure is already on the query's own
-    // error state, so swallowing here avoids a second message rather than
-    // losing the only one.
     it('swallows a rejection when no handler is given, and clears the flag', async () => {
       const refreshing: boolean[] = [];
 

@@ -15,25 +15,21 @@ import { ModalPicker } from '#components/molecules/ModalPicker';
 import {
   useHapticFeedbackOn,
   useShowNavigationLabels,
-  useUsageDataConsent,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
-import {
-  recordUsageDataConsent,
-  setNavigationLabelsShown,
-} from '#store/accessors';
+import { setNavigationLabelsShown } from '#store/accessors';
 import { setHapticFeedbackOn } from '#store/preferenceAccessors';
-import { telemetryConfig } from '#store/telemetryAccessors';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import {
   useBudgetAndPricesSwitch,
   useStoreModeSwitch,
 } from './useShoppingSwitches';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
-import { Telemetry } from '#services/telemetry';
 import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { useReceiptPhotoConsent } from '#features/receipts/hooks/useReceiptPhotoConsent';
+import { useUsageConsent } from '#features/profile/hooks/useUsageConsent';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
 export const AppSettingsScreen: React.FC = () => {
@@ -62,6 +58,7 @@ export const AppSettingsScreen: React.FC = () => {
   const hapticFeedbackEnabled = useHapticFeedbackOn();
   const showNavigationLabels = useShowNavigationLabels();
 
+  const withoutAccount = useUsesWithoutAccount();
   const receiptPhotos = useReceiptPhotoConsent();
   // The switch shows the account's answer, so one not recorded springs back.
   const handleReceiptPhotosChange = async (isGranted: boolean) => {
@@ -69,14 +66,7 @@ export const AppSettingsScreen: React.FC = () => {
     if (outcome === 'failed') toastService.error(t('settings.updateFailed'));
   };
 
-  // Telemetry consent
-  const userConsent = useUsageDataConsent();
-
-  const handleConsentChange = (consent: boolean) => {
-    recordUsageDataConsent(consent);
-    // Immediately update running telemetry service to respect new consent
-    Telemetry.updateConfig(telemetryConfig());
-  };
+  const { usageConsent, setUsageConsent } = useUsageConsent();
 
   /**
    * No `loading` on the switches: `SettingSwitch` forwards it to `disabled`,
@@ -210,20 +200,22 @@ export const AppSettingsScreen: React.FC = () => {
           trailingIcon="refresh"
           onPress={handleReplayTips}
         />
-        <SettingSwitch
-          testID={profileTestIDs.settingsReceiptPhotosSwitch}
-          title={t('receipts.photoSetting.title')}
-          description={t(
-            receiptPhotos.canAnswer
-              ? 'receipts.photoSetting.description'
-              : 'errors.notAvailableOffline',
-          )}
-          value={receiptPhotos.consent === 'granted'}
-          disabled={!receiptPhotos.canAnswer}
-          onValueChange={value => {
-            void handleReceiptPhotosChange(value);
-          }}
-        />
+        {withoutAccount ? null : (
+          <SettingSwitch
+            testID={profileTestIDs.settingsReceiptPhotosSwitch}
+            title={t('receipts.photoSetting.title')}
+            description={t(
+              receiptPhotos.canAnswer
+                ? 'receipts.photoSetting.description'
+                : 'errors.notAvailableOffline',
+            )}
+            value={receiptPhotos.consent === 'granted'}
+            disabled={!receiptPhotos.canAnswer}
+            onValueChange={value => {
+              void handleReceiptPhotosChange(value);
+            }}
+          />
+        )}
       </SettingsSection>
 
       <SettingsSection title={t('settings.experience')}>
@@ -254,8 +246,8 @@ export const AppSettingsScreen: React.FC = () => {
           testID={profileTestIDs.settingsShareUsageDataSwitch}
           title={t('settings.shareUsageData')}
           description={t('settings.shareUsageDataDesc')}
-          value={userConsent ?? true}
-          onValueChange={handleConsentChange}
+          value={usageConsent}
+          onValueChange={setUsageConsent}
         />
       </SettingsSection>
 

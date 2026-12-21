@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { answerPushAsk } from '#store/accessors';
-import { usePushAskAnswered, useUser } from '#store/useAppStore';
+import { usePushAskAnswered, useAccountUser } from '#store/useAppStore';
 import { useNotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
 import { useUnpromptedSlot } from '#hooks/ui/tutorialSession';
@@ -29,7 +29,7 @@ export function useExpiryPushAsk({
   /** The caller reads the returned name too. */
   nameWanted: boolean;
 }): string | null {
-  const user = useUser();
+  const user = useAccountUser();
   const userId = user?.id;
   const answered = usePushAskAnswered(userId);
   const { settings, hasPreferences, updateMultipleSettings } =

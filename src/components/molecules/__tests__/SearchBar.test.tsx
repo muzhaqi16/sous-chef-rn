@@ -56,6 +56,37 @@ describe('SearchBar', () => {
     expect(screen.getByTestId('filter-btn')).toBeTruthy();
   });
 
+  it('opens a picker from a field it shows the picks in, its accessory pressed on its own', async () => {
+    const onPick = jest.fn();
+    const onFilter = jest.fn();
+    render(
+      <SearchBar
+        {...defaultProps}
+        value="eggs, spinach"
+        onPress={onPick}
+        accessibilityLabel="eggs, spinach"
+        accessory={{
+          icon: 'filter',
+          onPress: onFilter,
+          accessibilityLabel: 'Filter',
+        }}
+      />,
+    );
+    const user = userEvent.setup();
+
+    expect(screen.getByDisplayValue('eggs, spinach').props.editable).toBe(
+      false,
+    );
+    expect(screen.queryByLabelText('Clear input')).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'eggs, spinach' }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onFilter).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole('button', { name: 'Filter' }));
+    expect(onFilter).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledTimes(1);
+  });
+
   it('renders nothing beside the field without an accessory', () => {
     render(<SearchBar {...defaultProps} />);
     expect(screen.queryByTestId('filter-btn')).toBeNull();

@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { t } from '#i18n';
+import { alertService } from '#services/alertService';
+import { useStore } from '#store';
 import { DataStateView } from '../DataStateView';
 
 const empty = {
@@ -55,6 +60,33 @@ describe('DataStateView', () => {
 
       expect(textOf('error')).not.toEqual(textOf('offline'));
     });
+
+    it.each([
+      ['with a connection', true],
+      ['with no connection', false],
+    ])(
+      'says it needs an account %s, and offers to create one',
+      (_, isOnline) => {
+        renderOnDevice(<DataStateView state="offline" onRetry={jest.fn()} />, {
+          seed: [aDeviceProfile()],
+        });
+        act(() => {
+          useStore.setState({ isOnline });
+        });
+
+        expect(
+          screen.getByText(t('withoutAccount.neededTitle')),
+        ).toBeOnTheScreen();
+        expect(screen.queryByText(t('dataState.offlineBody'))).toBeNull();
+
+        fireEvent.press(screen.getByText(t('withoutAccount.create')));
+        expect(alertService.alert).toHaveBeenCalledWith(
+          t('withoutAccount.leaveTitle'),
+          t('withoutAccount.leaveBody'),
+          expect.any(Array),
+        );
+      },
+    );
 
     it('shows no internal diagnostics', () => {
       render(<DataStateView state="error" onRetry={jest.fn()} empty={empty} />);

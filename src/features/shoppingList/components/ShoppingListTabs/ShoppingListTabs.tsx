@@ -35,6 +35,8 @@ import { useFirstShopTourContext } from '#features/shoppingList/context/FirstSho
 import { StyleSheet } from 'react-native-unistyles';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ListWithControls } from '#components/templates/ListWithControls';
+import { Button } from '#components/molecules/Button';
+import { Text } from '#components/atoms/Text';
 
 type ShoppingListTabId = 'shopping' | 'purchased';
 
@@ -80,6 +82,8 @@ interface ShoppingListTabsProps {
   isTransitioning?: boolean;
   onBatchMoveToPantry?: () => void;
   batchMoveToPantryLoading?: boolean;
+  /** The bought lines a move sends: the whole list's, whatever the search shows. */
+  toPutAwayCount?: number;
   // Rendered inside FlashList so the RefreshControl sits in the right place.
   listHeaderComponent?: React.ReactElement | null;
   searchQuery?: string;
@@ -141,6 +145,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   isTransitioning = false,
   onBatchMoveToPantry,
   batchMoveToPantryLoading = false,
+  toPutAwayCount = 0,
   searchQuery,
   onScroll,
   onScrollBeginDrag,
@@ -239,11 +244,10 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   };
 
   const handleBatchMoveToPantryWithConfirmation = () => {
-    if (purchasedItems.length === 0 || !onBatchMoveToPantry) return;
-    const count = purchasedItems.length;
+    if (toPutAwayCount === 0 || !onBatchMoveToPantry) return;
     confirmAction(
       t('shoppingListTabs.moveAllTitle'),
-      t('shoppingListTabs.moveAllBody', { count }),
+      t('shoppingListTabs.moveAllBody', { count: toPutAwayCount }),
       t('shoppingListTabs.moveAll'),
       onBatchMoveToPantry,
       false,
@@ -283,16 +287,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
 
   const actionButtons: TabBarAction[] = [];
 
-  if (index === 1 && purchasedItems.length > 0 && onBatchMoveToPantry) {
-    actionButtons.push({
-      icon: 'archive-outline',
-      onPress: handleBatchMoveToPantryWithConfirmation,
-      disabled: batchMoveToPantryLoading,
-      accessibilityLabel: t('shoppingListTabs.moveAllTitle'),
-      testID: shoppingListTestIDs.batchMoveToPantryButton,
-    });
-  }
-
   if (showClear) {
     actionButtons.push({
       label: t('labels.clear'),
@@ -313,6 +307,30 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
       />
     </View>
   );
+
+  // A row of its own: beside the tabs its words would take their room on a
+  // narrow phone, at a large text size or in a longer language.
+  const allPutAway = toPutAwayCount === 0 && !batchMoveToPantryLoading;
+  const moveAllAction =
+    index === 1 && purchasedItems.length > 0 && onBatchMoveToPantry ? (
+      <View style={styles.moveAll}>
+        <Button
+          variant="outline"
+          size="small"
+          icon="archive-outline"
+          title={t('shoppingListTabs.moveAllTitle')}
+          onPress={handleBatchMoveToPantryWithConfirmation}
+          disabled={allPutAway}
+          loading={batchMoveToPantryLoading}
+          testID={shoppingListTestIDs.batchMoveToPantryButton}
+        />
+        {allPutAway ? (
+          <Text role="caption" tone="secondary" align="center">
+            {t('moveToPantry.nothingLeftToMove')}
+          </Text>
+        ) : null}
+      </View>
+    ) : null;
 
   // Kept out of renderScene so TabView never re-calls it on a data change,
   // which would destroy the FlashList recycling pools.
@@ -385,6 +403,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
                 <>
                   {leadingControls}
                   {tabBar}
+                  {moveAllAction}
                 </>
               }
             >
@@ -423,7 +442,10 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = StyleSheet.create(theme => ({
+  moveAll: {
+    gap: theme.spacing.xs,
+  },
   tabBody: {
     flex: 1,
     // Zero elevation keeps the tab body from casting an Android shadow over the
@@ -434,6 +456,6 @@ const styles = StyleSheet.create({
   emptyScrollContent: {
     flex: 1,
   },
-});
+}));
 
 export { ShoppingListTabs };

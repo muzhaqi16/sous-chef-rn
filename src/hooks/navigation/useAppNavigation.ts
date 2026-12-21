@@ -1,5 +1,7 @@
+import { use } from 'react';
 import {
   CommonActions,
+  NavigationContainerRefContext,
   StackActions,
   useNavigation,
   type RootNavigator,
@@ -8,7 +10,7 @@ import type { NativeStackNavigationOptions } from '@react-navigation/native-stac
 import type { RootStackParamList } from '#navigation/RootNavigator';
 import type { BarcodeStackParams } from '#navigation/stacks/BarcodeStack';
 import {
-  notificationDestinationAction,
+  notificationDestinationActions,
   type NotificationDestination,
 } from '#services/push/notificationDestination';
 
@@ -66,6 +68,7 @@ function leaveLoneDeepLink(navigation: Navigable) {
  */
 export function useAppNavigation() {
   const navigation = useNavigation();
+  const root = use(NavigationContainerRefContext);
   // Typed by its navigator: the generic prop above leaves out `setOptions`.
   const stack = useNavigation<RootNavigator>();
 
@@ -108,6 +111,7 @@ export function useAppNavigation() {
       ),
     toJoinByShareCode: (shareCode: string) =>
       navigation.navigate('JoinByShareCode', { shareCode }),
+    toJoinByLink: (code: string) => navigation.navigate('JoinByLink', { code }),
     /** A resolver screen hands off to the join screen and leaves the stack. */
     replaceWithJoinHomeByCode: (joinCode: string) =>
       navigation.dispatch(replaceAction('JoinHomeByCode', { joinCode })),
@@ -236,9 +240,15 @@ export function useAppNavigation() {
     // ─── Notification stack screens (nested) ──────────────────────────────
     toNotifications: () =>
       navigation.navigate('Notifications', { screen: 'NotificationList' }),
-    /** Where a tapped notification leads, built as a tapped push builds it. */
-    toNotificationDestination: (destination: NotificationDestination) =>
-      navigation.dispatch(notificationDestinationAction(destination)),
+    /**
+     * Where a tapped notification leads, built and sent as a tapped push's:
+     * from the root, since a screen's navigate drops every route after it.
+     */
+    toNotificationDestination: (destination: NotificationDestination) => {
+      notificationDestinationActions(destination).forEach(action => {
+        root?.dispatch(action);
+      });
+    },
 
     // ─── Barcode modal flow (nested) ──────────────────────────────────────
     toBarcode: (params?: BarcodeStackParams['BarcodeScanner']) =>

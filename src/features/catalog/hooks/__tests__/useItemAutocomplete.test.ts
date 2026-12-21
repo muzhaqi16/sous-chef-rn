@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Text } from '#components/atoms/Text';
 import { act, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
@@ -264,6 +265,43 @@ describe('useItemAutocomplete', () => {
         defaultUnit: expect.objectContaining({ id: 'unit-pc' }),
       }),
     ]);
+  });
+
+  it('without an account, lists a food typed more than once once, as its newest row holds it', () => {
+    const picker = renderPicker(api(), [
+      aDeviceProfile(),
+      aPantry({
+        id: 'pantry-1',
+        items: [
+          aPantryItem({
+            id: 'stack-new',
+            item: { id: 'local-item-new' },
+            name: 'Crème fraîche',
+            unit: { symbol: 'pc' },
+            createdAt: '2026-06-02T08:00:00.000Z',
+          }),
+          aPantryItem({
+            id: 'stack-old',
+            item: { id: 'local-item-old' },
+            name: 'creme fraiche',
+            unit: { symbol: 'g' },
+            createdAt: '2026-06-01T08:00:00.000Z',
+          }),
+        ],
+      }),
+    ]);
+
+    // Found as either row spells it.
+    for (const typed of ['cr', 'creme', 'crème']) {
+      act(() => picker.result.current.handleSearchTermChange(typed));
+
+      expect(picker.result.current.displayItems).toEqual([
+        expect.objectContaining({
+          name: 'Crème fraîche',
+          defaultUnit: expect.objectContaining({ symbol: 'pc' }),
+        }),
+      ]);
+    }
   });
 
   it('offers a fresh picker what was seen, until the person signs out', async () => {

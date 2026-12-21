@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
@@ -47,7 +48,11 @@ function onPlan(server: EdgeServer, seed: readonly Seed[] = [plan()]) {
 }
 
 /** The plan's completed meals as the device shows them, and the completion. */
-function onMeals(server: EdgeServer, seed: readonly Seed[] = [pasta()]) {
+function onMeals(
+  server: EdgeServer,
+  seed: readonly Seed[] = [pasta()],
+  realLinks = false,
+) {
   return renderHookOnDevice(
     () => ({
       done: usePlannedMeals('plan-1')
@@ -55,7 +60,7 @@ function onMeals(server: EdgeServer, seed: readonly Seed[] = [pasta()]) {
         .map(meal => meal.id),
       ...usePlannedMealCompletion(),
     }),
-    { seed, link: server.link },
+    { seed, link: server.link, realLinks },
   ).result;
 }
 
@@ -270,6 +275,22 @@ describe("a meal's completion", () => {
       },
     ]);
     expect(outcome).toEqual({ completed: true, queued: false, deducts: true });
+  });
+
+  it('completes on the phone without an account, with nothing drawn or waiting', async () => {
+    const server = new EdgeServer();
+    const meals = onMeals(server, [aDeviceProfile(), pasta()], true);
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await meals.current.toggleCompletion('mpi-1', {
+        shouldDeductFromPantry: true,
+      });
+    });
+
+    expect(outcome).toEqual({ completed: true, queued: false, deducts: false });
+    expect(meals.current.done).toEqual(['mpi-1']);
+    expect(completions(server)).toEqual([]);
   });
 
   // Another member changed the meal since it was read: the feed brings theirs.

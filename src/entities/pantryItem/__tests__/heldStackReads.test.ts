@@ -5,7 +5,7 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { theReference } from '#/test-utils/builders/reference';
+import { theKitchenUnits, theReference } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
   findHeldPantryItemDuplicate,
@@ -197,6 +197,26 @@ describe('useInTrackingUnit', () => {
 
   it('counts a dozen as the pieces it holds', () => {
     expect(eggsByThePiece()('eggs', 2, 'unit-doz')).toBe(24);
+  });
+
+  it('converts one weight to another, and never a volume to a weight', () => {
+    const { result } = renderHookOnDevice(useInTrackingUnit, {
+      seed: [
+        aPantry({
+          id: 'p-1',
+          items: [
+            stack('flour', 'Flour', 'item-flour', {
+              unit: 'kg',
+              type: 'WEIGHT',
+            }),
+          ],
+        }),
+        theKitchenUnits(),
+      ],
+    });
+
+    expect(result.current('flour', 500, 'unit-g')).toBe(0.5);
+    expect(result.current('flour', 1, 'unit-cup')).toBeNull();
   });
 
   it('is null for a unit with no known factor', () => {

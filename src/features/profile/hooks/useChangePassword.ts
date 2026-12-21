@@ -5,7 +5,7 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { authService } from '#services/authService';
-import { useUserId } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 
 /**
  * What the server did. `body` is localized copy, and `field` names the input a
@@ -28,7 +28,7 @@ export type ChangePasswordOutcome =
  */
 export function useChangePassword() {
   const { t } = useTranslation();
-  const userId = useUserId();
+  const userId = useAccountUser()?.id;
   const [changePassword] = useMutation(ChangePasswordDocument);
 
   const submit = async (input: {

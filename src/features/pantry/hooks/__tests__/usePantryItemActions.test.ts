@@ -6,10 +6,13 @@ import {
   type PantryItemSeed,
   type UnitSeed,
 } from '#/test-utils/builders/pantry';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { theKitchenUnits } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import {
@@ -42,7 +45,16 @@ function renderActions(
   {
     items = [fiveOf('item-1'), fiveOf('item-2')],
     shown = 'item-1',
-  }: { items?: PantryItemSeed[]; shown?: string } = {},
+    beside = [],
+    realLinks = false,
+  }: {
+    items?: PantryItemSeed[];
+    shown?: string;
+    /** What the device holds besides the pantry. */
+    beside?: readonly Seed[];
+    /** The app's own links, which keep a write on a phone without an account. */
+    realLinks?: boolean;
+  } = {},
 ) {
   const options = {
     pantryId: 'p-1',
@@ -54,7 +66,11 @@ function renderActions(
       actions: usePantryItemActions(options),
       stack: usePantryItem(shown),
     }),
-    { seed: [aPantry({ id: 'p-1', items })], link: server.link },
+    {
+      seed: [aPantry({ id: 'p-1', items }), ...beside],
+      link: server.link,
+      realLinks,
+    },
   );
   return { result, server, options };
 }
@@ -135,7 +151,7 @@ async function waste(
 }
 
 /** Opens the restock modal on the item and confirms `quantity` of it. */
-async function restock(result: Hook, quantity = 1) {
+async function restock(result: Hook, quantity = 1, unitId?: string) {
   act(() => {
     result.current.actions.handleRestockItem('item-1');
   });
@@ -144,9 +160,19 @@ async function restock(result: Hook, quantity = 1) {
       quantity,
       String(quantity),
       '',
+      unitId,
     );
   });
 }
+
+/** `quantity` of flour in `symbol`, on a phone used without an account. */
+const flourWithoutAnAccount = (quantity: number, symbol: string) => ({
+  items: [
+    aPantryItem({ id: 'item-1', quantity, unit: { symbol, type: 'WEIGHT' } }),
+  ],
+  beside: [theKitchenUnits(), aDeviceProfile()],
+  realLinks: true,
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -727,6 +753,54 @@ describe('restocking', () => {
       },
     ]);
   });
+});
+
+describe('an amount in another unit, without an account', () => {
+  it('moves the stack by what it comes to in its own unit, sending nothing', async () => {
+    const { result, server } = renderActions(
+      new EdgeServer(),
+      flourWithoutAnAccount(1, 'kg'),
+    );
+
+    await restock(result, 500, 'unit-g');
+    expect(result.current.stack).toMatchObject({ quantity: 1.5 });
+
+    await consume(result, { quantity: 250, unitId: 'unit-g' });
+    expect(result.current.stack).toMatchObject({
+      quantity: 1.25,
+      heldQuantity: 1.25,
+      consumeUnitId: 'unit-g',
+    });
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(server.received).toEqual([]);
+  });
+
+  it.each([
+    { write: 'a use', record: consume },
+    { write: 'waste', record: waste },
+    {
+      write: 'a restock',
+      record: (result: Hook, { unitId }: { unitId?: string }) =>
+        restock(result, 1, unitId),
+    },
+  ])(
+    'refuses $write only the food could convert, and leaves the stack',
+    async ({ record }) => {
+      const { result } = renderActions(
+        new EdgeServer(),
+        flourWithoutAnAccount(500, 'g'),
+      );
+
+      await record(result, { unitId: 'unit-cup' });
+
+      expect(result.current.stack).toMatchObject({ quantity: 500 });
+      expect(alertService.alert).toHaveBeenCalledTimes(1);
+      expect(alertService.alert).toHaveBeenCalledWith(
+        expect.any(String),
+        t('errors.unitNotConvertible'),
+      );
+    },
+  );
 });
 
 // The answer's row lands as the server's, under the writes still pending.

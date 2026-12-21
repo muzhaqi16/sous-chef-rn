@@ -6,7 +6,8 @@ import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import { readHeldLocations } from '#entities/storageLocation/heldLocations';
 import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { holdsKind } from '#replica/localReplica';
+import { REACH_TABLE } from '#replica/rowStore';
 import { heldReplica } from '#replica/heldReplica';
 import { useTableRead } from '#replica/useLiveRows';
 import {

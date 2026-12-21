@@ -190,7 +190,7 @@ describe('the unit it measures in', () => {
     expect(shared().activeUnitId).toBe('unit-lbs');
   });
 
-  it("is the one ranked first once the stack's units land", () => {
+  it('stays the one it opened on when the server ranks the units', () => {
     openOn(FLOUR);
     expect(shared().activeUnitId).toBe('unit-lbs');
 
@@ -209,7 +209,7 @@ describe('the unit it measures in', () => {
       );
     });
 
-    expect(shared().activeUnitId).toBe('unit-cup');
+    expect(shared().activeUnitId).toBe('unit-lbs');
   });
 });
 

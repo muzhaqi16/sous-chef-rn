@@ -20,6 +20,7 @@ import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
 import type { RestrictionSectionItem } from '#features/profile/components/RestrictionSection/RestrictionSection';
 import { DietarySharingSection } from '#features/profile/components/DietarySharingSection';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
@@ -40,6 +41,7 @@ export const DietaryProfileScreen: React.FC = () => {
     removeDietaryRestriction,
   } = useDietaryProfile();
   const sharing = useDietarySharing();
+  const withoutAccount = useUsesWithoutAccount();
 
   const handleRemoveRestriction = ({ id, label }: RestrictionSectionItem) => {
     alertService.alert(
@@ -217,7 +219,7 @@ export const DietaryProfileScreen: React.FC = () => {
         </View>
       </Animated.View>
       {/* Shared With Section: one switch per home the user belongs to */}
-      {sharing.homes.length > 0 && (
+      {!withoutAccount && sharing.homes.length > 0 && (
         <Animated.View
           entering={FadeIn.duration(motion.timing.SLOW).delay(50)}
           layout={LinearTransition}

@@ -41,7 +41,8 @@ export async function readServerRow(
   { query }: ConflictRow,
   id: string,
 ): Promise<RowFields | undefined> {
-  const answered = await fromServer(() => rawQuery(client, query, { id }));
+  const read = () => rawQuery(client, query, { id });
+  const answered = await fromServer(read);
   return answered ? Object.values(answered).find(isRecord) : undefined;
 }
 

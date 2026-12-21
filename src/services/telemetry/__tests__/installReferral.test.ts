@@ -190,7 +190,7 @@ describe('registrationAcquisition', () => {
   const acquisition = { source: 'reddit', medium: 'social', campaign: null };
 
   beforeEach(() => {
-    useStore.setState({ userConsent: null });
+    useStore.setState({ userConsent: null, usageOptInRequired: false });
     useInstallReferralStore.setState({ acquisition, attributedUserId: null });
   });
 
@@ -203,8 +203,12 @@ describe('registrationAcquisition', () => {
     expect(registrationAcquisition()).toBeNull();
   });
 
-  it('states none when usage data is declined', () => {
-    useStore.setState({ userConsent: false });
-    expect(registrationAcquisition()).toBeNull();
+  it.each([
+    { userConsent: false, usageOptInRequired: false, states: null },
+    { userConsent: null, usageOptInRequired: true, states: null },
+    { userConsent: true, usageOptInRequired: true, states: acquisition },
+  ])('states it only with consent: %o', ({ states, ...consent }) => {
+    useStore.setState(consent);
+    expect(registrationAcquisition()).toEqual(states);
   });
 });

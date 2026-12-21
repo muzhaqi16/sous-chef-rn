@@ -4,6 +4,7 @@ import {
   anAccount,
   type DietaryProfileSeed,
 } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
   EdgeServer,
@@ -149,6 +150,20 @@ describe('the dietary profile', () => {
 
     expect(screen.getByText(t('dietary.sharedWith'))).toBeTruthy();
     expect(screen.getByText('Cabin')).toBeTruthy();
+  });
+
+  it('offers no sharing without an account', async () => {
+    renderOnDevice(<DietaryProfileScreen />, {
+      seed: [
+        aHome({ id: 'home-1', name: 'Home' }),
+        anAccount({ id: 'device-1', dietaryProfile: PROFILE }),
+        aDeviceProfile({ id: 'device-1' }),
+      ],
+    });
+    await act(async () => undefined);
+
+    expect(screen.getByText(t('dietary.restrictions'))).toBeVisible();
+    expect(screen.queryByText(t('dietary.sharedWith'))).not.toBeOnTheScreen();
   });
 
   it('offers no sharing without a home', async () => {

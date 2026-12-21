@@ -13,6 +13,7 @@ import {
   useCatalogIdeas,
   type CatalogIdeasMode,
 } from '#features/recipes/offline/discoveryData';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 const DISCOVERY_PAGE_SIZE = 15;
 
@@ -26,7 +27,8 @@ export interface CatalogDiscoveryResult {
   loading: boolean;
   /** Nothing to show because the API failed or could not ask the catalog. */
   failed: boolean;
-  refresh: () => Promise<void>;
+  /** Null when it reshuffles what it holds, or there is nothing to ask. */
+  refresh: () => Promise<RefreshOutcome | null>;
   pantryItems: IngredientChoice[];
   hasPantryItems: boolean;
   discoveryHasMore: boolean;
@@ -147,12 +149,12 @@ export function useCatalogDiscovery(
     (page ? isDegraded(page) : ideas.failed);
 
   const refresh = async () => {
-    if (mode === 'none') return;
+    if (mode === 'none') return null;
     if (mode === 'random' && page && !isDegraded(page)) {
       setShuffle({ of: page, order: shuffledIndices(answered.length) });
-      return;
+      return null;
     }
-    await ideas.refetch();
+    return ideas.refetch();
   };
 
   return {

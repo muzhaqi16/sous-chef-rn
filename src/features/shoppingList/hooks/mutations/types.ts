@@ -27,4 +27,6 @@ export interface ShoppingListItemInput {
   priority?: number;
   /** Preferred store id (StorePreferencesInput.preferredStoreId). */
   preferredStoreId?: string;
+  /** The preferred store's name, which the line shows until the server answers. */
+  preferredStoreName?: string;
 }

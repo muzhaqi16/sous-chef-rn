@@ -2,8 +2,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { ReadingSystem } from '#domain/measure';
-import { usePreservedValue } from '#hooks/utils/usePreservedValue';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { useIsApiUnavailable, useUsesWithoutAccount } from '#store/useAppStore';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type { Money } from '#domain/money';
@@ -235,6 +234,7 @@ export function useListSavings(
   const chains = useChainIndex();
   const pricesShown = useBudgetAndPricesEnabled();
   const unavailable = useIsApiUnavailable();
+  const withoutAccount = useUsesWithoutAccount();
   const { data, loading, error, refetch } = useQuery(
     ListSavingsDocument,
     listId && pricesShown
@@ -248,14 +248,8 @@ export function useListSavings(
       : skipToken,
   );
   const asked = !!listId && pricesShown;
-  // A failed refresh answers no data: this list's last answer stands. A
-  // skipped query keeps its last answer too, which may be another list's.
-  const preserved = usePreservedValue(
-    asked ? data?.shoppingListStoreSavings : undefined,
-    undefined,
-    listId ?? '',
-  );
-  const answer = asked ? preserved : undefined;
+  // A skipped query keeps its last answer, which may be another list's.
+  const answer = asked ? data?.shoppingListStoreSavings : undefined;
   const lineNamed = useNamedLines([
     ...new Set(
       (answer?.candidates ?? []).flatMap(candidate =>
@@ -264,8 +258,11 @@ export function useListSavings(
     ),
   ]);
   return {
-    /** Budget & prices is on and there is a list: the comparison is asked for. */
-    offered: asked,
+    /**
+     * Budget & prices is on and there is a list: the comparison is asked for.
+     * The server compares, so nothing stands in for it without an account.
+     */
+    offered: asked && !withoutAccount,
     savings: answer
       ? toListSavings(answer, lineNamed, t, readingSystem, decimalsOf, {
           units,

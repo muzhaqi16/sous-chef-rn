@@ -305,8 +305,7 @@ and `version` (the app version) labels.
 Every unique label combination is a Prometheus series, multiplied again by
 histogram buckets, so the commit SHA must never become a metric label - it is
 unbounded. The SHA travels on LOGS instead, as the `git_sha` body field
-alongside `device_id` and `session_id` (searchable with
-`| json | git_sha="..."`). `TelemetryService.test.ts` asserts both halves: that
+(searchable with `| json | git_sha="..."`). `TelemetryService.test.ts` asserts both halves: that
 metrics carry `version`, and that they do NOT carry `git_sha`.
 
 Before this existed, nothing on a metric said which build produced it: the only
@@ -320,9 +319,9 @@ in release, so the series exists and is permanently empty - which reads as
 `logger.debug`; gate reporting volume with `enabled` / `sampleRate` instead.
 Enforced by the `no-restricted-syntax` entry `devGatedMetric`.
 
-**Every log carries `device_id`, `session_id`, `app_version` and
-`device_type`** as BODY fields, not Loki stream labels — query them with
-`| json | device_id="..."`. The dashboards' version and device-type filters
+**Every log carries `app_version` and `device_type`, and an identified one
+`device_id` and `session_id`** (§ Consent and anonymity), as BODY fields, not
+Loki stream labels — query them with `| json | device_id="..."`. The dashboards' version and device-type filters
 read the last two, so every panel filters alike. A label per device or
 per run would multiply the stream count. Metrics deliberately carry NEITHER: a
 per-device metric label is unbounded cardinality, the same defect as putting a
@@ -335,6 +334,49 @@ never reaches Loki, and console output is stripped from release builds. Use
 `Telemetry.*`.
 
 Histogram bucket boundaries: `[10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]` ms.
+
+### Consent and anonymity
+
+Usage data is never dropped for want of consent: consent decides whether a
+record names the install.
+
+**Who consents** (`effectiveUsageConsent`, `src/store/slices/telemetrySlice.ts`):
+a stored answer always wins. With none, a device in a GDPR region does not
+consent, and any other device does. The region setting or the timezone puts a
+device there, and so does a device that can read neither
+(`src/domain/usageConsentRegion.ts`). It is worked out on each launch and not
+stored. A device that needs an opt-in is asked on its first launch
+(`UsageConsentPrompt`); App Settings changes the answer. A saved answer that
+cannot be read counts as a no, or is asked for again where an opt-in is needed
+(`handleStoreRehydration`, `src/store/index.ts`).
+
+| A log record                                                                                | Identified | Anonymous |
+| ------------------------------------------------------------------------------------------- | ---------- | --------- |
+| `device_id`, `session_id`                                                                   | yes        | no        |
+| Ids of the person's data (`id`, `*_id`, `*Id` and their plurals), at any depth              | yes        | no        |
+| Text a person may have typed or picked (`USER_TEXT_KEYS`, such as `error_message`)          | yes        | no        |
+| cuid2 and UUID tokens inside a message, a stack or a value                                  | as logged  | `[ID]`    |
+| Event, screen and operation names, counts, durations, `error_code`, `tour_id`, `feature_id` | yes        | yes       |
+| `env`, `platform`, `app_version`, `device_type`, `git_sha`, the timestamp                   | yes        | yes       |
+
+A record is identified only when the person consents both as it is recorded and
+as it is sent, so withdrawing covers what is still held, and allowing never
+names what came before. A record made before the stored answer is read takes
+that answer, and nothing is sent until it is read.
+
+Metrics carry no install, session or account for anyone, so consent does not
+change them. `anonymizeLogEntry` (`src/services/telemetry/anonymize.ts`) holds
+the rules for a record.
+
+**This rests on the ingestion side.** A record carries no IP address, so it
+stays anonymous only while the hosts in front of Loki and Mimir keep none
+beside it. The API's own request log names the user of each GraphQL operation,
+with its time and duration: a person who can read both logs may match an
+anonymous request record (`operation_name`, `duration_ms`) to a user.
+
+A count of devices covers only people who consent, so a panel that counts
+devices filters `device_id != ""`, on both sides of a ratio. A count of
+launches, screens or events covers everyone.
 
 ### Acquisition and growth events
 
@@ -365,6 +407,17 @@ table's first column here names a metric.
   sent.
 - **home_joined** / **list_joined** `{method: link|code|email}`: `link`
   includes a join an invite link carried through the install.
+- **getting_started_item_done** `{item: stock|shop|cook|plan}`: a step of
+  Today's Getting started card, once per account, as the step is added to the
+  account's tutorial progress (`useGettingStarted`). A step that progress
+  already holds is not counted again, on any device, and Replay tips does not
+  clear it. For a new account, `shop` counts a bought item moved to the pantry
+  on the device, `cook` a recipe cooked on the device or the account's own
+  count of them, whichever is seen first, and `plan` a planned meal while the
+  card shows. `stock` counts a pantry that holds something, for anyone who may
+  add to it. Builds up to 5.0.4 never count `shop`, and count `cook` only when
+  the device did not see the cooking itself, so compare those two only from
+  the build after it.
 
 `acq_source` and `acq_medium` are bounded by the allowlists in
 `src/domain/acquisition.ts`; any other tag becomes `other`. Those allowlists
@@ -373,7 +426,7 @@ kebab-case, `utm_source` / `utm_medium` / `utm_campaign`. The campaign is never
 a label, because it is unbounded; Play Console reports installs per campaign,
 and the install's first registration sends source, medium and campaign
 (`RegisterInput.acquisition`) for the API to store on the account it creates,
-unless usage data is declined on the device.
+only where the person consents to usage data (§ Consent and anonymity).
 
 ### GraphQL sampling
 
@@ -491,8 +544,8 @@ breadcrumb that must be visible in release has to be `warn` or `error`; if it is
 high-frequency, carry the volume on a counter and keep the log for the anomalous
 branch, as `src/apollo/offlineQueue/queueManager.ts` does for queue drains.
 
-**Product records** ship as `info` at every floor (consent and `enableLogs`
-still apply):
+**Product records** ship as `info` at every floor, whatever the person answered
+on usage data (§ Consent and anonymity); `enableLogs` still applies:
 
 - `Activity: <event>` (`Telemetry.trackActivity`, with `event_name`):
   `app_launched` on each cold start (with `startup_ms`), `app_foregrounded` on

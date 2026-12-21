@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { isApiUnavailable } from '#store/networkAccessors';
 import { errorService } from '#services/errorService';
 import { isDeadCursorError } from '#apollo/utils/graphqlErrors';
@@ -43,9 +44,19 @@ interface Results {
   rows: RecipeResult[];
   next: SearchCursor | null;
   resume: SearchCursor | null;
+  /** The catalog could not answer the search whole. */
+  partial: boolean;
+  /** Why the search's first page did not come, the API reached. */
+  failure: Exclude<SearchFailure, 'offline'> | null;
 }
 
-const NO_RESULTS: Results = { rows: [], next: null, resume: null };
+const NO_RESULTS: Results = {
+  rows: [],
+  next: null,
+  resume: null,
+  partial: false,
+  failure: null,
+};
 
 /**
  * A later page added to what is shown. The API caches the catalog's results a
@@ -59,10 +70,14 @@ function withPage(shown: Results, page: SearchPage): Results {
     rows: [...shown.rows, ...added],
     next: page.next,
     resume: page.resume,
+    partial: page.partial,
+    failure: null,
   };
 }
 
-function failedSearch(error: unknown): SearchOutcome {
+function failedSearch(
+  error: unknown,
+): Extract<SearchOutcome, { status: 'failed' }> {
   errorService.reportError(error, { operation: 'Search recipes' });
   // Offline is a state, not a failure: the search surface shows its own
   // offline state rather than "search failed", which the reader cannot act on.
@@ -96,6 +111,7 @@ async function fetchNextPage(
  */
 export function useRecipeSearch() {
   const { textPage, ingredientPage } = useRecipeSearchPages();
+  const filtersIngredients = useFeatureFlag('ingredientSearchFilters');
   // Each search captures it and commits only while it is still current, so a
   // newer search or a clear supersedes one in flight.
   const generationRef = useRef(0);
@@ -130,35 +146,46 @@ export function useRecipeSearch() {
     setLoading(false);
     if ('error' in fetched) {
       const outcome = failedSearch(fetched.error);
-      if (outcome.status === 'failed' && outcome.failure === 'offline') {
-        // The rows on screen stand for the screen to narrow.
-        setResults(shown => ({ ...shown, next: null, resume: null }));
+      const { failure } = outcome;
+      if (failure === 'offline') {
+        // A text search's rows stand for the screen to narrow by its words;
+        // rows other ingredients or filters found are no answer for these.
+        setResults(shown =>
+          searched.kind === 'text'
+            ? { ...shown, next: null, resume: null }
+            : NO_RESULTS,
+        );
         setWaitingForApi(true);
       } else {
-        setResults(NO_RESULTS);
+        setResults({ ...NO_RESULTS, failure });
       }
       return outcome;
     }
-    const { results: rows, next, resume } = fetched.page;
-    setResults({ rows, next, resume });
-    return { status: 'shown', partial: fetched.page.partial };
+    const { results: rows, next, resume, partial } = fetched.page;
+    setResults({ rows, next, resume, partial, failure: null });
+    return { status: 'shown', partial };
   };
 
   const search = (text: string, filters: RecipeFilters) =>
     run({ kind: 'text', query: text }, () => textPage(text, filters, null));
 
-  // One page, with no filters: the API ranks by the ingredients alone.
-  const searchByIngredients = (ingredients: readonly string[]) => {
+  // One page, ranked by the ingredients used.
+  const searchByIngredients = (
+    ingredients: readonly string[],
+    filters: RecipeFilters,
+  ) => {
     const names = catalogIngredientNames(ingredients);
-    return run({ kind: 'ingredients', names }, () => ingredientPage(names));
+    return run({ kind: 'ingredients', names }, () =>
+      ingredientPage(names, filtersIngredients ? filters : null),
+    );
   };
 
-  // The last search again; filters apply to a text search only.
+  /** The last search again, under `filters`. */
   const rerun = (filters: RecipeFilters): Promise<SearchOutcome> => {
     if (last === null) return Promise.resolve(SUPERSEDED);
     return last.kind === 'text'
       ? search(last.query, filters)
-      : searchByIngredients(last.names);
+      : searchByIngredients(last.names, filters);
   };
 
   const { next } = results;
@@ -216,6 +243,12 @@ export function useRecipeSearch() {
 
   return {
     query: last?.kind === 'text' ? last.query : '',
+    /** The last search took the filters, so a change to them asks again. */
+    filtered:
+      last?.kind === 'text' ||
+      (last?.kind === 'ingredients' && filtersIngredients),
+    partial: results.partial,
+    failure: results.failure,
     rows: useRowFirstFound(results.rows),
     performed: last !== null,
     waitingForApi,
@@ -224,6 +257,7 @@ export function useRecipeSearch() {
     hasMore: next !== null,
     search,
     searchByIngredients,
+    rerun,
     retry,
     loadMore,
     clear,

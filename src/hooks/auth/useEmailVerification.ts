@@ -1,10 +1,12 @@
 import { useTranslation } from '#i18n';
 import {
   useNavigationUtils,
-  useUserId,
+  useAccountUser,
   useHasUnverifiedEmail,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { alertService } from '#services/alertService';
+import { offerAccount } from '#services/auth/accountOffer';
 import { useNavigationIntents } from '#platform/screen';
 
 /**
@@ -14,7 +16,7 @@ import { useNavigationIntents } from '#platform/screen';
  * clearing it swaps the navigator group and strands the user on the sign-in gate.
  */
 export function useEmailVerificationActions() {
-  const userId = useUserId();
+  const userId = useAccountUser()?.id;
   const { setUserNavigationState } = useNavigationUtils();
 
   const skipVerification = () => {
@@ -29,14 +31,19 @@ export function useEmailVerificationActions() {
  * The API refuses an outward-facing mutation from an unverified account with
  * `AUTH_EMAIL_NOT_VERIFIED`; its list is the API's `docs/api/errors.md`. Call
  * `requireVerifiedEmail()` at the top of each such handler, so the person
- * verifies first.
+ * verifies first, or is offered an account when they have none.
  */
 export function useVerifiedEmailGate() {
   const { t } = useTranslation();
   const hasUnverifiedEmail = useHasUnverifiedEmail();
+  const withoutAccount = useUsesWithoutAccount();
   const { toVerifyEmail } = useNavigationIntents();
 
   const requireVerifiedEmail = (): boolean => {
+    if (withoutAccount) {
+      offerAccount();
+      return false;
+    }
     if (!hasUnverifiedEmail) return true;
 
     alertService.alert(

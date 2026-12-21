@@ -215,7 +215,7 @@ describe('a joined home', () => {
     jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
     jest
       .spyOn(feedEngine, 'whenSettled')
-      .mockReturnValue(new Promise<void>(() => {}));
+      .mockReturnValue(new Promise(() => {}));
 
     const held = holdsHome('home-2');
     seedDevice(aHome({ id: 'home-2' }));
@@ -226,7 +226,7 @@ describe('a joined home', () => {
   it('is not held when the pass ends without it', async () => {
     seedDevice();
     jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
-    jest.spyOn(feedEngine, 'whenSettled').mockResolvedValue();
+    jest.spyOn(feedEngine, 'whenSettled').mockResolvedValue({});
 
     await expect(holdsHome('home-2')).resolves.toBe(false);
   });

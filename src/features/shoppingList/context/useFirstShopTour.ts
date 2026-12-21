@@ -5,6 +5,7 @@ import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 /** What the list's tips point at. */
 export type FirstShopTarget =
@@ -88,6 +89,7 @@ export function useFirstShopTour({
   const [tabShown, setTabShown] = useState<ListTab>('shopping');
 
   const session = useTutorialSession();
+  const withoutAccount = useUsesWithoutAccount();
   const finishedEarlier = EARLIER_TUTORIAL.some(hasFeatureHintBeenShown);
 
   // Started from Getting started, it runs whatever came before.
@@ -158,7 +160,8 @@ export function useFirstShopTour({
     startDelay,
   });
 
-  // Once bought items wait to go in, a tip offers scanning the trip's receipt.
+  // Once bought items wait to go in, a tip offers scanning the trip's receipt,
+  // which only an account can.
   const swipeIdle =
     !swipeCanStart ||
     (swipeTip.currentStep === null && swipeTip.activeRectKey === null);
@@ -173,7 +176,7 @@ export function useFirstShopTour({
       },
     ],
     targetRects,
-    canStart: guideIdle && swipeIdle && hasPurchasedToMove,
+    canStart: guideIdle && swipeIdle && hasPurchasedToMove && !withoutAccount,
     isPaused,
     startDelay,
   });

@@ -27,7 +27,8 @@ import {
   MAX_PROFILE_SIZE,
   type ImageValidationError,
 } from '#utils/imageValidation';
-import { isApiUnavailable } from '#store/networkAccessors';
+import { offerAccount } from '#services/auth/accountOffer';
+import { unavailableReason } from '#store/networkAccessors';
 import { isRateLimitError, getRateLimitMessage } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { TimeoutError } from '#utils/errors/timeoutError';
@@ -257,8 +258,14 @@ export const useImageUpload = () => {
     const { onProgress, onSuccess, onError, suppressAlert, signal, homeId } =
       options;
 
-    // Check if online before attempting upload
-    if (isApiUnavailable()) {
+    const unavailable = unavailableReason();
+    if (unavailable === 'needsAccount') {
+      onError?.(new UserFacingUploadError(t('errors.codes.needsAccount')));
+      if (!suppressAlert) offerAccount();
+      return null;
+    }
+
+    if (unavailable === 'offline') {
       // UserFacingUploadError, not a bare Error: being offline is fatal for a
       // whole batch, and the batch runner recognises this type as "stop now".
       // Every remaining photo would take this same branch and alert again.

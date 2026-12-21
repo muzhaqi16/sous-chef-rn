@@ -6,8 +6,9 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   renderScreenOnDevice,
@@ -162,6 +163,21 @@ describe('reading the list', () => {
         props: expect.objectContaining({ refreshing: false }),
       }),
     );
+  });
+});
+
+describe('without an account', () => {
+  it('says sharing needs one, and offers to create it', () => {
+    openShare(sharedList());
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(
+      screen.getByText(t('shoppingListScreens.sharingNeedsAccount')),
+    ).toBeVisible();
+    expect(screen.getByText(t('withoutAccount.create'))).toBeVisible();
+    expect(
+      screen.queryByText(t('shoppingListScreens.shareViaCode')),
+    ).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import type { ApolloClient } from '@apollo/client';
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import {
   ErrorDisposition,
@@ -1512,12 +1513,33 @@ describe('a feed that cannot read', () => {
     const watcher = jest.fn();
     engine.watchStalled(watcher);
 
-    engine.retry();
+    const retried = engine.retry();
     expect(engine.isStalled()).toBe(false);
-    await engine.whenSettled();
+    await expect(retried).resolves.toEqual({ error: undefined });
 
     expect(engine.isStalled()).toBe(false);
     expect(watcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a retry what kept it from reading, a wait it was told included', async () => {
+    let answers = 0;
+    mockClient = clientOver({
+      scopes: () => {
+        answers += 1;
+        return answers < 3
+          ? refused()
+          : fault('RATE_LIMIT_EXCEEDED', { retryAfter: 30 });
+      },
+    });
+    await run();
+    const failure = { error: expect.any(CombinedGraphQLErrors) };
+
+    await expect(engine.retry()).resolves.toEqual(failure);
+    await expect(engine.retry()).resolves.toEqual(failure);
+
+    // The server is not asked again until its wait ends.
+    await expect(engine.retry()).resolves.toEqual(failure);
+    expect(answers).toBe(3);
   });
 
   it('is current again at a session end', async () => {

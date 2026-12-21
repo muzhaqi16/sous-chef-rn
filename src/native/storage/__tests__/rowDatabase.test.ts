@@ -87,6 +87,23 @@ describe('sqliteRowDatabase', () => {
     expect(open).toHaveBeenLastCalledWith(MEMORY);
   });
 
+  it.each([
+    ['its file is damaged', sqliteRowDatabase, failing(11)],
+    ['another key wrote its file', sqliteRowDatabase, failing(26)],
+    ['its file cannot be used', sqliteRowDatabase, failing(10)],
+    ['storage is in recovery', createSqliteRowDatabase(() => true), database()],
+  ])(
+    'opens nothing in place of the only copy when %s, and leaves the file',
+    (_, host, file) => {
+      jest.mocked(open).mockReturnValueOnce(file as never);
+
+      expect(() => host.open('rows', { onlyCopy: true })).toThrow();
+
+      expect(file.delete).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalledWith(MEMORY);
+    },
+  );
+
   it('deletes a file with no key', () => {
     sqliteRowDatabase.remove('rows');
 

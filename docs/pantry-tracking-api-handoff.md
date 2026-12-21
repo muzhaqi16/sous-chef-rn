@@ -18,7 +18,7 @@ Sent on November 16, 2026 to the API session `sous-chef-api-a8`, at Tani's reque
 
 The API checkout remains read-only under the user's instruction. This handoff is a request for its owning agent to implement through that session's authorized workflow; it does not authorize this client session to modify the sibling checkout. The API checkout also contains unrelated uncommitted work. Do not overwrite it.
 
-Source requests: [design decisions C1–C5](../openspec/changes/strengthen-pantry-tracking-and-consumption/design.md#3-api-contract-handoff-and-compatibility-gates). Current evidence: [API alignment audit](./pantry-tracking-api-alignment.md).
+Source requests: design decisions C1–C5 of that change, whose planning files are not in this repository. Current evidence: [API alignment audit](./pantry-tracking-api-alignment.md).
 
 ## C1 — Nullable receipt cost
 

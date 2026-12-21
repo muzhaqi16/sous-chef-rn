@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import {
+  useAccountUser,
   useClearPendingDeepLinkAction,
   useIsHydrated,
   usePendingDeepLinkAction,
@@ -18,6 +19,7 @@ const STALE_AFTER_MS = 5 * 60 * 1000;
 const STALE_MESSAGE_KEY: Record<DeepLinkAction['type'], TranslationKey> = {
   join_home: 'joinLink.staleHome',
   join_list: 'joinLink.staleList',
+  join_link: 'joinLink.staleLink',
 };
 
 /**
@@ -28,9 +30,12 @@ const STALE_MESSAGE_KEY: Record<DeepLinkAction['type'], TranslationKey> = {
  * reset, invite) reach their screens through the linking config instead.
  */
 export const useDeepLinkRouter = (): void => {
-  const { toJoinHomeByCode, toJoinByShareCode } = useNavigationIntents();
+  const { toJoinHomeByCode, toJoinByShareCode, toJoinByLink } =
+    useNavigationIntents();
   const isHydrated = useIsHydrated();
-  const isInApp = useIsMainApp();
+  // A person using the app without an account joins once they have signed in.
+  const hasAccount = !!useAccountUser();
+  const isInApp = useIsMainApp() && hasAccount;
   const pendingDeepLinkAction = usePendingDeepLinkAction();
   const clearPendingDeepLinkAction = useClearPendingDeepLinkAction();
 
@@ -52,10 +57,16 @@ export const useDeepLinkRouter = (): void => {
     }
 
     logger.info('Processing pending deep link action', { action });
-    if (action.type === 'join_home') {
-      toJoinHomeByCode(action.code, action.landingListId);
-    } else {
-      toJoinByShareCode(action.code);
+    switch (action.type) {
+      case 'join_home':
+        toJoinHomeByCode(action.code, action.landingListId);
+        break;
+      case 'join_list':
+        toJoinByShareCode(action.code);
+        break;
+      case 'join_link':
+        toJoinByLink(action.code);
+        break;
     }
     clearPendingDeepLinkAction();
     // A link tapped since the install is the newer intent: one join screen.
@@ -67,6 +78,7 @@ export const useDeepLinkRouter = (): void => {
     clearPendingDeepLinkAction,
     toJoinHomeByCode,
     toJoinByShareCode,
+    toJoinByLink,
   ]);
 
   // An invite link carried through the install waits for the app, however

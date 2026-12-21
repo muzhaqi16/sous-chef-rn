@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 /**
  * Whether what the feed has not read has failed rather than is on its way:
@@ -11,12 +12,10 @@ export function useFeedStalled(): boolean {
 }
 
 /**
- * Asks the feed again for what the device does not hold, as a failed read's
- * retry does; resolves at once, before the feed has read it.
+ * Asks the feed again for what changed and what the device does not hold, as a
+ * pull or a failed read's retry does; settles once it has read, or could not.
  */
-export const readFeedAgain = async (): Promise<void> => {
-  feedEngine.retry();
-};
+export const readFeedAgain = (): Promise<RefreshOutcome> => feedEngine.retry();
 
 /**
  * Whether a held read is still on its way: the device doesn't hold it, it is

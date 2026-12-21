@@ -46,12 +46,7 @@ describe('FilterTabBar', () => {
 
   it('renders action buttons when provided', () => {
     const actionButtons = [
-      {
-        icon: 'filter',
-        accessibilityLabel: 'Filter',
-        onPress: jest.fn(),
-        testID: 'filter-btn',
-      },
+      { label: 'Clear', onPress: jest.fn(), testID: 'clear-btn' },
     ];
     render(
       <FilterTabBar
@@ -60,6 +55,6 @@ describe('FilterTabBar', () => {
         actionButtons={actionButtons}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeVisible();
   });
 });

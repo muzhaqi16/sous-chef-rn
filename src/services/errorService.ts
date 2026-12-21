@@ -8,6 +8,7 @@ import { logger } from '#utils/environment';
 import { isAbortError } from '#utils/isAbortError';
 import { isStoreResetCancellation } from '#utils/errors/libraryErrorMessages';
 import { isNetworkError } from '#utils/isNetworkError';
+import { failureOf } from '#utils/errors/carriedFailure';
 import { serializeError } from '#utils/errorSerialization';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isOwnKey } from '#domain/isOwnKey';
@@ -27,6 +28,10 @@ import {
 } from '#utils/errors/queryComplexity';
 import { isVersionConflictError } from '#apollo/utils/versionConflict';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
+import {
+  isNeedsAccountError,
+  NEEDS_ACCOUNT,
+} from '#utils/errors/needsAccountError';
 import { Telemetry } from '#services/telemetry';
 import { t, type KeyUnder } from '#i18n';
 import type { Translate } from '#i18n/types';
@@ -74,7 +79,8 @@ type ClientErrorCode =
   | 'NETWORK_ERROR'
   | 'CIRCUIT_OPEN'
   | 'CIRCUIT_HALF_OPEN'
-  | 'NEEDS_CONNECTION';
+  | 'NEEDS_CONNECTION'
+  | typeof NEEDS_ACCOUNT;
 
 export class ErrorService {
   /**
@@ -132,6 +138,8 @@ export class ErrorService {
     CIRCUIT_HALF_OPEN: 'reconnecting',
     // A write that needs the server, refused before it was sent.
     NEEDS_CONNECTION: 'needsConnection',
+    // Asked of the server by a person with no account, and never sent.
+    [NEEDS_ACCOUNT]: 'needsAccount',
 
     // Query Complexity Errors
     PAGINATION_LIMIT_EXCEEDED: 'genericRetry',
@@ -268,12 +276,15 @@ export class ErrorService {
    * rate limit) is a warning; anything else counts in `app_errors_total`.
    */
   reportError(
-    error: unknown,
+    reported: unknown,
     context?: { operation?: string; [key: string]: unknown },
   ): void {
+    const error = failureOf(reported);
     // A cancelled request is never a failure: the caller tore it down, or a
     // store reset (a session ending) failed what was still in flight.
     if (isAbortError(error) || isStoreResetCancellation(error)) return;
+    // Nor is what the phone held back for want of an account.
+    if (isNeedsAccountError(error)) return;
     const operation = firstNonBlank(context?.operation) ?? 'Unknown';
     const code = this.codeOf(error);
     if (this.isExpectedUserError(code)) {
@@ -314,11 +325,12 @@ export class ErrorService {
    * refusal named. It builds no copy, so it can be read while rendering. A
    * null `diagnostic` is the version conflict's, whose only text is copy.
    */
-  private classify(error: unknown): {
+  private classify(raised: unknown): {
     errorCode: string;
     diagnostic: string | null;
     validationErrors: Record<string, string> | undefined;
   } {
+    const error = failureOf(raised);
     let errorCode = 'UNKNOWN_ERROR';
     let diagnostic: string | null = 'An unexpected error occurred';
     let validationErrors: Record<string, string> | undefined;
@@ -379,6 +391,9 @@ export class ErrorService {
     } else if (error instanceof GraphQLNetworkError) {
       errorCode = 'NETWORK_ERROR';
       diagnostic = error.message;
+    } else if (isNeedsAccountError(error)) {
+      errorCode = NEEDS_ACCOUNT;
+      diagnostic = error instanceof Error ? error.message : null;
     } else if (isOfflineRejectedError(error)) {
       errorCode = 'NEEDS_CONNECTION';
       diagnostic = error instanceof Error ? error.message : null;
@@ -471,6 +486,7 @@ export const isTransportFailure = (error: unknown): boolean => {
     !code ||
     code === 'UNKNOWN_ERROR' ||
     code === 'NEEDS_CONNECTION' ||
+    code === NEEDS_ACCOUNT ||
     TRANSPORT_CODES.has(code)
   );
 };

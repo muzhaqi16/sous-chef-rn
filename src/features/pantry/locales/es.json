@@ -131,6 +131,7 @@
     "reasonSpoiled": "Estropeado",
     "reasonTaste": "Sabor",
     "offlineTitle": "Sin datos sin conexión",
+    "needsAccountTitle": "Los gráficos de la despensa necesitan una cuenta",
     "offlineDescription": "Estos gráficos aún no se han cargado para este período. Vuelve a conectarte para verlos."
   },
   "pantrySort": {
@@ -364,7 +365,6 @@
     "exceedsAvailableWaste": "No puedes desperdiciar más de la cantidad disponible ({{amount}} {{unit}})",
     "remainingAfter": "Restante: {{amount}} {{unit}}",
     "exceedsAvailable": "Supera lo disponible ({{amount}} {{unit}})",
-    "conversionUnavailable": "No se puede convertir esta unidad. Elige otra unidad.",
     "stockMovedTitle": "No queda tanto",
     "stockMoved": "Parte se ha usado desde que abriste esto. Revisa lo que queda e inténtalo de nuevo."
   },

@@ -1,12 +1,13 @@
 import { act } from '@testing-library/react-native';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import { aRecipe } from '#/test-utils/builders/recipe';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { MealPlanSheet } from '#features/mealPlan/components/MealPlanSheets';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useActiveMealPlan } from '../useActiveMealPlan';
 import { useMealPlanItemHandlers } from '../useMealPlanItemHandlers';
 
-/** A recipe meal that states no servings, on a plan for six. */
+/** A meal that states no servings, of a recipe for four, on a plan for six. */
 const planWithPasta = () =>
   aMealPlan({
     id: 'plan-1',
@@ -37,7 +38,7 @@ const renderHandlers = () =>
         }),
       };
     },
-    { seed: [planWithPasta()] },
+    { seed: [planWithPasta(), aRecipe({ id: 'recipe-1', servings: 4 })] },
   );
 
 describe('useMealPlanItemHandlers', () => {

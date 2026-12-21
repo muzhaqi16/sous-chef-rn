@@ -10,6 +10,7 @@ import type {
 import { TransportSendError, defaultTelemetryConfig } from './types';
 import { ConsoleTransport } from './transports/ConsoleTransport';
 import { HttpTransport } from './transports/HttpTransport';
+import { anonymizeLogEntry } from './anonymize';
 import { scrubLogExtra, scrubString } from './scrub';
 import { logger } from '#utils/environment';
 import { serializeError } from '#utils/errorSerialization';
@@ -23,6 +24,7 @@ import {
   isTelemetryDeviceOffline,
   onTelemetryConsentKnown,
   telemetryConsent,
+  type TelemetryConsent,
 } from './telemetryState';
 
 /**
@@ -111,6 +113,12 @@ const MAX_METRIC_BUFFER = 2000;
 // device loses the endpoint at once.
 const FLUSH_BACKOFF = { baseMs: 5_000, maxMs: 300_000, jitter: 0.25 };
 
+/** A record and the consent it was made under, which its sending is held to. */
+interface HeldLog {
+  entry: LogEntry;
+  recordedUnder: TelemetryConsent;
+}
+
 interface FlushBackoff {
   consecutiveFailures: number;
   /** Epoch ms before which flushes are skipped; 0 = no backoff active. */
@@ -125,7 +133,7 @@ const isRetryableReason = (reason: unknown): boolean =>
 export class TelemetryService {
   private config: TelemetryConfig;
   private transports: TelemetryTransport[] = [];
-  private logBuffer: LogEntry[] = [];
+  private logBuffer: HeldLog[] = [];
   private metricBuffer: MetricEntry[] = [];
   private isInitialized = false;
   private flushTimers: {
@@ -150,6 +158,8 @@ export class TelemetryService {
   // (re-buffering the entries instead would double-count them).
   private metricsRetryPending = false;
   private awaitingConsent = false;
+  // A flush came while consent was unknown, and runs once it is read.
+  private flushOwed = false;
 
   constructor(config: Partial<TelemetryConfig> = {}) {
     this.config = { ...defaultTelemetryConfig(), ...config };
@@ -222,9 +232,7 @@ export class TelemetryService {
   }
 
   private logsAllowed(): boolean {
-    return (
-      this.config.enabled && this.config.enableLogs && !this.isConsentDenied()
-    );
+    return this.config.enabled && this.config.enableLogs;
   }
 
   private bufferLog(
@@ -261,7 +269,9 @@ export class TelemetryService {
       }
     }
 
-    this.logBuffer.push(logEntry);
+    const recordedUnder = telemetryConsent();
+    if (recordedUnder === 'unknown') this.awaitConsent();
+    this.logBuffer.push({ entry: logEntry, recordedUnder });
     // Cap at insert time too — the buffer also grows while flushes are
     // skipped (device offline, backoff window), not just on re-buffer.
     if (this.logBuffer.length > MAX_LOG_BUFFER) {
@@ -273,37 +283,31 @@ export class TelemetryService {
     }
   }
 
-  // Read live on every emit, so revoked consent holds before updateConfig
-  // reflects it (a cold start before setup). Mirrors the telemetryLink guard.
-  // An unknown consent records: the flush holds it until consent is known.
-  private isConsentDenied(): boolean {
-    return telemetryConsent() === 'declined';
-  }
-
-  /** Judged at send time too, so a consent withdrawn mid-session sends nothing held. */
-  private consentAllowsSending(): boolean {
-    const consent = telemetryConsent();
-    if (consent === 'declined') {
-      this.discardHeld();
-      return false;
-    }
-    if (consent === 'unknown') {
-      if (!this.awaitingConsent) {
-        this.awaitingConsent = true;
-        onTelemetryConsentKnown(() => {
-          this.awaitingConsent = false;
-          void this.flush();
-        });
+  /**
+   * A record made before the stored choice was read takes that choice as it is
+   * read, so an answer given later never names what was recorded before it.
+   */
+  private awaitConsent(): void {
+    if (this.awaitingConsent) return;
+    this.awaitingConsent = true;
+    onTelemetryConsentKnown(() => {
+      this.awaitingConsent = false;
+      const stored = telemetryConsent();
+      for (const held of this.logBuffer) {
+        if (held.recordedUnder === 'unknown') held.recordedUnder = stored;
       }
-      return false;
-    }
-    return true;
+      if (!this.flushOwed) return;
+      this.flushOwed = false;
+      void this.flush();
+    });
   }
 
-  private discardHeld(): void {
-    this.logBuffer = [];
-    this.metricBuffer = [];
-    this.metricsRetryPending = false;
+  /** Nothing leaves before the stored choice is read: it decides what a record carries. */
+  private consentIsKnown(): boolean {
+    if (telemetryConsent() !== 'unknown') return true;
+    this.flushOwed = true;
+    this.awaitConsent();
+    return false;
   }
 
   incrementCounter(
@@ -311,11 +315,7 @@ export class TelemetryService {
     value = 1,
     labels: Record<string, string> = {},
   ): void {
-    if (
-      !this.config.enabled ||
-      !this.config.enableMetrics ||
-      this.isConsentDenied()
-    ) {
+    if (!this.config.enabled || !this.config.enableMetrics) {
       return;
     }
 
@@ -339,11 +339,7 @@ export class TelemetryService {
     value: number,
     labels: Record<string, string> = {},
   ): void {
-    if (
-      !this.config.enabled ||
-      !this.config.enableMetrics ||
-      this.isConsentDenied()
-    ) {
+    if (!this.config.enabled || !this.config.enableMetrics) {
       return;
     }
 
@@ -368,11 +364,7 @@ export class TelemetryService {
     labels: Record<string, string> = {},
     bounds?: number[],
   ): void {
-    if (
-      !this.config.enabled ||
-      !this.config.enableMetrics ||
-      this.isConsentDenied()
-    ) {
+    if (!this.config.enabled || !this.config.enableMetrics) {
       return;
     }
 
@@ -465,8 +457,8 @@ export class TelemetryService {
   }
 
   /**
-   * A product record ships at ANY log floor, consent and `enableLogs` still
-   * applying: production's `warn` floor is for diagnostics, and Loki counts
+   * A product record ships at ANY log floor, `enableLogs` still applying:
+   * production's `warn` floor is for diagnostics, and Loki counts
    * use from these records, which a counter cannot do, as each process
    * re-sends its own running total.
    */
@@ -581,7 +573,7 @@ export class TelemetryService {
     if (this.logBuffer.length === 0 || this.logFlushInFlight) {
       return;
     }
-    if (!this.consentAllowsSending()) {
+    if (!this.consentIsKnown()) {
       return;
     }
     // Keep buffering (capped) instead of firing requests that cannot succeed.
@@ -595,19 +587,23 @@ export class TelemetryService {
     // into one cross-device bucket that the `device_id=` filter cannot separate.
     // The build and device type ride every record, so each dashboard panel
     // filters by them; their native reads stay out of the startup window.
+    // A record names the install only with consent both when made and now.
     const deviceId = getDeviceId();
     const build = {
       app_version: resolveAppVersion(),
       device_type: resolveDeviceType(),
     };
-    const logs = this.logBuffer.map(entry => ({
-      ...entry,
-      extra: {
-        ...entry.extra,
-        ...build,
-        ...(deviceId ? { device_id: deviceId } : {}),
-      },
-    }));
+    const identified = telemetryConsent() === 'identified';
+    const held = this.logBuffer;
+    const logs = held.map(({ entry, recordedUnder }) => {
+      const stamped = { ...entry, extra: { ...entry.extra, ...build } };
+      if (!identified || recordedUnder === 'anonymous') {
+        return anonymizeLogEntry(stamped);
+      }
+      return deviceId
+        ? { ...stamped, extra: { ...stamped.extra, device_id: deviceId } }
+        : stamped;
+    });
     this.logBuffer = [];
     this.logFlushInFlight = true;
 
@@ -635,11 +631,11 @@ export class TelemetryService {
       }
 
       // A non-retryable 4xx fails the same batch forever, so only a retryable
-      // failure re-buffers it, before entries that arrived meanwhile; the cap
-      // drops the oldest in a sustained outage.
+      // failure re-buffers it, as recorded, before entries that arrived
+      // meanwhile; the cap drops the oldest in a sustained outage.
       const retryable = failures.some(f => isRetryableReason(f.result.reason));
       if (retryable) {
-        this.logBuffer = [...logs, ...this.logBuffer].slice(-MAX_LOG_BUFFER);
+        this.logBuffer = [...held, ...this.logBuffer].slice(-MAX_LOG_BUFFER);
       }
       this.noteFlushFailure(
         this.logsBackoff,
@@ -665,7 +661,7 @@ export class TelemetryService {
     if (this.metricBuffer.length === 0 && !this.metricsRetryPending) {
       return;
     }
-    if (!this.consentAllowsSending()) {
+    if (!this.consentIsKnown()) {
       return;
     }
     if (this.isDeviceOffline() || this.inBackoff(this.metricsBackoff)) {

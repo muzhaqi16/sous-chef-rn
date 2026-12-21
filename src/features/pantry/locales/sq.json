@@ -131,6 +131,7 @@
     "reasonSpoiled": "I prishur",
     "reasonTaste": "Shije",
     "offlineTitle": "Asnjë të dhënë jashtë linje",
+    "needsAccountTitle": "Grafikët e qilarit kërkojnë një llogari",
     "offlineDescription": "Këto grafikë nuk janë ngarkuar ende për këtë periudhë. Rilidhu për t'i parë."
   },
   "pantrySort": {
@@ -364,7 +365,6 @@
     "exceedsAvailableWaste": "Nuk mund të hedhësh më shumë se sasia e disponueshme ({{amount}} {{unit}})",
     "remainingAfter": "Mbetet: {{amount}} {{unit}}",
     "exceedsAvailable": "Tejkalon sasinë e disponueshme ({{amount}} {{unit}})",
-    "conversionUnavailable": "Kjo njësi nuk mund të konvertohet. Zgjidh një njësi tjetër.",
     "stockMovedTitle": "Nuk ka mbetur aq",
     "stockMoved": "Një pjesë është përdorur që kur e hape këtë. Kontrollo sa ka mbetur dhe provo përsëri."
   },

@@ -1,12 +1,16 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aPantry } from '#/test-utils/builders/pantry';
-import { theReference } from '#/test-utils/builders/reference';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { theKitchenUnits, theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import {
+  usePantryItemDetail,
+  usePantryItemsIn,
+} from '#entities/pantryItem/pantryItemData';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { addPantryItemDefaults } from '#features/pantry/components/modals/AddToPantrySheet/addPantryItemFormConfig';
 import type { AddPantryItemFormData } from '#features/pantry/types';
@@ -275,6 +279,68 @@ describe('what was paid', () => {
     expect(await sent(form(over), pricesOn)).toEqual(
       expect.objectContaining({ purchase }),
     );
+  });
+});
+
+describe('the stack, without an account', () => {
+  it('keeps every detail the form states', async () => {
+    const { result } = renderHookOnDevice(
+      () => {
+        const [added] = usePantryItemsIn(PANTRY_ID) ?? [];
+        return {
+          stack: usePantryItemDetail(added?.id ?? null),
+          submission: usePantryItemSubmission({
+            pantryId: PANTRY_ID,
+            onSuccess,
+          }),
+        };
+      },
+      {
+        seed: [
+          aDeviceProfile(),
+          aPantry({ id: PANTRY_ID }),
+          theKitchenUnits(),
+          theReference({
+            categories: [{ id: 'cat-sauces', name: 'Sauces', type: 'GENERAL' }],
+          }),
+        ],
+        realLinks: true,
+      },
+    );
+
+    await act(async () => {
+      await result.current.submission.handleConfirm(
+        form({
+          itemName: 'Tomato sauce',
+          unit: '',
+          unitId: null,
+          sizeInput: '750',
+          sizeUnitDisplay: 'g',
+          sizeUnitId: 'unit-g',
+          sizeUnitType: 'WEIGHT',
+          brand: 'Acme',
+          category: 'sauces',
+          storageLocation: 'Cellar',
+          storeId: 'store-1',
+          storeName: 'Corner shop',
+        }),
+      );
+    });
+
+    // With no unit named and no server to pick one, two of them are two pieces.
+    expect(result.current.stack).toMatchObject({
+      name: 'Tomato sauce',
+      quantity: 2,
+      unit: { id: 'unit-pc' },
+      netWeight: 750,
+      netWeightUnit: { id: 'unit-g' },
+      remainingNetWeight: 1500,
+      brandName: 'Acme',
+      storageLocationName: 'Cellar',
+      storeName: 'Corner shop',
+      catalogItem: { categoryName: 'Sauces' },
+    });
+    expect(onSuccess).toHaveBeenCalled();
   });
 });
 

@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { fromDateKey } from '#domain/dateKey';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
+import { refreshedTogether } from '#utils/refreshOutcome';
 import { useToday } from '#hooks/app/useToday';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { readFeedAgain } from '#hooks/data/feedState';
@@ -99,7 +99,11 @@ export function useTodayOverview() {
     state: listsState,
     refetch: refetchLists,
   } = useShoppingListsLite();
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh(() =>
+    refreshedTogether(
+      suggestions ? [refetchLists(), suggestions.refresh()] : [refetchLists()],
+    ),
+  );
   const activeListId = useActiveShoppingListId(lists);
   const activeList = lists.find(list => list.id === activeListId);
 
@@ -147,12 +151,7 @@ export function useTodayOverview() {
     retry: readFeedAgain,
     refreshing,
     /** Pull to refresh: every section asks again, and the spinner waits for all. */
-    refresh: () => {
-      void executeRefreshWithFinally(
-        () => Promise.allSettled([refetchLists(), suggestions?.refresh()]),
-        setRefreshing,
-      );
-    },
+    refresh: onRefresh,
     /** The first of today's meals not yet done and whose time has not passed. */
     meals,
     /** Today holds meals `meals` leaves out: done, passed, or past the preview. */

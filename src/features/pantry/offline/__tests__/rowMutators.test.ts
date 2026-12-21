@@ -115,10 +115,16 @@ const PIECE = { id: 'unit-pc', symbol: 'pc', type: UnitType.Count };
 const PACKAGE_UNITS = [
   { id: 'case', symbol: 'case', type: UnitType.Count },
   { id: 'can', symbol: 'can', type: UnitType.Count },
-  { id: 'bag', symbol: 'bag', type: UnitType.Count },
+  { id: 'bag', symbol: 'bag', type: UnitType.Count, commonFractions: null },
   { id: 'jar', symbol: 'jar', type: UnitType.Count },
-  { id: 'lb', symbol: 'lb', type: UnitType.Weight },
-  { id: 'oz', symbol: 'oz', type: UnitType.Weight },
+  { id: 'oz', symbol: 'oz', type: UnitType.Weight, conversionFactor: 1 },
+  {
+    id: 'lb',
+    symbol: 'lb',
+    type: UnitType.Weight,
+    baseUnitId: 'oz',
+    conversionFactor: 16,
+  },
 ];
 /** A unit as a row names it. */
 const unit = (id: string) => ({ __typename: 'Unit', id });
@@ -675,6 +681,27 @@ describe('what packages hold, as a write moves the stack', () => {
     });
   });
 
+  it.each([
+    ['its own weight', { amount: 2, unitId: 'lb' }, 8],
+    ['another weight', { amount: 32, unitId: 'oz' }, 8],
+  ])('takes a use stated in %s from inside the bags', (_case, stated, left) => {
+    packed(2, { ...BAG, remaining: weight(10, 'lb') });
+
+    rows.begin(
+      writeOf(
+        CreatePantryItemUsageDocument,
+        { input: { pantryItemId: 's-pk' } },
+        { delta: null, stated, now: NOW },
+      ),
+    );
+
+    expect(stack('s-pk')).toMatchObject({
+      heldQuantity: amount(1.6),
+      remaining: { value: left, unitId: 'lb' },
+      amountLeft: { value: left, unitId: 'lb' },
+    });
+  });
+
   it('leaves the contents unknown for a size in a unit the stack does not hold', () => {
     packed(1, { ...JAR, remaining: weight(16, 'oz') });
 
@@ -686,20 +713,32 @@ describe('what packages hold, as a write moves the stack', () => {
     });
   });
 
-  it('moves what the packages hold with the count a stock check found', () => {
+  it.each([
+    [
+      'a stock check',
+      RecordPantryStockCheckDocument,
+      { pantryId: 'pantry-1', entries: [] },
+      {
+        pantryId: 'pantry-1',
+        rows: [{ pantryItemId: 's-pk', itemName: 'Flour', held: 1.5 }],
+      },
+    ],
+    [
+      'a recount',
+      AdjustPantryItemQuantityDocument,
+      { id: 's-pk' },
+      { held: 1.5 },
+    ],
+    [
+      'an amount set',
+      UpdatePantryItemQuantityDocument,
+      { id: 's-pk' },
+      { held: 1.5 },
+    ],
+  ])('moves what the packages hold with %s', (_case, document, input, set) => {
     packed(2, { ...BAG, remaining: weight(10, 'lb') });
 
-    rows.begin(
-      writeOf(
-        RecordPantryStockCheckDocument,
-        { today: '2026-12-01', input: { pantryId: 'pantry-1', entries: [] } },
-        {
-          pantryId: 'pantry-1',
-          rows: [{ pantryItemId: 's-pk', itemName: 'Flour', held: 1.5 }],
-          now: NOW,
-        },
-      ),
-    );
+    rows.begin(writeOf(document, { input }, { ...set, now: NOW }));
 
     // 1.5 of two 5 lb bags: 7.5 lb, never the 10 lb held before.
     expect(stack('s-pk')).toMatchObject({
@@ -708,6 +747,192 @@ describe('what packages hold, as a write moves the stack', () => {
       remaining: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
       amountLeft: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
     });
+  });
+
+  it('holds what a recount says is left in them, whatever the count', () => {
+    packed(2, { ...BAG, remaining: weight(10, 'lb') });
+
+    rows.begin(
+      writeOf(
+        AdjustPantryItemQuantityDocument,
+        { input: { id: 's-pk' } },
+        { held: 1.5, remainingNetWeight: 6, now: NOW },
+      ),
+    );
+
+    expect(stack('s-pk')).toMatchObject({
+      heldQuantity: amount(1.5),
+      remaining: { value: 6, unitId: 'lb' },
+      amountLeft: { value: 6, unitId: 'lb' },
+    });
+  });
+
+  /** An edit of `s-pk` stating `fields`. */
+  const editStack = (fields: Record<string, unknown>) =>
+    rows.begin(
+      writeOf(
+        UpdatePantryItemDocument,
+        { input: { id: 's-pk' } },
+        { entity: { __typename: 'PantryItem', id: 's-pk' }, fields },
+      ),
+    );
+  const sizeOf = (value: number, unitId: string) => ({
+    ...weight(value, unitId),
+    unit: unit(unitId),
+  });
+
+  it.each([
+    ['restates what they hold in its unit', sizeOf(96, 'oz'), 120, 'oz'],
+    ['keeps what they hold in the same unit', sizeOf(4, 'lb'), 7.5, 'lb'],
+  ])('a new package size %s', (_case, size, left, unitId) => {
+    packed(1.5, { ...BAG, remaining: weight(7.5, 'lb') });
+
+    editStack({ packageSize: size });
+
+    expect(stack('s-pk')).toMatchObject({
+      packageSize: size,
+      heldQuantity: amount(1.5),
+      remaining: { value: left, unitId },
+      amountLeft: { value: left, unitId },
+    });
+  });
+
+  it('a first package size weighs what they hold', () => {
+    packed(1.5, { trackingUnit: unit('jar') });
+
+    editStack({ packageSize: sizeOf(16, 'oz') });
+
+    expect(stack('s-pk')).toMatchObject({
+      packageSize: { value: 16, unitId: 'oz' },
+      remaining: { value: 24, unitId: 'oz' },
+      amountLeft: { value: 24, unitId: 'oz' },
+    });
+  });
+
+  it('a cleared package size leaves them unweighed', () => {
+    packed(1.5, { ...BAG, remaining: weight(7.5, 'lb') });
+
+    editStack({ packageSize: null });
+
+    expect(stack('s-pk')).toMatchObject({
+      packageSize: null,
+      remaining: null,
+      amountLeft: { value: 1.5, unitId: 'bag' },
+    });
+  });
+
+  it('a package size nothing converts to waits for the server', () => {
+    packed(1.5, { ...BAG, remaining: weight(7.5, 'lb') });
+
+    editStack({ packageSize: sizeOf(2, 'can') });
+
+    expect(stack('s-pk')).toMatchObject({
+      packageSize: { value: 5, unitId: 'lb' },
+      remaining: { value: 7.5, unitId: 'lb' },
+    });
+  });
+
+  it('a portion count reads what they hold in portions', () => {
+    packed(1.5, { trackingUnit: unit('case') });
+
+    editStack({ portionUnitId: 'can', portionsPerTrackingUnit: 12 });
+
+    expect(stack('s-pk')).toMatchObject({
+      portionUnit: { id: 'can' },
+      portionsPerTrackingUnit: 12,
+      remainingPortions: { value: 18, unitId: 'can' },
+      amountLeft: { value: 18, unitId: 'can' },
+    });
+  });
+
+  /** One of `s-pk`'s batches, corrected. */
+  const correctBatch = (
+    held: Record<string, unknown>,
+    correction: Record<string, unknown>,
+  ) => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item_batch',
+          row: serverBatch('b-pk', { pantryItemId: 's-pk', ...held }),
+        },
+      ],
+    });
+    return writeOf(
+      CorrectPantryItemPackageSizeDocument,
+      { input: { batchId: 'b-pk' } },
+      correction,
+    );
+  };
+
+  // Half of the misread jar is left, so half of what it truly holds is.
+  it('correct a misread size in its batch and its stack, and after a reopen', () => {
+    packed(1.5, { ...JAR, remaining: weight(24, 'oz') });
+    const correction = correctBatch(
+      {
+        quantity: amount(1),
+        packageSize: weight(16, 'oz'),
+        remaining: weight(8, 'oz'),
+      },
+      { size: { value: 1.5, unitId: 'lb' } },
+    );
+
+    showsAndHolds(correction, () => {
+      expect(batch('b-pk')).toMatchObject({
+        packageSize: { value: 24, unitId: 'oz' },
+        remaining: { value: 12, unitId: 'oz' },
+      });
+      expect(stack('s-pk')).toMatchObject({
+        packageSize: { value: 16, unitId: 'oz' },
+        remaining: { value: 28, unitId: 'oz' },
+        amountLeft: { value: 28, unitId: 'oz' },
+      });
+    });
+  });
+
+  it('correct a misread portion count in its batch and its stack', () => {
+    packed(1.5, { ...CASE, remainingPortions: weight(15, 'can') });
+
+    rows.begin(correctBatch({ quantity: amount(0.5) }, { portions: 12 }));
+
+    expect(batch('b-pk')).toMatchObject({ portionsPerTrackingUnit: 12 });
+    expect(stack('s-pk')).toMatchObject({
+      portionsPerTrackingUnit: 10,
+      remainingPortions: { value: 16, unitId: 'can' },
+      amountLeft: { value: 16, unitId: 'can' },
+    });
+  });
+
+  it("a correction settles on the server's batch", () => {
+    packed(1.5, { ...JAR, remaining: weight(24, 'oz') });
+    const correction = correctBatch(
+      { packageSize: weight(16, 'oz'), remaining: weight(8, 'oz') },
+      { size: { value: 24, unitId: 'oz' } },
+    );
+    rows.begin(correction);
+
+    rows.confirm(correction.id, {
+      correctPantryItemPackageSize: {
+        pantryItemBatch: serverBatch('b-pk', {
+          pantryItemId: 's-pk',
+          packageSize: weight(24, 'oz'),
+          remaining: weight(12, 'oz'),
+          version: 2,
+        }),
+        pantryItem: serverStack('s-pk', {
+          ...JAR,
+          remaining: weight(28, 'oz'),
+          version: 2,
+        }),
+      },
+    });
+
+    expect(batch('b-pk')).toMatchObject({ version: 2 });
+    expect(stack('s-pk')).toMatchObject({
+      version: 2,
+      remaining: { value: 28, unitId: 'oz' },
+    });
+    expect(shadowCount()).toBe(0);
   });
 });
 
@@ -765,12 +990,6 @@ describe.each([
     OpenPantryItemBatchDocument,
     'batchId',
     { isOpened: true, openedAt: NOW },
-  ],
-  [
-    'CorrectPantryItemPackageSize',
-    CorrectPantryItemPackageSizeDocument,
-    'batchId',
-    { packageSize: weight(400, 'oz') },
   ],
 ])('%s', (field, document, idKey, fields) => {
   const edit = () =>
@@ -861,6 +1080,22 @@ describe('CreatePantry', () => {
     });
   });
 
+  it('makes a home’s first pantry its default', () => {
+    rows.begin(
+      writeOf(
+        CreatePantryDocument,
+        { input: { id: 'pantry-4', homeId: 'home-2', name: 'Cabin' } },
+        {
+          pantry: { id: 'pantry-4', homeId: 'home-2', name: 'Cabin' },
+          today: '2026-12-01',
+        },
+      ),
+    );
+
+    expect(pantry('pantry-4')).toMatchObject({ isDefault: true });
+    expect(pantry('pantry-1')).toMatchObject({ isDefault: true });
+  });
+
   it("settles on the server's pantry", () => {
     const write = create();
     rows.begin(write);
@@ -923,6 +1158,23 @@ describe('DeletePantry', () => {
     });
   });
 
+  it.each([
+    ['passes the default to the first left by name on this phone alone', true],
+    ['leaves the next default to the server that holds them', false],
+  ])('%s', (_case, ownsRows) => {
+    rows.applyServer({
+      rows: [
+        { table: 'pantry', row: serverPantry('pantry-3', { name: 'Attic' }) },
+      ],
+    });
+    store.setOwnsRows(ownsRows);
+
+    rows.begin(remove());
+
+    expect(pantry('pantry-3')).toMatchObject({ isDefault: ownsRows });
+    expect(pantry('pantry-2')).toMatchObject({ isDefault: false });
+  });
+
   it('settles once the server answers the removal', () => {
     const write = remove();
     rows.begin(write);
@@ -935,35 +1187,49 @@ describe('DeletePantry', () => {
   });
 });
 
-describe('MarkPantryAsDefault', () => {
-  const mark = () =>
-    writeOf(
-      MarkPantryAsDefaultDocument,
-      { input: { id: 'pantry-2' } },
-      {
-        entity: { __typename: 'Pantry', id: 'pantry-2' },
-        fields: { isDefault: true },
+describe.each([
+  [
+    'a pantry marked',
+    'pantry-2',
+    MarkPantryAsDefaultDocument,
+    {
+      entity: { __typename: 'Pantry', id: 'pantry-2' },
+      fields: { isDefault: true },
+    },
+  ],
+  [
+    'a pantry made as it',
+    'pantry-3',
+    CreatePantryDocument,
+    {
+      pantry: {
+        id: 'pantry-3',
+        homeId: 'home-1',
+        name: 'Cellar',
+        isDefault: true,
       },
-    );
+      today: '2026-12-01',
+    },
+  ],
+])('a home’s default moves to %s', (_case, id, document, given) => {
+  const take = () => writeOf(document, { input: { id } }, given);
 
-  it('moves the default at once, and after a reopen', () => {
-    showsAndHolds(mark(), () => {
-      expect(pantry('pantry-2')).toMatchObject({ isDefault: true });
+  it('at once, and after a reopen', () => {
+    showsAndHolds(take(), () => {
+      expect(pantry(id)).toMatchObject({ isDefault: true });
       expect(pantry('pantry-1')).toMatchObject({ isDefault: false });
     });
   });
 
-  it('clears the displaced default its answer does not state', () => {
-    const write = mark();
+  it('and stays there once answered, which names no displaced one', () => {
+    const write = take();
     rows.begin(write);
 
     rows.confirm(write.id, {
-      markPantryAsDefault: {
-        pantry: serverPantry('pantry-2', { isDefault: true, version: 2 }),
-      },
+      answer: { pantry: serverPantry(id, { isDefault: true, version: 2 }) },
     });
 
-    expect(pantry('pantry-2')).toMatchObject({ isDefault: true });
+    expect(pantry(id)).toMatchObject({ isDefault: true });
     expect(pantry('pantry-1')).toMatchObject({ isDefault: false });
     expect(shadowCount()).toBe(0);
   });

@@ -60,13 +60,21 @@ const inMemory = (name: string): OpenedDatabase => ({
  * SQLCipher under a key drawn from the one device storage opened with. A file
  * another key wrote, or a damaged one, is made anew, as MMKV discards a file
  * it cannot decrypt: its rows are the server's, and the person's changes are
- * in the queue.
+ * in the queue. The `onlyCopy` of its rows is never deleted.
  */
-function openEncrypted(name: string, deviceKey: string): OpenedDatabase {
+function openEncrypted(
+  name: string,
+  deviceKey: string,
+  onlyCopy: boolean,
+): OpenedDatabase {
   const options = { name: fileOf(name), encryptionKey: rawKeyOf(deviceKey) };
   const database = open(options);
   if (readsUnderKey(database)) {
     return { connection: connectionOver(database), opening: 'opened' };
+  }
+  if (onlyCopy) {
+    database.close();
+    throw new Error(`Row database "${name}" could not be read`);
   }
   logger.warn(`Row database "${name}" could not be read; made anew`);
   database.delete();
@@ -83,12 +91,16 @@ function openEncrypted(name: string, deviceKey: string): OpenedDatabase {
 export const createSqliteRowDatabase = (
   isRecovery: () => boolean,
 ): RowDatabase => ({
-  open(name) {
+  open(name, { onlyCopy = false } = {}) {
     const held = DeviceKeyManager.heldKey();
-    if (isRecovery() || !held) return inMemory(name);
+    if (isRecovery() || !held) {
+      if (onlyCopy) throw new Error(`Row database "${name}" has no key`);
+      return inMemory(name);
+    }
     try {
-      return openEncrypted(name, held.key);
+      return openEncrypted(name, held.key, onlyCopy);
     } catch (error) {
+      if (onlyCopy) throw error;
       logger.warn(`Row database "${name}" could not be used`, error);
       return inMemory(name);
     }

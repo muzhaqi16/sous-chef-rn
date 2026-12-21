@@ -20,12 +20,19 @@ export interface TableSchema {
   shape: string;
   /** Statements that make its indexes, when missing. */
   indexes: readonly string[];
+  /** A row an earlier shape held, as this one holds it. */
+  carry: (row: SqlRow) => Row;
 }
 
 /** What a store holds: each table is brought to its definition on open. */
 export interface RowSchema {
   tables: readonly TableSchema[];
+  /** The tables whose rows are scopes: what the person reaches, with no server to say. */
+  roots?: readonly string[];
 }
+
+/** The table a read of the reach watches: each reach read writes it. */
+export const REACH_TABLE = 'reach_read';
 
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
@@ -44,7 +51,7 @@ const KERNEL_TABLES: readonly KernelTable[] = [
   { table: 'sync_cursor', of: 'kind' },
   { table: 'row_tombstone', of: 'table_name' },
   { table: 'scope_reach', of: 'kind' },
-  { table: 'reach_read', of: 'id' },
+  { table: REACH_TABLE, of: 'id' },
 ];
 
 /** What a session end keeps: the scopes of kinds no account owns, and their tables. */
@@ -79,21 +86,36 @@ function addKernelColumns(connection: SqlConnection): void {
   }
 }
 
+const columnsOf = (values: Readonly<Record<string, SqlValue>>) =>
+  Object.keys(values);
+
 const createStatement = (name: string, columns: readonly ColumnSchema[]) =>
   `CREATE TABLE ${name} (id TEXT PRIMARY KEY${columns
     .map(column => `, ${column.name} ${column.type}`)
     .join('')})`;
 
+/** Writes the whole row, replacing any held under its id. */
+function putRow(connection: SqlConnection, table: string, row: Row): void {
+  const columns = columnsOf(row);
+  connection.run(
+    `INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns
+      .map(() => '?')
+      .join(', ')})`,
+    columns.map(column => row[column] ?? null),
+  );
+}
+
 /**
  * Brings one table to its definition. A table whose rows hold another shape
- * starts empty, its shadows gone: a copied row would hand its reader the old
- * shape of a JSON column, and a column it lacked would read as null. The
- * queue's restore applies its writes again. `made` when it was not there,
+ * starts empty, its shadows gone, as the server sends its rows again and the
+ * queue's restore applies its writes over them; rows that are the only copy
+ * (`ownsRows`) are carried over instead. `made` when it was not there,
  * `changed` when it held another shape, or one no record names.
  */
 function holdTable(
   connection: SqlConnection,
   table: TableSchema,
+  ownsRows: boolean,
 ): 'made' | 'changed' | 'kept' {
   const exists = connection.run(`PRAGMA table_info(${table.name})`).length > 0;
   const [recorded] = connection.run(
@@ -103,9 +125,14 @@ function holdTable(
   if (exists && recorded?.shape === table.shape) return 'kept';
   connection.run('BEGIN');
   try {
+    const carried =
+      exists && ownsRows
+        ? connection.run(`SELECT * FROM ${table.name}`).map(table.carry)
+        : [];
     connection.run(`DROP TABLE IF EXISTS ${table.name}`);
     connection.run('DELETE FROM row_shadow WHERE table_name = ?', [table.name]);
     connection.run(createStatement(table.name, table.columns));
+    for (const row of carried) putRow(connection, table.name, row);
     connection.run(
       'INSERT OR REPLACE INTO row_table_shape (table_name, shape) VALUES (?, ?)',
       [table.name, table.shape],
@@ -146,15 +173,13 @@ export interface RowWriter {
   read(sql: string, params?: readonly SqlValue[]): SqlRow[];
 }
 
-const columnsOf = (values: Readonly<Record<string, SqlValue>>) =>
-  Object.keys(values);
-
 /**
  * Rows the device holds, in a SQLite database the host opens. Table and column
  * names come from the store's own schema, never from input; every value is
  * bound.
  */
 export class RowStore {
+  private owned: boolean;
   private readonly listeners = new Map<RowListener, ReadonlySet<string>>();
   /** How many committed transactions touched each table, and each row. */
   private readonly tableChanges = new Map<string, number>();
@@ -166,17 +191,46 @@ export class RowStore {
     readonly opening: RowDatabaseOpening,
     /** Whether a table holding rows was brought to a new definition. */
     readonly migrated: boolean,
-  ) {}
+    ownsRows: boolean,
+    private readonly roots: readonly string[],
+  ) {
+    this.owned = ownsRows;
+  }
+
+  /**
+   * Its rows are the only copy: no server holds them, so each kind is held
+   * whole as it stands, and none of them may be dropped for a fresh one.
+   */
+  get ownsRows(): boolean {
+    return this.owned;
+  }
+
+  /** Whose the rows are has changed: every read of what is held runs again. */
+  setOwnsRows(ownsRows: boolean): void {
+    if (ownsRows === this.owned) return;
+    this.owned = ownsRows;
+    const tables = this.read(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    ).map(({ name }) => String(name));
+    this.notify(new Map(tables.map(table => [table, new Set<string>()])));
+  }
 
   /**
    * Opens `name` with each table brought to its definition, its rows kept while
    * their shape holds, so an update leaves an offline person rows to read. A
-   * table that changed shape starts empty, and every position is dropped, as
-   * none covered a table its scope lacked, so it reads in full once reachable.
+   * table that changed shape starts empty unless `ownsRows`, and every position
+   * is dropped, as none covered a table its scope lacked, so it reads in full
+   * once reachable.
    * A deleted row is overwritten, so an emptied store leaves none in the file.
    */
-  static open(name: string, schema: RowSchema): RowStore {
-    const { connection, opening } = requirePlatform('rowDatabase').open(name);
+  static open(
+    name: string,
+    schema: RowSchema,
+    { ownsRows = false }: { ownsRows?: boolean } = {},
+  ): RowStore {
+    const { connection, opening } = requirePlatform('rowDatabase').open(name, {
+      onlyCopy: ownsRows,
+    });
     let changed = false;
     let created = false;
     try {
@@ -188,7 +242,7 @@ export class RowStore {
       for (const statement of KERNEL_SCHEMA) connection.run(statement);
       addKernelColumns(connection);
       for (const table of schema.tables) {
-        const held = holdTable(connection, table);
+        const held = holdTable(connection, table, ownsRows);
         changed =
           held === 'changed' || (held === 'made' && !created) || changed;
         for (const statement of table.indexes) connection.run(statement);
@@ -198,7 +252,13 @@ export class RowStore {
       connection.close();
       throw error;
     }
-    return new RowStore(connection, opening, changed);
+    return new RowStore(
+      connection,
+      opening,
+      changed,
+      ownsRows,
+      schema.roots ?? [],
+    );
   }
 
   read(sql: string, params: readonly SqlValue[] = []): SqlRow[] {
@@ -228,22 +288,24 @@ export class RowStore {
    */
   transaction(write: (writer: RowWriter) => void): void {
     const touched = new Map<string, Set<string>>();
-    const touch = (table: string, id: string) => {
+    const touch = (table: string, id?: string) => {
       const ids = touched.get(table) ?? new Set<string>();
-      ids.add(id);
+      if (id !== undefined) ids.add(id);
       touched.set(table, ids);
     };
     const run = (sql: string, params: readonly SqlValue[] = []) =>
       this.connection.run(sql, params);
+    // With no server to say what the person reaches, the scopes held say it: a
+    // new one, or one gone, moves it, and an edit of one does not.
+    const touchReach = (table: string, id: string, whenHeld: boolean) => {
+      if (!this.owned || !this.roots.includes(table)) return;
+      const held = run(`SELECT 1 FROM ${table} WHERE id = ?`, [id]).length > 0;
+      if (held === whenHeld) touch(REACH_TABLE);
+    };
     const writer: RowWriter = {
-      put(table, row) {
-        const columns = columnsOf(row);
-        run(
-          `INSERT OR REPLACE INTO ${table} (${columns.join(
-            ', ',
-          )}) VALUES (${columns.map(() => '?').join(', ')})`,
-          columns.map(column => row[column] ?? null),
-        );
+      put: (table, row) => {
+        touchReach(table, row.id, false);
+        putRow(this.connection, table, row);
         touch(table, row.id);
       },
       patch(table, id, values) {
@@ -258,6 +320,7 @@ export class RowStore {
         touch(table, id);
       },
       remove(table, id) {
+        touchReach(table, id, true);
         run(`DELETE FROM ${table} WHERE id = ?`, [id]);
         touch(table, id);
       },

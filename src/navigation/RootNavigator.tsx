@@ -13,11 +13,14 @@ import {
 } from '@react-navigation/native-stack';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import {
+  useDeviceUpload,
   useIsHydrated,
   useUser,
   usePostLoginState,
+  useUsesWithoutAccount,
   useVerificationSkipped,
 } from '#store/useAppStore';
+import { resolveNavTarget } from '#store/resolveNavTarget';
 import type { NavigationState } from '#store/slices/appSlice';
 import { SplashScreen } from '#screens/SplashScreen';
 import { NotFoundScreen } from '#screens/NotFoundScreen';
@@ -52,11 +55,13 @@ import {
   navigatorScreenLayout,
 } from '#navigation/layouts/TopInsetLayout';
 import { PostLoginBiometricScreen } from '#features/auth/screens/PostLoginBiometricScreen';
+import { DeviceUploadScreen } from '#features/auth/screens/DeviceUploadScreen';
 import { useDeepLinkRouter } from '#hooks/deepLink/useDeepLinkRouter';
 import {
   useIsAuth,
   useIsVerification,
   useIsBiometricSetup,
+  useIsDeviceUpload,
   useIsOnboarding,
   useIsMainApp,
 } from '#hooks/app/useNavigationGuards';
@@ -128,6 +133,17 @@ const RootStack = createNativeStackNavigator({
         BiometricSetup: createNativeStackScreen({
           screen: PostLoginBiometricScreen,
           // A gate the app decides to show, never a destination a URL asks for.
+          linking: null,
+        }),
+      },
+    },
+    // Between sign-in and the account's own data: the phone's rows go first.
+    DeviceUpload: {
+      if: useIsDeviceUpload,
+      screenLayout: topInsetWith(NavigationErrorBoundary),
+      screens: {
+        DeviceUpload: createNativeStackScreen({
+          screen: DeviceUploadScreen,
           linking: null,
         }),
       },
@@ -226,26 +242,9 @@ const INTERACTIVE_GATES = new Set<NavigationState>([
   'auth',
   'verification',
   'biometric_setup',
+  'device_upload',
   'onboarding',
 ]);
-
-/**
- * The state the user and their stored email-verification deferral imply. The
- * post-login `biometric_setup` gate is not derivable from them, so
- * `authService.handleLogin` sets it and the effect below must not clobber it.
- */
-function resolveNavTarget(
-  user: ReturnType<typeof useUser>,
-  verificationSkipped: boolean,
-): NavigationState {
-  if (!user) return 'auth';
-  // `verificationSkipped` lets an unverified account past this gate; re-opening
-  // the verification screen clears it, so this derive agrees with where the user
-  // already is in both directions.
-  if (!user.isEmailVerified && !verificationSkipped) return 'verification';
-  if (!user.isOnboarded) return 'onboarding';
-  return 'main_app';
-}
 
 export function Navigation() {
   // React Navigation's `theme` prop must be a plain object, so `useUnistyles()` is
@@ -257,6 +256,8 @@ export function Navigation() {
   const { navigationState, postLoginCredentials, setNavigationState } =
     usePostLoginState();
   const verificationSkipped = useVerificationSkipped();
+  const withoutAccount = useUsesWithoutAccount();
+  const uploading = useDeviceUpload() !== null;
 
   // Emits only when the route NAME changes; animation, gesture and params-only
   // state ticks are filtered out.
@@ -280,7 +281,12 @@ export function Navigation() {
   useEffect(() => {
     if (isHydrated && !hasInitialized.current) {
       hasInitialized.current = true;
-      const target = resolveNavTarget(user, verificationSkipped);
+      const target = resolveNavTarget({
+        user,
+        verificationSkipped,
+        withoutAccount,
+        uploading,
+      });
 
       // THIS launch's target, never the persisted `navigationState`, which
       // holds the PREVIOUS session's screen here; `noteInteractiveGate()` is a
@@ -292,11 +298,26 @@ export function Navigation() {
 
       setNavigationState(target);
     }
-  }, [isHydrated, user, verificationSkipped, setNavigationState]);
+  }, [
+    isHydrated,
+    user,
+    verificationSkipped,
+    withoutAccount,
+    uploading,
+    setNavigationState,
+  ]);
 
   useEffect(() => {
     if (!isHydrated || !hasInitialized.current) return;
-    const target = resolveNavTarget(user, verificationSkipped);
+    const target = resolveNavTarget({
+      user,
+      verificationSkipped,
+      withoutAccount,
+      uploading,
+    });
+    // Sign-in opened over the app by a person with no account: it stays until
+    // they sign in or go back.
+    if (withoutAccount && navigationState === 'auth') return;
     // A user-prop change must not yank a pending post-login gate into main_app:
     // biometric enrollment and the RememberMe prompt own that transition, and
     // setAuth fires before the gate commits.
@@ -313,6 +334,8 @@ export function Navigation() {
     navigationState,
     postLoginCredentials,
     verificationSkipped,
+    withoutAccount,
+    uploading,
     setNavigationState,
   ]);
 

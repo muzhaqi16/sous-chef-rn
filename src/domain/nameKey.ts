@@ -1,0 +1,33 @@
+import { isOwnKey } from '#domain/isOwnKey';
+
+// Letters with no accent to strip, read as the API reads them: ø is o, ß is ss.
+const LETTER_FOLDS = {
+  ø: 'o',
+  æ: 'ae',
+  œ: 'oe',
+  ß: 'ss',
+  ł: 'l',
+  đ: 'd',
+  ð: 'd',
+  ħ: 'h',
+  þ: 'th',
+  ı: 'i',
+  ς: 'σ',
+};
+
+/**
+ * A name as the API keys a store's (sous-chef-api `utils/storeMatchKey.ts`):
+ * its letters and digits, accents and case folded, so "Co-Op" meets "coop".
+ * Empty for a name with no letter or digit.
+ */
+export function nameKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/[øæœßłđðħþıς]/gu, letter =>
+      isOwnKey(LETTER_FOLDS, letter) ? LETTER_FOLDS[letter] : letter,
+    )
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}

@@ -30,7 +30,7 @@
     "addCustom": "Add \"{{query}}\" as custom meal",
     "searchAllRecipes": "Search all recipes for \"{{query}}\"",
     "yourRecipes": "Your Recipes",
-    "noSavedRecipes": "No saved recipes yet",
+    "noSavedRecipes": "No recipes yet",
     "noResults": "No recipes match your search",
     "addRecipeFailed": "Failed to add recipe. Please try again."
   },
@@ -41,6 +41,7 @@
   "mealPlanEmpty": {
     "title": "Plan Your Meals",
     "subtitle": "Create a meal plan to organize your weekly or monthly meals, track nutrition, and generate shopping lists.",
+    "subtitleWithoutAccount": "Create a meal plan to organize your weekly or monthly meals and generate shopping lists.",
     "createFirst": "Create Your First Meal Plan",
     "createFromTemplate": "Create from Template"
   },

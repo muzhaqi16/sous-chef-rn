@@ -1,4 +1,4 @@
-import { byUseOrder } from '#entities/pantryItem/domain/batchOrder';
+import { byUseOrder } from '#entities/pantryItem/domain/packages';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 
 /** A stack's batch ledger: the ones in use first, in the order they are used. */

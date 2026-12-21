@@ -1,12 +1,14 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   renderScreenOnDevice,
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import { reachRead, reachReads, refuseReach } from '#/test-utils/builders/feed';
 import {
   aListLine,
   aShoppingList,
@@ -15,6 +17,8 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { controlNear } from '#/test-utils/controlNear';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { kitTestIDs } from '#components/testIDs';
 import {
   UpdateShoppingListDocument,
@@ -316,6 +320,23 @@ describe('the scan', () => {
     ).toBeVisible();
   });
 
+  it('offers to add the item by hand without an account', async () => {
+    await openTrip();
+    act(() => seedDevice(aDeviceProfile({ id: ME.id })));
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeScan));
+    const [title, , buttons = []] = jest.mocked(alertService.alert).mock
+      .calls[0]!;
+    expect(title).toBe(t('withoutAccount.lookingUpProducts'));
+    act(() =>
+      buttons.find(({ text }) => text === t('labels.addManually'))!.onPress!(),
+    );
+
+    expect(
+      screen.getByPlaceholderText(t('shoppingListScreens.itemNamePlaceholder')),
+    ).toBeVisible();
+  });
+
   it('is not offered to someone who cannot tick lines', async () => {
     await openTrip({
       list: { owner: undefined, collaborators: [{ personId: ME.id }] },
@@ -419,6 +440,14 @@ describe('when the lines are not held', () => {
 
     await reachRead(server, 2);
     expect(reachReads(server)).toHaveLength(2);
+    expect(screen.getByLabelText('Apples')).toBeTruthy();
+    expect(toastService.error).not.toHaveBeenCalled();
+
+    refuseReach(server);
+    await pullToRefresh(screen.getByTestId(shoppingListTestIDs.linesList));
+
+    await reachRead(server, 3);
+    expect(toastService.error).toHaveBeenCalledWith(t('errors.refreshFailed'));
     expect(screen.getByLabelText('Apples')).toBeTruthy();
   });
 });

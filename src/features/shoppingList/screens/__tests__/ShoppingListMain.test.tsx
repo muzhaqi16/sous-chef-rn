@@ -98,10 +98,10 @@ const rowAction = (lineId: string, actionName: string) =>
 /** Presses `label` on the last alert raised, as the person answers it. */
 async function answerAlert(label: string) {
   const [, , buttons] = jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
-  const { onPress } = buttons?.find(button => button.text === label) ?? {};
-  if (!onPress) throw new Error(`no ${label} on the last alert`);
+  const pressed = buttons?.find(button => button.text === label);
+  if (!pressed) throw new Error(`no ${label} on the last alert`);
   await act(async () => {
-    onPress();
+    pressed.onPress?.();
   });
 }
 
@@ -238,6 +238,12 @@ const EGGS = aListLine({ id: 'line-2', name: 'Eggs' });
 const BREAD = aListLine({ id: 'line-3', name: 'Bread' });
 const BOUGHT_OATS = aListLine({ id: 'line-9', name: 'Oats', bought: true });
 const BOUGHT_RICE = aListLine({ id: 'line-10', name: 'Rice', bought: true });
+const STOCKED_BEANS = aListLine({
+  id: 'line-11',
+  name: 'Beans',
+  bought: true,
+  stockedAt: '2026-12-01T10:00:00.000Z',
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -433,8 +439,7 @@ describe('the bought lines', () => {
     fireEvent.press(purchasedTab());
 
     expect(
-      screen.queryByTestId(shoppingListTestIDs.batchMoveToPantryButton) !==
-        null,
+      screen.queryByText(t('shoppingListTabs.moveAllTitle')) !== null,
     ).toBe(offered);
   });
 });
@@ -517,9 +522,20 @@ describe('the tabs', () => {
     expect(clearButton()).not.toBeOnTheScreen();
   });
 
-  it('move every bought line to the pantry once asked, from the bought tab alone', async () => {
+  it('offer no move once every bought line is in the pantry, and say why', async () => {
+    await openListTab({ lines: [MILK, STOCKED_BEANS] });
+
+    fireEvent.press(purchasedTab());
+
+    expect(moveAllButton()).toBeDisabled();
+    expect(
+      screen.getByText(t('moveToPantry.nothingLeftToMove')),
+    ).toBeOnTheScreen();
+  });
+
+  it('move every bought line not yet in the pantry once asked, from the bought tab alone', async () => {
     server.holds(MovePurchasedItemsToPantryDocument);
-    await openListTab({ lines: [MILK, BOUGHT_OATS] });
+    await openListTab({ lines: [MILK, BOUGHT_OATS, STOCKED_BEANS] });
     expect(moveAllButton()).not.toBeOnTheScreen();
 
     fireEvent.press(purchasedTab());
@@ -537,6 +553,13 @@ describe('the tabs', () => {
       buttons?.find(button => button.text === t('shoppingListTabs.moveAll'))
         ?.style,
     ).toBe('default');
+    await answerAlert(t('labels.cancel'));
+    expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
+    expect(moveAllButton()).toBeEnabled();
+
+    fireEvent.press(
+      screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
+    );
     await answerAlert(t('shoppingListTabs.moveAll'));
     await server.requested(MovePurchasedItemsToPantryDocument);
 
@@ -590,7 +613,7 @@ describe('an empty list', () => {
 
     expect(listCalledEmpty()).not.toBeOnTheScreen();
     fireEvent.press(purchasedTab());
-    expect(screen.getByLabelText('Oats')).toBeTruthy();
+    expect(screen.getByText('Oats')).toBeTruthy();
   });
 
   it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {

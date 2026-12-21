@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { PasteIngredientsSheet } from '#features/recipes/components/recipeForm/PasteIngredientsSheet';
 import type { PastedIngredient } from '#features/recipes/utils/pastedIngredients';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { offerAccount } from '#services/auth/accountOffer';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface IngredientPasteOptions {
   /** How many more ingredients the recipe can hold. */
@@ -21,10 +23,12 @@ export function useIngredientPasteSheet({
   sheet: React.ReactElement;
 } | null {
   const enabled = useFeatureFlag('ingredientPaste');
+  const withoutAccount = useUsesWithoutAccount();
   const [visible, setVisible] = useState(false);
   if (!enabled) return null;
   return {
-    open: () => setVisible(true),
+    // The server reads the lines, so the sheet could only refuse them.
+    open: withoutAccount ? () => offerAccount() : () => setVisible(true),
     sheet: (
       <PasteIngredientsSheet
         visible={visible}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useIsSignedIn, useUser } from '#store/useAppStore';
+import { useIsSignedIn, useAccountUser } from '#store/useAppStore';
 import { useDrawArrivalsWhileAway } from './useDrawArrivalsWhileAway';
 import { usePushTapHandlers } from './usePushTapHandlers';
 
@@ -13,7 +13,7 @@ interface NotificationProviderProps {
  * cascade into the app tree.
  */
 const NotificationListener: React.FC = () => {
-  const user = useUser();
+  const user = useAccountUser();
   const isAuthenticated = useIsSignedIn();
 
   const skip = !isAuthenticated || !user;

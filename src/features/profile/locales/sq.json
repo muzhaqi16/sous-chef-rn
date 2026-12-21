@@ -142,6 +142,7 @@
     "avoidHint": "Çdo lloj i tij shënohet, për ty dhe për shtëpitë me të cilat ndan.",
     "avoidSearchPlaceholder": "Kërko ushqime",
     "avoidSearchNeedsConnection": "Për të kërkuar ushqime duhet lidhje me internetin. Provo sërish kur të kesh lidhje.",
+    "avoidSearchNeedsAccount": "Për të kërkuar ushqime duhet një llogari.",
     "avoidSuggestionsTitle": "Që shmangen shpesh",
     "avoidNamed": "Shmang {{name}}",
     "avoidSeverityLabel": "Arsyeja",
@@ -378,5 +379,13 @@
     "nameTooLong": "Emri nuk mund të kalojë 100 karaktere.",
     "pickList": "Zgjidh një listë",
     "alreadyOn": "Është tashmë në të"
+  },
+  "usageConsent": {
+    "title": "Të lidhen të dhënat e përdorimit me këtë pajisje?",
+    "message": "{{appName}} numëron cilat ekrane hapen dhe cilat veprime kryhen, për të parë çfarë funksionon dhe çfarë duhet rregulluar. Nëse e lejon, të tuat lidhen me këtë pajisje. Nëse jo, ato numërohen në mënyrë anonime.",
+    "changeLater": "Mund ta ndryshosh në çdo kohë te Cilësimet e aplikacionit.",
+    "privacyLink": "Politika e privatësisë",
+    "allow": "Lejo",
+    "dontAllow": "Mos lejo"
   }
 }

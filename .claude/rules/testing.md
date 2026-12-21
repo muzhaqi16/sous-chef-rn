@@ -25,7 +25,7 @@ and the test `no-restricted-syntax` entries hold the rest. Patterns:
 - `dirtyFields` omits clean fields: read it for truthiness, assert `toBeUndefined()`. (react-hook-form 7.86.0)
 - A probe is a test that runs an installed library to pin behaviour a rule rests on; it is named `*.library.test.*`, and the rule names it (`probe <file>`).
 - In a hook test, an `act` around a persisted store action takes a block body, so persist's save promise isn't returned. (zustand 5.0.15)
-- `await import()` throws under Jest, so code behind a dynamic import can't be tested: move what needs cover out of it; never add `--experimental-vm-modules`. (jest 29.7.0, @react-native/jest-preset 0.88.2)
+- `import()` throws in the mobile Jest project, whose React Native preset leaves it alone: move what needs cover out of it, or, for core code, test it in the `core-portability` project, whose transform turns it into a `require`; never add `--experimental-vm-modules`. (jest 29.7.0, @react-native/jest-preset 0.88.2)
 - The RN Jest preset's window reports `fontScale: 2` (Unistyles' mock `rt.fontScale` is 1), so a test that means the default text size pins `Dimensions.get`. (@react-native/jest-preset 0.88.2)
 - A test probe component and the `jest.fn()` it calls are declared at module scope, or the React Compiler loses the closure. (babel-plugin-react-compiler 1.0.0)
 - A link test builds a real `new ApolloClient({ cache, link: ApolloLink.empty() })`, never a plain-object stand-in.

@@ -15,8 +15,6 @@ const unitOf = (
   unit: { symbol: id, name: id },
   unitType: type,
   isTrackingUnit,
-  conversionRatio: 1,
-  conversionConfidence: 1,
 });
 
 // A case of soda, as the server ranks it.

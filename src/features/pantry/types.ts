@@ -8,7 +8,7 @@ import type {
   WasteReason,
 } from '#entities/pantryItem/domain/usage';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
-import type { MeasureShape, UnitType } from '#domain/measure';
+import type { Amount, MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 import type { Money } from '#domain/money';
 
@@ -19,9 +19,10 @@ export interface PickableUnit {
   unit: UnitLabelSource;
   unitType: UnitType;
   isTrackingUnit: boolean;
-  conversionRatio: number | null;
-  conversionConfidence: number | null;
 }
+
+/** An amount of a stack in the unit `unitId`; null where the device cannot tell. */
+export type ConvertHere = (amount: Amount, unitId: string) => number | null;
 
 /** An amount and the unit it reads in: "11 pc", "2 doz". */
 export interface ShownQuantity {
@@ -56,6 +57,8 @@ export interface PantryActionSharedState {
    * doz", "9 cans", "1 lb"); a restock draws a negative amount.
    */
   leftAfter: (drawn: number) => ShownQuantity;
+  /** An amount in another unit, where the device can tell; else the server is asked. */
+  convertHere: ConvertHere;
   /** The packages an amount in the net-weight unit makes; null with no size. */
   packagesOfNetWeight: (amount: number) => number | null;
   pantryItemId: string | undefined;

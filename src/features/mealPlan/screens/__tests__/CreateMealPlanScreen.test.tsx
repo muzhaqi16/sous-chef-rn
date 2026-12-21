@@ -2,6 +2,7 @@ import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { addDays, addMonths, format, startOfMonth } from 'date-fns';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealTemplate } from '#/test-utils/builders/mealPlan';
 import {
@@ -212,6 +213,17 @@ describe('a new meal plan', () => {
 
   it('offers no nutrition tracking without a profile', async () => {
     openCreate({ profile: false });
+
+    expect(
+      screen.queryByText(t('labels.trackNutritionGoals')),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('offers no nutrition tracking without an account', async () => {
+    openCreate();
+    expect(screen.getByText(t('labels.trackNutritionGoals'))).toBeVisible();
+
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
 
     expect(
       screen.queryByText(t('labels.trackNutritionGoals')),

@@ -5,6 +5,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import { useStore } from '#store';
 import { usePagination, type PaginationConfig } from '../usePagination';
@@ -162,10 +163,19 @@ describe('offline', () => {
     expect(sent()).toHaveLength(2);
   });
 
-  it('still reports a page that fails online', async () => {
-    const { result } = renderPagination(() => LIST, {
-      server: answering().fails(PAGE, new Error('boom')),
-    });
+  it.each([
+    ['fails', () => answering().fails(PAGE, new Error('boom'))],
+    [
+      'comes beside a failure',
+      () =>
+        new EdgeServer().answers(
+          PAGE,
+          { me: { __typename: 'User', id: 'me' } },
+          { errors: [aRefusal(TopLevelErrorCode.InternalServerError)] },
+        ),
+    ],
+  ])('still reports a page that %s online', async (_, failing) => {
+    const { result } = renderPagination(() => LIST, { server: failing() });
 
     await act(() => result.current.loadMore());
 

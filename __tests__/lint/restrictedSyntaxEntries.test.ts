@@ -192,10 +192,14 @@ const PRODUCTION_FIXTURES: Fixture[] = [
   {
     id: 'combinedUnistyles',
     invalid: [
-      'const a = <View style={[styles.a, styles.b]} />;',
-      'const a = <View style={[variantStyles.a, variantStyles2.b]} />;',
+      'const a = <View style={{ ...styles.a, ...callerStyle }} />;',
+      'const a = <View style={{ ...variantStyles2.a, opacity: 1 }} />;',
+      'const a = <View style={{ ...styles.a(width) }} />;',
     ],
-    valid: ['const a = <View style={[variantStyles.row, style]} />;'],
+    valid: [
+      'const a = <View style={[styles.a, styles.b, { opacity: 1 }]} />;',
+      'const a = { ...base, style: styles.a };',
+    ],
   },
   {
     id: 'modalPropsOverride',

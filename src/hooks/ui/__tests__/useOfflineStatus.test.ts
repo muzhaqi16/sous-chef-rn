@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -92,6 +93,20 @@ describe('useOfflineStatus', () => {
       expect(status.pendingCount).toBe(pending);
     },
   );
+
+  it('says nothing without an account, as nothing waits for a connection', () => {
+    const { result } = renderHookOnDevice(useOfflineStatus, {
+      seed: [aDeviceProfile()],
+    });
+    act(() => {
+      useStore.setState({
+        ...NETWORK['device-offline'],
+        offlineBannerCause: 'device-offline',
+      });
+    });
+
+    expect(result.current.offline).toBe(false);
+  });
 
   it('reads the title and the detail as one label', async () => {
     expect((await statusFor('api-unreachable', 2)).message).toBe(

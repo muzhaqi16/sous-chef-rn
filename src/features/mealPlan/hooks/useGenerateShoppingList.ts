@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { heldOpenedStackIds } from '#entities/pantryItem/pantryItemData';
 import { heldRecipeLinesNow } from '#entities/recipe/recipeData';
 import {
   heldMealPlan,
@@ -31,6 +32,7 @@ import {
   useSelectedHomeId,
   useSelectedPantryId,
   useSetSelectedShoppingListId,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
@@ -72,8 +74,9 @@ const heldRecipe = (id: string): HeldRecipe | null | undefined => {
 };
 
 /**
- * How the pantry was looked in: matched by the server, by the device's exact
- * items alone, not held on the device, or left out as the person asked.
+ * How the pantry was looked in: whole, by the server or on a phone that holds
+ * the only copy; in part, by the device's exact items alone; not at all, as
+ * the device does not hold it; or left out as the person asked.
  */
 type PantryCheck = 'matched' | 'partial' | 'none' | 'off';
 
@@ -100,6 +103,7 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
   const homeId = useSelectedHomeId();
   const today = useToday();
   const units = useUnitIndex();
+  const withoutAccount = useUsesWithoutAccount();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
   const readPantryMatches = usePlanPantryMatches();
   const [deriving, setDeriving] = useState(false);
@@ -139,7 +143,13 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
       : await readPantryMatches({ pantryId, homeId }, meals);
     return answers
       ? { check: 'matched', coverOf: serverCover(answers, pantryItems, units) }
-      : { check: 'partial', coverOf: deviceCover(pantryItems, units) };
+      : {
+          check: withoutAccount ? 'matched' : 'partial',
+          coverOf: deviceCover(pantryItems, units, {
+            byName: withoutAccount,
+            opened: heldOpenedStackIds(),
+          }),
+        };
   };
 
   /** What the plan asks for; null once the reason there is nothing is said. */
@@ -192,6 +202,7 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
         recipes: held,
         units,
         coverOf,
+        byName: withoutAccount,
         someAtHomeNote: t('generateShoppingList.someAtHomeNote'),
         mintId: generateEntityId,
       }),

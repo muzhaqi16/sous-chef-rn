@@ -42,7 +42,7 @@ property, so the helper strips it before ESLint sees the entry.
 | `sharedValueAssignment`        | Writing a SharedValue with `.value =` instead of `.set()`.                                                                                                                 |
 | `asConst`                      | `as const`.                                                                                                                                                                |
 | `unusedUseUnistyles`           | `useUnistyles()` as a bare statement.                                                                                                                                      |
-| `combinedUnistyles`            | Two sibling `styles.*` in one style array.                                                                                                                                 |
+| `combinedUnistyles`            | A `styles.*` entry spread into an object; merge styles in an array.                                                                                                        |
 | `modalPropsOverride`           | `onChange` / `animatedIndex` after `{...modalProps}`.                                                                                                                      |
 | `optimisticResponseCast`       | A hand-rolled, asserted `optimisticResponse` literal.                                                                                                                      |
 | `missingPressableLabel`        | A pressable with no text child and no `accessibilityLabel`.                                                                                                                |
@@ -52,7 +52,7 @@ property, so the helper strips it before ESLint sees the entry.
 | `asRecord`                     | `as Record<…>`.                                                                                                                                                            |
 | `asKeyof`                      | `as keyof …`, and a key list asserted as `(keyof …)[]` or `Array<keyof …>`.                                                                                                |
 | `asTranslationKey`             | `as TranslationKey` / `as ParseKeys`.                                                                                                                                      |
-| `refetchNetworkStatus`         | `NetworkStatus.refetch`; use `executeRefreshWithFinally`.                                                                                                                  |
+| `refetchNetworkStatus`         | `NetworkStatus.refetch`; use `usePullToRefresh`.                                                                                                                           |
 | `sqlString`                    | A string starting a SQL statement; query rows through `rowDb` (Drizzle).                                                                                                   |
 | `inactiveBehaviorOutsideHome`  | `inactiveBehavior` anywhere but HomeTabs' `screenOptions` and the root `Home` screen, each typed by a `satisfies`.                                                         |
 | `recipeDetailLink`             | A `linking` path on `RecipeDetail`; links go through `RecipeLink`.                                                                                                         |

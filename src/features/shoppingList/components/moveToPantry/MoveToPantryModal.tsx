@@ -12,6 +12,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
+import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
@@ -63,6 +64,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
   askPrice = true,
 }) => {
   const { t } = useTranslation();
+  const expiryPlaceholder = useExpiryPlaceholder();
   const money = useMoney();
   const { shoppingListItem, purchasedQuantity } = moveItem;
   const form = useMoveToPantryForm({
@@ -200,7 +202,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           label={t('labels.expirationDate')}
           value={form.expirationDate ?? null}
           onChange={form.changeExpiry}
-          placeholder={t('instructions.expiryOptional')}
+          placeholder={expiryPlaceholder}
           minimumDate={new Date()}
           clearable
         />

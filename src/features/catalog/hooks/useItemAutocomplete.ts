@@ -23,7 +23,9 @@ import {
   useCategoryIndex,
 } from '#entities/category/categoryData';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
-import { dedupeById } from '#utils/dedupeById';
+import { foodNameKey } from '#domain/sameFood';
+import { useUsesWithoutAccount } from '#store/useAppStore';
+import { dedupeBy } from '#utils/dedupeBy';
 import { heldEntry } from '#utils/heldEntry';
 import { useHeldItems } from './useHeldItems';
 import {
@@ -106,6 +108,21 @@ const ref =
 // keystrokes are further apart than the 250 ms search debounce, so semantic
 // search waits for the typing to pause rather than following every keystroke.
 const SEMANTIC_QUIET_MS = 600;
+
+/**
+ * Finds by any name held of a food, and offers each once, as its first row has
+ * it: a food typed two ways is found by either.
+ */
+const namedOnce =
+  (foodOf: (item: ItemSuggestion) => string) =>
+  (term: string, items: ItemSuggestion[]): ItemSuggestion[] => {
+    const found = new Set(filterByName(term, items).map(foodOf));
+    return dedupeBy(items, foodOf).filter(item => found.has(foodOf(item)));
+  };
+const itemsNamed = namedOnce(({ id }) => id);
+// Without an account each row of a typed food has an item id of its own, so
+// the name tells one food from another.
+const foodsNamed = namedOnce(({ name }) => foodNameKey(name));
 
 export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const [fetchItems, { data, loading, variables }] = useLazyQuery(
@@ -224,6 +241,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
       .map(item => ref('Item')(item.id)),
   });
   const held = useHeldItems();
+  const withoutAccount = useUsesWithoutAccount();
   const seenSuggestions = complete(seenSuggestionRead).map(item =>
     foundItemToSuggestion(item, units),
   );
@@ -231,14 +249,14 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
     semanticItemToSuggestion(node, units, categories),
   );
   const seenOrder = new Map(seen.map((item, index) => [item.id, index]));
-  const fallbackItems = dedupeById([
+  const fallbackItems = [
     ...held.map(heldItemToSuggestion),
     ...[...seenSuggestions, ...seenItems].sort(
       (a, b) =>
         (seenOrder.get(a.id) ?? seen.length) -
         (seenOrder.get(b.id) ?? seen.length),
     ),
-  ]);
+  ];
 
   return useAutocompleteSearch<ItemSuggestion>({
     search,
@@ -253,7 +271,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
     fallbackItems,
     // An empty field listing them would show another search's results.
     fallbackBeforeSearch: false,
-    filterFallback: filterByName,
+    filterFallback: withoutAccount ? foodsNamed : itemsNamed,
     maxResults: 10,
   });
 }

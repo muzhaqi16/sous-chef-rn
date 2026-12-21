@@ -157,6 +157,12 @@ export function heldPlanNow(
     : null;
 }
 
+/** A meal the device holds now, outside React; null when it holds none. */
+export function heldMealNow(id: string): PlannedMeal | null {
+  const row = heldRow(MEAL_PLAN_ITEM_TABLE, id);
+  return row ? toPlannedMeal(row) : null;
+}
+
 /**
  * The last day each recipe is on a plan the device holds, outside React: the
  * latest of its meals, past or still to come, by recipe id.

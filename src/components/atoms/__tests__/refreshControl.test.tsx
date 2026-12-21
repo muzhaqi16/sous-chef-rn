@@ -5,7 +5,7 @@ import { pullToRefresh } from '#/test-utils/pullToRefresh';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 
 /**
- * A screen owns its `refreshing` flag (`executeRefreshWithFinally`), set by the
+ * A screen owns its `refreshing` flag (`usePullToRefresh`), set by the
  * refresh it started; the control shows it as given, a pull's or a button's.
  */
 const list = (refreshing: boolean, onRefresh: () => void) => (

@@ -12,6 +12,7 @@ import { appAssets } from '#assets/appAssets';
 import { Text } from '#components/atoms/Text';
 import { LocalImage } from '#components/atoms/LocalImage';
 import { authTestIDs } from '#features/auth/testIDs';
+import { useContinueWithoutAccount } from '#features/auth/hooks/useContinueWithoutAccount';
 import { motion } from '#theme/motion';
 
 // souschef.dev's own campaign tags, so its analytics can tell app traffic apart.
@@ -26,6 +27,7 @@ const logoEntering = ZoomIn.springify()
 export function LandingAuthScreen() {
   const { t } = useTranslation();
   const { toLogin, toSignUp } = useAppNavigation();
+  const withoutAccount = useContinueWithoutAccount();
 
   return (
     <AuthWrapper testID={authTestIDs.landingScreen}>
@@ -72,7 +74,29 @@ export function LandingAuthScreen() {
             variant="secondary"
             fullWidth
           />
+          {withoutAccount?.kept ? (
+            <Button
+              testID={authTestIDs.landingWithoutAccountButton}
+              title={t('withoutAccount.continue')}
+              onPress={withoutAccount.onContinue}
+              variant="ghost"
+              fullWidth
+            />
+          ) : null}
         </View>
+
+        {withoutAccount?.isUploadUnderWay || withoutAccount?.kept === false ? (
+          <Text
+            role="caption"
+            tone="secondary"
+            align="center"
+            style={styles.phoneData}
+          >
+            {withoutAccount.isUploadUnderWay
+              ? t('withoutAccount.uploadWaits')
+              : t('withoutAccount.notKept')}
+          </Text>
+        ) : null}
 
         <Text
           role="caption"
@@ -130,6 +154,9 @@ const styles = StyleSheet.create(theme => ({
     marginTop: theme.spacing.xl,
   },
 
+  phoneData: {
+    marginTop: theme.spacing.sm,
+  },
   footerText: {
     marginTop: theme.spacing.lg,
   },

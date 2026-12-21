@@ -4,7 +4,7 @@
  * SDL as the reference feed answers it. A unit, category or chain a seeded row
  * names is held without this; a test states one here to read it otherwise.
  */
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { SyncScopeKind, UnitType } from '#graphql/generated/schemaTypes';
 import type { ServerRow } from '#replica/rowWrites';
 import {
   holdScopes,
@@ -97,6 +97,41 @@ export const namedUnit = (
   __typename: 'Unit',
   id: unitIdOf(symbol),
 });
+
+/** A unit of `size` in the unit `of`, or its kind's base unit with neither. */
+const measured = (
+  symbol: string,
+  type: UnitType,
+  [size, of]: [number, string] | [] = [],
+  over: Record<string, unknown> = {},
+) => ({
+  id: unitIdOf(symbol),
+  symbol,
+  type,
+  baseUnitId: of === undefined ? null : unitIdOf(of),
+  conversionFactor: size ?? 1,
+  isCommon: true,
+  isMetric: ['g', 'kg', 'mL', 'L'].includes(symbol),
+  ...over,
+});
+
+/** The device holds the everyday units, with the factors that join them. */
+export const theKitchenUnits = (): Seed =>
+  theReference({
+    units: [
+      measured('g', UnitType.Weight),
+      measured('kg', UnitType.Weight, [1000, 'g']),
+      measured('oz', UnitType.Weight, [28.349523125, 'g']),
+      measured('mL', UnitType.Volume),
+      measured('L', UnitType.Volume, [1000, 'mL']),
+      measured('cup', UnitType.Volume, [236.5882365, 'mL']),
+      measured('pc', UnitType.Count, [], { hasStandardCountFactor: true }),
+      measured('doz', UnitType.Count, [12, 'pc'], {
+        hasStandardCountFactor: true,
+      }),
+      measured('bag', UnitType.Count),
+    ],
+  });
 
 /** The device holds units read by their symbols, as the builders name them. */
 export const theUnits = (...symbols: readonly string[]): Seed =>

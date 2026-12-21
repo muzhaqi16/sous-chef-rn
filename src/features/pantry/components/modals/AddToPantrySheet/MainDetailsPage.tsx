@@ -13,6 +13,7 @@ import { DropdownStack } from '#components/atoms/DropdownStack';
 import { FormInput } from '#components/atoms/FormInput';
 import { BrandAutocompleteField } from '#features/catalog/ui/autocomplete/BrandAutocompleteField';
 import { CategoryAutocompleteField } from '#features/catalog/ui/autocomplete/CategoryAutocompleteField';
+import { useExpiryPlaceholder } from '#features/catalog/ui/useExpiryPlaceholder';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import {
@@ -53,6 +54,7 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
   insets,
 }) => {
   const { t } = useTranslation();
+  const expiryPlaceholder = useExpiryPlaceholder();
   // Keyed off the enum like every other StorageState picker, so `NONE` — which
   // `STORAGE_STATES` puts in this list — gets a label instead of
   // falling through to the raw "NONE". The composed key is a `TranslationKey`,
@@ -119,13 +121,14 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
         <Controller
           control={control}
           name="category"
-          render={({ field: { value, onChange, ref } }) => (
+          render={({ field: { value, onChange, ref }, fieldState }) => (
             <CategoryAutocompleteField
               variant="inline"
               label={t('labels.category')}
               value={value}
               onChangeText={onChange}
               placeholder={t('labels.eGDairyProduce')}
+              error={fieldState.error?.message}
               chaining={{ inputRef: ref, returnKeyType: 'done' }}
             />
           )}
@@ -136,7 +139,7 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
           label={t('labels.expirationDate')}
           value={expirationDate}
           onChange={setExpirationDate}
-          placeholder={t('instructions.expiryOptional')}
+          placeholder={expiryPlaceholder}
           minimumDate={new Date()}
         />
 

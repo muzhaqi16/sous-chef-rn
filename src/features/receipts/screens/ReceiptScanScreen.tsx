@@ -6,6 +6,8 @@ import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { ErrorState } from '#components/molecules/ErrorState';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { Loading } from '#components/molecules/Loading';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -113,7 +115,7 @@ const READING_BANNER: Record<ServerReadingStatus, ReadingBanner | null> = {
   },
 };
 
-export const ReceiptScanScreen: React.FC = () => {
+const ReceiptScan: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useAppNavigation();
   const exits = useReceiptFlowExits();
@@ -377,6 +379,19 @@ export const ReceiptScanScreen: React.FC = () => {
   return (
     <Screen header={header} scroll="none" testID={receiptsTestIDs.scanScreen}>
       {renderState()}
+    </Screen>
+  );
+};
+
+/** The scan opens the camera as it mounts, so without an account it never does. */
+export const ReceiptScanScreen: React.FC = () => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const withoutAccount = useUsesWithoutAccount();
+  if (!withoutAccount) return <ReceiptScan />;
+  return (
+    <Screen header={{ title: t('labels.scanReceipt'), close: goBack }}>
+      <NeedsAccountState title={t('receipts.needsAccount')} />
     </Screen>
   );
 };

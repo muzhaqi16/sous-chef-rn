@@ -42,8 +42,8 @@ returns plain values and callbacks — `loading` as a boolean, an outcome the
 caller branches on, named functions — and a mutate wrapper hands back what
 `settleMutation` settled (`Settled<TData>`), or its own outcome union, never
 Apollo's own result generic. `sous-chef/hook-returns-no-library-type` resolves
-every feature hook's return type through the checker and fails on a library
-type in it or one property down.
+every feature hook's return type through the checker and fails on a type
+`@apollo/client` declares, in it or in what it holds.
 
 `useFragment` and the masking types belong in the hook that owns the online
 read: it subscribes to the entity and returns the app's values, and the cell
@@ -68,11 +68,22 @@ Drizzle query through `rowDb` for a filtered read
 **`errorPolicy: 'all'` stays global.** Apollo discourages a global error policy
 because result types cannot see it; `DeclareDefaultOptions` (4.2,
 `src/apollo/apollo-default-options.d.ts`) declares it, so they do. `'none'`
-returns `data: undefined` on an error, which would blank an offline screen over
-a good cache. A resolver's `null` no longer overwrites a held value either:
-`createHeldFieldLink` puts the held value back at each error's path, matching
-list rows by `id`, and the error still reaches the caller. Paging is the
-exception: `fetchPage` (`src/hooks/utils/fetchPage.ts`) reads the next page with
+throws the whole answer away when one of its fields failed; `'all'` hands over
+the rest beside the error. Its cost is a refresh that fails outright: `'all'`
+takes away the data the cache still holds, where `'none'` keeps it (probe
+`failedRefreshDropsData.library.test.ts`). `createHeldFieldLink` pays it once
+for every reader:
+
+- a failed field takes the held value back at its error's path, a list's rows
+  matched by `id`;
+- a read answered with no data, or not at all, is answered with the whole held
+  copy, when the cache holds a complete one.
+
+The error still reaches the caller. A failure that was thrown rides in the
+answer's error (`src/utils/errors/carriedFailure.ts`), so `isNetworkError` and
+`errorService` read it as they would alone. So `data` beside an `error` may be
+the held copy: code that needs a fresh answer decides on the error first. Paging
+is the exception: `fetchPage` (`src/hooks/utils/fetchPage.ts`) reads the next page with
 `errorPolicy: 'none'`, as Apollo's own `fetchMore` defaults to since 4.0, so a
 failed page writes nothing partial and `usePagination` reports it.
 
@@ -253,36 +264,18 @@ table's `records` gives.
 
 ## Query data preservation
 
-A query on `errorPolicy: 'ignore'` reads `undefined` both while loading and
-after a failure, so a hook that must keep showing the last good value wraps it:
+A refresh that fails keeps the data on screen by itself
+(§ Two decisions that look like gaps). A hook wraps its value only where it goes
+`undefined` for another reason: the same subject asked about again with other
+variables (`useReceiptMatches`), or a row its list still slides out
+(`usePreservedPantryItem`, `usePreservedListedLine`).
 
-| Hook                                      | Holds                                             |
-| ----------------------------------------- | ------------------------------------------------- |
-| `usePreservedValue(data, initial, key)`   | Any value                                         |
-| `usePreservedConnection(connection, key)` | A connection's nodes, `totalCount` and `pageInfo` |
-
-`usePreservedValue` is the kit's (`src/hooks/utils/`): a list row sliding out
-after a delete keeps drawing its row with it too. `usePreservedConnection` is
-in `src/hooks/apollo/`. `key` names the SUBJECT the value was
-loaded for (the variables that identify it, or the operation name for a query
-with none): a value is only ever handed back for the key it was loaded under,
-so switching pantry, list or category never re-serves the previous subject's
-data, even when the new subject's fetch fails. Apollo's `previousData` is not
-variable-scoped; a hook that falls back to it compares the data's own id with
-the current subject first.
-
-```typescript
-// `useConnectionData` preserves the connection before it extracts the nodes.
-const meals = useConnectionData({
-  data: mealPlan ?? undefined,
-  selector: plan => plan.mealPlanItemsConnection,
-  key: id ?? '',
-  loading,
-  observable,
-  cursorVariableName: 'mealsAfter',
-  refetch,
-});
-```
+It is `usePreservedValue(value, initial, key)` (`src/hooks/utils/`). `key` names
+the SUBJECT the value was loaded for (the variables that identify it): a value
+is only ever handed back for the key it was loaded under, so switching pantry,
+list or category never re-serves the previous subject's data, even while the new
+subject's is on its way. Apollo's `previousData` is not variable-scoped; a hook
+that falls back to it compares the data's own id with the current subject first.
 
 ### Catalog answers
 
@@ -822,8 +815,8 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
   is safe because its updates arrive through `useSyncExternalStore`, which React
   renders synchronously, even inside a transition.
 - **Screens classify a read, rather than wait for one.** A screen gates on
-  `loading && !data`, keeps its last rows through a failed read with
-  `usePreservedConnection`, and tells offline from empty with `useDataState`.
+  `loading && !data`, keeps its last rows through a failed read
+  (`createHeldFieldLink`), and tells offline from empty with `useDataState`.
   A suspense hook moves the waiting state into a boundary above the screen,
   where none of these can see it, so adopting one means rebuilding each screen's
   state handling, not swapping a hook.
@@ -832,7 +825,7 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 
 - **Render separation is already there.** Screen hooks such as
   `useShoppingListScreen()` run the queries in a parent, and children receive
-  plain values; cells read their own fragment with `useFragment`.
+  plain values; a cell reads its own row by id.
 - **No screen has a measured waterfall** that starting the request in a parent
   would remove. The reading side is `useReadQuery`, so the transition rule
   above applies to it too.

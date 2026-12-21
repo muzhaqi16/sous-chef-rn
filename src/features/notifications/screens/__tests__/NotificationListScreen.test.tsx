@@ -3,6 +3,7 @@ import { t } from '#i18n';
 import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
 import { anAccount } from '#/test-utils/builders/account';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
   aNotification,
   type NotificationSeed,
@@ -24,6 +25,7 @@ import {
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
+import { navigationRef } from '#services/NavigationService';
 import { notificationScreens } from '../registration';
 
 type More = Omit<NotificationSeed, 'id'>;
@@ -71,6 +73,83 @@ const invitation = () =>
     sentAt: new Date().toISOString(),
   });
 
+/** A read recommendation of `recipeIds`, best first, sent now. */
+const recommendation = (recipeIds: readonly string[]) =>
+  aNotification({
+    id: 'recs',
+    type: 'RECIPE_RECOMMENDATIONS',
+    category: 'RECIPE',
+    data: {
+      kind: 'recipeRecommendations',
+      recipeCount: recipeIds.length,
+      recipes: recipeIds.map(recipeId => ({
+        recipeId,
+        name: `Recipe ${recipeId}`,
+        matchPercentage: 90,
+      })),
+    },
+    sentAt: new Date().toISOString(),
+    sourceId: 'user-1',
+    sourceType: 'USER',
+    read: true,
+  });
+
+/** A read reminder to start cooking planned meal `meal-1`, sent now. */
+const cookingReminder = () =>
+  aNotification({
+    id: 'cook',
+    type: 'COOKING_REMINDER',
+    category: 'RECIPE',
+    data: {
+      kind: 'cookingReminder',
+      mealTime: '18:30',
+      recipeName: 'Overnight oats',
+    },
+    sentAt: new Date().toISOString(),
+    sourceId: 'meal-1',
+    sourceType: 'MEAL_PLAN_ITEM',
+    read: true,
+  });
+
+/** A read reminder of the day's planned meals `mealIds`, sent now. */
+const mealsReminder = (mealIds: readonly string[]) =>
+  aNotification({
+    id: 'meals',
+    type: 'MEAL_PLAN_REMINDER',
+    category: 'RECIPE',
+    data: {
+      kind: 'mealPlanReminder',
+      mealCount: mealIds.length,
+      meals: mealIds.map(mealPlanItemId => ({
+        name: `Meal ${mealPlanItemId}`,
+        mealPlanItemId,
+      })),
+    },
+    sentAt: new Date().toISOString(),
+    sourceId: 'user-1',
+    sourceType: 'USER',
+    read: true,
+  });
+
+/** The day's plan: `meal-1` and `meal-2` cook a recipe, `meal-3` does not. */
+const todaysPlan = () =>
+  aMealPlan({
+    id: 'plan-1',
+    meals: [
+      aPlannedMeal({
+        id: 'meal-1',
+        recipe: { id: 'recipe-1' },
+        customMealName: null,
+      }),
+      aPlannedMeal({
+        id: 'meal-2',
+        recipe: { id: 'recipe-2' },
+        customMealName: null,
+      }),
+      aPlannedMeal({ id: 'meal-3' }),
+    ],
+  });
+
 /**
  * The screen over the notifications the device holds; `held: false` is an
  * account whose feed has not read them whole yet.
@@ -89,6 +168,7 @@ function openList(
         Home: standIn,
         PantryAnalytics: standIn,
         NotificationSettings: standIn,
+        RecipeDetail: standIn,
       },
       seed: [anAccount({ id: 'user-1', held }), ...notifications],
       link: server.link,
@@ -265,6 +345,87 @@ describe('pressing a notification', () => {
           dateRange: { startsOn: '2026-12-07', endsOn: '2026-12-13' },
         }),
       ),
+    ).toBeVisible();
+  });
+
+  it('opens the recipe a recommendation of one recipe names', () => {
+    openList([recommendation(['recipe-1'])]);
+
+    fireEvent.press(
+      screen.getByText(t('notifications.copy.title.RECIPE_RECOMMENDATIONS')),
+    );
+
+    expect(
+      screen.getByText(standInText('RecipeDetail', { recipeId: 'recipe-1' })),
+    ).toBeVisible();
+  });
+
+  it('opens the detail of a recommendation of several recipes, which lists them', () => {
+    openList([recommendation(['recipe-1', 'recipe-2'])]);
+
+    fireEvent.press(
+      screen.getByText(t('notifications.copy.title.RECIPE_RECOMMENDATIONS')),
+    );
+
+    expect(
+      screen.getByText(
+        standInText('Notifications', {
+          screen: 'NotificationDetail',
+          params: { id: 'recs' },
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('opens a cooking reminder on its recipe, over the meal plan', () => {
+    openList([todaysPlan(), cookingReminder()]);
+
+    fireEvent.press(
+      screen.getByText(t('notifications.copy.title.COOKING_REMINDER')),
+    );
+    expect(
+      screen.getByText(standInText('RecipeDetail', { recipeId: 'recipe-1' })),
+    ).toBeVisible();
+    act(() => {
+      navigationRef.goBack();
+    });
+
+    expect(
+      screen.getByText(standInText('Home', { screen: 'MealPlan' })),
+    ).toBeVisible();
+  });
+
+  it('opens a reminder of the day’s one meal on its recipe, over the meal plan', () => {
+    openList([todaysPlan(), mealsReminder(['meal-1'])]);
+
+    fireEvent.press(
+      screen.getByText(t('notifications.copy.title.MEAL_PLAN_REMINDER')),
+    );
+    expect(
+      screen.getByText(standInText('RecipeDetail', { recipeId: 'recipe-1' })),
+    ).toBeVisible();
+    act(() => {
+      navigationRef.goBack();
+    });
+
+    expect(
+      screen.getByText(standInText('Home', { screen: 'MealPlan' })),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['several meals', ['meal-1', 'meal-2']],
+    ['a meal planned without a recipe', ['meal-3']],
+    ['a meal since removed', ['meal-gone']],
+  ])('opens the meal plan for a reminder of %s', (_, mealIds) => {
+    openList([todaysPlan(), mealsReminder(mealIds)]);
+
+    fireEvent.press(
+      screen.getByText(t('notifications.copy.title.MEAL_PLAN_REMINDER')),
+    );
+
+    expect(
+      screen.getByText(standInText('Home', { screen: 'MealPlan' })),
     ).toBeVisible();
   });
 

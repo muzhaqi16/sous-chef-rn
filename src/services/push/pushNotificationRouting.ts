@@ -9,19 +9,23 @@ import { addDaysToKey, type DaySpan } from '#domain/dateKey';
 import { isDateKey } from '#utils/dateUtils';
 import NavigationService from '#services/NavigationService';
 import { noteOpenedFromPush } from '#features/notifications/store/notificationAccessors';
+import { heldNotificationRecipesNow } from '#features/notifications/offline/notificationRecipes';
 import {
   notificationDestination,
-  notificationDestinationAction,
+  notificationDestinationActions,
 } from './notificationDestination';
 
 // FCM/Notifee payloads are flat string maps. Routing keys off `type`,
-// `category` and `notificationId`, and a weekly digest's days off its period.
+// `category` and `notificationId`, a weekly digest's days off its period, and
+// a planned meal's recipe off its source.
 export interface NotificationTapData {
   type?: string;
   category?: string;
   notificationId?: string;
   periodStart?: string;
   periodEnd?: string;
+  sourceType?: string;
+  sourceId?: string;
 }
 
 /** A weekly digest's days. The push's `periodEnd` is the day after its last. */
@@ -46,6 +50,8 @@ const readTapData = (
         notificationId: textOf(data.notificationId),
         periodStart: textOf(data.periodStart),
         periodEnd: textOf(data.periodEnd),
+        sourceType: textOf(data.sourceType),
+        sourceId: textOf(data.sourceId),
       }
     : {};
 
@@ -60,13 +66,18 @@ export const routeNotificationTap = (
     noteOpenedFromPush(notificationId);
   }
 
+  const id = category ? notificationId : undefined;
   NavigationService.dispatch(
-    notificationDestinationAction(
+    ...notificationDestinationActions(
       notificationDestination({
         type,
         category,
-        id: category ? notificationId : undefined,
+        id,
         week: weekOf(tapped),
+        recipeIds: heldNotificationRecipesNow(id, {
+          type: tapped.sourceType,
+          id: tapped.sourceId,
+        }),
       }),
     ),
   );

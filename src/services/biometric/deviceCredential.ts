@@ -68,7 +68,7 @@ async function deviceCredentialIsLive(
       context: { signInToken, skipRetryLink: true },
     });
     const me = listed.data?.me;
-    if (!me) return null;
+    if (!me || listed.error) return null;
     return me.deviceCredentials.some(
       credential => credential.deviceId === deviceId,
     );
@@ -260,9 +260,10 @@ async function revokeDeviceCredentialForThisDevice(): Promise<boolean> {
       fetchPolicy: 'network-only',
       context: { allowDuringLogout: true },
     });
-    // A failed listing resolves with no data; it is not "nothing to revoke".
+    // A failed listing is not "nothing to revoke", whatever it resolves with:
+    // an earlier listing may stand in for the answer.
     const me = listed.data?.me;
-    if (!me) return false;
+    if (!me || listed.error) return false;
     const mine = me.deviceCredentials.find(
       credential => credential.deviceId === deviceId,
     );

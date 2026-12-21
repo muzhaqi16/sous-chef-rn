@@ -1,6 +1,9 @@
 import type { Money } from '#domain/money';
+import { PIECE_REF } from '#entities/unit/domain/unit';
+import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import type {
   CurrencyAmountInput,
+  QuantityInput,
   UnitPriceInput,
   UnitRefInput,
 } from '#graphql/generated/schemaTypes';
@@ -40,3 +43,41 @@ export const unitPriceInputOf = (
   money: { amount: decimalOf(amount, RATE_SCALE), currencyCode },
   per: { value: 1, unit },
 });
+
+/** Money, an amount and a price as a row holds them. */
+interface HeldMoney {
+  amount: string;
+  currencyCode: string;
+}
+interface HeldQuantity {
+  value: number;
+  unitId: string;
+}
+interface HeldUnitPrice {
+  money: HeldMoney;
+  per: HeldQuantity;
+}
+
+/** A row's money as a write states it. */
+export const heldMoneyInputOf = (
+  money: HeldMoney | null,
+): CurrencyAmountInput | null =>
+  money && { amount: money.amount, currencyCode: money.currencyCode };
+
+/** A row's amount as a write states it: one naming no unit counts pieces. */
+export const heldQuantityInputOf = (
+  amount: HeldQuantity | null,
+): QuantityInput | null =>
+  amount && {
+    value: amount.value,
+    unit: unitRefInputOf({ id: amount.unitId }) ?? PIECE_REF,
+  };
+
+/** A row's price as a write states it. */
+export const heldUnitPriceInputOf = (
+  price: HeldUnitPrice | null,
+): UnitPriceInput | null => {
+  const money = heldMoneyInputOf(price && price.money);
+  const per = heldQuantityInputOf(price && price.per);
+  return money && per ? { money, per } : null;
+};

@@ -16,3 +16,12 @@ export interface Category {
   /** Its icon's name, never a link; null when it has none. */
   readonly icon: string | null;
 }
+
+const asTyped = (name: string) => name.trim().toLocaleLowerCase();
+
+/** The category a typed name is, whatever its capitals. */
+export const categoryNamed = <TCategory extends { readonly name: string }>(
+  categories: readonly TCategory[],
+  name: string,
+): TCategory | undefined =>
+  categories.find(category => asTyped(category.name) === asTyped(name));

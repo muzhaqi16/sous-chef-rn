@@ -10,6 +10,8 @@ export interface ListCostToGo {
   total: Money | null;
   pricedLines: number;
   lines: number;
+  /** What its bought lines cost; null while none says. */
+  spent: Money | null;
 }
 
 /**
@@ -30,6 +32,10 @@ export function useListCostToGo(
         : { amount: priced.sum, currencyCode: priced.currency },
     pricedLines: priced.pricedLines,
     lines: priced.lines,
+    spent:
+      priced.spent === null
+        ? null
+        : { amount: priced.spent, currencyCode: priced.currency },
   };
 }
 

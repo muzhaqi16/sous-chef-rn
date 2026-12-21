@@ -4,6 +4,7 @@ import {
   type ApolloClient,
   type DocumentNode,
   type OperationVariables,
+  type TypedDocumentNode,
 } from '@apollo/client';
 import { addTypenameToDocument } from '@apollo/client/utilities';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
@@ -13,17 +14,21 @@ import { isRecord } from '#utils/isRecord';
 import type { FeedApplied } from './types';
 
 /**
- * A request through the client's link chain, unmasked and never cached: the
- * rows need every field the document selects, fragments' included, and land
- * in the replica, not in Apollo's cache.
+ * A request through the client's link chain, unmasked and never cached: rows
+ * land in the replica with every field the document selects, fragments'
+ * included, and nothing lands in Apollo's cache. A document that types its
+ * answer types what comes back.
  */
-export function rawQuery(
+export function rawQuery<
+  TData = Record<string, unknown>,
+  TVariables extends OperationVariables = OperationVariables,
+>(
   client: ApolloClient,
-  query: DocumentNode,
-  variables: OperationVariables,
-): Promise<{ data?: Record<string, unknown>; error?: unknown }> {
+  query: DocumentNode | TypedDocumentNode<TData, TVariables>,
+  variables: NoInfer<TVariables>,
+): Promise<{ data?: TData; error?: unknown }> {
   return new Promise(resolve => {
-    let data: Record<string, unknown> | undefined;
+    let data: TData | undefined;
     // Named by `__typename` throughout, as the client's own reads are.
     ApolloLink.execute(
       client.link,
@@ -38,7 +43,10 @@ export function rawQuery(
         // wait read the same.
         if (result.errors?.length) {
           resolve({ error: new CombinedGraphQLErrors(result) });
-        } else if (isRecord(result.data)) data = result.data;
+        } else if (isRecord(result.data)) {
+          // The link types no answer: this is the one the document selects.
+          data = result.data as TData;
+        }
       },
       error: (error: unknown) => resolve({ error }),
       complete: () =>

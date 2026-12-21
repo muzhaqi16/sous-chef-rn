@@ -54,6 +54,7 @@ const renderSection = (server: EdgeServer, { pricesOn = true } = {}) => {
         aShoppingList({ id: 'list-1' }),
       ],
       link: server.link,
+      realLinks: true,
       screens: { StoreSavingsItems: standIn, UsualStores: standIn },
     },
   );

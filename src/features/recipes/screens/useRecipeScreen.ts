@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
 import { useTranslation } from '#i18n';
-import { useIsApiUnavailable } from '#store/useAppStore';
+import { usesWithoutAccount } from '#store/accessors';
+import { useUnavailableReason } from '#store/useAppStore';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { filterByTerm } from '#hooks/search/useLocalSearch';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -37,7 +39,13 @@ function presentSearchOutcome(outcome: SearchOutcome): void {
   switch (outcome.failure) {
     case 'offline':
       // A modal would cover the screen's own offline state.
-      toastService.info(tGlobal('errors.offlineSearchUnavailable'));
+      toastService.info(
+        tGlobal(
+          usesWithoutAccount()
+            ? 'errors.searchNeedsAccount'
+            : 'errors.offlineSearchUnavailable',
+        ),
+      );
       return;
     case 'rateLimited':
       alertService.alert(
@@ -56,7 +64,8 @@ function presentSearchOutcome(outcome: SearchOutcome): void {
 
 export function useRecipeScreen() {
   const { t } = useTranslation();
-  const apiUnavailable = useIsApiUnavailable();
+  const unavailable = useUnavailableReason();
+  const needsAccount = unavailable === 'needsAccount';
 
   // ── Dietary profile (for filter defaults + discovery tags) ──
   const { profile: dietaryProfile, loading: profileLoading } =
@@ -90,8 +99,8 @@ export function useRecipeScreen() {
   // Re-run the current search with an explicit filter set (state updates are
   // async, so the caller passes the next filters rather than reading state).
   const rerunSearchWithFilters = async (nextFilters: RecipeFilters) => {
-    if (!searchPerformed || !searchQuery.trim()) return;
-    presentSearchOutcome(await recipeSearch.search(searchQuery, nextFilters));
+    if (!recipeSearch.filtered) return;
+    presentSearchOutcome(await recipeSearch.rerun(nextFilters));
   };
 
   // `useRecipeFilters` seeds itself from this the first time it carries data.
@@ -128,16 +137,19 @@ export function useRecipeScreen() {
 
   const { waitingForApi, retry: retrySearch } = recipeSearch;
   useEffect(() => {
-    if (waitingForApi && !apiUnavailable) {
+    if (waitingForApi && !unavailable) {
       void retrySearch(activeFilters).then(presentSearchOutcome);
     }
-  }, [waitingForApi, apiUnavailable, retrySearch, activeFilters]);
+  }, [waitingForApi, unavailable, retrySearch, activeFilters]);
 
   // ── Derived display state ──
   const showSearchResults = searchPerformed && searchResults.length > 0;
+  // Out of the API's reach, a text search narrows the ideas by its words. A
+  // search by ingredients has none, and no idea answers it.
+  const narrowsIdeas =
+    waitingForApi && searchQuery !== '' && !showSearchResults;
   const showDiscovery =
-    (!searchPerformed || (waitingForApi && !showSearchResults)) &&
-    discovery.rows.length > 0;
+    (!searchPerformed || narrowsIdeas) && discovery.rows.length > 0;
 
   // The whole list is shown; pagination is real, not a client-side slice.
   const searchItems = showSearchResults ? searchResults : [];
@@ -198,34 +210,37 @@ export function useRecipeScreen() {
       );
       return;
     }
-    // The search clears the text query, so the active-filter row and the
-    // filtered empty state stay scoped to text searches: filters don't apply.
     presentSearchOutcome(
-      await recipeSearch.searchByIngredients(Array.from(selectedIngredients)),
+      await recipeSearch.searchByIngredients(
+        Array.from(selectedIngredients),
+        activeFilters,
+      ),
     );
   };
 
   // The partial-results toast says to pull down: a pull goes on with a search
   // the catalog could not finish, and repeats any other.
-  const handleRefresh = async () => {
-    if (searchPerformed) {
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(
+    async () => {
+      if (!searchPerformed) return discovery.refresh();
       presentSearchOutcome(await recipeSearch.retry(activeFilters));
-    } else {
-      await discovery.refresh();
-    }
-  };
+      return null;
+    },
+  );
 
   const loadMoreSearch = async () => {
     presentSearchOutcome(await recipeSearch.loadMore());
   };
 
-  // ── Empty state ──
+  // ── Empty state: null when it takes an account, which the screen offers ──
   const emptyStateConfig: {
     icon: IconName;
     title: string;
     description: string;
     action?: { label: string; onPress: () => void };
-  } = apiUnavailable
+  } | null = needsAccount
+    ? null
+    : unavailable === 'offline'
     ? {
         // Discovery and search both need the network. Saying "no recipes found"
         // offline blames the library for the connection.
@@ -233,11 +248,27 @@ export function useRecipeScreen() {
         title: t('errors.notAvailableOffline'),
         description: t('errors.offlineSearchUnavailable'),
       }
-    : searchPerformed && activeFilterCount > 0 && searchQuery.trim() !== ''
+    : searchPerformed && recipeSearch.failure !== null
     ? {
-        // No TEXT-search results under dietary filters: say why and offer a
-        // one-tap recovery. Ingredient search takes no filters, so it falls to
-        // the plain empty state.
+        // The alert said why; what stays says the search found nothing yet.
+        icon: 'alert-circle-outline',
+        title: t('recipes.discoveryFailedTitle'),
+        description:
+          recipeSearch.failure === 'rateLimited'
+            ? t('recipes.rateLimitMessage')
+            : t('recipes.discoveryFailedDescription'),
+      }
+    : searchPerformed && recipeSearch.partial
+    ? {
+        // The catalog was not searched: nothing says it holds no match.
+        icon: 'alert-circle-outline',
+        title: t('recipes.discoveryFailedTitle'),
+        description: t('recipes.discoveryFailedDescription'),
+      }
+    : recipeSearch.filtered && activeFilterCount > 0
+    ? {
+        // No results under the filters a search took: say why and offer a
+        // one-tap recovery, which keeps the search's words or ingredients.
         icon: 'search-outline',
         title: t('recipes.noRecipesFoundTitle'),
         description: t('recipes.noResultsFiltered', {
@@ -284,6 +315,12 @@ export function useRecipeScreen() {
     searchHasMore,
     loadMoreSearch,
     selectedIngredients,
+    /**
+     * The search shown took the filters, so they show over it; rows narrowed
+     * while the API is out did not.
+     */
+    searchFiltered:
+      recipeSearch.filtered && !(waitingForApi && items.length > 0),
 
     // Display
     showSearchResults,
@@ -299,6 +336,7 @@ export function useRecipeScreen() {
     // Actions
     handleTextSearch,
     handleIngredientSearch,
+    refreshing,
     handleRefresh,
     clearSearch: recipeSearch.clear,
     toggleIngredient,

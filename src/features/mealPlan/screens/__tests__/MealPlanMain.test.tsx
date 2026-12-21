@@ -2,20 +2,23 @@ import { act, screen, userEvent } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
   aPlannedMeal,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
+import { theKitchenUnits } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
-import type { Seed } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
@@ -38,6 +41,7 @@ import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFig
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { recipesTestIDs } from '#features/recipes/testIDs';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const ME = 'user-1';
@@ -233,6 +237,14 @@ describe('the meal plan tab', () => {
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeVisible();
     await pressAdd();
     expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
+  });
+
+  it('leaves the nutrition out without an account', async () => {
+    await openPlans(new EdgeServer());
+    act(() => seedDevice(aDeviceProfile({ id: ME })));
+
+    expect(screen.getByText('Lasagna')).toBeTruthy();
+    expect(screen.queryByText(t('mealPlanMain.nutritionNotHeld'))).toBeNull();
   });
 
   // The figures are the server's: offline they say so, never zeros.
@@ -618,6 +630,71 @@ describe('a meal', () => {
     expect(toastService.success).toHaveBeenCalledWith(
       t('recipes.markedCookedNotDeducted'),
     );
+  });
+});
+
+describe('a planned meal, without an account', () => {
+  it('is cooked from what the phone holds, once reviewed', async () => {
+    const server = new EdgeServer();
+    renderTabOnDevice(
+      'MealPlan',
+      { name: 'MealPlanMain' },
+      {
+        seed: [
+          aDeviceProfile(),
+          theKitchenUnits(),
+          aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+          aRecipe({
+            id: 'recipe-1',
+            name: 'Lasagna',
+            servings: 6,
+            lines: [{ id: 'ing-1', name: 'rice', quantity: 600, unit: 'g' }],
+          }),
+          aPantry({
+            id: 'pantry-1',
+            homeId: 'home-1',
+            selected: true,
+            items: [
+              aPantryItem({
+                id: 'pi-rice',
+                name: 'Rice',
+                quantity: 1,
+                unit: { symbol: 'kg' },
+              }),
+            ],
+          }),
+          planOf('own'),
+        ],
+        link: server.link,
+        realLinks: true,
+        buildFlags: { pantryTrackingFoundation: false },
+      },
+    );
+    await act(async () => undefined);
+    const user = userEvent.setup();
+
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')),
+    );
+    await user.press(cookConfirm()!);
+    expect(
+      screen.queryByRole('button', {
+        name: t('ingredientMatching.skipReview'),
+      }),
+    ).toBeNull();
+    await user.press(screen.getByTestId(recipesTestIDs.cookReviewConfirm));
+
+    expect(
+      screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props
+        .accessibilityLabel,
+    ).toBe(t('a11y.markIncomplete'));
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('recipes.deductedFromPantry', { count: 1 }),
+    );
+    expect(server.requestsFor(MarkRecipeAsCookedDocument)).toEqual([]);
+
+    await user.press(screen.getByTestId(kitTestIDs.tab('Pantry')));
+    expect(screen.getByText('0.7 kg')).toBeVisible();
   });
 });
 

@@ -23,6 +23,7 @@
       "rateLimitExceeded": "Troppe richieste. Riprova più tardi",
       "reconnecting": "Riconnessione in corso... Potresti vedere dati salvati.",
       "needsConnection": "Per questo serve una connessione. Riprova quando torni online.",
+      "needsAccount": "Per questo serve un account.",
       "resourceConflict": "C’è un conflitto con questa operazione",
       "resourceNotFound": "Elemento richiesto non trovato",
       "serviceUnavailable": "Stiamo riscontrando problemi. Riprova a breve.",
@@ -78,6 +79,8 @@
     "verificationFailed": "Verifica non riuscita",
     "resetPasswordFailed": "Impossibile reimpostare la password",
     "networkError": "Errore di rete. Controlla la tua connessione.",
+    "refreshNoConnection": "Aggiornamento non riuscito. Controlla la tua connessione.",
+    "refreshFailed": "Aggiornamento non riuscito. Il problema è nostro, riprova a breve.",
     "notAvailableOffline": "Non disponibile offline",
     "linkNotOpenable": "Impossibile aprire questo link. Non è un indirizzo web.",
     "unknownError": "Si è verificato un errore sconosciuto",
@@ -112,6 +115,7 @@
     "queuedChangeRejectedResource": "{{resource}}: la tua modifica non è stata salvata ed è stata annullata.",
     "offlineNoMorePages": "Sei offline, quindi per ora non c'è altro da caricare.",
     "offlineSearchUnavailable": "La ricerca delle ricette richiede una connessione. Le tue ricette salvate sono ancora qui.",
+    "searchNeedsAccount": "La ricerca delle ricette richiede un account. Le ricette scritte da te sono ancora qui.",
     "queuedChangeOverwrittenResource": "{{resource}}: la tua modifica è stata sostituita da una più recente ed è stata annullata.",
     "queuedChangeOverwritten": "Una modifica è stata sostituita da una più recente ed è stata annullata.",
     "queuedRemovalKeptResource": "{{resource}}: la rimozione non è stata applicata, perché la voce era stata unita a una già presente.",
@@ -139,6 +143,8 @@
     "createStorageLocationFailed": "Impossibile creare la posizione di archiviazione",
     "missingRequiredInfo": "Informazioni obbligatorie mancanti",
     "invalidUnitTitle": "Unità non valida",
+    "unitNotConvertible": "Impossibile convertire questa unità. Scegli un’altra unità.",
+    "unknownCategory": "Non conosciamo questa categoria. Scegline una dall'elenco.",
     "unknownUnit": "Non conosciamo questa unità. Scegline una dall'elenco.",
     "addItemFailedRetry": "Impossibile aggiungere l'articolo. Riprova.",
     "restockFailedRetry": "Impossibile rifornire l'articolo. Riprova.",
@@ -629,7 +635,8 @@
     "noInvitations": "Nessun invito in sospeso",
     "noResultsFor": "Nessun risultato per \"{{query}}\"",
     "noHeldMatchFor": "Niente su questo dispositivo corrisponde a \"{{query}}\"",
-    "widerSearchNeedsConnection": "La ricerca completa richiede una connessione."
+    "widerSearchNeedsConnection": "La ricerca completa richiede una connessione.",
+    "widerSearchNeedsAccount": "La ricerca completa richiede un account."
   },
   "settings": {
     "displayLanguage": "Lingua di visualizzazione",
@@ -655,7 +662,7 @@
     "storeModeDesc": "Fai la spesa corsia per corsia dall'icona del negozio nella lista della spesa",
     "budgetAndPricesDesc": "Prezzi, stime e budget nelle tue liste e nella dispensa, con il budget di ogni lista dietro l'icona del portafoglio. Disattivato, i prezzi restano nascosti; una pressione prolungata su un articolo della lista registra comunque quanto hai pagato.",
     "shareUsageData": "Condividi dati di utilizzo",
-    "shareUsageDataDesc": "Aiuta a migliorare {{appName}} condividendo quali schermate apri e quali azioni esegui",
+    "shareUsageDataDesc": "Se attivo, le schermate che apri e le azioni che esegui sono collegate a questo dispositivo. Se disattivato, vengono contate in forma anonima.",
     "resetSection": "Ripristina",
     "resetToDefaults": "Ripristina ai valori predefiniti",
     "resetToDefaultsDesc": "Ripristina tutte le impostazioni ai valori predefiniti",
@@ -756,6 +763,29 @@
     "unavailableTitle": "La memoria del dispositivo non è disponibile",
     "unavailableBody": "Liste, dispense e case non si aprono su questo dispositivo. Il ripristino cancella solo la copia su questo dispositivo."
   },
+  "withoutAccount": {
+    "continue": "Continua senza un account",
+    "keptHereTitle": "I tuoi dati restano su questo telefono",
+    "keptHereBody": "Liste, dispensa, ricette e piani sono salvati solo su questo telefono. I backup del telefono non li includono e, se elimini l'app, vengono cancellati.",
+    "notKept": "Non è stato possibile aprire la memoria di questo telefono, quindi nulla di ciò che aggiungi senza un account verrebbe salvato. Chiudi l'app e riaprila.",
+    "uploadWaits": "Accedi per finire di aggiungere i dati di questo telefono al tuo account.",
+    "uploadCutTitle": "Continuare senza il tuo account?",
+    "uploadCutBody": "Una parte dei dati di questo telefono potrebbe già essere nel tuo account, e lì resta. Questo telefono li conserva tutti. Se in seguito li aggiungi a un account, arrivano come una casa a parte.",
+    "neededTitle": "Per questo serve un account",
+    "neededBody": "Crea un account per cercare prodotti e ricette e condividere con altre persone.",
+    "joining": "Per partecipare serve un account",
+    "lookingUpProducts": "Per cercare i prodotti serve un account",
+    "addingPhotos": "Per aggiungere foto serve un account",
+    "create": "Crea un account",
+    "createOrSignIn": "Crea un account o accedi",
+    "leaveTitle": "I tuoi dati vengono con te",
+    "leaveBody": "Un nuovo account porta con sé ciò che hai aggiunto su questo telefono. Se accedi a un account che hai già, ti chiede se aggiungerlo.",
+    "stay": "Continua senza account",
+    "unavailableBody": "Liste, dispense e ricette non si aprono al momento. Sono solo su questo telefono, quindi riprova prima di eliminare qualcosa.",
+    "deleteData": "Elimina i dati su questo telefono",
+    "deleteTitle": "Eliminare i dati su questo telefono?",
+    "deleteBody": "Sono solo su questo telefono e non si potranno recuperare."
+  },
   "tabBar": {
     "actionButtonHint": "Apre l'azione della scheda corrente",
     "addMenuHint": "Apre i modi per aggiungere"
@@ -852,6 +882,7 @@
     "checkLabel": "Controlla sempre l'etichetta: i dati del prodotto possono essere incompleti.",
     "stale": "Verificato in precedenza; potrebbe non essere aggiornato.",
     "needsConnection": "Connettiti a internet per verificarlo per la tua casa.",
+    "needsAccount": "Per verificarlo per la tua casa serve un account.",
     "checkFailed": "Non è stato possibile verificarlo per la tua casa in questo momento."
   },
   "countries": {

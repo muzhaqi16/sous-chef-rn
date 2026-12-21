@@ -6,7 +6,7 @@ import { useDataState } from '#hooks/app/useDataState';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type { AnalyticsRange } from '#features/pantry/domain/analytics';
 import { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { ModeTabs } from '#components/molecules/ModeTabs';
 import { DateRangeFilter } from '#features/pantry/components/analytics/DateRangeFilter';
 import { ListWithControls } from '#components/templates/ListWithControls';
@@ -55,9 +55,9 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
     usageLoading,
     wasteLoading,
     ledgerLoading,
-    usageError,
-    wasteError,
-    ledgerError,
+    usageFailed,
+    wasteFailed,
+    ledgerFailed,
     usageOffline,
     wasteOffline,
     ledgerOffline,
@@ -71,16 +71,8 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
     initialDateRange: openedOn,
   });
 
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
   const [tab, setTab] = useState<AnalyticsTab>('usage');
-
-  // The offline state offers a Refresh button, so this fires precisely when the
-  // refetch is most likely to fail. `executeRefreshWithFinally` guarantees the
-  // spinner is cleared either way (try/finally is banned in component bodies —
-  // it makes the React Compiler bail out of the whole component).
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(refetch, setRefreshing);
-  };
 
   const renderScene = () => {
     switch (tab) {
@@ -89,10 +81,10 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
           <UsageTab
             usageData={usageData}
             usageLoading={usageLoading}
-            usageError={usageError}
+            usageFailed={usageFailed}
             usageOffline={usageOffline}
             refreshing={refreshing}
-            onRefresh={handleRefresh}
+            onRefresh={onRefresh}
           />
         );
       case 'waste':
@@ -100,10 +92,10 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
           <WasteTab
             wasteData={wasteData}
             wasteLoading={wasteLoading}
-            wasteError={wasteError}
+            wasteFailed={wasteFailed}
             wasteOffline={wasteOffline}
             refreshing={refreshing}
-            onRefresh={handleRefresh}
+            onRefresh={onRefresh}
           />
         );
       case 'ledger':
@@ -111,12 +103,12 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
           <LedgerTab
             ledgerData={ledgerData}
             ledgerLoading={ledgerLoading}
-            ledgerError={ledgerError}
+            ledgerFailed={ledgerFailed}
             ledgerOffline={ledgerOffline}
             ledgerGranularity={ledgerGranularity}
             setLedgerGranularity={setLedgerGranularity}
             refreshing={refreshing}
-            onRefresh={handleRefresh}
+            onRefresh={onRefresh}
           />
         );
     }

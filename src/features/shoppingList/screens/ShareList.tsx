@@ -13,7 +13,7 @@ import { getInvitableCollaboratorRoles } from '#features/shoppingList/utils/shop
 import { INVITE_ROLES } from '#features/shoppingList/components/collaboratorRoles';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import CollaboratorPermissionsBottomSheet from '#features/shoppingList/components/CollaboratorPermissionsBottomSheet';
-import { useUser } from '#store/useAppStore';
+import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
 import { Button } from '#components/molecules/Button';
 import { OfflineGate } from '#features/shoppingList/components/OfflineGate';
 import { AlertBanner } from '#components/molecules/AlertBanner';
@@ -23,12 +23,13 @@ import { ShareCodeSection } from '#features/shoppingList/components/ShareCodeSec
 import { ShareInviteSection } from '#features/shoppingList/components/ShareInviteSection';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { SubScreen } from '#components/templates/SubScreen';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import type {
   CollaboratorRole,
   ListCollaborator,
 } from '#entities/shoppingList/domain/collaborator';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
@@ -65,8 +66,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
     name: listName,
     refetch,
   } = useShoppingListDetails(listId);
-  // Set by this screen's refresh only: a resync refetches the list unseen.
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = usePullToRefresh(refetch);
 
   const isHomeLinked = !!shoppingList?.homeId;
 
@@ -141,12 +141,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
     <SubScreen
       title={t('shoppingListScreens.shareTitle')}
       scrollTestID={shoppingListTestIDs.shareListScroll}
-      refresh={{
-        refreshing,
-        onRefresh: () => {
-          void executeRefreshWithFinally(refetch, setRefreshing);
-        },
-      }}
+      refresh={refresh}
       state={{
         value: dataState,
         onRetry: () => {
@@ -252,6 +247,16 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
 export const ShareList: typeof ShareListContent = props => {
   const { t } = useTranslation();
   const { goBack } = useAppNavigation();
+  const withoutAccount = useUsesWithoutAccount();
+  if (withoutAccount) {
+    return (
+      <SubScreen title={t('shoppingListScreens.shareTitle')} scroll="none">
+        <NeedsAccountState
+          title={t('shoppingListScreens.sharingNeedsAccount')}
+        />
+      </SubScreen>
+    );
+  }
   return (
     <HeldDataGate
       header={{ title: t('shoppingListScreens.shareTitle'), back: goBack }}

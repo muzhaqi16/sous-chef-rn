@@ -56,9 +56,12 @@ import {
 import {
   STORAGE_LOCATION_DEFAULTS,
   STORAGE_LOCATION_TABLE,
+  storageLocationRows,
   type StorageLocationFields,
   type StorageLocationRow,
 } from '#entities/home/homeRows.generated';
+import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
+import { takingDefault } from '#replica/oneDefault';
 import { columnFieldsOf } from '#replica/rowTables';
 import type { RowFieldEdits } from '#replica/entityFieldsMutator';
 import type { RowKey, RowMutator, RowRead } from '#replica/rowWrites';
@@ -85,11 +88,15 @@ export type LocationFieldsInputs = {
   id: string;
   /** What the row shows meanwhile, in its own field names. */
   fields: RowFieldEdits<StorageLocationRow>;
-  /** The default the server moves off, which its answer does not state. */
-  displacedId?: string;
   /** The row as the person saw it, for an edit that settles its conflicts. */
   baseline?: RowFields;
+  /** The stacks kept there as the write was made, which show its name. */
+  stackIds?: string[];
 };
+
+/** The stacks kept in location `id`. */
+const stacksIn = (read: RowRead, id: string) =>
+  read.select(pantryItemRows, eq(pantryItemRows.storageLocationId, id));
 
 const locationConflict: ConflictRead<LocationFieldsInputs> = {
   typename: 'StorageLocation',
@@ -333,40 +340,70 @@ const createLocationRows: RowMutator<CreateLocationInputs & CompletedLocation> =
     },
   };
 
-/** The default a location displaced, which the server moves off unstated. */
-const displaced = (displacedId: string | undefined) =>
-  displacedId
-    ? [
-        {
-          table: STORAGE_LOCATION_TABLE.name,
-          row: { id: displacedId, isDefault: false },
-        },
-      ]
-    : [];
+/** The other locations of `homeId` that hold its default. */
+const otherDefaults = (read: RowRead, homeId: string, id: string) =>
+  read
+    .select(storageLocationRows, eq(storageLocationRows.homeId, homeId))
+    .filter(location => location.isDefault && location.id !== id);
 
-const locationFieldsRows: RowMutator<LocationFieldsInputs> = {
-  apply: (edit, { inputs: { id, fields, displacedId } }) => {
+/** Whether a stack's copy of its location shows it as it is. */
+const showsAsIs = (
+  copy: PantryItemFields['storageLocation'],
+  location: PantryItemFields['storageLocation'],
+): boolean => copy?.name === location?.name && copy?.type === location?.type;
+
+const editedLocationRows: RowMutator<LocationFieldsInputs> = {
+  captures: ['stackIds'],
+  capture: (read, variables) => {
+    const id = inputIdOf(variables);
+    const row = id ? read.read(STORAGE_LOCATION_TABLE, id) : null;
+    if (!row) return {};
+    return {
+      // What the person saw: a stale edit is compared with it (`conflictOutcome`).
+      baseline: { ...row },
+      stackIds: stacksIn(read, row.id).map(stack => stack.id),
+    };
+  },
+  apply: (edit, { inputs: { id, fields } }) => {
     edit.patch(
       STORAGE_LOCATION_TABLE,
       id,
       columnFieldsOf(STORAGE_LOCATION_TABLE, fields),
     );
-    if (displacedId) {
-      edit.patch(STORAGE_LOCATION_TABLE, displacedId, { isDefault: false });
+    const storageLocation = heldStorageLocation(edit, id);
+    for (const stack of stacksIn(edit, id)) {
+      if (showsAsIs(stack.storageLocation, storageLocation)) continue;
+      edit.patch(PANTRY_ITEM_TABLE, stack.id, { storageLocation });
     }
   },
-  commit: (_read, { inputs: { displacedId } }) => displaced(displacedId),
-};
-
-const updateLocationRows: RowMutator<LocationFieldsInputs> = {
-  ...locationFieldsRows,
-  // What the person saw: a stale edit is compared with it (`conflictOutcome`).
-  capture: (read, variables) => {
-    const id = inputIdOf(variables);
-    const row = id ? read.read(STORAGE_LOCATION_TABLE, id) : null;
-    return row ? { baseline: { ...row } } : {};
+  // Its answer states the location, not the stacks that show its name.
+  commit: (read, { inputs: { id, stackIds = [] } }) => {
+    const storageLocation = heldStorageLocation(read, id);
+    return stackIds.flatMap(stackId => {
+      const copy = read.read(PANTRY_ITEM_TABLE, stackId)?.storageLocation;
+      return copy?.id === id && !showsAsIs(copy, storageLocation)
+        ? [
+            {
+              table: PANTRY_ITEM_TABLE.name,
+              row: { id: stackId, storageLocation },
+            },
+          ]
+        : [];
+    });
   },
 };
+
+const updateLocationRows = takingDefault(
+  STORAGE_LOCATION_TABLE,
+  (read, { id, fields }) => {
+    const location =
+      id && fields?.isDefault === true
+        ? read.read(STORAGE_LOCATION_TABLE, id)
+        : null;
+    return location ? otherDefaults(read, location.homeId, location.id) : [];
+  },
+  editedLocationRows,
+);
 
 /** An edit sends the version it read, so a stale one settles from the row. */
 export const updateStorageLocationWrite = defineRowWrite(
@@ -375,7 +412,16 @@ export const updateStorageLocationWrite = defineRowWrite(
 );
 export const createStorageLocationWrite = defineRowWrite(
   CreateStorageLocationDocument,
-  { rows: createLocationRows },
+  {
+    rows: takingDefault(
+      STORAGE_LOCATION_TABLE,
+      (read, { location, homeId }) =>
+        location?.isDefault && homeId
+          ? otherDefaults(read, homeId, location.id)
+          : [],
+      createLocationRows,
+    ),
+  },
 );
 /** A set, so a stale one is sent again at the newer version. */
 export const markStorageLocationAsDefaultWrite = defineRowWrite(

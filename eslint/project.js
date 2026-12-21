@@ -499,6 +499,21 @@ const overrides = [
     rules: { 'sous-chef/local-write-is-deterministic': 'error' },
   },
   {
+    // What `apply` runs through: every function in these is part of a mutator.
+    files: [
+      'src/entities/pantryItem/{packageRows,restatedPackages,restatedStack,stackMeasure,stockRows}.ts',
+      'src/entities/shoppingList/{completionRate,lineQuantity,listRowEdits}.ts',
+      'src/features/shoppingList/offline/{landedLines,lineFigures}.ts',
+    ],
+    ignores: TEST_FILES,
+    rules: {
+      'sous-chef/local-write-is-deterministic': [
+        'error',
+        { runsInApply: true },
+      ],
+    },
+  },
+  {
     // The replica kernel: the one place SQL is written. Everything else
     // queries rows through Drizzle (`rowDb`).
     files: ['src/replica/**', 'src/native/storage/rowDatabase.ts'],

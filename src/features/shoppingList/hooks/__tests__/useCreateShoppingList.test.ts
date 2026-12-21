@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRefusal, type Refusal } from '#/test-utils/builders/edgeServer';
 import {
@@ -14,6 +14,7 @@ import { useStore } from '#store';
 import { useSelectedShoppingListId } from '#store/useAppStore';
 import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
+import { useShoppingListDetails } from '../useShoppingListDetails';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 import { useCreateShoppingList } from '../useCreateShoppingList';
 import { PIECE_REF } from '#entities/unit/domain/unit';
@@ -153,6 +154,31 @@ describe('useCreateShoppingList', () => {
     expect(server.requestsFor(CreateShoppingListDocument)).toEqual([
       { input: { id: expect.stringMatching(CUID), ...sent } },
     ]);
+  });
+
+  it('shows a queued list with every setting it is made with, asking for prices', async () => {
+    const result = signedIn(queuing());
+
+    const outcome = await act(() =>
+      result.current.createShoppingList({
+        name: 'Weekly',
+        description: 'Every week',
+        tags: ['staples'],
+        budget: { amount: 40, currencyCode: 'EUR' },
+      }),
+    );
+
+    const made = outcome.status === 'created' ? outcome.shoppingList.id : '';
+    const { result: shown } = renderHook(
+      () => useShoppingListDetails(made).shoppingList,
+    );
+    expect(shown.current).toMatchObject({
+      name: 'Weekly',
+      description: 'Every week',
+      budget: { amount: 40, currencyCode: 'EUR' },
+      currencyCode: 'EUR',
+      tracksPrices: true,
+    });
   });
 
   it('shows nothing ahead of the answer with no one signed in, and fails', async () => {

@@ -87,14 +87,15 @@ export const isEntity = type =>
  * route, a household's dietary alerts and needs, paid prices, substitutes,
  * an item's and similar products' shelf prices, a product's price comparison, a store's
  * collected prices or stand-in, brand-list matches, a list's price readiness
- * or its cost to go, which the server re-prices on every read; a stack's
+ * or its cost to go, which the server re-prices on every read; what a pantry
+ * covers of a recipe, which moves with the pantry's stock; a stack's
  * stock confidence and the stacks worth a check, judged on the viewer's day)
  * its own screen re-reads; a product's source-record facts (origin, brand owner), which no
  * write changes; or a field one writer owns, which a mutation's snapshot would
  * race.
  */
 const VIEWS =
-  /Analytics$|^suggestions$|^storeRoute$|^dietaryAlerts$|^dietaryAlternatives$|^dietaryNeeds$|^householdPriceSummary$|^origin$|^brandOwner$|^substitutes$|^storePrices$|^similarStorePrices$|^priceComparison$|^hasCollectedPrices$|^priceStandIn$|^listMatches$|^priceReadiness$|^costToGo$|^stockConfidence$|^stockToConfirm$/;
+  /Analytics$|^suggestions$|^storeRoute$|^dietaryAlerts$|^dietaryAlternatives$|^dietaryNeeds$|^householdPriceSummary$|^origin$|^brandOwner$|^substitutes$|^storePrices$|^similarStorePrices$|^priceComparison$|^hasCollectedPrices$|^priceStandIn$|^listMatches$|^priceReadiness$|^costToGo$|^stockConfidence$|^stockToConfirm$|^pantryMatch$/;
 const OWNED_BY_WRITER = new Set([
   // Follows the given pantry's stacks, which pantry writes change; read only by
   // the barcode lookup, under its own route's pantry.

@@ -3,7 +3,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { useAccountRow } from '#entities/account/accountRow';
 import { recordAppLanguage } from '#entities/account/accountData';
 import { onLanguageChanged } from '#i18n';
-import { useUser } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 
 /**
  * Records the app's language on the account once the device holds its
@@ -12,7 +12,7 @@ import { useUser } from '#store/useAppStore';
  * once per session.
  */
 export function useRecordAppLanguage(): void {
-  const userId = useUser()?.id ?? null;
+  const userId = useAccountUser()?.id ?? null;
   const holdsSettings = !!useAccountRow(userId)?.settings;
   const client = useApolloClient();
   useEffect(() => {

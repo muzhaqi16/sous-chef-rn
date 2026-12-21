@@ -9,15 +9,18 @@ export type FeatureFlag =
   | 'deviceReceiptReading'
   | 'gettingStarted'
   | 'ingredientPaste'
+  | 'ingredientSearchFilters'
   | 'pantrySuggestions'
   | 'pantryTrackingFoundation'
   | 'receiptParsing'
   | 'recipeCapturePhoto'
   | 'recipeCaptureText'
   | 'recipeCaptureUrl'
+  | 'savedRecipeMatching'
   | 'storeMode'
   | 'storeRoutes'
   | 'storeShelfPrices'
+  | 'useWithoutAccount'
   | 'weekPlanner';
 
 /**
@@ -38,6 +41,10 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   gettingStarted: true,
   // Pasted ingredient lines read by the API's `parsedIngredientLines`.
   ingredientPaste: true,
+  // The recipe filters on a search by the pantry's ingredients (the API's
+  // `catalogRecipesByIngredients(filters:)`); off, they narrow a name search
+  // only.
+  ingredientSearchFilters: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,
   // The stock check, a use of one package and the reviewed cook (the API's
@@ -50,6 +57,9 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   recipeCapturePhoto: true,
   recipeCaptureText: true,
   recipeCaptureUrl: true,
+  // Saved Recipes narrowed by what the pantry covers (the API's
+  // `Recipe.pantryMatch`); off, by search, folder and tag.
+  savedRecipeMatching: true,
   // Store mode: the list walked aisle by aisle on a screen of its own, which a
   // user turns on in Settings; off, the shopping list offers no way in.
   storeMode: true,
@@ -58,6 +68,10 @@ const FEATURE_FLAGS: Record<FeatureFlag, boolean> = {
   // An item's shelf price at each store (`Item.storePrices`); off,
   // a list line's detail and store mode's scan card show no shelf prices.
   storeShelfPrices: true,
+  // Using the app with no account, its data only on the phone; off, the
+  // welcome screen doesn't offer it. Stays as the way to switch it off until the
+  // upload of that data into an account has shipped and held up.
+  useWithoutAccount: true,
   // A week of dinners proposed, changed and put on the plan with its list; off,
   // meals are added one by one.
   weekPlanner: true,

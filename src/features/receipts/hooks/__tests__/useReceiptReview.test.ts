@@ -1627,6 +1627,35 @@ describe('useReceiptReview', () => {
       expect(current().draft?.added).toEqual([1, 3]);
     });
 
+    it.each([
+      {
+        name: 'settles the milk ticked in the shop, so its stock lands once',
+        milk: aListLine({ ...MILK_LINE, bought: true }),
+        onList: true,
+      },
+      {
+        name: 'adds the milk anew once the ticked line is already in the pantry',
+        milk: aListLine({
+          ...MILK_LINE,
+          bought: true,
+          stockedAt: '2026-12-01T10:00:00.000Z',
+        }),
+        onList: false,
+      },
+    ])('$name', async ({ milk, onList }) => {
+      const { review, choose, addChosen, sentLines } = await setupOnList({
+        milk,
+      });
+      await choose({ 1: MILK });
+      expect(review().rows[0]?.onList).toBe(onList);
+
+      await addChosen();
+
+      expect(sentLines()[0]?.shoppingListItemId).toBe(
+        onList ? 'sli-milk' : undefined,
+      );
+    });
+
     it('holds the add until the list lines have loaded', async () => {
       const { review, choose } = await setupOnList({ milk: null });
       await choose({ 1: MILK });
@@ -1667,26 +1696,54 @@ describe('useReceiptReview', () => {
       }).toMatchObject(expected);
     });
 
-    it('shows the amount a bare count takes from a counted list line, and sends it', async () => {
-      const { review, chooseOnList, addChosen, sentLines } = await setupOnList({
+    it.each([
+      { name: 'the list planned', milk: milkInBottles(2), quantity: 2 },
+      {
+        name: 'the tick in the shop recorded',
+        milk: aListLine({ ...milkInBottles(2), purchase: { quantity: 3 } }),
+        quantity: 3,
+      },
+    ])(
+      'shows the amount $name for a bare count, and leaves the API to record it',
+      async ({ milk, quantity }) => {
+        const api = anApi().holds(CreateReceiptCheckInDocument);
+        const { current, review, chooseOnList, confirm, sentLines } =
+          await setupOnList({ api, milk });
+        // The receipt printed only "1", which says nothing of how many bottles.
+        await chooseOnList({ 1: MILK });
+        expect(review().rows[0]?.fromList).toMatchObject({
+          quantity,
+          unitId: 'unit-btl',
+        });
+
+        const added = await confirm();
+
+        expect(sentLines()).toEqual([
+          expect.objectContaining({ shoppingListItemId: 'sli-milk' }),
+        ]);
+        expect(sentLines()[0]).not.toHaveProperty('stockAmount');
+        // In the pantry before the API answers.
+        expect(current().stacks).toEqual([
+          expect.objectContaining({ quantity }),
+        ]);
+        await api.release(CreateReceiptCheckInDocument);
+        await act(() => added.stocked);
+      },
+    );
+
+    it('claims no amount from the list for a line filling an earlier purchase', async () => {
+      const { review, chooseOnList } = await setupOnList({
         milk: milkInBottles(2),
       });
-      // The receipt printed only "1": one of what the list asked for. The API
-      // would count a bare package of a counted line as one bottle.
-      await chooseOnList({ 1: MILK });
-      expect(review().rows[0]?.fromList).toMatchObject({
-        quantity: 2,
-        unitId: 'unit-btl',
+      await chooseOnList({
+        1: {
+          ...MILK,
+          notStocked: true,
+          existingPurchase: pickedPurchase('earlier-milk', 3),
+        },
       });
 
-      await addChosen();
-
-      expect(sentLines()).toEqual([
-        expect.objectContaining({
-          shoppingListItemId: 'sli-milk',
-          stockAmount: { measured: { value: 2, unit: { id: 'unit-btl' } } },
-        }),
-      ]);
+      expect(review().rows[0]).not.toHaveProperty('fromList');
     });
 
     it('asks the amount of a count a counted list line cannot read, starting from the list', async () => {
@@ -1709,7 +1766,7 @@ describe('useReceiptReview', () => {
       expect(review().rows[0]).not.toHaveProperty('fromList');
     });
 
-    it('counts a line no unit names in the counted stack the pantry holds', async () => {
+    it('states a line no unit names as that many sold, whatever the pantry counts it in', async () => {
       const { chooseOnList, addChosen, sentLines } = await setupOnList({
         held: [
           {
@@ -1722,10 +1779,9 @@ describe('useReceiptReview', () => {
       await chooseOnList({ 1: MILK });
       await addChosen();
 
+      // One carton, or a crate of them? Only a stated size says.
       expect(sentLines()).toEqual([
-        expect.objectContaining({
-          stockAmount: { measured: { value: 1, unit: { id: 'unit-carton' } } },
-        }),
+        expect.objectContaining({ stockAmount: { packages: { count: 1 } } }),
       ]);
     });
 

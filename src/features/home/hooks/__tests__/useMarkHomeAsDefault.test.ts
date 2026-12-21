@@ -3,7 +3,8 @@ import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSync
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { isRecord } from '#utils/isRecord';
 import { anAccount } from '#/test-utils/builders/account';
-import { noHomes } from '#/test-utils/builders/home';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -15,6 +16,23 @@ const pendingDefault = () =>
   useDefaultHomeSyncStore.getState().pendingDefaultHomeId;
 
 afterEach(() => useDefaultHomeSyncStore.getState().clearPending());
+
+it('settles the default on the phone without an account', async () => {
+  const server = new EdgeServer();
+  const { result } = renderHookOnDevice(useMarkHomeAsDefault, {
+    seed: [aDeviceProfile(), aHome({ id: 'home-1' })],
+    link: server.link,
+    realLinks: true,
+  });
+
+  let marked: unknown;
+  await act(async () => {
+    marked = await result.current.markAsDefault('home-1');
+  });
+
+  expect(marked).toEqual({ status: 'confirmed', serverPantry: null });
+  expect(pendingDefault()).toBeNull();
+});
 
 // The default is refused with the create, so its own settling never runs.
 it('leaves no pending default when the home’s create is refused', async () => {

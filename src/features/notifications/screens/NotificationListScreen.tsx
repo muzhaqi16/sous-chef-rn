@@ -59,6 +59,7 @@ const NotificationFeed: React.FC<{
     handleMarkAllAsRead,
     handleRemoveNotification,
     handleClearRead,
+    recipesNamedBy,
   } = useNotifications();
 
   const {
@@ -88,6 +89,7 @@ const NotificationFeed: React.FC<{
           notification.data.kind === 'pantryWeeklyDigest'
             ? notification.data.week
             : null,
+        recipeIds: recipesNamedBy(notification),
       }),
     );
   };

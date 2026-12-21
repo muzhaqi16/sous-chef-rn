@@ -1,7 +1,10 @@
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { t } from '#i18n';
 import { StockSettingsPage } from '../StockSettingsPage';
 
 const props: React.ComponentProps<typeof StockSettingsPage> = {
@@ -38,6 +41,16 @@ describe('StockSettingsPage', () => {
     expect(screen.queryByText('Cost per unit')).toBeNull();
     expect(screen.getByText('Store')).toBeTruthy();
     expect(screen.getByText('How acquired')).toBeTruthy();
+    expect(screen.getByText('Alert When Below')).toBeTruthy();
+  });
+
+  it('promises a low-stock notification only with an account, which the server sends it to', () => {
+    showPage(true);
+    expect(screen.getByText(t('addToPantry.lowStockHint'))).toBeTruthy();
+
+    act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
+
+    expect(screen.queryByText(t('addToPantry.lowStockHint'))).toBeNull();
     expect(screen.getByText('Alert When Below')).toBeTruthy();
   });
 });

@@ -1,13 +1,31 @@
 import type { UnitType } from '#domain/measure';
-import type { HeldUnit } from '#domain/stockAmount';
 import { resolveIntakeDraft, type IntakeFacts } from '#domain/intakeDraft';
+import {
+  boughtQuantity,
+  type LinePurchase,
+} from '#entities/shoppingList/domain/listLine';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
 
 /** The open list line a receipt line ticks off. */
 export interface ListLineAmount {
-  quantity?: number | null;
+  quantity: number | null;
+  purchaseInfo: Pick<LinePurchase, 'purchasedQuantity'>;
   unit: { id: string; type: UnitType } | null;
 }
+
+type PrintedAmount = Pick<
+  ReceiptLineChoice,
+  'quantity' | 'unitId' | 'unitText' | 'packageSize'
+>;
+
+/** Whether a line says nothing of how much was bought: one, of no unit or size. */
+export const printsNoAmount = ({
+  quantity,
+  unitId,
+  unitText,
+  packageSize,
+}: PrintedAmount): boolean =>
+  quantity === 1 && unitId === null && unitText === '' && !packageSize;
 
 /** An amount as the intake rules state one. */
 type StatedAmount = NonNullable<
@@ -26,24 +44,17 @@ export type ReceiptLineAmount =
 /**
  * What a receipt line bought, as stated; the API does the package arithmetic.
  * A stated size wins over the list; a typed unit is the list line's; a unitless
- * count is as its stack counts (never 1 g of cheese). Against a list line in a
- * unit, one bought, or a count equal to the list's, is in that unit; any other
- * count is packages, which a counted line asks about (cartons or eggs?).
+ * count is that many as sold, contents unknown (a bag of avocados is no piece).
+ * Against a list line in a unit, one bought, or a count equal to the list's, is
+ * in that unit; any other count is packages, which a counted line asks about.
  */
 export function receiptLineAmount(
-  choice: Pick<
-    ReceiptLineChoice,
-    'quantity' | 'unitId' | 'unitText' | 'packageSize'
-  >,
+  choice: PrintedAmount,
   listLine: ListLineAmount | undefined,
-  heldUnit: HeldUnit,
 ): ReceiptLineAmount {
   const { quantity, unitId, unitText, packageSize } = choice;
   const stated = (facts: IntakeFacts, fromList = false): ReceiptLineAmount => {
-    const { amount, unresolved } = resolveIntakeDraft({
-      purchased: facts,
-      heldUnit,
-    });
+    const { amount, unresolved } = resolveIntakeDraft({ purchased: facts });
     if (amount) return { amount, fromList };
     return { needs: unresolved.includes('unit') ? 'unit' : 'quantity' };
   };
@@ -68,16 +79,15 @@ export function receiptLineAmount(
   }
   if (!Number.isInteger(quantity)) return { needs: 'unit' };
   const unit = listLine?.unit;
-  if (!unit) return stated({ quantity });
-  const asked = listLine.quantity ?? 1;
+  if (!unit) return stated({ quantity, intent: 'packages' });
+  const listed = boughtQuantity(
+    listLine.purchaseInfo.purchasedQuantity,
+    listLine.quantity,
+  );
   const counted = unit.type === 'COUNT';
-  if (quantity === 1 || (counted && quantity === asked)) {
+  if (printsNoAmount(choice) || (counted && quantity === listed)) {
     return stated(
-      {
-        quantity: quantity === 1 ? asked : quantity,
-        unitId: unit.id,
-        intent: 'measured',
-      },
+      { quantity: listed, unitId: unit.id, intent: 'measured' },
       true,
     );
   }

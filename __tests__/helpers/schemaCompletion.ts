@@ -42,6 +42,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { makeCache } from '#apollo/cache';
 import { isRecord } from '#utils/isRecord';
+import { isRefusedKeyField } from './idempotencyKey';
 
 /**
  * Every field optional, all the way down. The mock only has to state what the
@@ -112,6 +113,7 @@ export const DEFAULT_SCALAR_MOCKS: IMocks = {
   Boolean: () => true,
   DateTime: () => '2025-01-01T00:00:00.000Z',
   LocalDate: () => '2025-01-01',
+  LocalTime: () => '12:00',
   Date: () => '2025-01-01',
   JSON: () => ({}),
   BigInt: () => '1',
@@ -408,12 +410,25 @@ export function checkSentVariables(
   }
 }
 
+/** Records an `Idempotency-Key` field the API refuses before it runs anything. */
+export function checkSentKeyField(
+  document: DocumentNode,
+  field: string | undefined,
+): void {
+  if (!isRefusedKeyField(field)) return;
+  unsendableVariables.push(
+    `${operationName(document)}: Idempotency-Key ${String(
+      field,
+    )} is not 1 to 64 letters, digits, '-' or '_', quoted`,
+  );
+}
+
 export function throwOnUnsendableVariables(): void {
   if (unsendableVariables.length === 0) return;
   const seen = [...new Set(unsendableVariables)];
   unsendableVariables.length = 0;
   throw new Error(
-    'A request sent variables the API refuses:\n' +
+    'A request sent what the API refuses:\n' +
       seen.map(issue => `  - ${issue}`).join('\n'),
   );
 }

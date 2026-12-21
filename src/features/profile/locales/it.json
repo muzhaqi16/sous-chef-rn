@@ -142,6 +142,7 @@
     "avoidHint": "Ogni sua varietà viene segnalata, a te e alle case con cui condividi.",
     "avoidSearchPlaceholder": "Cerca alimenti",
     "avoidSearchNeedsConnection": "Per cercare alimenti serve una connessione. Riprova quando torni online.",
+    "avoidSearchNeedsAccount": "Per cercare alimenti serve un account.",
     "avoidSuggestionsTitle": "Spesso evitati",
     "avoidNamed": "Evita {{name}}",
     "avoidSeverityLabel": "Motivo",
@@ -378,5 +379,13 @@
     "nameTooLong": "Il nome non può superare i 100 caratteri.",
     "pickList": "Scegli una lista",
     "alreadyOn": "Già presente"
+  },
+  "usageConsent": {
+    "title": "Collegare i dati di utilizzo a questo dispositivo?",
+    "message": "{{appName}} conta quali schermate vengono aperte e quali azioni vengono eseguite, per capire cosa funziona e cosa va sistemato. Se lo consenti, le tue vengono collegate a questo dispositivo. In caso contrario, vengono contate in forma anonima.",
+    "changeLater": "Puoi cambiare questa scelta in qualsiasi momento in Impostazioni app.",
+    "privacyLink": "Informativa sulla privacy",
+    "allow": "Consenti",
+    "dontAllow": "Non consentire"
   }
 }

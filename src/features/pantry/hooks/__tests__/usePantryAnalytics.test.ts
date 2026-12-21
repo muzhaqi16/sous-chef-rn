@@ -114,9 +114,9 @@ describe('usePantryAnalytics', () => {
     const { result } = analyticsOver(server);
     await settled(server);
 
-    expect(result.current.usageError).toBeDefined();
+    expect(result.current.usageFailed).toBe(true);
     expect(result.current.usageOffline).toBe(false);
-    expect(result.current.wasteError).toBeUndefined();
+    expect(result.current.wasteFailed).toBe(false);
     expect(result.current.wasteData).not.toBeNull();
   });
 
@@ -131,14 +131,13 @@ describe('usePantryAnalytics', () => {
     await settled(server);
 
     expect(result.current.usageOffline).toBe(true);
-    expect(result.current.usageError).toBeUndefined();
+    expect(result.current.usageFailed).toBe(false);
     expect(result.current.usageData).toBeNull();
     expect(result.current.wasteOffline).toBe(false);
     expect(result.current.wasteData).not.toBeNull();
   });
 
-  // The screen's pull-to-refresh clears its spinner when this resolves.
-  it('settles a refresh even when a read fails', async () => {
+  it('settles a refresh once every read has, with the failure of one that failed', async () => {
     const server = answering().fails(
       GetPantryUsageAnalyticsDocument,
       new Error('500'),
@@ -147,7 +146,9 @@ describe('usePantryAnalytics', () => {
     await settled(server);
 
     await act(async () => {
-      await expect(result.current.refetch()).resolves.toBeUndefined();
+      await expect(result.current.refetch()).resolves.toEqual({
+        error: expect.objectContaining({ message: '500' }),
+      });
     });
     expect(server.requestsFor(GetPantryLedgerAnalyticsDocument)).toHaveLength(
       2,

@@ -5,21 +5,27 @@
  * nested a JSON column, and each row's TypeScript shape follows the same
  * selections, so a field reaches the store by being selected. Each table's
  * create defaults come from the same selections (`lib/rowDefaults.mjs`).
+ * Also writes each table's columns and nested fields (`tableShapes.generated.ts`),
+ * and those of the tables the phone makes under the package's version
+ * (`releasedTables/<version>.json`): a test holds every version's against today's.
  * Part of `npm run codegen`.
  *
  * Usage:  node scripts/generate-row-tables.mjs [--check]
- *   --check  fail when the file is stale, and write nothing.
+ *   --check  fail when a file is stale, and write nothing.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
   getNamedType,
+  isLeafType,
+  isListType,
   isNonNullType,
   isObjectType,
   isUnionType,
   Kind,
 } from 'graphql';
+import { format } from 'prettier';
 import { fromRoot } from './lib/tooling.mjs';
 import { loadDocuments, loadSchema } from './lib/graphqlDocuments.mjs';
 import { REPLICA_SCOPES } from './lib/replicaScopes.mjs';
@@ -68,6 +74,33 @@ function rowSelections(typeName, operationNames) {
   }
   return found;
 }
+
+/**
+ * Every field a nested value selects, as a path below it; `[]` stands for a
+ * list's entries.
+ */
+function nestedPaths(type, selections, prefix = '', into = new Set()) {
+  const bare = isNonNullType(type) ? type.ofType : type;
+  if (isListType(bare)) {
+    return nestedPaths(bare.ofType, selections, `${prefix}[]`, into);
+  }
+  if (isLeafType(bare)) return into;
+  const members = isUnionType(bare) ? bare.getTypes() : [bare];
+  for (const member of members) {
+    const merged = new Map();
+    for (const set of selections) fieldsOf(set, member.name, merged);
+    for (const [key, entry] of merged) {
+      const path = prefix ? `${prefix}.${key}` : key;
+      into.add(path);
+      const field = member.getFields()[entry.name];
+      nestedPaths(field.type, entry.selections, path, into);
+    }
+  }
+  return into;
+}
+
+/** What a table holds, as the release check compares it. */
+const shapes = [];
 
 /**
  * The leaf a lifted column copies, and how it is stored: null when any field
@@ -141,6 +174,24 @@ function generateScope(scope) {
         );
       }
     }
+    shapes.push({
+      table: spec.table,
+      phoneMade: defaults !== null,
+      columns: fields.map(({ key, kind }) => ({
+        name: key,
+        kind,
+        ...(kind === 'json'
+          ? {
+              nested: [
+                ...nestedPaths(
+                  type.getFields()[merged.get(key).name].type,
+                  merged.get(key).selections,
+                ),
+              ].sort(),
+            }
+          : {}),
+      })),
+    });
     return { ...spec, fields, lifted, defaults };
   });
 
@@ -226,7 +277,25 @@ ${
       )}\n}`
 }
 
-export const ${table.constant}: RowTable<${table.rowType}, ${fieldsType}> = {
+${
+  table.defaults
+    ? `/**
+ * What a new \`${table.typename}\` row holds where its create states nothing
+ * and the online tier holds nothing: each field's schema resting value, and
+ * the neutral record of each field in \`records\`.
+ */
+export const ${defaultsConstant}: RowDefaults<${fieldsType}${
+        table.records?.length
+          ? `, ${table.records.map(key => `'${key}'`).join(' | ')}`
+          : ''
+      }> = {
+  fields: ${renderValue(table.defaults.row, '  ')},
+  records: ${renderValue(table.defaults.records, '  ')},
+};
+
+`
+    : ''
+}export const ${table.constant}: RowTable<${table.rowType}, ${fieldsType}> = {
   name: '${table.table}',
   typename: '${table.typename}',
   shape: '${shape}',
@@ -254,28 +323,12 @@ ${table.fields
   }],
   indexes: [${table.indexes
     .map(index => `[${index.map(c => `'${c}'`).join(', ')}]`)
-    .join(', ')}],${table.reach || table.feedMade ? '\n  partial: true,' : ''}
+    .join(', ')}],${table.reach || table.feedMade ? '\n  partial: true,' : ''}${
+      table.defaults ? `\n  defaults: ${defaultsConstant},` : ''
+    }
 };
 
-${
-  table.defaults
-    ? `/**
- * What a new \`${table.typename}\` row holds where its create states nothing
- * and the online tier holds nothing: each field's schema resting value, and
- * the neutral record of each field in \`records\`.
- */
-export const ${defaultsConstant}: RowDefaults<${fieldsType}${
-        table.records?.length
-          ? `, ${table.records.map(key => `'${key}'`).join(' | ')}`
-          : ''
-      }> = {
-  fields: ${renderValue(table.defaults.row, '  ')},
-  records: ${renderValue(table.defaults.records, '  ')},
-};
-
-`
-    : ''
-}/** \`${table.constant}\` for typed queries through \`rowDb\`. */
+/** \`${table.constant}\` for typed queries through \`rowDb\`. */
 export const ${drizzleName} = sqliteTable('${table.table}', {
 ${drizzleKeys
   .map((key, index) => `  ${key}: ${drizzleColumns[index]},`)
@@ -347,6 +400,72 @@ ${tables.map(table => `  ${table.constant},`).join('\n')}
   return true;
 }
 
+/** Writes, or with `--check` compares, a file `next` should hold. */
+function settle(path, next, label) {
+  const out = fromRoot(...path);
+  const current = existsSync(out) ? readFileSync(out, 'utf8') : null;
+  if (CHECK) {
+    if (current === next) return true;
+    console.error(`✗ ${path.at(-1)} is out of date: run ${label}`);
+    return false;
+  }
+  if (current !== next) {
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, next);
+  }
+  console.log(
+    `✓ ${path.at(-1)} ${current === next ? 'already current' : 'written'}`,
+  );
+  return true;
+}
+
 const fresh = REPLICA_SCOPES.map(scope => generateScope(scope));
 assertDecided();
+shapes.sort((a, b) => a.table.localeCompare(b.table));
+fresh.push(
+  settle(
+    ['src', 'replica', 'tableShapes.generated.ts'],
+    `// AUTO-GENERATED by scripts/generate-row-tables.mjs — DO NOT EDIT.
+/** A column as the release check compares it; \`nested\` lists a JSON column's fields, \`[]\` standing for a list's entries. */
+export interface ShapedColumn {
+  name: string;
+  kind: string;
+  nested?: readonly string[];
+}
+
+/** A table as the release check compares it; \`phoneMade\` where the phone makes its rows. */
+export interface TableShape {
+  table: string;
+  phoneMade: boolean;
+  columns: readonly ShapedColumn[];
+}
+
+/** Every table whose rows the phone makes: an upload sends each, or says why not. */
+export type PhoneMadeTable =
+${shapes
+  .filter(shape => shape.phoneMade)
+  .map(shape => `  | '${shape.table}'`)
+  .join('\n')};
+
+/** Every table the replica holds, as this build's documents select it. */
+export const TABLE_SHAPES: readonly TableShape[] = ${JSON.stringify(
+      shapes,
+      null,
+      2,
+    )};
+`,
+    'npm run codegen',
+  ),
+);
+const { version } = JSON.parse(readFileSync(fromRoot('package.json'), 'utf8'));
+const made = shapes
+  .filter(shape => shape.phoneMade)
+  .map(({ table, columns }) => ({ table, columns }));
+fresh.push(
+  settle(
+    ['src', 'replica', 'releasedTables', `${version}.json`],
+    await format(JSON.stringify(made), { parser: 'json' }),
+    'npm run codegen',
+  ),
+);
 if (fresh.includes(false)) process.exit(1);

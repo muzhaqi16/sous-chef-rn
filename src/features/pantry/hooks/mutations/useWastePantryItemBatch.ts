@@ -36,6 +36,7 @@ export function useWastePantryItemBatch() {
     const inputs: WasteBatchInputs = {
       pantryItemId: batch.pantryItemId,
       held: batch.quantity,
+      reason: wasteReason,
       now: new Date().toISOString(),
     };
     return waste.send(

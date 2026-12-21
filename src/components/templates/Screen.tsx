@@ -78,7 +78,7 @@ interface ScreenBaseProps {
    */
   state?: {
     value: DataState;
-    onRetry: () => void | Promise<void>;
+    onRetry: () => void | Promise<unknown>;
     onReset?: () => void;
     empty?: EmptyStateProps;
   };

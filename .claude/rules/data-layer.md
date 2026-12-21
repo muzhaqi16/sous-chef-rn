@@ -63,7 +63,8 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 
 - Gate a screen on `loading && !data`, never `loading`: under `cache-and-network` (the watch default) or `network-only` it is true on every mount; a defaults-filling hook returns a flag (`hasLoadedSettings`). (probe `loadingOnMount.library.test.ts`)
 - A query that must not run yet takes `skipToken`, never `skip:` with placeholder variables; it keeps the last run's data, so a hook whose subject can change while skipped checks `result.variables`. (probe `skipTokenKeepsLastData.library.test.tsx`)
-- `returnPartialData: false`: an incomplete read hands over no data, so every writer writes the full shape its reader selects; `!data` is also an error with no earlier data, a `skipToken` query before its first run, or a `network-only` read in flight. (probes `loadingOnMount`, `partialAfterFailedRead`)
+- `returnPartialData: false`: an incomplete read hands over no data, so every writer writes the full shape its reader selects; `!data` is also a failed read of what the cache holds no complete copy of, a `skipToken` query before its first run, or a `network-only` read in flight. (probes `loadingOnMount`, `partialAfterFailedRead`)
+- `data` beside an `error` may be the held copy: `createHeldFieldLink` answers a failed read with it, since `errorPolicy: 'all'` alone takes the shown data away. A read that needs a fresh answer decides on the `error` first. (probe `failedRefreshDropsData.library.test.ts`)
 - A read in flight never undoes a local-first write: its copy lands under the pending writes, which apply again over it, so no hook refetches for this (`rowWrites.test.ts`).
 - A field `merge` identifies a row by its reference (`readEdgeNodeId`): a row selecting its parent is not stored yet when the parent's merge runs. (probe `normalizedRowMerge.library.test.ts`)
 - A row's `version` is the one an answer gave, else the one the cache holds, else 1 for a row the device creates (`NEW_ROW_VERSION`), as the API creates every versioned row at `@default(1)`; never another: a write sends it as the lock, and an older answer never replaces a newer row (`answerOrderingLink`). A reference to a row the cache doesn't hold carries 0, which no write sends, as an input states only its own row's version (`useAddRecipeToMealPlan.test.ts` "…the recipe as held", `pantryData.test.ts` "…at the stack’s version").
@@ -76,7 +77,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - Resync is `RefetchEventManager` (`src/apollo/refetchEvents.ts`), each trigger waiting for the queue to drain; never add a refetch listener; a lazy query re-issued to refresh sets `nextFetchPolicy: 'network-only'`. (probe `lazyReexecuteFetchPolicy.library.test.tsx`)
 - A subscription is `useRecoveringSubscription`, which pairs `useSubscription` with its transport recovery; a WebSocket close is judged by its code (`src/apollo/links/wsCloseCodes.ts`), never its reason.
 
-## API contracts (`@muzhaqi16/api-schema` 5.0.0-b7d020b; its SDL doc comments are the source)
+## API contracts (the installed `@muzhaqi16/api-schema`; its SDL doc comments are the source)
 
 - Kept in step with the API by hand: `CLIENT_NAME` is the `MIN_CLIENT_VERSIONS` key, `clientVersion()` comes from the native build, WebSocket close 4411, the identity mirrored into `connectionParams`.
 - `TopLevelErrorCode` is the API's whole `ERROR_CODES` registry, and each value has an emitter.

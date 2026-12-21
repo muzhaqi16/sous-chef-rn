@@ -3,6 +3,7 @@ import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import type { MealPlanSheet } from '#features/mealPlan/components/MealPlanSheets';
 import type { PlannedCook } from '#features/mealPlan/components/PlannedMealCook';
 import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItemActions';
+import { plannedServings } from '#features/mealPlan/domain/plannedServings';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
@@ -34,7 +35,7 @@ export function useMealPlanItemHandlers({
     cards.find(card => card?.id === recipeId) ?? null;
   const toggle = (id: string, isCompleted: boolean, hasRecipe: boolean) => {
     const item = meals.find(meal => meal.id === id);
-    if (!item) return;
+    if (!item || !mealPlan) return;
 
     // A recipe meal is cooked as it is completed, once: a meal a cook already
     // completed is checked again with nothing more cooked or deducted.
@@ -44,8 +45,7 @@ export function useMealPlanItemHandlers({
         id: item.id,
         recipeId: item.recipe.id,
         recipeName: card?.name ?? item.customMealName ?? '',
-        defaultServings:
-          item.servings ?? card?.servings ?? mealPlan?.servings ?? 1,
+        defaultServings: plannedServings(item, mealPlan),
       });
       sheets.open({ type: 'cook' });
       return;

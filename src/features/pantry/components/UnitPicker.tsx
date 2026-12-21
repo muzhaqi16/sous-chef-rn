@@ -91,21 +91,14 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
   // Nothing to choose with one unit or none.
   if (ranked.length <= 1) return null;
 
-  const chip = (unit: PickableUnit) => {
-    const selected = unit.unitId === selectedUnitId;
-    const isLowConfidence =
-      unit.conversionConfidence != null &&
-      unit.conversionConfidence < 0.8 &&
-      !unit.isTrackingUnit;
-    return (
-      <Chip
-        key={unit.unitId}
-        label={`${unitLabel(unit.unit)}${isLowConfidence ? ' ~' : ''}`}
-        selected={selected}
-        onPress={() => handleSelect(unit)}
-      />
-    );
-  };
+  const chip = (unit: PickableUnit) => (
+    <Chip
+      key={unit.unitId}
+      label={unitLabel(unit.unit)}
+      selected={unit.unitId === selectedUnitId}
+      onPress={() => handleSelect(unit)}
+    />
+  );
 
   return (
     <View>

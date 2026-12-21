@@ -79,6 +79,7 @@ const savingsOn = (server: EdgeServer, { pricesOn = true } = {}) =>
       theComparedReference(threeStores),
     ],
     link: server.link,
+    realLinks: true,
   }).result;
 
 /** The list's savings, once `server` has answered the comparison. */

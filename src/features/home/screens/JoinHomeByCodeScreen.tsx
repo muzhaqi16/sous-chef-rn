@@ -9,6 +9,7 @@ import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
 import { ErrorState } from '#components/molecules/ErrorState';
 import { DataStateView } from '#components/organisms/DataStateView';
+import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { useJoinHomeByCode } from '#features/home/hooks/useJoinHomeByCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -43,7 +44,7 @@ export const JoinHomeByCodeScreen: React.FC<
 
   // Joining requires auth — queue the code and redirect to sign-in when logged
   // out (replayed after login by useDeepLinkRouter).
-  const isLoggedOut = useJoinLinkAuthGate('join_home', initialCode, linkedList);
+  const gate = useJoinLinkAuthGate('join_home', initialCode, linkedList);
 
   // `code` is the code being previewed or joined, empty while one is typed;
   // the entry field opens on `lastCode`, so a mistyped code is fixed in place.
@@ -63,7 +64,7 @@ export const JoinHomeByCodeScreen: React.FC<
   const { home, previewLoading, previewState, retryPreview, joinHome } =
     useJoinHomeByCode({
       code,
-      skip: isLoggedOut,
+      skip: gate !== 'open',
     });
 
   const { requireVerifiedEmail } = useVerifiedEmailGate();
@@ -117,8 +118,12 @@ export const JoinHomeByCodeScreen: React.FC<
   };
 
   const renderBody = () => {
+    if (gate === 'needsAccount') {
+      return <NeedsAccountState title={t('withoutAccount.joining')} />;
+    }
+
     // Redirecting to sign-in, or resolving the preview for the chosen code.
-    if (isLoggedOut || (!!code && previewLoading && !home)) {
+    if (gate === 'signingIn' || (!!code && previewLoading && !home)) {
       return (
         <View style={styles.loader}>
           <SousChefLoader size="small" showBrand={false} />

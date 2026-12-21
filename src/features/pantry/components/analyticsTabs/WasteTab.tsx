@@ -2,11 +2,12 @@ import React from 'react';
 import { View, ScrollView } from 'react-native';
 import { moneyByCurrency } from '#domain/money';
 import { useFormatCurrency } from '#hooks/settings/useMoney';
-import { formatPercent, UNKNOWN_AMOUNT } from '#utils/formatters/number';
+import { formatPercent } from '#utils/formatters/number';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import { BreakdownPieChart } from '#features/pantry/components/charts/BreakdownPieChart';
 import {
@@ -25,13 +26,13 @@ export const WasteTab: React.FC<
   SharedTabProps & {
     wasteData: AnalyticsResult['wasteData'];
     wasteLoading: AnalyticsResult['wasteLoading'];
-    wasteError: AnalyticsResult['wasteError'];
+    wasteFailed: AnalyticsResult['wasteFailed'];
     wasteOffline: AnalyticsResult['wasteOffline'];
   }
 > = ({
   wasteData,
   wasteLoading,
-  wasteError,
+  wasteFailed,
   wasteOffline,
   refreshing,
   onRefresh,
@@ -76,14 +77,14 @@ export const WasteTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.totalWaste')}
-          value={wasteData?.totalWasteCount ?? 0}
+          value={wasteData?.totalWasteCount}
           icon="trash-outline"
           uniProps={theme => ({ color: theme.colors.error })}
           subtitle={t('pantryAnalytics.itemsWasted')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.wasteRate')}
-          value={formatPercent(wasteData?.wasteRate ?? 0)}
+          value={wasteData ? formatPercent(wasteData.wasteRate) : null}
           icon="pie-chart"
           uniProps={theme => ({ color: theme.colors.warning })}
           subtitle={t('pantryAnalytics.ofTotal')}
@@ -95,10 +96,7 @@ export const WasteTab: React.FC<
           <AnalyticsSummaryCard
             title={t('pantryAnalytics.estValueLost')}
             // No costed batch among the waste is an unknown value, never zero.
-            value={
-              moneyByCurrency(wasteData?.valueByCurrency ?? [], money) ??
-              UNKNOWN_AMOUNT
-            }
+            value={moneyByCurrency(wasteData?.valueByCurrency ?? [], money)}
             icon="cash-outline"
             uniProps={theme => ({ color: theme.colors.error })}
           />
@@ -108,57 +106,60 @@ export const WasteTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.composted')}
-          value={String(wasteData?.composted ?? 0)}
+          value={wasteData?.composted}
           icon="leaf-outline"
           uniProps={theme => ({ color: theme.colors.success })}
           subtitle={t('labels.units')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.recycled')}
-          value={String(wasteData?.recycled ?? 0)}
+          value={wasteData?.recycled}
           icon="refresh-outline"
           uniProps={theme => ({ color: theme.colors.info })}
           subtitle={t('labels.units')}
         />
       </View>
 
-      {/* Waste Trend */}
-      <ChartSection
-        title={t('pantryAnalytics.wasteTrend')}
-        loading={wasteLoading}
-        error={wasteError}
-        isEmpty={!wasteData?.wasteTrend.length}
-      >
-        <TrendLineChart
-          data={wasteData?.wasteTrend ?? []}
-          height={200}
-          uniProps={theme => ({ color: theme.colors.error })}
-          subtitle={t('pantryAnalytics.wasteTrendSubtitle')}
-        />
-      </ChartSection>
+      {wasteFailed ? (
+        <DataStateView state="error" onRetry={onRefresh} />
+      ) : (
+        <>
+          {/* Waste Trend */}
+          <ChartSection
+            title={t('pantryAnalytics.wasteTrend')}
+            loading={wasteLoading}
+            isEmpty={!wasteData?.wasteTrend.length}
+          >
+            <TrendLineChart
+              data={wasteData?.wasteTrend ?? []}
+              height={200}
+              uniProps={theme => ({ color: theme.colors.error })}
+              subtitle={t('pantryAnalytics.wasteTrendSubtitle')}
+            />
+          </ChartSection>
 
-      {/* Waste by Reason */}
-      <ChartSection
-        title={t('pantryAnalytics.wasteByReason')}
-        loading={wasteLoading}
-        error={wasteError}
-        isEmpty={!wasteReasonData.length}
-      >
-        <BreakdownPieChart data={wasteReasonData} height={150} />
-      </ChartSection>
+          {/* Waste by Reason */}
+          <ChartSection
+            title={t('pantryAnalytics.wasteByReason')}
+            loading={wasteLoading}
+            isEmpty={!wasteReasonData.length}
+          >
+            <BreakdownPieChart data={wasteReasonData} height={150} />
+          </ChartSection>
 
-      {/* Top Wasted Items */}
-      <ChartSection
-        title={t('pantryAnalytics.topWastedItems')}
-        loading={wasteLoading}
-        error={wasteError}
-        isEmpty={!topWastedItemsData.length}
-      >
-        <TopItemsBarChart
-          data={topWastedItemsData}
-          uniProps={theme => ({ color: theme.colors.error })}
-        />
-      </ChartSection>
+          {/* Top Wasted Items */}
+          <ChartSection
+            title={t('pantryAnalytics.topWastedItems')}
+            loading={wasteLoading}
+            isEmpty={!topWastedItemsData.length}
+          >
+            <TopItemsBarChart
+              data={topWastedItemsData}
+              uniProps={theme => ({ color: theme.colors.error })}
+            />
+          </ChartSection>
+        </>
+      )}
     </ScrollView>
   );
 };

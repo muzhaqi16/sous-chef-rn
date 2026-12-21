@@ -142,6 +142,7 @@
     "avoidHint": "Every kind of it is flagged, for you and the homes you share with.",
     "avoidSearchPlaceholder": "Search foods",
     "avoidSearchNeedsConnection": "Searching foods needs a connection. Try again when you're back online.",
+    "avoidSearchNeedsAccount": "Searching foods needs an account.",
     "avoidSuggestionsTitle": "Often avoided",
     "avoidNamed": "Avoid {{name}}",
     "avoidSeverityLabel": "Reason",
@@ -378,5 +379,13 @@
     "nameTooLong": "Keep the name to 100 characters.",
     "pickList": "Choose a list",
     "alreadyOn": "Already on it"
+  },
+  "usageConsent": {
+    "title": "Link usage data to this device?",
+    "message": "{{appName}} counts which screens are opened and which actions are taken, to see what works and what needs fixing. If you allow it, yours are linked to this device. If you don't, they are counted anonymously.",
+    "changeLater": "You can change this at any time in App Settings.",
+    "privacyLink": "Privacy Policy",
+    "allow": "Allow",
+    "dontAllow": "Don't allow"
   }
 }

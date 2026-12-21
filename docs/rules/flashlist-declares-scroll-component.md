@@ -26,7 +26,7 @@ The failure is silent: the prop is simply absent and nothing throws. That is exa
 
 ## What it does not catch
 
-- An exempted list later gaining a gesture-bearing row. The row→list relation runs through context providers and `renderItem` factories, so no static check follows it; CLAUDE.md covers that by convention.
+- An exempted list later gaining a gesture-bearing row. The row→list relation runs through context providers and `renderItem` factories, so no static check follows it; `.claude/rules/ui.md` § Gestures covers that by review.
 - A FlashList imported under another name, or rendered through a member expression — the selector matches the literal `FlashList` element.
 - A `renderScrollComponent` passed through a `{...props}` spread, which reads as absent.
 

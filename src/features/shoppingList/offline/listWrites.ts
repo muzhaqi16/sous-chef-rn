@@ -43,6 +43,7 @@ import {
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
+import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { startSpan } from '#utils/measureMarks';
@@ -53,7 +54,11 @@ import {
   updateShoppingListItemWrite,
   updateShoppingListWrite,
 } from './localWrites';
-import { editedLineFields } from './editedLineFields';
+import { flexibleQuantityValue } from '#domain/stockAmount';
+import { figureIn, unitIndexIn } from '#entities/unit/unitData';
+import { refusedAsUnconvertible } from '#apollo/utils/unnamedUnit';
+import { editedLineFields, localUnitPrice } from './editedLineFields';
+import { restatedFigures } from './lineFigures';
 import {
   currencyAmountInputOf,
   unitPriceInputOf,
@@ -75,7 +80,19 @@ const stands = (status: SettleStatus) => status !== 'failed';
 interface LineUpdate {
   input: LineUpdateInput;
   inputs: UpdateRowInputs;
+  /** The unit it puts the line in does not convert its prices or bought amount. */
+  unconvertible?: boolean;
 }
+
+/** Whether `line` keeps its prices and bought amount in the unit an update names. */
+const convertsTo = (
+  line: ShoppingListItemRow,
+  unitId: string,
+  statesEstimate: boolean,
+): boolean =>
+  restatedFigures(line, unitId, unitIndexIn(heldReplica()), {
+    statesEstimate,
+  }) !== null;
 
 /**
  * Sends an update of the line as the device holds it at send, its version the
@@ -96,7 +113,15 @@ function useLineUpdate(settle: WriteSettle) {
       );
       return false;
     }
-    const { input, inputs } = build(line);
+    const { input, inputs, unconvertible } = build(line);
+    const refused = refusedAsUnconvertible(!unconvertible, {
+      ...settle,
+      document: updateShoppingListItemWrite.document,
+    });
+    if (refused) {
+      await refused;
+      return false;
+    }
     const settled = await update.send(
       { input: { ...input, id: lineId, version: line.version } },
       inputs,
@@ -118,6 +143,27 @@ const inLineUnit = (
     ? { ...update, inputs: { ...update.inputs, inLineUnit: true } }
     : update;
 
+/** What a purchase states it took and paid, as the line's row holds it. */
+function paidOf({
+  purchasedQuantity,
+  unitPrice,
+}: PurchaseTrackingInput): Pick<
+  NonNullable<UpdateRowInputs['purchase']>,
+  'paid'
+> {
+  const bought =
+    purchasedQuantity && flexibleQuantityValue(purchasedQuantity.value);
+  if (!bought && !unitPrice) return {};
+  return {
+    paid: {
+      ...(bought && {
+        purchasedQuantity: figureIn(bought, purchasedQuantity.unit.id ?? ''),
+      }),
+      ...(unitPrice && { unitPrice: localUnitPrice(unitPrice) }),
+    },
+  };
+}
+
 const tracked = (
   line: ShoppingListItemRow,
   purchaseTracking: PurchaseTrackingInput & { isPurchased: boolean },
@@ -128,6 +174,7 @@ const tracked = (
       listId: line.listId,
       isPurchased: purchaseTracking.isPurchased,
       now: new Date().toISOString(),
+      ...paidOf(purchaseTracking),
     },
   },
 });
@@ -219,9 +266,9 @@ export function useEditListLine() {
         // The RAW text: normalizing is not idempotent on a comma device, and a
         // second pass reads the period it just wrote as thousands grouping.
         const parsed = parseFractionalInput(typed);
-        // A figure in another unit waits for the server's line: shown here it
-        // would read in the old unit.
-        const sameUnit = unitId === null || unitId === line.quantity?.unitId;
+        // A unit that leaves the line's price behind waits for the server.
+        const converts = unitId === null || convertsTo(line, unitId, false);
+        const relabels = unitId !== null && unitId !== line.quantity?.unitId;
         const update: LineUpdate = {
           input: {
             quantity: {
@@ -230,9 +277,14 @@ export function useEditListLine() {
             },
           },
           inputs: {
-            fields: sameUnit
+            fields: converts
               ? {
                   quantityInput,
+                  // As the server labels a line put in another unit.
+                  ...(relabels && {
+                    unitLabel:
+                      unitIndexIn(heldReplica()).get(unitId)?.symbol ?? null,
+                  }),
                   ...(parsed !== null && {
                     quantity: localLineQuantity(
                       line.quantity,
@@ -243,6 +295,7 @@ export function useEditListLine() {
                 }
               : {},
           },
+          unconvertible: !converts,
         };
         return unitId === null ? inLineUnit(line, update) : update;
       }),
@@ -283,9 +336,27 @@ export function useEditLineFields() {
       lineId,
       line => {
         const sent = lineUpdateInput(input, line);
-        const update = {
+        const converts =
+          input.unit === undefined ||
+          convertsTo(
+            line,
+            sent.quantity?.unit.id ?? '',
+            sent.pricing !== undefined,
+          );
+        // A unit that leaves a price behind waits for the server, with the
+        // amount and estimate stated in it.
+        const { quantity, unitLabel, pricing, ...rest } = sent;
+        const update: LineUpdate = {
           input: sent,
-          inputs: { fields: editedLineFields(cache, sent, line, labels) },
+          inputs: {
+            fields: editedLineFields(
+              cache,
+              converts ? sent : rest,
+              line,
+              labels,
+            ),
+          },
+          unconvertible: !converts,
         };
         // A unit the edit names is the person's, not the line's.
         return input.unit === undefined ? inLineUnit(line, update) : update;
@@ -440,6 +511,8 @@ export function useEditList() {
                 __typename: 'CurrencyAmount',
                 ...budgetAmount,
               },
+              // Its amounts stay in the currency its first was recorded in.
+              ...(budgetAmount && { currencyCode: budgetAmount.currencyCode }),
             },
           };
         }),

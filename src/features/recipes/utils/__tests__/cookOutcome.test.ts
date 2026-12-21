@@ -64,7 +64,13 @@ describe('cookOutcome', () => {
     );
 
     expect(outcome.short).toEqual([
-      { ingredientId: 'ing-eggs', stackName: 'Eggs', recorded: 3, unit: piece },
+      {
+        ingredientId: 'ing-eggs',
+        stackId: 'P1-eggs',
+        stackName: 'Eggs',
+        recorded: 3,
+        unit: piece,
+      },
     ]);
     expect(outcome.undeducted.size).toBe(0);
   });
@@ -140,6 +146,7 @@ describe('cookOutcome', () => {
     ).toEqual([
       {
         ingredientId: 'ing-milk',
+        stackId: 'P1-milk',
         stackName: 'Milk',
         recorded: 6,
         unit: fluidOunce,

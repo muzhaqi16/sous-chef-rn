@@ -14,6 +14,8 @@ export interface NewLineShown {
   readonly notes?: string | null;
   /** The place the add asks for; none puts it on top. */
   readonly positionKey?: string | null;
+  /** Its brand's and store's names, where the request states only an id. */
+  readonly labels?: Partial<ShownLabels>;
 }
 
 /**
@@ -92,14 +94,4 @@ export interface LineEdit extends Omit<LineRequest, 'item' | 'recipeContext'> {
 export interface ShownLabels {
   readonly brand: string;
   readonly store: string;
-}
-
-/** How one line of a batch add ended. */
-export interface AddedLine {
-  /** Its place in the batch sent. */
-  readonly index: number;
-  /** The line it landed on; null when the server refused it. */
-  readonly rowId: string | null;
-  /** It was folded into a line the list already had. */
-  readonly merged: boolean;
 }

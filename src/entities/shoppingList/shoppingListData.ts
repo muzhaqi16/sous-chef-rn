@@ -43,6 +43,16 @@ const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
 const nameRef = (ref: { id: string; name: string } | null) =>
   ref && { id: ref.id, name: ref.name };
 
+/**
+ * How a line's unit reads: its label, else its unit's symbol, as the server
+ * answers it. A line made on the device holds no label until then.
+ */
+const unitLabelOf = (
+  row: ShoppingListItemRow,
+  units: UnitIndex,
+): string | null =>
+  row.unitLabel ?? heldEntry(units, row.quantity?.unit)?.symbol ?? null;
+
 const toEditedLine = (
   row: ShoppingListItemRow,
   units: UnitIndex,
@@ -51,7 +61,7 @@ const toEditedLine = (
   itemName: row.itemName,
   quantity: row.quantity?.value ?? null,
   quantityInput: row.quantityInput,
-  unitLabel: row.unitLabel,
+  unitLabel: unitLabelOf(row, units),
   unitId: lineUnitIdOf(row.quantity),
   notes: row.notes,
   categoryName: row.categoryName,
@@ -71,7 +81,7 @@ const toLineDetail = (
   itemName: row.itemName,
   quantity: row.quantity?.value ?? null,
   quantityInput: row.quantityInput,
-  unitLabel: row.unitLabel,
+  unitLabel: unitLabelOf(row, units),
   categoryName: row.categoryName,
   priority: rankOfPriority(row.priority),
   notes: row.notes,

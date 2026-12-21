@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { anAccount, type ProfileSeed } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   EdgeServer,
   renderOnDevice,
@@ -413,5 +414,88 @@ describe('signing out with changes waiting', () => {
     await answerAlert(t('profile.labels.logout'));
 
     expect(logout).toHaveBeenCalledWith({ keepBiometricCredentials: true });
+  });
+});
+
+describe('without an account', () => {
+  /** The same screen, for a person only this phone knows. */
+  async function openWithoutAccount() {
+    renderOnDevice(<ProfileScreen />, {
+      screens: reached,
+      seed: [
+        anAccount({ id: 'device-1', profile: PROFILE }),
+        aDeviceProfile({ id: 'device-1' }),
+      ],
+    });
+    await act(async () => undefined);
+  }
+  const row = (key: string) =>
+    screen.queryByTestId(profileTestIDs.menuItem(key));
+
+  it('says where the data is, and shows no setting only an account has', async () => {
+    await openWithoutAccount();
+
+    expect(screen.getByText(t('withoutAccount.keptHereTitle'))).toBeVisible();
+    expect(screen.getByText(t('withoutAccount.keptHereBody'))).toBeVisible();
+    expect(row('notifications')).toBeNull();
+    expect(row('changePassword')).toBeNull();
+    expect(row('myReports')).toBeNull();
+    expect(row('brandLists')).toBeNull();
+    expect(screen.queryByText(t('labels.security'))).toBeNull();
+    expect(
+      screen.queryByText(t('profile.labels.biometricAuthentication')),
+    ).toBeNull();
+    expect(screen.queryByTestId(profileTestIDs.logoutRow)).toBeNull();
+    expect(row('dietaryProfile')).toBeVisible();
+    expect(row('appSettings')).toBeVisible();
+  });
+
+  it('opens sign-in once told that the data stays behind', async () => {
+    await openWithoutAccount();
+
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(profileTestIDs.accountRow));
+    expect(jest.mocked(alertService.alert).mock.lastCall?.slice(0, 2)).toEqual([
+      t('withoutAccount.leaveTitle'),
+      t('withoutAccount.leaveBody'),
+    ]);
+    await answerAlert(t('labels.continue'));
+
+    expect(useStore.getState().navigationState).toBe('auth');
+  });
+
+  it.each([
+    [
+      'the last row',
+      async () => {
+        await userEvent
+          .setup()
+          .press(screen.getByTestId(profileTestIDs.deletePhoneDataRow));
+      },
+    ],
+    [
+      'the more menu',
+      async () => {
+        const user = userEvent.setup();
+        await user.press(screen.getByTestId(profileTestIDs.moreButton));
+        expect(
+          screen.queryByRole('menuitem', { name: t('profile.labels.logout') }),
+        ).toBeNull();
+        await user.press(
+          screen.getByRole('menuitem', {
+            name: t('withoutAccount.deleteData'),
+          }),
+        );
+      },
+    ],
+  ])('deletes the data from %s, once confirmed', async (_, press) => {
+    await openWithoutAccount();
+
+    await press();
+    expect(useStore.getState().deviceProfile).not.toBeNull();
+    await answerAlert(t('labels.delete'));
+
+    expect(useStore.getState().deviceProfile).toBeNull();
   });
 });

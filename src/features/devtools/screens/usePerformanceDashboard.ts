@@ -8,7 +8,7 @@ import {
   usePerformanceTracking,
 } from '#store/performanceStore';
 import { MemoryMonitor } from '#services/performance/MemoryMonitor';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import type {
   MemorySnapshot,
   RenderMetrics,
@@ -95,7 +95,6 @@ export const usePerformanceDashboard = (): PerformanceDashboardData => {
     usePerformanceMetrics();
   const clearPerformanceData = useClearPerformanceData();
 
-  const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(0);
 
   // The startup and HTTP reads are not store state, so a tick is what refreshes
@@ -107,14 +106,13 @@ export const usePerformanceDashboard = (): PerformanceDashboardData => {
     return () => clearInterval(id);
   }, []);
 
-  const onRefresh = () => {
-    void executeRefreshWithFinally(async () => {
-      if (trackMemory && isEnabled) {
-        await MemoryMonitor.takeSnapshot('manual_refresh');
-      }
-      setLastUpdated(Date.now());
-    }, setRefreshing);
-  };
+  const { refreshing, onRefresh } = usePullToRefresh(async () => {
+    if (trackMemory && isEnabled) {
+      await MemoryMonitor.takeSnapshot('manual_refresh');
+    }
+    setLastUpdated(Date.now());
+    return null;
+  });
 
   const onClearData = () => {
     alertService.alert(

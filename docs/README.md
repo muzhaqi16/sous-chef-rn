@@ -29,12 +29,13 @@ _does_, start at the [project README](../README.md).
 
 ## Features
 
-| Document                                                           | What's in it                                                                                              |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| [Meal planning](meal-planning.md)                                  | Domain model for plans, meal types, templates, and shopping-list generation.                              |
-| [Push notifications](push-notifications.md)                        | Delivery architecture, APNs/FCM credentials, and how notification taps route into the app.                |
-| [Pantry tracking: API alignment](pantry-tracking-api-alignment.md) | What the API shipped for pantry tracking and consumption (contracts C1–C5), checked against its releases. |
-| [Pantry tracking: API request](pantry-tracking-api-handoff.md)     | The pantry-tracking contract request sent to the API, and its answer.                                     |
+| Document                                                           | What's in it                                                                                                                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Meal planning](meal-planning.md)                                  | Domain model for plans, meal types, templates, and shopping-list generation.                                                                                              |
+| [Push notifications](push-notifications.md)                        | Delivery architecture, APNs/FCM credentials, and how notification taps route into the app.                                                                                |
+| [Recipe search](recipe-search.md)                                  | How the Recipes tab finds recipes by name and by ingredients, the filters each takes, what each search outcome says, and Saved Recipes narrowed by what the pantry holds. |
+| [Pantry tracking: API alignment](pantry-tracking-api-alignment.md) | What the API shipped for pantry tracking and consumption (contracts C1–C5), checked against its releases.                                                                 |
+| [Pantry tracking: API request](pantry-tracking-api-handoff.md)     | The pantry-tracking contract request sent to the API, and its answer.                                                                                                     |
 
 ## Language
 
@@ -44,21 +45,21 @@ _does_, start at the [project README](../README.md).
 
 ## UI & performance
 
-| Document                                                                   | What's in it                                                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [UI layer — mechanisms](ui-layer.md)                                       | The mechanism, evidence and traps behind `.claude/rules/ui.md` — screen and sheet shells, the list row, Unistyles, typography, elevation, motion, gestures, bottom sheets, FlashList, forms, quantities — under the same headings.                                                    |
-| [FlashList performance — current state](flashlist-performance-analysis.md) | How the pantry and shopping-list FlashLists are fed, what a page append costs (measured), what made every write refetch a page and recompute the hidden Recipes tab (and the fixes), how to read the perf instrumentation, and the disposition of the earlier investigation's issues. |
-| [FlashList layout-index race](flashlist-layout-index-race.md)              | Resolved `not enough layouts` crash on rapid deletes — FlashList shrinks its layout table during render, so list data must never come through `useDeferredValue`/`startTransition`; mechanism, the rule, validation.                                                                  |
-| [Performance monitoring](performance-monitoring.md)                        | Render-time, memory, and screen-transition instrumentation behind the in-app Performance Dashboard.                                                                                                                                                                                   |
+| Document                                                                   | What's in it                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [UI layer — mechanisms](ui-layer.md)                                       | The mechanism, evidence and traps behind `.claude/rules/ui.md` — screen and sheet shells, the list row, Unistyles, typography, elevation, motion, gestures, bottom sheets, FlashList, forms, quantities — under the same headings. |
+| [FlashList performance — current state](flashlist-performance-analysis.md) | How the pantry and shopping-list FlashLists are fed, what renders a cell again, what a page append costs (measured), what re-reads a list behind a write, and how to read the perf instrumentation.                                |
+| [FlashList layout-index race](flashlist-layout-index-race.md)              | The `not enough layouts` crash — FlashList shrinks its layout table during render, so list data must never come through `useDeferredValue`/`startTransition`; mechanism, the rule, validation, and the other causes to check.      |
+| [Performance monitoring](performance-monitoring.md)                        | Render-time, memory, and screen-transition instrumentation behind the in-app Performance Dashboard.                                                                                                                                |
 
 ## Platform & build
 
-| Document                                                    | What's in it                                                                                                                                                                                                 |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Android build setup](android-build-setup.md)               | Build environments, tag-triggered workflows, keystores, and outputs.                                                                                                                                         |
-| [Android multi-device guide](android-devices-readme.md)     | How `MODE` / `TARGET` / `DEVICE_ID` drive `scripts/run-android.sh`.                                                                                                                                          |
-| [Android ProGuard debugging](android-proguard-debugging.md) | Crash reporting (Crashlytics, Android) and diagnosing R8/ProGuard-only crashes in release builds.                                                                                                            |
-| [Reanimated](reanimated.md)                                 | The layout-animation engine and its fallback flag, what to run when upgrading Reanimated, the layout-animation device checks, and two standing notes (the keyboard handler's `[]`, the shared-element tags). |
+| Document                                                    | What's in it                                                                                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Android build setup](android-build-setup.md)               | Build environments, tag-triggered workflows, keystores, and outputs.                                                                                            |
+| [Android multi-device guide](android-devices-readme.md)     | How `MODE` / `TARGET` / `DEVICE_ID` drive `scripts/run-android.sh`.                                                                                             |
+| [Android ProGuard debugging](android-proguard-debugging.md) | Crash reporting (Crashlytics, Android) and diagnosing R8/ProGuard-only crashes in release builds.                                                               |
+| [Reanimated](reanimated.md)                                 | The layout-animation engine and its fallback flag, what to run when upgrading Reanimated, the layout-animation device checks, and how shared-element tags work. |
 
 ## Operations
 

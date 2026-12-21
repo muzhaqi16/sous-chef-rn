@@ -37,6 +37,8 @@ const ENUM_DEFAULTS = {
   'PantryItem.condition': 'GOOD',
   'PantryItem.acquisitionMethod': 'PURCHASED',
   'PantryItem.storageState': 'NONE',
+  // A package starts in use.
+  'PantryItemBatch.status': 'ACTIVE',
   'ShoppingList.status': 'ACTIVE',
   // The server-side defaults a recipe created without metadata lands on.
   'Recipe.difficulty': 'EASY',
@@ -67,6 +69,12 @@ const ENUM_DEFAULTS = {
   'DismissedSuggestion.surface': 'SHOPPING',
   // A store the person adds by hand; a receipt's check-in states its own.
   'UsualStore.addedVia': 'PICKED',
+  // The API's own defaults for a new account.
+  'UserSettings.preferredUnitSystem': 'SYSTEM',
+  'UserSettings.deviceUnitSystem': 'METRIC',
+  'PantryItemOrderPreference.field': 'ADDED_AT',
+  'PantryItemOrderPreference.direction': 'DESC',
+  'UserProfile.profileVisibility': 'PRIVATE',
   // Every meal-plan and template create states these; they stand in for none.
   'MealPlan.planType': 'CUSTOM',
   'MealPlanItem.mealType': 'DINNER',

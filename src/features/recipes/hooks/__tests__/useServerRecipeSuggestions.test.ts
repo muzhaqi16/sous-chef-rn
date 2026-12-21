@@ -58,6 +58,7 @@ const renderSuggestions = (
 ) =>
   renderHookOnDevice(() => useServerRecipeSuggestions(enabled), {
     link: server.link,
+    realLinks: true,
     seed,
   });
 
@@ -102,7 +103,6 @@ describe('useServerRecipeSuggestions', () => {
         servings: expect.any(Number),
         totalTimeMinutes: expect.anything(),
       },
-      coverage: 80,
       missingIngredientCount: 2,
       usedIngredientCount: 2,
       firstUsedItemName: 'Rice',

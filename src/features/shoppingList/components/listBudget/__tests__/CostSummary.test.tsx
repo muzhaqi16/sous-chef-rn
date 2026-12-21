@@ -21,6 +21,7 @@ const toGo = (amount: number, priced = 1, lines = 1): ListCostToGo => ({
   total: money(amount),
   pricedLines: priced,
   lines,
+  spent: null,
 });
 
 const renderSummary = (overrides: Partial<Props> = {}) =>
@@ -103,7 +104,7 @@ describe('CostSummary', () => {
   it('says the list has no prices yet, never a cost of zero', () => {
     renderSummary({
       budgetAmount: money(60),
-      costToGo: { total: null, pricedLines: 0, lines: 5 },
+      costToGo: { total: null, pricedLines: 0, lines: 5, spent: null },
     });
 
     expect(screen.getByText('No prices yet')).toBeTruthy();
@@ -116,7 +117,7 @@ describe('CostSummary', () => {
   it('says nothing is left to buy once every line is bought', () => {
     renderSummary({
       totalCost: money(30),
-      costToGo: { total: null, pricedLines: 0, lines: 0 },
+      costToGo: { total: null, pricedLines: 0, lines: 0, spent: null },
     });
 
     expect(screen.getByText('Nothing left to buy')).toBeTruthy();

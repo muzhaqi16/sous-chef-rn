@@ -21,10 +21,8 @@ import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { useUser } from '#store/useAppStore';
 import { Button } from '#components/molecules/Button';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import {
-  executeRefreshWithFinally,
-  executeWriteWithFinally,
-} from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
+import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { logger } from '#utils/environment';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { Text } from '#components/atoms/Text';
@@ -57,8 +55,6 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   const [copied, setCopied] = useState(false);
   const [joinCodeLoading, setJoinCodeLoading] = useState(false);
 
-  const [refreshing, setRefreshing] = useState(false);
-
   const {
     home,
     homeState,
@@ -80,9 +76,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
     updateMemberPermission,
   } = useHomeDetailManagement(homeId);
 
-  const handleRefresh = () => {
-    void executeRefreshWithFinally(() => refetch(), setRefreshing);
-  };
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(refetch);
 
   // Reset copied state after 2 seconds
   useEffect(() => {

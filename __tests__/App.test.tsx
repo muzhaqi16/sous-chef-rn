@@ -6,7 +6,11 @@
 
 import React from 'react';
 import { Linking } from 'react-native';
-import { act, screen } from '@testing-library/react-native';
+import {
+  act,
+  isHiddenFromAccessibility,
+  screen,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
@@ -19,6 +23,7 @@ import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated'
 import { t } from '#i18n';
 import NavigationService from '#services/NavigationService';
 import { useStore } from '../src/store';
+import { markClientUpgradeRequired } from '../src/store/networkAccessors';
 import { kitTestIDs } from '../src/components/testIDs';
 import App from '../App';
 
@@ -30,7 +35,12 @@ const ready = () => {
 };
 
 beforeEach(() => {
-  useStore.setState({ isHydrated: false });
+  useStore.setState({
+    isHydrated: false,
+    userConsent: null,
+    usageOptInRequired: false,
+    clientUpgradeRequired: false,
+  });
 });
 
 describe('the app', () => {
@@ -78,6 +88,25 @@ describe('the app', () => {
     expect(
       screen.getByPlaceholderText(t('itemForm.placeholderBrand')),
     ).toBeVisible();
+  });
+
+  // Signed out, as a fresh install opens.
+  it('asks about usage data where an opt-in is needed, behind a required update', async () => {
+    useStore.setState({ usageOptInRequired: true });
+    renderOnDevice(<App />, { realLinks: true, ownNavigation: true });
+    ready();
+    await settled();
+
+    const question = () =>
+      screen.getByText(t('usageConsent.title'), {
+        includeHiddenElements: true,
+      });
+    expect(isHiddenFromAccessibility(question())).toBe(false);
+
+    act(() => markClientUpgradeRequired());
+
+    expect(screen.getByText(t('appUpdate.title'))).toBeVisible();
+    expect(isHiddenFromAccessibility(question())).toBe(true);
   });
 
   it('reads over the client the app started with', async () => {

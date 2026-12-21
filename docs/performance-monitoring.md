@@ -714,6 +714,27 @@ as long as in the two after it, including those this change does not touch
 first requests, not the page size. The launches opened the replica in 7–11 ms,
 with a load average under 4.
 
+### Rows a change reads and writes (2026-12-21)
+
+Rows decoded, rows written and requests sent for one change, counted in the row
+store of a `localRelease` build on the Pixel 7a emulator: the tree at
+`15f0d9dfe` as the control, then the same tree with the repeats removed. Without
+an account, the phone holds 200 stacks (40 in one location) and a list of 100
+lines with 60 bought, and every tab has been opened once. The note is the shared
+test account's, signed in to the local API. Two rounds of each build agree,
+except the note's, which is one round of four edits.
+
+| Change                               | Control                                     | Now                                |
+| ------------------------------------ | ------------------------------------------- | ---------------------------------- |
+| Tick a line, or plan a meal          | 200 stacks read                             | 0                                  |
+| Add a stack with no category         | 149 category rows read                      | 0                                  |
+| Move 20 lines to the pantry          | 4,709 stacks, 2,600 units, 2,980 categories | 872 stacks, 65 units, 0 categories |
+| A location's colour, from its form   | 40 stacks written, 680 read                 | 0 written, 280 read                |
+| A stack's note, with "Can make" open | 2–3 `SavedRecipeMatches` requests           | 0                                  |
+
+Counts don't depend on the device; what they save in time on a phone was not
+measured.
+
 ## References
 
 - [React Performance Profiling](https://react.dev/reference/react/Profiler)

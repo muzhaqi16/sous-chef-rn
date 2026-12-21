@@ -1,8 +1,9 @@
 import { isCuid } from '@paralleldrive/cuid2';
 import { generateEntityId } from '../generateEntityId';
 
-// Server id validator (sous-chef-api/src/utils/common/validateId.ts): accepts
-// cuid2 and legacy cuid v1 / 24-char hex. New ids must satisfy this.
+// `DATABASE_ID_REGEX` in sous-chef-api's
+// packages/core/src/utils/validators/schemas.ts: cuid2, legacy cuid v1 and
+// 24-char hex. New ids must satisfy it.
 const SERVER_ID_REGEX = /^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/;
 
 describe('generateEntityId', () => {

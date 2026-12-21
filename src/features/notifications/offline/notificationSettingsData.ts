@@ -9,7 +9,7 @@ import { useAccount } from '#entities/account/accountData';
 import { useAccountRow } from '#entities/account/accountRow';
 import { t } from '#i18n';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
-import { useUser, useUserId } from '#store/useAppStore';
+import { useAccountUser } from '#store/useAppStore';
 import {
   UNSTATED_SETTINGS,
   type NotificationSettings,
@@ -49,7 +49,7 @@ const toSettings = (preferences: Preferences): NotificationSettings => ({
 export function useAccountNotificationSettings() {
   const { loading, refetch } = useAccount();
   const preferences = useAccountRow(
-    useUserId() ?? null,
+    useAccountUser()?.id ?? null,
   )?.notificationPreferences;
   return {
     settings: preferences ? toSettings(preferences) : UNSTATED_SETTINGS,
@@ -220,7 +220,7 @@ async function saveSettings(
 /** Saves a change to the account's notification settings, local-first. */
 export function useSaveNotificationSettings() {
   const client = useApolloClient();
-  const userId = useUser()?.id;
+  const userId = useAccountUser()?.id;
   const [mutate] = useMutation(UpdateNotificationPreferencesDocument, {
     context: { localFirst: true },
   });

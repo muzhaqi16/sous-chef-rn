@@ -13,7 +13,7 @@ export interface LocalPantryItem {
   /** The catalog item; a free-text create has none and gets a stand-in. */
   itemId?: string | null;
   quantity?: number | null;
-  /** The stated unit only: the API resolves an unstated one from data the device lacks. */
+  /** The stated unit; null leaves it to the API, or to a piece where the phone owns its rows. */
   unitId?: string | null;
   storageState?: StorageState | null;
   expiresOn?: string | null;
@@ -34,6 +34,9 @@ export interface LocalPantryItem {
   packageSize?: PackageSize | null;
   /** An aggregate of acquisitions whose sizes differ; null needs server conversion. */
   remainingNetWeight?: number | null;
-  brand?: { id: string; name: string } | null;
+  /** A brand picked by id, or typed. */
+  brand?: { id?: string | null; name: string } | null;
+  /** A typed category's name: the held one of that name shows. */
+  category?: string | null;
   store?: { id: string; name: string } | null;
 }

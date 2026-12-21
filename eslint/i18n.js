@@ -1,8 +1,9 @@
 /**
  * Untranslated copy in JSX. `i18next/no-literal-string` walks JSXText, so a
  * sentence is caught however JSX fragments it around expressions. Copy in a
- * `.ts` toast or alert is caught by `sous-chef/no-untranslated-toast` instead,
- * and copy reaching JSX through a variable by `sous-chef/no-prose-literal`.
+ * toast or alert is caught by the `toast*` entries of `restrictedSyntax.js`
+ * instead, and copy reaching JSX through a variable by
+ * `sous-chef/no-prose-literal`.
  */
 
 // The props that carry copy. Design-system props (`tone`, `name`, `testID`,

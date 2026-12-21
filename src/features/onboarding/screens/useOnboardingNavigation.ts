@@ -1,7 +1,7 @@
 import { CommonActions, StackActions } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { selectedPantryId } from '#store/accessors';
-import { useSelectedPantryId } from '#store/useAppStore';
+import { selectedPantryId, usesWithoutAccount } from '#store/accessors';
+import { useSelectedPantryId, useUsesWithoutAccount } from '#store/useAppStore';
 import { logger } from '#utils/environment';
 import type { OnboardingStackParams } from '#navigation/stacks/OnboardingStack';
 import {
@@ -19,6 +19,8 @@ export type OnboardingStepId = keyof OnboardingStackParams;
 /** What decides whether a step is shown to this user. */
 export interface OnboardingStepContext {
   hasPantry: boolean;
+  /** Set for a person with no account, whom no server answers. */
+  withoutAccount?: boolean;
 }
 
 export interface OnboardingStep {
@@ -39,11 +41,12 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   { id: 'OnboardingSetup', numbered: false },
   { id: 'Household', numbered: true },
   { id: 'Dietary', numbered: true },
-  // Without a pantry (an invited user who made no home) there is none to stock.
+  // Without a pantry (an invited user who made no home) there is none to stock,
+  // and receipts and staples are read from the server.
   {
     id: 'Receipt',
     numbered: true,
-    shownWhen: ({ hasPantry }) => hasPantry,
+    shownWhen: ({ hasPantry, withoutAccount }) => hasPantry && !withoutAccount,
     subRoutes: ['OnboardingReceiptScan', 'OnboardingReceiptReview'],
   },
   {
@@ -87,13 +90,17 @@ const isResumable = (id: OnboardingStepId): id is ResumableOnboardingStep =>
  */
 export function useOnboardingStepContext(): OnboardingStepContext {
   const setup = useOnboardingSetupStatus();
-  return { hasPantry: !!useSelectedPantryId() || setupExpectsPantry(setup) };
+  return {
+    hasPantry: !!useSelectedPantryId() || setupExpectsPantry(setup),
+    withoutAccount: useUsesWithoutAccount(),
+  };
 }
 
 /** The same, read outside React at the moment of a navigation. */
 const currentStepContext = (): OnboardingStepContext => ({
   hasPantry:
     !!selectedPantryId() || setupExpectsPantry(onboardingSetupStatus()),
+  withoutAccount: usesWithoutAccount(),
 });
 
 /**

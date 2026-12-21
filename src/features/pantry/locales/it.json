@@ -131,6 +131,7 @@
     "reasonSpoiled": "Andato a male",
     "reasonTaste": "Gusto",
     "offlineTitle": "Nessun dato offline",
+    "needsAccountTitle": "I grafici della dispensa richiedono un account",
     "offlineDescription": "Questi grafici non sono ancora stati caricati per questo periodo. Riconnettiti per vederli."
   },
   "pantrySort": {
@@ -364,7 +365,6 @@
     "exceedsAvailableWaste": "Non puoi sprecare più della quantità disponibile ({{amount}} {{unit}})",
     "remainingAfter": "Rimanente: {{amount}} {{unit}}",
     "exceedsAvailable": "Supera la disponibilità ({{amount}} {{unit}})",
-    "conversionUnavailable": "Impossibile convertire questa unità. Scegli un’altra unità.",
     "stockMovedTitle": "Non ne resta così tanto",
     "stockMoved": "Una parte è stata usata da quando hai aperto questa schermata. Controlla quanto resta e riprova."
   },

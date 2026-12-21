@@ -25,7 +25,7 @@ import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { heldRow, useRows } from '#replica/useRow';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
-import { unnamedUnit } from './stackInputs';
+import { unnamedUnit } from '#apollo/utils/unnamedUnit';
 import type { PantryStockCheckEntryInput } from '#graphql/generated/schemaTypes';
 import {
   measureIn,

@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, ScrollView } from 'react-native';
-import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { moneyByCurrency } from '#domain/money';
 import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
@@ -8,6 +7,7 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { Text } from '#components/atoms/Text';
+import { DataStateView } from '#components/organisms/DataStateView';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
 import type { PeriodGranularity } from '#features/pantry/domain/analytics';
 import { safeParseDate } from '#utils/dateUtils';
@@ -43,6 +43,10 @@ const formatPeriod = (
     : formatMonthDay(date);
 };
 
+/** A total as shown: none until the server answers, nor over mixed units. */
+const quantityOf = (total: number | null | undefined): string | null =>
+  total == null ? null : formatQuantityForDisplay(total);
+
 /** What a cost is per ("lata"): its unit, else the symbol it was tallied by. */
 const costUnitOf = (cost: {
   unit: UnitLabelSource | null;
@@ -54,7 +58,7 @@ export const LedgerTab: React.FC<
   SharedTabProps & {
     ledgerData: AnalyticsResult['ledgerData'];
     ledgerLoading: AnalyticsResult['ledgerLoading'];
-    ledgerError: AnalyticsResult['ledgerError'];
+    ledgerFailed: AnalyticsResult['ledgerFailed'];
     ledgerOffline: AnalyticsResult['ledgerOffline'];
     ledgerGranularity: AnalyticsResult['ledgerGranularity'];
     setLedgerGranularity: AnalyticsResult['setLedgerGranularity'];
@@ -62,7 +66,7 @@ export const LedgerTab: React.FC<
 > = ({
   ledgerData,
   ledgerLoading,
-  ledgerError,
+  ledgerFailed,
   ledgerOffline,
   ledgerGranularity,
   setLedgerGranularity,
@@ -141,16 +145,14 @@ export const LedgerTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.added')}
-          value={formatQuantityForDisplay(ledgerData?.summary.totalAdded ?? 0)}
+          value={quantityOf(ledgerData?.summary.totalAdded)}
           icon="add-circle-outline"
           uniProps={theme => ({ color: theme.colors.success })}
           subtitle={t('pantryAnalytics.totalQuantity')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.consumed')}
-          value={formatQuantityForDisplay(
-            ledgerData?.summary.totalConsumed ?? 0,
-          )}
+          value={quantityOf(ledgerData?.summary.totalConsumed)}
           icon="restaurant"
           uniProps={theme => ({ color: theme.colors.primaryText })}
           subtitle={t('pantryAnalytics.totalQuantity')}
@@ -160,14 +162,14 @@ export const LedgerTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.wasted')}
-          value={formatQuantityForDisplay(ledgerData?.summary.totalWasted ?? 0)}
+          value={quantityOf(ledgerData?.summary.totalWasted)}
           icon="trash-outline"
           uniProps={theme => ({ color: theme.colors.error })}
           subtitle={t('pantryAnalytics.totalQuantity')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.netChange')}
-          value={formatQuantityForDisplay(ledgerData?.summary.netQuantity ?? 0)}
+          value={quantityOf(ledgerData?.summary.netQuantity)}
           icon="trending-up"
           uniProps={theme => ({
             color:
@@ -183,219 +185,228 @@ export const LedgerTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.additions')}
-          value={ledgerData?.summary.additionCount ?? 0}
+          value={ledgerData?.summary.additionCount}
           icon="add-circle-outline"
           subtitle={t('pantryAnalytics.transactions')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.consumptions')}
-          value={ledgerData?.summary.consumptionCount ?? 0}
+          value={ledgerData?.summary.consumptionCount}
           icon="remove-circle-outline"
           subtitle={t('pantryAnalytics.transactions')}
         />
       </View>
 
-      {/* Cost Analytics */}
-      {!!costAnalytics && (
-        <View style={styles.summaryRow}>
-          <AnalyticsSummaryCard
-            title={t('labels.totalSpent')}
-            // No costed restock in the period is an unknown spend, never zero.
-            value={
-              moneyByCurrency(costAnalytics.totalSpentByCurrency, money) ??
-              UNKNOWN_AMOUNT
-            }
-            icon="cash-outline"
-            uniProps={theme => ({ color: theme.colors.warning })}
-          />
-          {!!onlyUnitCost && (
-            <AnalyticsSummaryCard
-              title={t('labels.avgCostPerUnit')}
-              value={money(
-                onlyUnitCost.cost.amount,
-                onlyUnitCost.cost.currencyCode,
-              )}
-              icon="calculator-outline"
-              uniProps={theme => ({ color: theme.colors.warning })}
-              subtitle={
-                costUnitOf(onlyUnitCost)
-                  ? t('pantryAnalytics.perUnit', {
-                      unit: costUnitOf(onlyUnitCost),
-                    })
-                  : undefined
-              }
-            />
-          )}
-        </View>
-      )}
-
-      {unitCosts.length > 1 && (
-        <ChartSection
-          title={t('labels.avgCostPerUnit')}
-          loading={ledgerLoading}
-          error={ledgerError}
-          isEmpty={false}
-        >
-          <View style={styles.unitBreakdownList}>
-            {unitCosts.map(cost => (
-              <View
-                key={`${cost.cost.currencyCode}:${cost.unitSymbol ?? ''}`}
-                style={styles.unitBreakdownItem}
-              >
-                <Text role="bodyStrong">
-                  {money(cost.cost.amount, cost.cost.currencyCode)}
-                </Text>
-                {!!costUnitOf(cost) && (
-                  <Text role="caption" tone="secondary">
-                    {t('pantryAnalytics.perUnit', { unit: costUnitOf(cost) })}
-                  </Text>
+      {ledgerFailed ? (
+        <DataStateView state="error" onRetry={onRefresh} />
+      ) : (
+        <>
+          {/* Cost Analytics */}
+          {!!costAnalytics && (
+            <View style={styles.summaryRow}>
+              <AnalyticsSummaryCard
+                title={t('labels.totalSpent')}
+                // No costed restock in the period is an unknown spend, never zero.
+                value={moneyByCurrency(
+                  costAnalytics.totalSpentByCurrency,
+                  money,
                 )}
-              </View>
-            ))}
-          </View>
-        </ChartSection>
-      )}
-
-      {/* Period Breakdown Chart */}
-      <ChartSection
-        title={t('pantryAnalytics.activityOverTime')}
-        loading={ledgerLoading}
-        error={ledgerError}
-        isEmpty={!ledgerPeriodData.length}
-      >
-        <View style={styles.periodLegend}>
-          <View style={styles.legendItem}>
-            <View style={styles.legendDotSuccess} />
-            <Text role="caption" tone="secondary">
-              {t('pantryAnalytics.added')}
-            </Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={styles.legendDotPrimary} />
-            <Text role="caption" tone="secondary">
-              {t('pantryAnalytics.consumed')}
-            </Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={styles.legendDotError} />
-            <Text role="caption" tone="secondary">
-              {t('pantryAnalytics.wasted')}
-            </Text>
-          </View>
-        </View>
-        {ledgerPeriodData.length > 0 && (
-          <View style={styles.periodDataList}>
-            {ledgerPeriodData.slice(0, 7).map((period, index) => (
-              <View key={index} style={styles.periodRow}>
-                <Text role="caption" style={styles.periodLabel}>
-                  {period.date}
-                </Text>
-                <View style={styles.periodValues}>
-                  <Text
-                    role="label"
-                    tone="success"
-                    align="right"
-                    style={styles.periodValue}
-                  >
-                    +{formatQuantityForDisplay(period.additions)}
-                  </Text>
-                  <Text
-                    role="label"
-                    tone="accent"
-                    align="right"
-                    style={styles.periodValue}
-                  >
-                    -{formatQuantityForDisplay(period.consumptions)}
-                  </Text>
-                  <Text
-                    role="label"
-                    tone="danger"
-                    align="right"
-                    style={styles.periodValue}
-                  >
-                    -{formatQuantityForDisplay(period.wastes)}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-      </ChartSection>
-
-      {/* Unit Breakdown - Additions */}
-      {!!ledgerData && ledgerData.summary.additionsByUnit.length > 0 && (
-        <ChartSection
-          title={t('pantryAnalytics.additionsByUnit')}
-          loading={ledgerLoading}
-          error={ledgerError}
-          isEmpty={false}
-        >
-          <View style={styles.unitBreakdownList}>
-            {ledgerData.summary.additionsByUnit.map((unit, index) => (
-              <View key={unit.unitId || index} style={styles.unitBreakdownItem}>
-                <Text role="bodyStrong">
-                  {formatQuantityDisplay(
-                    unit.totalQuantity,
-                    unit.unit ?? {
-                      symbol: unit.unitSymbol,
-                      name: unit.unitName,
-                    },
+                icon="cash-outline"
+                uniProps={theme => ({ color: theme.colors.warning })}
+              />
+              {!!onlyUnitCost && (
+                <AnalyticsSummaryCard
+                  title={t('labels.avgCostPerUnit')}
+                  value={money(
+                    onlyUnitCost.cost.amount,
+                    onlyUnitCost.cost.currencyCode,
                   )}
-                </Text>
+                  icon="calculator-outline"
+                  uniProps={theme => ({ color: theme.colors.warning })}
+                  subtitle={
+                    costUnitOf(onlyUnitCost)
+                      ? t('pantryAnalytics.perUnit', {
+                          unit: costUnitOf(onlyUnitCost),
+                        })
+                      : undefined
+                  }
+                />
+              )}
+            </View>
+          )}
+
+          {unitCosts.length > 1 && (
+            <ChartSection
+              title={t('labels.avgCostPerUnit')}
+              loading={ledgerLoading}
+              isEmpty={false}
+            >
+              <View style={styles.unitBreakdownList}>
+                {unitCosts.map(cost => (
+                  <View
+                    key={`${cost.cost.currencyCode}:${cost.unitSymbol ?? ''}`}
+                    style={styles.unitBreakdownItem}
+                  >
+                    <Text role="bodyStrong">
+                      {money(cost.cost.amount, cost.cost.currencyCode)}
+                    </Text>
+                    {!!costUnitOf(cost) && (
+                      <Text role="caption" tone="secondary">
+                        {t('pantryAnalytics.perUnit', {
+                          unit: costUnitOf(cost),
+                        })}
+                      </Text>
+                    )}
+                  </View>
+                ))}
+              </View>
+            </ChartSection>
+          )}
+
+          {/* Period Breakdown Chart */}
+          <ChartSection
+            title={t('pantryAnalytics.activityOverTime')}
+            loading={ledgerLoading}
+            isEmpty={!ledgerPeriodData.length}
+          >
+            <View style={styles.periodLegend}>
+              <View style={styles.legendItem}>
+                <View style={styles.legendDotSuccess} />
                 <Text role="caption" tone="secondary">
-                  {t('pantryAnalytics.transactionCount', {
-                    count: unit.count,
-                  })}
+                  {t('pantryAnalytics.added')}
                 </Text>
               </View>
-            ))}
-          </View>
-        </ChartSection>
-      )}
-
-      {/* Unit Breakdown - Consumption */}
-      {!!ledgerData && ledgerData.summary.consumptionByUnit.length > 0 && (
-        <ChartSection
-          title={t('pantryAnalytics.consumptionByUnit')}
-          loading={ledgerLoading}
-          error={ledgerError}
-          isEmpty={false}
-        >
-          <View style={styles.unitBreakdownList}>
-            {ledgerData.summary.consumptionByUnit.map((unit, index) => (
-              <View key={unit.unitId || index} style={styles.unitBreakdownItem}>
-                <Text role="bodyStrong">
-                  {formatQuantityDisplay(
-                    unit.totalQuantity,
-                    unit.unit ?? {
-                      symbol: unit.unitSymbol,
-                      name: unit.unitName,
-                    },
-                  )}
-                </Text>
+              <View style={styles.legendItem}>
+                <View style={styles.legendDotPrimary} />
                 <Text role="caption" tone="secondary">
-                  {t('pantryAnalytics.transactionCount', {
-                    count: unit.count,
-                  })}
+                  {t('pantryAnalytics.consumed')}
                 </Text>
               </View>
-            ))}
-          </View>
-        </ChartSection>
-      )}
+              <View style={styles.legendItem}>
+                <View style={styles.legendDotError} />
+                <Text role="caption" tone="secondary">
+                  {t('pantryAnalytics.wasted')}
+                </Text>
+              </View>
+            </View>
+            {ledgerPeriodData.length > 0 && (
+              <View style={styles.periodDataList}>
+                {ledgerPeriodData.slice(0, 7).map((period, index) => (
+                  <View key={index} style={styles.periodRow}>
+                    <Text role="caption" style={styles.periodLabel}>
+                      {period.date}
+                    </Text>
+                    <View style={styles.periodValues}>
+                      <Text
+                        role="label"
+                        tone="success"
+                        align="right"
+                        style={styles.periodValue}
+                      >
+                        +{formatQuantityForDisplay(period.additions)}
+                      </Text>
+                      <Text
+                        role="label"
+                        tone="accent"
+                        align="right"
+                        style={styles.periodValue}
+                      >
+                        -{formatQuantityForDisplay(period.consumptions)}
+                      </Text>
+                      <Text
+                        role="label"
+                        tone="danger"
+                        align="right"
+                        style={styles.periodValue}
+                      >
+                        -{formatQuantityForDisplay(period.wastes)}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </ChartSection>
 
-      {/* Top Restocked Items */}
-      <ChartSection
-        title={t('pantryAnalytics.topRestockedItems')}
-        loading={ledgerLoading}
-        error={ledgerError}
-        isEmpty={!topRestockedItemsData.length}
-      >
-        <TopItemsBarChart
-          data={topRestockedItemsData}
-          uniProps={theme => ({ color: theme.colors.success })}
-        />
-      </ChartSection>
+          {/* Unit Breakdown - Additions */}
+          {!!ledgerData && ledgerData.summary.additionsByUnit.length > 0 && (
+            <ChartSection
+              title={t('pantryAnalytics.additionsByUnit')}
+              loading={ledgerLoading}
+              isEmpty={false}
+            >
+              <View style={styles.unitBreakdownList}>
+                {ledgerData.summary.additionsByUnit.map((unit, index) => (
+                  <View
+                    key={unit.unitId || index}
+                    style={styles.unitBreakdownItem}
+                  >
+                    <Text role="bodyStrong">
+                      {formatQuantityDisplay(
+                        unit.totalQuantity,
+                        unit.unit ?? {
+                          symbol: unit.unitSymbol,
+                          name: unit.unitName,
+                        },
+                      )}
+                    </Text>
+                    <Text role="caption" tone="secondary">
+                      {t('pantryAnalytics.transactionCount', {
+                        count: unit.count,
+                      })}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </ChartSection>
+          )}
+
+          {/* Unit Breakdown - Consumption */}
+          {!!ledgerData && ledgerData.summary.consumptionByUnit.length > 0 && (
+            <ChartSection
+              title={t('pantryAnalytics.consumptionByUnit')}
+              loading={ledgerLoading}
+              isEmpty={false}
+            >
+              <View style={styles.unitBreakdownList}>
+                {ledgerData.summary.consumptionByUnit.map((unit, index) => (
+                  <View
+                    key={unit.unitId || index}
+                    style={styles.unitBreakdownItem}
+                  >
+                    <Text role="bodyStrong">
+                      {formatQuantityDisplay(
+                        unit.totalQuantity,
+                        unit.unit ?? {
+                          symbol: unit.unitSymbol,
+                          name: unit.unitName,
+                        },
+                      )}
+                    </Text>
+                    <Text role="caption" tone="secondary">
+                      {t('pantryAnalytics.transactionCount', {
+                        count: unit.count,
+                      })}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </ChartSection>
+          )}
+
+          {/* Top Restocked Items */}
+          <ChartSection
+            title={t('pantryAnalytics.topRestockedItems')}
+            loading={ledgerLoading}
+            isEmpty={!topRestockedItemsData.length}
+          >
+            <TopItemsBarChart
+              data={topRestockedItemsData}
+              uniProps={theme => ({ color: theme.colors.success })}
+            />
+          </ChartSection>
+        </>
+      )}
     </ScrollView>
   );
 };

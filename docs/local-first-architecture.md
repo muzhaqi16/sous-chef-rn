@@ -1,7 +1,6 @@
 # Local-First Architecture
 
-**Status:** Implemented for every write `queueLink` can replay (§10). Last validated 2026-10-31
-against the codebase.
+**Status:** Implemented for every write `queueLink` can replay (§10).
 
 **Goal.** A user can add, remove, and adjust items on their own data **instantly, with no network
 round-trip and while fully offline**. The API is for **syncing across collaborators and devices**, not a
@@ -28,16 +27,18 @@ carries to a new phone, so nothing secret or an account's goes there.
 - **Every scope a person changes offline is rows in the local replica** (`src/replica/`, §6): shopping
   lists, pantries and homes with their storage locations, meal plans and templates, the account, the
   recipes the person wrote or saved and the stores they or their homes own. The server's change feed
-  fills them (§1a). Their screens read rows through their feature's hooks, which return the generated
-  row types (`*Rows.generated.ts`), and none of them reads Apollo's cache for a held row. Online-only
+  fills them (§1a). Their screens read the app's own types, written in a `domain/` folder: the
+  entity's data module (`src/entities/<entity>/*Data.ts`) maps the generated row types
+  (`*Rows.generated.ts`) to them. None of them reads Apollo's cache for a held row. Online-only
   data reads through Apollo `InMemoryCache`,
   persisted to MMKV as one blob (`ApolloCachePersistence.ts`):
   `cache.extract()` / `cache.restore()`, so connection wrappers (`edges`, `pageInfo`) survive across
   launches. The only changes on the way are pruning `__META.extraRootIds` whose entity is gone, and
   skipping a save when no entity changed. The blob is stored with its shape (`apollo-cache-version`,
-  `shape-11`; a mismatch wipes it) and the language it was answered in (`apollo-cache-language`, which
-  the `languageChanged` resync reads). `cache.write/modify/evict/gc` are wrapped in `client.ts` to
-  re-persist (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
+  `CURRENT_CACHE_VERSION`; a mismatch wipes it) and the language it was answered in
+  (`apollo-cache-language`, which the `languageChanged` resync reads). `onCacheWrite`
+  (`src/apollo/utils/onCacheWrite.ts`) wraps `cache.write/modify/evict/gc` so each re-persists it
+  (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
   `useAppStateLifecycle` calls `flushCachePersistence()` (`ApolloCachePersistence.flushPending`) to write
   the owed snapshot immediately; a no-op when nothing is owed (see §6).
 - Default fetch policy `cache-and-network` → instant cache read + background refresh; after the first
@@ -49,9 +50,8 @@ carries to a new phone, so nothing secret or an account's goes there.
   5 s); the resync waits for the queue to drain, then refetches the active queries on screen that have
   not opted out with `refetchOn: false` and have not answered since the trigger. A hidden home tab
   catches up when it is shown (`docs/apollo-client-patterns.md` § Resync).
-- A transient API failure does not wipe a cached read: `usePreservedConnection` /
-  `usePreservedValue` keep the last good value for the subject it was loaded for (each takes the
-  subject's key, so switching subject never shows the previous one's rows).
+- A transient API failure does not wipe a cached read: `createHeldFieldLink` answers a read that
+  failed with the copy the cache holds, and the error beside it.
 - A first-page background refetch that lands **before** the queue replays an offline create cannot
   lose that item: the row is in its pending write (§2), over the page, so the page lands as it
   stands. A genuinely **server-deleted** item has no pending write holding it and drops.
@@ -121,7 +121,7 @@ server lists and pokes only a kind it is asked for.
   speaks for a row, not a write. A pull from no position (a null cursor) answers no `applied`, so a
   scope with no position is read in full, never pulled first, queued writes or not.
 - **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
-  hold yet (recipes, stores) is read again on a resync. A poke naming finished work
+  hold is read again on a resync. A poke naming finished work
   (`WORK_SETTLED`) goes to `announceWorkSettled`, never to the feed.
 - **A change of reach made elsewhere is announced** (`onReachChanged`, `useReachAnnouncements`): a
   `REACH_CHANGED` poke from another person or device re-reads the reach and says which lists or homes
@@ -211,10 +211,10 @@ changed. The write's `baseline` holds that fragment as the person saw it, and `c
 (`conflictRead.ts`) compares it with the server's row.
 
 `apply` gives the same result from the same variables, inputs and rows, because it runs again whenever
-the server's copy under it changes. `sous-chef/local-write-is-deterministic` bans clocks, id minting and
-store reads there: what it cannot re-derive is read once in `capture` and goes in `inputs`, which are
-queued with the write, so they are JSON. What is known only after the write is made goes in through
-`amend`, before the send.
+the server's copy under it changes. `sous-chef/local-write-is-deterministic` bans clocks (`todayKey`
+too), id minting and store accessors there and in the helper modules it runs through: what it cannot
+re-derive is read once in `capture` and goes in `inputs`, which are queued with the write, so they are
+JSON. What is known only after the write is made goes in through `amend`, before the send.
 
 A write shows everything it changes, including what the server does because of it. A check-in adds its
 store to the usual stores of the household and the shopper, so those rows are in the check-in's row
@@ -275,13 +275,116 @@ answer states the row, so nothing is left to commit. A document declared with it
 `send(variables, { entity, fields })`. A send returns the outcome rather than reporting it, because its
 callers surface a refusal differently, and deciding that centrally is what produces double alerts.
 
+### Without an account
+
+A person who uses the app without an account (a device profile,
+`src/store/deviceProfile.ts`, behind the `useWithoutAccount` flag) makes the
+same writes, and nothing is sent. `queueLink` keeps each write where it would
+have queued it: `PendingWrites.keep` makes the rows as shown the base rows and
+drops their shadows, so nothing waits, nothing is queued and no limit applies.
+The write answers as a queued one does, with a null field; a caller that tells
+the person what happened asks `awaitsServer(settled)`, not for `queued`. A write
+no open row store could show fails, as nothing else would hold it. What the rows
+mean then is in `docs/data-tiers.md` § Rows only the phone holds.
+
+**Packages.** A stack is kept as its packages, one `pantry_item_batch` row per
+purchase with its own amount, size, date, price, store and notes. Every stock
+write changes the packages first (`src/entities/pantryItem/packageRows.ts`) and
+then writes the stack from what they hold, so the two cannot disagree. The rules
+are pure (`domain/packages.ts`) and the API's own: a use takes an opened package
+first, then the soonest to expire, then the oldest; a recount draws when lower,
+and when higher refills part-used packages before it adds an undated one. A
+stack with no package row holds its stock on its own row, which becomes its
+first package at the next change.
+
+**A list holds a food once.** An add, or a line a new list carries, lands on the
+list's line of the same food (`landLines`, `sameFood`), by the API's rule
+(`lineAfterAdding`). On a line still to buy, the amount adds up in the line's
+unit, a price the add states replaces the line's, and an amount in a unit
+that doesn't convert goes in the notes ("+ 2 cup"). A bought line goes back to
+buy with the add's amount, its purchase and its move to the pantry cleared. The
+line keeps its id, so it goes to an account as one line. With an account each add
+shows as a line of its own until the server answers.
+
+### Signing in from the phone
+
+A sign-in (`handleLogin`) from a phone that owns its rows starts the session but
+lands nothing of the account over them, and opens the upload step
+(`DeviceUploadScreen`). An account signed up on this phone takes the rows at
+once; any other account is asked first, and "Don't add it" deletes them after a
+confirmation.
+
+`FEATURE_DEVICE_UPLOADS` (`src/features/registry.data.ts`) names, for every
+table a phone makes, what states its row (one create, then its details), or why
+it isn't sent; a table missing from it fails the typecheck. A detail that isn't
+sent is named in the table's `leavesOut` with its reason, and
+`detailsAreSentOrExplained.test.ts` fails for one that is neither.
+`uploadDeviceRows` reads each table once and sends each row
+after the rows it names, under the row's id and an `Idempotency-Key` that is
+the SHA-256 hex of `<table>:<id>` (the API takes 1 to 64 letters, digits, `-`
+or `_`), with `skipQueueLink`, so the queue never holds them. A list holding an
+amount is put in its own currency, with its budget, before its lines go: the API
+makes it in the account's and refuses an amount in another. The phone records
+that currency with the list's first price or budget (`priceListIn`). The list's
+store and price tracking go before its lines too, as a purchase is recorded at
+the list's store. Its schedule, template, completion or archiving goes once
+every table is sent, at the version the account reads for it.
+
+A line moved to the pantry goes as bought and already there. Lists go before the
+pantry, so that the stock a line became can name it (`shoppingListItemId`): the
+two are then one purchase, counted once, and both state its price. No row names
+the other on the phone; a move dates the line and its package alike, which pairs
+them (`movedLines.ts`). Stock records a purchase of its own where the account
+didn't take its line whole, or where it was paid in another currency than its
+list's.
+
+The account table also holds the row of an account that signed in here. Only the
+phone's own person is sent (`phoneRowsOf`), as details of the account, without
+the profile's empty fields: a null would clear the name typed at sign-up.
+
+A stack's create carries its first package that has the stack's own size and no
+notes. Each other package is a step of its own (`pantry_item_batch`): a create
+with `shouldForceAdd` under the package's id, which joins the stack, or a
+restock where the package has notes or portions of its own, which only a restock
+states. A stack whose packages all go on their own opens empty. A package used
+up or thrown out is not sent, an opened one arrives closed, and one with no date
+stays undated. A refused stack is named once, not for each package (`partOf`).
+
+`ALREADY_EXISTS` counts as sent, as only this phone's row can hold the id; a
+passing failure waits (for the connection, or the backoff the queue's error
+policy gives) and sends the same row again. A create refused for good names the
+row and skips each row that names it; a refused detail names the row as added
+without some of its details, and the rest of it still goes. The stored device
+profile records the last step answered, so a launch, or a later sign-in to the
+same account, resumes from there and sends nothing twice.
+
+The screen says that adding isn't moving while the phone is offline, from a
+row's third failed try in a row, and when an error ended the run, which Try
+again starts again. Then, and only then, it offers to sign out, which keeps the
+rows and the position. A session on its way out sends nothing more, so a row it
+fails isn't taken for refused.
+
+That position holds only for rows no one changes, so from its first send until
+the person closes its end screen an upload keeps the phone's person out
+(`phonePerson`). The welcome screen offers both ways on: sign in to finish it,
+or go on without an account. Going on, or signing in to another account, leaves
+the upload, and an account may then hold the phone's ids: a resend under them
+answers as the first send did, or is refused as another account's. So each later
+upload sends the rows as a copy (`rowCopies.ts`), with every id the phone gave a
+row or a food replaced, wherever it is named, by one derived from the upload's
+own id, which a resumed run derives again.
+
+Once the person has seen what wasn't added, the rows are emptied, `ownsRows`
+turns off, the profile is forgotten and the account's row is read again; the
+feed then reads the account in full.
+
 ## 3. Identity — client-generated permanent ids
 
 Rather than temp-ids + server reconciliation, **the client mints the real id at create time** and sends
 it as the create input's `id`. `generateEntityId()` (`src/utils/generateEntityId.ts`, backed by
 `@paralleldrive/cuid2`) returns a **cuid2** matching the backend's current `@default(cuid(2))` format.
-The server's id validator (`sous-chef-api/packages/core/src/utils/common/validateId.ts`,
-`/^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/`) accepts both cuid2 **and** the older cuid v1
+The server's id check (`DATABASE_ID_REGEX`, in `sous-chef-api`'s
+`packages/core/src/utils/validators/schemas.ts`) accepts both cuid2 **and** the older cuid v1
 (`c` + 24 chars), so ids minted by a previous app version stay valid; only new ids use cuid2.
 
 Consequences (this dissolves the entire temp-id problem class):
@@ -308,18 +411,18 @@ row in `src/entities/<entity>/`, so every add surface builds the same row:
   create knows. Barcode, pantry detail and filtered pantry add through `useAddShoppingRows`.
 - **`completeLocalStack`** (`src/entities/pantryItem/localStackRow.ts`) — a created stack, complete for
   every screen reading a stack, list and detail.
-- **`localBrand`, `localUnit`, `localStorageLocation`** (`src/entities/brand`, `unit`, `storageLocation`)
-  — the nested record a pending edit names: as held, else complete enough that no row reads a hole.
+- **`localBrand`, `localStorageLocation`** (`src/entities/brand`, `storageLocation`) — the nested
+  record a pending edit names: as held, else complete enough that no row reads a hole.
 
 **A pantry use moves the amount a person reads.** `amountLeft` is the server's, and `amountLeftOf`
 (`src/entities/pantryItem/domain/stockDisplay.ts`) is the client's copy of its rule for the moments before an answer, so
 `heldStockFields` (`src/entities/pantryItem/stockRows.ts`) writes it beside `displayAmount` and a screen never
-computes one. A use goes in by
-same-unit subtraction: the tracking unit, a dozen of it, the portion unit, or the net-weight unit on a
-stack with no portions. A use in any other unit keeps the row where it is until the server answers, the
-write queued as usual, because only the server converts. A whole package moves what is inside by the
+computes one. An amount goes in by the units' own factors, else by what one of the stack's packages holds
+or divides into (`stackAmountIn`): 250 g is a quarter of a kilo, and half of a 500 g bag. One that only
+the food could compare (a cup of flour kept in grams) leaves the row where it is until the server
+answers, the write queued as usual; without an account it is refused before it is written. A whole package moves what is inside by the
 stack's own per-package figures. A use remembers its unit in the same pending write; waste, a transfer and a
-gift do not. Batches are the server's, so a stack is part-used when it holds more than the unopened
+gift do not. With an account, batches are the server's, so a stack is part-used when it holds more than the unopened
 packages the server last counted (`stockBreakdown.fullPackages`): two half-used bags read 5 lb, not
 1 bag. `heldStockFields` keeps that count between answers: a use lowers it only once no part-used
 package is left, since the server draws those first, and a restock adds its whole packages. Every
@@ -465,7 +568,9 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and
   surfaces its own error. On success it calls `queueManager.requestDrain()` (covers API-recovery where
   `isOnline` never flipped). GraphQL/validation errors pass through to the hook.
-  `NEVER_QUEUE_OPERATIONS` (auth) forward straight to transport. A queue at `MAX_QUEUE_SIZE` (100) with
+  A write that needs an identity or a session (`isNeverQueued`, from its `defineOnlineWrite`) is never
+  queued: it goes straight to transport, though an identity write made while the API is out of reach
+  is refused with `OfflineRejectedError` like any online write. A queue at `MAX_QUEUE_SIZE` (500) with
   nothing terminal to evict refuses the enqueue, and `withdrawUnqueueableWrite` withdraws the local
   write.
 
@@ -672,7 +777,7 @@ the reference data offline reads use:
    the server has not taken (§5). At launch `restorePersistedCache` hands it to `pendingWrites.restore`,
    so every queued write shows on its rows from the first paint. A sign-in does the same
    (`queueManager`), since a session end cleared the pending writes.
-2. **Raw cache persistence** (`ApolloCachePersistence` + the `client.ts` write wrapper).
+2. **Raw cache persistence** (`ApolloCachePersistence` + `onCacheWrite`).
    No local write reaches Apollo's cache, so none reaches the blob. It is re-persisted debounced ~3s and flushed on app **background** via
    `flushCachePersistence()` (§1). A kill inside the debounce loses only server data the next read
    brings back, never a write, so this store may be slow, late or lost without harm, which is what lets
@@ -697,9 +802,10 @@ as rows in one
 encrypted SQLite database (`src/replica/`, opened by `src/replica/localReplica.ts` over every scope a
 feed adapter declares), and only there: [`data-tiers.md`](data-tiers.md). Each kind's feed lands its pages there (§1a). A write declared with
 `defineRowWrite` changes rows through its `rows` part (§2), and the kernel derives `ROW_MUTATORS` from
-every feature's `*_ROW_WRITES`. Read hooks answer from rows through `useTableRead`, cached by the
-tables' versions, and return the generated row types, whole or not at all: `useRow`, `useRows` and
-`heldRow` (`src/replica/useRow.ts`) by id, Drizzle for the rest.
+every feature's `*_ROW_WRITES`. An entity's data module reads rows through `useTableRead`, cached by
+the tables' versions: `useRow`, `useRows` and `heldRow` (`src/replica/useRow.ts`) by id, Drizzle for
+the rest. They answer the generated row types, whole or not at all, and the module maps them to the
+app's types before a hook returns them.
 
 Every query outside the kernel is Drizzle: `rowDb(store)` over the query tables generated beside each
 `RowTable` (`shoppingListItemRows` in `listRows.generated.ts`), and a write filters with
@@ -742,8 +848,9 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   writes queued behind it to the kept row (§ 5). Custom (non-catalog) shopping items always keep the
   cuid.
 - **Meal-plan items converge on a natural key.** The server returns the existing row for a matching
-  (mealPlanId, date, mealType, recipeId). The write's `commit` lists it (`adoptServerMealPlanItem`),
-  and `reconcileCreateMealPlanItemReplay` moves the writes queued behind the minted id.
+  (mealPlanId, date, mealType, recipeId). The answer lands as that row and the minted one goes with
+  the write, which has no `commit`; `reconcileCreateMealPlanItemReplay` moves the writes queued behind
+  the minted id.
 - **Replay parity holds by construction.** `commit` runs for a foreground answer and a replay's alike,
   so `REPLAY_RECONCILERS` is left with what only a replay has: moving the writes queued behind a merged
   row onto the survivor. A queueable mutation takes no `update` of its own, which no replay would run
@@ -781,7 +888,8 @@ tri-state: `true`/`false` once proven, `null` untried since the link dropped.
 - `isApiUnavailable = apiReachable === false || shouldTreatAsOffline`: the server cannot be reached.
   This is the app's one meaning of offline. A feature reads it through `useIsApiUnavailable`, and
   `isOnline` itself stays in transport, because it reads as online through an API outage on working
-  Wi-Fi (`no-restricted-syntax` `rawConnectivity`).
+  Wi-Fi (`no-restricted-syntax` `rawConnectivity`). With no account it is always true, so copy that
+  says why reads `useUnavailableReason`: `'offline'` or `'needsAccount'`.
 
 **API down while online (timeout / captive portal / gateway):** the **`apiReachabilityBreaker`** circuit
 breaker (`closed | open`) drives `apiReachable`. `networkStatusLink` (above `retryLink`, so one outcome
@@ -879,9 +987,10 @@ read made offline is `useDataState`'s `offline`.
 Worth knowing beyond the pattern:
 
 - **Shopping list create** writes the list's row, so a list created offline takes items at once (the
-  drain holds them behind its create). Known limits: `isDefault: true` doesn't clear the flag on
-  other held lists until the feed brings the server's change, and the list-settings screen for a
-  fresh offline list still needs the network for collaborator/share fields.
+  drain holds them behind its create). Known limit: the list-settings screen for a fresh offline
+  list still needs the network for collaborator/share fields.
+- **One default** (a pantry, a list, a storage location): a write that makes its row the default takes
+  it from the held one in the same change (`takingDefault`, `src/replica/oneDefault.ts`).
 - **Suggestions:** the dismissal's row hides the suggestion; a refusal drops it and Undo's own write
   puts back exactly that entry, never a refetch. Undo is sent only after the dismissal settles, so a
   queued pair replays in order.
@@ -910,20 +1019,20 @@ replay only after their parent has landed — the drain reads the parent referen
 - **Client-supplied `id`** is accepted on every named client-create input: `CreatePantryItemInput`,
   `BatchAddShoppingListItemInput`, `CreateShoppingListInput`, plus `createHome` /
   `createStorageLocation` / `createMealPlan(Item)` / `createMealTemplate` / `createRecipe` (top-level).
-  Format: cuid2 (validator `/^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/` also accepts legacy cuid v1
-  and 24-char hex); omitted → Prisma `@default(cuid(2))`. Note `createShoppingList`
+  Format: cuid2 (`DATABASE_ID_REGEX` also accepts legacy cuid v1 and 24-char hex); omitted → Prisma `@default(cuid(2))`. Note `createShoppingList`
   (like `createHome` & co.) answers a duplicate replay with its row and `converged: true`, and adds
   only the lines its first send missed that carry their own id or key.
 - **NOT id-capable by design:** `createNotification` (system/cross-user generated).
 - **Every canonical mutation is safe to re-send** (§ 5): creates by id, updates by version, deletes
   converge, deltas by their key. A create that lands on a held row reports `outcome: MERGED`
   and returns the surviving row; later writes naming the minted id are refused.
-- **What the server does not give the client** (sous-chef-api, read 2026-10-30): no signal of which of
-  this device's writes an answer includes; no version on a list or pantry that moves when its rows are
-  added, removed or reordered (only row versions move); events delivered at most once, with no sequence
-  (`docs/api/subscriptions.md` § delivery); no changes-since read, and no tombstone for the types it
-  hard-deletes (meal plans and their items, template items, reviews, notifications). So the client
-  orders answers by timing (§12) and resyncs by refetching what is on screen (§1).
+- **The feed says what changed** (§1a, `docs/api/offline-sync.md` § Catching up from the change feed):
+  a pull answers a scope's changes since a cursor, a deleted row in `removed`, hard-deleted ones too,
+  and in `applied` the rows this device's own writes reached. The log keeps at least 30 days; a cursor
+  older than what it holds answers `RESYNC_REQUIRED`. Pokes are best-effort and delivered at most once.
+- **A read outside the feed says none of that**: no cursor, nothing of what was deleted, and no signal
+  of which of this device's writes it includes. So the client orders its rows by `version` (§12) and
+  resyncs by refetching what is on screen (§1).
 
 ## 12. Edge cases handled
 

@@ -1,12 +1,18 @@
 import { act } from '@testing-library/react-native';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+} from '#/test-utils/builders/pantry';
 import {
   aRecipe,
   aRemovedRecipe,
   type RecipeLineSeed,
 } from '#/test-utils/builders/recipe';
+import { aRefusal, type AnswerOptions } from '#/test-utils/builders/edgeServer';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -19,7 +25,10 @@ import {
   reachRead,
   reachReads,
 } from '#/test-utils/builders/feed';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  SyncScopeKind,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
@@ -467,30 +476,38 @@ describe('generating a shopping list from a meal plan', () => {
 
   describe('looking in the pantry', () => {
     const named = (id: string) => ({ ingredient: { id } });
-    const unmatched = {
-      availableQuantity: { value: 0, unitId: 'unit-pc' },
-      matchedPantryItem: null,
-      alternativeMatches: [],
-    };
+    const unmatched = { stock: { stacks: [] } };
     /** The server matching `ri-1` to the pantry's stack of two, and `ri-2` to none. */
-    const matching = ({ missing }: { missing: readonly string[] }) =>
-      serving().answersFrom(PlanPantryMatchesDocument, ({ recipeId }) => ({
-        recipeIngredientMatches: [
-          {
-            ...named('ri-1'),
-            availableQuantity: { value: 2, unitId: 'unit-pc' },
-            matchedPantryItem: { id: 'stack-1' },
-            alternativeMatches: [],
+    const matching = ({
+      missing,
+      ...options
+    }: { missing: readonly string[] } & AnswerOptions) =>
+      serving().answersFrom(
+        PlanPantryMatchesDocument,
+        ({ recipeId }) => ({
+          recipeIngredientMatches: [
+            {
+              ...named('ri-1'),
+              stock: {
+                stacks: [
+                  {
+                    heldQuantity: { value: 2, unitId: 'unit-pc' },
+                    pantryItem: { id: 'stack-1' },
+                  },
+                ],
+              },
+            },
+            { ...named('ri-2'), ...unmatched },
+          ],
+          recipe: {
+            id: String(recipeId),
+            missingIngredientsConnection: {
+              edges: missing.map(id => ({ node: { id } })),
+            },
           },
-          { ...named('ri-2'), ...unmatched },
-        ],
-        recipe: {
-          id: String(recipeId),
-          missingIngredientsConnection: {
-            edges: missing.map(id => ({ node: { id } })),
-          },
-        },
-      }));
+        }),
+        options,
+      );
     const summary = () => jest.mocked(toastService.success).mock.calls;
 
     it('asks the server once for each recipe and number of servings', async () => {
@@ -604,6 +621,17 @@ describe('generating a shopping list from a meal plan', () => {
             { when: ({ recipeId }) => recipeId === 'recipe-2' },
           ),
       ],
+      [
+        'when one recipe is matched beside a failure',
+        () =>
+          matching({
+            missing: [],
+            errors: ({ recipeId }) =>
+              recipeId === 'recipe-2'
+                ? [aRefusal(TopLevelErrorCode.InternalServerError)]
+                : [],
+          }),
+      ],
     ])(
       'takes off its exact items %s, and says the check was partial',
       async (_, reach) => {
@@ -674,6 +702,72 @@ describe('generating a shopping list from a meal plan', () => {
             )}`,
           },
         ],
+      ]);
+    });
+
+    it('draws an opened package first in a partial check', async () => {
+      useStore.setState({ apiReachable: false });
+      const { generate, server } = renderGenerate([
+        thePlan(2, [
+          aMealOf('recipe-1', { id: 'today', servings: 2 }),
+          aMealOf('recipe-1', {
+            id: 'tomorrow',
+            servings: 2,
+            plannedOn: TOMORROW,
+          }),
+        ]),
+        stew([ingredient('ri-1', 'item-1', 1)]),
+        aPantry({
+          id: 'pantry-1',
+          selected: true,
+          items: [
+            aPantryItem({
+              id: 'closed',
+              item: { id: 'item-1' },
+              quantity: 1,
+              expiresOn: TODAY,
+            }),
+            aPantryItem({
+              id: 'opened',
+              item: { id: 'item-1' },
+              quantity: 1,
+              batches: [aPantryItemBatch({ id: 'b-1', isOpened: true })],
+            }),
+          ],
+        }),
+      ]);
+
+      await generate({});
+
+      // Today's meal takes the opened one; the other is past its date tomorrow.
+      expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([
+        { value: 1, unit: { id: 'unit-pc' } },
+      ]);
+    });
+
+    it('looks in the whole pantry by name without an account, and says nothing of a part', async () => {
+      const { generate } = renderGenerate([
+        aDeviceProfile(),
+        thePlan(2),
+        stew(twoLines()),
+        aPantry({
+          id: 'pantry-1',
+          selected: true,
+          items: [
+            aPantryItem({
+              id: 'typed',
+              item: { id: 'local-item-typed' },
+              name: 'ingredient RI-1',
+              quantity: 3,
+            }),
+          ],
+        }),
+      ]);
+
+      await generate({});
+
+      expect(summary()).toEqual([
+        ['1 item to buy · 1 already at home', { detail: undefined }],
       ]);
     });
 

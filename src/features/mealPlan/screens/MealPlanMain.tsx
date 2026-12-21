@@ -45,7 +45,8 @@ import {
 } from '#entities/mealPlan/mealPlanData';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
-import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
+import { refreshedTogether } from '#utils/refreshOutcome';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
@@ -172,14 +173,10 @@ const MealPlanMainInner: React.FC = () => {
   });
 
   // Pull-to-refresh asks the feed for what changed, and the plan's figures.
-  const [refreshing, setRefreshing] = useState(false);
-  const handleRefresh = () =>
-    executeRefreshWithFinally(
-      () => Promise.allSettled([refetch(), figures.refetch()]),
-      setRefreshing,
-    );
-  const handleRetryPlans = () =>
-    executeRefreshWithFinally(refetchPlans, setRefreshing);
+  const { refreshing, onRefresh: handleRefresh } = usePullToRefresh(() =>
+    refreshedTogether([refetch(), figures.refetch()]),
+  );
+  const { onRefresh: handleRetryPlans } = usePullToRefresh(refetchPlans);
 
   const plansState = useDataState({
     loading: plansLoading,

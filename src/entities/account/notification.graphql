@@ -11,8 +11,8 @@ fragment notification_row on Notification {
   isAuthoredContent
   title
   message
-  # The copy's fields, the ids an invite's answer and a recommendation's cards
-  # need, an authored row's details, and a test's flag.
+  # The copy's fields, the ids an invite's answer, a recommendation's cards and
+  # a reminder's tap need, an authored row's details, and a test's flag.
   data {
     __typename
     ... on AuthoredNotificationData {
@@ -110,6 +110,7 @@ fragment notification_row on Notification {
       mealCount
       meals {
         name
+        mealPlanItemId
       }
     }
     ... on CookingReminderNotificationData {

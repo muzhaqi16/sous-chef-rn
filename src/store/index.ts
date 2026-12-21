@@ -31,11 +31,19 @@ import { createResetManager } from './resetManager';
 import type { NavigationState } from './slices/navigationSlice';
 import { createNavigationSlice } from './slices/navigationSlice';
 import type { TelemetryState } from './slices/telemetrySlice';
-import { createTelemetrySlice } from './slices/telemetrySlice';
+import {
+  createTelemetrySlice,
+  effectiveUsageConsent,
+} from './slices/telemetrySlice';
 import type { NetworkState } from './slices/networkSlice';
 import { createNetworkSlice } from './slices/networkSlice';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { STORAGE_KEY } from '#store/persistedKeys';
+import {
+  phonePerson,
+  storedDeviceProfile,
+  storeDeviceProfile,
+} from '#store/deviceProfile';
 import { pickFresherSessionTokens } from '#services/auth/sessionTokens';
 import { requirePlatform } from '#platform/install';
 import { logger } from '#utils/environment';
@@ -96,6 +104,32 @@ const hydrateSessionTokensThenFinish = async (
 };
 
 /**
+ * Before `isHydrated` flips, so the first paint is already this person's, or
+ * the step taking their rows to the account they signed in to.
+ */
+const restoreDeviceProfile = (): void => {
+  const stored = storedDeviceProfile();
+  // One marked as leaving is finished as the replica opens, never resumed.
+  if (!stored || stored.leaving) return;
+  const { user, setDeviceProfile, setDeviceUpload } = useStore.getState();
+  setDeviceProfile(phonePerson());
+  const upload = stored.upload;
+  if (user && upload?.userId === user.id) {
+    setDeviceUpload({ account: upload.account, stage: upload.stage });
+  }
+};
+
+/**
+ * A saved answer on usage data that cannot be read may have been a no, so it
+ * counts as one; a device that needs an opt-in is asked again instead.
+ */
+const declineUnreadUsageAnswer = (): void => {
+  const { userConsent, usageOptInRequired, setUserConsent } =
+    useStore.getState();
+  if (userConsent === null && !usageOptInRequired) setUserConsent(false);
+};
+
+/**
  * Persist rehydration listener, extracted so it can be unit-tested directly.
  * On error it still flips `isHydrated`, or RootNavigator hangs on the loading
  * screen forever.
@@ -104,17 +138,23 @@ export const handleStoreRehydration = (
   state: RootState | undefined,
   error: unknown,
 ): void => {
+  restoreDeviceProfile();
+
   if (error) {
     // Recover first, so a throw in reporting cannot block the boot. The flags
     // still land before start-up reads them, in an effect after the re-render.
     useStore.getState().setHydrated(true);
     useStore.getState().applyTelemetryDefaults();
+    // Saved with the defaults, which overwrite what could not be read.
+    declineUnreadUsageAnswer();
     errorService.reportError(error, { operation: 'storeHydration' });
     return;
   }
 
   // Each launch derives the telemetry flags, before `isHydrated` flips.
   useStore.getState().applyTelemetryDefaults();
+  // Quarantined: the answer waits in the encrypted store.
+  if (storage.isRecovery()) declineUnreadUsageAnswer();
 
   void hydrateSessionTokensThenFinish(state);
 
@@ -312,6 +352,15 @@ export const useStore = create<RootState>()(
 
 hydrateWhenStarted(useStore);
 
+// Every change, a name or finished onboarding included. Its end is
+// `leaveDeviceProfile`'s, which forgets it only once its rows are gone.
+useStore.subscribe(
+  state => state.deviceProfile,
+  profile => {
+    if (profile) storeDeviceProfile(profile);
+  },
+);
+
 setTelemetryStateSource({
   // `isHydrated` flips on a failed hydration too (persist's own signal does not),
   // so consent never stays unknown.
@@ -324,7 +373,7 @@ setTelemetryStateSource({
       },
     );
   },
-  userConsent: () => useStore.getState().userConsent,
+  usageConsent: () => effectiveUsageConsent(useStore.getState()),
   isOnline: () => useStore.getState().isOnline,
 });
 

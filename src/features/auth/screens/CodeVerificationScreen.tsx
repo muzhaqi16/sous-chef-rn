@@ -6,7 +6,7 @@ import { Text } from '#components/atoms/Text';
 import { AuthWrapper } from '#features/auth/components/AuthWrapper';
 import { AuthFormTemplate } from '#features/auth/components/AuthFormTemplate';
 import { CodeInputAdapter } from '#features/auth/components/CodeInputAdapter';
-import { useUpdateUser, useUser } from '#store/useAppStore';
+import { useUpdateUser, useAccountUser } from '#store/useAppStore';
 import {
   useVerifyEmail,
   type ResendVerificationOutcome,
@@ -83,7 +83,7 @@ export function CodeVerificationScreen({
   onExit,
 }: CodeVerificationScreenProps): React.JSX.Element | null {
   const { t } = useTranslation();
-  const user = useUser();
+  const user = useAccountUser();
   const updateUser = useUpdateUser();
   const { skipVerification } = useEmailVerificationActions();
   const { goBack } = useAppNavigation();

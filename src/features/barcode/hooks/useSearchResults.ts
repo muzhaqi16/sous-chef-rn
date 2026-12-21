@@ -276,7 +276,8 @@ export const useSearchResults = (
 
   // Before the SKU lookup answers, it is running or about to.
   const loading = upcLoading || (!skuSkipped && !skuAnswer && !skuError);
-  const missed = !!skuAnswer && !skuItem && !createdId;
+  // A failed lookup may bring the last "none" with it, which is no answer now.
+  const missed = !!skuAnswer && !skuError && !skuItem && !createdId;
 
   // Offline, `offlineReadLink` answers the uncached lookup itself. Read when the
   // error lands, so reconnecting doesn't relabel that answer.

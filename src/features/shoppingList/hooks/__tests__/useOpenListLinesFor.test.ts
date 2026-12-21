@@ -2,7 +2,7 @@ import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useOpenListLinesFor } from '../useOpenListLinesFor';
 
-/** Milk and soap to buy, eggs bought, each naming its catalog item. */
+/** Milk and soap to buy, eggs bought, bread bought and stocked, each naming its catalog item. */
 const weekly = aShoppingList({
   id: 'list-1',
   name: 'Weekly',
@@ -15,6 +15,13 @@ const weekly = aShoppingList({
       bought: true,
     }),
     aListLine({ id: 'line-soap', name: 'Soap', itemId: 'item-soap' }),
+    aListLine({
+      id: 'line-bread',
+      name: 'Bread',
+      itemId: 'item-bread',
+      bought: true,
+      stockedAt: '2026-12-01T10:00:00.000Z',
+    }),
   ],
 });
 
@@ -28,6 +35,25 @@ describe('useOpenListLinesFor', () => {
     expect(result.current.lines.map(({ id }) => id)).toEqual(['line-milk']);
     expect(result.current.state).toBe('ready');
     expect(result.current.incomplete).toBe(false);
+  });
+
+  it('reads first the lines bought but not yet stocked, when a purchase settles them', () => {
+    const { result } = renderHookOnDevice(
+      () =>
+        useOpenListLinesFor(
+          'list-1',
+          ['item-milk', 'item-eggs', 'item-bread'],
+          {
+            unstocked: true,
+          },
+        ),
+      { seed: [weekly] },
+    );
+
+    expect(result.current.lines.map(({ id }) => id)).toEqual([
+      'line-eggs',
+      'line-milk',
+    ]);
   });
 
   it('is loading until the feed lands the list', () => {

@@ -37,12 +37,13 @@ async function readMatches(
         data.recipeIngredientMatches.map(match => [
           match.ingredient.id,
           {
-            stackId: match.matchedPantryItem?.id ?? null,
-            available: match.availableQuantity && {
-              quantity: match.availableQuantity.value,
-              unitId: match.availableQuantity.unitId,
-            },
-            otherStackIds: match.alternativeMatches.map(stack => stack.id),
+            stacks: match.stock.stacks.map(({ pantryItem, heldQuantity }) => ({
+              id: pantryItem.id,
+              held: heldQuantity && {
+                quantity: heldQuantity.value,
+                unitId: heldQuantity.unitId,
+              },
+            })),
           },
         ]),
       ),

@@ -78,6 +78,20 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+describe('a schedule set on a list', () => {
+  it('shows the day its first list is due, one period from today', async () => {
+    const { result } = holding([
+      aShoppingList({ ...WEEKLY, repeats: undefined }),
+    ]);
+
+    await act(() =>
+      result.current.setRecurring('list-1', RecurringPattern.Weekly, 1),
+    );
+
+    expect(daysBetweenKeys(todayKey(), result.current.next ?? '')).toBe(7);
+  });
+});
+
 describe('the next list of a repeating one', () => {
   it('copies the list with its lines in one create, and moves its next date a week on', async () => {
     const { result, server } = holding([aShoppingList(WEEKLY)]);

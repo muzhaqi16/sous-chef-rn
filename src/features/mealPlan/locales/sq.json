@@ -30,7 +30,7 @@
     "addCustom": "Shto «{{query}}» si vakt të personalizuar",
     "searchAllRecipes": "Kërko «{{query}}» në të gjitha recetat",
     "yourRecipes": "Recetat e tua",
-    "noSavedRecipes": "Asnjë recetë e ruajtur",
+    "noSavedRecipes": "Ende nuk ka receta",
     "noResults": "Asnjë recetë nuk përputhet me kërkimin tënd",
     "addRecipeFailed": "Shtimi i recetës dështoi. Provo sërish."
   },
@@ -41,6 +41,7 @@
   "mealPlanEmpty": {
     "title": "Planifiko vaktet e tua",
     "subtitle": "Krijo një plan vaktesh për të organizuar vaktet javore ose mujore, për të ndjekur ushqyerjen dhe për të krijuar lista blerjesh.",
+    "subtitleWithoutAccount": "Krijo një plan vaktesh për të organizuar vaktet javore ose mujore dhe për të krijuar lista blerjesh.",
     "createFirst": "Krijo planin tënd të parë të vakteve",
     "createFromTemplate": "Krijo nga modeli"
   },

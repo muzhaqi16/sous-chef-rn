@@ -29,15 +29,19 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   LIST_ROW_TABLES,
+  SHOPPING_LIST_ITEM_DEFAULTS,
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
 import { LIST_ROW_WRITES } from '../localWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { referenceRowTables } from '#/test-utils/listRowSeed';
+import { referenceRows } from '#/test-utils/builders/reference';
 import {
   ListStatus,
   RecurringPattern,
   StoreDepartment,
+  UnitType,
 } from '#graphql/generated/schemaTypes';
 import { money } from '#/test-utils/fixtures/money';
 
@@ -48,6 +52,8 @@ import { money } from '#/test-utils/fixtures/money';
 
 const NOW = '2026-11-29T12:00:00.000Z';
 const TODAY = '2026-11-29';
+// A phone that owns its rows adds amounts up by the units held beside them.
+const TABLES = [...LIST_ROW_TABLES, ...referenceRowTables()];
 let opened = 0;
 let name = '';
 let store: RowStore;
@@ -96,9 +102,9 @@ const shadowCount = () =>
 
 /** The writes made so far, opened again over the same database. */
 function reopen(pending: readonly PendingWrite[]) {
-  const again = RowStore.open(name, schemaOf(LIST_ROW_TABLES));
+  const again = RowStore.open(name, schemaOf(TABLES));
   store = again;
-  rows = new RowWrites(store, LIST_ROW_TABLES, rowMutatorsOf(LIST_ROW_WRITES));
+  rows = new RowWrites(store, TABLES, rowMutatorsOf(LIST_ROW_WRITES));
   rows.restore(pending);
 }
 
@@ -116,6 +122,41 @@ const serverLine = (
   purchaseInfo: { isPurchased: false, movedToPantryAt: null },
   ...over,
 });
+
+const gramsOf = (value: number) => ({
+  __typename: 'Quantity',
+  value,
+  unitId: 'unit-g',
+  unit: { __typename: 'Unit', id: 'unit-g' },
+});
+
+/** The list holds flour in grams, and the device the units it is weighed in. */
+const holdFlour = (over: Record<string, unknown> = {}) =>
+  rows.applyServer({
+    rows: [
+      ...referenceRows({
+        units: [
+          { id: 'unit-g', symbol: 'g', type: UnitType.Weight },
+          {
+            id: 'unit-kg',
+            symbol: 'kg',
+            type: UnitType.Weight,
+            baseUnitId: 'unit-g',
+            conversionFactor: 1000,
+          },
+        ],
+      }),
+      {
+        table: 'shopping_list_item',
+        row: serverLine('flour', {
+          itemName: 'Flour',
+          quantity: gramsOf(500),
+          priceEstimate: SHOPPING_LIST_ITEM_DEFAULTS.fields.priceEstimate,
+          ...over,
+        }),
+      },
+    ],
+  });
 
 /** The online tier holds the catalog's eggs, shelved in dairy. */
 const shelveEggs = (reference: ReturnType<typeof makeCache>) =>
@@ -145,6 +186,7 @@ beforeEach(() => {
           name: 'Groceries',
           totalItems: 1,
           completedItems: 0,
+          ownerships: [{ id: 'owned-user-1', userId: 'user-1' }],
         },
       },
       { table: 'shopping_list_item', row: serverLine('line-1') },
@@ -260,6 +302,92 @@ describe('AddItemToShoppingList', () => {
     expect(list()).toMatchObject({ totalItems: 2 });
     expect(shadowCount()).toBe(0);
   });
+
+  describe('of a food the list holds', () => {
+    /** Two kilos of flour, typed as the list does not write it. */
+    const addFlour = () =>
+      writeOf(
+        AddItemToShoppingListDocument,
+        { input: { shoppingListId: 'list-1', items: [{ id: 'new-1' }] } },
+        {
+          listId: 'list-1',
+          rows: [
+            {
+              id: 'new-1',
+              shoppingListId: 'list-1',
+              itemName: 'flour',
+              quantity: 2,
+              unitId: 'unit-kg',
+            },
+          ],
+          now: NOW,
+        },
+      );
+
+    it('joins its line where the phone owns its rows, once over a reopen', () => {
+      holdFlour();
+      store.setOwnsRows(true);
+      const write = addFlour();
+
+      rows.begin(write);
+      const joined = { itemName: 'Flour', quantity: { value: 2500 } };
+      expect(line('new-1')).toBeNull();
+      expect(line('flour')).toMatchObject(joined);
+      expect(list()).toMatchObject({ totalItems: 1 });
+
+      reopen([write]);
+      expect(line('new-1')).toBeNull();
+      expect(line('flour')).toMatchObject(joined);
+      expect(list()).toMatchObject({ totalItems: 1 });
+    });
+
+    it.each([
+      ['bought', null],
+      ['bought and moved to the pantry', '2026-11-28T09:00:00.000Z'],
+    ])('puts a line %s back to buy, in the amount added', (_is, movedAt) => {
+      holdFlour({
+        purchaseInfo: { isPurchased: true, movedToPantryAt: movedAt },
+      });
+      rows.applyServer({
+        rows: [
+          {
+            table: 'shopping_list',
+            row: {
+              __typename: 'ShoppingList',
+              id: 'list-1',
+              version: 2,
+              totalItems: 2,
+              completedItems: 1,
+            },
+          },
+        ],
+      });
+      store.setOwnsRows(true);
+
+      rows.begin(addFlour());
+
+      expect(line('new-1')).toBeNull();
+      expect(line('flour')).toMatchObject({
+        isPurchased: false,
+        purchaseInfo: { isPurchased: false, movedToPantryAt: null },
+        quantity: { value: 2, unitId: 'unit-kg' },
+      });
+      expect(list()).toMatchObject({ totalItems: 2, completedItems: 0 });
+    });
+
+    it('makes its own line where a server decides what it joins', () => {
+      holdFlour();
+
+      rows.begin(addFlour());
+
+      expect(line('new-1')).toMatchObject({
+        itemName: 'flour',
+        quantity: { value: 2 },
+      });
+      expect(line('flour')).toMatchObject({ quantity: { value: 500 } });
+      expect(list()).toMatchObject({ totalItems: 2 });
+    });
+  });
 });
 
 describe('UpdateShoppingListItem', () => {
@@ -336,7 +464,7 @@ describe('UpdateShoppingListItem', () => {
       { purchase: { listId: 'list-1', isPurchased, now: NOW } },
     );
 
-  it('keeps the stamp gone and the amount bought when the line is ticked again', () => {
+  it('starts a new purchase when a line put back to buy is ticked again', () => {
     rows.applyServer({
       rows: [
         {
@@ -346,7 +474,8 @@ describe('UpdateShoppingListItem', () => {
             purchaseInfo: {
               isPurchased: true,
               movedToPantryAt: '2026-11-28T09:00:00.000Z',
-              purchasedQuantity: 3,
+              purchasedAt: '2026-11-27T09:00:00.000Z',
+              purchasedQuantity: { value: 3, unitId: PIECE_ID },
             },
           }),
         },
@@ -354,12 +483,18 @@ describe('UpdateShoppingListItem', () => {
     });
 
     rows.begin(purchase(false));
+    expect(line('line-1')?.purchaseInfo).toMatchObject({
+      isPurchased: false,
+      purchasedAt: null,
+      purchasedQuantity: null,
+    });
     rows.begin(purchase(true));
 
     expect(line('line-1')?.purchaseInfo).toMatchObject({
       isPurchased: true,
       movedToPantryAt: null,
-      purchasedQuantity: 3,
+      purchasedAt: NOW,
+      purchasedQuantity: null,
     });
   });
 
@@ -483,14 +618,19 @@ describe('RemoveItemFromShoppingList and BulkRemoveItemsFromShoppingList', () =>
 });
 
 describe('CreateShoppingList', () => {
-  const create = () =>
+  const create = (
+    over: { homeId?: string } = {},
+    lines: readonly { id: string; itemName: string }[] = [
+      { id: 'chips', itemName: 'Chips' },
+    ],
+  ) =>
     writeOf(
       CreateShoppingListDocument,
       { input: { id: 'list-2', name: 'Party' } },
       {
-        list: { id: 'list-2', name: 'Party' },
+        list: { id: 'list-2', name: 'Party', ...over },
         owner: { id: 'user-1', email: 'test@souschef.dev', displayName: null },
-        rows: [{ id: 'chips', shoppingListId: 'list-2', itemName: 'Chips' }],
+        rows: lines.map(row => ({ ...row, shoppingListId: 'list-2' })),
         now: NOW,
       },
     );
@@ -504,6 +644,36 @@ describe('CreateShoppingList', () => {
 
     reopen([write]);
     expect(list('list-2')).toMatchObject({ name: 'Party' });
+  });
+
+  it.each([
+    ['holds a food once where the phone owns its rows', true, 1],
+    ['holds each line for the server to join', false, 2],
+  ])('%s', (_case, ownsRows, totalItems) => {
+    store.setOwnsRows(ownsRows);
+
+    rows.begin(
+      create({}, [
+        { id: 'chips', itemName: 'Chips' },
+        { id: 'more-chips', itemName: 'chips' },
+      ]),
+    );
+
+    expect(list('list-2')).toMatchObject({ totalItems });
+    expect(line('chips')).toMatchObject({
+      quantity: { value: ownsRows ? 2 : 1 },
+    });
+  });
+
+  it.each([
+    ['moves what is bought to the pantry of its home', { homeId: 'home-1' }],
+    ['moves nothing at once with no home to have a pantry', {}],
+  ])('%s', (_case, home) => {
+    rows.begin(create(home));
+
+    expect(list('list-2')).toMatchObject({
+      canMoveToPantry: 'homeId' in home,
+    });
   });
 
   it("settles on the server's list", () => {
@@ -743,6 +913,107 @@ describe('a write queued before the replica bound it', () => {
 
     expect(line('eggs')).toMatchObject({ itemName: 'Eggs', listId: 'list-1' });
     expect(list()).toMatchObject({ totalItems: 2 });
+  });
+});
+
+describe('the lists one person owns', () => {
+  const ownedBy = (userId: string) => [{ id: `owned-${userId}`, userId }];
+  const heldList = (id: string, over: Record<string, unknown> = {}) => ({
+    table: 'shopping_list',
+    row: {
+      __typename: 'ShoppingList',
+      id,
+      version: 1,
+      name: id,
+      status: ListStatus.Active,
+      isDefault: false,
+      updatedAt: NOW,
+      ownerships: ownedBy('user-1'),
+      ...over,
+    },
+  });
+
+  beforeEach(() => {
+    rows.applyServer({
+      rows: [
+        heldList('list-1', { isDefault: true }),
+        heldList('older', { updatedAt: '2026-11-01T12:00:00.000Z' }),
+        heldList('newest', { updatedAt: '2026-12-01T12:00:00.000Z' }),
+        heldList('template', {
+          status: ListStatus.Template,
+          updatedAt: '2026-12-02T12:00:00.000Z',
+        }),
+        heldList('shared', {
+          isDefault: true,
+          ownerships: ownedBy('user-2'),
+        }),
+      ],
+    });
+  });
+
+  describe.each([
+    [
+      'a list marked',
+      'older',
+      MarkShoppingListAsDefaultDocument,
+      {
+        entity: { __typename: 'ShoppingList', id: 'older' },
+        fields: { isDefault: true },
+      },
+    ],
+    [
+      'a list made as it',
+      'list-2',
+      CreateShoppingListDocument,
+      {
+        list: { id: 'list-2', name: 'Party', isDefault: true },
+        owner: { id: 'user-1' },
+        rows: [],
+        now: NOW,
+      },
+    ],
+  ])('have a default that moves to %s', (_case, id, document, given) => {
+    const take = () => writeOf(document, { input: { id } }, given);
+
+    it('at once, and after a reopen, leaving another person’s', () => {
+      const write = take();
+      rows.begin(write);
+
+      expect(list(id)).toMatchObject({ isDefault: true });
+      expect(list('list-1')).toMatchObject({ isDefault: false });
+      expect(list('shared')).toMatchObject({ isDefault: true });
+
+      reopen([write]);
+      expect(list('list-1')).toMatchObject({ isDefault: false });
+    });
+
+    it('and stays there once answered, which names no displaced one', () => {
+      const write = take();
+      rows.begin(write);
+
+      rows.confirm(write.id, {
+        answer: heldList(id, { isDefault: true, version: 2 }).row,
+      });
+
+      expect(list(id)).toMatchObject({ isDefault: true });
+      expect(list('list-1')).toMatchObject({ isDefault: false });
+      expect(shadowCount()).toBe(0);
+    });
+  });
+
+  it.each([
+    ['pass their default to the latest left, on this phone alone', true],
+    ['leave the next default to the server that holds them', false],
+  ])('%s, as the default is deleted', (_case, ownsRows) => {
+    store.setOwnsRows(ownsRows);
+
+    rows.begin(
+      writeOf(DeleteShoppingListDocument, { input: { id: 'list-1' } }, {}),
+    );
+
+    expect(list('newest')).toMatchObject({ isDefault: ownsRows });
+    expect(list('older')).toMatchObject({ isDefault: false });
+    expect(list('template')).toMatchObject({ isDefault: false });
   });
 });
 

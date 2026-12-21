@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { EmptyState } from '#components/molecules/EmptyState';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
@@ -22,6 +23,7 @@ export const MealPlanEmptyState: React.FC<MealPlanEmptyStateProps> = ({
   measureMain,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const create: EmptyStateAction = {
     label: t('mealPlanEmpty.createFirst'),
     onPress: onCreatePlan,
@@ -38,7 +40,11 @@ export const MealPlanEmptyState: React.FC<MealPlanEmptyStateProps> = ({
       icon="calendar-outline"
       iconSize="2xl"
       title={t('mealPlanEmpty.title')}
-      description={t('mealPlanEmpty.subtitle')}
+      description={t(
+        withoutAccount
+          ? 'mealPlanEmpty.subtitleWithoutAccount'
+          : 'mealPlanEmpty.subtitle',
+      )}
       {...(onPlanDinners
         ? {
             action: {

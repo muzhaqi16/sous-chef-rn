@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { usePreventRemove } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { confirmDiscardChanges } from '#services/destructiveConfirm';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import type { UnsavedChanges } from '#hooks/navigation/useFormScreenExit';
 import { Screen } from './Screen';
 
 interface FormScreenProps {
@@ -17,10 +17,10 @@ interface FormScreenProps {
   /** `Screen`'s: false when the first child brings its own, as a tab strip does. */
   leadIn?: boolean;
   /**
-   * While true, leaving by any route (close, back, a gesture) asks first: the
-   * form holds input not yet saved (`useFormScreenExit`).
+   * While it holds input not yet saved, leaving by any route (close, back, a
+   * gesture) asks first (`useFormScreenExit`).
    */
-  unsavedChanges: boolean;
+  unsavedChanges: UnsavedChanges;
   children: React.ReactNode;
   testID?: string;
   submitButtonTestID?: string;
@@ -45,8 +45,8 @@ export const FormScreen: React.FC<FormScreenProps> = ({
 }) => {
   const { t } = useTranslation();
   const { navigation } = useAppNavigation();
-  usePreventRemove(unsavedChanges, ({ data }) => {
-    confirmDiscardChanges(() => navigation.dispatch(data.action));
+  usePreventRemove(unsavedChanges.hasInput, ({ data }) => {
+    unsavedChanges.confirm(() => navigation.dispatch(data.action));
   });
   return (
     <Screen

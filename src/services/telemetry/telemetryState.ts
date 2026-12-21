@@ -8,11 +8,16 @@ export interface TelemetryStateSource {
   consentKnown(): boolean;
   /** Called once, when consent becomes known. */
   onConsentKnown(listener: () => void): void;
-  userConsent(): boolean | null;
+  /** Whether usage data may name this device; asked once consent is known. */
+  usageConsent(): boolean;
   isOnline(): boolean;
 }
 
-export type TelemetryConsent = 'unknown' | 'declined' | 'allowed';
+/**
+ * How a record may leave: naming this install, or with nothing that ties it to
+ * one. Consent decides what a record carries, never whether it is sent.
+ */
+export type TelemetryConsent = 'unknown' | 'anonymous' | 'identified';
 
 let source: TelemetryStateSource | null = null;
 let loadSource: (() => void) | null = null;
@@ -47,7 +52,7 @@ export function telemetryConsent(): TelemetryConsent {
   if (!source.consentKnown()) {
     return 'unknown';
   }
-  return source.userConsent() === false ? 'declined' : 'allowed';
+  return source.usageConsent() ? 'identified' : 'anonymous';
 }
 
 /** Calls `listener` once, when consent becomes known. */

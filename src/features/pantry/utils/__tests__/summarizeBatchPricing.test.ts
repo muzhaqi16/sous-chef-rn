@@ -101,6 +101,25 @@ describe('summarizeBatchPricing', () => {
     });
   });
 
+  it('counts a batch known only by what it cost in total as priced', () => {
+    // A bag nobody counted: the server states its total and no price per unit.
+    const summary = summarizeBatchPricing([
+      batch({
+        id: 'counted',
+        costPerUnit: money(0.59),
+        totalCost: money(2.95),
+        createdAt: '2026-08-01',
+      }),
+      batch({ id: 'bag', totalCost: money(5.89), createdAt: '2026-08-31' }),
+    ]);
+
+    expect(summary.lastPurchase).toEqual({
+      date: '2026-08-31',
+      totalCost: money(5.89),
+    });
+    expect(summary.isRateDiluted).toBe(false);
+  });
+
   it('reports nothing for an item with no batches', () => {
     expect(summarizeBatchPricing([])).toEqual({
       isAveraged: false,

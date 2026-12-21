@@ -1,25 +1,43 @@
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { resolveCurrency } from '#domain/money';
 import { moneyOf } from '#entities/currency/moneyData';
+import { boughtQuantity } from '#entities/shoppingList/domain/listLine';
 import { estimatedPriceOf } from '#entities/shoppingList/listedLine';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
   shoppingListItemRows,
   shoppingListRows,
+  type ShoppingListItemRow,
 } from '#entities/shoppingList/listRows.generated';
 
-/** What a list's unbought lines cost, summed in one currency. */
+/** What a list's lines cost, summed in one currency. */
 export interface PricedLines {
   /** The list's currency, else the account's: the one the sum is in. */
   readonly currency: string;
+  /** Over the lines not yet bought. */
   readonly sum: number;
   readonly pricedLines: number;
   readonly lines: number;
+  /** What the bought lines cost; null while none says. */
+  readonly spent: number | null;
+}
+
+/** What a bought line cost; null for one with no price paid in `currency`. */
+function paidFor(
+  { purchaseInfo, quantity }: ShoppingListItemRow,
+  currency: string,
+): number | null {
+  const { unitPrice, purchasedQuantity } = purchaseInfo;
+  const price = unitPrice && moneyOf(unitPrice.money);
+  if (price?.currencyCode !== currency) return null;
+  return (
+    price.amount * boughtQuantity(purchasedQuantity?.value, quantity?.value)
+  );
 }
 
 /**
@@ -40,19 +58,15 @@ function pricedLinesOf(
     .get();
   if (!list) return null;
   const currency = resolveCurrency(list.currencyCode, preferred);
-  const unbought = db
+  const held = db
     .select()
     .from(shoppingListItemRows)
-    .where(
-      and(
-        eq(shoppingListItemRows.listId, listId),
-        or(
-          eq(shoppingListItemRows.isPurchased, false),
-          isNull(shoppingListItemRows.isPurchased),
-        ),
-      ),
-    )
+    .where(eq(shoppingListItemRows.listId, listId))
     .all();
+  const unbought = held.filter(line => !line.isPurchased);
+  const paid = held.flatMap(line =>
+    line.isPurchased ? paidFor(line, currency) ?? [] : [],
+  );
   let sum = 0;
   let pricedLines = 0;
   for (const line of unbought) {
@@ -63,10 +77,17 @@ function pricedLinesOf(
     pricedLines += 1;
     sum += price.amount * (line.quantity?.value ?? 1);
   }
-  return { currency, sum, pricedLines, lines: unbought.length };
+  return {
+    currency,
+    sum,
+    pricedLines,
+    lines: unbought.length,
+    spent:
+      paid.length === 0 ? null : paid.reduce((total, one) => total + one, 0),
+  };
 }
 
-/** The held list's unbought lines priced, live; null until the device holds it. */
+/** The held list's lines priced, live; null until the device holds it. */
 export function usePricedLines(
   listId: string | null | undefined,
   preferred: string,

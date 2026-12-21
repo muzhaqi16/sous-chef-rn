@@ -12,8 +12,10 @@ import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { knownEntry } from '#utils/closedEnum';
 import type { RecipeRowHint } from '#features/recipes/domain/recipeTarget';
+import { nameKey } from '#domain/nameKey';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { DataAttributionValue } from '#types/attribution';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 /**
  * How much of a recipe there is to show. A catalog recipe the API has not
@@ -90,11 +92,8 @@ export interface UseRecipeDataResult {
   /** The person's save, from the device. */
   savedDetails: SavedRecipe | null;
   /** Settles when the recipe has been read again, so a pull can wait on it. */
-  refetch: () => Promise<unknown>;
+  refetch: () => Promise<RefreshOutcome | null>;
 }
-
-const nameKey = (name: string) =>
-  name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
  * The author, unless it only names the recipe's source: a catalog recipe's

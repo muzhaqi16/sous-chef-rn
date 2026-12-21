@@ -1,8 +1,13 @@
 import { CombinedGraphQLErrors, ServerError } from '@apollo/client/errors';
 import { OfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
+import { carryFailure } from '../errors/carriedFailure';
 import { TimeoutError } from '../errors/timeoutError';
 import { isNetworkError } from '../isNetworkError';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+
+/** The error of a read answered with the held copy, `failure` behind it. */
+const besideHeldData = (failure: Error) =>
+  new CombinedGraphQLErrors({ errors: [carryFailure(failure)] });
 
 describe('isNetworkError', () => {
   it.each([
@@ -11,6 +16,10 @@ describe('isNetworkError', () => {
     ['our own deadline', new TimeoutError('Request timeout after 10000ms')],
     ['a socket close', new Error('Socket closed with event 1006 ')],
     ['a socket failure with no close event', new Error('Socket closed')],
+    [
+      'a fetch failure behind held data',
+      besideHeldData(new NetworkRequestError('Network request failed')),
+    ],
   ])('detects %s', (_label, error) => {
     expect(isNetworkError(error)).toBe(true);
   });
@@ -50,6 +59,7 @@ describe('isNetworkError', () => {
       bodyText: '',
     });
     expect(isNetworkError(error)).toBe(false);
+    expect(isNetworkError(besideHeldData(error))).toBe(false);
   });
 
   it('does not read an offline rejection, which never touched the wire', () => {

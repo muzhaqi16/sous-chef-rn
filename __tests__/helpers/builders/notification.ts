@@ -16,6 +16,7 @@ import {
   type NotificationRow,
 } from '#entities/account/accountRows.generated';
 import { notificationsArrived } from '#entities/account/notificationArrivals';
+import type { NotificationSourceType } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { landListSeed } from '../scopeRowSeed';
 import type { Seed } from './seed';
@@ -58,11 +59,18 @@ const TYPENAME_OF: Record<
   test: 'TestNotificationData',
 };
 
+/** A reminder of the day's meals, each naming the planned meal it is. */
+interface MealPlanReminderSeed {
+  kind: 'mealPlanReminder';
+  mealCount: number;
+  meals: readonly { name: string; mealPlanItemId: string }[];
+}
+
 /**
  * The payload as the server states it: a low stock's amount in pieces, a
  * recommended recipe's share and a digest's days under the server's names.
  */
-const statedPayload = (data: StatedNotificationData) => {
+const statedPayload = (data: StatedNotificationData | MealPlanReminderSeed) => {
   if (data.kind === 'lowStock') {
     const { kind, currentQuantity, ...fields } = data;
     return {
@@ -103,7 +111,7 @@ export interface NotificationSeed {
   type?: NotificationType;
   category?: NotificationCategory;
   priority?: NotificationPriority;
-  data?: StatedNotificationData;
+  data?: StatedNotificationData | MealPlanReminderSeed;
   sentAt?: string;
   read?: boolean;
   /** The words a person wrote, shown as written. */
@@ -112,6 +120,8 @@ export interface NotificationSeed {
   serverWords?: { title: string; message: string };
   /** What it is about, for an invite the invite. */
   sourceId?: string | null;
+  /** Which model `sourceId` is an id of. */
+  sourceType?: NotificationSourceType | null;
   /** The pantry stack the server names for it. */
   pantryItemId?: string | null;
   /** Brought by a live pull, so what listens for arrivals hears of it. */
@@ -137,6 +147,7 @@ export const aNotification = ({
   authored,
   serverWords,
   sourceId = null,
+  sourceType = null,
   pantryItemId = null,
   arrived = false,
 }: NotificationSeed): Seed => ({
@@ -155,6 +166,7 @@ export const aNotification = ({
       title: authored?.title ?? serverWords?.title ?? null,
       message: authored?.message ?? serverWords?.message ?? null,
       sourceId,
+      sourceType,
       pantryItemId,
       expiresAt: null,
       actionUrl: null,

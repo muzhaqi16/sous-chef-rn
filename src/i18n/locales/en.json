@@ -23,6 +23,7 @@
       "rateLimitExceeded": "Too many requests. Please try again later",
       "reconnecting": "Reconnecting... You may see cached data.",
       "needsConnection": "This needs a connection. Try again when you're back online.",
+      "needsAccount": "This needs an account.",
       "resourceConflict": "There's a conflict with this operation",
       "resourceNotFound": "The requested item was not found",
       "serviceUnavailable": "We're experiencing issues. Please try again shortly.",
@@ -78,6 +79,8 @@
     "verificationFailed": "Verification failed",
     "resetPasswordFailed": "Failed to reset password",
     "networkError": "Network error. Please check your connection.",
+    "refreshNoConnection": "Couldn't refresh. Check your connection.",
+    "refreshFailed": "Couldn't refresh. The problem is on our side, so please try again shortly.",
     "notAvailableOffline": "Not available offline",
     "linkNotOpenable": "This link can't be opened. It isn't a web address.",
     "unknownError": "An unknown error occurred",
@@ -112,6 +115,7 @@
     "queuedChangeRejectedResource": "Your change to the {{resource}} couldn't be saved and has been undone.",
     "offlineNoMorePages": "You're offline, so there's nothing more to load yet.",
     "offlineSearchUnavailable": "Recipe search needs a connection. Your saved recipes are still here.",
+    "searchNeedsAccount": "Recipe search needs an account. Your own recipes are still here.",
     "queuedChangeOverwrittenResource": "Your change to the {{resource}} was overwritten by a newer one and has been undone.",
     "queuedChangeOverwritten": "A change was overwritten by a newer one and has been undone.",
     "queuedRemovalKeptResource": "The {{resource}} you removed had been combined with one already there, so it stays.",
@@ -139,6 +143,8 @@
     "createStorageLocationFailed": "Failed to create storage location",
     "missingRequiredInfo": "Missing required information",
     "invalidUnitTitle": "Invalid Unit",
+    "unitNotConvertible": "This unit cannot be converted. Choose another unit.",
+    "unknownCategory": "That isn't a category we know. Pick one from the list.",
     "unknownUnit": "That isn't a unit we know. Pick one from the list.",
     "addItemFailedRetry": "Failed to add item. Please try again.",
     "restockFailedRetry": "Failed to restock item. Please try again.",
@@ -629,7 +635,8 @@
     "noInvitations": "No pending invitations",
     "noResultsFor": "No results for \"{{query}}\"",
     "noHeldMatchFor": "Nothing on this device matches \"{{query}}\"",
-    "widerSearchNeedsConnection": "Searching everything needs a connection."
+    "widerSearchNeedsConnection": "Searching everything needs a connection.",
+    "widerSearchNeedsAccount": "Searching everything needs an account."
   },
   "settings": {
     "displayLanguage": "Display Language",
@@ -655,7 +662,7 @@
     "storeModeDesc": "Shop a list aisle by aisle from the store icon on the shopping list",
     "budgetAndPricesDesc": "Prices, estimates and budgets on your lists and in your pantry, with each list's budget behind the wallet icon. Off, prices stay hidden; a long-press on a list item still records what you paid.",
     "shareUsageData": "Share Usage Data",
-    "shareUsageDataDesc": "Help improve {{appName}} by sharing which screens you open and which actions you take",
+    "shareUsageDataDesc": "On, the screens you open and the actions you take are linked to this device. Off, they are counted anonymously.",
     "resetSection": "Reset",
     "resetToDefaults": "Reset to Defaults",
     "resetToDefaultsDesc": "Reset all app settings to their default values",
@@ -756,6 +763,29 @@
     "unavailableTitle": "Device storage is unavailable",
     "unavailableBody": "Lists, pantries and homes can't open on this device. Resetting clears only this device's copy."
   },
+  "withoutAccount": {
+    "continue": "Continue without an account",
+    "keptHereTitle": "Your data stays on this phone",
+    "keptHereBody": "Your lists, pantry, recipes and plans are kept only on this phone. Phone backups don't include them, and deleting the app deletes them.",
+    "notKept": "This phone's storage couldn't be opened, so nothing you add without an account would be kept. Close the app and open it again.",
+    "uploadWaits": "Sign in to finish adding this phone's data to your account.",
+    "uploadCutTitle": "Continue without your account?",
+    "uploadCutBody": "Some of this phone's data may already be in your account, and it stays there. This phone keeps all of it. If you add it to an account later, it comes in as a home of its own.",
+    "neededTitle": "This needs an account",
+    "neededBody": "Create an account to look up products, search recipes and share with other people.",
+    "joining": "Joining needs an account",
+    "lookingUpProducts": "Looking up products needs an account",
+    "addingPhotos": "Adding photos needs an account",
+    "create": "Create an account",
+    "createOrSignIn": "Create an account or sign in",
+    "leaveTitle": "Your data comes with you",
+    "leaveBody": "A new account takes what you've added on this phone along. Signing in to an account you already have asks whether to add it.",
+    "stay": "Stay without an account",
+    "unavailableBody": "Your lists, pantries and recipes can't open right now. They're only on this phone, so try again before you delete anything.",
+    "deleteData": "Delete data on this phone",
+    "deleteTitle": "Delete the data on this phone?",
+    "deleteBody": "It's only on this phone, so it can't be recovered."
+  },
   "tabBar": {
     "actionButtonHint": "Opens the action for the current tab",
     "addMenuHint": "Opens the ways to add"
@@ -852,6 +882,7 @@
     "checkLabel": "Always check the label: product data can be incomplete.",
     "stale": "Checked earlier; this may be out of date.",
     "needsConnection": "Connect to the internet to check this for your household.",
+    "needsAccount": "Checking this for your household needs an account.",
     "checkFailed": "Couldn't check this for your household right now."
   },
   "countries": {

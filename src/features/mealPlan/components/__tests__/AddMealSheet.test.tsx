@@ -6,11 +6,25 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { theSaves, type SaveSeed } from '#/test-utils/builders/recipe';
+import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import {
+  answerReachAgain,
+  reachRead,
+  refuseReach,
+} from '#/test-utils/builders/feed';
+import { seedDevice } from '#/test-utils/builders/seed';
+import {
+  aRecipe,
+  noOtherRecipes,
+  theSaves,
+  type SaveSeed,
+} from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -115,10 +129,70 @@ describe('AddMealSheet', () => {
   });
 
   describe('your saved recipes', () => {
-    it('says there are none when the device holds none', () => {
-      openSheet(undefined, undefined, []);
+    it('are said to be none once the ones they wrote are read too', () => {
+      renderOnDevice(<AddMealSheet {...defaultProps} />, {
+        seed: [anAccount({ id: 'user-1' }), theSaves()],
+        link: searching().link,
+      });
+      expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeVisible();
+      expect(screen.queryByText(t('addMealSheet.noSavedRecipes'))).toBeNull();
+
+      act(() => {
+        seedDevice(noOtherRecipes());
+      });
 
       expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeVisible();
+      expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
+    });
+
+    it('could not be read when the ones they wrote were not, until a retry', async () => {
+      const server = searching();
+      refuseReach(server);
+      renderOnDevice(<AddMealSheet {...defaultProps} />, {
+        seed: [anAccount({ id: 'user-1' }), theSaves()],
+        link: server.link,
+        feed: true,
+      });
+      await act(() => reachRead(server));
+
+      expect(screen.getByTestId(kitTestIDs.stateError)).toBeVisible();
+      expect(screen.queryByText(t('addMealSheet.noSavedRecipes'))).toBeNull();
+
+      answerReachAgain(server);
+      await user.press(button(t('labels.tryAgain')));
+      await act(() => reachRead(server, 2));
+
+      expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeVisible();
+    });
+
+    it('are followed by the ones they wrote, found by name too', async () => {
+      const mine = { id: 'user-1', name: 'Sam' };
+      renderOnDevice(<AddMealSheet {...defaultProps} />, {
+        seed: [anAccount({ id: mine.id }), theSaves(PASTA)],
+        link: searching().link,
+      });
+      // Theirs are still to be read.
+      expect(screen.getByText('Pasta Carbonara')).toBeVisible();
+      expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
+
+      act(() =>
+        seedDevice(
+          aRecipe({ id: 'own-1', name: 'Milk rice', author: mine }),
+          aRecipe({
+            id: PASTA.recipeId,
+            name: 'Pasta Carbonara',
+            author: mine,
+          }),
+        ),
+      );
+
+      expect(screen.getAllByText('Pasta Carbonara')).toHaveLength(1);
+      expect(screen.getByText('Milk rice')).toBeVisible();
+
+      await typeQuery('milk');
+
+      expect(screen.getByText('Milk rice')).toBeVisible();
+      expect(screen.queryByText('Pasta Carbonara')).toBeNull();
     });
 
     afterEach(() => {
@@ -320,6 +394,20 @@ describe('AddMealSheet', () => {
         screen.getByText(t('errors.offlineSearchUnavailable')),
       ).toBeVisible();
     });
+  });
+
+  it('keeps the matches it holds without an account, and says the rest needs one', async () => {
+    openSheet();
+    act(() =>
+      seedDevice(
+        aRecipe({ id: PASTA.recipeId, name: 'Pasta Carbonara' }),
+        aDeviceProfile(),
+      ),
+    );
+    await typeQuery('pasta');
+
+    expect(screen.getByText('Pasta Carbonara')).toBeVisible();
+    expect(screen.getByText(t('errors.searchNeedsAccount'))).toBeVisible();
   });
 
   it('asks the catalog only when Search is pressed, never while typing', async () => {

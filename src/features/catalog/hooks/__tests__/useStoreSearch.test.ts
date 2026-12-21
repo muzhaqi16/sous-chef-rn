@@ -238,7 +238,7 @@ describe('useStoreSearch', () => {
       await act(async () => undefined);
 
       expect(server.received).toEqual([]);
-      expect(result.current.isOffline).toBe(true);
+      expect(result.current.unavailable).toBe('offline');
       expect(
         result.current.options.map(option => [option.key, option.added]),
       ).toEqual([['store:s-ge-b', true]]);

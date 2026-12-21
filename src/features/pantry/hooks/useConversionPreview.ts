@@ -5,6 +5,8 @@ import {
 } from '#operations/item/conversions.generated';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import type { ConvertHere } from '#features/pantry/types';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import {
   formatQuantityWithUnit,
   resolveQuantityNotation,
@@ -24,8 +26,7 @@ export interface UseConversionPreviewOptions {
   trackingUnitId: string | undefined;
   trackingUnit: UnitLabelSource;
   trackingDisplayAsFraction?: boolean | null;
-  /** Conversion ratio: selectedUnit = trackingUnit * ratio */
-  conversionRatio: number | null;
+  convertHere: ConvertHere;
 }
 
 interface ConversionPreviewResult {
@@ -33,7 +34,7 @@ interface ConversionPreviewResult {
   previewText: string | null;
   /** Whether the input preview conversion is loading */
   previewLoading: boolean;
-  /** Raw input quantity converted to tracking/net-weight units (from API or local ratio) */
+  /** Raw input quantity converted to tracking/net-weight units (worked out here, else by the API) */
   convertedValue: number | null;
   /**
    * How sure the server is of this conversion. Below 1 means it assumed a
@@ -65,8 +66,9 @@ export function useConversionPreview({
   trackingUnitId,
   trackingUnit,
   trackingDisplayAsFraction,
-  conversionRatio,
+  convertHere,
 }: UseConversionPreviewOptions): ConversionPreviewResult {
+  const withoutAccount = useUsesWithoutAccount();
   const unitPair =
     selectedUnitId &&
     trackingUnitId &&
@@ -81,17 +83,25 @@ export function useConversionPreview({
         }
       : null;
 
+  const convertedLocally = unitPair
+    ? convertHere(
+        { quantity: unitPair.quantity, unitId: unitPair.fromUnitId },
+        unitPair.toUnitId,
+      )
+    : null;
+  // Asked only where the device can't tell, and there is a server to ask.
+  const asked = convertedLocally === null && !withoutAccount ? unitPair : null;
+
   // Certainty rides on the unit pair alone, so it is asked once per pair
-  // rather than per keystroke — and asked even when a local ratio makes the
-  // preview itself free, since an assumed density is invisible in the number.
+  // rather than per keystroke. What the device converts is certain.
   const { data: certaintyData, error: certaintyError } = useQuery(
     ConversionAvailabilityDocument,
-    unitPair
+    asked
       ? {
           variables: {
             pantryItemId,
-            fromUnit: { id: unitPair.fromUnitId },
-            toUnit: { id: unitPair.toUnitId },
+            fromUnit: { id: asked.fromUnitId },
+            toUnit: { id: asked.toUnitId },
           },
           fetchPolicy: 'cache-first',
           refetchOn: false,
@@ -99,14 +109,13 @@ export function useConversionPreview({
       : skipToken,
   );
 
-  // The server converts only without a local ratio, and only once the input
-  // has held still; a key still debouncing asks nothing.
-  const serverRequest = unitPair && conversionRatio == null ? unitPair : null;
-  const requestKey = serverRequest
-    ? `${serverRequest.quantity}|${serverRequest.fromUnitId}|${serverRequest.toUnitId}`
+  // The server converts only once the input has held still; a key still
+  // debouncing asks nothing.
+  const requestKey = asked
+    ? `${asked.quantity}|${asked.fromUnitId}|${asked.toUnitId}`
     : null;
   const settledKey = useDebouncedValue(requestKey, DEBOUNCE_MS);
-  const settledRequest = requestKey === settledKey ? serverRequest : null;
+  const settledRequest = requestKey === settledKey ? asked : null;
 
   const {
     data: convertData,
@@ -135,13 +144,11 @@ export function useConversionPreview({
 
   const availability = certaintyData?.conversionAvailability;
   const confidence =
-    unitPair && availability?.isAvailable ? availability.confidence : null;
+    asked && availability?.isAvailable ? availability.confidence : null;
 
-  let convertedValue: number | null = null;
+  let convertedValue = convertedLocally;
   let previewLoading = false;
-  if (unitPair && conversionRatio != null) {
-    convertedValue = unitPair.quantity / conversionRatio;
-  } else if (serverRequest) {
+  if (asked) {
     previewLoading = !settledRequest || converting;
     convertedValue = previewLoading
       ? null

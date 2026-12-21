@@ -54,6 +54,15 @@ export function getDeviceLocale(): string | null {
   }
 }
 
+/** The device's IANA zone (`America/New_York`), or null when it cannot say. */
+export function getDeviceTimezone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The interface language for a user who never picked one: the device's, when
  * the app ships it ("es-MX" → "es"), else `fallback`.

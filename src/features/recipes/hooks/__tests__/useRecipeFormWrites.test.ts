@@ -628,9 +628,10 @@ describe('useRecipeFormWrites.reloadRecipe', () => {
   const reloaded = async (
     writes: Awaited<ReturnType<typeof loaded>>['writes'],
   ) => {
-    let read: boolean | undefined;
+    let read = false;
     await act(async () => {
-      read = await writes.current.reloadRecipe();
+      const outcome = await writes.current.reloadRecipe();
+      read = outcome !== null && !outcome.error;
     });
     return read;
   };

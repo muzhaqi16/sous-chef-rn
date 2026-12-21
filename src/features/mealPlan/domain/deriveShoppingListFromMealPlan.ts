@@ -1,5 +1,6 @@
 import { readExpiry } from '#domain/expiry';
 import type { Amount } from '#domain/measure';
+import { foodNameKey } from '#domain/sameFood';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import type {
   NewListLine,
@@ -8,6 +9,7 @@ import type {
 import { sumOf, type MeasuringUnits } from '#entities/unit/domain/conversion';
 import { buyableAmount } from './buyableAmount';
 import type { IngredientCover, PantryCover } from './pantryCover';
+import { plannedServings } from './plannedServings';
 
 /** A meal still to cook, and for how many. */
 export interface MealToShopFor {
@@ -56,6 +58,8 @@ interface DeriveOptions {
   readonly recipes: ReadonlyMap<string, PlannedRecipe>;
   readonly units: MeasuringUnits;
   readonly coverOf: PantryCover;
+  /** A name says which foods are one, as it does in the pantry `coverOf` looks in. */
+  readonly byName: boolean;
   /** The note on a line the pantry may already cover. */
   readonly someAtHomeNote: string;
   readonly mintId: () => string;
@@ -96,7 +100,7 @@ export const mealsToShopFor = (
           id: meal.id,
           mealPlanId: plan.id,
           plannedOn: meal.plannedOn,
-          servings: meal.servings ?? plan.servings,
+          servings: plannedServings(meal, plan),
           recipeId: meal.recipe?.id ?? null,
         })),
     )
@@ -188,9 +192,15 @@ const addAmount = (
   amounts.push({ amount, source });
 };
 
-/** Keyed by catalog item, else by the name the recipe gives it. */
-const keyOf = ({ itemId, name }: PlannedIngredient): string =>
-  itemId ?? `name:${name.trim().toLowerCase()}`;
+/** What an ingredient is found by: its item, else its name; `byName`, either. */
+const keysOf = (
+  { itemId, name }: PlannedIngredient,
+  byName: boolean,
+): string[] => {
+  const named = `name:${foodNameKey(name)}`;
+  if (!itemId) return [named];
+  return byName ? [itemId, named] : [itemId];
+};
 
 /**
  * The shopping list planned meals ask for, worked out on the device: what is
@@ -202,7 +212,7 @@ export function deriveShoppingListFromMealPlan(
   meals: readonly MealToShopFor[],
   options: DeriveOptions,
 ): DerivedShoppingList {
-  const { recipes, units, coverOf, mintId } = options;
+  const { recipes, units, coverOf, byName, mintId } = options;
   const free = new Map<string, number>();
   const items = new Map<string, PlannedItem>();
 
@@ -211,8 +221,9 @@ export function deriveShoppingListFromMealPlan(
     if (!recipe) continue;
     for (const ingredient of recipe.ingredients) {
       if (ingredient.isOptional) continue;
-      const key = keyOf(ingredient);
-      const item = items.get(key) ?? {
+      const keys = keysOf(ingredient, byName);
+      const [listed] = keys.flatMap(key => items.get(key) ?? []);
+      const item = listed ?? {
         name: ingredient.name,
         itemId: ingredient.itemId,
         amounts: [],
@@ -221,13 +232,14 @@ export function deriveShoppingListFromMealPlan(
         isLacking: false,
         isUnheldBasic: false,
       };
-      items.set(key, item);
+      for (const key of keys) if (!items.has(key)) items.set(key, item);
 
       const needed = scaledNeed(ingredient, recipe, meal.servings);
       const cover = coverOf({
         recipeId: recipe.id,
         servings: meal.servings,
         ingredientId: ingredient.id,
+        name: ingredient.name,
         itemId: ingredient.itemId,
         needed,
       });
@@ -254,7 +266,7 @@ export function deriveShoppingListFromMealPlan(
   const toBuy: string[] = [];
   const atHome: string[] = [];
   const toCheck: string[] = [];
-  for (const item of items.values()) {
+  for (const item of new Set(items.values())) {
     const { name, itemId, unstated } = item;
     const sold = item.amounts.map(({ amount, source }) => ({
       unitId: amount.unitId,

@@ -120,6 +120,7 @@ export function useAddScannedItem({
         itemId: item.id,
         unitId: preferredUnit?.id ?? null,
         unitLabel: preferredUnit?.symbol ?? null,
+        labels: { brand: item.brandName ?? undefined },
       },
       line: {
         item: scannedListItemRef(item),

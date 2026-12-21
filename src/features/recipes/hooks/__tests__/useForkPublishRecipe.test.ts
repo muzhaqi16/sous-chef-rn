@@ -1,6 +1,8 @@
 import { act } from '@testing-library/react-native';
 import type { OperationVariables } from '@apollo/client';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { aRecipe, type RecipeLineSeed } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
@@ -138,6 +140,20 @@ describe('useForkRecipe', () => {
     expect(server.requestsFor(ForkRecipeDocument)).toEqual([]);
     expect(toastService.error).toHaveBeenCalledWith(
       t('recipes.forkNeedsConnection'),
+    );
+  });
+
+  it('offers an account to copy a recipe only the server holds', async () => {
+    const server = new EdgeServer().answers(ForkRecipeDocument, QUEUED);
+    const rendered = renderRecipes(server);
+    act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
+
+    expect(await fork(rendered)).toBeNull();
+    expect(server.requestsFor(ForkRecipeDocument)).toEqual([]);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('withoutAccount.neededTitle'),
+      t('withoutAccount.neededBody'),
+      expect.any(Array),
     );
   });
 

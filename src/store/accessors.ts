@@ -1,6 +1,8 @@
 import type { MirroredSettings } from '#domain/serverSettings';
 import { useDisplayStore } from './displayStore';
 import { useStore } from './index';
+import { viewerOf } from './slices/authSlice';
+import { effectiveUsageConsent } from './slices/telemetrySlice';
 import type { PendingTabAdd } from './slices/uiSlice';
 
 // The store OUTSIDE React, by name. Read while rendering, one never re-renders
@@ -11,9 +13,17 @@ import type { PendingTabAdd } from './slices/uiSlice';
 export const signedInUserId = (): string | null =>
   useStore.getState().user?.id ?? null;
 
-/** The person declined usage data; null (not asked yet) is no refusal. */
-export const isUsageDataDeclined = (): boolean =>
-  useStore.getState().userConsent === false;
+/** The id of the person using the app, who owns its rows, account or not. */
+export const viewerId = (): string | null =>
+  viewerOf(useStore.getState())?.id ?? null;
+
+/** The app is in use without an account: its data is only on this phone. */
+export const usesWithoutAccount = (): boolean =>
+  !!useStore.getState().deviceProfile;
+
+/** Whether usage data may name this device: the answer given, or its default. */
+export const usageDataConsented = (): boolean =>
+  effectiveUsageConsent(useStore.getState());
 
 /** The account's settings as the store mirrors them. */
 export const mirroredSettings = (): MirroredSettings => {
@@ -94,7 +104,7 @@ export const setNavigationLabelsShown = (shown: boolean): void => {
   useDisplayStore.getState().setShowNavigationLabels(shown);
 };
 
-/** Records whether the person shares usage data. */
+/** Records the person's answer: usage data names this device, or does not. */
 export const recordUsageDataConsent = (consent: boolean): void => {
   useStore.getState().setUserConsent(consent);
 };

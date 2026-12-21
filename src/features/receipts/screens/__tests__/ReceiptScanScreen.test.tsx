@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
   ErrorCode,
@@ -13,6 +14,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { anAccount } from '#/test-utils/builders/account';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aReceipt } from '#/test-utils/builders/receipt';
 import type { ReceiptDraft } from '../../store/receiptDraftStore';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
@@ -233,5 +235,15 @@ describe('ReceiptScanScreen under a borrowing flow', () => {
     fireEvent.press(screen.getByTestId(kitTestIDs.headerCloseButton));
 
     expect(exits.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('without an account', () => {
+  it('says scanning receipts needs one, with no scan to start', () => {
+    renderOnDevice(<ReceiptScanScreen />, { seed: [aDeviceProfile()] });
+
+    expect(screen.getByText(t('receipts.needsAccount'))).toBeVisible();
+    expect(screen.getByText(t('withoutAccount.create'))).toBeVisible();
+    expect(screen.queryByText(t('receipts.intro.title'))).toBeNull();
   });
 });

@@ -40,6 +40,14 @@ import type {
   ReplayHooks,
 } from '#apollo/pendingWrites/defineRowWrite';
 import type { OnlineWrite } from '#apollo/pendingWrites/defineOnlineWrite';
+import type { AllDeviceUploads } from '#apollo/deviceUpload/deviceUploads';
+import { CATALOG_DEVICE_UPLOADS } from './catalog/offline/deviceUpload';
+import { HOME_DEVICE_UPLOADS } from './home/offline/deviceUpload';
+import { MEAL_PLAN_DEVICE_UPLOADS } from './mealPlan/offline/deviceUpload';
+import { PANTRY_DEVICE_UPLOADS } from './pantry/offline/deviceUpload';
+import { PROFILE_DEVICE_UPLOADS } from './profile/offline/deviceUpload';
+import { RECIPE_DEVICE_UPLOADS } from './recipes/offline/deviceUpload';
+import { SHOPPING_LIST_DEVICE_UPLOADS } from './shoppingList/offline/deviceUpload';
 
 type ByOperation<T> = ReadonlyArray<readonly [DocumentNode, T]>;
 
@@ -150,3 +158,14 @@ export const FEATURE_QUANTITY_OVERWRITES: ByOperation<
     ] => [document, OVERWRITES_WHEN[when]],
   ),
 ];
+
+/** How each table the phone makes goes to an account, or why it doesn't. */
+export const FEATURE_DEVICE_UPLOADS: AllDeviceUploads = {
+  ...PROFILE_DEVICE_UPLOADS,
+  ...HOME_DEVICE_UPLOADS,
+  ...CATALOG_DEVICE_UPLOADS,
+  ...PANTRY_DEVICE_UPLOADS,
+  ...SHOPPING_LIST_DEVICE_UPLOADS,
+  ...RECIPE_DEVICE_UPLOADS,
+  ...MEAL_PLAN_DEVICE_UPLOADS,
+};

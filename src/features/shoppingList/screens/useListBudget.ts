@@ -68,6 +68,8 @@ export function useListBudget(listId: string) {
     list,
     /** Null until the unbought lines are read. */
     costToGo,
+    /** The total the list records, else what its bought lines cost. */
+    spent: list?.totalCost ?? costToGo?.spent ?? null,
     /** The API's EDIT: the owner, a home's MEMBER and above, a collaborator holding canEdit. */
     canEdit: permissions.canEditList,
     state,

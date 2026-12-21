@@ -1,0 +1,1203 @@
+[
+  {
+    "table": "account",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "canAccessDevTools", "kind": "boolean" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "defaultHomeId", "kind": "text" },
+      {
+        "name": "dietaryProfile",
+        "kind": "json",
+        "nested": [
+          "calorieTarget",
+          "carbsTargetGrams",
+          "cooksFor",
+          "fatTargetGrams",
+          "id",
+          "maxCookTimeMinutes",
+          "proteinTargetGrams",
+          "religiousDiet"
+        ]
+      },
+      { "name": "displayName", "kind": "text" },
+      { "name": "email", "kind": "text" },
+      { "name": "isEmailVerified", "kind": "boolean" },
+      { "name": "isOnboarded", "kind": "boolean" },
+      {
+        "name": "notificationPreferences",
+        "kind": "json",
+        "nested": [
+          "expirationDaysThreshold",
+          "expirationNotificationFrequency",
+          "id",
+          "isCollaborationInvitesEnabled",
+          "isCookingRemindersEnabled",
+          "isEmailEnabled",
+          "isExpirationNotificationsEnabled",
+          "isHomeInvitesEnabled",
+          "isLowStockAlertsEnabled",
+          "isMealPlanRemindersEnabled",
+          "isMonthlyReportEnabled",
+          "isPantryChangesEnabled",
+          "isPushEnabled",
+          "isQuietHoursEnabled",
+          "isRecipeRecommendationsEnabled",
+          "isSharedListUpdatesEnabled",
+          "isShoppingListUpdatesEnabled",
+          "isWeeklyDigestEnabled",
+          "quietHoursEnd",
+          "quietHoursStart",
+          "quietHoursTimezone"
+        ]
+      },
+      {
+        "name": "profile",
+        "kind": "json",
+        "nested": [
+          "avatar",
+          "bio",
+          "bornOn",
+          "displayName",
+          "firstName",
+          "gender",
+          "id",
+          "lastName",
+          "phone",
+          "profileVisibility"
+        ]
+      },
+      {
+        "name": "receiptPhotoReadingConsent",
+        "kind": "json",
+        "nested": ["id", "isGranted"]
+      },
+      { "name": "role", "kind": "text" },
+      {
+        "name": "settings",
+        "kind": "json",
+        "nested": [
+          "deviceUnitSystem",
+          "id",
+          "isBudgetAndPricesEnabled",
+          "isPartnerSharingEnabled",
+          "isPersonalizedAdsEnabled",
+          "isShoppingListItemImagesEnabled",
+          "isStoreModeEnabled",
+          "isTutorialsEnabled",
+          "lastUnpromptedTutorialAt",
+          "locale",
+          "pantryItemOrder",
+          "pantryItemOrder.direction",
+          "pantryItemOrder.field",
+          "preferredCurrency",
+          "preferredUnitSystem",
+          "timezone",
+          "tutorialProgressKeys"
+        ]
+      }
+    ]
+  },
+  {
+    "table": "brand_list",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "isEnabled", "kind": "boolean" },
+      { "name": "name", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "brand_list_entry",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "brand", "kind": "json", "nested": ["id", "name", "version"] },
+      { "name": "brandListId", "kind": "text" },
+      { "name": "reason", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "dietary_restriction",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "diet", "kind": "text" },
+      { "name": "healthGoal", "kind": "text" },
+      { "name": "intolerance", "kind": "text" },
+      { "name": "item", "kind": "json", "nested": ["id", "name", "version"] },
+      { "name": "notes", "kind": "text" },
+      { "name": "religiousDiet", "kind": "text" },
+      { "name": "severity", "kind": "text" }
+    ]
+  },
+  {
+    "table": "dismissed_recipe",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "recipeId", "kind": "text" }
+    ]
+  },
+  {
+    "table": "dismissed_suggestion",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "itemId", "kind": "text" },
+      { "name": "surface", "kind": "text" }
+    ]
+  },
+  {
+    "table": "home",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "currencyCode", "kind": "text" },
+      { "name": "description", "kind": "text" },
+      {
+        "name": "dietaryNeeds",
+        "kind": "json",
+        "nested": [
+          "[].membership",
+          "[].membership.id",
+          "[].membership.version",
+          "[].restrictions",
+          "[].restrictions[].diet",
+          "[].restrictions[].healthGoal",
+          "[].restrictions[].id",
+          "[].restrictions[].intolerance",
+          "[].restrictions[].item",
+          "[].restrictions[].item.id",
+          "[].restrictions[].item.name",
+          "[].restrictions[].item.version",
+          "[].restrictions[].severity"
+        ]
+      },
+      { "name": "isPublic", "kind": "boolean" },
+      { "name": "maxMembers", "kind": "integer" },
+      { "name": "name", "kind": "text" },
+      { "name": "timezone", "kind": "text" },
+      { "name": "updatedAt", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "home_membership",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "canAddItems", "kind": "boolean" },
+      { "name": "canEditPantry", "kind": "boolean" },
+      { "name": "canInviteOthers", "kind": "boolean" },
+      { "name": "canManageHome", "kind": "boolean" },
+      { "name": "canRemoveItems", "kind": "boolean" },
+      { "name": "canViewPantry", "kind": "boolean" },
+      { "name": "displayName", "kind": "text" },
+      { "name": "homeId", "kind": "text" },
+      { "name": "isSharingDietaryNeeds", "kind": "boolean" },
+      { "name": "role", "kind": "text" },
+      { "name": "status", "kind": "text" },
+      {
+        "name": "user",
+        "kind": "json",
+        "nested": [
+          "displayName",
+          "id",
+          "profile",
+          "profile.avatar",
+          "profile.displayName",
+          "profile.id"
+        ]
+      },
+      { "name": "userId", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "meal_plan",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      {
+        "name": "budgetAmount",
+        "kind": "json",
+        "nested": ["amount", "currencyCode"]
+      },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "createdBy", "kind": "json", "nested": ["id"] },
+      { "name": "description", "kind": "text" },
+      { "name": "dietaryProfile", "kind": "json", "nested": ["id"] },
+      { "name": "endsOn", "kind": "text" },
+      { "name": "homeId", "kind": "text" },
+      { "name": "name", "kind": "text" },
+      { "name": "planServings", "kind": "integer" },
+      { "name": "planType", "kind": "text" },
+      { "name": "startsOn", "kind": "text" },
+      { "name": "updatedAt", "kind": "text" },
+      { "name": "user", "kind": "json", "nested": ["id"] },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "meal_plan_item",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "calories", "kind": "real" },
+      { "name": "completedAt", "kind": "text" },
+      { "name": "cookingLogId", "kind": "text" },
+      { "name": "customMealName", "kind": "text" },
+      { "name": "isCompleted", "kind": "boolean" },
+      { "name": "mealPlanId", "kind": "text" },
+      { "name": "mealType", "kind": "text" },
+      { "name": "notes", "kind": "text" },
+      { "name": "plannedOn", "kind": "text" },
+      { "name": "recipe", "kind": "json", "nested": ["id", "version"] },
+      { "name": "servings", "kind": "integer" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "meal_template",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "defaultServings", "kind": "integer" },
+      { "name": "description", "kind": "text" },
+      { "name": "durationDays", "kind": "integer" },
+      { "name": "homeId", "kind": "text" },
+      { "name": "name", "kind": "text" },
+      { "name": "tags", "kind": "json", "nested": [] },
+      { "name": "templateCategory", "kind": "text" },
+      { "name": "updatedAt", "kind": "text" },
+      { "name": "user", "kind": "json", "nested": ["id"] },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "meal_template_item",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "customMealName", "kind": "text" },
+      { "name": "dayOffset", "kind": "integer" },
+      { "name": "mealType", "kind": "text" },
+      { "name": "notes", "kind": "text" },
+      { "name": "recipe", "kind": "json", "nested": ["id", "version"] },
+      { "name": "servings", "kind": "integer" },
+      { "name": "templateId", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "pantry",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "description", "kind": "text" },
+      { "name": "homeId", "kind": "text" },
+      { "name": "isDefault", "kind": "boolean" },
+      { "name": "name", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "pantry_item",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "acquisitionMethod", "kind": "text" },
+      { "name": "activeBatchCount", "kind": "integer" },
+      {
+        "name": "amountLeft",
+        "kind": "json",
+        "nested": [
+          "imperial",
+          "imperial.unitId",
+          "imperial.value",
+          "metric",
+          "metric.unitId",
+          "metric.value",
+          "unitId",
+          "value"
+        ]
+      },
+      { "name": "brand", "kind": "json", "nested": ["id", "name", "version"] },
+      { "name": "condition", "kind": "text" },
+      { "name": "consumeUnit", "kind": "json", "nested": ["id"] },
+      {
+        "name": "consumptionUnits",
+        "kind": "json",
+        "nested": [
+          "[].commonFractions",
+          "[].defaultIncrement",
+          "[].defaultIncrement.unitId",
+          "[].defaultIncrement.value",
+          "[].isWholeContainer",
+          "[].rank",
+          "[].source",
+          "[].unit",
+          "[].unit.id"
+        ]
+      },
+      { "name": "createdAt", "kind": "text" },
+      {
+        "name": "displayAmount",
+        "kind": "json",
+        "nested": ["fraction", "unit", "unit.id", "value"]
+      },
+      { "name": "displayUnit", "kind": "json", "nested": ["id"] },
+      { "name": "earliestBatchExpiresOn", "kind": "text" },
+      { "name": "expiresOn", "kind": "text" },
+      { "name": "expiryKind", "kind": "text" },
+      { "name": "heldQuantity", "kind": "json", "nested": ["unitId", "value"] },
+      {
+        "name": "image",
+        "kind": "json",
+        "nested": ["catalogImageId", "source", "url"]
+      },
+      { "name": "isLowStock", "kind": "boolean" },
+      { "name": "isLowStockAlertEnabled", "kind": "boolean" },
+      {
+        "name": "item",
+        "kind": "json",
+        "nested": [
+          "canEdit",
+          "canSuggest",
+          "categories",
+          "categories[].category",
+          "categories[].category.id",
+          "categories[].category.version",
+          "categories[].id",
+          "categories[].isPrimary",
+          "id",
+          "imageUrl",
+          "images",
+          "images[].id",
+          "images[].kind",
+          "images[].url",
+          "name",
+          "photos",
+          "photos[].id",
+          "photos[].imageCredit",
+          "photos[].imageCredit.license",
+          "photos[].imageCredit.licenseUrl",
+          "photos[].imageCredit.sourceUrl",
+          "photos[].imageCredit.text",
+          "photos[].isPrimary",
+          "photos[].perspective",
+          "photos[].status",
+          "photos[].url",
+          "photos[].variants",
+          "photos[].variants[].id",
+          "photos[].variants[].kind",
+          "photos[].variants[].url",
+          "shelfLifeDays",
+          "shelfLifeOpenedDays",
+          "shownNutrition",
+          "shownNutrition.facts",
+          "shownNutrition.facts.addedSugarsGrams",
+          "shownNutrition.facts.calciumMg",
+          "shownNutrition.facts.calories",
+          "shownNutrition.facts.carbsGrams",
+          "shownNutrition.facts.cholesterolMg",
+          "shownNutrition.facts.dietaryFiberGrams",
+          "shownNutrition.facts.fatGrams",
+          "shownNutrition.facts.id",
+          "shownNutrition.facts.ironMg",
+          "shownNutrition.facts.potassiumMg",
+          "shownNutrition.facts.proteinGrams",
+          "shownNutrition.facts.saturatedFatGrams",
+          "shownNutrition.facts.servingSize",
+          "shownNutrition.facts.servingSize.unitText",
+          "shownNutrition.facts.servingSize.value",
+          "shownNutrition.facts.sodiumMg",
+          "shownNutrition.facts.sugarsGrams",
+          "shownNutrition.facts.transFatGrams",
+          "shownNutrition.facts.vitaminDMcg",
+          "shownNutrition.typicalOf",
+          "shownNutrition.typicalOf.id",
+          "shownNutrition.typicalOf.name",
+          "shownNutrition.typicalOf.version",
+          "version"
+        ]
+      },
+      { "name": "itemId", "kind": "text" },
+      { "name": "itemName", "kind": "text" },
+      { "name": "lastUsedAt", "kind": "text" },
+      { "name": "minQuantity", "kind": "json", "nested": ["unitId", "value"] },
+      {
+        "name": "packageBreakdown",
+        "kind": "json",
+        "nested": [
+          "contents",
+          "contents.unit",
+          "contents.unit.id",
+          "contents.unitId",
+          "contents.value",
+          "perUnit",
+          "perUnit.imperial",
+          "perUnit.imperial.unitId",
+          "perUnit.imperial.value",
+          "perUnit.metric",
+          "perUnit.metric.unitId",
+          "perUnit.metric.value",
+          "perUnit.unit",
+          "perUnit.unit.id",
+          "perUnit.unitId",
+          "perUnit.value",
+          "totalQuantity",
+          "totalQuantity.imperial",
+          "totalQuantity.imperial.unitId",
+          "totalQuantity.imperial.value",
+          "totalQuantity.metric",
+          "totalQuantity.metric.unitId",
+          "totalQuantity.metric.value",
+          "totalQuantity.unitId",
+          "totalQuantity.value"
+        ]
+      },
+      {
+        "name": "packageSize",
+        "kind": "json",
+        "nested": [
+          "imperial",
+          "imperial.unitId",
+          "imperial.value",
+          "metric",
+          "metric.unitId",
+          "metric.value",
+          "unit",
+          "unit.id",
+          "unitId",
+          "value"
+        ]
+      },
+      { "name": "pantryId", "kind": "text" },
+      { "name": "portionsPerTrackingUnit", "kind": "real" },
+      { "name": "portionUnit", "kind": "json", "nested": ["id"] },
+      { "name": "portionUnitId", "kind": "text" },
+      {
+        "name": "purchase",
+        "kind": "json",
+        "nested": [
+          "id",
+          "purchasedAt",
+          "quantity",
+          "quantity.value",
+          "totalPrice",
+          "totalPrice.amount",
+          "totalPrice.currencyCode",
+          "unitPrice",
+          "unitPrice.money",
+          "unitPrice.money.amount",
+          "unitPrice.money.currencyCode",
+          "unitPrice.per",
+          "unitPrice.per.unitId",
+          "unitPrice.per.value",
+          "version"
+        ]
+      },
+      { "name": "quantity", "kind": "json", "nested": ["value"] },
+      {
+        "name": "remaining",
+        "kind": "json",
+        "nested": [
+          "imperial",
+          "imperial.unitId",
+          "imperial.value",
+          "metric",
+          "metric.unitId",
+          "metric.value",
+          "unitId",
+          "value"
+        ]
+      },
+      {
+        "name": "remainingPortions",
+        "kind": "json",
+        "nested": ["unitId", "value"]
+      },
+      {
+        "name": "restockQuantity",
+        "kind": "json",
+        "nested": ["unitId", "value"]
+      },
+      {
+        "name": "restockUnits",
+        "kind": "json",
+        "nested": [
+          "[].commonFractions",
+          "[].defaultIncrement",
+          "[].defaultIncrement.unitId",
+          "[].defaultIncrement.value",
+          "[].isWholeContainer",
+          "[].rank",
+          "[].source",
+          "[].unit",
+          "[].unit.id"
+        ]
+      },
+      { "name": "stillGoodKind", "kind": "text" },
+      { "name": "stillGoodStepDays", "kind": "integer" },
+      { "name": "stockBreakdown", "kind": "json", "nested": ["fullPackages"] },
+      {
+        "name": "storageLocation",
+        "kind": "json",
+        "nested": ["id", "name", "type", "version"]
+      },
+      { "name": "storageNotes", "kind": "text" },
+      { "name": "storageState", "kind": "text" },
+      { "name": "store", "kind": "json", "nested": ["id", "name"] },
+      { "name": "tags", "kind": "json", "nested": [] },
+      {
+        "name": "totalCost",
+        "kind": "json",
+        "nested": ["amount", "currencyCode"]
+      },
+      { "name": "trackingUnit", "kind": "json", "nested": ["id"] },
+      {
+        "name": "unitCost",
+        "kind": "json",
+        "nested": [
+          "money",
+          "money.amount",
+          "money.currencyCode",
+          "per",
+          "per.unitId",
+          "per.value"
+        ]
+      },
+      { "name": "updatedAt", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "pantry_item_batch",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "batchNumber", "kind": "integer" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "depletedAt", "kind": "text" },
+      { "name": "expiresOn", "kind": "text" },
+      { "name": "expiryKind", "kind": "text" },
+      { "name": "isExpiryManual", "kind": "boolean" },
+      { "name": "isOpened", "kind": "boolean" },
+      { "name": "notes", "kind": "text" },
+      { "name": "openedAt", "kind": "text" },
+      {
+        "name": "packageSize",
+        "kind": "json",
+        "nested": [
+          "imperial",
+          "imperial.unitId",
+          "imperial.value",
+          "metric",
+          "metric.unitId",
+          "metric.value",
+          "unitId",
+          "value"
+        ]
+      },
+      { "name": "pantryItemId", "kind": "text" },
+      { "name": "portionsPerTrackingUnit", "kind": "real" },
+      {
+        "name": "purchase",
+        "kind": "json",
+        "nested": ["id", "purchasedAt", "version"]
+      },
+      { "name": "quantity", "kind": "json", "nested": ["value"] },
+      {
+        "name": "remaining",
+        "kind": "json",
+        "nested": [
+          "imperial",
+          "imperial.unitId",
+          "imperial.value",
+          "metric",
+          "metric.unitId",
+          "metric.value",
+          "unitId",
+          "value"
+        ]
+      },
+      { "name": "status", "kind": "text" },
+      { "name": "store", "kind": "json", "nested": ["id", "name"] },
+      {
+        "name": "totalPrice",
+        "kind": "json",
+        "nested": ["amount", "currencyCode"]
+      },
+      {
+        "name": "unitPrice",
+        "kind": "json",
+        "nested": [
+          "money",
+          "money.amount",
+          "money.currencyCode",
+          "per",
+          "per.unitId",
+          "per.value"
+        ]
+      },
+      { "name": "updatedAt", "kind": "text" },
+      { "name": "version", "kind": "integer" },
+      { "name": "wasteReason", "kind": "text" }
+    ]
+  },
+  {
+    "table": "recipe",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "averageRating", "kind": "real" },
+      { "name": "caloriesPerServing", "kind": "real" },
+      { "name": "catalogScore", "kind": "integer" },
+      { "name": "cookTimeMinutes", "kind": "integer" },
+      {
+        "name": "createdBy",
+        "kind": "json",
+        "nested": [
+          "displayName",
+          "id",
+          "profile",
+          "profile.avatar",
+          "profile.displayName",
+          "profile.id"
+        ]
+      },
+      { "name": "cuisines", "kind": "json", "nested": [] },
+      {
+        "name": "dataAttributions",
+        "kind": "json",
+        "nested": ["[].licenseUrl", "[].notice", "[].source", "[].sourceUrl"]
+      },
+      { "name": "description", "kind": "text" },
+      { "name": "diets", "kind": "json", "nested": [] },
+      { "name": "difficulty", "kind": "text" },
+      {
+        "name": "forkedFrom",
+        "kind": "json",
+        "nested": ["id", "name", "version"]
+      },
+      { "name": "forkedFromId", "kind": "text" },
+      { "name": "freeOf", "kind": "json", "nested": [] },
+      { "name": "healthGoals", "kind": "json", "nested": [] },
+      { "name": "healthScore", "kind": "integer" },
+      { "name": "imageUrl", "kind": "text" },
+      {
+        "name": "instructions",
+        "kind": "json",
+        "nested": ["[].number", "[].section", "[].text"]
+      },
+      { "name": "intolerances", "kind": "json", "nested": [] },
+      { "name": "isExternal", "kind": "boolean" },
+      {
+        "name": "latestRevision",
+        "kind": "json",
+        "nested": ["id", "reviewNote", "status", "version"]
+      },
+      { "name": "likes", "kind": "integer" },
+      { "name": "name", "kind": "text" },
+      { "name": "notes", "kind": "text" },
+      {
+        "name": "nutritionPerServing",
+        "kind": "json",
+        "nested": [
+          "calories",
+          "carbsGrams",
+          "dietaryFiberGrams",
+          "fatGrams",
+          "proteinGrams",
+          "sodiumMg",
+          "sugarsGrams"
+        ]
+      },
+      { "name": "originalAuthor", "kind": "text" },
+      {
+        "name": "pendingRevision",
+        "kind": "json",
+        "nested": [
+          "id",
+          "proposed",
+          "proposed.caloriesPerServing",
+          "proposed.cookTimeMinutes",
+          "proposed.cuisines",
+          "proposed.description",
+          "proposed.diets",
+          "proposed.difficulty",
+          "proposed.healthGoals",
+          "proposed.imageUrl",
+          "proposed.ingredients",
+          "proposed.ingredients[].isOptional",
+          "proposed.ingredients[].item",
+          "proposed.ingredients[].item.ancestors",
+          "proposed.ingredients[].item.ancestors[].id",
+          "proposed.ingredients[].item.ancestors[].storeDepartment",
+          "proposed.ingredients[].item.ancestors[].version",
+          "proposed.ingredients[].item.id",
+          "proposed.ingredients[].item.imageUrl",
+          "proposed.ingredients[].item.name",
+          "proposed.ingredients[].item.storeDepartment",
+          "proposed.ingredients[].item.version",
+          "proposed.ingredients[].name",
+          "proposed.ingredients[].notes",
+          "proposed.ingredients[].preparation",
+          "proposed.ingredients[].quantity",
+          "proposed.ingredients[].quantity.unit",
+          "proposed.ingredients[].quantity.unit.id",
+          "proposed.ingredients[].quantity.value",
+          "proposed.ingredients[].section",
+          "proposed.ingredients[].sortOrder",
+          "proposed.instructions",
+          "proposed.instructions[].number",
+          "proposed.instructions[].section",
+          "proposed.instructions[].text",
+          "proposed.intolerances",
+          "proposed.name",
+          "proposed.notes",
+          "proposed.originalAuthor",
+          "proposed.prepTimeMinutes",
+          "proposed.servings",
+          "proposed.statedCategory",
+          "proposed.tags",
+          "proposed.tips",
+          "proposed.videoUrl",
+          "version"
+        ]
+      },
+      { "name": "prepTimeMinutes", "kind": "integer" },
+      { "name": "publishedAt", "kind": "text" },
+      { "name": "rating1Count", "kind": "integer" },
+      { "name": "rating2Count", "kind": "integer" },
+      { "name": "rating3Count", "kind": "integer" },
+      { "name": "rating4Count", "kind": "integer" },
+      { "name": "rating5Count", "kind": "integer" },
+      { "name": "reviewNote", "kind": "text" },
+      { "name": "servings", "kind": "integer" },
+      {
+        "name": "sourceMapping",
+        "kind": "json",
+        "nested": ["id", "syncStatus"]
+      },
+      { "name": "sourceName", "kind": "text" },
+      { "name": "sourceUrl", "kind": "text" },
+      { "name": "statedCategory", "kind": "text" },
+      { "name": "status", "kind": "text" },
+      { "name": "tags", "kind": "json", "nested": [] },
+      { "name": "tips", "kind": "text" },
+      { "name": "totalReviews", "kind": "integer" },
+      { "name": "totalTimeMinutes", "kind": "integer" },
+      { "name": "version", "kind": "integer" },
+      { "name": "videoUrl", "kind": "text" }
+    ]
+  },
+  {
+    "table": "recipe_ingredient",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "imageUrl", "kind": "text" },
+      { "name": "isOptional", "kind": "boolean" },
+      {
+        "name": "item",
+        "kind": "json",
+        "nested": [
+          "ancestors",
+          "ancestors[].id",
+          "ancestors[].storeDepartment",
+          "ancestors[].version",
+          "id",
+          "imageUrl",
+          "name",
+          "storeDepartment",
+          "version"
+        ]
+      },
+      { "name": "name", "kind": "text" },
+      { "name": "notes", "kind": "text" },
+      { "name": "originalText", "kind": "text" },
+      { "name": "preparation", "kind": "text" },
+      {
+        "name": "quantity",
+        "kind": "json",
+        "nested": ["unit", "unit.id", "value"]
+      },
+      { "name": "recipeId", "kind": "text" },
+      { "name": "section", "kind": "text" },
+      { "name": "sortOrder", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "recipe_review",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "comment", "kind": "text" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "helpful", "kind": "integer" },
+      { "name": "isVerifiedCook", "kind": "boolean" },
+      { "name": "rating", "kind": "integer" },
+      { "name": "recipeId", "kind": "text" },
+      { "name": "updatedAt", "kind": "text" },
+      {
+        "name": "user",
+        "kind": "json",
+        "nested": [
+          "displayName",
+          "id",
+          "profile",
+          "profile.avatar",
+          "profile.displayName",
+          "profile.id"
+        ]
+      },
+      { "name": "userId", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "review_helpful",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "isHelpful", "kind": "boolean" },
+      { "name": "reviewId", "kind": "text" }
+    ]
+  },
+  {
+    "table": "saved_recipe",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "cookedCount", "kind": "integer" },
+      { "name": "createdAt", "kind": "text" },
+      { "name": "folder", "kind": "text" },
+      { "name": "lastCookedAt", "kind": "text" },
+      { "name": "notes", "kind": "text" },
+      { "name": "personalRating", "kind": "integer" },
+      {
+        "name": "recipe",
+        "kind": "json",
+        "nested": [
+          "cookTimeMinutes",
+          "description",
+          "id",
+          "imageUrl",
+          "name",
+          "prepTimeMinutes",
+          "servings",
+          "totalTimeMinutes",
+          "version"
+        ]
+      },
+      { "name": "recipeId", "kind": "text" },
+      { "name": "tags", "kind": "json", "nested": [] },
+      { "name": "updatedAt", "kind": "text" }
+    ]
+  },
+  {
+    "table": "shopping_list",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      {
+        "name": "basedOnTemplate",
+        "kind": "json",
+        "nested": ["id", "name", "version"]
+      },
+      {
+        "name": "budgetAmount",
+        "kind": "json",
+        "nested": ["amount", "currencyCode"]
+      },
+      { "name": "canMoveToPantry", "kind": "boolean" },
+      { "name": "completedAt", "kind": "text" },
+      { "name": "completedItems", "kind": "integer" },
+      { "name": "completionPercent", "kind": "real" },
+      { "name": "currencyCode", "kind": "text" },
+      { "name": "description", "kind": "text" },
+      { "name": "home", "kind": "json", "nested": ["id", "name", "version"] },
+      { "name": "homeId", "kind": "text" },
+      { "name": "isDefault", "kind": "boolean" },
+      { "name": "isPriceTrackingEnabled", "kind": "boolean" },
+      { "name": "isPublic", "kind": "boolean" },
+      { "name": "isRecurring", "kind": "boolean" },
+      { "name": "isReminderEnabled", "kind": "boolean" },
+      { "name": "name", "kind": "text" },
+      { "name": "nextRecurrenceOn", "kind": "text" },
+      {
+        "name": "ownerships",
+        "kind": "json",
+        "nested": [
+          "[].id",
+          "[].user",
+          "[].user.displayName",
+          "[].user.email",
+          "[].user.id",
+          "[].user.profile",
+          "[].user.profile.avatar",
+          "[].user.profile.displayName",
+          "[].user.profile.id",
+          "[].userId"
+        ]
+      },
+      { "name": "recurringInterval", "kind": "integer" },
+      { "name": "recurringPattern", "kind": "text" },
+      { "name": "remainingItems", "kind": "integer" },
+      { "name": "reminderOn", "kind": "text" },
+      { "name": "shareCode", "kind": "text" },
+      { "name": "shareLink", "kind": "json", "nested": ["universal"] },
+      { "name": "status", "kind": "text" },
+      { "name": "tags", "kind": "json", "nested": [] },
+      {
+        "name": "targetStore",
+        "kind": "json",
+        "nested": ["chain", "chain.id", "id", "name"]
+      },
+      { "name": "templateName", "kind": "text" },
+      { "name": "totalItems", "kind": "integer" },
+      {
+        "name": "totalPrice",
+        "kind": "json",
+        "nested": ["amount", "currencyCode"]
+      },
+      { "name": "updatedAt", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "shopping_list_item",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      {
+        "name": "addedBy",
+        "kind": "json",
+        "nested": [
+          "displayName",
+          "email",
+          "id",
+          "profile",
+          "profile.avatar",
+          "profile.displayName",
+          "profile.id"
+        ]
+      },
+      { "name": "brand", "kind": "json", "nested": ["id", "name", "version"] },
+      { "name": "categoryName", "kind": "text" },
+      { "name": "createdAt", "kind": "text" },
+      {
+        "name": "image",
+        "kind": "json",
+        "nested": ["catalogImageId", "source", "url"]
+      },
+      {
+        "name": "item",
+        "kind": "json",
+        "nested": [
+          "canEdit",
+          "canSuggest",
+          "id",
+          "imageUrl",
+          "images",
+          "images[].id",
+          "images[].kind",
+          "images[].url",
+          "netWeight",
+          "netWeight.unitId",
+          "netWeight.value",
+          "photos",
+          "photos[].id",
+          "photos[].imageCredit",
+          "photos[].imageCredit.license",
+          "photos[].imageCredit.licenseUrl",
+          "photos[].imageCredit.sourceUrl",
+          "photos[].imageCredit.text",
+          "photos[].isPrimary",
+          "photos[].perspective",
+          "photos[].status",
+          "photos[].url",
+          "photos[].variants",
+          "photos[].variants[].id",
+          "photos[].variants[].kind",
+          "photos[].variants[].url",
+          "shownNutrition",
+          "shownNutrition.facts",
+          "shownNutrition.facts.addedSugarsGrams",
+          "shownNutrition.facts.calciumMg",
+          "shownNutrition.facts.calories",
+          "shownNutrition.facts.carbsGrams",
+          "shownNutrition.facts.cholesterolMg",
+          "shownNutrition.facts.dietaryFiberGrams",
+          "shownNutrition.facts.fatGrams",
+          "shownNutrition.facts.id",
+          "shownNutrition.facts.ironMg",
+          "shownNutrition.facts.potassiumMg",
+          "shownNutrition.facts.proteinGrams",
+          "shownNutrition.facts.saturatedFatGrams",
+          "shownNutrition.facts.servingSize",
+          "shownNutrition.facts.servingSize.unitText",
+          "shownNutrition.facts.servingSize.value",
+          "shownNutrition.facts.sodiumMg",
+          "shownNutrition.facts.sugarsGrams",
+          "shownNutrition.facts.transFatGrams",
+          "shownNutrition.facts.vitaminDMcg",
+          "shownNutrition.typicalOf",
+          "shownNutrition.typicalOf.id",
+          "shownNutrition.typicalOf.name",
+          "shownNutrition.typicalOf.version",
+          "storeDepartment",
+          "version"
+        ]
+      },
+      { "name": "itemName", "kind": "text" },
+      {
+        "name": "lastEditedBy",
+        "kind": "json",
+        "nested": [
+          "displayName",
+          "id",
+          "profile",
+          "profile.avatar",
+          "profile.displayName",
+          "profile.id"
+        ]
+      },
+      { "name": "notes", "kind": "text" },
+      {
+        "name": "packageSize",
+        "kind": "json",
+        "nested": ["unit", "unit.id", "value"]
+      },
+      { "name": "positionKey", "kind": "text" },
+      {
+        "name": "priceEstimate",
+        "kind": "json",
+        "nested": [
+          "unitPrice",
+          "unitPrice.money",
+          "unitPrice.money.amount",
+          "unitPrice.money.currencyCode",
+          "unitPrice.per",
+          "unitPrice.per.unitId",
+          "unitPrice.per.value"
+        ]
+      },
+      { "name": "priority", "kind": "text" },
+      {
+        "name": "purchaseHistory",
+        "kind": "json",
+        "nested": ["lastPurchasedAt", "purchaseCount", "wasPreviouslyPurchased"]
+      },
+      {
+        "name": "purchaseInfo",
+        "kind": "json",
+        "nested": [
+          "isPurchased",
+          "movedToPantryAt",
+          "purchasedAt",
+          "purchasedBy",
+          "purchasedBy.displayName",
+          "purchasedBy.id",
+          "purchasedBy.profile",
+          "purchasedBy.profile.avatar",
+          "purchasedBy.profile.displayName",
+          "purchasedBy.profile.id",
+          "purchasedQuantity",
+          "purchasedQuantity.unitId",
+          "purchasedQuantity.value",
+          "unitPrice",
+          "unitPrice.money",
+          "unitPrice.money.amount",
+          "unitPrice.money.currencyCode",
+          "unitPrice.per",
+          "unitPrice.per.unitId",
+          "unitPrice.per.value"
+        ]
+      },
+      {
+        "name": "quantity",
+        "kind": "json",
+        "nested": [
+          "imperial",
+          "imperial.unitId",
+          "imperial.value",
+          "metric",
+          "metric.unitId",
+          "metric.value",
+          "unit",
+          "unit.id",
+          "unitId",
+          "value"
+        ]
+      },
+      { "name": "quantityInput", "kind": "text" },
+      { "name": "shoppingList", "kind": "json", "nested": ["id", "version"] },
+      {
+        "name": "sourceInfo",
+        "kind": "json",
+        "nested": ["addedContext", "isFromMealPlan"]
+      },
+      { "name": "storeDepartment", "kind": "text" },
+      { "name": "storeDepartmentOverride", "kind": "text" },
+      {
+        "name": "storeInfo",
+        "kind": "json",
+        "nested": ["preferredStore", "preferredStore.id", "preferredStore.name"]
+      },
+      {
+        "name": "suggestedPrice",
+        "kind": "json",
+        "nested": [
+          "isSubstitute",
+          "price",
+          "price.money",
+          "price.money.amount",
+          "price.money.currencyCode",
+          "price.per",
+          "price.per.unitId",
+          "price.per.value"
+        ]
+      },
+      { "name": "unitLabel", "kind": "text" },
+      { "name": "updatedAt", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "storage_location",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "capacity", "kind": "json", "nested": ["unitText", "value"] },
+      { "name": "color", "kind": "text" },
+      { "name": "description", "kind": "text" },
+      { "name": "homeId", "kind": "text" },
+      { "name": "isClimateControlled", "kind": "boolean" },
+      { "name": "isDefault", "kind": "boolean" },
+      { "name": "name", "kind": "text" },
+      { "name": "parentLocation", "kind": "json", "nested": ["id", "version"] },
+      { "name": "sortOrder", "kind": "integer" },
+      { "name": "storageState", "kind": "text" },
+      { "name": "type", "kind": "text" },
+      { "name": "version", "kind": "integer" }
+    ]
+  },
+  {
+    "table": "store",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "address", "kind": "text" },
+      { "name": "chain", "kind": "json", "nested": ["id"] },
+      { "name": "name", "kind": "text" },
+      { "name": "ownerHomeId", "kind": "text" },
+      { "name": "ownerUserId", "kind": "text" },
+      { "name": "storeNumber", "kind": "text" }
+    ]
+  },
+  {
+    "table": "usual_store",
+    "columns": [
+      { "name": "id", "kind": "text" },
+      { "name": "addedVia", "kind": "text" },
+      { "name": "chain", "kind": "json", "nested": ["id"] },
+      { "name": "isPinned", "kind": "boolean" },
+      { "name": "lastUsedAt", "kind": "text" },
+      { "name": "ownerHomeId", "kind": "text" },
+      { "name": "ownerUserId", "kind": "text" },
+      {
+        "name": "store",
+        "kind": "json",
+        "nested": ["address", "chain", "chain.id", "id", "name", "storeNumber"]
+      }
+    ]
+  }
+]

@@ -4,6 +4,7 @@ import type { HookReturn } from '#hooks/utils/types';
 import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import { endSpansAtPaint } from '#utils/measureMarks';
+import type { RefreshOutcome } from '#utils/refreshOutcome';
 
 interface UsePaginatedShoppingItemsOptions {
   listId: string | null | undefined;
@@ -19,7 +20,7 @@ interface PaginatedShoppingItemsState {
 }
 
 interface PaginatedShoppingItemsActions {
-  refetch: () => Promise<void>;
+  refetch: () => Promise<RefreshOutcome>;
 }
 
 type UsePaginatedShoppingItemsResult = HookReturn<

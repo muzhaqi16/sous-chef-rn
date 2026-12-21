@@ -35,7 +35,7 @@ const ListBudgetContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
         <>
           <CostSummary
             budgetAmount={list.budget}
-            totalCost={list.totalCost}
+            totalCost={budget.spent}
             costToGo={budget.costToGo}
             canEdit={budget.canEdit}
           />

@@ -140,17 +140,29 @@ match the WebSocket notification id), `type` (the `NotificationType`, e.g.
 `LOW_STOCK`; `WEEKLY_DIGEST` opens Pantry Analytics on the week it sums up),
 `category` (the `NotificationCategory`: otherwise, a category a feature claims
 opens that feature's tab, and any other opens the notification's detail),
-`sourceId` / `sourceType` when set (source correlation, not used for routing),
-and the display parameters `pushCopy` words the tray entry from.
+`sourceId` / `sourceType` when set (which entity it is about), and the display
+parameters `pushCopy` words the tray entry from.
 
-Where a tap leads is `notificationDestination`, and the navigation action is
-`notificationDestinationAction`: one action for a tapped push and for a row in
-the list, which returns to a screen already open beneath (`pop`) instead of
-stacking another, Pantry Analytics aside: one already open may be on another
-pantry or range. The detail reads `Query.notification` from the cache when the
-feed holds the row, and from the server when it does not, as for a push opened
-from a closed app. Opening from a push marks the notification read even when the
-device did not hold it; the answer states the row and the badge.
+A reminder of planned meals opens the Meal Plan tab, and the recipe of the one
+meal it names over the plan when the device holds that meal and its recipe. A
+`COOKING_REMINDER`'s source is its `MEAL_PLAN_ITEM`, so its push finds the meal
+before the feed brings the notification; a `MEAL_PLAN_REMINDER` names its meals
+only in its data (`mealPlanItemId`), so its push finds them once the feed has
+brought it. A reminder of several meals, or of one without a held recipe, opens
+the plan alone. A `RECIPE_RECOMMENDATIONS` of one recipe opens that recipe; of
+several, or one the device does not hold yet, its detail, which lists them
+(`heldNotificationRecipesNow`).
+
+Where a tap leads is `notificationDestination`, and the navigation actions are
+`notificationDestinationActions`: the same for a tapped push and for a row in
+the list, dispatched in order from the root, since a navigate from a screen
+drops every route after that screen. A navigate returns to a screen already
+open beneath (`pop`) instead of stacking another, Pantry Analytics aside: one
+already open may be on another pantry or range. The detail reads
+`Query.notification` from the cache when the feed holds the row, and from the
+server when it does not, as for a push opened from a closed app. Opening from a
+push marks the notification read even when the device did not hold it; the
+answer states the row and the badge.
 
 A **summary** — two or more notifications deferred by quiet hours or a delivery
 slot, still unread when it is delivered — names only the set: `coalescedCount`

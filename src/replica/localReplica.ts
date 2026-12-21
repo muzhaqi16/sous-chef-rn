@@ -1,12 +1,19 @@
+import { COLUMN_MOVES } from './columnMoves';
 import { forgetPosition, heldScopes, holdPosition } from './feedPositions';
 import { requirePlatform } from '#platform/install';
 import type { RowDatabaseOpening } from '#platform/ports';
 import { errorService } from '#services/errorService';
+import { phoneOwnsRows, rowsOwnerUnknown } from '#store/deviceProfile';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { emitHistogram } from '#utils/emitHistogram';
 import { launchStage } from '#utils/launchStage';
 import { markDuration } from '#utils/measureMarks';
-import { RowStore, type KeptAcrossSessions, type RowWriter } from './rowStore';
+import {
+  REACH_TABLE,
+  RowStore,
+  type KeptAcrossSessions,
+  type RowWriter,
+} from './rowStore';
 import { schemaOf, type RowTable } from './rowTables';
 import { RowWrites, type RowMutatorTable } from './rowWrites';
 import { heldReplica, heldReplicaWrites, holdReplica } from './heldReplica';
@@ -19,6 +26,7 @@ import { setReplicaStatus } from './replicaStatus';
  */
 export interface ReplicaScope {
   readonly kind: string;
+  /** The first is the scope's own: its row's id is the scope's, but for reference data. */
   readonly tables: readonly RowTable<unknown, unknown>[];
   /** No account's data: a session end keeps its rows and positions. */
   readonly keptAcrossSessions?: boolean;
@@ -39,6 +47,8 @@ export const keptAcrossSessions = (
 export const REPLICA_DATABASE = 'local-replica';
 
 let heldTables: readonly string[] = [];
+/** Each kind's own table, whose rows are its scopes. */
+let rootTables: ReadonlyMap<string, string> = new Map();
 let keptScopes: KeptAcrossSessions = { kinds: [], tables: [] };
 /** Where the open replica's writes are shown; told null when it closes. */
 let shownThrough: ((writes: RowWrites | null) => void) | null = null;
@@ -58,10 +68,19 @@ export function openReplica(
   if (opened) return opened;
   const started = performance.now();
   const tables = scopes.flatMap(scope => scope.tables);
+  const roots = new Map(
+    scopes.flatMap(({ kind, tables: [root] }) =>
+      root ? [[kind, root.name]] : [],
+    ),
+  );
   let store: RowStore | null = null;
   let engine: RowWrites;
   try {
-    store = RowStore.open(REPLICA_DATABASE, schemaOf(tables));
+    store = RowStore.open(
+      REPLICA_DATABASE,
+      { ...schemaOf(tables, COLUMN_MOVES), roots: [...roots.values()] },
+      { ownsRows: phoneOwnsRows() },
+    );
     engine = new RowWrites(store, tables, mutators);
     holdKeptPositions(store, scopes);
   } catch (error) {
@@ -73,6 +92,7 @@ export function openReplica(
   }
   holdReplica({ store, writes: engine });
   heldTables = tables.map(table => table.name);
+  rootTables = roots;
   keptScopes = keptAcrossSessions(scopes);
   reportOpen(
     store.migrated ? 'migrated' : store.opening,
@@ -125,7 +145,8 @@ export function reopenReplica(): boolean {
 
 /**
  * Removes the replica's file, then opens it again. What the file held is the
- * server's to send again, and the person's changes wait in the queue.
+ * server's to send again, and the person's changes wait in the queue; where the
+ * phone owns its rows they are gone, so the person is asked first.
  */
 export function resetReplica(): boolean {
   try {
@@ -214,9 +235,6 @@ export function deletePosition(tx: RowWriter, scopeId: string): void {
   tx.read('DELETE FROM sync_cursor WHERE scope_id = ?', [scopeId]);
 }
 
-/** The table a read of the reach watches: each reach read writes it. */
-export const REACH_TABLE = 'reach_read';
-
 /**
  * The scopes of `kind` the server says the person reaches, from a read of the
  * whole reach, and when it said so; written as the feed engine reads it.
@@ -236,11 +254,31 @@ export function writeReach(
   tx.put(REACH_TABLE, { id: kind, read_at: Date.now() });
 }
 
+/** The last answer of `ownScopesOf`, so a write that adds no scope renders nothing. */
+const lastOwnScopes = new WeakMap<RowStore, Map<string, ReadonlySet<string>>>();
+
+/** The scopes of `kind` made on a phone that owns its rows: the ones it holds. */
+function ownScopesOf(store: RowStore, kind: string): ReadonlySet<string> {
+  const root = rootTables.get(kind);
+  const ids = root
+    ? store.read(`SELECT id FROM ${root}`).map(({ id }) => String(id))
+    : [];
+  const byKind =
+    lastOwnScopes.get(store) ?? new Map<string, ReadonlySet<string>>();
+  lastOwnScopes.set(store, byKind);
+  const last = byKind.get(kind);
+  if (last?.size === ids.length && ids.every(id => last.has(id))) return last;
+  const scopes = new Set(ids);
+  byKind.set(kind, scopes);
+  return scopes;
+}
+
 /** The scopes of `kind` the person reaches; null before the reach was read. */
 export function reachOf(
   store: RowStore,
   kind: string,
 ): ReadonlySet<string> | null {
+  if (store.ownsRows) return ownScopesOf(store, kind);
   if (
     store.read(`SELECT 1 FROM ${REACH_TABLE} WHERE id = ?`, [kind]).length === 0
   ) {
@@ -253,8 +291,12 @@ export function reachOf(
   );
 }
 
-/** Whether the feed has read scope `scopeId` in full: it holds its position. */
+/**
+ * Whether the feed has read scope `scopeId` in full: it holds its position.
+ * What a phone owns is whole as it stands.
+ */
 export function holdsScope(store: RowStore, scopeId: string): boolean {
+  if (store.ownsRows) return true;
   return (
     store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [
       scopeId,
@@ -267,6 +309,7 @@ export function scopesReadOf(
   store: RowStore,
   kind: string,
 ): ReadonlySet<string> {
+  if (store.ownsRows) return ownScopesOf(store, kind);
   return new Set(
     store
       .read('SELECT scope_id FROM sync_cursor WHERE kind = ?', [kind])
@@ -280,6 +323,7 @@ export function scopesReadOf(
  * of the kind is not the whole of it, and reads as not held, never as none.
  */
 export function holdsKind(store: RowStore, kind: string): boolean {
+  if (store.ownsRows) return true;
   if (reachOf(store, kind) === null) return false;
   const [unread] = store.read(
     'SELECT COUNT(*) AS n FROM scope_reach r LEFT JOIN sync_cursor c ON c.scope_id = r.id WHERE r.kind = ? AND c.scope_id IS NULL',
@@ -292,10 +336,13 @@ export function holdsKind(store: RowStore, kind: string): boolean {
 // owns: the connection stays for the process, and the pending writes clear and
 // come back through the client's own. A file this process did not open, or held
 // in memory instead, may hold an earlier session's rows, so it is deleted, rows
-// and all.
+// and all. No session's end touches rows the phone owns; in storage's recovery
+// state nothing tells whose the file is, so it waits for a launch that can.
 registerSessionScopedStore('localReplica', () => {
+  if (phoneOwnsRows()) return;
   const opened = heldReplica();
   opened?.empty(heldTables, keptScopes);
+  if (rowsOwnerUnknown()) return;
   if (!opened || opened.opening === 'memory') {
     requirePlatform('rowDatabase').remove(REPLICA_DATABASE);
   }
@@ -312,6 +359,7 @@ export function endReplicaProcess(): void {
   heldReplica()?.close();
   holdReplica(null);
   heldTables = [];
+  rootTables = new Map();
   keptScopes = { kinds: [], tables: [] };
   restoring = null;
   setReplicaStatus('unopened');

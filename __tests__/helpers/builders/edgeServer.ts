@@ -14,9 +14,10 @@ import type {
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
 import { landNamedReference } from '../listRowSeed';
-import { idempotencyKeyOf } from '../idempotencyKey';
+import { idempotencyKeyFieldOf, idempotencyKeyOf } from '../idempotencyKey';
 import { operationCounts } from '../operationCounts';
 import {
+  checkSentKeyField,
   checkSentVariables,
   completeAnswer,
   type DeepPartial,
@@ -356,6 +357,7 @@ export class EdgeServer {
             variables: operation.variables,
             ...keyOf(operation),
           };
+          checkSentKeyField(operation.query, idempotencyKeyFieldOf(operation));
           this.presented.set(request, bearerOf(operation));
           this.serve(request, operation.query, {
             next: result => {

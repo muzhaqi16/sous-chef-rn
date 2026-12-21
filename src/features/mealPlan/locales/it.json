@@ -30,7 +30,7 @@
     "addCustom": "Aggiungi «{{query}}» come pasto personalizzato",
     "searchAllRecipes": "Cerca «{{query}}» in tutte le ricette",
     "yourRecipes": "Le tue ricette",
-    "noSavedRecipes": "Nessuna ricetta salvata",
+    "noSavedRecipes": "Ancora nessuna ricetta",
     "noResults": "Nessuna ricetta corrisponde alla tua ricerca",
     "addRecipeFailed": "Impossibile aggiungere la ricetta. Riprova."
   },
@@ -41,6 +41,7 @@
   "mealPlanEmpty": {
     "title": "Pianifica i tuoi pasti",
     "subtitle": "Crea un piano pasti per organizzare i pasti settimanali o mensili, monitorare la nutrizione e generare liste della spesa.",
+    "subtitleWithoutAccount": "Crea un piano pasti per organizzare i pasti settimanali o mensili e generare liste della spesa.",
     "createFirst": "Crea il tuo primo piano pasti",
     "createFromTemplate": "Crea da modello"
   },

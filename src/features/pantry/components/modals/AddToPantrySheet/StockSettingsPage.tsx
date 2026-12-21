@@ -18,6 +18,7 @@ import {
 import { localizeNumericHint } from '#utils/formatters/number';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 export interface StockSettingsPageProps {
   minQuantity: string;
@@ -52,6 +53,7 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
   insets,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
   const asksCost = useBudgetAndPricesEnabled();
   const formatMethodLabel = (value: OfferedAcquisitionMethod) =>
     t(acquisitionMethodLabelKey(value));
@@ -69,9 +71,12 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <SectionHeader>{t('addToPantry.lowStockSettings')}</SectionHeader>
-          <Text role="caption" tone="secondary">
-            {t('addToPantry.lowStockHint')}
-          </Text>
+          {/* The server sends the notification it promises. */}
+          {withoutAccount ? null : (
+            <Text role="caption" tone="secondary">
+              {t('addToPantry.lowStockHint')}
+            </Text>
+          )}
         </View>
 
         <FormInput

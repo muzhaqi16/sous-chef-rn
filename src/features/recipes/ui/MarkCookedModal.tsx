@@ -23,6 +23,7 @@ import {
 } from './markCookedFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { requirePlatform } from '#platform/install';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface MarkCookedModalProps {
   visible: boolean;
@@ -53,6 +54,7 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
   wholeServings = false,
 }) => {
   const { t } = useTranslation();
+  const withoutAccount = useUsesWithoutAccount();
 
   const {
     control,
@@ -144,7 +146,6 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         )}
       />
 
-      {/* Deduct from Pantry Toggle */}
       <View style={styles.toggleSection}>
         <View style={styles.toggleInfo}>
           <Text role="bodyStrong">{t('markCookedModal.deductFromPantry')}</Text>
@@ -169,8 +170,8 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         />
       </View>
 
-      {/* Deduction Mode - only shown when shouldDeductFromPantry is ON and user has a pantry */}
-      {!!shouldDeductFromPantry && !!hasPantry && (
+      {/* Only a server deducts unreviewed, so without an account there is no choice. */}
+      {!!shouldDeductFromPantry && !!hasPantry && !withoutAccount && (
         <View style={styles.toggleSection}>
           <View style={styles.toggleInfo}>
             <Text role="bodyStrong">{t('markCookedModal.smartDeduction')}</Text>
