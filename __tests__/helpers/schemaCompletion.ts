@@ -112,6 +112,7 @@ export const DEFAULT_SCALAR_MOCKS: IMocks = {
   Boolean: () => true,
   DateTime: () => '2025-01-01T00:00:00.000Z',
   LocalDate: () => '2025-01-01',
+  LocalTime: () => '12:00',
   Date: () => '2025-01-01',
   JSON: () => ({}),
   BigInt: () => '1',

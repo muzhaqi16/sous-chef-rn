@@ -8,17 +8,19 @@ import { rootNavigate, type RootNavigateArgs } from '#navigation/rootNavigate';
 export const navigationRef = createNavigationContainerRef();
 
 class NavigationServiceClass {
-  // Latest action requested before the container was ready (single slot,
-  // last-wins). Cold-launch notification taps land here — Notifee's buffered
-  // PRESS and the consumed iOS initial tap both fire before onReady — and are
-  // dispatched by flushPendingNavigation() instead of being dropped.
-  private pendingAction: NavigationAction | null = null;
+  // The latest request made before the container was ready, all its actions
+  // (single slot, last-wins). Cold-launch notification taps land here —
+  // Notifee's buffered PRESS and the consumed iOS initial tap both fire before
+  // onReady — and are dispatched by flushPendingNavigation() instead of being
+  // dropped.
+  private pendingActions: readonly NavigationAction[] = [];
 
-  dispatch(action: NavigationAction) {
+  /** One request: its actions, dispatched in order. */
+  dispatch(...actions: NavigationAction[]) {
     if (navigationRef.isReady()) {
-      navigationRef.dispatch(action);
+      actions.forEach(action => navigationRef.dispatch(action));
     } else {
-      this.pendingAction = action;
+      this.pendingActions = actions;
     }
   }
 
@@ -26,12 +28,12 @@ class NavigationServiceClass {
     this.dispatch(rootNavigate(...args));
   }
 
-  /** Dispatch the pending action, if any. Wired to the container's onReady. */
+  /** Dispatch the pending request, if any. Wired to the container's onReady. */
   flushPendingNavigation = () => {
-    const pending = this.pendingAction;
-    this.pendingAction = null;
-    if (pending && navigationRef.isReady()) {
-      navigationRef.dispatch(pending);
+    const pending = this.pendingActions;
+    this.pendingActions = [];
+    if (navigationRef.isReady()) {
+      pending.forEach(action => navigationRef.dispatch(action));
     }
   };
 }

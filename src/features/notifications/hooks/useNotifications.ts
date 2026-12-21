@@ -1,3 +1,5 @@
+import type { Notification } from '#features/notifications/domain/notification';
+import { heldNotificationRecipesNow } from '#features/notifications/offline/notificationRecipes';
 import { useNotificationSync } from './useNotificationSync';
 
 /** The notification list's actions. */
@@ -13,5 +15,8 @@ export const useNotifications = () => {
     handleMarkAllAsRead: syncMarkAllAsRead,
     handleRemoveNotification: syncDelete,
     handleClearRead: syncClearRead,
+    /** The recipes a press opens, read at the press. */
+    recipesNamedBy: (notification: Notification) =>
+      heldNotificationRecipesNow(notification.id, null),
   };
 };
