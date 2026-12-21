@@ -365,8 +365,9 @@ type AdditionCostAnalytics {
   """
   The average cost of one unit restocked, one per currency and unit, rounded
   to the currency's minor unit. Costs in different currencies, or of
-  different units, are never averaged together; a restock that named no unit
-  is in none.
+  different units, are never averaged together. A restock that named no unit
+  is in none, nor is one that nobody stated the amount of: its cost is in
+  totalSpentByCurrency alone.
   """
   averageUnitCosts: [UnitPrice!]!
   """
@@ -400,7 +401,7 @@ input AdjustPantryItemQuantityInput {
   keeps it as stated. A count lost is drawn from the held batches in
   proportion, at their cost, as an ADJUSTMENT; a count found joins as a new
   batch valued at the stack's unitCost, its known value over every unit held
-  (uncosted when no batch is costed), recorded as a RESTOCK correction.
+  (uncosted when unitCost is null), recorded as a RESTOCK correction.
   """
   quantity: QuantityInput!
   """Why the adjustment was made (required for audit trail)"""
@@ -7740,8 +7741,9 @@ input ItemRefInput @oneOf {
   An item typed for the line: one the caller typed before under that name,
   else created under its client-minted id with the packaging InlineItemInput
   describes. A catalog item is never taken by name, so the line shows no
-  catalog photo or price; send a picked suggestion's itemId for one. Its upc
-  is not read here: a scanned product is named by variationId.
+  catalog photo, and a suggestedPrice drawn from the catalog is a
+  substitute's; send a picked suggestion's itemId for one. Its upc is not
+  read here: a scanned product is named by variationId.
   """
   inline: InlineItemInput
   """A catalog item, by id"""
@@ -10012,7 +10014,8 @@ type Mutation {
   automatically. A loss is an ADJUSTMENT drawn from the held batches at their
   cost. A find is a RESTOCK correction: a count found is valued at the
   stack's unitCost, its known value over every unit held; weight found joins
-  its batches at their cost basis. Neither is consumption or a purchase. For
+  its batches at their cost basis. Stock whose unit cost is unknown is found
+  at no cost. Neither is consumption or a purchase. For
   a plain quantity set with no audit record, use updatePantryItemQuantity —
   the two are intentional variants: audited adjust vs. quick set.
   """
@@ -12068,27 +12071,37 @@ input PackageSizeCorrectionInput @oneOf {
 
 """
 A count of packages, each holding `size`. Counted stock (pieces, jars) takes the
-count in its own unit, with the size recorded on the batch. Stock counted by
-weight or volume takes count × size, converted into its unit through recorded
-facts only: directly within a dimension, across one only through a recorded
-density or the item's own conversion. A size that cannot be converted is
-refused on `stockAmount.packages.size`. With no size, a create or a move counts the
-packages in a counted stack of the item instead; a restock's stack is fixed,
-so it is refused there.
+count in its own unit, with the size recorded on the batch; packages naming no
+`unit` whose size is a count of what the stock counts are that many (1 package
+of 6 pc adds 6 pieces). Stock counted by weight or volume takes count × size,
+converted into its unit through recorded facts only: directly within a
+dimension, across one only through a recorded density or the item's own
+conversion. A size that cannot be converted is refused on
+`stockAmount.packages.size`. With no size, a create or a move counts the
+packages in a counted stack of the item instead; a restock's stack is fixed, so
+it is refused there. Packages stating neither `size` nor `unit` are priced
+over the whole package on record: the add's own `packageSize`, else the scanned
+barcode's size, the list line's, or the item's when it is one pack. With none
+of these, or sized by the list line's amount, they record what was paid and no
+price per unit.
 """
 input PackagesInput {
   """Whole packages; greater than zero."""
   count: Int!
   """
   One package's net content, greater than zero, in a unit of measure such as
-  oz or g (a 22 oz jar is 22 oz); a unit no symbol finds is refused.
-  Omitted: the list line's stated size, else the
-  item's own PACKAGE size when the item is one pack (a product holding one
-  barcode), else, on a move, the list line's own amount as one package, and
-  on a restock, the stack's last purchase (one more of what was last bought).
-  One of these that cannot be expressed in the stack's unit is skipped; a size
-  the catalog only infers is never used. With none, a create or a move counts
-  the packages in a counted stack of the item; a restock is refused.
+  oz or g (a 22 oz jar is 22 oz), or the pieces it holds, which prices each
+  piece (1 bag of avocados holding 6 pc). On a create or a move naming no
+  `unit`, stock the item would otherwise weigh lands in those pieces. A unit
+  no symbol finds is refused. Omitted: the list line's stated size, or on a
+  create the size the scanned barcode records, else the item's own PACKAGE size
+  when the item is one pack (a product holding one barcode), else, on a move or
+  a receipt line kept out of the pantry, the list line's own amount as one
+  package, and on a restock, the stack's last purchase (one more of what was
+  last bought). One of these that cannot be expressed in the stack's unit is
+  skipped; a size the catalog only infers is never used. With none, a create or
+  a move counts the packages in a counted stack of the item; a restock is
+  refused.
   """
   size: QuantityInput
   """
@@ -12543,7 +12556,9 @@ type PantryItem {
   
   Null, not zero, when no remaining batch carries a known cost: an unpriced
   pantry has no average, and reporting one as $0.00 is worse than reporting
-  nothing. For what a particular acquisition cost, read its batch.
+  nothing. Null too while a remaining batch's price is known only as a total,
+  nobody having stated how much it bought: totalCost still holds that value.
+  For what a particular acquisition cost, read its batch.
   """
   unitCost: UnitPrice
   """
@@ -12665,14 +12680,16 @@ type PantryItemBatch {
   
   This is the term the parent item's derived value is summed from. Null when
   the cost was never known, which is why an unpriced batch leaves the stack's
-  value incomplete rather than dragging it toward zero.
+  value incomplete rather than dragging it toward zero; and null when
+  unitPrice is null beside a totalPrice, whose value the stack still counts.
   """
   unitCostBasis: UnitPrice
   """
   What was paid per one of the unit ENTERED at intake (the shopper's receipt
   figure), in that unit. A record of the purchase, unchanged as the batch is
-  drawn down or its stack changes unit. Null when no cost was recorded, or on
-  a batch whose entered unit was never known.
+  drawn down or its stack changes unit. Null when no cost was recorded, when
+  nobody stated how much totalPrice bought (2 packages of no stated size), or
+  on a batch whose entered unit was never known.
   """
   unitPrice: UnitPrice
   """When the batch last changed"""
@@ -13007,7 +13024,7 @@ type PantryItemUsage {
   """
   unitLabel: String!
   """
-  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one of quantityUsed's unit; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
+  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one of quantityUsed's unit; never an estimate. Null when the price is unknown (0 is a known price), when nobody stated how much totalPrice bought, and on every other row.
   """
   unitPrice: UnitPrice
   """
@@ -13814,7 +13831,9 @@ type Purchase {
   The store's name when the purchase was recorded; null when no store was
   """
   storeName: String
-  """Null with unitPrice."""
+  """
+  What was paid. Null when no price was observed: the purchase still counts, its cost unknown rather than zero.
+  """
   totalPrice: CurrencyAmount
   """
   The label shown for quantity.unit, as stored when the purchase was recorded and the same in every language: the list line's label, else the unit's symbol, which the client renders in its own language
@@ -13822,8 +13841,8 @@ type Purchase {
   unitLabel: String!
   """
   The price per one of quantity's unit. Null when the price was never
-  observed — a line moved to the pantry or marked purchased without one.
-  The purchase still counts; its amount is unknown rather than zero.
+  observed — a line moved to the pantry or marked purchased without one —
+  and when only the total is known, nobody having stated how much it bought.
   """
   unitPrice: UnitPrice
   """
@@ -14119,7 +14138,8 @@ type Query {
   diet. A held copy is judged by its ingredients, a catalog card by its name
   and ingredient names, and a card whose ingredients are unknown is left out
   for anyone it could harm. While screening, up to twice first cards are
-  read, and the page holds fewer than first only when fewer pass.
+  read, at most the 25 the ranking returns, and the page holds fewer than
+  first only when fewer pass.
   
   With filters, the catalog is asked only for recipes that pass them, ranked
   the same way, so a match below the first unfiltered page is still found.
@@ -14928,8 +14948,16 @@ input ReceiptCheckInLineInput {
   False records the purchase, ticks its list line, and leaves the pantry as it is; true when omitted
   """
   shouldAddToPantry: Boolean
-  """What was bought: an amount in a unit, or a count of packages"""
-  stockAmount: StockAmountInput!
+  """
+  What was bought: an amount in a unit, or a count of packages. Omitted or null
+  when the receipt prints no amount for a line that names its shoppingListItemId:
+  the list line's own amount is recorded and stocked (what its tick recorded,
+  else what it planned). With existingPurchase, the purchase's own amount
+  stands. Either way totalPrice is kept in full and no price per unit is
+  observed, since the receipt never said how much it bought. Any other line
+  leaving it out fails with VALIDATION_FAILED on stockAmount.
+  """
+  stockAmount: StockAmountInput
   """
   The total paid for the line, after any discount. Absent or null when the
   price is unknown: the purchase and its stock are recorded with no cost, no
@@ -15948,7 +15976,9 @@ input RecipeFilters {
   includeDeleted: Boolean
   """Intolerances to exclude (searchRecipesConnection)"""
   intolerances: [Intolerance!]
-  """Maximum total ready time (searchRecipesConnection)"""
+  """
+  Maximum total ready time in minutes, at least 1 (searchRecipesConnection)
+  """
   maxReadyTimeMinutes: Int
   """
   Only recipes stating a category that suits this meal, as recipeSuggestions
@@ -16314,9 +16344,9 @@ enum RecipeIngredientStockState {
   """Too little stock is left, or none."""
   SHORT
   """
-  It cannot be judged: known stock falls short and a stack holds an amount the
-  ingredient's unit cannot express, or the ingredient has no catalog item and
-  is not a pantry basic.
+  It cannot be judged: known stock in date falls short and a stack holds an
+  amount the ingredient's unit cannot express, or the ingredient has no
+  catalog item and is not a pantry basic.
   """
   UNCERTAIN
   """
@@ -16412,8 +16442,8 @@ type RecipePantryMatch {
   """
   shortIngredients: [RecipeIngredient!]!
   """
-  The ingredients that cannot be judged: known stock falls short and a stack
-  holds an amount the ingredient's unit cannot express (loaves against
+  The ingredients that cannot be judged: known stock in date falls short and a
+  stack holds an amount the ingredient's unit cannot express (loaves against
   grams), or the ingredient has no catalog item and is not a pantry basic.
   """
   uncertainIngredients: [RecipeIngredient!]!

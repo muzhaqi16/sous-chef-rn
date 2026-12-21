@@ -22,6 +22,8 @@ import {
 import type { Store } from '#entities/store/domain/store';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
+import { stockAmountInputOf } from '#entities/pantryItem/stockAmountInput';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 import { localMoveRow } from '#entities/shoppingList/localMove';
 import type { CheckInLineToSend } from './checkInLine';
 import {
@@ -162,7 +164,8 @@ export const localCheckInLines = (
         })
       : localIntakeRow(pantryId, itemName, {
           item: input.item,
-          stockAmount: input.stockAmount,
+          stockAmount:
+            input.stockAmount ?? stockAmountInputOf(amount, PIECE_REF),
           purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
         });
     const stack = { id: pantryItemId, row };
