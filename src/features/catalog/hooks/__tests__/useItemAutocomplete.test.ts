@@ -291,14 +291,17 @@ describe('useItemAutocomplete', () => {
       }),
     ]);
 
-    act(() => picker.result.current.handleSearchTermChange('cr'));
+    // Found as either row spells it.
+    for (const typed of ['cr', 'creme', 'crème']) {
+      act(() => picker.result.current.handleSearchTermChange(typed));
 
-    expect(picker.result.current.displayItems).toEqual([
-      expect.objectContaining({
-        name: 'Crème fraîche',
-        defaultUnit: expect.objectContaining({ symbol: 'pc' }),
-      }),
-    ]);
+      expect(picker.result.current.displayItems).toEqual([
+        expect.objectContaining({
+          name: 'Crème fraîche',
+          defaultUnit: expect.objectContaining({ symbol: 'pc' }),
+        }),
+      ]);
+    }
   });
 
   it('offers a fresh picker what was seen, until the person signs out', async () => {
