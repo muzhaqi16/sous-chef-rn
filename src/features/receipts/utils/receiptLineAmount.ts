@@ -1,5 +1,4 @@
 import type { UnitType } from '#domain/measure';
-import type { HeldUnit } from '#domain/stockAmount';
 import { resolveIntakeDraft, type IntakeFacts } from '#domain/intakeDraft';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
 
@@ -26,9 +25,9 @@ export type ReceiptLineAmount =
 /**
  * What a receipt line bought, as stated; the API does the package arithmetic.
  * A stated size wins over the list; a typed unit is the list line's; a unitless
- * count is as its stack counts (never 1 g of cheese). Against a list line in a
- * unit, one bought, or a count equal to the list's, is in that unit; any other
- * count is packages, which a counted line asks about (cartons or eggs?).
+ * count is that many as sold, contents unknown (a bag of avocados is no piece).
+ * Against a list line in a unit, one bought, or a count equal to the list's, is
+ * in that unit; any other count is packages, which a counted line asks about.
  */
 export function receiptLineAmount(
   choice: Pick<
@@ -36,14 +35,10 @@ export function receiptLineAmount(
     'quantity' | 'unitId' | 'unitText' | 'packageSize'
   >,
   listLine: ListLineAmount | undefined,
-  heldUnit: HeldUnit,
 ): ReceiptLineAmount {
   const { quantity, unitId, unitText, packageSize } = choice;
   const stated = (facts: IntakeFacts, fromList = false): ReceiptLineAmount => {
-    const { amount, unresolved } = resolveIntakeDraft({
-      purchased: facts,
-      heldUnit,
-    });
+    const { amount, unresolved } = resolveIntakeDraft({ purchased: facts });
     if (amount) return { amount, fromList };
     return { needs: unresolved.includes('unit') ? 'unit' : 'quantity' };
   };
@@ -68,7 +63,7 @@ export function receiptLineAmount(
   }
   if (!Number.isInteger(quantity)) return { needs: 'unit' };
   const unit = listLine?.unit;
-  if (!unit) return stated({ quantity });
+  if (!unit) return stated({ quantity, intent: 'packages' });
   const asked = listLine.quantity ?? 1;
   const counted = unit.type === 'COUNT';
   if (quantity === 1 || (counted && quantity === asked)) {

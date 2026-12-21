@@ -1709,7 +1709,7 @@ describe('useReceiptReview', () => {
       expect(review().rows[0]).not.toHaveProperty('fromList');
     });
 
-    it('counts a line no unit names in the counted stack the pantry holds', async () => {
+    it('states a line no unit names as that many sold, whatever the pantry counts it in', async () => {
       const { chooseOnList, addChosen, sentLines } = await setupOnList({
         held: [
           {
@@ -1722,10 +1722,9 @@ describe('useReceiptReview', () => {
       await chooseOnList({ 1: MILK });
       await addChosen();
 
+      // One carton, or a crate of them? Only a stated size says.
       expect(sentLines()).toEqual([
-        expect.objectContaining({
-          stockAmount: { measured: { value: 1, unit: { id: 'unit-carton' } } },
-        }),
+        expect.objectContaining({ stockAmount: { packages: { count: 1 } } }),
       ]);
     });
 

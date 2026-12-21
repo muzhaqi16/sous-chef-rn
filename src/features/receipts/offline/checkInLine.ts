@@ -123,7 +123,7 @@ function checkInLineOf({
 }: CheckInLineSource): CheckInLine {
   const item = itemOf(choice, ids);
   if (!item) return { needs: 'item' };
-  const bought = receiptLineAmount(choice, listLine, heldUnit);
+  const bought = receiptLineAmount(choice, listLine);
   if ('needs' in bought) return { needs: bought.needs };
   const { amount } = bought;
   const discount =

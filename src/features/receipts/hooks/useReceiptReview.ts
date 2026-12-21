@@ -483,9 +483,7 @@ export function useReceiptReview() {
       : undefined;
     const listLine = links.get(line.index);
     const asked = askedBy(listLine, units);
-    // A linked line in a unit reads its amount without the held stack.
-    const bought =
-      choice && asked ? receiptLineAmount(choice, listLine, null) : null;
+    const bought = choice && asked ? receiptLineAmount(choice, listLine) : null;
     const measured =
       bought && 'amount' in bought && bought.fromList
         ? bought.amount.measured

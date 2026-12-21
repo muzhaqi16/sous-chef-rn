@@ -25,7 +25,6 @@ const CARTON_OF_MILK = {
   unitText: 'fl oz',
 };
 const MILK_PACK = { netWeight: 64, netWeightUnitId: 'unit-us-fl-oz' };
-const HELD_IN_PIECES = { id: 'unit-pc', type: 'COUNT' as const };
 
 describe('receiptLineAmount', () => {
   it.each([
@@ -33,7 +32,6 @@ describe('receiptLineAmount', () => {
       'a picked unit is that amount',
       line(2.21, { unitId: 'unit-lb' }),
       undefined,
-      null,
       {
         amount: { measured: { quantity: 2.21, unitId: 'unit-lb' } },
         fromList: false,
@@ -43,7 +41,6 @@ describe('receiptLineAmount', () => {
       'a typed unit names the list line it links to',
       line(1.5, { unitText: 'lb' }),
       LIST_IN_POUNDS,
-      null,
       {
         amount: { measured: { quantity: 1.5, unitId: 'unit-lb' } },
         fromList: false,
@@ -53,19 +50,8 @@ describe('receiptLineAmount', () => {
       'IN-03: a printed 2.21 lb is what was bought, not the 2 lb the list asked',
       line(2.21, { unitId: 'unit-lb' }),
       LIST_IN_POUNDS,
-      null,
       {
         amount: { measured: { quantity: 2.21, unitId: 'unit-lb' } },
-        fromList: false,
-      },
-    ],
-    [
-      'IN-02: six cans the pantry counts in cans are six cans',
-      line(6),
-      undefined,
-      { id: 'unit-can', type: 'COUNT' as const },
-      {
-        amount: { measured: { quantity: 6, unitId: 'unit-can' } },
         fromList: false,
       },
     ],
@@ -73,38 +59,24 @@ describe('receiptLineAmount', () => {
       'a typed unit with no line resolves to nothing',
       line(1.5, { unitText: 'lb' }),
       undefined,
-      null,
       { needs: 'unit' },
     ],
     [
       'one with no unit is one package, never one of the tracking unit',
       line(1),
       undefined,
-      null,
       { amount: { packages: { count: 1 } }, fromList: false },
     ],
     [
       'two with no unit is two packages',
       line(2),
       undefined,
-      null,
       { amount: { packages: { count: 2 } }, fromList: false },
-    ],
-    [
-      'a count the pantry holds in pieces is that many pieces',
-      line(2),
-      undefined,
-      HELD_IN_PIECES,
-      {
-        amount: { measured: { quantity: 2, unitId: 'unit-pc' } },
-        fromList: false,
-      },
     ],
     [
       "a bare 1 against a list line in a unit is the list's amount",
       line(1),
       LIST_IN_POUNDS,
-      null,
       {
         amount: { measured: { quantity: 2, unitId: 'unit-lb' } },
         fromList: true,
@@ -115,7 +87,6 @@ describe('receiptLineAmount', () => {
       'a bare 1 against a counted list line is the list amount, never one piece',
       line(1),
       LIST_OF_EGGS,
-      HELD_IN_PIECES,
       {
         amount: { measured: { quantity: 12, unitId: 'unit-pc' } },
         fromList: true,
@@ -125,7 +96,6 @@ describe('receiptLineAmount', () => {
       'a count equal to a counted list line is in its unit',
       line(12),
       LIST_OF_EGGS,
-      null,
       {
         amount: { measured: { quantity: 12, unitId: 'unit-pc' } },
         fromList: true,
@@ -136,7 +106,6 @@ describe('receiptLineAmount', () => {
       'any other count against a counted list line is asked',
       line(2),
       LIST_OF_EGGS,
-      null,
       { needs: 'amount' },
     ],
     [
@@ -144,42 +113,36 @@ describe('receiptLineAmount', () => {
       'a count against a weighed list line is that many packages',
       line(3),
       LIST_IN_POUNDS,
-      null,
       { amount: { packages: { count: 3 } }, fromList: false },
     ],
     [
       'a count against a list line with no unit is that many packages',
       line(2),
       LIST_WITHOUT_UNIT,
-      null,
       { amount: { packages: { count: 2 } }, fromList: false },
     ],
     [
       'a unit with no usable amount asks for the quantity, not a unit',
       line(0, { unitId: 'unit-lb' }),
       undefined,
-      null,
       { needs: 'quantity' },
     ],
     [
       'a part of something no unit names is refused',
       line(0.5),
       undefined,
-      null,
       { needs: 'unit' },
     ],
     [
       'a part against a list line in a unit is refused too',
       line(0.5),
       LIST_IN_POUNDS,
-      null,
       { needs: 'unit' },
     ],
     [
       'IN-01: a printed 64 fl oz carton is one package holding it, whatever the list asked',
       { ...line(1), packageSize: CARTON_OF_MILK },
       LIST_IN_POUNDS,
-      null,
       {
         amount: { packages: { count: 1, size: MILK_PACK } },
         fromList: false,
@@ -192,7 +155,6 @@ describe('receiptLineAmount', () => {
         packageSize: CARTON_OF_MILK,
       },
       undefined,
-      null,
       {
         amount: {
           packages: { count: 2, size: MILK_PACK, unitId: 'unit-carton' },
@@ -204,24 +166,21 @@ describe('receiptLineAmount', () => {
       'a size whose unit is not resolved asks for it',
       { ...line(1), packageSize: { ...CARTON_OF_MILK, unitId: null } },
       undefined,
-      null,
       { needs: 'sizeUnit' },
     ],
     [
       'a typed count unit that is not resolved asks for it',
       { ...line(1, { unitText: 'carton' }), packageSize: CARTON_OF_MILK },
       undefined,
-      null,
       { needs: 'unit' },
     ],
     [
       'part of a package is refused',
       { ...line(0.5), packageSize: CARTON_OF_MILK },
       undefined,
-      null,
       { needs: 'quantity' },
     ],
-  ])('%s', (_case, choice, listLine, heldUnit, expected) => {
-    expect(receiptLineAmount(choice, listLine, heldUnit)).toEqual(expected);
+  ])('%s', (_case, choice, listLine, expected) => {
+    expect(receiptLineAmount(choice, listLine)).toEqual(expected);
   });
 });
