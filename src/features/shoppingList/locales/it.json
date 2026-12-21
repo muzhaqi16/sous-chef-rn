@@ -312,7 +312,9 @@
     "noListsAction": "Crea lista",
     "emptyTitle": "Nessun articolo in questa lista",
     "emptyDescription": "Aggiungi alcuni articoli per iniziare",
-    "noAddPermission": "Non hai il permesso di aggiungere articoli a questa lista"
+    "noAddPermission": "Non hai il permesso di aggiungere articoli a questa lista",
+    "shareOfferTitle": "Fai la spesa con qualcuno?",
+    "shareOfferBody": "Condividi questa lista per aggiungere e spuntare articoli insieme."
   },
   "shoppingListTabs": {
     "clearPurchasedTitle": "Cancella tutti gli articoli acquistati",

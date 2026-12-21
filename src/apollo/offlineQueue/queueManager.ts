@@ -1,6 +1,7 @@
 import { getApolloClient, requireApolloClient } from '#apollo/clientRegistry';
 import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import { signedInUserId } from '#store/accessors';
+import { phoneOwnsRows } from '#store/deviceProfile';
 import {
   isApiUnavailable,
   isDeviceOnline,
@@ -204,6 +205,15 @@ export class QueueManager {
         reason: 'no_authenticated_user',
       });
       Telemetry.debug('Queue drain skipped: no authenticated user');
+      return;
+    }
+
+    // The account's copy of the rows comes with its feed, once the phone's own
+    // are handed over: a replay's answer has nowhere to land until then.
+    if (phoneOwnsRows()) {
+      Telemetry.increment('offline_queue_drain_skipped_total', 1, {
+        reason: 'device_upload',
+      });
       return;
     }
 
@@ -1243,7 +1253,7 @@ export class QueueManager {
     // pending writes are never restored, as `getPendingWrites` reads this user.
     const queueUser = queueStore.getCurrentUserId();
     if (queueUser !== userId) {
-      this.onUserChange(userId, queueUser);
+      this.onUserChange(userId);
       return;
     }
     if (queueStore.revivePendingAuthErrors(userId) === 0) return;
@@ -1311,32 +1321,28 @@ export class QueueManager {
     logger.info('📴 Queue: Network offline, queue processing paused');
   }
 
-  onUserChange(newUserId: string | null, previousUserId: string | null): void {
-    if (previousUserId && previousUserId !== newUserId) {
-      logger.info(
-        `🔄 Queue: User changed from ${previousUserId} to ${newUserId}, clearing old queue`,
-      );
-      queueStore.clearQueueForUser(previousUserId);
+  /**
+   * `userId` is signed in: what they left waiting shows and replays, and what
+   * anyone else left goes.
+   */
+  onUserChange(userId: string): void {
+    queueStore.keepOnlyUser(userId);
+    queueStore.setCurrentUserId(userId);
+
+    // A sign-in is what makes an auth-parked write replayable again, and both
+    // a fresh login and a same-user re-login funnel through here.
+    queueStore.revivePendingAuthErrors(userId);
+
+    // A session end cleared the pending writes; a same-user sign-in keeps its queue.
+    const client = getApolloClient();
+    if (client) {
+      pendingWritesOf(client.cache).restore(queueStore.getPendingWrites());
     }
 
-    if (newUserId) {
-      queueStore.setCurrentUserId(newUserId);
-
-      // A sign-in is what makes an auth-parked write replayable again, and both
-      // a fresh login and a same-user re-login funnel through here.
-      queueStore.revivePendingAuthErrors(newUserId);
-
-      // A session end cleared the pending writes; a same-user sign-in keeps its queue.
-      const client = getApolloClient();
-      if (client) {
-        pendingWritesOf(client.cache).restore(queueStore.getPendingWrites());
-      }
-
-      if (isDeviceOnline()) {
-        this.processQueue().catch(error => {
-          logger.error('Failed to process queue on user change:', error);
-        });
-      }
+    if (isDeviceOnline()) {
+      this.processQueue().catch(error => {
+        logger.error('Failed to process queue on user change:', error);
+      });
     }
   }
 
@@ -1365,4 +1371,6 @@ registerSessionTeardown('offline-queue', () => {
   // The store is write-through over an in-RAM mirror. Dropping the mirror keeps
   // it from outliving the blob and answering the next session from memory.
   queueStore.invalidateCache();
+  // The entries wait under their user's id; no one else on this phone reads them.
+  queueStore.clearCurrentUserId();
 });

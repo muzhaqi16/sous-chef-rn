@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useEffectEvent, useState } from 'react';
 import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Animated, {
   type CSSTransitionProperties,
@@ -24,6 +24,8 @@ const sized = (height: number | undefined, open: boolean): ViewStyle => ({
 
 interface RevealProps {
   open: boolean;
+  /** Told how it stands once it has slid open or shut. */
+  onRest?: (open: boolean) => void;
   children: React.ReactNode;
 }
 
@@ -35,7 +37,7 @@ interface RevealProps {
  * in as it opens. It clips only while it moves, so content at rest keeps its
  * shadow, and closed it renders nothing.
  */
-export const Reveal: React.FC<RevealProps> = ({ open, children }) => {
+export const Reveal: React.FC<RevealProps> = ({ open, onRest, children }) => {
   // Reanimated's CSS transitions ignore reduce motion.
   const motionEnabled = useMotionEnabled();
   const [startedOpen, setStartedOpen] = useState(open);
@@ -50,8 +52,10 @@ export const Reveal: React.FC<RevealProps> = ({ open, children }) => {
     setResting(false);
   }
 
+  const tellRest = useEffectEvent(() => onRest?.(open));
   useEffect(() => {
     const timer = setTimeout(() => {
+      tellRest();
       if (open) {
         setResting(true);
         return;

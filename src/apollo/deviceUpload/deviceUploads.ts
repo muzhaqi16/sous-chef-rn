@@ -42,7 +42,7 @@ export const NOTHING_SENT: RowSends = { create: null, details: [] };
 
 export interface UploadContext {
   account: UploadAccount;
-  /** Every row of `table` the phone holds, for a create that carries them. */
+  /** Every row of `table` the phone holds: a create may carry them, or name one. */
   rowsOf<TRow>(table: RowTable<TRow, unknown>): readonly TRow[];
   /** Whether the account holds a row sent earlier, with every detail of it. */
   isWhole(row: UploadedRowRef): boolean;

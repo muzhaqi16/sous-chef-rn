@@ -4,6 +4,7 @@ import { categoryRows } from '#entities/category/categoryRows.generated';
 import { cachedRecord } from '#replica/cachedRecord';
 import type { CaptureContext } from '#replica/pendingWrite';
 import type { RowRead } from '#replica/rowWrites';
+import { piecesHeld } from '#entities/unit/domain/piecesHeld';
 import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
 import {
   heldStorageLocation,
@@ -57,6 +58,21 @@ function countedIn(
   return piece ? unitRef(piece.id) : fields.trackingUnit;
 }
 
+/** What packs of `size` hold together, where the stack is counted in it. */
+const piecesIn = (
+  read: RowRead,
+  size: LocalPantryItem['packageSize'],
+  amount: number | null,
+  unitId: string,
+): number | null =>
+  size && amount !== null && unitId
+    ? piecesHeld(
+        { amount, unitId: size.netWeightUnitId },
+        unitId,
+        unitsReadIn(read, [unitId, size.netWeightUnitId]),
+      )?.quantity ?? null
+    : null;
+
 /** The category an add keeps, as its item's own. */
 function categoriesOf(
   read: RowRead,
@@ -93,14 +109,17 @@ export function completeLocalStack(
   row: LocalPantryItem,
   now: string,
 ): PantryItemFields {
-  const quantity = row.quantity ?? 1;
+  const count = row.quantity ?? 1;
   const unit = countedIn(read, row.unitId, ownsRows);
-  const size = row.packageSize;
-  const remaining = size
+  const remaining = row.packageSize
     ? row.remainingNetWeight === undefined
-      ? quantity * size.netWeight
+      ? count * row.packageSize.netWeight
       : row.remainingNetWeight
     : null;
+  // Packs of the unit the stack is counted in are what they hold, unsized.
+  const pieces = piecesIn(read, row.packageSize, remaining, unit.id);
+  const quantity = pieces ?? count;
+  const size = pieces === null ? row.packageSize : null;
   // Figures the write states are in the stack's own unit, as the server holds them.
   const inUnit = (value: number) => figureIn(value, unit.id);
   const cost = row.costPerUnit;
@@ -173,7 +192,11 @@ export function completeLocalStack(
           __typename: 'UnitPrice',
           money: {
             __typename: 'CurrencyAmount',
-            amount: decimalOf(cost.amount, RATE_SCALE),
+            // Stated for one pack, and held for one of what the stack counts.
+            amount: decimalOf(
+              pieces ? (cost.amount * count) / pieces : cost.amount,
+              RATE_SCALE,
+            ),
             currencyCode: cost.currencyCode,
           },
           per: inUnit(1),
@@ -182,7 +205,7 @@ export function completeLocalStack(
     totalCost: cost
       ? {
           __typename: 'CurrencyAmount',
-          amount: decimalOf(cost.amount * quantity, AMOUNT_SCALE),
+          amount: decimalOf(cost.amount * count, AMOUNT_SCALE),
           currencyCode: cost.currencyCode,
         }
       : null,

@@ -203,6 +203,31 @@ describe('completeLocalStack', () => {
     });
   });
 
+  it('counts packs of the stack’s own unit as what they hold, at what they cost', () => {
+    const bought = {
+      itemName: 'Muffins',
+      quantity: 2,
+      unitId: 'unit-pc',
+      costPerUnit: { amount: 5, currencyCode: 'EUR' },
+    };
+    const inPacksOf = (netWeightUnitId: string) =>
+      stackOf({ ...bought, packageSize: { netWeight: 4, netWeightUnitId } });
+
+    expect(inPacksOf('unit-pc')).toMatchObject({
+      quantity: { value: 8 },
+      packageSize: null,
+      remaining: null,
+      unitCost: { money: { amount: '1.25' } },
+      totalCost: { amount: '10' },
+    });
+    // A pack of anything else is one of the stack's own, sized by it.
+    expect(inPacksOf('unit-oz')).toMatchObject({
+      quantity: { value: 2 },
+      packageSize: { value: 4, unitId: 'unit-oz' },
+      totalCost: { amount: '10' },
+    });
+  });
+
   // Offline, the row is all there is until the queue drains: a picked
   // location must place it, as a typed one does.
   it('shows a picked location as the device holds it', () => {

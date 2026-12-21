@@ -1,4 +1,5 @@
 import { readOnPhone } from '../phoneReading';
+import { receiptReviewLines, seedChoice } from '../receiptReviewLines';
 
 const TODAY = '2026-10-30';
 
@@ -98,5 +99,83 @@ describe('a store printed with its ZIP on the street row', () => {
 
   it('reads its dollars as the currency its address places', () => {
     expect(reading()?.parsed.currency).toBe('USD');
+  });
+});
+
+describe('a pack printed by its count', () => {
+  it('is one package of its pieces, at the price of the pack', () => {
+    const reading = readOnPhone(
+      [
+        [
+          'MAPLE ROW MARKET',
+          'EGGS LG 12CT 6.00',
+          '4 ct. Muffins 5.00',
+          'WATER *40/.5WATER* 4.00',
+          'BREAD 2.00',
+          'SUBTOTAL 17.00',
+          'TOTAL 17.00',
+        ].join('\n'),
+      ],
+      TODAY,
+      'monthFirst',
+    );
+    const pack = (pieces: number, price: number) =>
+      expect.objectContaining({
+        quantity: 1,
+        unitText: '',
+        packageSize: { quantity: pieces, unitId: null, unitText: 'pc' },
+        price,
+      });
+
+    expect(
+      receiptReviewLines(reading?.parsed ?? { lines: [] }).map(seedChoice),
+    ).toEqual([
+      pack(12, 6),
+      pack(4, 5),
+      pack(40, 4),
+      expect.not.objectContaining({ packageSize: expect.anything() }),
+    ]);
+  });
+});
+
+describe('a receipt that opens its items with the store’s own numbers', () => {
+  it('reads each as the line’s code, out of its name', () => {
+    expect(
+      itemsOf([
+        'MAPLE ROW MARKET',
+        'E 7812 YELLOW ONION 4.99',
+        'E 27003 STRAWBERRIES 6.99',
+        'E 51251 BREAD 4.49',
+        'SUBTOTAL 16.47',
+        'TOTAL 16.47',
+      ]),
+    ).toEqual([
+      { product: 'YELLOW ONION', code: '7812' },
+      { product: 'STRAWBERRIES', code: '27003' },
+      { product: 'BREAD', code: '51251' },
+    ]);
+  });
+});
+
+describe('a reading a few cents off its printed total', () => {
+  it('is not accepted, and says what it counted against the print', () => {
+    expect(
+      readOnPhone(
+        [
+          [
+            'MAPLE ROW MARKET',
+            'BREAD 2.00',
+            'MILK 3.00',
+            'SUBTOTAL 5.03',
+            'TOTAL 5.03',
+          ].join('\n'),
+        ],
+        TODAY,
+        'monthFirst',
+      ),
+    ).toMatchObject({
+      accepted: false,
+      totalsGap: { counted: 5, printed: 5.03 },
+    });
   });
 });

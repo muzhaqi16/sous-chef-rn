@@ -1,6 +1,8 @@
 import { useTranslation } from '#i18n';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
+import { piecesHeld } from '#entities/unit/domain/piecesHeld';
+import { useUnitIndex } from '#entities/unit/unitData';
 import { contentsOf } from '#domain/stockAmount';
 import { statedContents } from '#utils/packageContents';
 import { parseFractionalInput } from '#utils/fractionUtils';
@@ -21,6 +23,7 @@ export function usePantryItemSubmission({
   const { addItem, adding } = usePantryIntake(pantryId);
   const asksCost = useBudgetAndPricesEnabled();
   const preferredCurrency = usePreferredCurrency();
+  const units = useUnitIndex();
 
   const handleConfirm = async ({
     itemName,
@@ -53,15 +56,18 @@ export function usePantryItemSubmission({
     const quantity = parseFractionalInput(quantityInput);
     if (quantity === null) return;
 
+    const contents = statedContents({
+      unitType,
+      sizeInput,
+      sizeUnitDisplay,
+      sizeUnitId,
+      sizeUnitType,
+    });
+    const pack = contents && piecesHeld(contents, unitId, units);
     const { packageSize, measurementProfile } = contentsOf(
-      statedContents({
-        unitType,
-        sizeInput,
-        sizeUnitDisplay,
-        sizeUnitId,
-        sizeUnitType,
-      }),
+      pack ? null : contents,
     );
+    const landsIn = pack?.unitId ?? unitId;
 
     // Sent only when the user gave some: `storeId` comes from a picked store
     // (no free-text store name), and `acquisitionMethod` rides along with any
@@ -75,11 +81,15 @@ export function usePantryItemSubmission({
       parsedCost !== undefined && !isNaN(parsedCost) && parsedCost > 0
         ? parsedCost
         : undefined;
-    // A typed cost is in the account's currency, as the form shows it.
+    // A typed cost is in the account's currency, as the form shows it, and for
+    // one of what was counted: a pack's is shared by its pieces.
     const cost =
       costValue === undefined
         ? undefined
-        : { amount: costValue, currencyCode: preferredCurrency };
+        : {
+            amount: costValue / (pack?.quantity ?? 1),
+            currencyCode: preferredCurrency,
+          };
     const purchase =
       storeId || costValue !== undefined || acquisitionMethod !== 'PURCHASED'
         ? {
@@ -98,7 +108,12 @@ export function usePantryItemSubmission({
       : undefined;
     const input = {
       // The form resolves a typed unit before it submits and refuses text no unit has.
-      amount: { measured: { quantity, unit: unitId ? { id: unitId } : null } },
+      amount: {
+        measured: {
+          quantity: quantity * (pack?.quantity ?? 1),
+          unit: landsIn ? { id: landsIn } : null,
+        },
+      },
       storage: {
         storageState,
         condition,

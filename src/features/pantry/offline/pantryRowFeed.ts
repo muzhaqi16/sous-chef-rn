@@ -15,8 +15,14 @@ import {
   PantryReplicaSnapshotDocument,
 } from './pantryReplica.generated';
 
+/** A stack's own row and the batches under it. */
+export const rowsOfStack = (store: RowStore, stackId: string): RowKey[] => [
+  { table: PANTRY_ITEM_TABLE.name, id: stackId },
+  ...heldUnder(store, PANTRY_ITEM_BATCH_TABLE.name, 'pantryItemId', [stackId]),
+];
+
 /** A pantry's own row, its stacks, and the batches under them. */
-function rowsOfPantry(store: RowStore, pantryId: string): RowKey[] {
+export function rowsOfPantry(store: RowStore, pantryId: string): RowKey[] {
   const stacks = heldUnder(store, PANTRY_ITEM_TABLE.name, 'pantryId', [
     pantryId,
   ]);

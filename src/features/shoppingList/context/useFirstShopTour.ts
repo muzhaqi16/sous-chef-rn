@@ -55,6 +55,8 @@ interface FirstShopTourInput {
   addButtonRect: TargetRect | null;
   /** The List is out of focus, or a selector covers it. */
   isPaused: boolean;
+  /** What sits above the rows is sliding, and they move with it. */
+  rowsMoving?: boolean;
   /** @internal The wait before the first tip; 0 starts at once (tests). */
   startDelay?: number;
 }
@@ -72,6 +74,7 @@ export function useFirstShopTour({
   hasPurchasedToMove,
   addButtonRect,
   isPaused,
+  rowsMoving = false,
   startDelay,
 }: FirstShopTourInput) {
   const { t } = useTranslation();
@@ -181,7 +184,10 @@ export function useFirstShopTour({
     startDelay,
   });
 
+  // A row moved by what is above it lays out nothing, so its target is let go
+  // while it moves and measures again as it comes to rest.
   const wants = (key: FirstShopTarget, tab: ListTab) =>
+    !rowsMoving &&
     tabShown === tab &&
     (guide.activeRectKey === key ||
       (key === 'itemCard' &&

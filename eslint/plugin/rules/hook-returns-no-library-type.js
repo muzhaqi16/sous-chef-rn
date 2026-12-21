@@ -35,10 +35,14 @@ module.exports = {
     if (!services?.program) return {};
     const checker = services.program.getTypeChecker();
 
-    /** The Apollo type this type is, or holds within `depth` property steps. */
+    /**
+     * The Apollo type this type is, or holds within `depth` property steps.
+     * `seen` maps a type to the most steps it was walked with: met again with
+     * more left, it is walked further.
+     */
     const find = (type, at, depth, seen) => {
-      if (seen.has(type)) return null;
-      seen.add(type);
+      if ((seen.get(type) ?? -1) >= depth) return null;
+      seen.set(type, depth);
       const symbol = type.getSymbol();
       const named = apolloName(type.aliasSymbol) ?? apolloName(symbol);
       if (named) return named;
@@ -95,7 +99,7 @@ module.exports = {
         checker.getReturnTypeOfSignature(signature),
         tsNode,
         DEPTH,
-        new Set(),
+        new Map(),
       );
       if (type) {
         context.report({

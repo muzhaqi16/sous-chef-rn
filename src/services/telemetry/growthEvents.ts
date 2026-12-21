@@ -34,6 +34,13 @@ export function trackInviteShared(
   );
 }
 
+/** The offer to share a list nobody else sees yet: each once per list. */
+export function trackShareOffer(step: 'shown' | 'taken'): void {
+  Telemetry.trackEvent(
+    step === 'shown' ? 'list_share_offer_shown' : 'list_share_offer_taken',
+  );
+}
+
 /** `link`: a join link (or one carried through the install); `code`: typed. */
 export function trackJoined(
   target: InviteTarget,

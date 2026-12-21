@@ -80,7 +80,7 @@ async function arrive(
 const listsSent = (server: EdgeServer) =>
   server.requestsFor(CreateShoppingListDocument).length;
 
-/** The way out: offered only while adding isn't moving. */
+/** The way out: before anything is sent, then only while adding isn't moving. */
 const signOutButton = () => screen.queryByText(t('deviceUpload.signOut'));
 
 const expectMoving = () => {
@@ -106,6 +106,17 @@ describe('DeviceUploadScreen', () => {
       expect(
         screen.getByText(t('deviceUpload.askTitle', { email: EMAIL })),
       ).toBeVisible();
+      expect(listsSent(server)).toBe(0);
+    });
+
+    it('lets them out of it, with the phone’s data kept for the next account', async () => {
+      const server = await arrive('existing');
+
+      await userEvent.press(screen.getByText(t('deviceUpload.signOut')));
+
+      expect(useStore.getState().user).toBeNull();
+      expect(useStore.getState().deviceProfile?.id).toBe('device-1');
+      expect(storedDeviceProfile()?.leaving).toBeUndefined();
       expect(listsSent(server)).toBe(0);
     });
 

@@ -881,6 +881,17 @@ iOS to iOS, build over build — never against an Android device figure.
 | `bundle:ios` / `bundle:android` | Produce a production JS bundle + sourcemap |
 | `bundle:analyze`                | `source-map-explorer` over the bundle      |
 
+**Reference snapshot**
+
+`node scripts/generate-reference-snapshot.mjs [--url <graphql url>]` writes
+`src/features/catalog/offline/shippedReferenceRows.json`: the units, categories,
+currencies and store chains a phone with no account starts from, as the API's
+`REFERENCE` scope holds them. The scope is read signed in, with
+`SOUS_CHEF_TOKEN` in the environment, or `SOUS_CHEF_EMAIL` and
+`SOUS_CHEF_PASSWORD`, whose session ends with the run. Every request carries the
+app's API key: `SOUS_CHEF_API_KEY`, else `API_KEY` from `.env.production`. None
+of them is printed or written.
+
 **Housekeeping**
 
 | Command     | Description                           |

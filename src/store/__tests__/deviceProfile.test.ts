@@ -74,6 +74,14 @@ describe('using the app without an account', () => {
       'a root store that can’t be read',
       () => zustandStorage.setItem(STORAGE_KEY, '{'),
     ],
+    [
+      'its own record cut short',
+      () => {
+        const whole = storage.getString(DEVICE_PROFILE_KEY)!;
+        storage.set(DEVICE_PROFILE_KEY, whole.slice(0, whole.length / 2));
+        return Promise.resolve();
+      },
+    ],
   ])('survives %s', async (_, spoil) => {
     useStore.getState().setDeviceProfile(profile);
     await spoil();
@@ -81,6 +89,19 @@ describe('using the app without an account', () => {
     await relaunch();
 
     expect(viewerId()).toBe('device-1');
+  });
+
+  it('keeps the phone’s rows its own under someone new when its record says nothing, one person from then on', async () => {
+    storage.set(DEVICE_PROFILE_KEY, '{');
+
+    await relaunch();
+    const first = viewerId();
+    await relaunch();
+
+    expect(useStore.getState().isHydrated).toBe(true);
+    expect(phoneOwnsRows()).toBe(true);
+    expect(first).toEqual(expect.any(String));
+    expect(viewerId()).toBe(first);
   });
 
   it('is not there when the phone’s storage opened on its recovery copy', async () => {

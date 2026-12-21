@@ -131,7 +131,6 @@ interface ItemListProps {
     left?: SwipeAction[];
     right?: SwipeAction[];
   };
-  /** Called before a row-removing action runs, to prepare the layout animation. */
   /** The pull in progress, from `usePullToRefresh` with `onRefresh`. */
   refreshing?: boolean;
   onRefresh?: () => void;

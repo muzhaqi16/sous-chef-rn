@@ -8,21 +8,15 @@
 
 import { requireApolloClient } from '#apollo/clientRegistry';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { reconnectWebSocket } from '#apollo/links/wsLink';
 import { errorService, isTransportFailure } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import {
-  accountNavigationState,
   enterAppStage,
   holdPostSignInCredentials,
   recordAccountNavigationState,
   selectHomeAndPantry,
 } from '#store/navigationAccessors';
-import {
-  preferredCurrency,
-  setPreferredCurrency,
-} from '#store/preferenceAccessors';
 import { resolveNavTarget } from '#store/resolveNavTarget';
 import {
   discardSignIn,
@@ -44,7 +38,6 @@ import { recordSignIn } from '#store/tipAccessors';
 import { trackFunnelStep } from '#services/telemetry/growthEvents';
 import { registrationAcquisition } from '#services/telemetry/installReferral';
 import { attributeInstallTo } from '#store/installReferralAccessors';
-import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   ExchangeDeviceCredentialDocument,
   IssueDeviceCredentialDocument,
@@ -53,21 +46,14 @@ import {
 } from '#operations/auth/auth.generated';
 import { ensureDeviceId } from '#services/auth/deviceId';
 import { beginDeviceUpload } from '#services/auth/deviceProfile';
+import { applyRegionCurrencyDefault } from '#services/auth/regionCurrencyDefault';
 import { phoneOwnsRows, recordSignUpOnPhone } from '#store/deviceProfile';
 import {
   Account_RowFragmentDoc,
   type Account_RowFragment,
 } from '#entities/account/account.generated';
-import {
-  landAccountAnswer,
-  landRawAccountRow,
-} from '#entities/account/accountRow';
+import { landAccountAnswer } from '#entities/account/accountRow';
 import { mirroredFrom } from '#domain/serverSettings';
-import { rawQuery } from '#apollo/feed/rowFeedParts';
-import {
-  deviceRegionCurrency,
-  isUnchosenCurrency,
-} from '#domain/regionCurrency';
 import type {
   NewAccount,
   SignInCredentials,
@@ -96,56 +82,6 @@ function bootstrapUserStore(user: LoginUserFragment): void {
   if (user.defaultHomeId) {
     selectHomeAndPantry(user.defaultHomeId, null);
   }
-}
-
-/**
- * Denominates a new account from the DEVICE REGION, once and silently: a cost
- * keeps the currency it was recorded in, so the answer must land before the
- * first one. A user who disagrees changes it in Profile.
- */
-async function applyRegionCurrencyDefault(
-  user: LoginUserFragment,
-): Promise<void> {
-  const navState = accountNavigationState(user.id);
-  if (navState?.currencyDefaultApplied) return;
-
-  // An account that HAS settings states a currency — its holder's, or this
-  // write's from another device — so the server's own row is what stops this
-  // running twice, and the flag below only stops it running twice here.
-  if (!isUnchosenCurrency(user.settings?.preferredCurrency)) return;
-
-  const inferred = deviceRegionCurrency();
-  if (!inferred) return;
-
-  const previous = preferredCurrency();
-  // Ahead of the round trip so the money on screen is denominated at once;
-  // reverted below if the server refuses.
-  setPreferredCurrency(inferred);
-
-  // Sent raw, never queued: a queued write would leave the money on screen in a
-  // currency the account does not hold until some later replay. Its answer
-  // lands on the account's row. A refusal or a failed send (offline, most
-  // often) states no row, and reverts.
-  const client = requireApolloClient();
-  const { data, error } = await rawQuery(
-    client,
-    UpdateUserPreferencesDocument,
-    {
-      input: { regional: { preferredCurrency: inferred } },
-    },
-  );
-  const payload = data?.updateSettings;
-  const landed =
-    payload?.__typename === 'UpdateSettingsPayload'
-      ? landRawAccountRow(payload.userSettings.user)
-      : null;
-  if (landed) {
-    recordAccountNavigationState(user.id, { currencyDefaultApplied: true });
-    return;
-  }
-
-  setPreferredCurrency(previous);
-  logger.warn('Could not apply the region currency default:', error ?? payload);
 }
 
 // The masked AuthPayload resolved into a plain LoginUser via the Apollo cache.
@@ -257,7 +193,6 @@ async function handleLogin(
   // The phone's own rows stay until the account holds them or the person
   // leaves them behind, so nothing below lands the account over them.
   const fromPhone = phoneOwnsRows();
-  const previousUserId = queueStore.getCurrentUserId();
 
   // The gate resolves BEFORE auth state changes: RootNavigator routes from
   // `user`, so setting it first flashes main_app behind the gate. Deciding
@@ -283,9 +218,9 @@ async function handleLogin(
   if (signsUp && !user.isEmailVerified) recordSignUp(user.id);
   if (fromPhone) beginDeviceUpload(user.id);
   else if (account) landAccountAnswer(account);
-  queueManager.onUserChange(user.id, previousUserId);
+  queueManager.onUserChange(user.id);
   bootstrapUserStore(user);
-  // The phone's own settings go to a new account with its rows.
+  // An account taking the phone's rows, and maybe its settings, waits for them.
   if (!fromPhone) void applyRegionCurrencyDefault(user);
 
   logger.info('Auth success: Login successful');

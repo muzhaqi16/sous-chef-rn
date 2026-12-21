@@ -23,12 +23,20 @@ import {
   aPlannedMeal,
   aTemplateMeal,
 } from '#/test-utils/builders/mealPlan';
-import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
+import {
+  aRecipe,
+  aRemovedRecipe,
+  theSaves,
+} from '#/test-utils/builders/recipe';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { aStorageLocation } from '#/test-utils/builders/storageLocation';
 import { aStore, aUsualStore } from '#/test-utils/builders/store';
 import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { CreateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
+import { HeldReligiousDietDocument } from '#features/profile/offline/deviceUpload.generated';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
+import { t } from '#i18n';
 import {
   CreatePantryDocument,
   CreatePantryItemDocument,
@@ -119,7 +127,16 @@ function signedInWithPhoneRows(
     server,
     seed: [
       aDeviceProfile(),
-      aHome({ id: HOME_ID, pantries: [PANTRY_ID] }),
+      aHome({
+        id: HOME_ID,
+        pantries: [PANTRY_ID],
+        // As an edited parent lies: after the locations in it.
+        locations: [
+          aStorageLocation({ id: 'drawer', parentId: 'shelf' }),
+          aStorageLocation({ id: 'shelf', parentId: 'fridge' }),
+          aStorageLocation({ id: 'fridge' }),
+        ],
+      }),
       aPantry({
         id: PANTRY_ID,
         homeId: HOME_ID,
@@ -142,7 +159,13 @@ function signedInWithPhoneRows(
       aMealPlan({
         id: 'plan-1',
         homeId: HOME_ID,
-        meals: [aPlannedMeal({ id: 'meal-1', recipe: { id: 'recipe-1' } })],
+        meals: [
+          aPlannedMeal({
+            id: 'meal-1',
+            recipe: { id: 'recipe-1' },
+            customMealName: null,
+          }),
+        ],
       }),
       aMealTemplate({
         id: 'template-1',
@@ -283,6 +306,9 @@ describe('sending the phone’s rows to an account', () => {
     expect(new Set(keys).size).toBe(keys.length);
     for (const [before, after] of [
       [HOME_ID, 'pantry-1'],
+      [HOME_ID, 'fridge'],
+      ['fridge', 'shelf'],
+      ['shelf', 'drawer'],
       ['pantry-1', 'stack-1'],
       [HOME_ID, 'list-1'],
       ['list-1', 'line-1'],
@@ -342,6 +368,21 @@ describe('sending the phone’s rows to an account', () => {
     ]);
     expect(sent(server)).not.toContain('CreatePantryItem');
     expect(sent(server)).toContain('AddItemToShoppingList');
+  });
+
+  it('names each location in one the account refuses', async () => {
+    const server = signedInWithPhoneRows(
+      accepting().answersFrom(CreateStorageLocationDocument, ({ input }) =>
+        idOf(input) === 'fridge'
+          ? { createStorageLocation: { ...REFUSED, disposition: 'FAIL' } }
+          : {},
+      ),
+    );
+
+    const notAdded = await runDeviceUpload(jest.fn());
+
+    expect(notAdded.map(({ id }) => id)).toEqual(['fridge', 'shelf', 'drawer']);
+    expect(server.requestsFor(CreateStorageLocationDocument)).toHaveLength(1);
   });
 
   it('names a list whose budget the account refuses, and sends its lines', async () => {
@@ -1195,9 +1236,9 @@ describe('sending the phone’s rows to an account', () => {
     },
     {
       account: 'existing' as const,
-      takes: 'keeps its own settings, diet and default list',
+      takes: 'takes the person’s diet, and keeps its settings and default list',
       isDefault: false,
-      stated: [],
+      stated: [AddDietaryRestrictionDocument],
     },
   ])('$account account $takes', async ({ account, isDefault, stated }) => {
     const server = accepting();
@@ -1207,6 +1248,7 @@ describe('sending the phone’s rows to an account', () => {
         aDeviceProfile(),
         anAccount({
           id: 'device-1',
+          dietaryProfile: null,
           restrictions: [{ id: 'diet-1', diet: 'KETO' }],
         }),
         aShoppingList({ id: 'list-1', isDefault: true }),
@@ -1222,12 +1264,64 @@ describe('sending the phone’s rows to an account', () => {
     const others = sent(server).filter(
       name => name !== operationNameOf(CreateShoppingListDocument),
     );
-    expect(others).toEqual(
-      stated.length === 0
-        ? []
-        : expect.arrayContaining(stated.map(operationNameOf)),
-    );
+    expect(others).toEqual(expect.arrayContaining(stated.map(operationNameOf)));
+    expect(
+      others.includes(operationNameOf(UpdateUserPreferencesDocument)),
+    ).toBe(account === 'new');
   });
+
+  it.each([
+    { held: null, does: 'takes the phone’s', adds: 1, notAdded: [] },
+    { held: 'HALAL' as const, does: 'holds it already', adds: 0, notAdded: [] },
+    {
+      held: 'KOSHER' as const,
+      does: 'keeps its own, and the person is told',
+      adds: 1,
+      notAdded: [
+        {
+          table: 'account',
+          id: 'device-1',
+          label: t('recipes.religiousDiet.HALAL'),
+          part: 'details',
+        },
+      ],
+    },
+  ])(
+    'an existing account whose religious diet is $held $does',
+    async ({ held, adds, notAdded }) => {
+      const server = accepting()
+        .answers(HeldReligiousDietDocument, {
+          me: { dietaryProfile: { religiousDiet: held } },
+        })
+        .answersFrom(AddDietaryRestrictionDocument, () =>
+          held === null
+            ? {}
+            : { addRestriction: { ...REFUSED, disposition: 'FAIL' } },
+        );
+      deviceClient({
+        server,
+        seed: [
+          aDeviceProfile(),
+          anAccount({
+            id: 'device-1',
+            dietaryProfile: { id: 'dietary-1', religiousDiet: 'HALAL' },
+          }),
+          signedInFromThePhone({ account: 'existing' }),
+        ],
+      });
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual(notAdded);
+
+      expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual(
+        Array.from({ length: adds }, () => ({
+          input: {
+            restrictionKind: { religiousDiet: 'HALAL' },
+            severity: 'PREFERENCE',
+          },
+        })),
+      );
+    },
+  );
 
   it('sends a new account each choice of the phone’s person alone, whichever it refuses', async () => {
     const server = accepting().answers(UpdateUserProfileDocument, {
@@ -1566,6 +1660,24 @@ describe('sending the phone’s rows to an account', () => {
       );
       expect(sent(server)).not.toContain('CreateMealPlanItem');
       expect(sent(server)).toContain('CreateMealPlan');
+    });
+
+    it('leaves out the save of a recipe the person deleted, and names its meal as the plan shows it', async () => {
+      const server = signedInWithPhoneRows(
+        accepting().answers(CreateMealPlanItemDocument, {
+          createMealPlanItem: { ...REFUSED, disposition: 'FAIL' },
+        }),
+        [aRemovedRecipe('recipe-1')],
+      );
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+        {
+          table: 'meal_plan_item',
+          id: 'meal-1',
+          label: t('mealPlanItem.recipeUnavailable'),
+        },
+      ]);
+      expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([]);
     });
   });
 });

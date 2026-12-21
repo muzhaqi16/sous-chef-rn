@@ -115,7 +115,9 @@ async function askTextPage(
       fetchPolicy: 'no-cache',
     });
     const found = result.data?.searchRecipesConnection;
-    return found && !result.error ? { found } : { error: result.error };
+    // Never cached, so what comes beside an error is this answer's own, whole
+    // but for the field that failed.
+    return found ? { found } : { error: result.error };
   } catch (error) {
     return { error };
   }
@@ -141,6 +143,7 @@ async function fetchIngredientPage(
       fetchPolicy: 'no-cache',
     });
     const found = result.data?.catalogRecipesByIngredients;
+    // Discovery caches this document: beside an error it may be a kept answer.
     if (!found || result.error) return { error: result.error };
     return {
       page: {

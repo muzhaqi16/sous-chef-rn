@@ -16,6 +16,7 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { isOwnKey } from '#domain/isOwnKey';
+import { useUnitIndex } from '#entities/unit/unitData';
 import {
   parseMoneyInput,
   reportValidationErrors,
@@ -63,6 +64,8 @@ export function useMoveToPantryForm({
     purchasedUnitPrice,
     purchasedUnit,
   } = moveItem;
+
+  const units = useUnitIndex();
 
   // What the amounts are seeded from: what was BOUGHT, falling back to what was
   // requested. Prefilling the request is how a line asked for as 1 piece and
@@ -248,6 +251,7 @@ export function useMoveToPantryForm({
       values,
       askPrice,
       shoppingListItem.unit?.id ?? null,
+      units,
     );
     if ('missing' in built) {
       setError(built.missing.field, { message: t(built.missing.key) });

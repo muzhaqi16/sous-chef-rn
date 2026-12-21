@@ -1,13 +1,14 @@
 import { rereadAccountRow } from '#entities/account/accountRow';
 import { requireApolloClient } from '#apollo/clientRegistry';
+import { queueManager } from '#apollo/offlineQueue/queueManager';
 import {
-  phoneRowCount,
   runDeviceUpload,
   uploadNotAdded,
 } from '#apollo/deviceUpload/runDeviceUpload';
 import type { UploadProgress } from '#apollo/deviceUpload/uploadDeviceRows';
 import { heldReplica } from '#replica/heldReplica';
-import { resetReplica } from '#replica/localReplica';
+import { reopenReplica, resetReplica } from '#replica/localReplica';
+import { applyRegionCurrencyDefault } from '#services/auth/regionCurrencyDefault';
 import { confirmDeletePhoneData } from '#services/destructiveConfirm';
 import { Telemetry } from '#services/telemetry';
 import {
@@ -135,9 +136,13 @@ const handOverRows = async (): Promise<void> => {
   heldReplica()?.setOwnsRows(false);
   resetSessionScopedStores();
   forgetDeviceProfile();
+  const userId = signedInUser()?.id;
+  // What an earlier session of this account left waiting had no rows to show in.
+  if (userId) queueManager.onUserChange(userId);
   const account = await rereadAccountRow(requireApolloClient());
   // A launch that finishes this has no upload left to say what the account took.
   if (account?.isOnboarded) updateSignedInUser({ isOnboarded: true });
+  if (account) void applyRegionCurrencyDefault(account);
   setDeviceUpload(null);
   enterAppStage(
     resolveNavTarget({
@@ -164,7 +169,7 @@ async function leaveToAccount(end: DeviceProfileEnd): Promise<void> {
   if (!stored) return;
   if (!stored.leaving) {
     const refused = uploadNotAdded().filter(row => !row.isPartial).length;
-    const sent = phoneRowCount() - refused;
+    const sent = stored.upload?.added ?? 0;
     markDeviceProfileLeaving(end);
     Telemetry.trackEvent(
       'device_profile_left',
@@ -207,6 +212,8 @@ let reportProgress: (progress: UploadProgress) => void = () => {};
 
 const send = async (): Promise<void> => {
   const stored = storedDeviceProfile();
+  // A store that failed to open holds rows still to send, so each try opens it again.
+  if (!heldReplica()) reopenReplica();
   const notAdded = await runDeviceUpload(progress => reportProgress(progress));
   // Refused, the account's own row says it, read as the phone's go.
   const isAccountWhole = !notAdded.some(({ table }) => table === 'account');

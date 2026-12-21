@@ -249,6 +249,14 @@ function priceColumnOffset(
     : NO_OFFSET;
 }
 
+// The pieces of one printed row stand beside each other, so two long lines over
+// the same stretch of the page are two rows. Where a receipt folds, their boxes
+// are read several times the text's height, and their centres look level.
+const SHARED_STRETCH = 0.3;
+
+const isOver = (a: RecognizedLine, b: RecognizedLine) =>
+  Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > SHARED_STRETCH;
+
 // One printed row when the centres sit within half the shorter line's height,
 // the price column read back by its offset.
 function levelRows(
@@ -266,8 +274,11 @@ function levelRows(
       first &&
       Math.abs(rowY(first) - rowY(line)) <
         Math.min(first.height, line.height) / 2;
-    if (row && sameRow) row.push(line);
-    else rows.push([line]);
+    if (row && sameRow && !row.some(piece => isOver(piece, line))) {
+      row.push(line);
+    } else {
+      rows.push([line]);
+    }
   }
   return rows;
 }

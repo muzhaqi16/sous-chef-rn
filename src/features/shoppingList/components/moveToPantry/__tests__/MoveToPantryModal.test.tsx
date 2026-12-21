@@ -571,6 +571,23 @@ describe('MoveToPantryModal', () => {
       );
     });
 
+    it('sends packs of the unit counted in as what they hold', async () => {
+      jest.useFakeTimers();
+      const { onConfirm } = await openWithPurchase({
+        line: { unit: 'can', unitType: UnitType.Count, unitName: 'can' },
+        header: 'Purchased: 5 can',
+      });
+
+      await typeSize('6', 'can');
+      await confirm();
+
+      const [input] = onConfirm.mock.lastCall ?? [];
+      expect(input).toMatchObject({
+        amount: { measured: { quantity: 30, unitId: 'unit-can' } },
+      });
+      expect(input.measurementProfile).toBeUndefined();
+    });
+
     // A size is one package's: beside an amount (5 gallons) it would read as
     // five packages of it, so the sheet asks instead of sending it.
     it('refuses a package size beside an amount, on the size', async () => {

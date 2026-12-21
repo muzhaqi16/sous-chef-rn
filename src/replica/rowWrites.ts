@@ -217,6 +217,10 @@ export class RowWrites implements LocalEffects {
     );
   }
 
+  get ownsRows(): boolean {
+    return this.store.ownsRows;
+  }
+
   /** Whether this engine shows `operationName`'s writes. */
   binds(operationName: string): boolean {
     return operationName in this.mutators;

@@ -1,11 +1,14 @@
+import { requireApolloClient } from '#apollo/clientRegistry';
 import {
   leftOut,
   NOTHING_SENT,
+  sendAtHeldVersion,
   sendOf,
   uploadOf,
   type DeviceUploads,
   type UploadSend,
 } from '#apollo/deviceUpload/deviceUploads';
+import { rawQuery } from '#apollo/feed/rowFeedParts';
 import {
   ACCOUNT_TABLE,
   DIETARY_RESTRICTION_TABLE,
@@ -13,9 +16,10 @@ import {
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
 import { restrictionLabel } from '#domain/dietary';
-import type {
-  RestrictionKindInput,
-  UpdateProfileInput,
+import {
+  RestrictionSeverity,
+  type RestrictionKindInput,
+  type UpdateProfileInput,
 } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import {
@@ -28,6 +32,7 @@ import {
   AddDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
+import { HeldReligiousDietDocument } from './deviceUpload.generated';
 
 /** Without its empty fields: a null clears the account's own, as the name typed at sign-up. */
 const filledIn = (profile: UpdateProfileInput): UpdateProfileInput =>
@@ -105,6 +110,34 @@ function accountDetails(account: AccountFields): UploadSend[] {
   return sends;
 }
 
+/**
+ * The person's religious diet, for an account with a profile of its own. A
+ * profile holds one: the API refuses a second, and the same one is held already.
+ */
+function religiousDietSends({ dietaryProfile }: AccountFields): UploadSend[] {
+  const religiousDiet = dietaryProfile?.religiousDiet;
+  if (!religiousDiet) return [];
+  return [
+    sendAtHeldVersion(
+      () => {
+        const client = requireApolloClient();
+        return rawQuery(client, HeldReligiousDietDocument, {});
+      },
+      AddDietaryRestrictionDocument,
+      ({ me }) =>
+        me?.dietaryProfile?.religiousDiet === religiousDiet
+          ? null
+          : {
+              input: {
+                restrictionKind: { religiousDiet },
+                // What the API gives one stated with the profile.
+                severity: RestrictionSeverity.Preference,
+              },
+            },
+    ),
+  ];
+}
+
 // A religious diet goes with the dietary profile, which holds one.
 const restrictionKindOf = ({
   diet,
@@ -119,7 +152,10 @@ const restrictionKindOf = ({
     ? { intolerance }
     : null;
 
-/** A new account takes the phone's settings; an existing one keeps its own. */
+/**
+ * A new account takes the phone's settings, and an existing one keeps its own.
+ * Both take what the person can't eat, which nothing may drop without a word.
+ */
 export const PROFILE_DEVICE_UPLOADS = {
   account: uploadOf(ACCOUNT_TABLE, {
     kindKey: 'account',
@@ -140,15 +176,22 @@ export const PROFILE_DEVICE_UPLOADS = {
       'settings.isPersonalizedAdsEnabled': 'No screen sets it',
     },
     after: [],
-    sends: (account, { account: receiving }) =>
-      receiving === 'new'
-        ? { create: null, details: accountDetails(account) }
-        : NOTHING_SENT,
+    sends: (account, { account: receiving }) => ({
+      create: null,
+      details:
+        receiving === 'new'
+          ? accountDetails(account)
+          : religiousDietSends(account),
+    }),
     finish: ({ defaultHomeId }, { account: receiving }) =>
       receiving === 'new' && defaultHomeId
         ? [sendOf(MarkHomeAsDefaultDocument, { input: { id: defaultHomeId } })]
         : [],
-    label: account => account.displayName ?? '',
+    // The one thing of it an existing account is sent is the religious diet.
+    label: ({ displayName, dietaryProfile }, { account: receiving }) =>
+      receiving === 'new'
+        ? displayName ?? ''
+        : restrictionLabel({ religiousDiet: dietaryProfile?.religiousDiet }, t),
   }),
   dietary_restriction: uploadOf(DIETARY_RESTRICTION_TABLE, {
     kindKey: 'dietary_restriction',
@@ -157,9 +200,9 @@ export const PROFILE_DEVICE_UPLOADS = {
       religiousDiet: 'The dietary profile states it',
     },
     after: ['account'],
-    sends: (restriction, { account }) => {
+    sends: restriction => {
       const restrictionKind = restrictionKindOf(restriction);
-      if (account !== 'new' || !restrictionKind) return NOTHING_SENT;
+      if (!restrictionKind) return NOTHING_SENT;
       return {
         create: sendOf(AddDietaryRestrictionDocument, {
           input: {

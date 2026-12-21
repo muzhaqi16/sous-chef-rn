@@ -58,7 +58,7 @@ describe('a pending write across sessions', () => {
 
     expect(pending.get('write-1')).toBeUndefined();
 
-    queueManager.onUserChange('user-1', null);
+    queueManager.onUserChange('user-1');
 
     expect(pending.get('write-1')).toBeDefined();
   });

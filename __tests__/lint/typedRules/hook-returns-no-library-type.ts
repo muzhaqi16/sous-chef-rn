@@ -39,5 +39,7 @@ testTypedRule('hook-returns-no-library-type', {
     'export const useThing = () => ({ retry: async () => refetch() });',
     'export const useThing = (): { onFailed: (error: ErrorLike) => void } => ({ onFailed: () => {} });',
     'export const useThing = () => ({ reads: [read] });',
+    // Two steps down, the type that holds it also met a step deeper before.
+    'interface Held { error: ErrorLike }\nexport const useThing = (): { list: { held: Held } | null; held: Held } | null => null;',
   ].map(body => ({ code: code(body), errors: ['libraryType'] })),
 });

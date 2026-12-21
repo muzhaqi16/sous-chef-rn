@@ -5,6 +5,7 @@ import {
   trackFunnelStep,
   trackInviteShared,
   trackJoined,
+  trackShareOffer,
 } from '#services/telemetry/growthEvents';
 
 const signedInAs = (id: string) =>
@@ -58,6 +59,15 @@ describe('growth events', () => {
     expect(Telemetry.trackEvent).toHaveBeenCalledWith('onboarding_completed', {
       acq_source: 'none',
     });
+  });
+
+  it('counts the offer to share a list as it is shown and as it is taken', () => {
+    trackShareOffer('shown');
+    trackShareOffer('taken');
+
+    expect(
+      jest.mocked(Telemetry.trackEvent).mock.calls.map(([event]) => event),
+    ).toEqual(['list_share_offer_shown', 'list_share_offer_taken']);
   });
 
   it('names an invite and a join by what they were for', () => {

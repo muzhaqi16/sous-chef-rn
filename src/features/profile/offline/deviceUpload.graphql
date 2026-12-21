@@ -1,0 +1,10 @@
+# The account's religious diet, read before the upload adds the phone's.
+query HeldReligiousDiet {
+  me {
+    id
+    dietaryProfile {
+      id
+      religiousDiet
+    }
+  }
+}

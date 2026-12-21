@@ -15,7 +15,9 @@ import {
 import { statedContents } from '#utils/packageContents';
 import type { ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
+import { piecesHeld } from '#entities/unit/domain/piecesHeld';
 import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
+import type { UnitIndex } from '#entities/unit/unitData';
 import { readingOf, type ReadingSystem, type UnitType } from '#domain/measure';
 import {
   isPickedWhenSized,
@@ -185,14 +187,15 @@ export function labelPieceOf(item: ScannedItem): PackageContents | null {
 
 /**
  * What a valid form records. The unit decides what it is: a measure is an
- * amount, and so is a part of a count; a whole count is packages. A size still
- * as prefilled is the record's, which the API applies itself, so only one the
- * user changed is sent. A multipack's prefill is one piece's size, never the
+ * amount, and so are a part of a count and packs of the unit counted in; any
+ * other whole count is packages. A size still as prefilled is the record's,
+ * which the API applies itself, so only one the user changed is sent. A multipack's prefill is one piece's size, never the
  * record's total, so it always goes: as the label states it while unchanged.
  */
 export function scanAmountOf(
   values: ScanAmountFormValues,
   prefilled: ScanAmountFormValues,
+  units: UnitIndex,
   { labelPiece = null }: { labelPiece?: PackageContents | null } = {},
 ): ScanAmount | null {
   const quantity = parseFractionalInput(values.quantityInput);
@@ -204,10 +207,9 @@ export function scanAmountOf(
   const sizeChanged =
     values.sizeInput !== prefilled.sizeInput ||
     values.sizeUnitId !== prefilled.sizeUnitId;
-  return {
-    packaged: true,
-    count: quantity,
-    unitId,
-    contents: sizeChanged ? statedContents(values) : labelPiece,
-  };
+  const contents = sizeChanged ? statedContents(values) : labelPiece;
+  const pack = contents && piecesHeld(contents, unitId, units);
+  return pack
+    ? { packaged: false, quantity: quantity * pack.quantity, unitId }
+    : { packaged: true, count: quantity, unitId, contents };
 }

@@ -39,10 +39,11 @@ const untilInReach = (): Promise<boolean> =>
 /**
  * The rows of a table the phone made: a sign-in lands its account's own row
  * beside the phone's person, and it is no part of what another account takes.
+ * A store that isn't open has rows no one has read, so it never reads as none.
  */
 const phoneRowsOf: UploadRun['rowsOf'] = table => {
   const store = heldReplica();
-  if (!store) return [];
+  if (!store) throw new Error('The phone’s rows are not open to send');
   const rows = storedRows(store, table);
   if (table.name !== ACCOUNT_TABLE.name) return rows;
   const personId = storedDeviceProfile()?.profile.id;
@@ -56,7 +57,12 @@ const rowsToSend = (): SqlRow[] =>
   );
 
 /** The stored position, in the tables this build has. */
-const positionOf = ({ after, notAdded }: StoredUpload): UploadPosition => ({
+const positionOf = ({
+  after,
+  added = 0,
+  notAdded,
+}: StoredUpload): UploadPosition => ({
+  added,
   after:
     after && isTableOf(FEATURE_DEVICE_UPLOADS, after.table)
       ? { ...after, table: after.table }
@@ -127,6 +133,3 @@ export const uploadNotAdded = (): readonly NotAddedRow[] => {
     ];
   });
 };
-
-/** How many rows the phone holds of the tables an upload sends. */
-export const phoneRowCount = (): number => rowsToSend().length;

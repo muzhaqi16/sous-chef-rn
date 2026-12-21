@@ -67,4 +67,25 @@ describe('Reveal', () => {
     );
     expect(screen.getByText('Date')).toBeTruthy();
   });
+
+  it('tells how it stands once it has slid open or shut', () => {
+    const onRest = jest.fn();
+    const reveal = (open: boolean) => (
+      <Reveal open={open} onRest={onRest}>
+        <Text>Date</Text>
+      </Reveal>
+    );
+    const { rerender } = render(reveal(true));
+    act(() => {
+      jest.advanceTimersByTime(motion.timing.STANDARD);
+    });
+    expect(onRest).toHaveBeenLastCalledWith(true);
+
+    rerender(reveal(false));
+    expect(onRest).toHaveBeenCalledTimes(1);
+    act(() => {
+      jest.advanceTimersByTime(motion.timing.STANDARD);
+    });
+    expect(onRest).toHaveBeenLastCalledWith(false);
+  });
 });

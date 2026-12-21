@@ -312,7 +312,9 @@
     "noListsAction": "Crear lista",
     "emptyTitle": "Sin artículos en esta lista",
     "emptyDescription": "Añade algunos artículos para empezar",
-    "noAddPermission": "No tienes permiso para añadir artículos a esta lista"
+    "noAddPermission": "No tienes permiso para añadir artículos a esta lista",
+    "shareOfferTitle": "¿Compras con alguien?",
+    "shareOfferBody": "Comparte esta lista para añadir y marcar artículos en equipo."
   },
   "shoppingListTabs": {
     "clearPurchasedTitle": "Borrar todos los artículos comprados",

@@ -4389,7 +4389,7 @@ union DeleteRecipeFolderResult = AlreadyApplied | ConflictError | DeleteRecipeFo
 
 """
 A recipe of the caller's to soft-delete. One they already deleted succeeds
-with converged true.
+with converged true until the retention sweep erases it, 90 days on.
 """
 input DeleteRecipeInput {
   """The recipe to delete"""
@@ -10366,8 +10366,9 @@ type Mutation {
     input: DeleteExternalSourceInput!
   ): DeleteExternalSourceResult!
   """
-  Delete a home and everything in it (owner only). A repeat converges: home
-  null, converged true.
+  Delete a home and everything in it (owner only). It is erased for good 30
+  days later; a purchase stays with its buyer. A repeat converges until then:
+  home null, converged true.
   """
   deleteHome(
     """The home to delete"""
@@ -13461,9 +13462,10 @@ type ParsedReceiptLine {
   """
   name: String
   """
-  An ITEM's packages, when its product prints a weight or volume: "WHOLE MILK
-  64 FL OZ" bought 1 package of 64 fl oz, "2 @" before it 2. Null on a
-  weighed line and on any line naming no size. Check it in as
+  An ITEM's packages, when its product prints what one holds: "WHOLE MILK
+  64 FL OZ" bought 1 package of 64 fl oz, "2 @" before it 2, and "4 ct.
+  Muffins" 1 package of 4 pc. Null on a weighed line and on any line naming
+  no size. Check it in as
   StockAmountInput.packages { count, size { value: size.value,
   unit: { id: size.unit.id } } }
   """
@@ -14992,7 +14994,8 @@ input ReceiptCheckInLineInput {
   when the receipt prints no amount for a line that names its shoppingListItemId:
   the list line's own amount is recorded and stocked (what its tick recorded,
   else what it planned). With existingPurchase, the purchase's own amount
-  stands. Either way totalPrice is kept in full and no price per unit is
+  stands, as it does when this one does not compare with it (4 pc beside
+  720 g). Either way totalPrice is kept in full and no price per unit is
   observed, since the receipt never said how much it bought. Any other line
   leaving it out fails with VALIDATION_FAILED on stockAmount.
   """

@@ -13,7 +13,7 @@ import { View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useSetPendingPantryScrollToTop } from '#store/useAppStore';
-import { useUnits } from '#entities/unit/unitData';
+import { useUnitIndex, useUnits } from '#entities/unit/unitData';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useHeldStacks } from '#features/pantry/hooks/useHeldStacks';
@@ -120,6 +120,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     shoppingListId,
   });
   const units = useUnits() ?? [];
+  const unitIndex = useUnitIndex();
   // Live: the pantry may finish loading, or a member add one, while open.
   const held = useHeldStacks(pantryId, item.id);
   const packageUnit = packageUnitOf(item, held.seedUnit, units);
@@ -284,7 +285,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
   const validatePantryAdd = amountForm.handleSubmit(
     values =>
       addItem(
-        scanAmountOf(values, prefilledAmount, {
+        scanAmountOf(values, prefilledAmount, unitIndex, {
           labelPiece: labelPieceOf(item),
         }),
         values.expiresOn,

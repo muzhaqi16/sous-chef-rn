@@ -626,6 +626,13 @@ export class QueueStore {
     return removedCount;
   }
 
+  /** Drops what every other person left waiting on this phone. */
+  keepOnlyUser(userId: string): void {
+    const queue = this.loadQueue();
+    const own = queue.filter(m => m.userId === userId);
+    if (own.length < queue.length) this.saveQueue(own);
+  }
+
   /** Clears every user's queue. */
   clearAllQueues(): void {
     storage.remove(QUEUE_STORAGE_KEY);

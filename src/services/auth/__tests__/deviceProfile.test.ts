@@ -6,10 +6,14 @@ jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
 
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { providingClient } from '#/test-utils/builders/clientProvider';
-import { deviceClient, relaunch } from '#/test-utils/builders/deviceClient';
+import {
+  deviceClient,
+  deviceStore,
+  relaunch,
+} from '#/test-utils/builders/deviceClient';
 import {
   aDeviceProfile,
   signedInFromThePhone,
@@ -30,7 +34,15 @@ import {
   LoginDocument,
   RegisterDocument,
 } from '#operations/auth/auth.generated';
-import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
+import {
+  UpdateUserPreferencesDocument,
+  UpdateUserProfileDocument,
+} from '#operations/auth/user.generated';
+import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
+import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
+import { usePendingMutationCount } from '#hooks/offline/usePendingMutationCount';
+import { requirePlatform } from '#platform/install';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { authService } from '#services/authService';
 import { Telemetry } from '#services/telemetry';
 import { handleStoreRehydration, useStore } from '#store';
@@ -83,8 +95,11 @@ const signedIn = (isEmailVerified = true): AnswerOf<typeof LoginDocument> => ({
   },
 });
 
+const heldLists = () =>
+  renderHook(useShoppingListsLite).result.current.lists.map(({ name }) => name);
 const heldList = () =>
   renderHook(() => useShoppingList(LIST_ID)).result.current?.name ?? null;
+const waitingChanges = () => renderHook(usePendingMutationCount).result.current;
 const stage = () => useStore.getState().navigationState;
 const eventsSent = () =>
   jest
@@ -107,6 +122,7 @@ let stopPreparing: () => void;
 beforeEach(() => {
   jest.clearAllMocks();
   memoryKeychain.reset();
+  useStore.setState({ userNavigationStates: {} });
   server = new EdgeServer();
   stopPreparing = prepareRowsOnceOpen();
 });
@@ -266,6 +282,102 @@ describe('signing in from the phone', () => {
     await sendPhoneData(jest.fn());
 
     expect(sentLists()).toEqual([LIST_ID]);
+    server.answers(AccountRowDocument, { me: { id: 'user-1' } });
+    await finishDeviceUpload();
+    // The list and its line: the account keeps its own settings.
+    expect(eventsSent()).toEqual([
+      ['device_profile_left', { to: 'uploaded', sent: 2, refused: 0 }],
+    ]);
+  });
+
+  it('sends nothing and keeps it all while the phone’s store does not open, then sends it once it does', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server.answers(LoginDocument, signedIn());
+    await authService.login(CREDENTIALS);
+    addPhoneData();
+    const failToOpen = () => {
+      throw new Error('The store did not open');
+    };
+    jest
+      .spyOn(requirePlatform('rowDatabase'), 'open')
+      .mockImplementationOnce(failToOpen)
+      .mockImplementationOnce(failToOpen);
+    await relaunch();
+
+    await expect(sendPhoneData(jest.fn())).rejects.toThrow();
+
+    expect(useStore.getState().deviceUpload?.stage).toBe('sending');
+    expect(storedDeviceProfile()?.upload?.stage).toBe('sending');
+    expect(deviceStore().removed).toBe(0);
+    expect(sentLists()).toEqual([]);
+
+    await sendPhoneData(jest.fn());
+
+    expect(sentLists()).toEqual([LIST_ID]);
+    expect(useStore.getState().deviceUpload?.stage).toBe('sent');
+  });
+
+  it('keeps what an account left waiting apart from it, for that account to send once it holds the phone’s data', async () => {
+    const client = deviceClient({
+      seed: [anAccount({ id: 'user-1' })],
+      server: takingUploads(server),
+    });
+    server.fails(
+      CreateShoppingListDocument,
+      new NetworkRequestError('Network request failed'),
+      { times: 1 },
+    );
+    const { result } = renderHook(() => useCreateShoppingList('Not made'), {
+      wrapper: ({ children }) => providingClient(client, children),
+    });
+    await act(async () => {
+      await result.current.createShoppingList({ name: 'Left waiting' });
+    });
+    const [waiting] = sentLists();
+    expect(waitingChanges()).toBe(1);
+    await useStore.getState().endSession('refresh_rejected');
+
+    await startWithoutAccount();
+    act(() => aShoppingList({ id: LIST_ID, name: 'Weekend' }).land());
+    await relaunch();
+
+    expect(waitingChanges()).toBe(0);
+    expect(heldLists()).toEqual(['Weekend']);
+
+    server.answers(LoginDocument, signedIn()).answers(AccountRowDocument, {
+      me: { id: 'user-1' },
+    });
+    await authService.login(CREDENTIALS);
+    await relaunch();
+    expect(heldLists()).toEqual(['Weekend']);
+    const sentBefore = sentLists().length;
+    addPhoneData();
+    await sendPhoneData(jest.fn());
+    expect(sentLists().slice(sentBefore)).toEqual([LIST_ID]);
+    await finishDeviceUpload();
+
+    await waitFor(() =>
+      expect(sentLists().slice(sentBefore)).toEqual([LIST_ID, waiting]),
+    );
+  });
+
+  it('denominates an account that chose no currency in the phone’s region once it holds the data', async () => {
+    inRegion('en-GB');
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server
+      .answers(LoginDocument, signedIn())
+      .answers(AccountRowDocument, { me: { id: 'user-1', settings: null } });
+    await authService.login(CREDENTIALS);
+    addPhoneData();
+    await sendPhoneData(jest.fn());
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([]);
+
+    await finishDeviceUpload();
+    await server.receives(UpdateUserPreferencesDocument);
+
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
+      { input: { regional: { preferredCurrency: 'GBP' } } },
+    ]);
   });
 
   it('asks again at the next launch while the question is unanswered', async () => {

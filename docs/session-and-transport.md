@@ -49,8 +49,9 @@ its own step at module init — `logoutCleanup` the Apollo teardown,
   single-flight, so N failing operations join one teardown.
 - **`queueManager.onLogout()` is deliberately NOT called.** It deletes the
   user's queued writes, and a rejected refresh token is not the user choosing
-  to discard unsynced work. Only the pending drain is cancelled; the entries
-  wait for that user's next sign-in. `onLogout` stays on the deliberate
+  to discard unsynced work. The pending drain is cancelled and the queue
+  belongs to nobody; the entries wait for that user's next sign-in, and another
+  user's drops them. `onLogout` stays on the deliberate
   sign-out path.
 - **`apiReachabilityBreaker`'s `/health` probe keeps running.** It is
   unauthenticated, and the sign-in screen needs to know whether the API is up.

@@ -3,6 +3,8 @@ import {
   editAction,
 } from '#components/organisms/SwipeableItem/commonActions';
 import React, { useEffect, useEffectEvent, useState } from 'react';
+import { View } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { useAnimatedReaction } from 'react-native-reanimated';
 import { useFocusEffect } from '@react-navigation/native';
@@ -11,6 +13,8 @@ import { useCollapsibleScroll } from '#hooks/animations/useCollapsibleScroll';
 // Components
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import { ListTemplate } from '#features/shoppingList/components/ListTemplate';
+import { AlertBanner } from '#components/molecules/AlertBanner';
+import { Reveal } from '#components/atoms/Reveal';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { ShoppingListTabs } from '#features/shoppingList/components/ShoppingListTabs/ShoppingListTabs';
 import {
@@ -24,6 +28,7 @@ import { useOpenScanner } from '#hooks/navigation/useOpenScanner';
 import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import type { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { useShoppingListActions } from '#features/shoppingList/hooks/useShoppingListActions';
+import type { ListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { useBatchMoveToPantry } from '#features/shoppingList/hooks/useBatchMoveToPantry';
 import { useShoppingListSelectorModal } from '#features/shoppingList/components/useShoppingListSelectorModal';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
@@ -64,6 +69,9 @@ const STORE_MODE_RELEASED = '2026-10-20T00:00:00Z';
  */
 export interface ShoppingListMainContentProps {
   screenData: ReturnType<typeof useShoppingListScreen>;
+  shareOffer: ListShareOffer;
+  /** Told how the offer stands once it has slid open or shut. */
+  onShareOfferRest: (open: boolean) => void;
 }
 
 // Not wrapped in React.memo — the React Compiler memoizes this element at its
@@ -71,7 +79,7 @@ export interface ShoppingListMainContentProps {
 // (and would be defeated anyway by `screenData` being a fresh object each render).
 export const ShoppingListMainContent: React.FC<
   ShoppingListMainContentProps
-> = ({ screenData }) => {
+> = ({ screenData, shareOffer, onShareOfferRest }) => {
   const { t } = useTranslation();
   const {
     state: {
@@ -128,6 +136,7 @@ export const ShoppingListMainContent: React.FC<
     toEditItem,
     toStoreMode,
     toListBudget,
+    toShareList,
   } = useAppNavigation();
   const openScanner = useOpenScanner(openAddItemManually);
   const storeModeEnabled = useStoreModeEnabled();
@@ -228,8 +237,6 @@ export const ShoppingListMainContent: React.FC<
     setSelectedShoppingListId,
   });
 
-  // Local state
-
   // Coordinate swipeable items so only one is open at a time
   const { handleSwipeableWillOpen, handleSwipeableClose, closeAll } =
     useSwipeableCoordinator();
@@ -323,18 +330,41 @@ export const ShoppingListMainContent: React.FC<
     actions: headerActions.length > 0 ? headerActions : undefined,
   };
 
-  // A control above the tabs, fixed with them (`ShoppingListTabs`).
-  const searchBar = (
-    <SearchBar
-      testID={shoppingListTestIDs.searchInput}
-      value={searchQuery}
-      onChangeText={setSearchQuery}
-      placeholder={t('shoppingListScreen.searchPlaceholder')}
-    />
+  const handleShareOffer = () => {
+    if (!currentListId) return;
+    shareOffer.take();
+    toShareList({ listId: currentListId });
+  };
+
+  // Controls above the tabs, fixed with them (`ShoppingListTabs`). One block:
+  // `Reveal` slides only where its parent sets no gap.
+  const leadingControls = (
+    <View>
+      <SearchBar
+        testID={shoppingListTestIDs.searchInput}
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder={t('shoppingListScreen.searchPlaceholder')}
+      />
+      <Reveal open={shareOffer.open} onRest={onShareOfferRest}>
+        <View style={styles.shareOffer}>
+          <AlertBanner
+            title={t('shoppingListScreen.shareOfferTitle')}
+            subtitle={t('shoppingListScreen.shareOfferBody')}
+            icon="people-outline"
+            iconLibrary="Ionicons"
+            variant="info"
+            onPress={handleShareOffer}
+            onDismiss={shareOffer.dismiss}
+            testID={shoppingListTestIDs.shareOffer}
+          />
+        </View>
+      </Reveal>
+    </View>
   );
 
   const customListProps = {
-    leadingControls: searchBar,
+    leadingControls,
     // Actions
     onTogglePurchase: handleTogglePurchaseAction,
     onMoveToPantry: openMoveToPantry,
@@ -681,3 +711,9 @@ export const ShoppingListMainContent: React.FC<
     </Screen>
   );
 };
+
+const styles = StyleSheet.create(theme => ({
+  shareOffer: {
+    paddingTop: theme.layout.stackGap,
+  },
+}));

@@ -1,6 +1,8 @@
 import type { TranslationKey } from '#i18n';
 import { resolveIntakeDraft, type IntakeField } from '#domain/intakeDraft';
 import { contentsOf } from '#domain/stockAmount';
+import { piecesHeld } from '#entities/unit/domain/piecesHeld';
+import type { UnitIndex } from '#entities/unit/unitData';
 import type { UnitRef } from '#entities/shoppingList/domain/lineAdd';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { toDateKey } from '#domain/dateKey';
@@ -57,13 +59,15 @@ function landingUnit(
 /**
  * The move a form that passed its schema states. A stated size carries its
  * unit and goes with a whole count in a counted unit: that many packages of
- * the picked unit, which the server records. Without one, the amount as typed,
- * in the unit picked, else the line's (`lineUnitId`).
+ * the picked unit, which the server records, or what packs of that unit hold.
+ * Without one, the amount as typed, in the unit picked, else the line's
+ * (`lineUnitId`).
  */
 export function buildMoveToPantryInput(
   values: MoveToPantryFormValues,
   askPrice: boolean,
   lineUnitId: string | null,
+  units: UnitIndex,
 ): MoveToPantryBuild {
   const quantity = parseFractionalInput(values.quantityInput);
   if (quantity === null) {
@@ -83,8 +87,9 @@ export function buildMoveToPantryInput(
       : null;
   const statedTheOtherWay =
     contents !== null && !!unitId && statesPackagesAsSize(values);
+  const pack = contents && piecesHeld(contents, unitId ?? lineUnitId, units);
   const { packageSize, measurementProfile } = contentsOf(
-    statedTheOtherWay ? null : contents,
+    statedTheOtherWay || pack ? null : contents,
   );
   const { amount, unresolved } = statedTheOtherWay
     ? resolveIntakeDraft({
@@ -97,8 +102,8 @@ export function buildMoveToPantryInput(
       })
     : resolveIntakeDraft({
         purchased: {
-          quantity,
-          intent: contents === null ? 'measured' : 'packages',
+          quantity: quantity * (pack?.quantity ?? 1),
+          intent: contents === null || pack ? 'measured' : 'packages',
           packageSize,
           unitId,
         },

@@ -3,7 +3,7 @@
  * and deletes of rows the server does not have.
  */
 import { heldUnder } from '#replica/heldRows';
-import { settleGone } from '#apollo/pendingWrites/rowRemovals';
+import { settleGone, settleGoneRow } from '#apollo/pendingWrites/rowRemovals';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
 import {
   MEAL_PLAN_ITEM_TABLE,
@@ -51,12 +51,10 @@ export const rowsOfMealTemplate = (store: RowStore, id: string): RowKey[] => [
   ...heldUnder(store, MEAL_TEMPLATE_ITEM_TABLE.name, 'templateId', [id]),
 ];
 
-export const settleGoneMealPlanItem = settleGone((_store, id) => [
-  { table: MEAL_PLAN_ITEM_TABLE.name, id },
-]);
+export const settleGoneMealPlanItem = settleGoneRow(MEAL_PLAN_ITEM_TABLE);
 /** Also a plan deleted for good before plans were kept, or never reached. */
 export const settleGoneMealPlan = settleGone(rowsOfMealPlan);
 export const settleGoneMealTemplate = settleGone(rowsOfMealTemplate);
-export const settleGoneMealTemplateItem = settleGone((_store, id) => [
-  { table: MEAL_TEMPLATE_ITEM_TABLE.name, id },
-]);
+export const settleGoneMealTemplateItem = settleGoneRow(
+  MEAL_TEMPLATE_ITEM_TABLE,
+);

@@ -750,6 +750,23 @@ describe('QueueStore', () => {
   });
 
   // -------------------------------------------------------------------------
+  // keepOnlyUser
+  // -------------------------------------------------------------------------
+  it('keepOnlyUser drops what every other person left waiting', () => {
+    store.addMutation(makeQueuedMutation({ id: 'k1', userId: 'user-1' }));
+    store.addMutation(makeQueuedMutation({ id: 'k2', userId: 'user-2' }));
+    store.addMutation(makeQueuedMutation({ id: 'k3', userId: 'user-3' }));
+
+    store.keepOnlyUser('user-2');
+
+    expect(
+      ['user-1', 'user-2', 'user-3'].map(user =>
+        store.getMutationsForUser(user).map(({ id }) => id),
+      ),
+    ).toEqual([[], ['k2'], []]);
+  });
+
+  // -------------------------------------------------------------------------
   // getQueueStats
   // -------------------------------------------------------------------------
   describe('getQueueStats', () => {

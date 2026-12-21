@@ -52,6 +52,8 @@ interface Answered {
 
 /** The replica, while it shows some operations' writes. */
 type Replica = LocalEffects & {
+  /** Its rows are the phone's own, which no account's writes may change. */
+  readonly ownsRows: boolean;
   keep(id: string): boolean;
   uncaptured(write: PendingWrite): boolean;
   landRead(data: unknown): void;
@@ -102,9 +104,7 @@ export class PendingWrites {
     this.replica?.clear();
     this.replica = replica;
     const all = [...this.unshown.pending(), ...handedBack];
-    const bound = replica
-      ? all.filter(write => replica.binds(write.operationName))
-      : [];
+    const bound = this.queuedShownBy(replica, all);
     this.unshown.restore(all.filter(write => !bound.includes(write)));
     if (replica && bound.length > 0) {
       replica.restore(this.captured(replica, bound));
@@ -450,9 +450,7 @@ export class PendingWrites {
   restore(writes: readonly PendingWrite[]): void {
     this.queued = new Set(writes.map(write => write.id));
     const replica = this.replica;
-    const bound = replica
-      ? writes.filter(write => replica.binds(write.operationName))
-      : [];
+    const bound = this.queuedShownBy(replica, writes);
     if (replica) replica.restore(this.captured(replica, bound));
     this.unshown.restore(writes.filter(write => !bound.includes(write)));
   }
@@ -462,6 +460,19 @@ export class PendingWrites {
     this.unshown.clear();
     this.queued.clear();
     this.answeredVersions.clear();
+  }
+
+  /**
+   * The queued writes `replica` shows: an account's wait unshown while the
+   * phone owns the rows, which would take them for the phone's own.
+   */
+  private queuedShownBy(
+    replica: Replica | null,
+    writes: readonly PendingWrite[],
+  ): PendingWrite[] {
+    return replica && !replica.ownsRows
+      ? writes.filter(write => replica.binds(write.operationName))
+      : [];
   }
 
   /** What holds `operationName`'s writes: the replica, else none shows them. */

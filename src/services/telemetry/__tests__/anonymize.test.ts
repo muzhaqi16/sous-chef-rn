@@ -1,3 +1,9 @@
+import {
+  CombinedGraphQLErrors,
+  CombinedProtocolErrors,
+} from '@apollo/client/errors';
+import { ReplayRejectedError } from '#apollo/offlineQueue/queueErrorPolicy';
+import { serializeError } from '#utils/errorSerialization';
 import { anonymizeLogEntry } from '../anonymize';
 import type { LogEntry } from '../types';
 
@@ -66,6 +72,53 @@ describe('anonymizeLogEntry', () => {
         .extra,
     ).toEqual({ error_code: 'VALIDATION_FAILED' });
   });
+
+  const REFUSAL = 'Not a quantity: "two\n  Insulin pens"';
+
+  it.each([
+    new CombinedGraphQLErrors({ errors: [{ message: REFUSAL }] }),
+    new CombinedProtocolErrors([{ message: REFUSAL }]),
+    new ReplayRejectedError('ValidationError', REFUSAL),
+  ])(
+    'names an error the server worded by its class and its place in the code: $name',
+    error => {
+      const { name, message, stack } = error;
+      const serialized = serializeError(error);
+      const code = { error_code: 'VALIDATION_FAILED' };
+
+      // Reported by its message, thrown, and left inside another record.
+      const records = [
+        anonymized({
+          message,
+          extra: { ...code, serialized_error: serialized },
+          exception: { type: 'Error', message },
+        }),
+        anonymized({
+          message: `Unhandled Promise Rejection: ${message}`,
+          extra: { ...code, error_stack: stack, reason: serialized },
+          exception: { type: name, message, stacktrace: stack },
+        }),
+        anonymized({ extra: { ...code, error: serialized } }),
+      ];
+
+      expect(JSON.stringify(records)).not.toMatch(/Not a quantity|Insulin/);
+      expect(records).toMatchObject([
+        { message: name, extra: code, exception: { type: name } },
+        {
+          message: name,
+          extra: {
+            ...code,
+            error_stack: expect.stringContaining('anonymize.test.ts'),
+          },
+          exception: {
+            type: name,
+            stacktrace: expect.stringContaining('anonymize.test.ts'),
+          },
+        },
+        { extra: { ...code, error: { name } } },
+      ]);
+    },
+  );
 
   it('hides the ids inside text, and leaves the words', () => {
     const entry = anonymized({

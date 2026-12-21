@@ -25,6 +25,7 @@ import {
   CreateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import type { MealRefInput } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
 import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 
 interface Meal {
@@ -38,14 +39,14 @@ const mealOf = ({ recipe, customMealName }: Meal): MealRefInput =>
 const recipeNeeded = ({ recipe }: Meal): UploadedRowRef[] =>
   recipe ? [{ table: 'recipe', id: recipe.id }] : [];
 
-/** A meal by its recipe's name, else its own, as the plan shows it. */
+/** A meal by its recipe's name, else its own, else as one whose recipe was deleted shows. */
 const mealLabel = (
   { recipe, customMealName }: Meal,
   { rowsOf }: UploadContext,
 ): string =>
   rowsOf(RECIPE_TABLE).find(({ id }) => id === recipe?.id)?.name ??
   customMealName ??
-  '';
+  t('mealPlanItem.recipeUnavailable');
 
 /** Meal templates and plans, then their meals; a meal done stays done. */
 export const MEAL_PLAN_DEVICE_UPLOADS = {
