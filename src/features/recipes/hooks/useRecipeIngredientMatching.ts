@@ -77,12 +77,6 @@ const amountOf = (
   figure: { value: number; unitId: string } | null,
 ): Amount | null => figure && { quantity: figure.value, unitId: figure.unitId };
 
-/** Expired stock covers a line too: a cook still draws it. */
-const COVERING: ReadonlySet<RecipeIngredientStockState> = new Set([
-  RecipeIngredientStockState.Covered,
-  RecipeIngredientStockState.Expired,
-]);
-
 const toIngredientMatch = (
   { ingredient, suggestedQuantity, stock }: MatchAnswer,
   units: UnitIndex,
@@ -95,7 +89,7 @@ const toIngredientMatch = (
   return {
     ingredientId: ingredient.id,
     isAvailable: coversAlone(
-      COVERING.has(stock.state),
+      stock.state === RecipeIngredientStockState.Covered,
       drawn,
       amountOf(suggestedQuantity),
     ),
