@@ -4,12 +4,11 @@ import { FlashList, type FlashListProps } from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 import type { FoundOption } from '#domain/stores';
-
-// A pin moves a row to the top and an answer replaces the rows: anchoring the
-// rows in view would scroll the first one away.
-const MVCP_DISABLED = { disabled: true };
 
 type StoreListProps<T extends FoundOption> = Pick<
   FlashListProps<T>,

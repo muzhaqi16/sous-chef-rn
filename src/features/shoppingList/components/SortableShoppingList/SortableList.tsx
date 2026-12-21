@@ -44,14 +44,15 @@ import {
 } from '#hooks/animations/useRowPresence';
 import { PresenceRow } from '#components/atoms/PresenceRow';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 
 // 2× viewport — wider than one ITEMS_PAGE_SIZE, so an append can mount a whole
 // page in one commit. Read pantryDisplay/constants.ts DRAW_DISTANCE first.
 const DRAW_DISTANCE = Math.round(Dimensions.get('window').height * 2);
 
-// Module scope: one stable reference each, nothing for the compiler to track.
-const MVCP_DISABLED = { disabled: true };
 const keyExtractor = (entry: ShoppingListEntry) => entry.id;
 // A line and an aisle heading are different cells, so each has its own pool.
 const getItemType = (entry: ShoppingListEntry) =>

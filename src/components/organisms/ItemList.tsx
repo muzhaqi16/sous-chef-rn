@@ -19,7 +19,10 @@ import { getScrollClearancePadding } from '#constants/layout';
 import { useTabBarHeight } from '#context/TabBarActionsContext';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
+import {
+  FLASHLIST_DEFAULTS,
+  MVCP_DISABLED,
+} from '#constants/flashListDefaults';
 import { preloadImages } from '#components/atoms/CachedImage';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { StyleSheet } from 'react-native-unistyles';
@@ -120,9 +123,6 @@ const renderItem = (info: ListRenderItemInfo<Item>) => (
 // Module-scope getItemType — a row under a section heading recycles apart from the rest
 const getItemType = (item: Item) =>
   item.sectionTitle ? 'sectionStart' : 'item';
-
-// Stable config — prevents scroll jumps during data updates (matches PantryContent & SortableList)
-const MVCP_DISABLED = { disabled: true };
 
 interface ItemListProps {
   items: Item[];

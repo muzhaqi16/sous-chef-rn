@@ -33,11 +33,8 @@ import {
 } from '#hooks/animations/useRowPresence';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 
-import {
-  DRAW_DISTANCE,
-  MVCP_DISABLED,
-  getDefaultPantryTabs,
-} from './pantryDisplay/constants';
+import { MVCP_DISABLED } from '#constants/flashListDefaults';
+import { DRAW_DISTANCE, getDefaultPantryTabs } from './pantryDisplay/constants';
 import {
   renderItem,
   pantryListKeyExtractor,

@@ -18,6 +18,11 @@ type FlashListPreset =
 // avoid double-fetches on rubber-banding scrolls. The "analyticsHeavy" preset
 // uses 0.8 for screens whose next-page render is expensive (Skia charts) and
 // benefits from earlier prefetch.
+// FlashList keeps the rows in view where they were when its data changes: a
+// list whose filters or answers replace its rows turns that off, or it reopens
+// partway down. (@shopify/flash-list 2.3.3: on by default; seen on an emulator)
+export const MVCP_DISABLED = { disabled: true };
+
 export const FLASHLIST_DEFAULTS: Record<
   FlashListPreset,
   FlashListPerformanceProps
