@@ -330,6 +330,14 @@ export function readRow<TRow>(
   return row ? decodeRow(table, row) : null;
 }
 
+/** Every row `table` holds, as stored. */
+export function storedRows(
+  store: RowStore,
+  table: RowTable<unknown, unknown>,
+): SqlRow[] {
+  return store.read(`SELECT * FROM ${table.name}`);
+}
+
 /** A stored row as its table's row type, lifted columns included. */
 export function decodeRow<TRow>(
   table: RowTable<TRow, unknown>,

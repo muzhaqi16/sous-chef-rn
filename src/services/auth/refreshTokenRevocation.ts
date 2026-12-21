@@ -96,13 +96,6 @@ async function revokeEndedSession(
   await drainPendingRevocations();
 }
 
-/** Revokes a session the server opened and the app never started. */
-export function revokeUnstartedSession(session: PendingRevocation): void {
-  void revokeEndedSession(session).catch(error =>
-    logger.warn('Unstarted-session revoke failed:', error),
-  );
-}
-
 // Every session end, the server-ended ones included: `/revoke` is idempotent,
 // and a session ended locally on an access-token refusal still has a live
 // lineage. Reads the tokens before any await — `resetStore` clears them next.

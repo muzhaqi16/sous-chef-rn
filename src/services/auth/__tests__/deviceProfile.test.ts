@@ -1,5 +1,6 @@
 // What the app keeps for a person with no account, from the first tap to the
-// last: an account's sign-in, or a delete, takes it all, and nothing else does.
+// last: it goes to an account they sign in to, or with a delete, and nothing
+// else takes it.
 
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
@@ -9,13 +10,16 @@ import { act, renderHook } from '@testing-library/react-native';
 import { providingClient } from '#/test-utils/builders/clientProvider';
 import { deviceClient, relaunch } from '#/test-utils/builders/deviceClient';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { takingUploads } from '#/test-utils/builders/deviceUpload';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { prepareRowsOnceOpen } from '#bootstrap/deviceProfileRows';
+import { AccountRowDocument } from '#entities/account/account.generated';
 import { useAccount, useUpdateSettings } from '#entities/account/accountData';
+import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useShoppingList } from '#entities/shoppingList/shoppingListData';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
@@ -24,7 +28,7 @@ import {
 } from '#operations/auth/auth.generated';
 import { authService } from '#services/authService';
 import { Telemetry } from '#services/telemetry';
-import { useStore } from '#store';
+import { handleStoreRehydration, useStore } from '#store';
 import {
   markDeviceProfileLeaving,
   storedDeviceProfile,
@@ -32,12 +36,17 @@ import {
 import { currentViewer } from '#store/sessionAccessors';
 import type { DeepLinkAction } from '#store/slices/navigationSlice';
 import {
+  addPhoneData,
+  finishDeviceUpload,
   finishLeavingDeviceProfile,
   leaveDeviceProfile,
+  leavePhoneData,
   openWithoutAccount,
   phoneKeepsData,
+  sendPhoneData,
   startWithoutAccount,
 } from '../deviceProfile';
+import { isRecord } from '#utils/isRecord';
 
 registerMobileSessionHost();
 
@@ -159,17 +168,113 @@ describe('starting without an account', () => {
   });
 });
 
-describe('leaving for an account', () => {
-  it('takes the phone’s data once the sign-in has succeeded', async () => {
-    deviceClient({ seed: aPhoneWithAList, server });
+describe('signing in from the phone', () => {
+  const sentLists = () =>
+    server
+      .requestsFor(CreateShoppingListDocument)
+      .map(({ input }) => (isRecord(input) ? input.id : undefined));
+
+  it('takes the phone’s data to the account it signed up, then asks to verify its email', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server
+      .answers(RegisterDocument, {
+        register: {
+          __typename: 'RegisterPayload',
+          message: 'A verification link was sent.',
+        },
+      })
+      .answers(LoginDocument, signedIn(false))
+      .answers(AccountRowDocument, { me: { id: 'user-1' } });
+
+    expect(await authService.register({ ...CREDENTIALS, name: 'Ada' })).toBe(
+      'signedIn',
+    );
+
+    expect(stage()).toBe('device_upload');
+    expect(useStore.getState().deviceUpload).toEqual({
+      account: 'new',
+      stage: 'sending',
+    });
+    expect(heldList()).toBe('Weekend');
+
+    await sendPhoneData(jest.fn());
+
+    expect(sentLists()).toEqual([LIST_ID]);
+    expect(useStore.getState().deviceUpload?.stage).toBe('sent');
+    expect(heldList()).toBe('Weekend');
+
+    await finishDeviceUpload();
+
+    expect(heldList()).toBeNull();
+    expect(storedDeviceProfile()).toBeNull();
+    expect(stage()).toBe('verification');
+    expect(useStore.getState().user?.id).toBe('user-1');
+    expect(eventsSent()).toEqual([
+      ['device_profile_left', { to: 'uploaded', sent: 3, refused: 0 }],
+    ]);
+  });
+
+  it('asks an account it didn’t sign up before sending anything', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
     server.answers(LoginDocument, signedIn());
 
     expect(await authService.login(CREDENTIALS)).toBe(true);
 
+    expect(stage()).toBe('device_upload');
+    expect(useStore.getState().deviceUpload).toEqual({
+      account: 'existing',
+      stage: 'asking',
+    });
+    expect(sentLists()).toEqual([]);
+
+    addPhoneData();
+    await sendPhoneData(jest.fn());
+
+    expect(sentLists()).toEqual([LIST_ID]);
+  });
+
+  it('asks again at the next launch while the question is unanswered', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server.answers(LoginDocument, signedIn());
+    await authService.login(CREDENTIALS);
+
+    await relaunch();
+    useStore.setState({ deviceUpload: null });
+    handleStoreRehydration(useStore.getState(), undefined);
+
+    expect(useStore.getState().deviceUpload).toEqual({
+      account: 'existing',
+      stage: 'asking',
+    });
+    expect(heldList()).toBe('Weekend');
+    expect(sentLists()).toEqual([]);
+  });
+
+  it('deletes the phone’s data when the person leaves it out of the account', async () => {
+    deviceClient({ seed: aPhoneWithAList, server: takingUploads(server) });
+    server
+      .answers(LoginDocument, signedIn())
+      .answers(AccountRowDocument, { me: { id: 'user-1' } });
+    await authService.login(CREDENTIALS);
+
+    await leavePhoneData();
+
     expect(heldList()).toBeNull();
     expect(storedDeviceProfile()).toBeNull();
+    expect(sentLists()).toEqual([]);
     expect(useStore.getState().user?.id).toBe('user-1');
+    expect(stage()).toBe('main_app');
     expect(eventsSent()).toEqual([['device_profile_left', { to: 'account' }]]);
+  });
+
+  it('signs a person with no data of the phone’s in as before', async () => {
+    deviceClient({ seed: [], server });
+    server.answers(LoginDocument, signedIn());
+
+    expect(await authService.login(CREDENTIALS)).toBe(true);
+
+    expect(useStore.getState().deviceUpload).toBeNull();
+    expect(stage()).toBe('biometric_setup');
   });
 
   it('keeps it when the sign-in is refused', async () => {
@@ -188,24 +293,6 @@ describe('leaving for an account', () => {
     expect(heldList()).toBe('Weekend');
     expect(storedDeviceProfile()?.leaving).toBeUndefined();
     expect(eventsSent()).toEqual([]);
-  });
-
-  it('keeps it while a sign-up waits for its email', async () => {
-    deviceClient({ seed: aPhoneWithAList, server });
-    server
-      .answers(RegisterDocument, {
-        register: {
-          __typename: 'RegisterPayload',
-          message: 'A verification link was sent.',
-        },
-      })
-      .answers(LoginDocument, signedIn(false));
-
-    const outcome = await authService.register({ ...CREDENTIALS, name: 'Ada' });
-
-    expect(outcome).toBe('verificationSent');
-    expect(heldList()).toBe('Weekend');
-    expect(useStore.getState().user).toBeNull();
   });
 
   it('still opens a join link followed before it', async () => {

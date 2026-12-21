@@ -24,6 +24,7 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import {
+  checkSentKeyField,
   checkSentVariables,
   throwOnMisrepresentedFixtureValues,
   throwOnUnknownFixtureKeys,
@@ -521,7 +522,7 @@ describe('a fixture stating a value the type cannot hold is rejected', () => {
   });
 });
 
-describe('variables the API refuses fail the test that sent them', () => {
+describe('what the API refuses before running it fails the test that sent it', () => {
   const PROBE_PASSWORD = gql`
     mutation ProbeChangePassword($input: ChangePasswordInput!) {
       changePassword(input: $input) {
@@ -554,6 +555,25 @@ describe('variables the API refuses fail the test that sent them', () => {
     checkSentVariables(PROBE_PASSWORD, {
       input: { ...PASSWORDS, notAnInputField: undefined },
     });
+
+    expect(() => throwOnUnsendableVariables()).not.toThrow();
+  });
+
+  it.each([
+    ['a colon', '"pantry:pantry-1"'],
+    ['more than 64 characters', `"${'a'.repeat(65)}"`],
+    ['no quotes', 'pantry-1'],
+  ])('names an Idempotency-Key with %s', (_, field) => {
+    checkSentKeyField(PROBE_PASSWORD, field);
+
+    expect(() => throwOnUnsendableVariables()).toThrow(
+      `ProbeChangePassword: Idempotency-Key ${field} is not`,
+    );
+  });
+
+  it('says nothing about a key within the bound, or none', () => {
+    checkSentKeyField(PROBE_PASSWORD, `"${'a1_-'.repeat(16)}"`);
+    checkSentKeyField(PROBE_PASSWORD, undefined);
 
     expect(() => throwOnUnsendableVariables()).not.toThrow();
   });

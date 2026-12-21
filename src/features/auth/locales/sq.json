@@ -104,5 +104,38 @@
     "body": "Do t'i ruajmë në mënyrë të sigurt të dhënat e hyrjes për {{email}} në këtë pajisje, kështu nuk do duhet t'i futësh herën tjetër.",
     "notNow": "Jo tani",
     "remember": "Kujto"
+  },
+  "deviceUpload": {
+    "askTitle": "Të shtohen të dhënat e këtij telefoni te {{email}}?",
+    "askBody": "Shtohen si një shtëpi më vete, pranë shtëpive të llogarisë. Asgjë që llogaria ka tashmë nuk ndryshon.",
+    "add": "Shtoji",
+    "leave": "Mos i shto",
+    "leaveTitle": "Të fshihen të dhënat e këtij telefoni?",
+    "sendingTitle": "Po shtohen të dhënat e tua te llogaria",
+    "sendingBody": "Mbaje aplikacionin hapur derisa të mbarojë. Nëse mbyllet, vazhdon aty ku ndaloi.",
+    "progress": "{{answered}} nga {{total}}",
+    "waiting": "Je jashtë linje. Shtimi vazhdon sapo të jesh sërish në linjë.",
+    "doneTitle": "Të dhënat e tua janë në llogari",
+    "doneBody": "Gjithçka nga ky telefon është tani në llogarinë tënde.",
+    "notAddedTitle": "Disa nuk u shtuan",
+    "notAddedBody": "Llogaria jote nuk i pranoi këto. Fshihen nga ky telefon kur ta mbyllësh këtë ekran.",
+    "kinds": {
+      "home": "Shtëpia",
+      "storage_location": "Vendndodhja e ruajtjes",
+      "store": "Dyqani",
+      "usual_store": "Dyqani i zakonshëm",
+      "pantry": "Qilari",
+      "pantry_item": "Artikulli i qilarit",
+      "shopping_list": "Lista e blerjeve",
+      "shopping_list_item": "Artikulli i blerjeve",
+      "recipe": "Receta",
+      "saved_recipe": "Receta e ruajtur",
+      "meal_template": "Modeli i vaktit",
+      "meal_template_item": "Vakti i modelit",
+      "meal_plan": "Plani i vakteve",
+      "meal_plan_item": "Vakti i planifikuar",
+      "account": "Cilësimet e tua",
+      "dietary_restriction": "Kufizimi ushqimor"
+    }
   }
 }

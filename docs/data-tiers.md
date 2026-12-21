@@ -113,10 +113,18 @@ Without an account no server holds a copy, so the open `RowStore` states
 - **An update that changes a table** carries its rows over: each value stays, a
   new column or a new field inside a JSON column takes the table's default, and
   `src/replica/columnMoves.ts` names the columns that were renamed.
+  `releasedTables.test.ts` holds this against the tables of the last release
+  (`src/replica/releasedTables.json`): a column gone with no move, a column of
+  another kind, or a new nested field the defaults don't fill fails it.
 - **A file that cannot be opened** is left as it is, and nothing opens in its
   place. The screens say so and offer to try again; clearing it asks first.
 - **A session's end**, such as a sign-in that failed, leaves the rows and the
   person's selections.
+- **A sign-in** keeps them owned while they go to the account
+  (`docs/local-first-architecture.md` § Signing in from the phone): the feed,
+  the socket and the home selection wait until the account holds them, or the
+  person leaves them out. Then the rows are emptied, `ownsRows` turns off, and
+  the feed reads the account's copy in their place.
 
 The feed, its positions and the shadows of pending writes play no part.
 

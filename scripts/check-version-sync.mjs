@@ -55,6 +55,12 @@ const collectDeclarations = () => {
     });
   });
 
+  // The tables a release ships, which later builds carry a phone's rows from.
+  found.push({
+    source: 'src/replica/releasedTables.json "version"',
+    version: JSON.parse(read('src/replica/releasedTables.json')).version,
+  });
+
   return found;
 };
 
@@ -68,11 +74,18 @@ if (missing.length > 0 || versions.size > 1) {
   for (const { source, version } of declarations) {
     console.error(`    ${version ?? '(not found)'}\t${source}`);
   }
+  const [pkg, ...rest] = declarations;
+  const tablesOnly = rest.every(
+    d => d.version === pkg.version || d.source.includes('releasedTables'),
+  );
   console.error(
     missing.length > 0
       ? '\nA version could not be read — the file moved, or its format changed.'
+      : tablesOnly
+      ? '\nA release ships its tables as the ones later builds carry rows from:' +
+        '\nrun `node scripts/generate-row-tables.mjs --snapshot`.'
       : '\nA build reports its NATIVE version, so the mismatched platform ships' +
-          '\nwith a stale cache and the wrong version on the server upgrade gate.',
+        '\nwith a stale cache and the wrong version on the server upgrade gate.',
   );
   process.exit(1);
 }

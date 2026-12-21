@@ -797,6 +797,12 @@ npm run tag:ios            # iOS only
 Play builds need no tag: every merge to `main` reaches the internal track, and
 **Promote Android** releases one to production.
 
+The version-bump commit also refreshes `src/replica/releasedTables.json`
+(`node scripts/generate-row-tables.mjs --snapshot`): the tables this release
+ships, which later builds must carry a phone's rows from
+([`data-tiers.md`](data-tiers.md) § Rows only the phone holds).
+`check:version-sync` fails until its version is the package's.
+
 Pipelines, environments, and secrets: [`CI_CD.md`](CI_CD.md) and
 [`github-actions-environments.md`](github-actions-environments.md).
 

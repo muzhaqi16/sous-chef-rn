@@ -3,8 +3,9 @@ import { alertService } from '#services/alertService';
 import { enterAppStage } from '#store/navigationAccessors';
 
 /**
- * The way from the phone's own data to an account: says first that the data
- * isn't copied there. It is deleted only once a sign-in has succeeded.
+ * The way from the phone's own data to an account: says first that a new
+ * account takes it along and an existing one asks. Nothing moves until a
+ * sign-in has succeeded.
  */
 export function goToAccount(): void {
   alertService.alert(

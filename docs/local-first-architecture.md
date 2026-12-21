@@ -287,6 +287,31 @@ the person what happened asks `awaitsServer(settled)`, not for `queued`. A write
 no open row store could show fails, as nothing else would hold it. What the rows
 mean then is in `docs/data-tiers.md` § Rows only the phone holds.
 
+### Signing in from the phone
+
+A sign-in (`handleLogin`) from a phone that owns its rows starts the session but
+lands nothing of the account over them, and opens the upload step
+(`DeviceUploadScreen`). An account signed up on this phone takes the rows at
+once; any other account is asked first, and "Don't add it" deletes them after a
+confirmation.
+
+`FEATURE_DEVICE_UPLOADS` (`src/features/registry.data.ts`) names, for every
+table a phone makes, the creates that state its row, or why it isn't sent; a
+table missing from it fails the typecheck. `uploadDeviceRows` sends each row
+after the rows it names, under the row's id and an `Idempotency-Key` that is
+the SHA-256 hex of `<table>:<id>` (the API takes 1 to 64 letters, digits, `-`
+or `_`), with `skipQueueLink`, so the queue never holds them. A list's
+schedule, template or completion goes once every table is sent, at the version
+the account reads for it. `ALREADY_EXISTS` counts as sent; a passing failure
+waits (for the connection, or the backoff the queue's error policy gives) and
+sends the same row again; a lasting refusal names the row and skips each row
+that names it. The stored device profile records the last step answered, so a
+launch resumes from there and sends nothing twice.
+
+Once the person has seen what wasn't added, the rows are emptied, `ownsRows`
+turns off, the profile is forgotten and the account's row is read again; the
+feed then reads the account in full.
+
 ## 3. Identity — client-generated permanent ids
 
 Rather than temp-ids + server reconciliation, **the client mints the real id at create time** and sends

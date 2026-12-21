@@ -99,12 +99,20 @@ const hydrateSessionTokensThenFinish = async (
   state?.setHydrated(true);
 };
 
-/** Before `isHydrated` flips, so the first paint is already this person's. */
+/**
+ * Before `isHydrated` flips, so the first paint is already this person's, or
+ * the step taking their rows to the account they signed in to.
+ */
 const restoreDeviceProfile = (): void => {
   const stored = storedDeviceProfile();
   // One marked as leaving is finished as the replica opens, never resumed.
-  if (stored && !stored.leaving)
-    useStore.getState().setDeviceProfile(stored.profile);
+  if (!stored || stored.leaving) return;
+  const { user, setDeviceProfile, setDeviceUpload } = useStore.getState();
+  setDeviceProfile(stored.profile);
+  const upload = stored.upload;
+  if (user && upload?.userId === user.id) {
+    setDeviceUpload({ account: upload.account, stage: upload.stage });
+  }
 };
 
 /**

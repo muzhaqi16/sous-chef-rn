@@ -1,3 +1,13 @@
+import { rereadAccountRow } from '#entities/account/accountRow';
+import { requireApolloClient } from '#apollo/clientRegistry';
+import {
+  phoneRowCount,
+  runDeviceUpload,
+} from '#apollo/deviceUpload/runDeviceUpload';
+import type {
+  NotAdded,
+  UploadProgress,
+} from '#apollo/deviceUpload/uploadDeviceRows';
 import { heldReplica } from '#replica/heldReplica';
 import { resetReplica } from '#replica/localReplica';
 import { confirmDeletePhoneData } from '#services/destructiveConfirm';
@@ -5,8 +15,10 @@ import { Telemetry } from '#services/telemetry';
 import {
   forgetDeviceProfile,
   markDeviceProfileLeaving,
+  recordUpload,
   rowsOwnerUnknown,
   storedDeviceProfile,
+  uploadTo,
   type DeviceProfileEnd,
 } from '#store/deviceProfile';
 import { enterAppStage } from '#store/navigationAccessors';
@@ -14,7 +26,11 @@ import {
   currentViewer,
   emptySession,
   setDeviceProfile,
+  setDeviceUpload,
+  signedInUser,
+  updateSignedInUser,
 } from '#store/sessionAccessors';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { whileSessionEnds } from '#store/sessionEnding';
 import { runSessionTeardown } from '#store/sessionTeardown';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -92,7 +108,119 @@ export function deletePhoneData(): void {
   });
 }
 
-/** Finishes, at launch, what a killed app had begun to empty. */
+/**
+ * The account signed in to holds what it is to hold of the phone's rows: they
+ * go, and the account's feed reads its own copy in their place, in this
+ * session.
+ */
+const handOverRows = async (): Promise<void> => {
+  heldReplica()?.setOwnsRows(false);
+  resetSessionScopedStores();
+  forgetDeviceProfile();
+  await rereadAccountRow(requireApolloClient());
+  setDeviceUpload(null);
+  // Where the sign-in goes on, as `handleLogin` routes it.
+  const user = signedInUser();
+  if (user && !user.isEmailVerified) enterAppStage('verification');
+  else enterAppStage(user?.isOnboarded ? 'main_app' : 'onboarding');
+};
+
+let handingOver: Promise<void> | null = null;
+
+const handOverOnce = (): Promise<void> => {
+  handingOver ??= handOverRows().finally(() => {
+    handingOver = null;
+  });
+  return handingOver;
+};
+
+/** Ends use without an account once the person is signed in to an account. */
+async function leaveToAccount(end: DeviceProfileEnd): Promise<void> {
+  const stored = storedDeviceProfile();
+  if (!stored) return;
+  if (!stored.leaving) {
+    const refused = stored.upload?.notAdded.length ?? 0;
+    const sent = phoneRowCount() - refused;
+    markDeviceProfileLeaving(end);
+    Telemetry.trackEvent(
+      'device_profile_left',
+      end === 'uploaded' ? { to: end, sent, refused } : { to: end },
+    );
+  }
+  await handOverOnce();
+}
+
+/**
+ * The phone's rows at a sign-in: they go to a new account at once, and an
+ * existing one asks first. False when the phone has none of its own.
+ */
+export function beginDeviceUpload(userId: string): boolean {
+  const upload = uploadTo(userId);
+  if (!upload) return false;
+  setDeviceUpload({ account: upload.account, stage: upload.stage });
+  return true;
+}
+
+const moveUploadTo = (stage: 'sending' | 'sent'): void => {
+  const userId = signedInUser()?.id;
+  const upload = userId ? uploadTo(userId) : null;
+  if (!upload) return;
+  recordUpload({ ...upload, stage });
+  setDeviceUpload({ account: upload.account, stage });
+};
+
+/** The person adds the phone's data to the existing account they signed in to. */
+export function addPhoneData(): void {
+  moveUploadTo('sending');
+}
+
+/** Deletes the phone's data, left out of the account signed in to. */
+export function leavePhoneData(): Promise<void> {
+  return leaveToAccount('account');
+}
+
+let reportProgress: (progress: UploadProgress) => void = () => {};
+
+const send = async (): Promise<void> => {
+  const stored = storedDeviceProfile();
+  await runDeviceUpload(progress => reportProgress(progress));
+  if (stored?.upload?.account === 'new' && stored.profile.isOnboarded) {
+    updateSignedInUser({ isOnboarded: true });
+  }
+  moveUploadTo('sent');
+};
+
+let sending: Promise<void> | null = null;
+
+/**
+ * Sends the phone's rows from where they stopped, then shows what wasn't
+ * added; the phone keeps them until the person has seen that. A second call
+ * joins the run under way, its progress reported to the latest caller.
+ */
+export function sendPhoneData(
+  onProgress: (progress: UploadProgress) => void,
+): Promise<void> {
+  reportProgress = onProgress;
+  sending ??= send().finally(() => {
+    sending = null;
+  });
+  return sending;
+}
+
+/** What the account didn't take, for the person to see before the phone's copy goes. */
+export const phoneDataNotAdded = (): readonly NotAdded[] =>
+  storedDeviceProfile()?.upload?.notAdded ?? [];
+
+/** The person has seen how the upload ended: the account's copy replaces the phone's. */
+export function finishDeviceUpload(): Promise<void> {
+  return leaveToAccount('uploaded');
+}
+
+/**
+ * Finishes, at launch, what a killed app had begun: emptying the phone, or,
+ * signed in, handing its rows over to the account.
+ */
 export async function finishLeavingDeviceProfile(): Promise<void> {
-  if (storedDeviceProfile()?.leaving) await emptyPhoneOnce();
+  if (!storedDeviceProfile()?.leaving) return;
+  await (signedInUser() ? handOverOnce() : emptyPhoneOnce());
 }

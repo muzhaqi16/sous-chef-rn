@@ -7,6 +7,7 @@ export type NavigationState =
   | 'auth' // User needs to authenticate
   | 'verification' // Email verification needed
   | 'biometric_setup' // Post-login biometric setup
+  | 'device_upload' // The phone's own data on its way to the account signed in
   | 'onboarding' // User onboarding flow
   | 'main_app'; // Fully authenticated main app
 

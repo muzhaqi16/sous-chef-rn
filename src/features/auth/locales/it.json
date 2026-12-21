@@ -104,5 +104,38 @@
     "body": "Salveremo in modo sicuro i tuoi dati di accesso per {{email}} su questo dispositivo, così non dovrai reinserirli la prossima volta.",
     "notNow": "Non ora",
     "remember": "Ricorda"
+  },
+  "deviceUpload": {
+    "askTitle": "Aggiungere i dati di questo telefono a {{email}}?",
+    "askBody": "Entrano come una casa a sé, accanto alle case dell'account. Niente di ciò che l'account ha già cambia.",
+    "add": "Aggiungili",
+    "leave": "Non aggiungerli",
+    "leaveTitle": "Eliminare i dati di questo telefono?",
+    "sendingTitle": "Aggiunta dei tuoi dati al tuo account",
+    "sendingBody": "Tieni l'app aperta finché non ha finito. Se si chiude, riprende da dove si era fermata.",
+    "progress": "{{answered}} di {{total}}",
+    "waiting": "Sei offline. L'aggiunta continua quando torni online.",
+    "doneTitle": "I tuoi dati sono nel tuo account",
+    "doneBody": "Tutto ciò che era su questo telefono ora è nel tuo account.",
+    "notAddedTitle": "Alcuni dati non sono stati aggiunti",
+    "notAddedBody": "Il tuo account non li ha accettati. Vengono eliminati da questo telefono quando chiudi questa schermata.",
+    "kinds": {
+      "home": "Casa",
+      "storage_location": "Posizione di conservazione",
+      "store": "Negozio",
+      "usual_store": "Negozio abituale",
+      "pantry": "Dispensa",
+      "pantry_item": "Articolo della dispensa",
+      "shopping_list": "Lista della spesa",
+      "shopping_list_item": "Articolo della spesa",
+      "recipe": "Ricetta",
+      "saved_recipe": "Ricetta salvata",
+      "meal_template": "Modello di pasto",
+      "meal_template_item": "Pasto del modello",
+      "meal_plan": "Piano pasti",
+      "meal_plan_item": "Pasto pianificato",
+      "account": "Le tue impostazioni",
+      "dietary_restriction": "Restrizione alimentare"
+    }
   }
 }

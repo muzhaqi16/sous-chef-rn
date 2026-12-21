@@ -1,6 +1,7 @@
 import { useStore, type RootState } from './index';
 import {
   type AuthUserInput,
+  type DeviceUploadView,
   holdsSessionTokens as holdsSessionTokensIn,
   isSignedIn,
   type TokenPairWrite,
@@ -76,6 +77,16 @@ export const setSigningIn = (pending: boolean): void => {
  */
 export const setDeviceProfile = (profile: User | null): void => {
   useStore.getState().setDeviceProfile(profile);
+};
+
+/** Where the phone's own rows stand on their way to the account; null once they're gone. */
+export const setDeviceUpload = (upload: DeviceUploadView | null): void => {
+  useStore.getState().setDeviceUpload(upload);
+};
+
+/** Assigns `updates` onto the signed-in account as the device holds it. */
+export const updateSignedInUser = (updates: Partial<User>): void => {
+  useStore.getState().updateUser(updates);
 };
 
 /** Calls `onStart` as someone starts without an account; returns the stop. */

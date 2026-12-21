@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   useAccountUser,
+  useDeviceUpload,
   useIsSignedIn,
   useUser,
   useUsesWithoutAccount,
@@ -28,7 +29,10 @@ export const CoreSubscriptionProvider: React.FC<
   const person = useUser();
   const user = useAccountUser();
   const withoutAccount = useUsesWithoutAccount();
-  const isAuthenticated = useIsSignedIn();
+  // The phone's own rows stay theirs until the account holds them: no feed
+  // reads the account over them, nor picks a home among them.
+  const uploading = useDeviceUpload() !== null;
+  const isAuthenticated = useIsSignedIn() && !uploading;
   const [isTokenReady, setIsTokenReady] = useState(false);
 
   // Auto-reconnect follows the auth state

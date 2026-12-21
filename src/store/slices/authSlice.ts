@@ -110,6 +110,11 @@ export interface AuthState {
    * and no email. At most one of this and `user` is set.
    */
   deviceProfile: User | null;
+  /**
+   * Where the phone's own rows stand on their way to the account signed in;
+   * while set, no feed reads the account over them.
+   */
+  deviceUpload: DeviceUploadView | null;
   accessToken: string | null;
   refreshToken: string | null;
 
@@ -154,6 +159,16 @@ export interface AuthState {
   setSessionTokensInKeychain: (inKeychain: boolean) => void;
   /** Starts or restores use without an account; null ends it. */
   setDeviceProfile: (profile: User | null) => void;
+  setDeviceUpload: (upload: DeviceUploadView | null) => void;
+}
+
+/** An existing account is asked first; the end names what wasn't added. */
+export type DeviceUploadStage = 'asking' | 'sending' | 'sent';
+
+/** What the person sees of an upload: asked first for an existing account. */
+export interface DeviceUploadView {
+  account: 'new' | 'existing';
+  stage: DeviceUploadStage;
 }
 
 /** The person using the app: the account signed in, else the device profile. */
@@ -175,6 +190,7 @@ export const isSignedIn = <S extends Pick<AuthState, 'user' | 'accessToken'>>(
 const initialAuthState = {
   user: null,
   deviceProfile: null,
+  deviceUpload: null,
   accessToken: null,
   refreshToken: null,
   hasStoredCredentials: null,
@@ -400,6 +416,12 @@ export const createAuthSlice: StateCreator<
     setDeviceProfile: profile => {
       set(state => {
         state.deviceProfile = state.user ? null : profile;
+      });
+    },
+
+    setDeviceUpload: upload => {
+      set(state => {
+        state.deviceUpload = upload;
       });
     },
   };

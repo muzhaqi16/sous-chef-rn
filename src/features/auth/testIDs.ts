@@ -10,6 +10,12 @@ export const authTestIDs = {
   landingLoginButton: 'landing-login-button',
   landingSignUpButton: 'landing-signup-button',
   landingWithoutAccountButton: 'landing-without-account-button',
+
+  deviceUploadScreen: 'device-upload-screen',
+  deviceUploadAddButton: 'device-upload-add-button',
+  deviceUploadLeaveButton: 'device-upload-leave-button',
+  deviceUploadProgress: 'device-upload-progress',
+  deviceUploadDoneButton: 'device-upload-done-button',
   termsLink: 'landing-terms-link',
   privacyLink: 'landing-privacy-link',
 

@@ -142,6 +142,8 @@ export const useAccountUser = () => useAppStore(selectAccountUser);
 export const useUsesWithoutAccount = () =>
   useAppStore(selectUsesWithoutAccount);
 export const useIsSignedIn = () => useAppStore(isSignedIn);
+/** Where the phone's own rows stand on their way to the account signed in. */
+export const useDeviceUpload = () => useAppStore(state => state.deviceUpload);
 export const useUpdateUser = () => useAppStore(selectUpdateUser);
 /** Null until a slot check has answered; false once one is proven unusable. */
 export const useHasStoredCredentials = () =>

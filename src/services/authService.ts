@@ -51,9 +51,8 @@ import {
   RegisterDocument,
 } from '#operations/auth/auth.generated';
 import { ensureDeviceId } from '#services/auth/deviceId';
-import { leaveDeviceProfile } from '#services/auth/deviceProfile';
-import { revokeUnstartedSession } from '#services/auth/refreshTokenRevocation';
-import { usesWithoutAccount } from '#store/accessors';
+import { beginDeviceUpload } from '#services/auth/deviceProfile';
+import { phoneOwnsRows, recordSignUpOnPhone } from '#store/deviceProfile';
 import {
   Account_RowFragmentDoc,
   type Account_RowFragment,
@@ -247,30 +246,29 @@ function signInRefusalOf(code: ErrorCode): SignInRefusal | null {
   return null;
 }
 
-/**
- * An account with no verified email does not take the place of data that is
- * only on this phone: signing in deletes it, and the person may yet give up.
- */
-const waitsForItsEmail = (user: LoginUserFragment): boolean =>
-  usesWithoutAccount() && !user.isEmailVerified;
-
 /** False when the sign-in was discarded: a session end was still running. */
 async function handleLogin(
   loginResponse: ResolvedAuthPayload,
   loginCredentials?: { email: string },
   showRememberPrompt = false,
+  signsUp = false,
 ): Promise<boolean> {
   const { user, account, accessToken, refreshToken } = loginResponse;
-  // First, as the steps below ask the server, which a person with no account
-  // never does. They were told that this phone's data goes once signed in.
-  await leaveDeviceProfile('account');
+  // The phone's own rows stay until the account holds them or the person
+  // leaves them behind, so nothing below lands the account over them.
+  const fromPhone = phoneOwnsRows();
   const previousUserId = queueStore.getCurrentUserId();
 
   // The gate resolves BEFORE auth state changes: RootNavigator routes from
   // `user`, so setting it first flashes main_app behind the gate. Deciding
   // first commits auth and the final navigation state together.
   let gate: PostSignInGate = null;
-  if (loginCredentials && user.isEmailVerified && user.isOnboarded) {
+  if (
+    !fromPhone &&
+    loginCredentials &&
+    user.isEmailVerified &&
+    user.isOnboarded
+  ) {
     gate = await sessionHost().postSignInGate(
       user,
       loginCredentials.email,
@@ -280,20 +278,32 @@ async function handleLogin(
   }
 
   if (!startSession(authUserOf(user), accessToken, refreshToken)) return false;
-  if (account) landAccountAnswer(account);
+  // `register` answers alike for an address that already has an account, so
+  // only an unverified account admitted here is a sign-up.
+  if (signsUp && !user.isEmailVerified) recordSignUp(user.id);
+  if (fromPhone) beginDeviceUpload(user.id);
+  else if (account) landAccountAnswer(account);
   queueManager.onUserChange(user.id, previousUserId);
   bootstrapUserStore(user);
-  void applyRegionCurrencyDefault(user);
+  // The phone's own settings go to a new account with its rows.
+  if (!fromPhone) void applyRegionCurrencyDefault(user);
 
   logger.info('Auth success: Login successful');
   sessionHost().afterSignIn();
   recordSignIn(user.id);
 
+  // A previous session's "skip for now" doesn't carry into a fresh login;
+  // clearing it also keeps resolveNavTarget from routing past this screen.
+  if (!user.isEmailVerified) {
+    recordAccountNavigationState(user.id, { verificationSkipped: false });
+  }
+  if (fromPhone) {
+    enterAppStage('device_upload');
+    return true;
+  }
+
   // Navigation flow control
   if (!user.isEmailVerified) {
-    // A previous session's "skip for now" doesn't carry into a fresh login;
-    // clearing it also keeps resolveNavTarget from routing past this screen.
-    recordAccountNavigationState(user.id, { verificationSkipped: false });
     enterAppStage('verification');
     return true;
   }
@@ -336,8 +346,8 @@ async function login(
     onRefusal?: (refusal: SignInRefusal) => boolean;
     /** Logs a failure without telling the user, for a caller whose fallback does. */
     quiet?: boolean;
-    /** The account is right but `waitsForItsEmail`, so no session started. */
-    onWaitsForEmail?: (userId: string) => void;
+    /** The sign-up this sign-in follows. */
+    signsUp?: boolean;
   },
 ): Promise<boolean> {
   const showRememberPrompt = options?.showRememberPrompt ?? true;
@@ -387,14 +397,6 @@ async function login(
         return false;
       }
 
-      if (waitsForItsEmail(unmaskedLogin.user)) {
-        const { user, accessToken, refreshToken } = unmaskedLogin;
-        revokeUnstartedSession({ accessToken, refreshToken });
-        options?.onWaitsForEmail?.(user.id);
-        reportRefusal({ code: ErrorCode.AuthEmailNotVerified, message: '' });
-        return false;
-      }
-
       // handleLogin owns all post-login routing — verification, onboarding,
       // the biometric gate, and the RememberMe gate (driven by
       // showRememberPrompt) — so navigation is decided in one place.
@@ -402,6 +404,7 @@ async function login(
         unmaskedLogin,
         loginCredentials,
         showRememberPrompt,
+        options?.signsUp,
       );
       if (!signedIn && !quiet)
         toastService.error(t('errors.codes.genericRetry'));
@@ -440,6 +443,7 @@ type RegisterOutcome = 'signedIn' | 'verificationSent' | 'failed';
 const recordSignUp = (userId: string): void => {
   attributeInstallTo(userId);
   trackFunnelStep('signup_completed', 'email_password');
+  recordSignUpOnPhone(userId);
 };
 
 /** The install's source is added to what the person signed up with. */
@@ -495,14 +499,9 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
   // ORIGINAL password, which this one need not be.
   const signedIn = await login(
     { email: input.email, password: input.password },
-    { showRememberPrompt: false, quiet: true, onWaitsForEmail: recordSignUp },
+    { showRememberPrompt: false, quiet: true, signsUp: true },
   );
-  if (!signedIn) return 'verificationSent';
-  // `register` answers alike for an address that already has an account, so
-  // only an unverified account admitted here is a sign-up.
-  const user = signedInUser();
-  if (user && !user.isEmailVerified) recordSignUp(user.id);
-  return 'signedIn';
+  return signedIn ? 'signedIn' : 'verificationSent';
 }
 
 /**

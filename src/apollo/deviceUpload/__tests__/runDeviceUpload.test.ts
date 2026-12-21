@@ -1,0 +1,479 @@
+import { ServerError } from '@apollo/client/errors';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import {
+  aDeviceProfile,
+  signedInFromThePhone,
+} from '#/test-utils/builders/deviceProfile';
+import { takingUploads } from '#/test-utils/builders/deviceUpload';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  aMealPlan,
+  aMealTemplate,
+  aPlannedMeal,
+  aTemplateMeal,
+} from '#/test-utils/builders/mealPlan';
+import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
+import {
+  CreatePantryDocument,
+  CreatePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import {
+  AddRecipeToFavoritesDocument,
+  CreateRecipeDocument,
+} from '#features/recipes/graphql/recipe.generated';
+import { CreateMealTemplateItemDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
+import {
+  AddItemToShoppingListDocument,
+  CompleteShoppingListDocument,
+  CreateShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
+import { SHOPPING_LIST_DEVICE_UPLOADS } from '#features/shoppingList/offline/deviceUpload';
+import { ShoppingListUploadStateDocument } from '#features/shoppingList/offline/deviceUpload.generated';
+import { localLineQuantity } from '#entities/shoppingList/lineQuantity';
+import {
+  SHOPPING_LIST_ITEM_DEFAULTS,
+  SHOPPING_LIST_ITEM_TABLE,
+} from '#entities/shoppingList/listRows.generated';
+import { PIECE_REF } from '#entities/unit/domain/unit';
+import { ListStatus } from '#graphql/generated/schemaTypes';
+import { CreateHomeDocument } from '#operations/home/home.generated';
+import { encodeRow } from '#replica/rowTables';
+import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { runDeviceUpload } from '../runDeviceUpload';
+import { UPLOAD_RETRY_BASE_MS } from '../uploadDeviceRows';
+
+const HOME_ID = 'home-1';
+const PANTRY_ID = 'pantry-1';
+
+const accepting = (): EdgeServer => takingUploads(new EdgeServer());
+
+const STACKS = Array.from({ length: 12 }, (_, at) =>
+  aPantryItem({ id: `stack-${at + 1}`, name: `Food ${at + 1}` }),
+);
+const LINES = Array.from({ length: 5 }, (_, at) =>
+  aListLine({ id: `line-${at + 1}`, name: `Line ${at + 1}` }),
+);
+
+/** A phone used without an account, then signed in to `user-1`. */
+function signedInWithPhoneRows(
+  server = accepting(),
+  more: readonly Seed[] = [],
+): EdgeServer {
+  deviceClient({
+    server,
+    seed: [
+      aDeviceProfile(),
+      aHome({ id: HOME_ID, pantries: [PANTRY_ID] }),
+      aPantry({
+        id: PANTRY_ID,
+        homeId: HOME_ID,
+        name: 'Kitchen',
+        items: STACKS,
+      }),
+      aShoppingList({
+        id: 'list-1',
+        home: { id: HOME_ID, name: 'Home' },
+        lines: LINES,
+      }),
+      aRecipe({
+        id: 'recipe-1',
+        name: 'Pancakes',
+        lines: [
+          { id: 'ingredient-1', name: 'Flour', quantity: 200, unit: 'g' },
+        ],
+      }),
+      theSaves({ recipeId: 'recipe-1' }),
+      aMealPlan({
+        id: 'plan-1',
+        homeId: HOME_ID,
+        meals: [aPlannedMeal({ id: 'meal-1', recipe: { id: 'recipe-1' } })],
+      }),
+      aMealTemplate({
+        id: 'template-1',
+        homeId: HOME_ID,
+        meals: [aTemplateMeal({ id: 'template-meal-1' })],
+      }),
+      ...more,
+      signedInFromThePhone(),
+    ],
+  });
+  return server;
+}
+
+const sent = (server: EdgeServer) =>
+  server.received.map(({ operation }) => operation);
+
+const idOf = (value: unknown) =>
+  isRecord(value) && typeof value.id === 'string' ? value.id : undefined;
+
+/** The id of each row sent, oldest first: its input's, or a list line's. */
+const rowsSent = (server: EdgeServer) =>
+  server.received.flatMap(({ variables: { input } }) => {
+    const lines =
+      isRecord(input) && Array.isArray(input.items) ? input.items : [];
+    const id = idOf(input) ?? idOf(lines[0]);
+    return id === undefined ? [] : [id];
+  });
+
+const keysSent = (server: EdgeServer) =>
+  server.received.flatMap(({ key }) => (key === undefined ? [] : [key]));
+
+describe('sending the phone’s rows to an account', () => {
+  it('sends each row after the rows it names, under a key of its own', async () => {
+    const server = signedInWithPhoneRows();
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+    const rows = rowsSent(server);
+    const at = (id: string) => rows.indexOf(id);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        HOME_ID,
+        'pantry-1',
+        ...STACKS.map(({ id }) => id),
+        'list-1',
+        ...LINES.map(({ id }) => id),
+        'recipe-1',
+        'plan-1',
+        'meal-1',
+        'template-1',
+        'template-meal-1',
+      ]),
+    );
+    const keys = keysSent(server);
+    expect(keys).toHaveLength(server.received.length);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const [before, after] of [
+      [HOME_ID, 'pantry-1'],
+      ['pantry-1', 'stack-1'],
+      [HOME_ID, 'list-1'],
+      ['list-1', 'line-1'],
+      ['recipe-1', 'meal-1'],
+      ['plan-1', 'meal-1'],
+      ['template-1', 'template-meal-1'],
+    ] as const) {
+      expect(at(before)).toBeLessThan(at(after));
+    }
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          id: HOME_ID,
+          shouldCreateDefaultPantry: false,
+        }),
+      },
+    ]);
+    expect(server.requestsFor(CreatePantryItemDocument)).toContainEqual({
+      input: expect.objectContaining({
+        id: 'stack-1',
+        pantryId: PANTRY_ID,
+        item: { inline: expect.objectContaining({ name: 'Food 1' }) },
+      }),
+    });
+    expect(server.requestsFor(CreateRecipeDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          id: 'recipe-1',
+          ingredients: [expect.objectContaining({ name: 'Flour' })],
+        }),
+      }),
+    ]);
+    expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([
+      { input: expect.objectContaining({ recipeId: 'recipe-1' }) },
+    ]);
+  });
+
+  it('names a row the account refuses and each row naming it, and sends the rest', async () => {
+    const server = signedInWithPhoneRows(
+      accepting().answers(CreatePantryDocument, {
+        createPantry: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          disposition: 'FAIL',
+        },
+      }),
+    );
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+      { table: 'pantry', id: PANTRY_ID, label: 'Kitchen' },
+      ...STACKS.map(({ id, name }) => ({
+        table: 'pantry_item',
+        id,
+        label: name,
+      })),
+    ]);
+    expect(sent(server)).not.toContain('CreatePantryItem');
+    expect(sent(server)).toContain('AddItemToShoppingList');
+  });
+
+  describe('a list the phone completed', () => {
+    const COMPLETED = aShoppingList({
+      id: 'list-2',
+      home: { id: HOME_ID, name: 'Home' },
+      status: ListStatus.Completed,
+    });
+    const holding = (status: ListStatus) =>
+      accepting().answers(ShoppingListUploadStateDocument, {
+        shoppingList: { id: 'list-2', version: 3, status },
+      });
+
+    it('is completed once every table is sent, at the version the account holds', async () => {
+      const server = signedInWithPhoneRows(holding(ListStatus.Active), [
+        COMPLETED,
+      ]);
+
+      await runDeviceUpload(jest.fn());
+
+      expect(server.requestsFor(CompleteShoppingListDocument)).toEqual([
+        { input: expect.objectContaining({ id: 'list-2', version: 3 }) },
+      ]);
+      const operations = sent(server);
+      expect(
+        operations.indexOf(operationNameOf(CompleteShoppingListDocument)),
+      ).toBeGreaterThan(
+        operations.lastIndexOf(operationNameOf(CreateMealTemplateItemDocument)),
+      );
+    });
+
+    it('sends no completion the account already holds', async () => {
+      const server = signedInWithPhoneRows(holding(ListStatus.Completed), [
+        COMPLETED,
+      ]);
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(CompleteShoppingListDocument)).toEqual([]);
+    });
+  });
+
+  it('takes a row the account already holds as sent', async () => {
+    const server = signedInWithPhoneRows(
+      accepting().answers(CreatePantryDocument, {
+        createPantry: {
+          __typename: 'ConflictError',
+          code: 'ALREADY_EXISTS',
+          disposition: 'FAIL',
+        },
+      }),
+    );
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+    expect(sent(server)).toContain('CreatePantryItem');
+  });
+
+  it('goes on from the last row answered when it runs again', async () => {
+    const server = signedInWithPhoneRows(
+      accepting().holds(CreatePantryItemDocument),
+    );
+    const first = runDeviceUpload(jest.fn());
+    await server.receives(CreatePantryItemDocument);
+    useStore.setState({ user: null });
+    await server.release(CreatePantryItemDocument);
+    await expect(first).rejects.toThrow('The upload stopped');
+
+    useStore.setState({
+      user: {
+        id: 'user-1',
+        email: null,
+        isEmailVerified: true,
+        isOnboarded: true,
+      },
+    });
+    await runDeviceUpload(jest.fn());
+
+    const keys = keysSent(server);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(rowsSent(server)).toContain('template-meal-1');
+  });
+
+  it('states each table’s row in variables the account takes', async () => {
+    const server = new EdgeServer().answersMatching(
+      () => true,
+      () => ({}),
+    );
+    deviceClient({ server, seed: [signedInFromThePhone()] });
+    const context = { account: 'new' as const, rowsOf: () => [] };
+
+    for (const upload of Object.values(FEATURE_DEVICE_UPLOADS)) {
+      const fields = upload.kind === 'sent' && upload.table.defaults?.fields;
+      if (upload.kind === 'leftOut' || !isRecord(fields)) continue;
+      const row = encodeRow(upload.table, {
+        ...fields,
+        id: `${upload.table.name}-1`,
+      });
+      const sends = [...upload.sends(row, context), ...upload.finish(row)];
+      await Promise.all(sends.map(send => send.run({})));
+    }
+
+    // The API refuses a null setting on a list's create, where its schema
+    // allows one: a setting the list lacks is left out.
+    const [list] = server.requestsFor(CreateShoppingListDocument);
+    expect(list).toEqual({
+      input: {
+        id: 'shopping_list-1',
+        name: expect.any(String),
+        tags: [],
+        isDefault: false,
+      },
+    });
+  });
+
+  it('counts a line’s amount of no unit in pieces and leaves its place to the account', async () => {
+    const server = accepting();
+    deviceClient({ server, seed: [signedInFromThePhone()] });
+    const row = encodeRow(SHOPPING_LIST_ITEM_TABLE, {
+      ...SHOPPING_LIST_ITEM_DEFAULTS.fields,
+      id: 'line-1',
+      item: null,
+      itemName: 'Eggs',
+      quantity: localLineQuantity(null, 3, ''),
+      positionKey: '',
+    });
+
+    const { sends } = SHOPPING_LIST_DEVICE_UPLOADS.shopping_list_item;
+    for (const send of sends(row, { account: 'new', rowsOf: () => [] })) {
+      await send.run({ idempotencyKey: 'line-1' });
+    }
+
+    const [added] = server.requestsFor(AddItemToShoppingListDocument);
+    expect(added).toEqual({
+      input: expect.objectContaining({
+        items: [
+          expect.objectContaining({
+            id: 'line-1',
+            quantity: { value: 3, unit: PIECE_REF },
+          }),
+        ],
+      }),
+    });
+    expect(JSON.stringify(added)).not.toContain('positionKey');
+  });
+
+  it('reads every table it sends under that table’s own name', () => {
+    const misnamed = Object.entries(FEATURE_DEVICE_UPLOADS).filter(
+      ([table, upload]) =>
+        upload.kind === 'sent' && upload.table.name !== table,
+    );
+    expect(misnamed).toEqual([]);
+  });
+
+  describe('when a send fails', () => {
+    // A backoff's longest first wait: its base and half again at most.
+    const FIRST_RETRY_MS = UPLOAD_RETRY_BASE_MS * 1.5;
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+    });
+
+    it('sends it again after a wait when the server fails', async () => {
+      const server = signedInWithPhoneRows(
+        accepting().fails(
+          CreatePantryDocument,
+          new ServerError('HTTP', {
+            response: new Response('', { status: 503 }),
+            bodyText: '',
+          }),
+          { times: 1 },
+        ),
+      );
+
+      const upload = runDeviceUpload(jest.fn());
+      await server.receives(CreatePantryDocument);
+      await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+
+      await expect(upload).resolves.toEqual([]);
+      const [first, ...again] = server.keysFor(CreatePantryDocument);
+      expect(first).toEqual(expect.any(String));
+      expect(again).toEqual([first]);
+    });
+
+    it('waits as long as a rate limit says before sending again', async () => {
+      const server = signedInWithPhoneRows(
+        accepting().fails(
+          CreatePantryDocument,
+          {
+            message: 'Too many requests',
+            extensions: {
+              code: 'RATE_LIMIT_EXCEEDED',
+              retryAfter: 30,
+              disposition: 'RETRY',
+            },
+          },
+          { times: 1 },
+        ),
+      );
+
+      const upload = runDeviceUpload(jest.fn());
+      await server.receives(CreatePantryDocument);
+      await jest.advanceTimersByTimeAsync(29_000);
+      expect(server.requestsFor(CreatePantryDocument)).toHaveLength(1);
+      await jest.advanceTimersByTimeAsync(1_000);
+
+      await expect(upload).resolves.toEqual([]);
+      expect(server.requestsFor(CreatePantryDocument)).toHaveLength(2);
+    });
+
+    it('waits for a connection and goes on from the row it was sending', async () => {
+      const server = signedInWithPhoneRows(
+        accepting()
+          .fails(
+            CreatePantryDocument,
+            new NetworkRequestError('Network request failed'),
+            { times: 1 },
+          )
+          .holds(CreatePantryDocument),
+      );
+      const progress = jest.fn();
+
+      const upload = runDeviceUpload(progress);
+      await server.receives(CreatePantryDocument);
+      server.health('down');
+      useStore.setState({ isOnline: false, apiReachable: null });
+      await server.release(CreatePantryDocument);
+      await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+      expect(progress).toHaveBeenLastCalledWith(
+        expect.objectContaining({ waiting: true }),
+      );
+      expect(server.requestsFor(CreatePantryDocument)).toHaveLength(1);
+
+      server.health('up');
+      useStore.setState({ isOnline: true, apiReachable: true });
+      await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+
+      await expect(upload).resolves.toEqual([]);
+      const [first, ...again] = server.keysFor(CreatePantryDocument);
+      expect(first).toEqual(expect.any(String));
+      expect(again).toEqual([first]);
+    });
+
+    it('names a refused recipe and the meal planned with it', async () => {
+      const server = signedInWithPhoneRows(
+        accepting().answers(CreateRecipeDocument, {
+          createRecipe: {
+            __typename: 'ValidationError',
+            code: 'VALIDATION_FAILED',
+            disposition: 'FAIL',
+          },
+        }),
+      );
+
+      const notAdded = await runDeviceUpload(jest.fn());
+
+      expect(notAdded).toEqual(
+        expect.arrayContaining([
+          { table: 'recipe', id: 'recipe-1', label: 'Pancakes' },
+          { table: 'meal_plan_item', id: 'meal-1', label: 'Pancakes' },
+        ]),
+      );
+      expect(sent(server)).not.toContain('CreateMealPlanItem');
+      expect(sent(server)).toContain('CreateMealPlan');
+    });
+  });
+});

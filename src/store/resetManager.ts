@@ -46,6 +46,7 @@ export interface ResetOptions {
 /** What a sign-in alone sets, and its signed-out values. */
 const SIGN_IN_STATE = {
   user: null,
+  deviceUpload: null,
   accessToken: null,
   refreshToken: null,
   // Left set, it claims a pair `clearAuthFromStorage` just removed.

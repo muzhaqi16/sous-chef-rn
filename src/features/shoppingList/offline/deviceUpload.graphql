@@ -1,0 +1,9 @@
+# A list's state as the account holds it, read before the upload states it.
+query ShoppingListUploadState($id: ID!) {
+  shoppingList(id: $id) {
+    id
+    version
+    status
+    isRecurring
+  }
+}
