@@ -16,6 +16,7 @@ import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
+import { RECIPE_TABLE } from '#entities/recipe/recipeRows.generated';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
 import { ShoppingListUploadStateDocument } from '#features/shoppingList/offline/deviceUpload.generated';
 import { ListStatus } from '#graphql/generated/schemaTypes';
@@ -169,6 +170,14 @@ const SAMPLES: Partial<Record<PhoneMadeTable, readonly Sample[]>> = {
             id: 'opening',
           },
         ],
+      },
+    },
+  ],
+  // The save of a recipe held under either name it takes.
+  saved_recipe: [
+    {
+      beside: {
+        recipe: ['first', 'other'].map(id => ({ ...rowOf(RECIPE_TABLE), id })),
       },
     },
   ],

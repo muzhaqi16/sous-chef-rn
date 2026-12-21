@@ -291,10 +291,11 @@ mean then is in `docs/data-tiers.md` § Rows only the phone holds.
 purchase with its own amount, size, date, price, store and notes. Every stock
 write changes the packages first (`src/entities/pantryItem/packageRows.ts`) and
 then writes the stack from what they hold, so the two cannot disagree. The rules
-are pure (`domain/packages.ts`) and the API's own: a use takes an opened package
-first, then the soonest to expire, then the oldest; a recount draws when lower,
-and when higher refills part-used packages before it adds an undated one. A
-stack with no package row holds its stock on its own row, which becomes its
+are pure (`domain/packages.ts`). A use takes an opened package first, then the
+soonest to expire, then the oldest, as the API's does. A recount is the phone's
+own rule: lower, it takes the difference as a use does, where the API takes from
+every package in proportion; higher, it refills part-used packages before it
+adds an undated one. A stack with no package row holds its stock on its own row, which becomes its
 first package at the next change.
 
 **A list holds a food once.** An add, or a line a new list carries, lands on the
@@ -312,7 +313,14 @@ A sign-in (`handleLogin`) from a phone that owns its rows starts the session but
 lands nothing of the account over them, and opens the upload step
 (`DeviceUploadScreen`). An account signed up on this phone takes the rows at
 once; any other account is asked first, and "Don't add it" deletes them after a
-confirmation.
+confirmation. The question also offers to sign out, for a person who signed in
+to the wrong account: the rows stay, and nothing was sent.
+
+Writes the account left waiting on this phone in an earlier session
+(§ 5) are held unshown and unsent while the phone owns its rows
+(`PendingWrites.setReplica`, `processQueue`): those rows are another person's.
+They show, and the queue drains, once the account has taken the phone's data. A
+sign-in keeps only its own user's entries.
 
 `FEATURE_DEVICE_UPLOADS` (`src/features/registry.data.ts`) names, for every
 table a phone makes, what states its row (one create, then its details), or why
@@ -320,7 +328,8 @@ it isn't sent; a table missing from it fails the typecheck. A detail that isn't
 sent is named in the table's `leavesOut` with its reason, and
 `detailsAreSentOrExplained.test.ts` fails for one that is neither.
 `uploadDeviceRows` reads each table once and sends each row
-after the rows it names, under the row's id and an `Idempotency-Key` that is
+after the rows it names, those of its own table included (a shelf after its
+fridge), under the row's id and an `Idempotency-Key` that is
 the SHA-256 hex of `<table>:<id>` (the API takes 1 to 64 letters, digits, `-`
 or `_`), with `skipQueueLink`, so the queue never holds them. A list holding an
 amount is put in its own currency, with its budget, before its lines go: the API
@@ -340,7 +349,12 @@ list's.
 
 The account table also holds the row of an account that signed in here. Only the
 phone's own person is sent (`phoneRowsOf`), as details of the account, without
-the profile's empty fields: a null would clear the name typed at sign-up.
+the profile's empty fields: a null would clear the name typed at sign-up. An
+account made elsewhere keeps its settings, and takes the diets, intolerances and
+health goals the phone holds beside its own, so nothing a person must avoid is
+lost. It holds one religious diet, so the phone's is named as not added where
+the account has another. A save of a recipe the phone deleted isn't sent, and a
+planned meal of one is named "Recipe unavailable", as the plan shows it.
 
 A stack's create carries its first package that has the stack's own size and no
 notes. Each other package is a step of its own (`pantry_item_batch`): a create
@@ -360,8 +374,9 @@ same account, resumes from there and sends nothing twice.
 
 The screen says that adding isn't moving while the phone is offline, from a
 row's third failed try in a row, and when an error ended the run, which Try
-again starts again. Then, and only then, it offers to sign out, which keeps the
-rows and the position. A session on its way out sends nothing more, so a row it
+again starts again. While it sends, it offers to sign out only then, which keeps
+the rows and the position. A row store that would not open ends the run too, and
+each try opens it again: rows that can't be read are never taken for none. A session on its way out sends nothing more, so a row it
 fails isn't taken for refused.
 
 That position holds only for rows no one changes, so from its first send until
@@ -376,7 +391,12 @@ own id, which a resumed run derives again.
 
 Once the person has seen what wasn't added, the rows are emptied, `ownsRows`
 turns off, the profile is forgotten and the account's row is read again; the
-feed then reads the account in full.
+feed then reads the account in full. An account with no currency takes the
+region's then, as the phone's own may still have been on its way.
+
+A device profile that can't be read counts as one: the phone still owns its
+rows, under the same person where the record still names them, and they go to an
+account as a copy (`storedDeviceProfile`).
 
 ## 3. Identity — client-generated permanent ids
 

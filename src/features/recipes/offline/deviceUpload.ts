@@ -1,5 +1,6 @@
 import {
   leftOut,
+  NOTHING_SENT,
   sendOf,
   sentInside,
   uploadOf,
@@ -141,28 +142,34 @@ export const RECIPE_DEVICE_UPLOADS = {
       recipe: 'recipeId states it',
     },
     after: ['recipe'],
-    sends: saved => ({
-      create: sendOf(AddRecipeToFavoritesDocument, {
-        input: {
-          id: saved.id,
-          recipeId: saved.recipeId,
-          folder: saved.folder,
-          notes: saved.notes,
-          tags: saved.tags,
-        },
-      }),
-      details:
-        saved.personalRating === null
-          ? []
-          : [
-              sendOf(UpdateFavoriteRecipeDocument, {
-                input: {
-                  recipeId: saved.recipeId,
-                  personalRating: saved.personalRating,
-                },
-              }),
-            ],
-    }),
+    sends: (saved, { rowsOf }) => {
+      // The save of a recipe the person deleted shows nowhere on the phone.
+      if (!rowsOf(RECIPE_TABLE).some(({ id }) => id === saved.recipeId)) {
+        return NOTHING_SENT;
+      }
+      return {
+        create: sendOf(AddRecipeToFavoritesDocument, {
+          input: {
+            id: saved.id,
+            recipeId: saved.recipeId,
+            folder: saved.folder,
+            notes: saved.notes,
+            tags: saved.tags,
+          },
+        }),
+        details:
+          saved.personalRating === null
+            ? []
+            : [
+                sendOf(UpdateFavoriteRecipeDocument, {
+                  input: {
+                    recipeId: saved.recipeId,
+                    personalRating: saved.personalRating,
+                  },
+                }),
+              ],
+      };
+    },
     needs: saved => [{ table: 'recipe', id: saved.recipeId }],
     label: saved => saved.recipe?.name ?? '',
   }),

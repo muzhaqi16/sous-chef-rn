@@ -38,9 +38,11 @@ export interface UploadStep extends UploadedRowRef {
   phase: 'create' | 'finish';
 }
 
-/** Where an upload stands: the last step answered, and what wasn't added. */
+/** Where an upload stands: the last step answered, and what the account took and didn't. */
 export interface UploadPosition {
   after: UploadStep | null;
+  /** How many rows the account took, some without all their details. */
+  added: number;
   notAdded: readonly NotAdded[];
 }
 
@@ -154,6 +156,28 @@ function uploadOrder(
   return ordered;
 }
 
+/** `rows` with each after the rows of its own table it names: a location after its parent. */
+function namedFirst(
+  table: PhoneMadeTable,
+  upload: TableUpload,
+  rows: readonly SqlRow[],
+): readonly SqlRow[] {
+  const unplaced = new Map(rows.map(row => [String(row.id), row]));
+  const ordered: SqlRow[] = [];
+  const place = (id: string) => {
+    const row = unplaced.get(id);
+    if (!row) return;
+    // Taken out first, so rows naming each other in a loop still go.
+    unplaced.delete(id);
+    for (const need of upload.needs(row)) {
+      if (need.table === table) place(need.id);
+    }
+    ordered.push(row);
+  };
+  for (const row of rows) place(String(row.id));
+  return ordered;
+}
+
 const keyOf = ({ table, id }: UploadedRowRef): string => `${table}:${id}`;
 const stepKeyOf = (step: UploadStep): string =>
   step.phase === 'create' ? keyOf(step) : `${keyOf(step)}:finish`;
@@ -177,9 +201,10 @@ export async function uploadDeviceRows(
   const rows = uploadOrder(run.uploads).map(([table, upload]) => ({
     table,
     upload,
-    held: storedOf(upload.table),
+    held: namedFirst(table, upload, storedOf(upload.table)),
   }));
   const notAdded = [...(run.position?.notAdded ?? [])];
+  let added = run.position?.added ?? 0;
   const isNamed = (ref: UploadedRowRef): boolean =>
     notAdded.some(other => keyOf(other) === keyOf(ref));
   const context: UploadContext = {
@@ -229,15 +254,16 @@ export async function uploadDeviceRows(
       ? finishOf(upload, row)
       : upload.sends(row, context);
     const leavesOut = sends.create === null && sends.details.length === 0;
-    const missing =
-      named || leavesOut
-        ? null
-        : blocked
-        ? 'row'
-        : await sendRow(run, sends, stepKeyOf(step), state =>
-            report(index, state),
-          );
+    const isSkipped = named || leavesOut;
+    const missing = isSkipped
+      ? null
+      : blocked
+      ? 'row'
+      : await sendRow(run, sends, stepKeyOf(step), state =>
+          report(index, state),
+        );
     if (missing === 'row') refused.add(keyOf(ref));
+    else if (!isSkipped && !finishing) added += 1;
     if (missing && !isNamed(ref)) {
       notAdded.push({
         ...ref,
@@ -245,7 +271,7 @@ export async function uploadDeviceRows(
         ...(missing === 'details' && { part: missing }),
       });
     }
-    run.savePosition({ after: step, notAdded });
+    run.savePosition({ after: step, added, notAdded });
     report(index + 1, 'sending');
   }
   return notAdded;

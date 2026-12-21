@@ -29,6 +29,9 @@ export interface NotAddedRow {
 /** Why adding isn't moving: no connection, one row that keeps failing, or an error that ended it. */
 export type Stall = 'offline' | 'stuck' | 'stopped';
 
+/** How the person chose to end the step, while it ends. */
+type Ending = 'leave' | 'signOut' | 'finish';
+
 /** Sends the phone's rows from where they stopped; `onStopped` when an error ends it. */
 const sendRows = (
   onProgress: (progress: UploadProgress) => void,
@@ -51,7 +54,7 @@ export function useDeviceUploadStep() {
   const email = useAccountUser()?.email ?? '';
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [isStopped, setIsStopped] = useState(false);
-  const [isFinishing, setIsFinishing] = useState(false);
+  const [ending, setEnding] = useState<Ending | null>(null);
   const isSending = upload?.stage === 'sending';
 
   // A launch resumes the upload with no press to start it; a second run joins the first.
@@ -65,10 +68,14 @@ export function useDeviceUploadStep() {
     sendRows(setProgress, () => setIsStopped(true));
   };
 
-  // Ending the session keeps the phone's rows, and how far adding them got.
+  // Ending the session keeps the phone's rows, how far adding them got, and
+  // the changes the account left waiting here before, which this step can't show.
   const signOut = () => {
-    setIsFinishing(true);
-    void authService.logout({ keepBiometricCredentials: true });
+    setEnding('signOut');
+    void authService.logout({
+      keepBiometricCredentials: true,
+      keepQueuedWrites: true,
+    });
   };
 
   const leave = () => {
@@ -76,14 +83,14 @@ export function useDeviceUploadStep() {
       t('deviceUpload.leaveTitle'),
       t('withoutAccount.deleteBody'),
       destructiveConfirm(t('labels.delete'), () => {
-        setIsFinishing(true);
+        setEnding('leave');
         void leavePhoneData();
       }),
     );
   };
 
   const finish = () => {
-    setIsFinishing(true);
+    setEnding('finish');
     void finishDeviceUpload();
   };
 
@@ -106,7 +113,7 @@ export function useDeviceUploadStep() {
     progress,
     stall,
     notAdded,
-    isFinishing,
+    ending,
     add: addPhoneData,
     leave,
     finish,

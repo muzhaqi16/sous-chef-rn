@@ -17,8 +17,8 @@ const STALLED: Record<Stall, TranslationKey> = {
 
 /**
  * The phone's own data on its way to the account signed in. It has no way
- * past, and a way back only while adding isn't moving: signed out part-way, a
- * later upload may come in as a second home.
+ * past, and a way back before anything is sent or while adding isn't moving:
+ * signed out part-way, a later upload may come in as a second home.
  */
 export const DeviceUploadScreen = () => {
   const { t } = useTranslation();
@@ -34,16 +34,27 @@ export const DeviceUploadScreen = () => {
             <Button
               title={t('deviceUpload.add')}
               onPress={step.add}
+              disabled={step.ending !== null}
               fullWidth
               testID={authTestIDs.deviceUploadAddButton}
             />
             <Button
               title={t('deviceUpload.leave')}
               onPress={step.leave}
-              loading={step.isFinishing}
+              loading={step.ending === 'leave'}
+              disabled={step.ending !== null}
               variant="secondary"
               fullWidth
               testID={authTestIDs.deviceUploadLeaveButton}
+            />
+            <Button
+              title={t('deviceUpload.signOut')}
+              onPress={step.signOut}
+              loading={step.ending === 'signOut'}
+              disabled={step.ending !== null}
+              variant="ghost"
+              fullWidth
+              testID={authTestIDs.deviceUploadSignOutButton}
             />
           </View>
         }
@@ -55,6 +66,9 @@ export const DeviceUploadScreen = () => {
           </Text>
           <Text role="body" tone="secondary" align="center">
             {t('deviceUpload.askBody')}
+          </Text>
+          <Text role="body" tone="secondary" align="center">
+            {t('deviceUpload.askOther')}
           </Text>
         </View>
       </Screen>
@@ -71,7 +85,7 @@ export const DeviceUploadScreen = () => {
           <Button
             title={t('labels.done')}
             onPress={step.finish}
-            loading={step.isFinishing}
+            loading={step.ending === 'finish'}
             fullWidth
             testID={authTestIDs.deviceUploadDoneButton}
           />
@@ -146,7 +160,7 @@ export const DeviceUploadScreen = () => {
             <Button
               title={t('deviceUpload.signOut')}
               onPress={step.signOut}
-              loading={step.isFinishing}
+              loading={step.ending === 'signOut'}
               variant="secondary"
               fullWidth
               testID={authTestIDs.deviceUploadSignOutButton}

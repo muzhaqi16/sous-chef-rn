@@ -3,6 +3,7 @@
  * store's blob goes when its version changes, and no server could send this
  * person again. The replica reads it as it opens, before the store hydrates.
  */
+import { errorService } from '#services/errorService';
 import { storage } from '#store/deviceStorage';
 import { DEVICE_PROFILE_KEY } from '#store/persistedKeys';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -25,6 +26,8 @@ export interface StoredUpload {
   account: 'new' | 'existing';
   stage: DeviceUploadStage;
   after: { table: string; id: string; phase: 'create' | 'finish' } | null;
+  /** How many rows the account took; none before the first. */
+  added?: number;
   /** What the account didn't take: a row, or only some of its details. */
   notAdded: readonly {
     table: string;
@@ -53,6 +56,36 @@ const isStored = (value: unknown): value is StoredDeviceProfile =>
   isRecord(value.profile) &&
   typeof value.profile.id === 'string';
 
+const store = (stored: StoredDeviceProfile): void =>
+  storage.set(DEVICE_PROFILE_KEY, JSON.stringify(stored));
+
+const parsed = (raw: string): unknown => {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The profile to go on with when the stored one can't be read: the phone still
+ * owns its rows, so none are dropped, and they keep their person where the text
+ * still names them. An account may hold some, so they go to one as copies.
+ */
+function startedOver(raw: string): StoredDeviceProfile {
+  const [, id = generateEntityId()] =
+    /"profile":\{"id":"([^"]+)"/.exec(raw) ?? [];
+  const stored: StoredDeviceProfile = {
+    profile: { id, email: null, isEmailVerified: null, isOnboarded: true },
+    idsTaken: true,
+  };
+  store(stored);
+  errorService.reportError(new Error('The device profile was unreadable'), {
+    operation: 'storedDeviceProfile',
+  });
+  return stored;
+}
+
 /**
  * The stored profile; null with none, and in storage's recovery state, which
  * cannot read it.
@@ -60,15 +93,13 @@ const isStored = (value: unknown): value is StoredDeviceProfile =>
 export function storedDeviceProfile(): StoredDeviceProfile | null {
   if (!storage.isReady()) return null;
   const raw = storage.getString(DEVICE_PROFILE_KEY);
-  const stored: unknown = raw ? JSON.parse(raw) : null;
-  return isStored(stored) ? stored : null;
+  if (!raw) return null;
+  const stored = parsed(raw);
+  return isStored(stored) ? stored : startedOver(raw);
 }
 
 /** In storage's recovery state, nothing says whether the phone owns its rows. */
 export const rowsOwnerUnknown = (): boolean => storage.isRecovery();
-
-const store = (stored: StoredDeviceProfile): void =>
-  storage.set(DEVICE_PROFILE_KEY, JSON.stringify(stored));
 
 export function storeDeviceProfile(profile: User): void {
   store({ ...storedDeviceProfile(), profile });

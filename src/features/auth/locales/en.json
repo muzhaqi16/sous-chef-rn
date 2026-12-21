@@ -107,7 +107,8 @@
   },
   "deviceUpload": {
     "askTitle": "Add this phone's data to {{email}}?",
-    "askBody": "It comes in as a home of its own, beside the account's homes. Nothing the account already holds changes.",
+    "askBody": "It comes in as a home of its own, beside the account's homes. Your dietary restrictions are added to the account's, and its settings stay as they are.",
+    "askOther": "If this isn't the account you want, sign out. Everything stays on this phone.",
     "add": "Add it",
     "leave": "Don't add it",
     "leaveTitle": "Delete this phone's data?",

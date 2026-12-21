@@ -107,7 +107,8 @@
   },
   "deviceUpload": {
     "askTitle": "Aggiungere i dati di questo telefono a {{email}}?",
-    "askBody": "Entrano come una casa a sé, accanto alle case dell'account. Niente di ciò che l'account ha già cambia.",
+    "askBody": "Entrano come una casa a sé, accanto alle case dell'account. Le tue restrizioni alimentari si aggiungono a quelle dell'account, e le sue impostazioni restano come sono.",
+    "askOther": "Se non è l'account che vuoi, esci. Tutto resta su questo telefono.",
     "add": "Aggiungili",
     "leave": "Non aggiungerli",
     "leaveTitle": "Eliminare i dati di questo telefono?",

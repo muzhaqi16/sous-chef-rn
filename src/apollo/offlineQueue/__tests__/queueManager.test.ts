@@ -60,6 +60,7 @@ import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 import { useReceiptDraftStore } from '#features/receipts/store/receiptDraftStore';
+import { forgetDeviceProfile, storeDeviceProfile } from '#store/deviceProfile';
 import { seedDraft } from '#features/receipts/__tests__/helpers/receiptFixtures';
 
 // Mock the store module
@@ -126,6 +127,7 @@ jest.mock('../queueStore', () => ({
     getRefusedRows: jest.fn(() => new Map<string, string>()),
     revivePendingAuthErrors: jest.fn(() => 0),
     clearQueueForUser: jest.fn(() => 0),
+    keepOnlyUser: jest.fn(),
     getCurrentUserId: jest.fn((): string | null => 'user-1'),
     setCurrentUserId: jest.fn(),
     clearCurrentUserId: jest.fn(),
@@ -458,6 +460,38 @@ describe('QueueManager', () => {
           1,
           { reason: 'no_authenticated_user' },
         );
+      });
+
+      it('waits while the phone’s own rows are on their way to the account', async () => {
+        mockedGetState.mockReturnValue({
+          user: { id: 'user-1' },
+          accessToken: 'token',
+          isOnline: true,
+        });
+        (queueStore.getPendingMutationsForUser as jest.Mock).mockReturnValue([
+          makeMutation({ id: 'm1' }),
+        ]);
+        mockClient.mutate.mockResolvedValue({ data: {} });
+        storeDeviceProfile({
+          id: 'device-1',
+          email: null,
+          isEmailVerified: null,
+          isOnboarded: true,
+        });
+
+        await manager.processQueue();
+
+        expect(mockClient.mutate).not.toHaveBeenCalled();
+        expect(Telemetry.increment).toHaveBeenCalledWith(
+          'offline_queue_drain_skipped_total',
+          1,
+          { reason: 'device_upload' },
+        );
+
+        forgetDeviceProfile();
+        await manager.processQueue();
+
+        expect(mockClient.mutate).toHaveBeenCalledTimes(1);
       });
 
       it('keeps the API-unavailable skip at warn', async () => {
@@ -1672,36 +1706,15 @@ describe('QueueManager', () => {
       expect(queueStore.clearCurrentUserId).toHaveBeenCalled();
     });
 
-    it('onUserChange clears old user queue and sets new user', () => {
+    it('onUserChange keeps only the signed-in person’s writes, and reads as theirs', () => {
       mockedGetState.mockReturnValue({
         isOnline: false,
         user: { id: 'user-2' },
       });
-      manager.onUserChange('user-2', 'user-1');
+      manager.onUserChange('user-2');
 
-      expect(queueStore.clearQueueForUser).toHaveBeenCalledWith('user-1');
+      expect(queueStore.keepOnlyUser).toHaveBeenCalledWith('user-2');
       expect(queueStore.setCurrentUserId).toHaveBeenCalledWith('user-2');
-    });
-
-    it('onUserChange does not clear queue when same user', () => {
-      mockedGetState.mockReturnValue({
-        isOnline: false,
-        user: { id: 'user-1' },
-      });
-      manager.onUserChange('user-1', 'user-1');
-
-      expect(queueStore.clearQueueForUser).not.toHaveBeenCalled();
-    });
-
-    it('onUserChange does not clear queue when no previous user', () => {
-      mockedGetState.mockReturnValue({
-        isOnline: false,
-        user: { id: 'user-1' },
-      });
-      manager.onUserChange('user-1', null);
-
-      expect(queueStore.clearQueueForUser).not.toHaveBeenCalled();
-      expect(queueStore.setCurrentUserId).toHaveBeenCalledWith('user-1');
     });
   });
 
@@ -2541,20 +2554,9 @@ describe('QueueManager', () => {
       });
       (queueStore.getPendingMutationsForUser as jest.Mock).mockReturnValue([]);
 
-      manager.onUserChange('user-new', null);
+      manager.onUserChange('user-new');
 
       expect(queueStore.setCurrentUserId).toHaveBeenCalledWith('user-new');
-    });
-
-    it('does not process queue when null newUserId', () => {
-      mockedGetState.mockReturnValue({
-        isOnline: true,
-      });
-
-      manager.onUserChange(null, 'old-user');
-
-      // Should not try to set current user id
-      expect(queueStore.setCurrentUserId).not.toHaveBeenCalled();
     });
   });
 
@@ -3401,7 +3403,7 @@ describe('QueueManager', () => {
       });
 
       it('revives auth-parked writes when a user signs in', () => {
-        manager.onUserChange('user-1', null);
+        manager.onUserChange('user-1');
         expect(queueStore.revivePendingAuthErrors).toHaveBeenCalledWith(
           'user-1',
         );
@@ -3525,6 +3527,7 @@ describe('session teardown step', () => {
       .spyOn(queueManager, 'processQueue')
       .mockResolvedValue(undefined);
     (queueStore.clearQueueForUser as jest.Mock).mockClear();
+    (queueStore.clearCurrentUserId as jest.Mock).mockClear();
 
     queueManager.requestDrain(600);
     queueManager['rerunAfterPass'] = true;
@@ -3539,6 +3542,8 @@ describe('session teardown step', () => {
     // The RAM mirror goes, so the next session reads the blob rather than the
     // previous user's entries still sitting in memory.
     expect(queueStore.invalidateCache).toHaveBeenCalled();
+    // Nobody is signed in, so a launch shows no one their entries.
+    expect(queueStore.clearCurrentUserId).toHaveBeenCalled();
 
     processQueue.mockRestore();
     jest.useRealTimers();

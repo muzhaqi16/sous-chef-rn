@@ -107,7 +107,8 @@
   },
   "deviceUpload": {
     "askTitle": "Të shtohen të dhënat e këtij telefoni te {{email}}?",
-    "askBody": "Shtohen si një shtëpi më vete, pranë shtëpive të llogarisë. Asgjë që llogaria ka tashmë nuk ndryshon.",
+    "askBody": "Shtohen si një shtëpi më vete, pranë shtëpive të llogarisë. Kufizimet e tua ushqimore u shtohen atyre të llogarisë, dhe cilësimet e saj mbeten siç janë.",
+    "askOther": "Nëse kjo nuk është llogaria që do, dil. Gjithçka mbetet në këtë telefon.",
     "add": "Shtoji",
     "leave": "Mos i shto",
     "leaveTitle": "Të fshihen të dhënat e këtij telefoni?",

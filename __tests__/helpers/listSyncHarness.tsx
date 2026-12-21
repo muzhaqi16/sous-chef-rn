@@ -1269,13 +1269,12 @@ export class ListSyncHarness {
 
   /** Signs in as `user`, as a sign-in hands its user to the queue. */
   signIn(user = USER): void {
-    const previous = queueStore.getCurrentUserId();
     act(() => {
       useStore.getState().setAuth(user, ACCESS_TOKEN, 'refresh-token');
       useStore.getState().setNavigationState('main_app');
       useStore.setState({ isOnline: true, apiReachable: true });
     });
-    queueManager.onUserChange(user.id, previous);
+    queueManager.onUserChange(user.id);
   }
 
   /** The person signs out. */
