@@ -9,6 +9,7 @@ import type {
 import { sumOf, type MeasuringUnits } from '#entities/unit/domain/conversion';
 import { buyableAmount } from './buyableAmount';
 import type { IngredientCover, PantryCover } from './pantryCover';
+import { plannedServings } from './plannedServings';
 
 /** A meal still to cook, and for how many. */
 export interface MealToShopFor {
@@ -97,7 +98,7 @@ export const mealsToShopFor = (
           id: meal.id,
           mealPlanId: plan.id,
           plannedOn: meal.plannedOn,
-          servings: meal.servings ?? plan.servings,
+          servings: plannedServings(meal, plan),
           recipeId: meal.recipe?.id ?? null,
         })),
     )

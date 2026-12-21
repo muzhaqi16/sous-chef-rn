@@ -261,8 +261,9 @@ shows a saved recipe's cooking history and offers no cook. Checking a meal with 
 (`MealPlanItem.cookingLogId` null) opens `PlannedMealCook`:
 
 - With `pantryTrackingFoundation`, it is the recipe's own cook (`RecipeCookFlow` over
-  `useRecipeCookingActions`), with the meal as `plannedMeal`. Servings, deduction
-  and the reviewed draws are the recipe's, and
+  `useRecipeCookingActions`), with the meal as `plannedMeal`. It offers the servings
+  the meal is planned for (`domain/plannedServings.ts`), as the shopping list
+  counts them. Servings, deduction and the reviewed draws are the recipe's, and
   the one `markRecipeAsCooked` names `mealPlanItemId` and `mealPlanItemVersion`: the
   cook, its draws and the completion commit together, and the meal's `cookingLogId`
   names the cook (COOK-02). The meal row shows done and linked at once, beside the
@@ -297,7 +298,7 @@ once while the API is up (`feedEngine.catchUp`).
 
 **What is shopped for** (`mealsToShopFor`): the meals dated today or later that nobody
 has cooked, in day order. With none, the person is told and no list is made. An
-ingredient is scaled by the meal's servings, else the plan's, over the recipe's; a
+ingredient is scaled by the meal's servings, else the plan's (`plannedServings`), over the recipe's; a
 recipe that states no servings is taken as written. Optional ingredients are left out,
 and one with no catalog item is listed by its name.
 
