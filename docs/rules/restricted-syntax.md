@@ -42,7 +42,7 @@ property, so the helper strips it before ESLint sees the entry.
 | `sharedValueAssignment`        | Writing a SharedValue with `.value =` instead of `.set()`.                                                                                                                 |
 | `asConst`                      | `as const`.                                                                                                                                                                |
 | `unusedUseUnistyles`           | `useUnistyles()` as a bare statement.                                                                                                                                      |
-| `combinedUnistyles`            | Two sibling `styles.*` in one style array.                                                                                                                                 |
+| `combinedUnistyles`            | A `styles.*` entry spread into an object; merge styles in an array.                                                                                                        |
 | `modalPropsOverride`           | `onChange` / `animatedIndex` after `{...modalProps}`.                                                                                                                      |
 | `optimisticResponseCast`       | A hand-rolled, asserted `optimisticResponse` literal.                                                                                                                      |
 | `missingPressableLabel`        | A pressable with no text child and no `accessibilityLabel`.                                                                                                                |

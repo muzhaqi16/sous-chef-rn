@@ -303,9 +303,9 @@ const PRODUCTION_SYNTAX = [
   {
     id: 'combinedUnistyles',
     selector:
-      'ArrayExpression > MemberExpression[object.name=/^(styles|variantStyles\\d*)$/] ~ MemberExpression[object.name=/^(styles|variantStyles\\d*)$/]',
+      ':matches(ObjectExpression > SpreadElement > MemberExpression, ObjectExpression > SpreadElement > CallExpression > MemberExpression.callee)[object.name=/^(styles|variantStyles\\d*)$/]',
     message:
-      "Avoid combining multiple `styles.*` on the same element — Unistyles v3 proxies break when spread by reanimated's StyleSheet.flatten(). Use `const variantStyles = styles.useVariants()` instead.",
+      'Never object-spread a `styles.*` entry — Unistyles loses the order its styles apply in, so an override is unpredictable. Merge in an array, which keeps it: `style={[styles.row, styles.active, { opacity }]}`.',
   },
   {
     id: 'modalPropsOverride',

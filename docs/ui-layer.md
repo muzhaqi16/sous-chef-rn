@@ -361,11 +361,12 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
   happen inside the factory. `styles.useVariants({ … })` carries runtime flags
   instead of conditional theme reads, and the variants are read from what it
   returns: the sheet ignores them. Styles merge in an array, in its order, and
-  are never object-spread. Two themed styles in one array both follow a theme
-  change, on a plain node and on one with a Reanimated CSS transition
+  are never object-spread, which loses that order
+  ([Merging styles](https://www.unistyl.es/v3/guides/merging-styles); lint
+  entry `combinedUnistyles`). Two themed styles in one array both follow a
+  theme change, on a plain node and on one with a Reanimated CSS transition
   (react-native-unistyles 3.9.1, react-native-reanimated 4.8.1; Android 16
-  emulator, iOS unchecked). Lint takes one `styles.*` entry per array all the
-  same (`combinedUnistyles`).
+  emulator, iOS unchecked).
 - **`withUnistyles(Component)`** wraps a third-party component taking
   theme-derived props, so only the wrapper re-renders on a theme tick. The
   shared wrappers are in `src/components/atoms/themedComponents.tsx`

@@ -42,8 +42,8 @@ export function useBottomSheetBackdropClaim(
     createHostScrim(opacitySV, overHost, stableOnPress),
   );
 
-  // gorhom animates a sheet on after its owner unmounts, and a keyboard leaving
-  // mid-close reports an open: a claim made then has nothing left to release it.
+  // gorhom animates a sheet on after its owner unmounts: a claim made then has
+  // nothing left to release it.
   const isMountedRef = useRef(false);
 
   const claimBackdrop = () => {
