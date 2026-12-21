@@ -35,6 +35,8 @@ function kindOf(table: string): string {
       return t('deviceUpload.kinds.pantry');
     case 'pantry_item':
       return t('deviceUpload.kinds.pantry_item');
+    case 'pantry_item_batch':
+      return t('deviceUpload.kinds.pantry_item_batch');
     case 'shopping_list':
       return t('deviceUpload.kinds.shopping_list');
     case 'shopping_list_item':

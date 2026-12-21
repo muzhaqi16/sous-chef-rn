@@ -96,6 +96,19 @@ it("reads the list's cost to go, offline", () => {
   });
 });
 
+it('reads what the bought lines cost, leaving out one with no price', () => {
+  const { result } = onBudget({
+    totalCost: undefined,
+    lines: [
+      aListLine({ id: 'bought', purchase: { quantity: 2, price: usd(3.2) } }),
+      aListLine({ id: 'unpriced', bought: true }),
+      aListLine({ id: 'to-buy', estimate: usd(9) }),
+    ],
+  });
+
+  expect(result.current.costToGo?.spent).toEqual(usd(6.4));
+});
+
 it("offers its controls to the list's owner", () => {
   expect(onBudget().result.current.canEdit).toBe(true);
 });

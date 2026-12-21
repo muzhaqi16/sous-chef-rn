@@ -121,13 +121,14 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
         <Controller
           control={control}
           name="category"
-          render={({ field: { value, onChange, ref } }) => (
+          render={({ field: { value, onChange, ref }, fieldState }) => (
             <CategoryAutocompleteField
               variant="inline"
               label={t('labels.category')}
               value={value}
               onChangeText={onChange}
               placeholder={t('labels.eGDairyProduce')}
+              error={fieldState.error?.message}
               chaining={{ inputRef: ref, returnKeyType: 'done' }}
             />
           )}

@@ -21,6 +21,8 @@ import type { UnitLabelSource } from '#utils/formatQuantity';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
+import { stackAmountIn } from '#entities/pantryItem/domain/stackAmount';
+import { useUnitIndex } from '#entities/unit/unitData';
 import {
   amountLeftOf,
   fullPackagesAfter,
@@ -31,6 +33,7 @@ import { scopedToBatch } from '#features/pantry/utils/scopedToBatch';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type {
+  ConvertHere,
   PantryActionSharedState,
   ShownQuantity,
   UsedBatch,
@@ -112,6 +115,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
 }) => {
   const { t } = useTranslation();
   const readingSystem = useReadingSystem();
+  const units = useUnitIndex();
   const resolvedUnitToggleLabel =
     unitToggleLabel ?? t('pantryAction.useByDefault');
   const resolvedCurrentQuantityLabel =
@@ -241,16 +245,40 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   const packagesOfNetWeight = (amount: number) =>
     pantryItem?.netWeight ? amount / pantryItem.netWeight : null;
 
+  const convertHere: ConvertHere = (amount, unitId) =>
+    pantryItem
+      ? stackAmountIn(
+          amount,
+          unitId,
+          {
+            unitId: pantryItem.unitId,
+            packageSize:
+              pantryItem.netWeight !== null && pantryItem.netWeightUnit
+                ? {
+                    quantity: pantryItem.netWeight,
+                    unitId: pantryItem.netWeightUnit.id,
+                  }
+                : null,
+            portions:
+              pantryItem.portionsPerTrackingUnit !== null &&
+              pantryItem.portionUnitId
+                ? {
+                    quantity: pantryItem.portionsPerTrackingUnit,
+                    unitId: pantryItem.portionUnitId,
+                  }
+                : null,
+          },
+          units,
+        )
+      : null;
+
   const { availableInSelectedUnit, availableLoading, conversionUnavailable } =
     useConvertAvailableQuantity({
       pantryItemId: pantryItem?.id,
       selectedUnitId: activeUnitId,
       trackingUnitId,
       availableInTrackingUnit: trackingQuantity,
-      conversionRatio:
-        countFactor !== null
-          ? 1 / countFactor
-          : selectedUnitInfo?.conversionRatio ?? null,
+      convertHere,
       remainingNetWeight: effectiveNetWeight,
       netWeightUnitId: pantryItem?.netWeightUnit?.id,
     });
@@ -272,6 +300,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     isConvertedUnit,
     exactFactor,
     leftAfter,
+    convertHere,
     packagesOfNetWeight,
     pantryItemId: pantryItem?.id,
     defaultUnit,

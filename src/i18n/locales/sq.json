@@ -141,6 +141,8 @@
     "createStorageLocationFailed": "Krijimi i vendndodhjes së ruajtjes dështoi",
     "missingRequiredInfo": "Mungojnë informacionet e kërkuara",
     "invalidUnitTitle": "Njësi e pavlefshme",
+    "unitNotConvertible": "Kjo njësi nuk mund të konvertohet. Zgjidh një njësi tjetër.",
+    "unknownCategory": "Nuk e njohim këtë kategori. Zgjidhni një nga lista.",
     "unknownUnit": "Nuk e njohim këtë njësi. Zgjidhni një nga lista.",
     "addItemFailedRetry": "Artikulli nuk u shtua dot. Provo përsëri.",
     "restockFailedRetry": "Artikulli nuk u rifurnizua dot. Provo përsëri.",

@@ -43,6 +43,8 @@ interface TableUploadSpec<TRow> {
   finish?(row: TRow): readonly UploadSend[];
   /** The rows this row names: refused, they keep it from being sent. */
   needs?(row: TRow): readonly UploadedRowRef[];
+  /** The row this one is a part of: refused, it is named for them both. */
+  partOf?(row: TRow): UploadedRowRef;
   /** What the person calls the row, should it not be added; empty when it has no name. */
   label(row: TRow, context: UploadContext): string;
 }
@@ -55,6 +57,7 @@ export interface TableUpload {
   sends(row: SqlRow, context: UploadContext): readonly UploadSend[];
   finish(row: SqlRow): readonly UploadSend[];
   needs(row: SqlRow): readonly UploadedRowRef[];
+  partOf(row: SqlRow): UploadedRowRef | null;
   label(row: SqlRow, context: UploadContext): string;
 }
 
@@ -87,6 +90,7 @@ export function uploadOf<TRow>(
     sends: (row, context) => spec.sends(read(row), context),
     finish: row => spec.finish?.(read(row)) ?? [],
     needs: row => spec.needs?.(read(row)) ?? [],
+    partOf: row => spec.partOf?.(read(row)) ?? null,
     label: (row, context) => spec.label(read(row), context),
   };
 }

@@ -1,9 +1,10 @@
 /**
  * Moves a stack onto another tracking unit: preview what the change would do,
- * online, since only the server finds the route; then make it at the version
- * the preview read, shown on the rows in the figures the person confirmed and
- * sent when the server is reachable.
+ * as the server finds the route, or as the phone does where there is no account;
+ * then make it at the version the preview read, shown on the rows in the figures
+ * the person confirmed and sent when the server is reachable.
  */
+import { and, eq, ne } from 'drizzle-orm';
 import { useApolloClient } from '@apollo/client/react';
 import {
   useLocalWrite,
@@ -24,9 +25,21 @@ import {
   PantryItemUnitChangePreviewDocument,
   type PantryItemUnitChangePreviewQuery,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { unitChangeHere } from '#features/pantry/domain/unitChangeHere';
+import {
+  PANTRY_ITEM_TABLE,
+  pantryItemBatchRows,
+  pantryItemRows,
+} from '#entities/pantryItem/pantryRows.generated';
+import { stackMeasureOf } from '#entities/pantryItem/stackMeasure';
+import { BatchStatus, ErrorCode } from '#graphql/generated/schemaTypes';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import { heldRow } from '#replica/useRow';
+import { usesWithoutAccount } from '#store/accessors';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation } from '#i18n';
+import { statedFraction } from '#utils/formatQuantity';
 import { errorService } from '#services/errorService';
 import { isVersionConflictCode } from '#apollo/utils/versionConflict';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
@@ -138,6 +151,61 @@ const shownAsPreviewed = (preview: UnitChangePreview): UnitChangeInputs => ({
   willDropPortions: preview.willDropPortions,
 });
 
+/** The preview worked out on the phone, whose rows are the only ones there are. */
+function previewHere(
+  id: string,
+  request: UnitChangeRequest,
+  units: UnitIndex,
+): PreviewOutcome {
+  const store = heldReplica();
+  const row = heldRow(PANTRY_ITEM_TABLE, id);
+  if (!store || !row) return { status: 'failed' };
+  const db = rowDb(store);
+  const others = db
+    .select()
+    .from(pantryItemRows)
+    .where(
+      and(
+        eq(pantryItemRows.pantryId, row.pantryId),
+        eq(pantryItemRows.itemId, row.itemId),
+        // A typed food names no catalog item to share.
+        ne(pantryItemRows.itemId, ''),
+        ne(pantryItemRows.id, id),
+      ),
+    )
+    .all();
+  const batches = db
+    .select()
+    .from(pantryItemBatchRows)
+    .where(
+      and(
+        eq(pantryItemBatchRows.pantryItemId, id),
+        eq(pantryItemBatchRows.status, BatchStatus.Active),
+      ),
+    )
+    .all();
+  const preview = unitChangeHere(
+    {
+      quantity: row.quantity.value,
+      heldQuantity: row.heldQuantity.value,
+      minQuantity: row.minQuantity?.value ?? null,
+      restockQuantity: row.restockQuantity?.value ?? null,
+      measure: stackMeasureOf(row),
+      batches: batches.map(batch => ({
+        id: batch.id,
+        quantity: batch.quantity.value,
+      })),
+      heldIn: new Map(others.map(other => [other.trackingUnit.id, other.id])),
+    },
+    request,
+    units,
+    (quantity, unit) => statedFraction(quantity, unit.isDisplayedAsFraction),
+  );
+  return preview
+    ? { status: 'ready', preview, seen: see({ id, version: row.version }) }
+    : { status: 'failed' };
+}
+
 export function usePantryUnitChange() {
   const { t } = useTranslation();
   const client = useApolloClient();
@@ -184,6 +252,7 @@ export function usePantryUnitChange() {
     id: string,
     request: UnitChangeRequest,
   ): Promise<PreviewOutcome> => {
+    if (usesWithoutAccount()) return previewHere(id, request, units);
     if (isApiUnavailable) return { status: 'offline' };
     // Under `errorPolicy: 'all'` a failed read resolves with its error.
     const result = await client

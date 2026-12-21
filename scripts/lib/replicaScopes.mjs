@@ -123,7 +123,6 @@ export const REPLICA_SCOPES = [
         rowType: 'PantryItemBatchRow',
         lifted: [],
         indexes: [['pantryItemId']],
-        serverMade: true,
       },
     ],
   },

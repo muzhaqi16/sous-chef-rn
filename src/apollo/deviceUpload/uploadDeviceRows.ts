@@ -194,8 +194,10 @@ export async function uploadDeviceRows(
     if (index < resumed) continue;
     const ref = { table: step.table, id: step.id };
     const finishing = step.phase === 'finish';
-    // A row already named isn't finished; one naming a refused row isn't sent.
-    const named = finishing && refused.has(keyOf(ref));
+    // A row already named isn't finished, nor a part of one sent; a row
+    // naming a refused one isn't sent, and is named itself.
+    const whole = finishing ? ref : upload.partOf(row);
+    const named = whole !== null && refused.has(keyOf(whole));
     const blocked =
       !finishing && upload.needs(row).some(need => refused.has(keyOf(need)));
     const sends = finishing ? upload.finish(row) : upload.sends(row, context);

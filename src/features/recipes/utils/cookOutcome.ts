@@ -19,11 +19,12 @@ export interface RecordedUse {
 }
 
 /** A draw its stack could not fill: what was recorded for it. */
-interface ShortDraw {
+export interface ShortDraw {
   ingredientId: string;
+  stackId: string;
   stackName: string;
   recorded: number;
-  unit: UnitLabelSource | null;
+  unit: RecordedUse['unit'];
 }
 
 export interface CookOutcome {
@@ -119,6 +120,7 @@ export function cookOutcome(
         } else if (given < ask - TOLERANCE) {
           short.push({
             ingredientId: draw.usage.recipeIngredientId,
+            stackId,
             stackName: draw.stackName,
             recorded: given,
             unit,
@@ -133,6 +135,7 @@ export function cookOutcome(
     if (firstDraw && rows.some(row => row.stackLeft <= TOLERANCE)) {
       short.push({
         ingredientId: firstDraw.usage.recipeIngredientId,
+        stackId,
         stackName: firstDraw.stackName,
         recorded,
         unit: oneUnit ? unit : null,

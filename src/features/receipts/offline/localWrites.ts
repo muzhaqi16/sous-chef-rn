@@ -41,10 +41,8 @@ import {
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
-import {
-  PANTRY_ITEM_TABLE,
-  type PantryItemFields,
-} from '#entities/pantryItem/pantryRows.generated';
+import { landStack } from '#entities/pantryItem/packageRows';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import { markLineBought } from '#entities/shoppingList/listRowEdits';
 import type { RowMutator } from '#replica/rowWrites';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
@@ -213,6 +211,7 @@ export type CheckInInputs = {
 type CompletedCheckIn = {
   /** The stacks its lines mint, complete, each its own (a joined line has none). */
   stackRows?: PantryItemFields[];
+  ownsRows?: boolean;
 };
 
 /**
@@ -224,23 +223,24 @@ type CompletedCheckIn = {
  */
 const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
   captures: ['stackRows'],
-  capture: (read, _variables, { given: { lines = [], now }, cache }) => ({
-    stackRows: now
-      ? lines.flatMap(({ stack }) =>
-          stack && !stack.joined
-            ? [completeLocalStack(read, cache, stack.id, stack.row, now)]
-            : [],
-        )
-      : [],
-  }),
+  capture: (read, _variables, context) => {
+    const { lines = [], now } = context.given;
+    return {
+      ownsRows: context.ownsRows,
+      stackRows: now
+        ? lines.flatMap(({ stack }) =>
+            stack && !stack.joined
+              ? [completeLocalStack(read, context, stack.id, stack.row, now)]
+              : [],
+          )
+        : [],
+    };
+  },
   apply: (
     edit,
-    { inputs: { listId, lines, now, newStore, stackRows = [] } },
+    { inputs: { listId, lines, now, newStore, stackRows = [], ownsRows } },
   ) => {
-    for (const row of stackRows) {
-      if (!edit.read(PANTRY_ITEM_TABLE, row.id))
-        edit.put(PANTRY_ITEM_TABLE, row);
-    }
+    for (const row of stackRows) landStack(edit, row, { ownsRows });
     for (const row of newStore?.rows ?? []) {
       const held = edit.read(USUAL_STORE_TABLE, row.id);
       if (held) edit.patch(USUAL_STORE_TABLE, row.id, usedOn(held, row));

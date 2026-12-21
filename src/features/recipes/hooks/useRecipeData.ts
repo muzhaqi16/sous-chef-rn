@@ -12,6 +12,7 @@ import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { knownEntry } from '#utils/closedEnum';
 import type { RecipeRowHint } from '#features/recipes/domain/recipeTarget';
+import { nameKey } from '#domain/nameKey';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { DataAttributionValue } from '#types/attribution';
 
@@ -92,9 +93,6 @@ export interface UseRecipeDataResult {
   /** Settles when the recipe has been read again, so a pull can wait on it. */
   refetch: () => Promise<unknown>;
 }
-
-const nameKey = (name: string) =>
-  name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
  * The author, unless it only names the recipe's source: a catalog recipe's

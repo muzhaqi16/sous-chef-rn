@@ -164,7 +164,7 @@ describe('MarkCookedModal while the cook settles', () => {
     );
     return onClose;
   };
-  it('offers to deduct only with an account, since the server picks the stacks', () => {
+  it('offers to deduct, and to skip the review only with an account, whose server picks the stacks', () => {
     renderWith(jest.fn());
     expect(
       screen.getByLabelText(t('markCookedModal.smartDeduction')),
@@ -173,8 +173,8 @@ describe('MarkCookedModal while the cook settles', () => {
     act(() => seedDevice(aDeviceProfile()));
 
     expect(
-      screen.queryByLabelText(t('markCookedModal.deductFromPantry')),
-    ).toBeNull();
+      screen.getByLabelText(t('markCookedModal.deductFromPantry')),
+    ).toBeChecked();
     expect(
       screen.queryByLabelText(t('markCookedModal.smartDeduction')),
     ).toBeNull();

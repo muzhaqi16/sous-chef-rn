@@ -267,7 +267,7 @@ copied.
   `usePantryItemBatch(id)`). A view-model hook is written where it adds logic,
   never as a pass-through.
 - **Rules are pure functions in the entity's `domain/`**: the order batches
-  are used in is one function (`domain/batchOrder.ts`), read by the list and
+  are used in is one function (`byUseOrder`, `domain/packages.ts`), read by the list and
   the history alike.
 - **Tests** seed through builders in the app's terms and render on the device
   (`docs/development.md` § On the device): `BatchListItem.test.tsx`,

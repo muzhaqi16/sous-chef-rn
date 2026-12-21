@@ -1,26 +1,31 @@
 import type { ApolloCache } from '@apollo/client';
-import { StorageType } from '#graphql/generated/schemaTypes';
+import { localBrand } from '#entities/brand/localBrand';
+import { categoryNamed } from '#entities/category/domain/category';
+import { categoryRows } from '#entities/category/categoryRows.generated';
 import { cachedRecord } from '#replica/cachedRecord';
+import type { CaptureContext } from '#replica/pendingWrite';
 import type { RowRead } from '#replica/rowWrites';
-import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
+import { pieceUnitIn } from '#entities/unit/domain/pieceUnit';
+import {
+  heldStorageLocation,
+  localStorageLocation,
+} from '#entities/storageLocation/localStorageLocation';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import {
   PANTRY_ITEM_DEFAULTS,
   type PantryItemFields,
 } from './pantryRows.generated';
-import { figureIn, unitRef } from '#entities/unit/unitData';
+import { figureIn, unitRef, unitsReadIn } from '#entities/unit/unitData';
 import {
   AMOUNT_SCALE,
   decimalOf,
   RATE_SCALE,
 } from '#entities/currency/moneyInput';
+import { packageSizeAt } from './restatedPackages';
 import { typedExpiryKind } from './restatedStack';
 import { readingOf } from './stockRows';
 import type { LocalPantryItem } from './writeLocalPantryItem';
-import {
-  LocalStackRow_BrandFragmentDoc,
-  LocalStackRow_ItemFragmentDoc,
-} from './localStackRow.generated';
+import { LocalStackRow_ItemFragmentDoc } from './localStackRow.generated';
 
 const { fields, records } = PANTRY_ITEM_DEFAULTS;
 
@@ -40,6 +45,43 @@ export const cachedStackItem = (
 const localItemIdFor = (pantryItemId: string): string =>
   `local-item-${pantryItemId}`;
 
+/** The unit an add states, else the piece where no server will pick one. */
+function countedIn(
+  read: RowRead,
+  unitId: string | null | undefined,
+  ownsRows: boolean,
+): PantryItemFields['trackingUnit'] {
+  if (unitId) return unitRef(unitId);
+  // With a server the unit waits: it resolves one from data the device lacks.
+  const piece = ownsRows ? pieceUnitIn(unitsReadIn(read).values()) : undefined;
+  return piece ? unitRef(piece.id) : fields.trackingUnit;
+}
+
+/** The held category a typed name is, as the item's own; none for a name no held one has. */
+function categoriesOf(
+  read: RowRead,
+  id: string,
+  name: string | null | undefined,
+): PantryItemFields['item']['categories'] {
+  const held = name
+    ? categoryNamed(read.select(categoryRows), name)
+    : undefined;
+  return held
+    ? [
+        {
+          __typename: 'ItemCategory',
+          id: `local-category-${id}`,
+          isPrimary: true,
+          category: {
+            __typename: 'Category',
+            id: held.id,
+            version: held.version,
+          },
+        },
+      ]
+    : [];
+}
+
 /**
  * A stack a write makes, as the replica's row, complete until the server
  * answers: what the write knows, else what the online tier holds of the
@@ -47,14 +89,13 @@ const localItemIdFor = (pantryItemId: string): string =>
  */
 export function completeLocalStack(
   read: RowRead,
-  cache: ApolloCache,
+  { cache, ownsRows }: Pick<CaptureContext, 'cache' | 'ownsRows'>,
   id: string,
   row: LocalPantryItem,
   now: string,
 ): PantryItemFields {
   const quantity = row.quantity ?? 1;
-  // The stated unit only: the API resolves an unstated one from data the device lacks.
-  const unit = row.unitId ? unitRef(row.unitId) : fields.trackingUnit;
+  const unit = countedIn(read, row.unitId, ownsRows);
   const size = row.packageSize;
   const remaining = size
     ? row.remainingNetWeight === undefined
@@ -64,6 +105,13 @@ export function completeLocalStack(
   // Figures the write states are in the stack's own unit, as the server holds them.
   const inUnit = (value: number) => figureIn(value, unit.id);
   const cost = row.costPerUnit;
+  const categories = categoriesOf(read, id, row.category);
+  const item = cachedStackItem(
+    cache,
+    firstNonBlank(row.itemId) ?? localItemIdFor(id),
+    // The typed name stands in only where the device holds no catalog name.
+    row.itemName,
+  );
   return {
     ...fields,
     id,
@@ -72,12 +120,7 @@ export function completeLocalStack(
     pantryId: row.pantryId,
     itemId: row.itemId ?? '',
     itemName: row.itemName,
-    // The typed name stands in only where the device holds no catalog name.
-    item: cachedStackItem(
-      cache,
-      firstNonBlank(row.itemId) ?? localItemIdFor(id),
-      row.itemName,
-    ),
+    item: categories.length > 0 ? { ...item, categories } : item,
     quantity: { __typename: 'Quantity', value: quantity },
     // Fresh stock: every package is whole, so what is held is the count.
     heldQuantity: inUnit(quantity),
@@ -89,10 +132,10 @@ export function completeLocalStack(
     amountLeft: readingOf(quantity, unit.id),
     displayAmount: { ...fields.displayAmount, value: quantity, unit },
     ...(size && {
-      packageSize: {
-        ...readingOf(size.netWeight, size.netWeightUnitId),
-        unit: unitRef(size.netWeightUnitId),
-      },
+      packageSize: packageSizeAt({
+        value: size.netWeight,
+        unitId: size.netWeightUnitId,
+      }),
       remaining:
         remaining === null ? null : readingOf(remaining, size.netWeightUnitId),
     }),
@@ -113,12 +156,7 @@ export function completeLocalStack(
           id: row.storageLocationId,
         }
       : row.location
-      ? {
-          ...records.storageLocation,
-          id: `optimistic-loc-${id}`,
-          name: row.location,
-          type: StorageType.Custom,
-        }
+      ? localStorageLocation(null, row.location)
       : null,
     storageState: row.storageState ?? fields.storageState,
     expiresOn: row.expiresOn ?? null,
@@ -149,15 +187,7 @@ export function completeLocalStack(
           currencyCode: cost.currencyCode,
         }
       : null,
-    brand: row.brand
-      ? {
-          ...cachedRecord(cache, LocalStackRow_BrandFragmentDoc, {
-            ...records.brand,
-            id: row.brand.id,
-          }),
-          name: row.brand.name,
-        }
-      : null,
+    brand: row.brand ? localBrand(cache, row.brand.id, row.brand.name) : null,
     store: row.store
       ? { __typename: 'Store', id: row.store.id, name: row.store.name }
       : null,

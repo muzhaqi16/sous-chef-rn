@@ -10,6 +10,10 @@ import {
   STORAGE_LOCATION_TABLE,
 } from '#entities/home/homeRows.generated';
 import {
+  PANTRY_ITEM_TABLE,
+  PANTRY_ROW_TABLES,
+} from '#entities/pantryItem/pantryRows.generated';
+import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
   MarkStorageLocationAsDefaultDocument,
@@ -33,6 +37,8 @@ import { HOME_ROW_WRITES } from '../localWrites';
  */
 
 const NOW = '2026-12-01T12:00:00.000Z';
+// A home's locations show on the stacks kept in them.
+const TABLES = [...HOME_ROW_TABLES, ...PANTRY_ROW_TABLES];
 const MUTATORS = rowMutatorsOf([...HOME_ROW_WRITES, ...LOCATION_ROW_WRITES]);
 let opened = 0;
 let name = '';
@@ -79,8 +85,8 @@ const shadowCount = () =>
   store.read('SELECT COUNT(*) AS n FROM row_shadow')[0]?.n;
 
 function reopen(pending: readonly PendingWrite[]) {
-  store = RowStore.open(name, schemaOf(HOME_ROW_TABLES));
-  rows = new RowWrites(store, HOME_ROW_TABLES, MUTATORS);
+  store = RowStore.open(name, schemaOf(TABLES));
+  rows = new RowWrites(store, TABLES, MUTATORS);
   rows.restore(pending);
 }
 
@@ -248,6 +254,40 @@ describe('UpdateStorageLocation', () => {
     expect(location('loc-1')).toMatchObject({ name: 'Cold room' });
   });
 
+  it('names it anew on the stacks kept there, and still once answered', () => {
+    const stackIn = (id: string, locationId: string) => ({
+      table: 'pantry_item',
+      row: {
+        __typename: 'PantryItem',
+        id,
+        version: 1,
+        pantryId: 'pantry-1',
+        storageLocation: { id: locationId, name: 'As it was' },
+      },
+    });
+    rows.applyServer({
+      rows: [stackIn('s-1', 'loc-1'), stackIn('s-2', 'loc-2')],
+    });
+    const nameOn = (id: string) => {
+      const [row] = store.read('SELECT * FROM pantry_item WHERE id = ?', [id]);
+      return row && decodeRow(PANTRY_ITEM_TABLE, row).storageLocation?.name;
+    };
+    const write = rename();
+
+    rows.begin(write);
+    expect(nameOn('s-1')).toBe('Cold room');
+    expect(nameOn('s-2')).toBe('As it was');
+
+    rows.confirm(write.id, {
+      updateStorageLocation: serverLocation('loc-1', {
+        name: 'Cold room',
+        version: 2,
+      }).row,
+    });
+    expect(nameOn('s-1')).toBe('Cold room');
+    expect(shadowCount()).toBe(0);
+  });
+
   // A stale edit settles against the row as the person saw it.
   it('carries the location as it was before the edit', () => {
     const { inputs } = rename();
@@ -286,41 +326,56 @@ describe('UpdateStorageLocation', () => {
   });
 });
 
-describe('MarkStorageLocationAsDefault', () => {
-  const mark = () =>
-    writeOf(
-      MarkStorageLocationAsDefaultDocument,
-      { input: { id: 'loc-2' } },
-      {
-        id: 'loc-2',
-        fields: { isDefault: true },
-        displacedId: 'loc-1',
+describe.each([
+  [
+    'a location marked',
+    'loc-2',
+    MarkStorageLocationAsDefaultDocument,
+    { id: 'loc-2', fields: { isDefault: true } },
+  ],
+  [
+    'a location edited to it',
+    'loc-2',
+    UpdateStorageLocationDocument,
+    { id: 'loc-2', fields: { isDefault: true, name: 'Larder' } },
+  ],
+  [
+    'a location made as it',
+    'loc-3',
+    CreateStorageLocationDocument,
+    {
+      location: {
+        id: 'loc-3',
+        name: 'Garage',
+        type: StorageType.Basement,
+        isDefault: true,
       },
-    );
+      homeId: 'home-1',
+    },
+  ],
+])('a home’s default moves to %s', (_case, id, document, given) => {
+  const take = () => writeOf(document, { input: { id } }, given);
 
-  it('moves the default at once, and after a reopen', () => {
-    const write = mark();
+  it('at once, and after a reopen', () => {
+    const write = take();
     rows.begin(write);
 
-    expect(location('loc-2')).toMatchObject({ isDefault: true });
+    expect(location(id)).toMatchObject({ isDefault: true });
     expect(location('loc-1')).toMatchObject({ isDefault: false });
 
     reopen([write]);
     expect(location('loc-1')).toMatchObject({ isDefault: false });
   });
 
-  it('clears the displaced default its answer does not state', () => {
-    const write = mark();
+  it('and stays there once answered, which names no displaced one', () => {
+    const write = take();
     rows.begin(write);
 
     rows.confirm(write.id, {
-      markStorageLocationAsDefault: serverLocation('loc-2', {
-        isDefault: true,
-        version: 2,
-      }).row,
+      answer: serverLocation(id, { isDefault: true, version: 2 }).row,
     });
 
-    expect(location('loc-2')).toMatchObject({ isDefault: true });
+    expect(location(id)).toMatchObject({ isDefault: true });
     expect(location('loc-1')).toMatchObject({ isDefault: false });
     expect(shadowCount()).toBe(0);
   });

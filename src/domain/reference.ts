@@ -7,6 +7,7 @@ export interface Unit {
   readonly symbol: string;
   readonly type: UnitType;
   readonly isCommon: boolean;
+  readonly isMetric: boolean;
   readonly sortOrder: number;
   readonly isDisplayedAsFraction: boolean;
   readonly commonFractions: readonly number[] | null;

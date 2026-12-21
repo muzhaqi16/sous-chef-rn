@@ -335,21 +335,17 @@ describe('a line the reader sees in another unit', () => {
     });
   });
 
-  // Written ahead, 1 would read "1 lb" until the server answers.
   it.each<[string, ReadingSystem, string, string, number]>([
-    [
-      'in another unit only once the server answers',
-      'METRIC',
-      '1',
-      'unit-kg',
-      0.91,
-    ],
-    ['in its own unit at once', 'IMPERIAL', '3', 'unit-lb', 3],
-  ])('shows a figure %s', async (_, readsIn, typed, unitId, shown) => {
-    const server = new EdgeServer();
-    const sheet = twoPounds(readsIn, server);
-    await saving(sheet, server, typed, unitId);
+    ['the unit it is read in', 'METRIC', '1', 'unit-kg', 1],
+    ['its own unit', 'IMPERIAL', '3', 'unit-lb', 3],
+  ])(
+    'shows a figure in %s at once',
+    async (_, readsIn, typed, unitId, shown) => {
+      const server = new EdgeServer();
+      const sheet = twoPounds(readsIn, server);
+      await saving(sheet, server, typed, unitId);
 
-    expect(sheet.current.selectedItem?.quantity).toBe(shown);
-  });
+      expect(sheet.current.selectedItem?.quantity).toBe(shown);
+    },
+  );
 });

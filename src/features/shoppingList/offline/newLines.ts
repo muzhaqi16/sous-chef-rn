@@ -88,6 +88,12 @@ export function newListWrite<TItem extends SentLine>(
   owner: CreateListInputs['owner'],
   lines: LinesToSend<TItem>,
 ): NewListWrite {
+  const sent = lines.items.map(line => ({
+    id: line.id,
+    input: addedLineInput(line),
+    row: lines.rowOf(line),
+  }));
+  const budgetAmount = list.budget && currencyAmountInputOf(list.budget);
   return {
     variables: {
       input: {
@@ -97,14 +103,12 @@ export function newListWrite<TItem extends SentLine>(
         ...(list.isDefault != null && { isDefault: list.isDefault }),
         ...(list.homeId != null && { homeId: list.homeId }),
         ...(list.tags != null && { tags: [...list.tags] }),
-        ...(list.budget != null && {
-          budgetAmount: currencyAmountInputOf(list.budget),
-        }),
+        ...(budgetAmount && { budgetAmount }),
         ...(list.mealPlanId != null && { mealPlanId: list.mealPlanId }),
-        ...(lines.items.length > 0 && {
-          items: lines.items.map(line => ({
-            ...addedLineInput(line),
-            id: line.id,
+        ...(sent.length > 0 && {
+          items: sent.map(({ id: lineId, input }) => ({
+            ...input,
+            id: lineId,
           })),
         }),
       },
@@ -115,9 +119,14 @@ export function newListWrite<TItem extends SentLine>(
         name: list.name,
         isDefault: list.isDefault,
         homeId: list.homeId,
+        description: list.description,
+        tags: list.tags,
+        budgetAmount,
       },
       owner,
-      rows: lines.items.flatMap(item => lines.rowOf(item) ?? []),
+      rows: sent.flatMap(({ row, input }) =>
+        row ? [{ ...row, sent: input }] : [],
+      ),
       now: new Date().toISOString(),
     },
   };

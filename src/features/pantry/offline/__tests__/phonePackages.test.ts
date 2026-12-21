@@ -1,0 +1,550 @@
+import { act } from '@testing-library/react-native';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemBatchSeed,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import { theKitchenUnits } from '#/test-utils/builders/reference';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aStore } from '#/test-utils/builders/store';
+import { addDaysToKey } from '#domain/dateKey';
+import {
+  useOpenPantryItemBatch,
+  usePantryItemDetail,
+  usePantryItemsIn,
+} from '#entities/pantryItem/pantryItemData';
+import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
+import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
+import { useWastePantryItemBatch } from '#features/pantry/hooks/mutations/useWastePantryItemBatch';
+import { usePantryBatchHistory } from '#features/pantry/hooks/usePantryBatchHistory';
+import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
+import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
+import { todayKey } from '#utils/dateUtils';
+import {
+  useAdjustPantryItemQuantity,
+  useUpdatePantryItem,
+  useUpdatePantryItemQuantity,
+} from '../pantryData';
+import { useRecordStockCheck, useStacksToCheck } from '../stockCheckData';
+
+/**
+ * Without an account no server keeps a stack's packages, so the phone does:
+ * every stock write changes them, and the stack shows what they add up to.
+ */
+
+const TODAY = todayKey();
+const YESTERDAY = addDaysToKey(TODAY, -1);
+const SOON = addDaysToKey(TODAY, 5);
+const LATER = addDaysToKey(TODAY, 20);
+
+const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
+
+/** The stack under test, holding what its packages add up to. */
+const eggs = (
+  batches: PantryItemBatchSeed[],
+  over: Partial<PantryItemSeed> = {},
+): PantryItemSeed => {
+  const quantity = batches.reduce(
+    (sum, batch) => sum + (batch.quantity ?? 0),
+    0,
+  );
+  return aPantryItem({
+    id: 'eggs',
+    name: 'Eggs',
+    quantity,
+    expiresOn:
+      batches
+        .flatMap(batch => batch.expiresOn ?? [])
+        .sort()
+        .at(0) ?? null,
+    batches: batches.map((batch, index) =>
+      aPantryItemBatch({ batchNumber: index + 1, ...batch }),
+    ),
+    ...over,
+  });
+};
+
+const SIX_SOON = { id: 'six', quantity: 6, expiresOn: SOON };
+const TWELVE_LATER = { id: 'twelve', quantity: 12, expiresOn: LATER };
+/** A full bag of 500 g. */
+const BAG = {
+  quantity: 1,
+  packageSize: { value: 500, unit: 'g', type: 'WEIGHT' as const },
+  remaining: { value: 500, unit: 'g', type: 'WEIGHT' as const },
+};
+
+function onThePhone(...items: PantryItemSeed[]) {
+  return renderHookOnDevice(
+    () => ({
+      ...usePantryIntake('p1'),
+      ...usePantryRestock('p1'),
+      ...useRecordPantryUsage(),
+      ...useAdjustPantryItemQuantity(),
+      ...useUpdatePantryItem(),
+      ...useUpdatePantryItemQuantity(),
+      ...useConvertExpiredToWaste(),
+      ...useWastePantryItemBatch(),
+      ...useOpenPantryItemBatch(),
+      recordCheck: useRecordStockCheck(),
+      toCheck: useStacksToCheck(['eggs']),
+      stacks: usePantryItemsIn('p1') ?? [],
+      detail: usePantryItemDetail('eggs'),
+      packages: usePantryBatchHistory('eggs').batches,
+    }),
+    {
+      seed: [
+        aDeviceProfile(),
+        aPantry({ id: 'p1', items }),
+        theKitchenUnits(),
+        aStore({ id: 'store-1', name: 'Corner Shop' }),
+      ],
+      link: new EdgeServer().link,
+      realLinks: true,
+    },
+  ).result;
+}
+
+type Phone = ReturnType<typeof onThePhone>;
+
+const stackOn = (phone: Phone) =>
+  phone.current.stacks.find(({ id }) => id === 'eggs');
+
+/** The packages in use, in the order they are used: what each holds, and by when. */
+const inUse = (phone: Phone) =>
+  phone.current.packages
+    .filter(({ status }) => status === 'ACTIVE')
+    .map(({ quantity, expiresOn }) => [quantity, expiresOn]);
+
+const add = (
+  phone: Phone,
+  name: string,
+  {
+    quantity,
+    unitId = 'unit-pc',
+    ...stack
+  }: {
+    quantity: number;
+    unitId?: string;
+    expiresOn?: string;
+    purchase?: { costPerUnit: { amount: number; currencyCode: string } };
+  },
+) =>
+  act(async () => {
+    await phone.current.addItem(name, {
+      item: { inline: { name } },
+      amount: { measured: { quantity, unitId } },
+      ...stack,
+    });
+  });
+
+const use = (
+  phone: Phone,
+  quantity: number,
+  { unitId = 'unit-pc', batchId }: { unitId?: string; batchId?: string } = {},
+) =>
+  act(async () => {
+    await phone.current.recordUsage({
+      pantryItemId: 'eggs',
+      quantity,
+      usageUnitId: unitId,
+      usage: { purpose: 'GENERAL' },
+      batchId,
+      fallback: 'Not used',
+    });
+  });
+
+describe('adding a food the pantry holds', () => {
+  it('joins its stack, whatever its capitals and spacing, as a package of its own', async () => {
+    const phone = onThePhone(eggs([SIX_SOON]));
+
+    await add(phone, 'eggs ', { quantity: 12, expiresOn: LATER });
+
+    expect(phone.current.stacks).toHaveLength(1);
+    expect(stackOn(phone)).toMatchObject({
+      name: 'Eggs',
+      quantity: 18,
+      expiresOn: SOON,
+      activeBatchCount: 2,
+    });
+    expect(inUse(phone)).toEqual([
+      [6, SOON],
+      [12, LATER],
+    ]);
+  });
+
+  it('joins it in a unit that converts, as the stack counts', async () => {
+    const phone = onThePhone(eggs([SIX_SOON]));
+
+    await add(phone, 'Eggs', { quantity: 1, unitId: 'unit-doz' });
+
+    expect(stackOn(phone)).toMatchObject({ quantity: 18 });
+  });
+
+  it.each([
+    ['another food whose name it starts', 'Eggs Benedict', 'unit-pc'],
+    ['the same food in a unit that does not convert', 'Eggs', 'unit-g'],
+  ])('starts a stack for %s', async (_, name, unitId) => {
+    const phone = onThePhone(eggs([SIX_SOON]));
+
+    await add(phone, name, { quantity: 2, unitId });
+
+    expect(phone.current.stacks).toHaveLength(2);
+    expect(stackOn(phone)).toMatchObject({ quantity: 6 });
+  });
+});
+
+describe('restocking', () => {
+  it('keeps the date, price, store and notes with the package they are of', async () => {
+    const phone = onThePhone(
+      eggs([{ ...SIX_SOON, costPerUnit: dollars(0.5) }]),
+    );
+
+    await act(async () => {
+      await phone.current.restock('eggs', {
+        amount: { measured: { quantity: 12, unitId: 'unit-pc' } },
+        expiresOn: LATER,
+        totalCost: dollars(3),
+        storeId: 'store-1',
+        notes: 'On offer',
+        present: 'none',
+      });
+    });
+
+    expect(stackOn(phone)).toMatchObject({ quantity: 18, expiresOn: SOON });
+    expect(phone.current.packages).toMatchObject([
+      { quantity: 6, expiresOn: SOON, costPerUnit: dollars(0.5) },
+      {
+        batchNumber: 2,
+        quantity: 12,
+        expiresOn: LATER,
+        costPerUnit: dollars(0.25),
+        totalCost: dollars(3),
+        storeName: 'Corner Shop',
+        notes: 'On offer',
+      },
+    ]);
+  });
+});
+
+describe('using a stack', () => {
+  it('empties the package due first, then goes on to the next', async () => {
+    const phone = onThePhone(eggs([TWELVE_LATER, SIX_SOON]));
+
+    await use(phone, 8);
+
+    expect(stackOn(phone)).toMatchObject({ quantity: 10, expiresOn: LATER });
+    expect(phone.current.packages).toMatchObject([
+      { id: 'twelve', quantity: 10, isOpened: true },
+      { id: 'six', quantity: 0, status: 'DEPLETED' },
+    ]);
+  });
+
+  it('takes from an opened package, though another is due sooner', async () => {
+    const phone = onThePhone(
+      eggs([SIX_SOON, { ...TWELVE_LATER, isOpened: true }]),
+    );
+
+    await use(phone, 2);
+
+    expect(inUse(phone)).toEqual([
+      [10, LATER],
+      [6, SOON],
+    ]);
+  });
+
+  it('takes from the package the person names alone', async () => {
+    const phone = onThePhone(eggs([SIX_SOON, TWELVE_LATER]));
+
+    await use(phone, 2, { batchId: 'twelve' });
+
+    expect(phone.current.packages).toMatchObject([
+      { id: 'twelve', quantity: 10 },
+      { id: 'six', quantity: 6 },
+    ]);
+  });
+
+  it('takes weight from inside bags at the size of each', async () => {
+    const phone = onThePhone(
+      eggs(
+        [
+          { id: 'half', ...BAG, expiresOn: SOON },
+          {
+            id: 'kilo',
+            ...BAG,
+            packageSize: { ...BAG.packageSize, value: 1000 },
+            remaining: { ...BAG.remaining, value: 1000 },
+            costPerUnit: dollars(4),
+          },
+        ],
+        {
+          unit: { symbol: 'bag' },
+          packageSize: BAG.packageSize,
+          remaining: { ...BAG.remaining, value: 1500 },
+        },
+      ),
+    );
+
+    await use(phone, 0.75, { unitId: 'unit-kg' });
+
+    expect(stackOn(phone)).toMatchObject({
+      quantity: 1,
+      heldQuantity: 0.75,
+      remaining: { value: 750 },
+    });
+    // Worth what is left in the bag, shared over the one bag held.
+    expect(phone.current.detail).toMatchObject({
+      totalCost: dollars(3),
+      costPerUnit: dollars(3),
+    });
+  });
+
+  it('puts stock held with no package in one first', async () => {
+    const phone = onThePhone(eggs([], { quantity: 6, expiresOn: SOON }));
+
+    await use(phone, 2);
+
+    expect(stackOn(phone)).toMatchObject({ quantity: 4, expiresOn: SOON });
+    expect(inUse(phone)).toEqual([[4, SOON]]);
+  });
+});
+
+describe('recounting a stack', () => {
+  const RECOUNTS: [
+    string,
+    (phone: Phone, counted: number) => Promise<unknown>,
+  ][] = [
+    [
+      'an adjustment',
+      (phone, newQuantity) =>
+        phone.current.adjustQuantity('eggs', {
+          newQuantity,
+          reason: 'Counted',
+        }),
+    ],
+    [
+      'a typed amount',
+      (phone, counted) =>
+        phone.current.updateQuantity('eggs', { quantity: String(counted) }),
+    ],
+    [
+      'a stock check',
+      (phone, quantity) => {
+        const [stack] = phone.current.toCheck;
+        return phone.current.recordCheck('p1', [
+          {
+            id: 'eggs',
+            name: 'Eggs',
+            seen: stack!.seen,
+            stillGood: null,
+            choice: { answer: 'SOME_LEFT', quantity },
+          },
+        ]);
+      },
+    ],
+  ];
+
+  it.each(RECOUNTS)(
+    'puts what %s finds in a package with no date',
+    async (_, recount) => {
+      const phone = onThePhone(
+        eggs([{ ...SIX_SOON, costPerUnit: dollars(0.5) }]),
+      );
+
+      await act(async () => {
+        await recount(phone, 8);
+      });
+
+      expect(stackOn(phone)).toMatchObject({ quantity: 8, expiresOn: SOON });
+      expect(inUse(phone)).toEqual([
+        [6, SOON],
+        [2, null],
+      ]);
+      // Worth what the rest is, so a miscount and its correction cancel out.
+      expect(phone.current.packages[1]).toMatchObject({
+        costPerUnit: dollars(0.5),
+      });
+    },
+  );
+
+  it('prices weight found inside packages by weight', async () => {
+    const phone = onThePhone(
+      eggs([{ id: 'open', ...BAG, costPerUnit: dollars(2) }], {
+        unit: { symbol: 'bag' },
+        packageSize: BAG.packageSize,
+        remaining: BAG.remaining,
+      }),
+    );
+    await use(phone, 0.25, { unitId: 'unit-kg' });
+
+    await act(async () => {
+      await phone.current.adjustQuantity('eggs', {
+        newQuantity: 2,
+        remainingNetWeight: 750,
+        reason: 'Counted',
+      });
+    });
+
+    expect(stackOn(phone)).toMatchObject({
+      quantity: 2,
+      remaining: { value: 750 },
+    });
+    expect(phone.current.detail?.totalCost).toEqual(dollars(3));
+  });
+
+  it.each(RECOUNTS)(
+    'takes what %s does not find as a use does, opening nothing',
+    async (_, recount) => {
+      const phone = onThePhone(eggs([SIX_SOON, TWELVE_LATER]));
+
+      await act(async () => {
+        await recount(phone, 10);
+      });
+
+      expect(stackOn(phone)).toMatchObject({ quantity: 10, expiresOn: LATER });
+      expect(phone.current.packages[0]).toMatchObject({
+        id: 'twelve',
+        quantity: 10,
+        isOpened: false,
+      });
+    },
+  );
+});
+
+describe('one package of a stack', () => {
+  it('is used first once opened', async () => {
+    const phone = onThePhone(eggs([SIX_SOON, TWELVE_LATER]));
+
+    await act(async () => {
+      await phone.current.openBatch('twelve');
+    });
+
+    expect(phone.current.packages.map(({ id }) => id)).toEqual([
+      'twelve',
+      'six',
+    ]);
+  });
+
+  it('is thrown out alone, leaving the rest under their own date', async () => {
+    const phone = onThePhone(eggs([SIX_SOON, TWELVE_LATER]));
+
+    await act(async () => {
+      await phone.current.wasteBatch(
+        { id: 'six', pantryItemId: 'eggs', quantity: 6 },
+        {
+          wasteReason: 'SPOILED',
+          isComposted: false,
+          isRecycled: false,
+          notes: '',
+        },
+      );
+    });
+
+    expect(stackOn(phone)).toMatchObject({ quantity: 12, expiresOn: LATER });
+    expect(phone.current.packages[1]).toMatchObject({
+      id: 'six',
+      status: 'WASTED',
+      quantity: 0,
+    });
+  });
+});
+
+describe('discarding what has expired', () => {
+  const discard = (phone: Phone) =>
+    act(async () => {
+      await phone.current.convertExpiredPantryItemToWaste('eggs', {
+        hasBatches: true,
+      });
+    });
+
+  it('takes the packages past their date, and leaves the rest good', async () => {
+    const phone = onThePhone(
+      eggs(
+        [
+          { id: 'old', quantity: 1, expiresOn: YESTERDAY },
+          { id: 'today', quantity: 1, expiresOn: TODAY },
+          { id: 'fresh', quantity: 2, expiresOn: SOON },
+        ],
+        { condition: 'EXPIRED' },
+      ),
+    );
+
+    await discard(phone);
+
+    expect(stackOn(phone)).toMatchObject({
+      quantity: 3,
+      expiresOn: TODAY,
+      condition: 'GOOD',
+    });
+    expect(inUse(phone)).toEqual([
+      [1, TODAY],
+      [2, SOON],
+    ]);
+  });
+
+  it('takes the whole of a stack marked expired with no date passed', async () => {
+    const phone = onThePhone(eggs([SIX_SOON], { condition: 'EXPIRED' }));
+
+    await discard(phone);
+
+    expect(stackOn(phone)).toMatchObject({ quantity: 0, condition: 'SPOILED' });
+    expect(inUse(phone)).toEqual([]);
+  });
+
+  it('is good again once restocked', async () => {
+    const phone = onThePhone(
+      eggs([{ id: 'old', quantity: 1, expiresOn: YESTERDAY }]),
+    );
+    await discard(phone);
+
+    await add(phone, 'Eggs', { quantity: 6, expiresOn: SOON });
+
+    expect(stackOn(phone)).toMatchObject({
+      quantity: 6,
+      expiresOn: SOON,
+      condition: 'GOOD',
+    });
+  });
+});
+
+describe('changing how a stack is packed', () => {
+  it('weighs its packages once a size is given, and unweighs them once cleared', async () => {
+    const phone = onThePhone(
+      eggs(
+        [
+          { id: 'one', quantity: 1 },
+          { id: 'two', quantity: 2 },
+        ],
+        {
+          unit: { symbol: 'bag' },
+        },
+      ),
+    );
+
+    await act(async () => {
+      await phone.current.updatePantryItem('eggs', {
+        netWeight: 500,
+        netWeightUnitId: 'unit-g',
+      });
+    });
+    expect(stackOn(phone)).toMatchObject({ remaining: { value: 1500 } });
+    expect(phone.current.packages).toMatchObject([
+      { netWeight: 500, remainingNetWeight: 500 },
+      { netWeight: 500, remainingNetWeight: 1000 },
+    ]);
+
+    await act(async () => {
+      await phone.current.updatePantryItem('eggs', { netWeight: null });
+    });
+    expect(stackOn(phone)).toMatchObject({ quantity: 3, remaining: null });
+    expect(phone.current.packages).toMatchObject([
+      { quantity: 1, netWeight: null },
+      { quantity: 2, netWeight: null },
+    ]);
+  });
+});

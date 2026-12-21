@@ -120,9 +120,13 @@ export async function addItemsInSlices<
   // In order: a queued slice replays behind the one before it.
   for (let start = 0; start < items.length; start += ADD_ITEMS_BATCH_LIMIT) {
     const slice = items.slice(start, start + ADD_ITEMS_BATCH_LIMIT);
+    const sent = slice.map(line => ({ line, input: addedLineInput(line) }));
     const inputs: AddRowsInputs = {
       listId,
-      rows: slice.flatMap(line => rowOf(line) ?? []),
+      rows: sent.flatMap(({ line, input }) => {
+        const row = rowOf(line);
+        return row ? [{ ...row, sent: input }] : [];
+      }),
       now: new Date().toISOString(),
     };
     const settled = await sendLocalWrite(
@@ -131,7 +135,7 @@ export async function addItemsInSlices<
       {
         input: {
           shoppingListId: listId,
-          items: slice.map(line => ({ ...addedLineInput(line), id: line.id })),
+          items: sent.map(({ line, input }) => ({ ...input, id: line.id })),
         },
       },
       write => send(write, slice),
@@ -154,6 +158,7 @@ export async function createShoppingListRow<TData>(
   { listId, row, line, send, write, fallback }: ShoppingRowCreate<TData>,
 ): Promise<ShoppingRowCreated<TData>> {
   const id = generateEntityId();
+  const sent = addedLineInput(line);
   const inputs: AddRowsInputs = {
     listId,
     rows: [
@@ -161,6 +166,7 @@ export async function createShoppingListRow<TData>(
         ...row,
         itemId: row.itemId ?? itemIdOf(line.item),
         shoppingListId: listId,
+        sent,
       }),
     ],
     now: new Date().toISOString(),
@@ -172,7 +178,7 @@ export async function createShoppingListRow<TData>(
     {
       input: {
         shoppingListId: listId,
-        items: [{ ...addedLineInput(line), id }],
+        items: [{ ...sent, id }],
       },
     },
     send,

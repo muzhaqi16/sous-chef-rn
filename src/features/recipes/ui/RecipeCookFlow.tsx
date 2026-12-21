@@ -2,6 +2,7 @@ import React from 'react';
 import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { IngredientMatchingSheet } from '#features/recipes/components/modals/IngredientMatchingSheet';
 import type { useRecipeCookingActions } from '#features/recipes/hooks/useRecipeCookingActions';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 type RecipeCooking = Pick<
   ReturnType<typeof useRecipeCookingActions>,
@@ -37,26 +38,29 @@ export const RecipeCookFlow: React.FC<RecipeCookFlowProps> = ({
   },
   recipeName,
   defaultServings,
-}) => (
-  <>
-    <MarkCookedModal
-      visible={visible}
-      recipeName={recipeName}
-      defaultServings={defaultServings}
-      onClose={onClose}
-      onConfirm={handleMarkAsCooked}
-      hasPantry={ingredientMatching.hasPantry}
-    />
-    <IngredientMatchingSheet
-      visible={ingredientMatching.isSheetVisible}
-      editableMatches={ingredientMatching.editableMatches}
-      matchSummary={ingredientMatching.matchSummary}
-      onUpdate={ingredientMatching.updateMatch}
-      onConfirm={handleConfirmReview}
-      onSkip={handleSkipReview}
-      onRecordOnly={handleRecordWithoutDeducting}
-      onClose={ingredientMatching.closeSheet}
-      confirmLoading={ingredientMatching.confirmLoading}
-    />
-  </>
-);
+}) => {
+  const withoutAccount = useUsesWithoutAccount();
+  return (
+    <>
+      <MarkCookedModal
+        visible={visible}
+        recipeName={recipeName}
+        defaultServings={defaultServings}
+        onClose={onClose}
+        onConfirm={handleMarkAsCooked}
+        hasPantry={ingredientMatching.hasPantry}
+      />
+      <IngredientMatchingSheet
+        visible={ingredientMatching.isSheetVisible}
+        editableMatches={ingredientMatching.editableMatches}
+        matchSummary={ingredientMatching.matchSummary}
+        onUpdate={ingredientMatching.updateMatch}
+        onConfirm={handleConfirmReview}
+        onSkip={withoutAccount ? undefined : handleSkipReview}
+        onRecordOnly={handleRecordWithoutDeducting}
+        onClose={ingredientMatching.closeSheet}
+        confirmLoading={ingredientMatching.confirmLoading}
+      />
+    </>
+  );
+};

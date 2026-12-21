@@ -5,9 +5,10 @@ import {
 } from '#apollo/pendingWrites/useLocalWrite';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import type { Measure, UnitType } from '#domain/measure';
+import type { Measure, ReadingSystem, UnitType } from '#domain/measure';
 import { toShownNutrition } from '#domain/nutrition';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { foodNameKey } from '#domain/sameFood';
+import { BatchStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
 import { holdsScope, reachOf } from '#replica/localReplica';
@@ -30,6 +31,7 @@ import {
   unitOfRow,
   useUnitIndex,
 } from '#entities/unit/unitData';
+import { unitChoices } from '#entities/unit/domain/unitChoices';
 import { heldEntry } from '#utils/heldEntry';
 import { usePreservedValue } from '#hooks/utils/usePreservedValue';
 import { dedupeById } from '#utils/dedupeById';
@@ -252,19 +254,54 @@ const rankedIn = (
       : [];
   });
 
+/** What the device can offer for a stack made here: its own units, `own` first, and their like. */
+const rankedHere = (
+  own: readonly (string | undefined)[],
+  units: UnitIndex,
+  system: ReadingSystem,
+): RankedUnit[] =>
+  unitChoices(
+    own.flatMap(id => {
+      const unit = id ? units.get(id) : undefined;
+      return unit ? [unit] : [];
+    }),
+    units,
+    system,
+  ).map((unit, rank) => ({
+    unit,
+    rank,
+    defaultIncrement: null,
+    commonFractions: unit.commonFractions,
+    isWholeContainer: false,
+  }));
+
 /**
- * The units the server ranks for using and restocking a stack, live; null
+ * The units a stack is used and restocked in, live: as the server ranks them,
+ * else, on a stack it has not answered, those the device converts itself. Null
  * until the device holds all of it.
  */
-export function useStackUnits(id: string | null): StackUnits | null {
+export function useStackUnits(
+  id: string | null,
+  system: ReadingSystem,
+): StackUnits | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
   const units = useUnitIndex();
-  return row
-    ? {
-        use: rankedIn(row.consumptionUnits, units),
-        restock: rankedIn(row.restockUnits, units),
-      }
-    : null;
+  if (!row) return null;
+  const { trackingUnit, portionUnit, packageSize } = row;
+  const use = rankedIn(row.consumptionUnits, units);
+  const restock = rankedIn(row.restockUnits, units);
+  // A use opens on what is inside a package, a restock on the package.
+  const inside = [portionUnit?.id, packageSize?.unit.id];
+  return {
+    use:
+      use.length > 0
+        ? use
+        : rankedHere([...inside, trackingUnit.id], units, system),
+    restock:
+      restock.length > 0
+        ? restock
+        : rankedHere([trackingUnit.id, ...inside], units, system),
+  };
 }
 
 /** A column an app update added reads as not held until the feed reads it. */
@@ -405,6 +442,22 @@ export const readPantryItemsIn = (
     .map(row => toPantryItem(row, units));
 };
 
+/** The stacks with a package opened, inside a read already open on the replica. */
+export const readOpenedStackIds = (store: RowStore): ReadonlySet<string> =>
+  new Set(
+    rowDb(store)
+      .select({ stackId: pantryItemBatchRows.pantryItemId })
+      .from(pantryItemBatchRows)
+      .where(
+        and(
+          eq(pantryItemBatchRows.isOpened, true),
+          eq(pantryItemBatchRows.status, BatchStatus.Active),
+        ),
+      )
+      .all()
+      .map(({ stackId }) => stackId),
+  );
+
 /** A pantry's stacks of one catalog item the device holds whole, live, oldest first. */
 export function usePantryItemsOf(
   pantryId: string | null | undefined,
@@ -543,8 +596,8 @@ export const holdsDatedFood = (): boolean => {
 };
 
 /**
- * An amount stated in `unitId` in its stack's own unit; null when no factor
- * between the two is known.
+ * An amount stated in `unitId` in its stack's own unit; null when neither the
+ * units nor the stack say how the two compare.
  */
 export function useInTrackingUnit() {
   return inTrackingUnit;
@@ -561,9 +614,6 @@ interface HeldUnit {
   readonly id: string;
   readonly type: UnitType;
 }
-
-const normalizeName = (name: string | null | undefined): string =>
-  (name ?? '').trim().toLowerCase();
 
 /** The pantry's stacks the device holds, read once with no watcher. */
 function heldStacksIn(pantryId: string | null | undefined): PantryItemRow[] {
@@ -599,13 +649,13 @@ export function findHeldPantryItemDuplicate(
 ): HeldPantryItemDuplicate | null {
   const itemId = match.itemId ?? null;
   const unitId = match.unitId ?? null;
-  const itemName = normalizeName(match.itemName);
+  const itemName = foodNameKey(match.itemName ?? '');
   if (!itemId && !itemName) return null;
 
   for (const stack of heldStacksIn(pantryId).sort(byOldest)) {
     const matched = itemId
       ? stack.itemId === itemId
-      : normalizeName(stack.itemName) === itemName;
+      : foodNameKey(stack.itemName) === itemName;
     if (matched && (!unitId || stack.trackingUnit.id === unitId)) {
       return {
         existingPantryItemId: stack.id,

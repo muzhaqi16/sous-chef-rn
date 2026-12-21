@@ -1,6 +1,11 @@
 import type { ExpiryKind } from '#domain/expiry';
 import type { Amount } from '#domain/measure';
+import { stacksOfFood } from '#entities/pantryItem/domain/foodStacks';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import {
+  stackHeldIn,
+  type StackContents,
+} from '#entities/pantryItem/domain/stackAmount';
 import {
   quantityIn,
   type MeasuringUnits,
@@ -28,6 +33,7 @@ export interface IngredientAsked {
   readonly recipeId: string;
   readonly servings: number;
   readonly ingredientId: string;
+  readonly name: string;
   readonly itemId: string | null;
   /** Null when the recipe states no amount. */
   readonly needed: Amount | null;
@@ -37,10 +43,11 @@ export interface IngredientAsked {
 export type PantryCover = (asked: IngredientAsked) => IngredientCover;
 
 /** A stack as the device holds it. */
-export type HeldStack = Pick<
-  PantryItem,
-  'id' | 'itemId' | 'unitId' | 'heldQuantity' | 'expiresOn' | 'expiryKind'
->;
+export type HeldStack = StackContents &
+  Pick<
+    PantryItem,
+    'id' | 'itemId' | 'name' | 'expiresOn' | 'expiryKind' | 'createdAt'
+  >;
 
 /** How the server matched one line of a recipe to the pantry. */
 export interface LineMatch {
@@ -81,22 +88,20 @@ const servingStack = (
 /** A pantry nobody looked in: everything is to buy. */
 export const uncheckedCover: PantryCover = () => NOTHING;
 
-/** The device's own match: the stacks of the very item a line names. */
+/** The device's own match: the stacks of the food a line names. */
 export const deviceCover =
-  (stacks: readonly HeldStack[], units: MeasuringUnits): PantryCover =>
-  ({ itemId, needed }) => ({
-    stacks: stacks
-      .filter(stack => stack.itemId === itemId && stack.heldQuantity > 0)
-      .map(stack =>
-        servingStack(
-          stack,
-          inNeededUnit(
-            { quantity: stack.heldQuantity, unitId: stack.unitId },
-            needed,
-            units,
-          ),
-        ),
+  (
+    stacks: readonly HeldStack[],
+    units: MeasuringUnits,
+    matching: { byName: boolean },
+  ): PantryCover =>
+  ({ needed, ...food }) => ({
+    stacks: stacksOfFood(stacks, food, matching).map(stack =>
+      servingStack(
+        stack,
+        stackHeldIn(stack, needed?.unitId ?? stack.unitId, units),
       ),
+    ),
     isUnheldBasic: false,
   });
 

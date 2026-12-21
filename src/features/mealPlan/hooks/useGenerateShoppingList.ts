@@ -31,6 +31,7 @@ import {
   useSelectedHomeId,
   useSelectedPantryId,
   useSetSelectedShoppingListId,
+  useUsesWithoutAccount,
 } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
@@ -100,6 +101,7 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
   const homeId = useSelectedHomeId();
   const today = useToday();
   const units = useUnitIndex();
+  const withoutAccount = useUsesWithoutAccount();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
   const readPantryMatches = usePlanPantryMatches();
   const [deriving, setDeriving] = useState(false);
@@ -139,7 +141,10 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
       : await readPantryMatches({ pantryId, homeId }, meals);
     return answers
       ? { check: 'matched', coverOf: serverCover(answers, pantryItems, units) }
-      : { check: 'partial', coverOf: deviceCover(pantryItems, units) };
+      : {
+          check: 'partial',
+          coverOf: deviceCover(pantryItems, units, { byName: withoutAccount }),
+        };
   };
 
   /** What the plan asks for; null once the reason there is nothing is said. */

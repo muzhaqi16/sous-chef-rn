@@ -146,36 +146,31 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         )}
       />
 
-      {/* The server picks the stacks, so without an account none is drawn on. */}
-      {withoutAccount ? null : (
-        <View style={styles.toggleSection}>
-          <View style={styles.toggleInfo}>
-            <Text role="bodyStrong">
-              {t('markCookedModal.deductFromPantry')}
-            </Text>
-            <Text
-              role="caption"
-              tone="secondary"
-              style={styles.toggleDescription}
-            >
-              {t('markCookedModal.deductFromPantryDesc')}
-            </Text>
-          </View>
-          <Controller
-            control={control}
-            name="shouldDeductFromPantry"
-            render={({ field }) => (
-              <BaseSwitch
-                accessibilityLabel={t('markCookedModal.deductFromPantry')}
-                value={field.value}
-                onValueChange={field.onChange}
-              />
-            )}
-          />
+      <View style={styles.toggleSection}>
+        <View style={styles.toggleInfo}>
+          <Text role="bodyStrong">{t('markCookedModal.deductFromPantry')}</Text>
+          <Text
+            role="caption"
+            tone="secondary"
+            style={styles.toggleDescription}
+          >
+            {t('markCookedModal.deductFromPantryDesc')}
+          </Text>
         </View>
-      )}
+        <Controller
+          control={control}
+          name="shouldDeductFromPantry"
+          render={({ field }) => (
+            <BaseSwitch
+              accessibilityLabel={t('markCookedModal.deductFromPantry')}
+              value={field.value}
+              onValueChange={field.onChange}
+            />
+          )}
+        />
+      </View>
 
-      {/* Deduction Mode - only shown when shouldDeductFromPantry is ON and user has a pantry */}
+      {/* Only a server deducts unreviewed, so without an account there is no choice. */}
       {!!shouldDeductFromPantry && !!hasPantry && !withoutAccount && (
         <View style={styles.toggleSection}>
           <View style={styles.toggleInfo}>

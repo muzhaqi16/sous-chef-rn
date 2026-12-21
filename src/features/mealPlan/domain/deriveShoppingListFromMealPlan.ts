@@ -1,5 +1,6 @@
 import { readExpiry } from '#domain/expiry';
 import type { Amount } from '#domain/measure';
+import { foodNameKey } from '#domain/sameFood';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import type {
   NewListLine,
@@ -190,7 +191,7 @@ const addAmount = (
 
 /** Keyed by catalog item, else by the name the recipe gives it. */
 const keyOf = ({ itemId, name }: PlannedIngredient): string =>
-  itemId ?? `name:${name.trim().toLowerCase()}`;
+  itemId ?? `name:${foodNameKey(name)}`;
 
 /**
  * The shopping list planned meals ask for, worked out on the device: what is
@@ -228,6 +229,7 @@ export function deriveShoppingListFromMealPlan(
         recipeId: recipe.id,
         servings: meal.servings,
         ingredientId: ingredient.id,
+        name: ingredient.name,
         itemId: ingredient.itemId,
         needed,
       });

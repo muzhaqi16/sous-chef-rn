@@ -37,6 +37,8 @@ const ENUM_DEFAULTS = {
   'PantryItem.condition': 'GOOD',
   'PantryItem.acquisitionMethod': 'PURCHASED',
   'PantryItem.storageState': 'NONE',
+  // A package starts in use.
+  'PantryItemBatch.status': 'ACTIVE',
   'ShoppingList.status': 'ACTIVE',
   // The server-side defaults a recipe created without metadata lands on.
   'Recipe.difficulty': 'EASY',

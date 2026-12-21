@@ -42,8 +42,12 @@ export function useBottomSheetBackdropClaim(
     createHostScrim(opacitySV, overHost, stableOnPress),
   );
 
+  // gorhom animates a sheet on after its owner unmounts, and a keyboard leaving
+  // mid-close reports an open: a claim made then has nothing left to release it.
+  const isMountedRef = useRef(false);
+
   const claimBackdrop = () => {
-    if (claimIdRef.current != null) return;
+    if (!isMountedRef.current || claimIdRef.current != null) return;
     claimIdRef.current = claim({
       opacity: opacitySV,
       onPress: stableOnPress,
@@ -62,7 +66,11 @@ export function useBottomSheetBackdropClaim(
   // The guaranteed release backstop; via `stableRelease` so it runs on unmount
   // only, not on every render.
   useEffect(() => {
-    return () => stableRelease();
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stableRelease();
+    };
   }, [stableRelease]);
 
   // BACKSTOP only, for interrupted closes where gorhom skips `onChange(-1)`.

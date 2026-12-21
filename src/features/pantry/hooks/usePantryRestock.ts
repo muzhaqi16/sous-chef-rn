@@ -6,11 +6,12 @@ import {
   restockAmountInputOf,
   restockProfileInputOf,
   restockPriceOf,
-  unnamedUnit,
+  storeNamed,
 } from '#features/pantry/offline/stackInputs';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
 import {
   flexibleQuantityValue,
@@ -22,6 +23,8 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
 import { todayKey } from '#utils/dateUtils';
 import { useTranslation } from '#i18n';
+import { usesWithoutAccount } from '#store/accessors';
+import { unnamedUnit } from '#apollo/utils/unnamedUnit';
 import type { RestockPantryItemInput } from '#graphql/generated/schemaTypes';
 import type { Money } from '#domain/money';
 import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
@@ -74,10 +77,41 @@ type PantryRestockOptions = Stated & {
   on?: SettleOptions['on'];
 };
 
+/** What a restock paid for `amount`, whose price is for one of what it states. */
+function paidFor(
+  { costPerUnit, totalCost }: Pick<RestockDetails, 'costPerUnit' | 'totalCost'>,
+  { measured, packages }: StockAmount,
+): Money | null {
+  if (totalCost) return totalCost;
+  const count = measured
+    ? flexibleQuantityValue(measured.quantity)
+    : packages.count;
+  return costPerUnit && count !== null
+    ? { ...costPerUnit, amount: costPerUnit.amount * count }
+    : null;
+}
+
+/** What `amount` adds to a stack held in `heldUnit`, in that unit; null where only the server can say. */
+function addedStock(
+  { measured, packages }: StockAmount,
+  heldUnit: ReturnType<typeof readStackUnit>,
+  inOwnUnit: (quantity: number, unitId?: string | null) => number | null,
+): number | null {
+  if (measured) {
+    const quantity = flexibleQuantityValue(measured.quantity);
+    return quantity === null ? null : inOwnUnit(quantity, measured.unitId);
+  }
+  const { count, size, unitId } = packages;
+  if (heldUnit?.type === 'COUNT') {
+    return !unitId || unitId === heldUnit.id ? count : null;
+  }
+  return size ? inOwnUnit(count * size.netWeight, size.netWeightUnitId) : null;
+}
+
 /**
- * The one restock of a held stack: an amount countable in its own unit moves
- * the row at once, offline too; packages wait for the server to size them, and
- * it refuses them when nothing does. An amount naming no unit is in the
+ * The one restock of a held stack: an amount the device can state in its unit
+ * moves the row at once, offline too; packages of no stated size wait for the
+ * server to size them, and it refuses them when nothing does. An amount naming no unit is in the
  * stack's own. A count in a unit the stack is not counted in goes as a forced
  * add.
  */
@@ -119,7 +153,7 @@ export function usePantryRestock(pantryId: string | undefined) {
     // A restock refuses a count in a unit the stack is not counted in. An add
     // (always forced) takes it, but names no stack: the server joins it to one
     // its unit restates into, else makes a stack of its own.
-    const { measured, packages } = amount;
+    const { packages } = amount;
     const inOtherUnit = !!packages?.unitId && packages.unitId !== heldUnit?.id;
     if (bought && packages && inOtherUnit) {
       const { itemId } = bought.item;
@@ -136,25 +170,22 @@ export function usePantryRestock(pantryId: string | undefined) {
         ? { status: 'restocked' }
         : { status: 'rejected', sizeRefusal: null };
     }
-    const measuredQuantity = measured
-      ? flexibleQuantityValue(measured.quantity)
-      : null;
-    const added = measured
-      ? measuredQuantity === null
-        ? null
-        : inTrackingUnit(pantryItemId, measuredQuantity, measured.unitId)
-      : heldUnit?.type === 'COUNT' &&
-        (!packages.unitId || packages.unitId === heldUnit.id)
-      ? packages.count
-      : null;
+    const added = addedStock(amount, heldUnit, (quantity, unitId) =>
+      inTrackingUnit(pantryItemId, quantity, unitId),
+    );
     const quantity = restockAmountInputOf(pantryItemId, amount);
-    if (!quantity) {
+    const unconvertible = added === null && usesWithoutAccount();
+    if (!quantity || unconvertible) {
+      const reason = unconvertible ? t('errors.unitNotConvertible') : refusal;
       await unnamedUnit({
-        fallback: refusal,
+        fallback: reason,
         present,
         document: restockPantryItemWrite.document,
       });
-      return { status: 'rejected', sizeRefusal: null };
+      return {
+        status: 'rejected',
+        sizeRefusal: unconvertible && packages ? reason : null,
+      };
     }
     const batch: Partial<RestockDetails> = details;
     const {
@@ -173,6 +204,12 @@ export function usePantryRestock(pantryId: string | undefined) {
         portions:
           batch.packagePortions ??
           batch.measurementProfile?.portionsPerTrackingUnit,
+      },
+      bought: {
+        paid: paidFor(batch, amount),
+        expiresOn: batch.expiresOn ?? null,
+        store: storeNamed(batch.storeId),
+        notes: firstNonBlank(batch.notes) ?? null,
       },
     };
 

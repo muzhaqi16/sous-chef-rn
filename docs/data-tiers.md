@@ -110,6 +110,13 @@ Without an account no server holds a copy, so the open `RowStore` states
 
 - **Reads:** every kind is held whole, and its scopes are the rows of its first
   table. A kind with no rows is empty, never "not held".
+- **Writes:** what an answer would settle, the write works out. A write's
+  `capture` takes `ownsRows` with its inputs, and only then does the phone
+  decide what a server otherwise would: a stack's packages, which stack an added
+  food joins (`sameFood`, by name), what a cook draws, a piece for an amount of
+  no unit, and the next default when one is deleted. What follows from what the
+  person typed (an amount in another unit, a purchase, a default that moves)
+  shows at once with or without an account.
 - **An update that changes a table** carries its rows over: each value stays, a
   new column or a new field inside a JSON column takes the table's default, and
   `src/replica/columnMoves.ts` names the columns that were renamed.

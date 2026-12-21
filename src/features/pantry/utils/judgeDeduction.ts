@@ -88,7 +88,7 @@ export function judgeDeduction(
       : null);
   if (cap === null) {
     return shared.conversionUnavailable
-      ? { ok: false, message: t('deduction.conversionUnavailable') }
+      ? { ok: false, message: t('errors.unitNotConvertible') }
       : { ok: true, amount: value };
   }
 

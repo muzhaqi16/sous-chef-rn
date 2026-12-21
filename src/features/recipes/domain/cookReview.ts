@@ -1,9 +1,19 @@
 import type { Amount } from '#domain/measure';
+import {
+  stacksOfFood,
+  type FoodStack,
+} from '#entities/pantryItem/domain/foodStacks';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import {
+  stackHeldIn,
+  type StackContents,
+} from '#entities/pantryItem/domain/stackAmount';
 import type {
   IngredientMatch,
+  IngredientUnit,
   RecipeIngredient,
 } from '#entities/recipe/domain/recipe';
+import type { MeasuringUnits } from '#entities/unit/domain/conversion';
 
 /** One draw a reviewed cook states: an amount of a line, from one stack. */
 export interface CookUsage {
@@ -100,6 +110,70 @@ export function coversAlone(
     held.unitId === needed.unitId &&
     held.quantity >= needed.quantity
   );
+}
+
+/** The pantry as a phone with no account matches a recipe to it. */
+export interface PhonePantry {
+  readonly stacks: readonly (FoodStack & StackContents)[];
+  /** The stacks with a package opened. */
+  readonly opened: ReadonlySet<string>;
+  readonly units: MeasuringUnits;
+  /** What an amount with no unit counts in: 3 eggs. */
+  readonly piece: IngredientUnit | null;
+}
+
+/**
+ * Each line's draw where no server matches it: the stacks of its food, the one
+ * a use would take from first, at `scale` times the amount written. A line
+ * finds what the lines before it leave.
+ */
+export function matchesOnPhone(
+  lines: readonly Pick<
+    RecipeIngredient,
+    'id' | 'name' | 'quantity' | 'unit' | 'item'
+  >[],
+  scale: number,
+  { stacks, opened, units, piece }: PhonePantry,
+): IngredientMatch[] {
+  // The share of each stack no line before has taken.
+  const free = new Map<string, number>();
+  const shareOf = (stackId: string) => free.get(stackId) ?? 1;
+  return lines.map(({ id, name, quantity, unit: stated, item }) => {
+    const unit = stated ?? piece;
+    const needed =
+      unit && quantity !== null && quantity > 0
+        ? { quantity: quantity * scale, unitId: unit.id }
+        : null;
+    const serving = stacksOfFood(
+      stacks,
+      { itemId: item?.id ?? null, name },
+      { byName: true, opened },
+    ).map((stack): LineStack => {
+      const unitId = needed?.unitId ?? stack.unitId;
+      const held = stackHeldIn(stack, unitId, units);
+      return {
+        id: stack.id,
+        held:
+          held === null ? null : { quantity: held * shareOf(stack.id), unitId },
+      };
+    });
+    const drawn = firstDrawn(serving);
+    if (needed && drawn?.held) {
+      const { quantity: left } = drawn.held;
+      const used = left > 0 ? Math.min(1, needed.quantity / left) : 1;
+      free.set(drawn.id, shareOf(drawn.id) * (1 - used));
+    }
+    return {
+      ingredientId: id,
+      isAvailable: coversAlone(true, drawn, needed),
+      suggestedQuantity: needed?.quantity ?? null,
+      suggestedUnit: needed && unit,
+      matchedStackId: drawn?.id ?? null,
+      alternativeStackIds: serving.flatMap(stack =>
+        stack === drawn ? [] : [stack.id],
+      ),
+    };
+  });
 }
 
 /** `missing` is no stack held, or an empty one. */

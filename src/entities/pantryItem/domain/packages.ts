@@ -1,0 +1,219 @@
+import { compareExpiry, type ExpiryKind } from '#domain/expiry';
+import type { Money } from '#domain/money';
+import type { PantryItemBatch } from './pantryItem';
+import { packagesStarted, snapStock } from './stockDisplay';
+
+// A stack's packages, one per purchase, by the API's rules: the order a use
+// draws them in, and what the stack shows of them all.
+
+type Drawn = Pick<
+  PantryItemBatch,
+  'id' | 'isOpened' | 'expiresOn' | 'createdAt'
+>;
+
+const byText = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
+
+/** An opened package first, then the soonest to expire (undated last), then the oldest. */
+const byDrawOrder = (a: Drawn, b: Drawn): number =>
+  Number(b.isOpened) - Number(a.isOpened) ||
+  compareExpiry(a.expiresOn, b.expiresOn) ||
+  byText(a.createdAt, b.createdAt) ||
+  byText(a.id, b.id);
+
+type Listed = Drawn & Pick<PantryItemBatch, 'status' | 'batchNumber'>;
+
+const isActive = (batch: Pick<Listed, 'status'>) => batch.status === 'ACTIVE';
+
+/**
+ * The order a stack's packages are listed in: the ones in use as they are
+ * drawn; used-up and thrown-out ones after, oldest first.
+ */
+export const byUseOrder = (a: Listed, b: Listed): number => {
+  if (isActive(a) !== isActive(b)) return isActive(a) ? -1 : 1;
+  return isActive(a) ? byDrawOrder(a, b) : a.batchNumber - b.batchNumber;
+};
+
+/** The packages still in use, in the order they are used. */
+export const activeInUseOrder = <T extends Listed>(
+  batches: readonly T[],
+): T[] => batches.filter(isActive).sort(byUseOrder);
+
+/** A package in use, its amounts per one of the stack's own unit. */
+export interface StockPackage extends Drawn {
+  /** What it holds, in the stack's own unit: half a jar is 0.5. */
+  readonly held: number;
+  readonly expiryKind: ExpiryKind | null;
+  /** What one of it weighs, in the stack's package unit; null unweighed. */
+  readonly size: number | null;
+  /** What one of it divides into; null undivided. */
+  readonly portions: number | null;
+  /** What one of it cost; null unpriced. */
+  readonly unitCost: Money | null;
+}
+
+/** What a change leaves a package holding, in the stack's own unit. */
+export interface PackageLeft {
+  readonly id: string;
+  readonly held: number;
+}
+
+/**
+ * The packages a draw of `amount` changes, in draw order. The amount is in the
+ * stack's own unit, or in one `per` says each package holds so much of: 250 g
+ * takes half of a 500 g bag and a quarter of a 1 kg one.
+ */
+export function drawFrom<T extends Drawn & PackageLeft>(
+  packages: readonly T[],
+  amount: number,
+  per: (pack: T) => number = () => 1,
+): PackageLeft[] {
+  const left: PackageLeft[] = [];
+  let wanted = snapStock(amount);
+  for (const pack of [...packages].sort(byDrawOrder)) {
+    const each = per(pack);
+    const holds = snapStock(pack.held * each);
+    if (wanted <= 0) break;
+    if (holds <= 0) continue;
+    const taken = Math.min(wanted, holds);
+    wanted = snapStock(wanted - taken);
+    // Unrounded, so a third of a package still weighs a third.
+    left.push({
+      id: pack.id,
+      held: taken === holds ? 0 : pack.held - taken / each,
+    });
+  }
+  return left;
+}
+
+/** What a recount does: the packages it changes, and the stock it found. */
+export interface Recount {
+  readonly left: readonly PackageLeft[];
+  /** Stock none of them has room for, in the unit counted in. */
+  readonly found: number;
+}
+
+/**
+ * The packages once the stack is counted to hold `counted`: less is drawn as a
+ * use draws it. More goes back in the part-used ones up to whole, where the
+ * stack counts packages (`refills`); the rest is stock no package held.
+ */
+export function recountTo<T extends Drawn & PackageLeft>(
+  packages: readonly T[],
+  counted: number,
+  { refills, per = () => 1 }: { refills: boolean; per?: (pack: T) => number },
+): Recount {
+  const held = snapStock(
+    packages.reduce((sum, pack) => sum + pack.held * per(pack), 0),
+  );
+  if (counted < held) {
+    return { left: drawFrom(packages, held - counted, per), found: 0 };
+  }
+  let found = snapStock(counted - held);
+  const left: PackageLeft[] = [];
+  for (const pack of refills ? [...packages].sort(byDrawOrder) : []) {
+    const whole = packagesStarted(pack.held);
+    const room = snapStock((whole - pack.held) * per(pack));
+    if (found <= 0) break;
+    if (room <= 0) continue;
+    const put = Math.min(found, room);
+    found = snapStock(found - put);
+    left.push({
+      id: pack.id,
+      held: put === room ? whole : pack.held + put / per(pack),
+    });
+  }
+  return { left, found };
+}
+
+/** What a stack's packages add up to. */
+export interface PackagedStock {
+  /** In the stack's own unit, a part-used package as its part. */
+  readonly held: number;
+  /** As the stack counts: a part-used weighed package is one, unless portioned. */
+  readonly quantity: number;
+  readonly fullPackages: number;
+  /** What they weigh together; null when one of them is unweighed. */
+  readonly remaining: number | null;
+  readonly remainingPortions: number | null;
+  readonly expiresOn: string | null;
+  readonly expiryKind: ExpiryKind | null;
+  /** What the priced ones are worth; null when none is, or they mix currencies. */
+  readonly value: Money | null;
+}
+
+/** A package as its stack counts it: a weighed one whole, portions exactly. */
+export const countOf = ({
+  held,
+  size,
+  portions,
+}: Pick<StockPackage, 'held' | 'size' | 'portions'>): number =>
+  size !== null && portions === null ? packagesStarted(held) : snapStock(held);
+
+/** The surest kind among packages of one date: a label before a guess. */
+const KIND_ORDER = {
+  LABEL: 0,
+  PERISHABLE_ESTIMATE: 1,
+  LONG_LIFE_ESTIMATE: 2,
+} satisfies Record<ExpiryKind, number>;
+
+const kindRank = (kind: ExpiryKind | null): number =>
+  kind ? KIND_ORDER[kind] : KIND_ORDER.LONG_LIFE_ESTIMATE;
+
+/** Their sum, or null when one of them has no figure. */
+const sumOf = (figures: readonly (number | null)[]): number | null => {
+  let sum = 0;
+  for (const figure of figures) {
+    if (figure === null) return null;
+    sum += figure;
+  }
+  return snapStock(sum);
+};
+
+function valueOf(packages: readonly StockPackage[]): Money | null {
+  const priced = packages.flatMap(({ held, unitCost }) =>
+    unitCost ? [{ held, unitCost }] : [],
+  );
+  const currencyCode = priced[0]?.unitCost.currencyCode;
+  if (
+    currencyCode === undefined ||
+    priced.some(({ unitCost }) => unitCost.currencyCode !== currencyCode)
+  ) {
+    return null;
+  }
+  return {
+    amount: priced.reduce(
+      (sum, { held, unitCost }) => sum + held * unitCost.amount,
+      0,
+    ),
+    currencyCode,
+  };
+}
+
+/** The stack its packages make: what it holds, its earliest date and its worth. */
+export function stackOf(packages: readonly StockPackage[]): PackagedStock {
+  const [earliest] = packages
+    .filter(pack => pack.expiresOn !== null)
+    .sort(
+      (a, b) =>
+        compareExpiry(a.expiresOn, b.expiresOn) ||
+        kindRank(a.expiryKind) - kindRank(b.expiryKind),
+    );
+  const total = (figure: (pack: StockPackage) => number) =>
+    snapStock(packages.reduce((sum, pack) => sum + figure(pack), 0));
+  return {
+    held: total(({ held }) => held),
+    quantity: total(countOf),
+    fullPackages: total(({ held }) => Math.floor(snapStock(held))),
+    remaining: sumOf(
+      packages.map(({ held, size }) => (size === null ? null : held * size)),
+    ),
+    remainingPortions: sumOf(
+      packages.map(({ held, portions }) =>
+        portions === null ? null : held * portions,
+      ),
+    ),
+    expiresOn: earliest?.expiresOn ?? null,
+    expiryKind: earliest?.expiryKind ?? null,
+    value: valueOf(packages),
+  };
+}

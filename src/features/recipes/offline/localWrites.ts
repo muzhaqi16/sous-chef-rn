@@ -21,6 +21,7 @@ import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';
 import { isBadlyRated, liftsDismissal } from '#entities/recipe/domain/ratings';
 import { MEAL_PLAN_ITEM_TABLE } from '#entities/mealPlan/mealPlanRows.generated';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { drawPackages } from '#entities/pantryItem/packageRows';
 import {
   bumpStockFields,
   drawInsideFields,
@@ -920,22 +921,26 @@ export type CookRecipeInputs = {
   meal?: { id: string; cookingLogId: string };
   /** The person's save of the recipe as the cook was made: null when unsaved. */
   savedRecipeId?: string | null;
+  /** The phone keeps the packages each draw comes from. */
+  ownsRows?: boolean;
 };
 
 /**
  * A reviewed cook draws what it states on the stacks it names, at once, as a
  * use does: an exact count or what a package holds in its own unit. Anything
- * else waits for the server, whose stacks the feed brings.
+ * else waits for the server, whose stacks the feed brings, or is left where the
+ * phone owns its rows.
  */
 const cookRows: RowMutator<CookRecipeInputs> = {
   captures: ['savedRecipeId'],
-  capture: (read, variables) => {
+  capture: (read, variables, { ownsRows }) => {
     const recipeId = recipeIdOf(variables);
     return {
       savedRecipeId: (recipeId && saveOf(read, recipeId)?.id) ?? null,
+      ownsRows,
     };
   },
-  apply: (edit, { inputs: { draws, now, meal, savedRecipeId } }) => {
+  apply: (edit, { inputs: { draws, now, meal, savedRecipeId, ownsRows } }) => {
     // The planned meal it cooks shows done and linked to the cook at once.
     if (meal && edit.read(MEAL_PLAN_ITEM_TABLE, meal.id)) {
       edit.patch(MEAL_PLAN_ITEM_TABLE, meal.id, {
@@ -957,6 +962,11 @@ const cookRows: RowMutator<CookRecipeInputs> = {
     for (const { pantryItemId, delta, stated } of draws) {
       const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
       if (!stack) continue;
+      if (ownsRows) {
+        if (delta === null) continue;
+        drawPackages(edit, pantryItemId, { delta, stated, opens: false }, now);
+        continue;
+      }
       const units = stackUnitsIn(edit, stack);
       const drawn =
         delta !== null

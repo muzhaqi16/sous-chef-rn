@@ -1,9 +1,15 @@
-import { act } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { theUnits, unitIdOf } from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
+import {
+  useLineDetail,
+  useShoppingList,
+} from '#entities/shoppingList/shoppingListData';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
@@ -83,6 +89,37 @@ describe('useAddShoppingItem', () => {
     expect(list.current.toBuy).toEqual([
       expect.objectContaining({ quantity: 1.5, quantityInput: '1 1/2' }),
     ]);
+  });
+
+  it('shows every detail the form stated, and prices the list in its currency', async () => {
+    const { server, list } = await addInFlight({
+      itemName: 'Beans',
+      quantityInput: '2',
+      brandName: 'Goya',
+      netWeight: 500,
+      netWeightUnitId: unitIdOf('g'),
+      estimatedPrice: '3.20',
+      priority: 2,
+      preferredStoreId: 'store-1',
+      preferredStoreName: 'Costco',
+    });
+
+    act(() => seedDevice(theUnits('g')));
+    const [line] = list.current.toBuy;
+    const { result: shown } = renderHook(() => ({
+      line: useLineDetail(line?.id ?? null),
+      list: useShoppingList('list-1'),
+    }));
+    expect(shown.current.line).toMatchObject({
+      brand: { name: 'Goya' },
+      netWeight: 500,
+      netWeightUnit: { id: unitIdOf('g') },
+      estimatedPrice: { amount: 3.2, currencyCode: 'USD' },
+      priority: 2,
+      preferredStore: { id: 'store-1', name: 'Costco' },
+    });
+    expect(shown.current.list?.currencyCode).toBe('USD');
+    expect(sentLines(server)).toHaveLength(1);
   });
 
   it('sends a comma-device quantity as API text', async () => {

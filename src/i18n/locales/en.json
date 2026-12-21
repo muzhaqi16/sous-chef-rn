@@ -141,6 +141,8 @@
     "createStorageLocationFailed": "Failed to create storage location",
     "missingRequiredInfo": "Missing required information",
     "invalidUnitTitle": "Invalid Unit",
+    "unitNotConvertible": "This unit cannot be converted. Choose another unit.",
+    "unknownCategory": "That isn't a category we know. Pick one from the list.",
     "unknownUnit": "That isn't a unit we know. Pick one from the list.",
     "addItemFailedRetry": "Failed to add item. Please try again.",
     "restockFailedRetry": "Failed to restock item. Please try again.",

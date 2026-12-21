@@ -35,6 +35,7 @@ export function pantryActionShared(
       unit: state.trackingUnit,
       isDisplayedAsFraction: state.displayAsFractionOf(state.trackingUnitId),
     }),
+    convertHere: () => null,
     packagesOfNetWeight: () => null,
     pantryItemId: 'pi1',
     defaultUnit: null,

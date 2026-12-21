@@ -28,6 +28,7 @@ import {
   MealPlanType,
   MealType,
   TemplateCategory,
+  type CreateMealPlanItemInput,
 } from '#graphql/generated/schemaTypes';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { rowDb } from '#replica/rowDb';
@@ -207,13 +208,14 @@ describe('CreateMealPlan', () => {
 });
 
 describe('CreateMealPlanItem', () => {
-  const create = () => {
+  const create = (over: Partial<CreateMealPlanItemInput> = {}) => {
     const item = {
       id: 'meal-3',
       mealPlanId: 'plan-1',
       plannedOn: '2026-11-04',
       mealType: MealType.Lunch,
       meal: { recipeId: 'recipe-1' },
+      ...over,
     };
     return writeOf(CreateMealPlanItemDocument, { input: item }, { item });
   };
@@ -231,6 +233,33 @@ describe('CreateMealPlanItem', () => {
 
     reopen([write]);
     expect(meal('meal-3')).toMatchObject({ plannedOn: '2026-11-04' });
+  });
+
+  it.each<[string, Partial<CreateMealPlanItemInput>, boolean]>([
+    ['keeps a recipe planned again for its meal as one', {}, false],
+    ['plans it for another meal', { mealType: MealType.Dinner }, true],
+    ['plans it on another day', { plannedOn: '2026-11-05' }, true],
+    [
+      'plans another recipe beside it',
+      { meal: { recipeId: 'recipe-2' } },
+      true,
+    ],
+  ])('%s', (_does, again, planned) => {
+    rows.begin(create());
+
+    rows.begin(create({ id: 'meal-4', ...again }));
+
+    expect(meal('meal-3')).toBeDefined();
+    expect(meal('meal-4') !== undefined).toBe(planned);
+  });
+
+  it('plans a custom meal as often as it is added', () => {
+    const custom = { meal: { customMealName: 'Leftovers' } };
+
+    rows.begin(create(custom));
+    rows.begin(create({ id: 'meal-4', ...custom }));
+
+    expect(meal('meal-4')).toMatchObject({ customMealName: 'Leftovers' });
   });
 
   it('goes when refused', () => {

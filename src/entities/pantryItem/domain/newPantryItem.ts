@@ -86,6 +86,8 @@ export interface NewPantryItemPreview {
   readonly condition?: ItemCondition | null;
   readonly acquisitionMethod?: AcquisitionMethod | null;
   readonly costPerUnit?: Money | null;
+  /** The store it was bought at, by the name the person picked. */
+  readonly store?: { readonly id: string; readonly name: string } | null;
   readonly storageNotes?: string | null;
   readonly tags?: readonly string[] | null;
 }

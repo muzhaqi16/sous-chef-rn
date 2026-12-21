@@ -13,6 +13,8 @@ import type {
   StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
+import { categoryNamed } from '#entities/category/domain/category';
+import { useCategories } from '#entities/category/categoryData';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import {
   useHeldUnitResolver,
@@ -37,6 +39,7 @@ import {
 } from './addPantryItemFormConfig';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface AddDetailsSheetProps {
   pantryId: string | undefined;
@@ -75,6 +78,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     handleSubmit,
     getValues,
     setValue,
+    setError,
     trigger,
     setFocus,
     formState: { errors, isDirty },
@@ -221,6 +225,19 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     pantryId,
     onSuccess,
   });
+  // A new category is the server's to make, so without an account only a held
+  // one is kept.
+  const categories = useCategories() ?? [];
+  const withoutAccount = useUsesWithoutAccount();
+  const confirm = async (form: AddPantryItemFormData) => {
+    const typed = form.category.trim();
+    if (withoutAccount && typed && !categoryNamed(categories, typed)) {
+      setError('category', { message: t('errors.unknownCategory') });
+      handlePageChange(0);
+      return;
+    }
+    await handleConfirm(form);
+  };
 
   return (
     <View style={styles.container} testID={pantryTestIDs.addDetailsModal}>
@@ -234,7 +251,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
           // on the field and jumps to that field's page. Only a valid form
           // reaches `handleConfirm`.
           onPress: () => {
-            const validate = handleSubmit(handleConfirm, formErrors => {
+            const validate = handleSubmit(confirm, formErrors => {
               reportValidationErrors(formErrors);
               const [firstField] = Object.keys(formErrors);
               if (firstField === undefined || !isOwnKey(FIELD_PAGE, firstField))

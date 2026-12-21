@@ -1,7 +1,4 @@
 import type { Seen } from '#domain/seen';
-import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
-import { seedDevice } from '#/test-utils/builders/seed';
-import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import type {
@@ -582,20 +579,6 @@ describe('runUnitChange', () => {
       expect(d.reportFieldError).toHaveBeenCalledWith(
         'unit',
         expect.stringContaining('needs a connection'),
-      );
-    });
-
-    it('nothing without an account, which is offered instead', async () => {
-      seedDevice(aDeviceProfile());
-      const d = deps({ status: 'offline' }, { status: 'offline' });
-
-      await expect(runUnitChange(d, EGGS)).resolves.toBe(false);
-
-      expect(d.reportFieldError).not.toHaveBeenCalled();
-      expect(mockAlert).toHaveBeenCalledWith(
-        t('withoutAccount.neededTitle'),
-        t('withoutAccount.neededBody'),
-        expect.any(Array),
       );
     });
 

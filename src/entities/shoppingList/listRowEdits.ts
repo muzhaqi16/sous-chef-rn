@@ -62,6 +62,7 @@ export function markLineBought(
     purchaseInfo: {
       ...line.purchaseInfo,
       isPurchased: true,
+      ...(!line.isPurchased && { purchasedAt: now }),
       ...(movedToPantry && { movedToPantryAt: now }),
     },
     updatedAt: now,

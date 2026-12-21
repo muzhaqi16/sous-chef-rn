@@ -82,6 +82,8 @@ export interface PantryItemBatchSeed {
   createdAt?: string;
   depletedAt?: string | null;
   notes?: string | null;
+  /** What one of it divides into; undivided unless said. */
+  portionsPerTrackingUnit?: number | null;
 }
 
 export interface PantryItemSeed {
@@ -151,6 +153,8 @@ export interface PantryItemSeed {
   earliestBatchExpiresOn?: string | null;
   /** The name of the location it is kept in. */
   storageLocation?: string | null;
+  /** The name of the store it was bought at. */
+  storeName?: string | null;
   /** The name of its brand. */
   brand?: string | null;
   storageState?: StorageState;
@@ -474,6 +478,9 @@ const keptFields = ({
   ...(earliestBatchExpiresOn !== undefined && { earliestBatchExpiresOn }),
 });
 
+const storeRow = (name: string | null | undefined) =>
+  name ? { __typename: 'Store', id: `store-${name}`, name } : null;
+
 /** The stack's own columns beyond what the pantry fixture states. */
 const stackFields = (item: PantryItemSeed) => {
   const unit = item.unit ?? PIECE;
@@ -528,6 +535,7 @@ const stackFields = (item: PantryItemSeed) => {
     stillGoodStepDays: item.stillGoodStepDays ?? null,
     stillGoodKind: item.stillGoodKind ?? null,
     ...itemFields(item),
+    ...(item.storeName !== undefined && { store: storeRow(item.storeName) }),
     storageLocation: item.storageLocation
       ? {
           __typename: 'StorageLocation',
@@ -563,6 +571,7 @@ const batchRow = (
   isOpened: false,
   expiresOn: null,
   expiryKind: null,
+  portionsPerTrackingUnit: null,
   depletedAt: null,
   notes: null,
   ...batch,
@@ -578,9 +587,7 @@ const batchRow = (
     remainingNetWeight,
     packageSize?.unit ?? netWeightUnit?.symbol,
   ),
-  store: storeName
-    ? { __typename: 'Store', id: `store-${storeName}`, name: storeName }
-    : null,
+  store: storeRow(storeName),
   purchase: purchasedOn
     ? {
         __typename: 'Purchase',

@@ -4,6 +4,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { SqlRow, SqlValue } from '#platform/ports';
 import type {
   CaptureContext,
+  CaptureSource,
   LocalEffects,
   LocalInputs,
   PendingWrite,
@@ -415,13 +416,17 @@ export class RowWrites implements LocalEffects {
   capture(
     operationName: string,
     variables: OperationVariables,
-    context: CaptureContext,
+    context: CaptureSource,
   ): LocalInputs {
     const mutator = this.mutators[operationName];
     if (!mutator?.capture) return {};
     let captured: LocalInputs = {};
     this.store.transaction(tx => {
-      captured = mutator.capture?.(this.reader(tx), variables, context) ?? {};
+      captured =
+        mutator.capture?.(this.reader(tx), variables, {
+          ...context,
+          ownsRows: this.store.ownsRows,
+        }) ?? {};
     });
     return captured;
   }

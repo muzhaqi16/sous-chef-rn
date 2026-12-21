@@ -126,6 +126,7 @@
       "usual_store": "Tienda habitual",
       "pantry": "Despensa",
       "pantry_item": "Artículo de despensa",
+      "pantry_item_batch": "Lote de la despensa",
       "shopping_list": "Lista de la compra",
       "shopping_list_item": "Artículo de la compra",
       "recipe": "Receta",

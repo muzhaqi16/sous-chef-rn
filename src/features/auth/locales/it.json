@@ -126,6 +126,7 @@
       "usual_store": "Negozio abituale",
       "pantry": "Dispensa",
       "pantry_item": "Articolo della dispensa",
+      "pantry_item_batch": "Lotto della dispensa",
       "shopping_list": "Lista della spesa",
       "shopping_list_item": "Articolo della spesa",
       "recipe": "Ricetta",

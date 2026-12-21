@@ -8,7 +8,13 @@ import type { LocalPantryItem } from './writeLocalPantryItem';
 /** What an add states, as the row it shows before the server answers reads it. */
 export type IntakeStatement = Pick<
   CreatePantryItemInput,
-  'item' | 'stockAmount' | 'storage' | 'purchase' | 'measurementProfile'
+  | 'item'
+  | 'stockAmount'
+  | 'packageSize'
+  | 'storage'
+  | 'purchase'
+  | 'expiresOn'
+  | 'measurementProfile'
 >;
 
 /** A package's size as the row holds it: only one stated by a held unit's id. */
@@ -36,15 +42,19 @@ export function localIntakeRow(
     input.measurementProfile ?? {};
   const { measured, packages } = input.stockAmount;
   const portionUnitId = portionUnit?.id;
+  const { inline } = input.item;
   return {
     pantryId,
     itemName,
-    itemId: input.item.id ?? input.item.inline?.id ?? null,
+    itemId: input.item.id ?? inline?.id ?? null,
     quantity: measured ? flexibleQuantityValue(measured.value) : packages.count,
     unitId: measured ? measured.unit.id : packages.unit?.id,
     storageState: input.storage?.storageState,
     acquisitionMethod: input.purchase?.acquisitionMethod,
-    packageSize: heldSizeOf(packages?.size),
+    expiresOn: input.expiresOn,
+    packageSize: heldSizeOf(packages?.size ?? input.packageSize),
+    brand: inline?.brandName ? { name: inline.brandName } : null,
+    category: inline?.category?.name,
     portions:
       portionUnitId && portionsPerTrackingUnit
         ? { unitId: portionUnitId, perPackage: portionsPerTrackingUnit }

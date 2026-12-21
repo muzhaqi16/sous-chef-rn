@@ -2,7 +2,7 @@
  * What each meal plan and template write changes in the replica's rows. Their
  * answers land as rows, so none has a `commit`.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -37,7 +37,7 @@ import {
   deleteRow,
   deleteWithChildren,
 } from '#apollo/pendingWrites/rowRemovals';
-import type { RowMutator } from '#replica/rowWrites';
+import type { RowMutator, RowRead } from '#replica/rowWrites';
 import {
   CreateMealPlanDocument,
   CreateMealPlanItemDocument,
@@ -134,11 +134,35 @@ const planItemRow = (
   cookingLogId: null,
 });
 
+/** Whether the plan holds the recipe on that day and meal; a custom meal may repeat. */
+const isRecipePlanned = (
+  read: RowRead,
+  {
+    mealPlanId,
+    plannedOn,
+    mealType,
+    meal: { recipeId },
+  }: CreateMealPlanItemInput,
+): boolean =>
+  !!recipeId &&
+  read
+    .select(
+      mealPlanItemRows,
+      and(
+        eq(mealPlanItemRows.mealPlanId, mealPlanId),
+        eq(mealPlanItemRows.plannedOn, plannedOn),
+        eq(mealPlanItemRows.mealType, mealType),
+      ),
+    )
+    .some(({ recipe }) => recipe?.id === recipeId);
+
 const createPlanItemRows: RowMutator<CreatePlanItemInputs> = {
   apply: (edit, { inputs: { item } }) => {
     const { id } = item;
     // Only an input carrying its minted id is shown.
     if (!id || edit.read(MEAL_PLAN_ITEM_TABLE, id)) return;
+    // The server answers a repeated recipe as the meal already planned.
+    if (isRecipePlanned(edit, item)) return;
     edit.put(MEAL_PLAN_ITEM_TABLE, planItemRow({ ...item, id }));
   },
 };

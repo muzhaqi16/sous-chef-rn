@@ -1,0 +1,259 @@
+import {
+  activeInUseOrder,
+  byUseOrder,
+  drawFrom,
+  recountTo,
+  stackOf,
+  type StockPackage,
+} from '../packages';
+
+const JAN_5 = '2030-01-05';
+const JAN_20 = '2030-01-20';
+
+/** A closed package of one, undated, unweighed and unpriced unless stated. */
+const pack = (
+  id: string,
+  fields: Partial<StockPackage> = {},
+): StockPackage => ({
+  id,
+  held: 1,
+  isOpened: false,
+  expiresOn: null,
+  expiryKind: fields.expiresOn ? 'LABEL' : null,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  size: null,
+  portions: null,
+  unitCost: null,
+  ...fields,
+});
+
+const EGGS = [
+  pack('later', { held: 12, expiresOn: JAN_20 }),
+  pack('sooner', { held: 6, expiresOn: JAN_5 }),
+];
+
+const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
+
+describe('the order packages are used in', () => {
+  const listed = (
+    batchNumber: number,
+    fields: Partial<StockPackage> & {
+      status?: 'ACTIVE' | 'DEPLETED' | 'WASTED';
+    } = {},
+  ) => ({
+    ...pack(`b-${batchNumber}`, fields),
+    batchNumber,
+    status: fields.status ?? ('ACTIVE' as const),
+  });
+
+  it.each([
+    [
+      'an opened one before one that expires sooner',
+      listed(1, { isOpened: true, expiresOn: JAN_20 }),
+      listed(2, { expiresOn: JAN_5 }),
+    ],
+    [
+      'the one that expires first, whatever its number',
+      listed(2, { expiresOn: JAN_5 }),
+      listed(1, { expiresOn: JAN_20 }),
+    ],
+    [
+      'a dated one before one with no date',
+      listed(2, { expiresOn: JAN_20 }),
+      listed(1),
+    ],
+    [
+      'the oldest of one date',
+      listed(2, { createdAt: '2026-11-01T12:00:00.000Z' }),
+      listed(1),
+    ],
+  ])('takes %s', (_, first, second) => {
+    expect([second, first].sort(byUseOrder)).toEqual([first, second]);
+  });
+
+  it('puts the ones used up or thrown out after, oldest first', () => {
+    const wasted = listed(1, { status: 'WASTED', expiresOn: JAN_5 });
+    const used = listed(2, { status: 'DEPLETED', isOpened: true });
+    const active = listed(3, { expiresOn: JAN_20 });
+
+    expect([used, wasted, active].sort(byUseOrder)).toEqual([
+      active,
+      wasted,
+      used,
+    ]);
+    expect(activeInUseOrder([used, wasted, active])).toEqual([active]);
+  });
+});
+
+describe('drawing from packages', () => {
+  it.each([
+    ['part of the first', 4, [{ id: 'sooner', held: 2 }]],
+    ['all of the first', 6, [{ id: 'sooner', held: 0 }]],
+    [
+      'the first and on into the next',
+      8,
+      [
+        { id: 'sooner', held: 0 },
+        { id: 'later', held: 10 },
+      ],
+    ],
+    [
+      'what is there when more is asked',
+      30,
+      [
+        { id: 'sooner', held: 0 },
+        { id: 'later', held: 0 },
+      ],
+    ],
+    ['nothing for no amount', 0, []],
+  ])('takes %s', (_, amount, left) => {
+    expect(drawFrom(EGGS, amount)).toEqual(left);
+  });
+
+  it('takes from the opened milk, though the closed one is due sooner', () => {
+    expect(
+      drawFrom(
+        [
+          pack('closed', { expiresOn: '2030-01-08' }),
+          pack('opened', { isOpened: true, expiresOn: '2030-01-10' }),
+        ],
+        0.25,
+      ),
+    ).toEqual([{ id: 'opened', held: 0.75 }]);
+  });
+
+  it('takes an amount of the contents from each at its own size', () => {
+    const bags = [
+      pack('half-kilo', { size: 500, expiresOn: JAN_5 }),
+      pack('kilo', { size: 1000, expiresOn: JAN_20 }),
+    ];
+
+    expect(drawFrom(bags, 750, ({ size }) => size ?? 0)).toEqual([
+      { id: 'half-kilo', held: 0 },
+      { id: 'kilo', held: 0.75 },
+    ]);
+  });
+});
+
+describe('recounting packages', () => {
+  it('draws the difference when less is counted', () => {
+    expect(recountTo(EGGS, 10, { refills: true })).toEqual({
+      left: [
+        { id: 'sooner', held: 0 },
+        { id: 'later', held: 10 },
+      ],
+      found: 0,
+    });
+  });
+
+  it('finds the difference when more is counted, leaving whole ones as they are', () => {
+    expect(recountTo(EGGS, 20, { refills: true })).toEqual({
+      left: [],
+      found: 2,
+    });
+  });
+
+  it('fills a part-used package before it finds another', () => {
+    const jars = [pack('part', { held: 0.25 }), pack('whole')];
+
+    expect(recountTo(jars, 1.75, { refills: true })).toEqual({
+      left: [{ id: 'part', held: 0.75 }],
+      found: 0,
+    });
+    expect(recountTo(jars, 3, { refills: true })).toEqual({
+      left: [{ id: 'part', held: 1 }],
+      found: 1,
+    });
+  });
+
+  it('fills none where the stack is weighed, since 0.25 kg is no part of a package', () => {
+    expect(
+      recountTo([pack('loose', { held: 0.25 })], 1, { refills: false }),
+    ).toEqual({ left: [], found: 0.75 });
+  });
+});
+
+describe('the stack its packages make', () => {
+  it('holds their sum under the earliest date', () => {
+    expect(stackOf(EGGS)).toMatchObject({
+      held: 18,
+      quantity: 18,
+      fullPackages: 18,
+      expiresOn: JAN_5,
+      expiryKind: 'LABEL',
+    });
+  });
+
+  it('is empty and undated with none left', () => {
+    expect(stackOf([])).toEqual({
+      held: 0,
+      quantity: 0,
+      fullPackages: 0,
+      remaining: 0,
+      remainingPortions: 0,
+      expiresOn: null,
+      expiryKind: null,
+      value: null,
+    });
+  });
+
+  it('counts a part-used weighed package as one, and weighs each at its size', () => {
+    expect(
+      stackOf([
+        pack('half', { held: 0.5, size: 500 }),
+        pack('kilo', { size: 1000 }),
+      ]),
+    ).toMatchObject({
+      held: 1.5,
+      quantity: 2,
+      fullPackages: 1,
+      remaining: 1250,
+    });
+  });
+
+  it('counts a portioned package exactly', () => {
+    expect(
+      stackOf([pack('case', { held: 0.9, size: 12, portions: 10 })]),
+    ).toMatchObject({ quantity: 0.9, remainingPortions: 9 });
+  });
+
+  it('weighs nothing once one of them is unweighed', () => {
+    expect(
+      stackOf([pack('weighed', { size: 500 }), pack('unweighed')]).remaining,
+    ).toBeNull();
+  });
+
+  it('trusts a label over a guess of the same date', () => {
+    expect(
+      stackOf([
+        pack('guessed', {
+          expiresOn: JAN_5,
+          expiryKind: 'LONG_LIFE_ESTIMATE',
+        }),
+        pack('labelled', { expiresOn: JAN_5 }),
+      ]).expiryKind,
+    ).toBe('LABEL');
+  });
+
+  it.each([
+    [
+      'what the priced ones are worth',
+      [
+        pack('dear', { held: 2, unitCost: dollars(3) }),
+        pack('cheap', { held: 4, unitCost: dollars(1) }),
+        pack('unpriced', { held: 6 }),
+      ],
+      dollars(10),
+    ],
+    [
+      'nothing in two currencies',
+      [
+        pack('dollars', { unitCost: dollars(3) }),
+        pack('euros', { unitCost: { amount: 3, currencyCode: 'EUR' } }),
+      ],
+      null,
+    ],
+  ])('is worth %s', (_, packages, value) => {
+    expect(stackOf(packages).value).toEqual(value);
+  });
+});

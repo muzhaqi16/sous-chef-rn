@@ -14,6 +14,8 @@ export interface NewLineShown {
   readonly notes?: string | null;
   /** The place the add asks for; none puts it on top. */
   readonly positionKey?: string | null;
+  /** Its brand's and store's names, where the request states only an id. */
+  readonly labels?: Partial<ShownLabels>;
 }
 
 /**

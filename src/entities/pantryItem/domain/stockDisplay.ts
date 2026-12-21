@@ -143,7 +143,7 @@ export function fullPackagesAfter(
 }
 
 /** The API's `snapStock`: a stored amount without float noise below the ninth decimal. */
-const snapStock = (value: number): number =>
+export const snapStock = (value: number): number =>
   Math.round(value * STOCK_NOISE_SCALE) / STOCK_NOISE_SCALE + 0;
 
 /**

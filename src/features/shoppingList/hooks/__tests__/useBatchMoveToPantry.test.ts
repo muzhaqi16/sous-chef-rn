@@ -10,7 +10,16 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { dueForReview } from '#/test-utils/reviewPrompt';
 import { aHome } from '#/test-utils/builders/home';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
-import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+} from '#/test-utils/builders/pantry';
+import { theKitchenUnits } from '#/test-utils/builders/reference';
+import {
+  usePantryItemBatches,
+  usePantryItemsIn,
+} from '#entities/pantryItem/pantryItemData';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { t } from '#i18n';
@@ -465,6 +474,66 @@ describe('the lines and the pantry, as the move shows them', () => {
       expect.objectContaining({ name: 'Milk', quantity: 3 }),
     ]);
     expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
+  });
+
+  it('adds a line to the stack held of its food without an account, at the price paid', async () => {
+    const { result } = renderHookOnDevice(
+      () => ({
+        mover: useBatchMoveToPantry({
+          currentListId: 'list-1',
+          purchasedItems: [{ id: 'line-1' }],
+        }),
+        stacks: usePantryItemsIn('pantry-1'),
+        packages: usePantryItemBatches('milk'),
+      }),
+      {
+        seed: [
+          aDeviceProfile({ id: 'user-1' }),
+          aHome({ ...HOME, pantries: ['pantry-1'] }),
+          aPantry({
+            id: 'pantry-1',
+            homeId: HOME.id,
+            isDefault: true,
+            items: [
+              aPantryItem({
+                id: 'milk',
+                name: 'Milk',
+                quantity: 2,
+                batches: [aPantryItemBatch({ id: 'a', quantity: 2 })],
+              }),
+            ],
+          }),
+          aShoppingList({
+            id: 'list-1',
+            home: HOME,
+            lines: [
+              aListLine({
+                id: 'line-1',
+                name: 'milk',
+                quantity: 3,
+                bought: true,
+                purchase: { price: { amount: 1.5, currencyCode: 'USD' } },
+              }),
+            ],
+          }),
+          theKitchenUnits(),
+        ],
+        realLinks: true,
+      },
+    );
+
+    await act(async () => {
+      await result.current.mover.batchMoveToPantry();
+    });
+
+    expect(result.current.stacks).toMatchObject([{ id: 'milk', quantity: 5 }]);
+    expect(result.current.packages).toHaveLength(2);
+    expect(result.current.packages).toContainEqual(
+      expect.objectContaining({
+        quantity: 3,
+        costPerUnit: { amount: 1.5, currencyCode: 'USD' },
+      }),
+    );
   });
 
   it('says what stayed behind without an account, from a list in no home', async () => {

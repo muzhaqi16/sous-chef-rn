@@ -145,6 +145,7 @@ beforeEach(() => {
           name: 'Groceries',
           totalItems: 1,
           completedItems: 0,
+          ownerships: [{ id: 'owned-user-1', userId: 'user-1' }],
         },
       },
       { table: 'shopping_list_item', row: serverLine('line-1') },
@@ -336,7 +337,7 @@ describe('UpdateShoppingListItem', () => {
       { purchase: { listId: 'list-1', isPurchased, now: NOW } },
     );
 
-  it('keeps the stamp gone and the amount bought when the line is ticked again', () => {
+  it('starts a new purchase when a line put back to buy is ticked again', () => {
     rows.applyServer({
       rows: [
         {
@@ -346,7 +347,8 @@ describe('UpdateShoppingListItem', () => {
             purchaseInfo: {
               isPurchased: true,
               movedToPantryAt: '2026-11-28T09:00:00.000Z',
-              purchasedQuantity: 3,
+              purchasedAt: '2026-11-27T09:00:00.000Z',
+              purchasedQuantity: { value: 3, unitId: PIECE_ID },
             },
           }),
         },
@@ -354,12 +356,18 @@ describe('UpdateShoppingListItem', () => {
     });
 
     rows.begin(purchase(false));
+    expect(line('line-1')?.purchaseInfo).toMatchObject({
+      isPurchased: false,
+      purchasedAt: null,
+      purchasedQuantity: null,
+    });
     rows.begin(purchase(true));
 
     expect(line('line-1')?.purchaseInfo).toMatchObject({
       isPurchased: true,
       movedToPantryAt: null,
-      purchasedQuantity: 3,
+      purchasedAt: NOW,
+      purchasedQuantity: null,
     });
   });
 
@@ -743,6 +751,107 @@ describe('a write queued before the replica bound it', () => {
 
     expect(line('eggs')).toMatchObject({ itemName: 'Eggs', listId: 'list-1' });
     expect(list()).toMatchObject({ totalItems: 2 });
+  });
+});
+
+describe('the lists one person owns', () => {
+  const ownedBy = (userId: string) => [{ id: `owned-${userId}`, userId }];
+  const heldList = (id: string, over: Record<string, unknown> = {}) => ({
+    table: 'shopping_list',
+    row: {
+      __typename: 'ShoppingList',
+      id,
+      version: 1,
+      name: id,
+      status: ListStatus.Active,
+      isDefault: false,
+      updatedAt: NOW,
+      ownerships: ownedBy('user-1'),
+      ...over,
+    },
+  });
+
+  beforeEach(() => {
+    rows.applyServer({
+      rows: [
+        heldList('list-1', { isDefault: true }),
+        heldList('older', { updatedAt: '2026-11-01T12:00:00.000Z' }),
+        heldList('newest', { updatedAt: '2026-12-01T12:00:00.000Z' }),
+        heldList('template', {
+          status: ListStatus.Template,
+          updatedAt: '2026-12-02T12:00:00.000Z',
+        }),
+        heldList('shared', {
+          isDefault: true,
+          ownerships: ownedBy('user-2'),
+        }),
+      ],
+    });
+  });
+
+  describe.each([
+    [
+      'a list marked',
+      'older',
+      MarkShoppingListAsDefaultDocument,
+      {
+        entity: { __typename: 'ShoppingList', id: 'older' },
+        fields: { isDefault: true },
+      },
+    ],
+    [
+      'a list made as it',
+      'list-2',
+      CreateShoppingListDocument,
+      {
+        list: { id: 'list-2', name: 'Party', isDefault: true },
+        owner: { id: 'user-1' },
+        rows: [],
+        now: NOW,
+      },
+    ],
+  ])('have a default that moves to %s', (_case, id, document, given) => {
+    const take = () => writeOf(document, { input: { id } }, given);
+
+    it('at once, and after a reopen, leaving another person’s', () => {
+      const write = take();
+      rows.begin(write);
+
+      expect(list(id)).toMatchObject({ isDefault: true });
+      expect(list('list-1')).toMatchObject({ isDefault: false });
+      expect(list('shared')).toMatchObject({ isDefault: true });
+
+      reopen([write]);
+      expect(list('list-1')).toMatchObject({ isDefault: false });
+    });
+
+    it('and stays there once answered, which names no displaced one', () => {
+      const write = take();
+      rows.begin(write);
+
+      rows.confirm(write.id, {
+        answer: heldList(id, { isDefault: true, version: 2 }).row,
+      });
+
+      expect(list(id)).toMatchObject({ isDefault: true });
+      expect(list('list-1')).toMatchObject({ isDefault: false });
+      expect(shadowCount()).toBe(0);
+    });
+  });
+
+  it.each([
+    ['pass their default to the latest left, on this phone alone', true],
+    ['leave the next default to the server that holds them', false],
+  ])('%s, as the default is deleted', (_case, ownsRows) => {
+    store.setOwnsRows(ownsRows);
+
+    rows.begin(
+      writeOf(DeleteShoppingListDocument, { input: { id: 'list-1' } }, {}),
+    );
+
+    expect(list('newest')).toMatchObject({ isDefault: ownsRows });
+    expect(list('older')).toMatchObject({ isDefault: false });
+    expect(list('template')).toMatchObject({ isDefault: false });
   });
 });
 

@@ -138,19 +138,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
       }),
     };
 
-    // `isDefault` is exclusive. `setDefaultLocation` clears the previous holder
-    // for exactly this reason; ticking Default in the EDIT sheet has to as well,
-    // or two rows read as default until the next fetch.
-    const displaced =
-      changes.isDefault === true
-        ? locations.find(location => location.isDefault && location.id !== id)
-        : undefined;
-
-    const inputs: LocationFieldsInputs = {
-      id,
-      fields,
-      displacedId: displaced?.id,
-    };
+    const inputs: LocationFieldsInputs = { id, fields };
     const settled = await update.updateLocation(id, changes, inputs);
     // Covers BOTH outcomes that keep the edit: the server confirmed it, or the
     // queue took it. The only consumer reads truthiness.
@@ -166,17 +154,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
   };
 
   const setDefaultLocation = async (id: string) => {
-    // Default is exclusive: the server clears the previous holder, so the row
-    // shows that too, or two rows read as default until the next fetch.
-    const displaced = locations.find(
-      location => location.isDefault && location.id !== id,
-    );
-    const inputs: LocationFieldsInputs = {
-      id,
-      fields: { isDefault: true },
-      displacedId: displaced?.id,
-    };
-    const settled = await markDefault(id, inputs);
+    const settled = await markDefault(id, { id, fields: { isDefault: true } });
     return !settled.failure;
   };
 

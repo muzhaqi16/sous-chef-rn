@@ -15,7 +15,6 @@ const unitOf = (
   unit: { symbol: id, name: id },
   unitType: type,
   isTrackingUnit,
-  conversionRatio: 1,
   conversionConfidence: 1,
 });
 

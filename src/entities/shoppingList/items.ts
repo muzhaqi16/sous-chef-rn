@@ -1,3 +1,4 @@
+import type { BatchAddShoppingListItemInput } from '#graphql/generated/schemaTypes';
 import type { NewLineShown } from './domain/lineAdd';
 
 /** One shopping list line as the device shows it until the server answers. */
@@ -9,6 +10,8 @@ export interface OptimisticShoppingListItemFields extends NewLineShown {
 /** What a create knows about the line it adds, under its client-minted id. */
 export type LocalShoppingListItem = OptimisticShoppingListItemFields & {
   id: string;
+  /** The add as sent, whose brand, price, size, priority and store the row shows. */
+  sent?: Omit<BatchAddShoppingListItemInput, 'id'>;
 };
 
 /**
@@ -17,5 +20,5 @@ export type LocalShoppingListItem = OptimisticShoppingListItemFields & {
  */
 export const createLocalShoppingListItem = (
   id: string,
-  fields: OptimisticShoppingListItemFields,
+  fields: Omit<LocalShoppingListItem, 'id'>,
 ): LocalShoppingListItem => ({ ...fields, id });

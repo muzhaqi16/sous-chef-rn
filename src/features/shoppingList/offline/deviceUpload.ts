@@ -121,6 +121,7 @@ function lineInputOf(
       preferredStoreId: line.storeInfo.preferredStore?.id ?? null,
       storeDepartmentOverride: line.storeDepartmentOverride,
     },
+    recipeContext: { addedContext: line.sourceInfo.addedContext },
   };
 }
 

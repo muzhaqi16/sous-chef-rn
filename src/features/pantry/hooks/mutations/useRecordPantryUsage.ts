@@ -5,10 +5,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
 import { useInTrackingUnit } from '#entities/pantryItem/pantryItemData';
-import {
-  unnamedUnit,
-  usageAmountInputOf,
-} from '#features/pantry/offline/stackInputs';
+import { usageAmountInputOf } from '#features/pantry/offline/stackInputs';
 import type {
   UsagePurpose,
   WasteReason,
@@ -17,6 +14,8 @@ import {
   TopLevelErrorCode,
   type CreatePantryItemUsageInput,
 } from '#graphql/generated/schemaTypes';
+import { usesWithoutAccount } from '#store/accessors';
+import { unnamedUnit } from '#apollo/utils/unnamedUnit';
 import { todayKey } from '#utils/dateUtils';
 import type { DrawStockInputs } from '#features/pantry/offline/localWrites';
 import { createPantryItemUsageWrite } from '#features/pantry/offline/localWrites';
@@ -73,8 +72,8 @@ export function useRecordPantryUsage() {
     batchId,
     fallback,
   }: PantryUsage): Promise<SettleStatus> => {
-    // A converted unit moves the stock when the server answers. Whichever
-    // batch it comes from, the stack holds that much less.
+    // Null moves the stock when the server answers. Whichever batch it comes
+    // from, the stack holds that much less.
     const used = inTrackingUnit(pantryItemId, quantity, usageUnitId);
     const inputs: DrawStockInputs = {
       delta: used === null ? null : -used,
@@ -88,9 +87,10 @@ export function useRecordPantryUsage() {
       unitId: usageUnitId,
       whole: all && !!batchId,
     });
-    if (!amount) {
+    const unconvertible = used === null && usesWithoutAccount();
+    if (!amount || unconvertible) {
       const settled = await unnamedUnit({
-        fallback,
+        fallback: unconvertible ? t('errors.unitNotConvertible') : fallback,
         document: createPantryItemUsageWrite.document,
       });
       return settled.status;

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
 import { StyleSheet } from 'react-native-unistyles';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
-import { activeInUseOrder } from '#entities/pantryItem/domain/batchOrder';
+import { activeInUseOrder } from '#entities/pantryItem/domain/packages';
 import { BatchListItem } from './BatchListItem';
 import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';

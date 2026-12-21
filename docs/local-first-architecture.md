@@ -287,6 +287,16 @@ the person what happened asks `awaitsServer(settled)`, not for `queued`. A write
 no open row store could show fails, as nothing else would hold it. What the rows
 mean then is in `docs/data-tiers.md` § Rows only the phone holds.
 
+**Packages.** A stack is kept as its packages, one `pantry_item_batch` row per
+purchase with its own amount, size, date, price, store and notes. Every stock
+write changes the packages first (`src/entities/pantryItem/packageRows.ts`) and
+then writes the stack from what they hold, so the two cannot disagree. The rules
+are pure (`domain/packages.ts`) and the API's own: a use takes an opened package
+first, then the soonest to expire, then the oldest; a recount draws when lower,
+and when higher refills part-used packages before it adds an undated one. A
+stack with no package row holds its stock on its own row, which becomes its
+first package at the next change.
+
 ### Signing in from the phone
 
 A sign-in (`handleLogin`) from a phone that owns its rows starts the session but
@@ -305,7 +315,17 @@ schedule, template or completion goes once every table is sent, at the version
 the account reads for it. A list holding an amount is put in its own currency,
 with its budget, before its lines go: the API makes it in the account's and
 refuses an amount in another. The phone records that currency with the list's
-first price or budget (`priceListIn`). `ALREADY_EXISTS` counts as sent; a passing failure
+first price or budget (`priceListIn`).
+
+A stack's create carries its first package that has the stack's own size and no
+notes. Each other package is a step of its own (`pantry_item_batch`): a create
+with `shouldForceAdd` under the package's id, which joins the stack, or a
+restock where the package has notes or portions of its own, which only a restock
+states. A stack whose packages all go on their own opens empty. A package used
+up or thrown out is not sent, an opened one arrives closed, and one with no date
+stays undated. A refused stack is named once, not for each package (`partOf`).
+
+`ALREADY_EXISTS` counts as sent; a passing failure
 waits (for the connection, or the backoff the queue's error policy gives) and
 sends the same row again; a lasting refusal names the row and skips each row
 that names it. The stored device profile records the last step answered, so a
@@ -354,12 +374,12 @@ row in `src/entities/<entity>/`, so every add surface builds the same row:
 **A pantry use moves the amount a person reads.** `amountLeft` is the server's, and `amountLeftOf`
 (`src/entities/pantryItem/domain/stockDisplay.ts`) is the client's copy of its rule for the moments before an answer, so
 `heldStockFields` (`src/entities/pantryItem/stockRows.ts`) writes it beside `displayAmount` and a screen never
-computes one. A use goes in by
-same-unit subtraction: the tracking unit, a dozen of it, the portion unit, or the net-weight unit on a
-stack with no portions. A use in any other unit keeps the row where it is until the server answers, the
-write queued as usual, because only the server converts. A whole package moves what is inside by the
+computes one. An amount goes in by the units' own factors, else by what one of the stack's packages holds
+or divides into (`stackAmountIn`): 250 g is a quarter of a kilo, and half of a 500 g bag. One that only
+the food could compare (a cup of flour kept in grams) leaves the row where it is until the server
+answers, the write queued as usual; without an account it is refused before it is written. A whole package moves what is inside by the
 stack's own per-package figures. A use remembers its unit in the same pending write; waste, a transfer and a
-gift do not. Batches are the server's, so a stack is part-used when it holds more than the unopened
+gift do not. With an account, batches are the server's, so a stack is part-used when it holds more than the unopened
 packages the server last counted (`stockBreakdown.fullPackages`): two half-used bags read 5 lb, not
 1 bag. `heldStockFields` keeps that count between answers: a use lowers it only once no part-used
 package is left, since the server draws those first, and a restock adds its whole packages. Every
@@ -919,9 +939,10 @@ read made offline is `useDataState`'s `offline`.
 Worth knowing beyond the pattern:
 
 - **Shopping list create** writes the list's row, so a list created offline takes items at once (the
-  drain holds them behind its create). Known limits: `isDefault: true` doesn't clear the flag on
-  other held lists until the feed brings the server's change, and the list-settings screen for a
-  fresh offline list still needs the network for collaborator/share fields.
+  drain holds them behind its create). Known limit: the list-settings screen for a fresh offline
+  list still needs the network for collaborator/share fields.
+- **One default** (a pantry, a list, a storage location): a write that makes its row the default takes
+  it from the held one in the same change (`takingDefault`, `src/replica/oneDefault.ts`).
 - **Suggestions:** the dismissal's row hides the suggestion; a refusal drops it and Undo's own write
   puts back exactly that entry, never a refetch. Undo is sent only after the dismissal settles, so a
   queued pair replays in order.

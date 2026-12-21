@@ -43,7 +43,9 @@ import {
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
+import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
+import { usesWithoutAccount } from '#store/accessors';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
@@ -53,7 +55,11 @@ import {
   updateShoppingListItemWrite,
   updateShoppingListWrite,
 } from './localWrites';
-import { editedLineFields } from './editedLineFields';
+import { flexibleQuantityValue } from '#domain/stockAmount';
+import { figureIn, unitIndexIn } from '#entities/unit/unitData';
+import { unnamedUnit } from '#apollo/utils/unnamedUnit';
+import { editedLineFields, localUnitPrice } from './editedLineFields';
+import { restatedFigures } from './lineFigures';
 import {
   currencyAmountInputOf,
   unitPriceInputOf,
@@ -75,13 +81,26 @@ const stands = (status: SettleStatus) => status !== 'failed';
 interface LineUpdate {
   input: LineUpdateInput;
   inputs: UpdateRowInputs;
+  /** The unit it puts the line in does not convert its prices or bought amount. */
+  unconvertible?: boolean;
 }
+
+/** Whether `line` keeps its prices and bought amount in the unit an update names. */
+const convertsTo = (
+  line: ShoppingListItemRow,
+  unitId: string,
+  statesEstimate: boolean,
+): boolean =>
+  restatedFigures(line, unitId, unitIndexIn(heldReplica()), {
+    statesEstimate,
+  }) !== null;
 
 /**
  * Sends an update of the line as the device holds it at send, its version the
  * lock. Resolves whether the change stands; a line it does not hold fails.
  */
 function useLineUpdate(settle: WriteSettle) {
+  const { t } = useTranslation();
   const update = useLocalWrite(updateShoppingListItemWrite, settle);
   return async (
     lineId: string,
@@ -96,7 +115,16 @@ function useLineUpdate(settle: WriteSettle) {
       );
       return false;
     }
-    const { input, inputs } = build(line);
+    const { input, inputs, unconvertible } = build(line);
+    // The server refuses it on the unit; with no account the phone does.
+    if (unconvertible && usesWithoutAccount()) {
+      await unnamedUnit({
+        ...settle,
+        fallback: t('errors.unitNotConvertible'),
+        document: updateShoppingListItemWrite.document,
+      });
+      return false;
+    }
     const settled = await update.send(
       { input: { ...input, id: lineId, version: line.version } },
       inputs,
@@ -118,6 +146,27 @@ const inLineUnit = (
     ? { ...update, inputs: { ...update.inputs, inLineUnit: true } }
     : update;
 
+/** What a purchase states it took and paid, as the line's row holds it. */
+function paidOf({
+  purchasedQuantity,
+  unitPrice,
+}: PurchaseTrackingInput): Pick<
+  NonNullable<UpdateRowInputs['purchase']>,
+  'paid'
+> {
+  const bought =
+    purchasedQuantity && flexibleQuantityValue(purchasedQuantity.value);
+  if (!bought && !unitPrice) return {};
+  return {
+    paid: {
+      ...(bought && {
+        purchasedQuantity: figureIn(bought, purchasedQuantity.unit.id ?? ''),
+      }),
+      ...(unitPrice && { unitPrice: localUnitPrice(unitPrice) }),
+    },
+  };
+}
+
 const tracked = (
   line: ShoppingListItemRow,
   purchaseTracking: PurchaseTrackingInput & { isPurchased: boolean },
@@ -128,6 +177,7 @@ const tracked = (
       listId: line.listId,
       isPurchased: purchaseTracking.isPurchased,
       now: new Date().toISOString(),
+      ...paidOf(purchaseTracking),
     },
   },
 });
@@ -219,9 +269,9 @@ export function useEditListLine() {
         // The RAW text: normalizing is not idempotent on a comma device, and a
         // second pass reads the period it just wrote as thousands grouping.
         const parsed = parseFractionalInput(typed);
-        // A figure in another unit waits for the server's line: shown here it
-        // would read in the old unit.
-        const sameUnit = unitId === null || unitId === line.quantity?.unitId;
+        // A unit that leaves the line's price behind waits for the server.
+        const converts = unitId === null || convertsTo(line, unitId, false);
+        const relabels = unitId !== null && unitId !== line.quantity?.unitId;
         const update: LineUpdate = {
           input: {
             quantity: {
@@ -230,9 +280,14 @@ export function useEditListLine() {
             },
           },
           inputs: {
-            fields: sameUnit
+            fields: converts
               ? {
                   quantityInput,
+                  // As the server labels a line put in another unit.
+                  ...(relabels && {
+                    unitLabel:
+                      unitIndexIn(heldReplica()).get(unitId)?.symbol ?? null,
+                  }),
                   ...(parsed !== null && {
                     quantity: localLineQuantity(
                       line.quantity,
@@ -243,6 +298,7 @@ export function useEditListLine() {
                 }
               : {},
           },
+          unconvertible: !converts,
         };
         return unitId === null ? inLineUnit(line, update) : update;
       }),
@@ -283,9 +339,13 @@ export function useEditLineFields() {
       lineId,
       line => {
         const sent = lineUpdateInput(input, line);
-        const update = {
+        const unitId = sent.quantity?.unit.id;
+        const update: LineUpdate = {
           input: sent,
           inputs: { fields: editedLineFields(cache, sent, line, labels) },
+          unconvertible:
+            input.unit !== undefined &&
+            !convertsTo(line, unitId ?? '', sent.pricing !== undefined),
         };
         // A unit the edit names is the person's, not the line's.
         return input.unit === undefined ? inLineUnit(line, update) : update;

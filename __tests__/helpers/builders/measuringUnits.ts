@@ -1,3 +1,4 @@
+import type { Unit } from '#domain/reference';
 import type { MeasuringUnit } from '#entities/unit/domain/conversion';
 
 /**
@@ -50,3 +51,22 @@ export const UNITS: ReadonlyMap<string, MeasuringUnit> = new Map(
     DOZEN,
   ].map(unit => [unit.id, unit]),
 );
+
+/** `unit` as the reference data holds it, common and of no unit system unless said. */
+export const heldUnit = (
+  unit: MeasuringUnit,
+  over: Partial<Unit> = {},
+): Unit => ({
+  symbol: unit.id,
+  name: unit.id,
+  isCommon: true,
+  isMetric: false,
+  sortOrder: 0,
+  commonFractions: null,
+  ...unit,
+  ...over,
+});
+
+/** Units by their ids, as the device looks one up. */
+export const byId = (units: readonly Unit[]): ReadonlyMap<string, Unit> =>
+  new Map(units.map(unit => [unit.id, unit]));

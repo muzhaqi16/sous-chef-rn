@@ -64,7 +64,8 @@ interface IngredientMatchingSheetProps {
   matchSummary: MatchSummary;
   onUpdate: (index: number, updates: MatchUpdate) => void;
   onConfirm: () => void;
-  onSkip: () => void;
+  /** Deducts with no review; absent where only the review picks the stacks. */
+  onSkip?: () => void;
   /** Records the cook and leaves the pantry alone: the action when nothing is included. */
   onRecordOnly: () => void;
   onClose: () => void;
@@ -148,14 +149,16 @@ export const IngredientMatchingSheet: React.FC<
         </MatchReadingSystemProvider>
 
         <View style={styles.bottomActions}>
-          <Button
-            variant="secondary"
-            onPress={onSkip}
-            disabled={confirmLoading}
-            style={styles.skip}
-          >
-            {t('ingredientMatching.skipReview')}
-          </Button>
+          {onSkip ? (
+            <Button
+              variant="secondary"
+              onPress={onSkip}
+              disabled={confirmLoading}
+              style={styles.skip}
+            >
+              {t('ingredientMatching.skipReview')}
+            </Button>
+          ) : null}
           <Button
             onPress={recordsOnly ? onRecordOnly : onConfirm}
             loading={confirmLoading}

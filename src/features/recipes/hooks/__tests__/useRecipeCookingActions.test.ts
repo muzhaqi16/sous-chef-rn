@@ -6,15 +6,17 @@ import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
   aPantry,
   aPantryItem,
+  aPantryItemBatch,
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import { aRecipe, type RecipeLineSeed } from '#/test-utils/builders/recipe';
-import { theReference } from '#/test-utils/builders/reference';
+import { theKitchenUnits, theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { addDaysToKey } from '#domain/dateKey';
 import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
 import {
   MarkRecipeAsCookedDocument,
@@ -25,7 +27,9 @@ import {
   ErrorCode,
   RecipeIngredientStockState,
 } from '#graphql/generated/schemaTypes';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { toastService } from '#services/toastService';
+import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
 import { useRecipeCookingActions } from '../useRecipeCookingActions';
 import type { CookContext } from '../useRecipeIngredientMatching';
@@ -375,34 +379,34 @@ describe('a quick cook', () => {
     [
       'names a line the server could not draw',
       [['Garlic', ErrorCode.InternalServerError]],
-      'Recipe marked as cooked. Garlic could not be deducted.',
+      'Garlic could not be deducted.',
     ],
     [
       'leaves a line stating no amount out of the others',
       [['Salt', ErrorCode.UnstatedAmount], 'Garlic'],
-      'Recipe marked as cooked. Garlic could not be deducted: its unit does not convert to the pantry stack.',
+      'Garlic could not be deducted: its unit does not convert to the pantry stack.',
     ],
     [
       'names the cause when every skip is the same one',
       ['Garlic', 'Basil'],
-      'Recipe marked as cooked. Garlic, Basil could not be deducted: their units do not convert to the pantry stack.',
+      'Garlic, Basil could not be deducted: their units do not convert to the pantry stack.',
     ],
     [
       // Naming the unit cause here would be true of Garlic and false of Basil.
       'claims no cause when the causes differ',
       ['Garlic', ['Basil', ErrorCode.InternalServerError]],
-      'Recipe marked as cooked. Garlic, Basil could not be deducted.',
+      'Garlic, Basil could not be deducted.',
     ],
     [
       'caps the names and counts the rest',
       ['Garlic', 'Basil', 'Thyme', 'Sage', 'Dill'],
-      'Recipe marked as cooked. Garlic, Basil, Thyme and 2 more could not be deducted: their units do not convert to the pantry stack.',
+      'Garlic, Basil, Thyme and 2 more could not be deducted: their units do not convert to the pantry stack.',
     ],
     [
       // A blank name would read as a gap in the list; the count still covers it.
       'states the count alone when no name survives',
       ['  '],
-      'Recipe marked as cooked. 1 ingredient could not be deducted: its unit does not convert to the pantry stack.',
+      '1 ingredient could not be deducted: its unit does not convert to the pantry stack.',
     ],
   ])('%s', async (_label, skipped, said) => {
     const server = taking(new EdgeServer(), {
@@ -413,7 +417,9 @@ describe('a quick cook', () => {
 
     await cook(cooking);
 
-    expect(warning).toHaveBeenCalledWith(said);
+    expect(warning).toHaveBeenCalledWith('Recipe marked as cooked!', {
+      detail: said,
+    });
     expect(success).not.toHaveBeenCalled();
   });
 
@@ -449,33 +455,6 @@ describe('a quick cook', () => {
 
       expect(info).toHaveBeenCalledWith(said);
       expect(success).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    ['a review', { useGranularDeduction: true }],
-    ['a deduction', { shouldDeductFromPantry: true }],
-    ['the cook alone', { shouldDeductFromPantry: false }],
-  ])(
-    'is done at once without an account, saying the pantry was left as it was, when asked for %s',
-    async (_asked, input) => {
-      const server = new EdgeServer();
-      const cooking = renderHookOnDevice(
-        () => useRecipeCookingActions({ recipeId: RECIPE }),
-        {
-          seed: [aDeviceProfile(), UNITS, HOME, theRecipe(), thePantry()],
-          link: server.link,
-          realLinks: true,
-        },
-      ).result;
-
-      await cook(cooking, input);
-
-      expect(success).toHaveBeenCalledWith(
-        t('recipes.markedCookedNotDeducted'),
-      );
-      expect(info).not.toHaveBeenCalled();
-      expect(cooksSent(server)).toEqual([]);
     },
   );
 
@@ -1126,9 +1105,9 @@ describe('what a reviewed cook recorded', () => {
     );
 
     expect(success).not.toHaveBeenCalled();
-    expect(warning).toHaveBeenCalledWith(
-      'Deducted 1 ingredient from pantry. Only 3 pc Eggs was left.',
-    );
+    expect(warning).toHaveBeenCalledWith('Deducted 1 ingredient from pantry', {
+      detail: 'Only 3 pc Eggs was left.',
+    });
   });
 
   it('counts a stack another use emptied, which recorded no row, as not deducted', async () => {
@@ -1423,4 +1402,244 @@ describe('a planned meal', () => {
       cooksSent(server).map(({ mealPlanItemVersion }) => mealPlanItemVersion),
     ).toEqual([2, 3]);
   });
+});
+
+describe('without an account', () => {
+  const SOON = addDaysToKey(todayKey(), 3);
+  const LATER = addDaysToKey(todayKey(), 30);
+
+  /** The phone that owns its rows, cooking `lines` as written from `stacks`. */
+  function onThePhone(
+    lines: readonly RecipeLineSeed[],
+    stacks: readonly PantryItemSeed[],
+  ) {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(
+      () => ({
+        cooking: useRecipeCookingActions({ recipeId: RECIPE }),
+        stacks: usePantryItemsIn('pantry-1') ?? [],
+      }),
+      {
+        seed: [
+          aDeviceProfile(),
+          theKitchenUnits(),
+          HOME,
+          theRecipe(...lines),
+          thePantry(...stacks),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    return {
+      server,
+      cooking: {
+        get current() {
+          return result.current.cooking;
+        },
+      },
+      /** What each stack holds, and by when to use it. */
+      held: () =>
+        result.current.stacks.map(({ name, heldQuantity, expiresOn }) =>
+          expiresOn ? [name, heldQuantity, expiresOn] : [name, heldQuantity],
+        ),
+      /** The stacks the pantry shows as used. */
+      used: () =>
+        result.current.stacks.flatMap(({ name, lastUsedAt }) =>
+          lastUsedAt === null ? [] : [name],
+        ),
+    };
+  }
+
+  const line = (name: string, quantity: number | null, unit: string | null) =>
+    aLine(`line-${name}`, { name, quantity, unit });
+  const kept = (
+    name: string,
+    quantity: number,
+    unit: string,
+    over: Partial<PantryItemSeed> = {},
+  ) =>
+    aStack(`pi-${name}`, { name, quantity, unit: { symbol: unit }, ...over });
+  const RICE = line('rice', 300, 'g');
+
+  it.each<
+    [
+      string,
+      {
+        lines: RecipeLineSeed[];
+        stacks: PantryItemSeed[];
+        left: (string | number)[][];
+        says: [message: string, more?: { detail: string }];
+      },
+    ]
+  >([
+    [
+      'takes what the recipe needs, in the unit the stack is kept in',
+      {
+        lines: [RICE],
+        stacks: [kept('Rice', 1, 'kg')],
+        left: [['Rice', 0.7]],
+        says: ['Deducted 1 ingredient from pantry'],
+      },
+    ],
+    [
+      'counts an amount with no unit in pieces',
+      {
+        lines: [line('eggs', 3, null)],
+        stacks: [kept('Eggs', 12, 'pc')],
+        left: [['Eggs', 9]],
+        says: ['Deducted 1 ingredient from pantry'],
+      },
+    ],
+    [
+      'takes what there is when the stack holds too little, saying how much',
+      {
+        lines: [RICE],
+        stacks: [kept('Rice', 200, 'g')],
+        left: [['Rice', 0]],
+        says: [
+          'Deducted 1 ingredient from pantry',
+          { detail: 'Only 200 g Rice was left.' },
+        ],
+      },
+    ],
+    [
+      'says what was left inside a package the way the pantry shows it',
+      {
+        lines: [RICE],
+        stacks: [
+          kept('Rice', 0.25, 'bag', {
+            netWeight: 1000,
+            netWeightUnit: { symbol: 'g' },
+            packageSize: { value: 1000, unit: 'g' },
+            remaining: { value: 250, unit: 'g' },
+            amountLeft: { value: 250, unit: 'g' },
+          }),
+        ],
+        left: [['Rice', 0]],
+        says: [
+          'Deducted 1 ingredient from pantry',
+          { detail: 'Only 250 g Rice was left.' },
+        ],
+      },
+    ],
+    [
+      'leaves a stack whose unit does not compare, naming it',
+      {
+        lines: [line('flour', 2, 'cup')],
+        stacks: [kept('Flour', 250, 'g')],
+        left: [['Flour', 250]],
+        says: [
+          t('recipes.markedCooked'),
+          {
+            detail: t('recipes.markedCookedSkippedUnitNames', {
+              names: 'flour',
+              count: 1,
+            }),
+          },
+        ],
+      },
+    ],
+    [
+      'names a food the pantry does not hold, and takes the rest',
+      {
+        lines: [
+          RICE,
+          line('basil', 20, 'g'),
+          line('salt', null, null),
+          { ...line('thyme', 5, 'g'), isOptional: true },
+        ],
+        stacks: [kept('Rice', 1, 'kg')],
+        left: [['Rice', 0.7]],
+        says: [
+          t('recipes.markedCooked'),
+          {
+            detail: t('recipes.markedCookedSkippedNames', {
+              names: 'basil',
+              count: 1,
+            }),
+          },
+        ],
+      },
+    ],
+    [
+      'uses up the package that expires first',
+      {
+        lines: [line('eggs', 8, 'pc')],
+        stacks: [
+          kept('Eggs', 18, 'pc', {
+            expiresOn: SOON,
+            batches: [
+              aPantryItemBatch({ id: 'six', quantity: 6, expiresOn: SOON }),
+              aPantryItemBatch({
+                id: 'twelve',
+                quantity: 12,
+                expiresOn: LATER,
+              }),
+            ],
+          }),
+        ],
+        left: [['Eggs', 10, LATER]],
+        says: ['Deducted 1 ingredient from pantry'],
+      },
+    ],
+  ])('a reviewed cook %s', async (_does, { lines, stacks, left, says }) => {
+    const { cooking, held, used, server } = onThePhone(lines, stacks);
+
+    await review(cooking, { servings: 2 });
+    await confirm(cooking);
+
+    expect(held()).toEqual(left);
+    expect(used()).toEqual(
+      stacks.flatMap(({ name, quantity }, index) =>
+        left[index]?.[1] === quantity ? [] : [name],
+      ),
+    );
+    expect([...success.mock.calls, ...warning.mock.calls]).toEqual([says]);
+    // Nothing is asked of a server, or left waiting for one.
+    expect(cooksSent(server)).toEqual([]);
+    expect(server.requestsFor(RecipeIngredientMatchesDocument)).toEqual([]);
+    expect(server.requestsFor(RecipeSubstitutesDocument)).toEqual([]);
+  });
+
+  it('does not name what the person switched off', async () => {
+    const { cooking, held } = onThePhone(
+      [RICE, line('flour', 2, 'cup')],
+      [kept('Rice', 1, 'kg'), kept('Flour', 250, 'g')],
+    );
+
+    await review(cooking, { servings: 2 });
+    act(() =>
+      cooking.current.ingredientMatching.updateMatch(1, { isIncluded: false }),
+    );
+    await confirm(cooking);
+
+    expect(held()).toEqual([
+      ['Flour', 250],
+      ['Rice', 0.7],
+    ]);
+    expect(success).toHaveBeenCalledWith('Deducted 1 ingredient from pantry');
+  });
+
+  it.each([
+    ['asked for the cook alone', { shouldDeductFromPantry: false }],
+    ['the review is skipped', { shouldDeductFromPantry: true }],
+  ])(
+    'is recorded with the pantry left as it was when %s',
+    async (_when, input) => {
+      const { cooking, held, server } = onThePhone(
+        [RICE],
+        [kept('Rice', 1, 'kg')],
+      );
+
+      await cook(cooking, input);
+
+      expect(held()).toEqual([['Rice', 1]]);
+      expect(success).toHaveBeenCalledWith(
+        t('recipes.markedCookedNotDeducted'),
+      );
+      expect(info).not.toHaveBeenCalled();
+      expect(cooksSent(server)).toEqual([]);
+    },
+  );
 });

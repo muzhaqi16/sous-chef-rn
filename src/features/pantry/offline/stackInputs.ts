@@ -1,7 +1,3 @@
-import {
-  settleMutation,
-  type SettleOptions,
-} from '#apollo/utils/settleMutation';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import {
   measurementProfileInputOf,
@@ -26,19 +22,8 @@ import type {
   UsageAmountInput,
 } from '#graphql/generated/schemaTypes';
 import type { Money } from '#domain/money';
+import { heldStore } from '#entities/store/heldStores';
 import { heldRow } from '#replica/useRow';
-
-/** An amount on a stack whose unit the server has not named yet. */
-class UnnamedUnitError extends Error {
-  constructor() {
-    super('PantryItem: no held unit to state on this amount');
-    this.name = 'UnnamedUnitError';
-  }
-}
-
-/** A write whose amount no held unit can state: it fails unsent. */
-export const unnamedUnit = (settle: SettleOptions) =>
-  settleMutation(() => Promise.reject(new UnnamedUnitError()), settle);
 
 /**
  * The unit a held stack's own amount is in, as a write states it. Null where
@@ -67,6 +52,12 @@ export const restockPriceOf = (
   }),
   ...(totalCost && { totalPrice: currencyAmountInputOf(totalCost) }),
 });
+
+/** A store the device holds, as the package bought there names it. */
+export const storeNamed = (id: string | undefined) => {
+  const store = id ? heldStore(id) : null;
+  return store && { id: store.id, name: store.name };
+};
 
 /** The unit an amount names: its measured unit, else its packages'. */
 export const unitNamedBy = (amount: StockAmountInput) =>

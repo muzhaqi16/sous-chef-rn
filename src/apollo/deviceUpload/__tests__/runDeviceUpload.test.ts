@@ -1,3 +1,4 @@
+import type { OperationVariables } from '@apollo/client';
 import { ServerError } from '@apollo/client/errors';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
@@ -8,7 +9,12 @@ import {
 import { takingUploads } from '#/test-utils/builders/deviceUpload';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
-import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
 import {
   aMealPlan,
   aMealTemplate,
@@ -18,10 +24,12 @@ import {
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { aStore } from '#/test-utils/builders/store';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
 import {
   CreatePantryDocument,
   CreatePantryItemDocument,
+  RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import {
   AddRecipeToFavoritesDocument,
@@ -36,13 +44,23 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { SHOPPING_LIST_DEVICE_UPLOADS } from '#features/shoppingList/offline/deviceUpload';
 import { ShoppingListUploadStateDocument } from '#features/shoppingList/offline/deviceUpload.generated';
+import {
+  PANTRY_ITEM_DEFAULTS,
+  PANTRY_ITEM_TABLE,
+} from '#entities/pantryItem/pantryRows.generated';
+import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
+import { PANTRY_DEVICE_UPLOADS } from '#features/pantry/offline/deviceUpload';
 import { localLineQuantity } from '#entities/shoppingList/lineQuantity';
 import {
   SHOPPING_LIST_ITEM_DEFAULTS,
   SHOPPING_LIST_ITEM_TABLE,
 } from '#entities/shoppingList/listRows.generated';
 import { PIECE_REF } from '#entities/unit/domain/unit';
-import { ListStatus } from '#graphql/generated/schemaTypes';
+import {
+  AddedContext,
+  type ErrorCode,
+  ListStatus,
+} from '#graphql/generated/schemaTypes';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { encodeRow } from '#replica/rowTables';
 import { useStore } from '#store';
@@ -108,6 +126,67 @@ function signedInWithPhoneRows(
   });
   return server;
 }
+
+const EGGS_SOON = aPantryItemBatch({
+  id: 'six',
+  batchNumber: 1,
+  quantity: 6,
+  expiresOn: '2027-01-05',
+});
+const EGGS_LATER = aPantryItemBatch({
+  id: 'twelve',
+  batchNumber: 2,
+  quantity: 12,
+  expiresOn: '2027-01-20',
+});
+
+/** A phone whose pantry holds one food in packages, then signed in to `user-1`. */
+function signedInWithPackages(
+  stack: Partial<PantryItemSeed>,
+  server = accepting(),
+): EdgeServer {
+  deviceClient({
+    server,
+    seed: [
+      aDeviceProfile(),
+      aHome({ id: HOME_ID, pantries: [PANTRY_ID] }),
+      aStore({ id: 'store-Market', name: 'Market' }),
+      aStore({ id: 'store-Deli', name: 'Deli' }),
+      aPantry({
+        id: PANTRY_ID,
+        homeId: HOME_ID,
+        items: [aPantryItem({ id: 'eggs', name: 'Eggs', ...stack })],
+      }),
+      signedInFromThePhone(),
+    ],
+  });
+  return server;
+}
+
+const REFUSED = {
+  __typename: 'ValidationError',
+  code: 'VALIDATION_FAILED',
+} as const;
+
+const isLater = ({ input }: OperationVariables) => idOf(input) === 'twelve';
+
+/** Refuses the later package's create with `code`, and takes every other row. */
+const refusingLater = (
+  server: EdgeServer,
+  refusal: {
+    __typename: 'ValidationError' | 'ConflictError';
+    code: ErrorCode;
+  },
+): EdgeServer =>
+  server.answersFrom(CreatePantryItemDocument, variables =>
+    isLater(variables)
+      ? { createPantryItem: { ...refusal, disposition: 'FAIL' } }
+      : {},
+  );
+
+const amountOf = (value: number, symbol = 'pc') => ({
+  measured: { value, unit: { id: `unit-${symbol}` } },
+});
 
 const sent = (server: EdgeServer) =>
   server.received.map(({ operation }) => operation);
@@ -176,6 +255,7 @@ describe('sending the phone’s rows to an account', () => {
         id: 'stack-1',
         pantryId: PANTRY_ID,
         item: { inline: expect.objectContaining({ name: 'Food 1' }) },
+        stockAmount: amountOf(1),
       }),
     });
     expect(server.requestsFor(CreateRecipeDocument)).toEqual([
@@ -212,6 +292,256 @@ describe('sending the phone’s rows to an account', () => {
     ]);
     expect(sent(server)).not.toContain('CreatePantryItem');
     expect(sent(server)).toContain('AddItemToShoppingList');
+  });
+
+  describe('a stack held in packages', () => {
+    const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
+
+    it('opens with its first package, and each other one joins it under its own id', async () => {
+      const server = signedInWithPackages({
+        expiresOn: '2027-01-05',
+        storeName: 'Market',
+        batches: [
+          { ...EGGS_SOON, costPerUnit: dollars(0.5) },
+          {
+            ...EGGS_LATER,
+            costPerUnit: dollars(0.25),
+            storeName: 'Deli',
+          },
+          aPantryItemBatch({
+            id: 'used-up',
+            batchNumber: 3,
+            quantity: 0,
+            status: 'DEPLETED',
+          }),
+        ],
+      });
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            id: 'eggs',
+            stockAmount: amountOf(6),
+            expiresOn: '2027-01-05',
+            purchase: expect.objectContaining({
+              // Its own package names none: the stack's store stays with it.
+              storeId: 'store-Market',
+              unitPrice: {
+                money: { amount: '0.5', currencyCode: 'USD' },
+                per: { value: 1, unit: { id: 'unit-pc' } },
+              },
+            }),
+          }),
+        },
+        {
+          input: expect.objectContaining({
+            id: 'twelve',
+            pantryId: PANTRY_ID,
+            item: { inline: { id: 'item-eggs', name: 'Eggs' } },
+            stockAmount: amountOf(12),
+            expiresOn: '2027-01-20',
+            purchase: expect.objectContaining({
+              storeId: 'store-Deli',
+              unitPrice: {
+                money: { amount: '0.25', currencyCode: 'USD' },
+                per: { value: 1, unit: { id: 'unit-pc' } },
+              },
+            }),
+            shouldForceAdd: true,
+          }),
+        },
+      ]);
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
+    });
+
+    it('takes a package with notes as a restock, which states them', async () => {
+      const server = signedInWithPackages({
+        batches: [
+          { ...EGGS_SOON, notes: 'From the neighbour' },
+          { ...EGGS_LATER, costPerUnit: dollars(0.25), storeName: 'Market' },
+        ],
+      });
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            id: 'eggs',
+            stockAmount: amountOf(12),
+            expiresOn: '2027-01-20',
+          }),
+        },
+      ]);
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            id: 'eggs',
+            stockAmount: amountOf(6),
+            expiresOn: '2027-01-05',
+            notes: 'From the neighbour',
+          }),
+        },
+      ]);
+    });
+
+    it('takes a package divided its own way as a restock, which states its portions', async () => {
+      const server = signedInWithPackages({
+        unit: { symbol: 'box' },
+        portionUnit: 'pc',
+        portionsPerTrackingUnit: 12,
+        batches: [
+          { ...EGGS_SOON, portionsPerTrackingUnit: 12 },
+          { ...EGGS_LATER, portionsPerTrackingUnit: 18 },
+        ],
+      });
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            id: 'eggs',
+            stockAmount: amountOf(12, 'box'),
+            portionsPerPackage: 18,
+          }),
+        },
+      ]);
+    });
+
+    it('opens empty when every package has notes', async () => {
+      const server = signedInWithPackages({
+        expiresOn: '2027-01-05',
+        batches: [
+          { ...EGGS_SOON, notes: 'Large' },
+          {
+            ...EGGS_LATER,
+            notes: 'Small',
+            costPerUnit: dollars(0.25),
+            storeName: 'Market',
+          },
+        ],
+      });
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            id: 'eggs',
+            stockAmount: amountOf(0),
+            expiresOn: null,
+          }),
+        },
+      ]);
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            stockAmount: amountOf(6),
+            notes: 'Large',
+          }),
+        },
+        {
+          input: expect.objectContaining({
+            stockAmount: amountOf(12),
+            expiresOn: '2027-01-20',
+            storeId: 'store-Market',
+            unitPrice: {
+              money: { amount: '0.25', currencyCode: 'USD' },
+              per: { value: 1, unit: { id: 'unit-pc' } },
+            },
+            notes: 'Small',
+          }),
+        },
+      ]);
+    });
+
+    it('states the size of a package that differs from its stack’s', async () => {
+      const GRAMS = { symbol: 'g', type: 'WEIGHT' } as const;
+      const bag = (id: string, batchNumber: number, held: number) =>
+        aPantryItemBatch({
+          id,
+          batchNumber,
+          quantity: Math.ceil(held),
+          netWeight: 500,
+          remainingNetWeight: 500 * held,
+          costPerUnit: dollars(2),
+        });
+      const server = signedInWithPackages({
+        unit: { symbol: 'bag' },
+        netWeight: 800,
+        netWeightUnit: GRAMS,
+        batches: [
+          bag('half', 1, 0.5),
+          { ...bag('noted-two', 2, 2), notes: 'Rye' },
+          { ...bag('noted-half', 3, 0.5), notes: 'Spelt' },
+        ],
+      });
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      const size = { value: 500, unit: { id: 'unit-g' } };
+      const [opened, joined] = server.requestsFor(CreatePantryItemDocument);
+      expect(opened).toEqual({
+        input: expect.objectContaining({
+          id: 'eggs',
+          stockAmount: amountOf(0, 'bag'),
+          packageSize: { ...size, value: 800 },
+        }),
+      });
+      expect(joined).toEqual({
+        input: expect.objectContaining({
+          id: 'half',
+          stockAmount: amountOf(0.5, 'bag'),
+          packageSize: size,
+        }),
+      });
+      const money = { amount: '2', currencyCode: 'USD' };
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            stockAmount: {
+              packages: { count: 2, size, unit: { id: 'unit-bag' } },
+            },
+            unitPrice: { money, per: { value: 1, unit: { id: 'unit-bag' } } },
+          }),
+        },
+        {
+          // A restock counts whole packages only: the half says what is in it.
+          input: expect.objectContaining({
+            stockAmount: amountOf(250, 'g'),
+            unitPrice: { money, per: size },
+          }),
+        },
+      ]);
+    });
+
+    it('is named once when the account refuses it, not for each package', async () => {
+      const server = signedInWithPackages(
+        { batches: [EGGS_SOON, { ...EGGS_LATER, notes: 'Small' }] },
+        accepting().answers(CreatePantryItemDocument, {
+          createPantryItem: { ...REFUSED, disposition: 'FAIL' },
+        }),
+      );
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+        { table: 'pantry_item', id: 'eggs', label: 'Eggs' },
+      ]);
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
+    });
+
+    it('names a package the account refuses by its food', async () => {
+      signedInWithPackages(
+        { batches: [EGGS_SOON, EGGS_LATER] },
+        refusingLater(accepting(), REFUSED),
+      );
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+        { table: 'pantry_item_batch', id: 'twelve', label: 'Eggs' },
+      ]);
+    });
   });
 
   describe('a list the phone completed', () => {
@@ -396,7 +726,7 @@ describe('sending the phone’s rows to an account', () => {
     });
   });
 
-  it('counts a line’s amount of no unit in pieces and leaves its place to the account', async () => {
+  it('counts a line’s amount of no unit in pieces, says how it was added and leaves its place to the account', async () => {
     const server = accepting();
     deviceClient({ server, seed: [signedInFromThePhone()] });
     const row = encodeRow(SHOPPING_LIST_ITEM_TABLE, {
@@ -406,6 +736,10 @@ describe('sending the phone’s rows to an account', () => {
       itemName: 'Eggs',
       quantity: localLineQuantity(null, 3, ''),
       positionKey: '',
+      sourceInfo: {
+        ...SHOPPING_LIST_ITEM_DEFAULTS.fields.sourceInfo,
+        addedContext: AddedContext.FromRecipe,
+      },
     });
 
     const { sends } = SHOPPING_LIST_DEVICE_UPLOADS.shopping_list_item;
@@ -420,11 +754,56 @@ describe('sending the phone’s rows to an account', () => {
           expect.objectContaining({
             id: 'line-1',
             quantity: { value: 3, unit: PIECE_REF },
+            recipeContext: { addedContext: AddedContext.FromRecipe },
           }),
         ],
       }),
     });
     expect(JSON.stringify(added)).not.toContain('positionKey');
+  });
+
+  it('states a stack’s category, and a location typed on it by its name', async () => {
+    const server = accepting();
+    deviceClient({ server, seed: [signedInFromThePhone()] });
+    const { fields } = PANTRY_ITEM_DEFAULTS;
+    const row = encodeRow(PANTRY_ITEM_TABLE, {
+      ...fields,
+      id: 'stack-1',
+      pantryId: PANTRY_ID,
+      itemName: 'Tomato sauce',
+      storageLocation: localStorageLocation(null, 'Cellar'),
+      item: {
+        ...fields.item,
+        categories: [
+          {
+            __typename: 'ItemCategory',
+            id: 'item-category-1',
+            isPrimary: true,
+            category: { __typename: 'Category', id: 'cat-sauces', version: 1 },
+          },
+        ],
+      },
+    });
+
+    const { needs, sends } = PANTRY_DEVICE_UPLOADS.pantry_item;
+    for (const send of sends(row, { account: 'new', rowsOf: () => [] })) {
+      await send.run({ idempotencyKey: 'stack-1' });
+    }
+
+    // No row of the phone holds a typed location, so the send waits for none.
+    expect(needs(row)).toEqual([{ table: 'pantry', id: PANTRY_ID }]);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          item: {
+            inline: expect.objectContaining({ category: { id: 'cat-sauces' } }),
+          },
+          storage: expect.objectContaining({
+            storageLocation: { name: 'Cellar' },
+          }),
+        }),
+      },
+    ]);
   });
 
   it('reads every table it sends under that table’s own name', () => {
@@ -522,6 +901,39 @@ describe('sending the phone’s rows to an account', () => {
       const [first, ...again] = server.keysFor(CreatePantryDocument);
       expect(first).toEqual(expect.any(String));
       expect(again).toEqual([first]);
+    });
+
+    it('puts each package in the account once, stopped between two of them', async () => {
+      // It landed, and its answer was lost with the connection.
+      const server = signedInWithPackages(
+        { batches: [EGGS_SOON, EGGS_LATER] },
+        refusingLater(accepting(), {
+          __typename: 'ConflictError',
+          code: 'ALREADY_EXISTS',
+        }).fails(
+          CreatePantryItemDocument,
+          new NetworkRequestError('Network request failed'),
+          { when: isLater, times: 1 },
+        ),
+      );
+      const { user } = useStore.getState();
+      const first = runDeviceUpload(jest.fn());
+      await server.receives(CreatePantryItemDocument, 2);
+      useStore.setState({ user: null });
+      await Promise.all([
+        expect(first).rejects.toThrow('The upload stopped'),
+        jest.advanceTimersByTimeAsync(FIRST_RETRY_MS),
+      ]);
+
+      useStore.setState({ user });
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      const ids = server
+        .requestsFor(CreatePantryItemDocument)
+        .map(({ input }) => idOf(input));
+      expect(ids).toEqual(['eggs', 'twelve', 'twelve']);
+      const [, sentFirst, sentAgain] = server.keysFor(CreatePantryItemDocument);
+      expect(sentAgain).toBe(sentFirst);
     });
 
     it('names a refused recipe and the meal planned with it', async () => {

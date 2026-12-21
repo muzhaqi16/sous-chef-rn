@@ -37,7 +37,7 @@ const held: RowRead = {
 const stackOf = (row: Omit<LocalPantryItem, 'pantryId'>, cache = makeCache()) =>
   completeLocalStack(
     held,
-    cache,
+    { cache, ownsRows: false },
     'row-1',
     { pantryId: 'pantry-1', ...row },
     NOW,

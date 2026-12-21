@@ -1,3 +1,4 @@
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -10,7 +11,7 @@ const options = {
   selectedUnitId: 'oz',
   trackingUnitId: 'lb',
   availableInTrackingUnit: 2,
-  conversionRatio: null,
+  convertHere: () => null,
 };
 
 it('converts on the initial render and re-evaluates when stock changes', async () => {
@@ -62,4 +63,35 @@ it('uses actual contents for the matching unit without converting package counts
     availableLoading: false,
     conversionUnavailable: false,
   });
+});
+
+it('asks nothing where the device converts the units itself', async () => {
+  const server = new EdgeServer();
+  const { result } = renderHookOnDevice(
+    () =>
+      useConvertAvailableQuantity({
+        ...options,
+        convertHere: ({ quantity }) => quantity * 16,
+      }),
+    { link: server.link },
+  );
+  expect(result.current).toEqual({
+    availableInSelectedUnit: 32,
+    availableLoading: false,
+    conversionUnavailable: false,
+  });
+  expect(server.requestsFor(QuantityConversionDocument)).toEqual([]);
+});
+it('says the unit is no use without an account, when the device cannot convert it', () => {
+  const server = new EdgeServer();
+  const { result } = renderHookOnDevice(
+    () => useConvertAvailableQuantity(options),
+    { link: server.link, seed: [aDeviceProfile()] },
+  );
+  expect(result.current).toEqual({
+    availableInSelectedUnit: null,
+    availableLoading: false,
+    conversionUnavailable: true,
+  });
+  expect(server.requestsFor(QuantityConversionDocument)).toEqual([]);
 });

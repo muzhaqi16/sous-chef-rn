@@ -287,12 +287,20 @@ const stack = (
 ): HeldStack => ({
   id: `stack-${name}`,
   itemId: `item-${name}`,
+  name,
   unitId: unit.id,
   heldQuantity,
+  remaining: null,
+  remainingPortions: null,
+  portionUnitId: null,
   expiresOn: null,
   expiryKind: null,
+  createdAt: '2026-12-01T12:00:00.000Z',
   ...fields,
 });
+
+/** With an account, whose server says which names are one food. */
+const BY_ITEM = { byName: false };
 
 /** The server matching a line of `recipeId` at one serving. */
 const matched = (
@@ -347,7 +355,7 @@ describe.each<
         UNITS,
       ),
   ],
-  ['the device’s match', (_, stacks) => deviceCover(stacks, UNITS)],
+  ['the device’s match', (_, stacks) => deviceCover(stacks, UNITS, BY_ITEM)],
 ])('what the pantry covers, by %s', (_, coverFrom) => {
   const twoMeals = [cook('a'), cook('b', { plannedOn: DAY_AFTER })];
   const mince = (id: string, quantity: number) =>
@@ -414,6 +422,44 @@ describe.each<
   });
 });
 
+describe('food the recipe and the pantry each name', () => {
+  const eggs = [recipe('r', [line('eggs', 3, { itemId: null })])];
+  const typed = (name: string, held: number, fields: Partial<HeldStack> = {}) =>
+    stack(name, held, { itemId: `typed-${name}`, ...fields });
+  const toBuy = (stacks: readonly HeldStack[], byName: boolean) =>
+    read(derive([cook('r')], eggs, deviceCover(stacks, UNITS, { byName })));
+
+  it('is found by its name where the phone alone can say, and only then', () => {
+    const held = [typed('Eggs ', 2), typed('Eggplant', 6)];
+
+    expect(toBuy(held, true)).toEqual(['eggs 1 pc']);
+    expect(toBuy(held, false)).toEqual(['eggs 3 pc']);
+  });
+
+  it('is taken from the stack that expires first', () => {
+    const cover = deviceCover(
+      [
+        typed('Eggs', 1, { id: 'undated' }),
+        typed('eggs', 1, { id: 'later', expiresOn: DAY_AFTER }),
+        typed('EGGS', 1, { id: 'sooner', expiresOn: TOMORROW }),
+      ],
+      UNITS,
+      { byName: true },
+    );
+
+    expect(
+      cover({
+        recipeId: 'r',
+        servings: 1,
+        ingredientId: 'line-eggs',
+        name: 'eggs',
+        itemId: null,
+        needed: null,
+      }).stacks.map(({ id }) => id),
+    ).toEqual(['sooner', 'later', 'undated']);
+  });
+});
+
 describe('food whose amount cannot be compared', () => {
   const bread = [recipe('r', [line('bread', 200, { unit: GRAM })])];
   const loaf = stack('bread', 1);
@@ -427,7 +473,7 @@ describe('food whose amount cannot be compared', () => {
         UNITS,
       ),
     ],
-    ['the device', deviceCover([loaf], UNITS)],
+    ['the device', deviceCover([loaf], UNITS, BY_ITEM)],
   ])('is bought with a note, as %s matches it', (_, coverOf) => {
     expect(derive([cook('r')], bread, coverOf).lines).toEqual([
       expect.objectContaining({ name: 'bread', quantity: 200, notes: NOTE }),
@@ -441,6 +487,7 @@ describe('food whose amount cannot be compared', () => {
       deviceCover(
         [{ ...loaf, expiresOn: TODAY, expiryKind: 'PERISHABLE_ESTIMATE' }],
         UNITS,
+        BY_ITEM,
       ),
     ).lines;
     expect(bought).not.toHaveProperty('notes');
@@ -451,7 +498,7 @@ describe('a few spoons of food held by the bottle', () => {
   const dressing = (id: string) =>
     recipe(id, [line('olive oil', 1, { unit: TABLESPOON })]);
   const bottle = (fields: Partial<HeldStack> = {}) =>
-    deviceCover([stack('olive oil', 1, fields)], UNITS);
+    deviceCover([stack('olive oil', 1, fields)], UNITS, BY_ITEM);
   const twoDays = [cook('a'), cook('b', { plannedOn: DAY_AFTER })];
   const both = [dressing('a'), dressing('b')];
 
@@ -588,7 +635,7 @@ it('counts an amount the recipe does not state as at home with any of it held', 
     derive(
       [cook('r')],
       [recipe('r', [line('salt', null)])],
-      deviceCover([stack('salt', 0.5, { unit: GRAM })], UNITS),
+      deviceCover([stack('salt', 0.5, { unit: GRAM })], UNITS, BY_ITEM),
     ),
   ).toMatchObject({ lines: [], atHome: ['salt'] });
 });

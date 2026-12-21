@@ -30,7 +30,9 @@ import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
-import { unitIdOf } from '#/test-utils/builders/reference';
+import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { theKitchenUnits, unitIdOf } from '#/test-utils/builders/reference';
+import { heldList } from '#/test-utils/fixtures/shoppingListFixtures';
 import { money } from '#/test-utils/fixtures/money';
 import {
   useEditList,
@@ -222,6 +224,81 @@ describe("store mode's mark", () => {
   });
 });
 
+describe("a line's amount put in another unit", () => {
+  const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
+
+  /** The line's edit over `line`, beside the line as its list shows it. */
+  const editing = (
+    server: EdgeServer,
+    line: Omit<ShoppingListLineSeed, 'id'>,
+    { withoutAnAccount = false } = {},
+  ) =>
+    renderHookOnDevice(
+      () => {
+        const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+        const [shown] = state.unpurchased.items;
+        return { shown, ...useEditListLine() };
+      },
+      {
+        seed: [
+          theKitchenUnits(),
+          milk(line),
+          ...(withoutAnAccount ? [aDeviceProfile()] : []),
+        ],
+        link: server.link,
+        realLinks: withoutAnAccount,
+      },
+    ).result;
+
+  const CHEESE = { quantity: 500, unit: 'g', estimate: eur(0.02) };
+
+  it('shows at once with its price for one of the new unit', async () => {
+    const list = editing(queuing(), CHEESE);
+
+    await act(() => list.current.setQuantity('line-1', '1.5', unitIdOf('kg')));
+
+    expect(list.current.shown).toMatchObject({
+      quantity: 1.5,
+      unitLabel: 'kg',
+      priceEstimate: { estimated: eur(20) },
+    });
+  });
+
+  it('waits for the answer where its price does not convert', async () => {
+    const server = queuing();
+    const list = editing(server, CHEESE);
+
+    await act(() => list.current.setQuantity('line-1', '2', unitIdOf('cup')));
+
+    expect(sent(server)).toEqual([
+      expect.objectContaining({
+        quantity: { value: '2', unit: { id: unitIdOf('cup') } },
+      }),
+    ]);
+    expect(list.current.shown).toMatchObject({
+      quantity: 500,
+      priceEstimate: { estimated: eur(0.02) },
+    });
+  });
+
+  it('is refused there without an account, saying why', async () => {
+    const server = new EdgeServer();
+    const list = editing(server, CHEESE, { withoutAnAccount: true });
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await list.current.setQuantity('line-1', '2', unitIdOf('cup'));
+    });
+
+    expect(stands).toBe(false);
+    expect(list.current.shown).toMatchObject({ quantity: 500 });
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.anything(),
+      t('errors.unitNotConvertible'),
+    );
+  });
+});
+
 describe('a recorded purchase', () => {
   // Milk by the gallon: what was bought, and its price, are in the line's unit.
   const GALLON = { id: unitIdOf('gal') };
@@ -255,7 +332,31 @@ describe('a recorded purchase', () => {
         },
       },
     ]);
-    expect(list.current.bought.map(line => line.id)).toEqual(['line-1']);
+    expect(list.current.bought).toMatchObject([
+      {
+        id: 'line-1',
+        purchaseInfo: {
+          purchasedQuantity: 2,
+          purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
+        },
+      },
+    ]);
+  });
+
+  it('puts a list priced in no currency yet in the price paid’s', async () => {
+    const server = queuing();
+    const list = onList(server, [
+      aShoppingList({ id: 'list-1', lines: [aListLine({ id: 'line-1' })] }),
+    ]);
+
+    await act(() =>
+      list.current.write.recordPurchase('line-1', {
+        purchasedQuantity: 1,
+        purchasedPrice: 4.5,
+      }),
+    );
+
+    expect(heldList('list-1')?.currencyCode).toBe(DEFAULT_CURRENCY);
   });
 
   it('shows the amounts the server recorded, and says it stands', async () => {

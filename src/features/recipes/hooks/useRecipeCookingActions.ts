@@ -20,7 +20,10 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
 import { usesWithoutAccount } from '#store/accessors';
 import { useSelectedPantryId } from '#store/useAppStore';
-import { cappedNames } from '#utils/cappedNames';
+import {
+  skippedCopy,
+  type SkippedDeductions,
+} from '#features/recipes/utils/skippedCopy';
 import type { CookConfirmOutcome } from '#features/recipes/types';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
 import { completingMeal } from '#features/recipes/offline/cookReplay';
@@ -48,13 +51,6 @@ const deductingFrom = (
   shouldDeductFromPantry: boolean,
   pantryId: string | null | undefined,
 ) => (shouldDeductFromPantry && pantryId ? { pantryId } : {});
-
-/** What the cook left undeducted, and whether one cause covers all of it. */
-interface SkippedDeductions {
-  count: number;
-  names: string[];
-  allUnitConversion: boolean;
-}
 
 /**
  * The one way a recipe is cooked: from a planned meal, whose cook completes it
@@ -166,46 +162,14 @@ export function useRecipeCookingActions({
     );
 
   /**
-   * What the cook left undeducted: the lines by name, and the cause when one
-   * accounts for all of them. Falls back to the count where no name survived.
-   */
-  const skippedCopy = ({
-    count,
-    names,
-    allUnitConversion,
-  }: SkippedDeductions): string => {
-    if (names.length === 0) {
-      return t(
-        allUnitConversion
-          ? 'recipes.markedCookedSkippedUnit'
-          : 'recipes.markedCookedSkipped',
-        { count },
-      );
-    }
-    const { shown, remainder } = cappedNames(names, count);
-    if (remainder > 0) {
-      return t(
-        allUnitConversion
-          ? 'recipes.markedCookedSkippedUnitNamesMore'
-          : 'recipes.markedCookedSkippedNamesMore',
-        { names: shown, count: remainder },
-      );
-    }
-    return t(
-      allUnitConversion
-        ? 'recipes.markedCookedSkippedUnitNames'
-        : 'recipes.markedCookedSkippedNames',
-      { names: shown, count },
-    );
-  };
-
-  /**
    * What a deducting cook recorded, never what it asked for: the lines it
    * skipped, else how many stacks it drew on, or that it drew on none.
    */
   const deductionToast = (skipped: SkippedDeductions, drawn: number) => {
     if (skipped.count > 0) {
-      toastService.warning(skippedCopy(skipped));
+      toastService.warning(t('recipes.markedCooked'), {
+        detail: skippedCopy(t, skipped),
+      });
       return;
     }
     toastService.success(
@@ -281,9 +245,9 @@ export function useRecipeCookingActions({
       return 'done';
     }
     const cook = () => {
-      // The server picks the stacks a cook draws on.
-      if (usesWithoutAccount()) return recordWithoutDeducting(recipeId, input);
       if (input.useGranularDeduction) return cookAfterReview(recipeId, input);
+      // Past the review, only a server picks the stacks a cook draws on.
+      if (usesWithoutAccount()) return recordWithoutDeducting(recipeId, input);
       return cookAsEntered({
         recipeId,
         servings: input.servings,

@@ -141,6 +141,8 @@
     "createStorageLocationFailed": "Impossibile creare la posizione di archiviazione",
     "missingRequiredInfo": "Informazioni obbligatorie mancanti",
     "invalidUnitTitle": "Unità non valida",
+    "unitNotConvertible": "Impossibile convertire questa unità. Scegli un’altra unità.",
+    "unknownCategory": "Non conosciamo questa categoria. Scegline una dall'elenco.",
     "unknownUnit": "Non conosciamo questa unità. Scegline una dall'elenco.",
     "addItemFailedRetry": "Impossibile aggiungere l'articolo. Riprova.",
     "restockFailedRetry": "Impossibile rifornire l'articolo. Riprova.",

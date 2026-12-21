@@ -90,6 +90,10 @@ export function useAddShoppingItem({ listId }: UseAddShoppingItemOptions) {
         unitLabel: input.unitName ?? null,
         categoryName: input.category ?? null,
         unitId: input.unitId,
+        labels: {
+          brand: input.brandName,
+          store: input.preferredStoreName,
+        },
       },
       line,
       fallback: t('errors.addItemFailed'),

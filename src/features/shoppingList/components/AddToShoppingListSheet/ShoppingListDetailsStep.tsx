@@ -129,6 +129,7 @@ export const ShoppingListDetailsStep: React.FC<
           netWeightUnitId: netWeightUnitId ?? undefined,
           priority,
           preferredStoreId: storeId ?? undefined,
+          preferredStoreName: storeName || undefined,
         });
         // A refusal was alerted by the hook; the form stays open with its input.
         if (added) onSuccess();

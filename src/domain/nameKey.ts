@@ -16,11 +16,11 @@ const LETTER_FOLDS = {
 };
 
 /**
- * A store's name as the API keys it (sous-chef-api `utils/storeMatchKey.ts`):
+ * A name as the API keys a store's (sous-chef-api `utils/storeMatchKey.ts`):
  * its letters and digits, accents and case folded, so "Co-Op" meets "coop".
  * Empty for a name with no letter or digit.
  */
-export function storeNameKey(name: string): string {
+export function nameKey(name: string): string {
   return name
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
