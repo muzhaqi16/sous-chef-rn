@@ -44,11 +44,14 @@ export type HeldStack = Pick<
 
 /** How the server matched one line of a recipe to the pantry. */
 export interface LineMatch {
-  /** The stack it would draw first; null when none serves the line. */
-  readonly stackId: string | null;
-  /** What that stack holds, none of it included; null when it cannot be compared. */
-  readonly available: Amount | null;
-  readonly otherStackIds: readonly string[];
+  /**
+   * Every stack that serves the line, in the order a cook draws them, holding
+   * `held` in the line's unit: null when that unit cannot express it.
+   */
+  readonly stacks: readonly {
+    readonly id: string;
+    readonly held: Amount | null;
+  }[];
 }
 
 /** The server's answer for one recipe at one number of servings. */
@@ -98,9 +101,9 @@ export const deviceCover =
   });
 
 /**
- * The server's match, which knows two products of one food for the same thing.
- * It answers an amount for the stack it would draw first; another is read off
- * its row. A stack the device does not hold is gone.
+ * The server's match, which knows two products of one food for the same thing
+ * and states each stack in the line's unit. A stack the device does not hold,
+ * or holds none of, is gone.
  */
 export function serverCover(
   answers: readonly RecipeMatches[],
@@ -115,34 +118,19 @@ export function serverCover(
     // A line written here that the server has not taken yet has no match.
     const match = answer?.lines.get(ingredientId);
     if (!answer || !match) return NOTHING;
-    const { available, stackId } = match;
-    const drawnId = available?.quantity === 0 ? null : stackId;
-    const first = drawnId === null ? undefined : held.get(drawnId);
-    const others = match.otherStackIds
-      .flatMap(id => held.get(id) ?? [])
-      .filter(stack => stack.heldQuantity > 0);
+    const holding = match.stacks.filter(
+      ({ held: amount }) => amount?.quantity !== 0,
+    );
+    const serving = holding.flatMap(({ id, held: amount }) => {
+      const stack = held.get(id);
+      return stack && stack.heldQuantity > 0
+        ? [servingStack(stack, amount && inNeededUnit(amount, needed, units))]
+        : [];
+    });
     return {
-      stacks: [
-        ...(first
-          ? [
-              servingStack(
-                first,
-                available && inNeededUnit(available, needed, units),
-              ),
-            ]
-          : []),
-        ...others.map(stack =>
-          servingStack(
-            stack,
-            inNeededUnit(
-              { quantity: stack.heldQuantity, unitId: stack.unitId },
-              needed,
-              units,
-            ),
-          ),
-        ),
-      ],
-      isUnheldBasic: drawnId === null && !answer.missing.has(ingredientId),
+      stacks: serving,
+      // Neither held, as the server sees the pantry, nor missing: a basic.
+      isUnheldBasic: holding.length === 0 && !answer.missing.has(ingredientId),
     };
   };
 }

@@ -304,17 +304,20 @@ and one with no catalog item is listed by its name.
 **What the pantry covers** (`domain/pantryCover.ts`):
 
 - Online, `usePlanPantryMatches` asks `recipeIngredientMatches` once for each recipe
-  and number of servings, so two products of one food match. The same request reads
-  `missingIngredientsConnection`: a line with no stock that is not in it is a pantry
-  basic (salt, oil), which is named to check rather than listed.
+  and number of servings, so two products of one food match. Its `stock.stacks` names
+  every stack that serves a line, in the order a cook draws them, each in the line's
+  unit, so a stack the device cannot compare (a loaf against grams) still counts. The
+  same request reads `missingIngredientsConnection`: a line with no stock that is not in
+  it is a pantry basic (salt, oil), which is named to check rather than listed.
 - With the API out of reach, or when any of those reads fails, the whole list uses the
   device's own match, the stacks of the exact item. It knows no basics. The two are
   never mixed in one list.
 - A stack covers a meal only if its date has not passed on the meal's day; a long-life
   estimate never passes. Meals take their share of each stack in day order, so one pack
   covers an amount once.
-- A stack whose amount cannot be compared with the need (a loaf against grams) covers
-  nothing, and the line carries the note "You have some at home", which its row shows.
+- A stack whose amount neither the server nor the device can compare with the need
+  covers nothing, and the line carries the note "You have some at home", which its row
+  shows.
   A few spoons of such food (olive oil from a bottle) are named to check instead,
   unless a meal needs them after the bottle's date.
 - With the check off, or no pantry held, everything is listed.

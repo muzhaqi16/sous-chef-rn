@@ -25,6 +25,7 @@ import {
   type PantryCover,
   type RecipeMatches,
 } from '#features/mealPlan/domain/pantryCover';
+import { quantityIn } from '#entities/unit/domain/conversion';
 
 const TODAY = '2026-12-17';
 const TOMORROW = '2026-12-18';
@@ -304,13 +305,23 @@ const matched = (
   lines: new Map(
     Object.entries(lines).map(([name, match]): [string, LineMatch] => [
       `line-${name}`,
-      { stackId: null, available: null, otherStackIds: [], ...match },
+      { stacks: [], ...match },
     ]),
   ),
   missing: new Set(missing.map(name => `line-${name}`)),
 });
 
 const grams = (quantity: number) => ({ quantity, unitId: GRAM.id });
+
+/** A stack as the server states it against a line in grams. */
+const inGrams = ({ id, heldQuantity, unitId }: HeldStack) => {
+  const quantity = quantityIn(
+    { quantity: heldQuantity, unitId },
+    GRAM.id,
+    UNITS,
+  );
+  return { id, held: quantity === null ? null : grams(quantity) };
+};
 
 /** Where a cover comes from changes what matches, never how a match is spent. */
 describe.each<
@@ -327,11 +338,7 @@ describe.each<
           matched(
             id,
             {
-              mince: {
-                stackId: stacks[0]?.id ?? null,
-                available: grams(stacks[0]?.heldQuantity ?? 0),
-                otherStackIds: stacks.slice(1).map(each => each.id),
-              },
+              mince: { stacks: stacks.map(inGrams) },
             },
             ['mince'],
           ),
@@ -415,7 +422,7 @@ describe('food whose amount cannot be compared', () => {
     [
       'the server',
       serverCover(
-        [matched('r', { bread: { stackId: loaf.id } })],
+        [matched('r', { bread: { stacks: [{ id: loaf.id, held: null }] } })],
         [loaf],
         UNITS,
       ),
@@ -496,8 +503,7 @@ describe('what only the server matches', () => {
       [
         matched('r', {
           'chicken breast': {
-            stackId: otherProduct.id,
-            available: grams(500),
+            stacks: [{ id: otherProduct.id, held: grams(500) }],
           },
           salt: {},
           'olive oil': {},
@@ -518,7 +524,11 @@ describe('what only the server matches', () => {
 
   it('takes a stack the device does not hold as gone', () => {
     const cover = serverCover(
-      [matched('r', { flour: { stackId: 'gone', available: grams(500) } })],
+      [
+        matched('r', {
+          flour: { stacks: [{ id: 'gone', held: grams(500) }] },
+        }),
+      ],
       [],
       UNITS,
     );
@@ -531,6 +541,33 @@ describe('what only the server matches', () => {
         ),
       ),
     ).toEqual(['flour 100 g']);
+  });
+
+  it('counts every stack at what it holds in the line’s unit, as the server states it', () => {
+    const sliced = stack('bread', 100, { id: 'sliced', unit: GRAM });
+    const loaf = stack('bread', 1, { id: 'loaf' });
+    const cover = serverCover(
+      [
+        matched('r', {
+          bread: {
+            stacks: [
+              { id: sliced.id, held: grams(100) },
+              { id: loaf.id, held: grams(400) },
+            ],
+          },
+        }),
+      ],
+      [sliced, loaf],
+      UNITS,
+    );
+
+    expect(
+      derive(
+        [cook('r')],
+        [recipe('r', [line('bread', 300, { unit: GRAM })])],
+        cover,
+      ),
+    ).toMatchObject({ lines: [], atHome: ['bread'] });
   });
 
   it('lists a line the server has not taken yet', () => {

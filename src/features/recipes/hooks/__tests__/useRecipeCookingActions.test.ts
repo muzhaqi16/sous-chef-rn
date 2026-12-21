@@ -21,7 +21,10 @@ import {
   RecipeIngredientMatchesDocument,
   RecipeCookUsesDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  RecipeIngredientStockState,
+} from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { isRecord } from '#utils/isRecord';
 import { useRecipeCookingActions } from '../useRecipeCookingActions';
@@ -77,11 +80,15 @@ const UNITS = theReference({
 
 interface MatchSeed {
   line: string;
-  /** The server's pick; none unless stated. */
+  /** The stack a cook draws first; none unless stated. */
   stack?: string | null;
   alternatives?: string[];
-  /** Whether the pick covers the line; it does when there is one. */
+  /** Whether the pick holds all the line needs; it does when there is one. */
   available?: boolean;
+  /** Every stack, in draw order, with what it holds in the line's unit: the pick's and alternatives' unless stated. */
+  stacks?: { id: string; held: number | null }[];
+  /** Whether the pantry covers the line once the lines before take theirs; as `available` says unless stated. */
+  state?: RecipeIngredientStockState;
   amount?: number | null;
   /** The unit of the amount, by symbol; a line's default unless stated. */
   unit?: string;
@@ -94,13 +101,27 @@ const aMatch = ({
   alternatives = [],
   available = stack !== null,
   amount = 2,
-  unit,
+  unit = LINE_UNIT,
+  stacks = [
+    ...(stack === null
+      ? []
+      : [{ id: stack, held: available ? amount ?? 1 : 0 }]),
+    ...alternatives.map(id => ({ id, held: 0 })),
+  ],
+  state = available
+    ? RecipeIngredientStockState.Covered
+    : RecipeIngredientStockState.Short,
 }: MatchSeed) => ({
   ingredient: { id: line },
-  isAvailable: available,
-  suggestedQuantity: amount === null ? null : figure(amount, unit ?? LINE_UNIT),
-  matchedPantryItem: stack === null ? null : { id: stack },
-  alternativeMatches: alternatives.map(id => ({ id })),
+  suggestedQuantity: amount === null ? null : figure(amount, unit),
+  stock: {
+    state,
+    stacks: stacks.map(({ id, held }) => ({
+      pantryItem: { id },
+      heldQuantity:
+        held === null ? null : { value: held, unitId: `unit-${unit}` },
+    })),
+  },
 });
 
 /** `value` in the unit `symbol` names, as the server states a figure. */
@@ -497,10 +518,27 @@ describe('a quick cook', () => {
 describe('the review', () => {
   // `$servingsToCook` is a Float: two and a half servings is asked for as it is.
   it('asks for the draws of the servings entered, unrounded, and opens on them', async () => {
-    const server = matching({ line: 'ing-1', stack: 'pi-1', unit: 'cup' });
+    const server = matching(
+      { line: 'ing-1', stack: 'pi-1', unit: 'cup' },
+      // A cook draws first the first stack whose amount the line's unit states.
+      {
+        line: 'ing-2',
+        stacks: [
+          { id: 'pi-loaf', held: null },
+          { id: 'pi-sliced', held: 2 },
+        ],
+      },
+    );
     const cooking = cookingOn(server, [
-      theRecipe(aLine('ing-1', { name: 'Flour' })),
-      thePantry(aStack('pi-1', { name: 'Bread flour' })),
+      theRecipe(
+        aLine('ing-1', { name: 'Flour' }),
+        aLine('ing-2', { name: 'Bread' }),
+      ),
+      thePantry(
+        aStack('pi-1', { name: 'Bread flour' }),
+        aStack('pi-loaf', { name: 'Loaf' }),
+        aStack('pi-sliced', { name: 'Sliced bread' }),
+      ),
     ]);
 
     const outcome = await review(cooking, { servings: 2.5 });
@@ -517,7 +555,10 @@ describe('the review', () => {
         line.adjustedQuantity,
         line.adjustedUnitId,
       ]),
-    ).toEqual([['Flour', 'Bread flour', 2, 'unit-cup']]);
+    ).toEqual([
+      ['Flour', 'Bread flour', 2, 'unit-cup'],
+      ['Bread', 'Sliced bread', 2, 'unit-cup'],
+    ]);
   });
 
   // An empty stack would only fail its deduction; a line stating no amount, or
@@ -530,6 +571,21 @@ describe('the review', () => {
       { line: 'ing-none' },
       { line: 'ing-optional', stack: 'pi-full' },
       { line: 'ing-to-taste', stack: 'pi-full', amount: null },
+      // Covered by two stacks together, while the review draws on one.
+      {
+        line: 'ing-split',
+        stacks: [
+          { id: 'pi-some', held: 1 },
+          { id: 'pi-rest', held: 1 },
+        ],
+        state: RecipeIngredientStockState.Covered,
+      },
+      // Its stack holds it, but a line before takes that stock.
+      {
+        line: 'ing-taken',
+        stack: 'pi-full',
+        state: RecipeIngredientStockState.Short,
+      },
     );
     const cooking = cookingOn(server, [
       theRecipe(
@@ -539,11 +595,14 @@ describe('the review', () => {
         aLine('ing-none'),
         aLine('ing-optional', { isOptional: true }),
         aLine('ing-to-taste', { quantity: null }),
+        aLine('ing-split'),
+        aLine('ing-taken'),
       ),
       thePantry(
         aStack('pi-full'),
         aStack('pi-some', { quantity: 1 }),
         aStack('pi-empty', { quantity: 0 }),
+        aStack('pi-rest', { quantity: 1 }),
       ),
     ]);
 
@@ -558,13 +617,15 @@ describe('the review', () => {
       ['ing-none', false],
       ['ing-optional', false],
       ['ing-to-taste', false],
+      ['ing-split', true],
+      ['ing-taken', true],
     ]);
     expect(cooking.current.ingredientMatching.matchSummary).toEqual({
-      total: 6,
+      total: 8,
       available: 3,
-      partial: 1,
+      partial: 3,
       missing: 2,
-      included: 2,
+      included: 4,
     });
   });
 

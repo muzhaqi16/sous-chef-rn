@@ -17,6 +17,8 @@ import {
   usePantryItems,
 } from '#entities/pantryItem/pantryItemData';
 import {
+  coversAlone,
+  firstDrawn,
   getAvailabilityStatus,
   matchSummaryOf,
   type CookSubstitute,
@@ -27,6 +29,7 @@ import {
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import {
   ErrorCode,
+  RecipeIngredientStockState,
   type IngredientUsageInput,
 } from '#graphql/generated/schemaTypes';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
@@ -60,21 +63,45 @@ import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
 import { completingMeal } from '#features/recipes/offline/cookReplay';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
+import type { Amount } from '#domain/measure';
 
 type MatchAnswer =
   RecipeIngredientMatchesQuery['recipeIngredientMatches'][number];
 
+const amountOf = (
+  figure: { value: number; unitId: string } | null,
+): Amount | null => figure && { quantity: figure.value, unitId: figure.unitId };
+
+/** Expired stock covers a line too: a cook still draws it. */
+const COVERING: ReadonlySet<RecipeIngredientStockState> = new Set([
+  RecipeIngredientStockState.Covered,
+  RecipeIngredientStockState.Expired,
+]);
+
 const toIngredientMatch = (
-  answer: MatchAnswer,
+  { ingredient, suggestedQuantity, stock }: MatchAnswer,
   units: UnitIndex,
-): IngredientMatch => ({
-  ingredientId: answer.ingredient.id,
-  isAvailable: answer.isAvailable,
-  suggestedQuantity: answer.suggestedQuantity?.value ?? null,
-  suggestedUnit: heldEntry(units, answer.suggestedQuantity?.unit),
-  matchedStackId: answer.matchedPantryItem?.id ?? null,
-  alternativeStackIds: answer.alternativeMatches.map(stack => stack.id),
-});
+): IngredientMatch => {
+  const stacks = stock.stacks.map(({ pantryItem, heldQuantity }) => ({
+    id: pantryItem.id,
+    held: amountOf(heldQuantity),
+  }));
+  const drawn = firstDrawn(stacks);
+  return {
+    ingredientId: ingredient.id,
+    isAvailable: coversAlone(
+      COVERING.has(stock.state),
+      drawn,
+      amountOf(suggestedQuantity),
+    ),
+    suggestedQuantity: suggestedQuantity?.value ?? null,
+    suggestedUnit: heldEntry(units, suggestedQuantity?.unit),
+    matchedStackId: drawn?.id ?? null,
+    alternativeStackIds: stacks
+      .filter(stack => stack !== drawn)
+      .map(stack => stack.id),
+  };
+};
 
 /** What the cook entered before the review: the cooking log records it. */
 export interface CookEntry {

@@ -1,3 +1,4 @@
+import type { Amount } from '#domain/measure';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import type {
   IngredientMatch,
@@ -71,6 +72,35 @@ export interface MatchSummary {
 }
 
 type AvailabilityStatus = 'available' | 'partial' | 'missing';
+
+/** A stack that serves a line, holding `held` in the line's unit: null when that unit cannot express it. */
+export interface LineStack {
+  readonly id: string;
+  readonly held: Amount | null;
+}
+
+/** The stack a cook draws first: the first, in draw order, whose amount is known, else the first. */
+export const firstDrawn = (stacks: readonly LineStack[]): LineStack | null =>
+  stacks.find(stack => stack.held !== null) ?? stacks[0] ?? null;
+
+/**
+ * Whether the review's one draw covers a line: the pantry covers it once the
+ * lines before take their share, and the stack drawn holds all of it alone.
+ */
+export function coversAlone(
+  isCovered: boolean,
+  drawn: LineStack | null,
+  needed: Amount | null,
+): boolean {
+  if (!isCovered || !drawn) return false;
+  if (!needed) return true;
+  const { held } = drawn;
+  return (
+    held !== null &&
+    held.unitId === needed.unitId &&
+    held.quantity >= needed.quantity
+  );
+}
 
 /** `missing` is no stack held, or an empty one. */
 export function getAvailabilityStatus({

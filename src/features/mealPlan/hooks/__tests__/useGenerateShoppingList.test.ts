@@ -467,20 +467,21 @@ describe('generating a shopping list from a meal plan', () => {
 
   describe('looking in the pantry', () => {
     const named = (id: string) => ({ ingredient: { id } });
-    const unmatched = {
-      availableQuantity: { value: 0, unitId: 'unit-pc' },
-      matchedPantryItem: null,
-      alternativeMatches: [],
-    };
+    const unmatched = { stock: { stacks: [] } };
     /** The server matching `ri-1` to the pantry's stack of two, and `ri-2` to none. */
     const matching = ({ missing }: { missing: readonly string[] }) =>
       serving().answersFrom(PlanPantryMatchesDocument, ({ recipeId }) => ({
         recipeIngredientMatches: [
           {
             ...named('ri-1'),
-            availableQuantity: { value: 2, unitId: 'unit-pc' },
-            matchedPantryItem: { id: 'stack-1' },
-            alternativeMatches: [],
+            stock: {
+              stacks: [
+                {
+                  heldQuantity: { value: 2, unitId: 'unit-pc' },
+                  pantryItem: { id: 'stack-1' },
+                },
+              ],
+            },
           },
           { ...named('ri-2'), ...unmatched },
         ],
