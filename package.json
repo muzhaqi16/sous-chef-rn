@@ -85,7 +85,7 @@
     "@callstack/liquid-glass": "^0.8.1",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@hookform/resolvers": "^5.2.2",
-    "@muzhaqi16/receipt-rules": "4.0.0",
+    "@muzhaqi16/receipt-rules": "4.2.0",
     "@op-engineering/op-sqlite": "^19.0.6",
     "@paralleldrive/cuid2": "^3.3.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
