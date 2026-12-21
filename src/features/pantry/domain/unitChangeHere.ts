@@ -22,7 +22,7 @@ export type MovedStack = Pick<
 > & {
   readonly measure: StackMeasure;
   readonly batches: readonly Pick<PantryItemBatch, 'id' | 'quantity'>[];
-  /** The units its item is already held in, by another stack. */
+  /** The units its food is already held in, by another stack. */
   readonly heldIn: ReadonlyMap<string, string>;
 };
 

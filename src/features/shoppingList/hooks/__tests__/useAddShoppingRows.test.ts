@@ -20,7 +20,7 @@ const items = [{ id: 'sli-1', item: { inline: { name: 'Milk' } } }];
 
 /** Adds the one line and records how each batch was reported. */
 const addAnswered = async (server: EdgeServer) => {
-  const reported: AddedBatch<(typeof items)[number]>[] = [];
+  const reported: AddedBatch[] = [];
   const { result } = renderHookOnDevice(() => useAddShoppingRows(), {
     link: server.link,
   });
@@ -50,8 +50,7 @@ describe('useAddShoppingRows reports a batch once', () => {
       }),
     );
 
-    expect(reported).toHaveLength(1);
-    expect(reported[0]).toMatchObject({ failed: true, lines: [] });
+    expect(reported).toEqual([{ refused: ['sli-1'], updated: 0 }]);
   });
 
   it.each([
@@ -62,11 +61,10 @@ describe('useAddShoppingRows reports a batch once', () => {
       new EdgeServer().fails(AddItemToShoppingListDocument, refusal),
     );
 
-    expect(reported).toHaveLength(1);
-    expect(reported[0]?.failed).toBe(true);
+    expect(reported).toEqual([{ refused: ['sli-1'], updated: 0 }]);
   });
 
-  it('when it lands, with the line each one landed on', async () => {
+  it('when it lands, a line the list did not show before as added', async () => {
     const reported = await addAnswered(
       new EdgeServer().answers(AddItemToShoppingListDocument, {
         addItemsToShoppingList: {
@@ -83,11 +81,7 @@ describe('useAddShoppingRows reports a batch once', () => {
       }),
     );
 
-    expect(reported).toHaveLength(1);
-    expect(reported[0]).toMatchObject({
-      failed: false,
-      lines: [{ index: 0, rowId: 'sli-9', merged: true }],
-    });
+    expect(reported).toEqual([{ refused: [], updated: 0 }]);
   });
 });
 

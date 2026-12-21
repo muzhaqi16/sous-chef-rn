@@ -1,8 +1,5 @@
 import { toastService } from '#services/toastService';
-import {
-  useAddShoppingRows,
-  type AddedBatch,
-} from '#features/shoppingList/hooks/useAddShoppingRows';
+import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import type { RecipeShoppingRow } from '#features/recipes/utils/recipeShoppingRows';
 
 /** What became of the rows sent: every row is added, updated or refused. */
@@ -13,34 +10,6 @@ export interface AddOutcome {
   refused: ReadonlySet<string>;
   /** A slice failed, and its message is already shown. */
   failed: boolean;
-}
-
-interface AddTally {
-  updated: number;
-  refused: Set<string>;
-}
-
-/**
- * Counts a batch as it ends. A batch refused whole takes its rows back. A
- * MERGED line is an update only when the list already showed it: the server
- * also answers MERGED for a bought or removed line it reuses, which reappears.
- */
-function tallyBatch(
-  tally: AddTally,
-  { sent, lines, failed, wasListed }: AddedBatch<{ id: string }>,
-): void {
-  if (failed) {
-    for (const line of sent) tally.refused.add(line.id);
-    return;
-  }
-  lines.forEach(line => {
-    if (!line.rowId) {
-      const refused = sent[line.index];
-      if (refused) tally.refused.add(refused.id);
-    } else if (line.merged && wasListed(line.rowId)) {
-      tally.updated += 1;
-    }
-  });
 }
 
 /**
@@ -57,7 +26,8 @@ export function useAddRecipeRows() {
     rows: readonly RecipeShoppingRow[],
     fallback: string,
   ): Promise<AddOutcome> => {
-    const tally: AddTally = { updated: 0, refused: new Set() };
+    let updated = 0;
+    const refused = new Set<string>();
     const displays = new Map(rows.map(row => [row.input.id, row.display]));
     const failure = await sendRows(
       listId,
@@ -78,14 +48,17 @@ export function useAddRecipeRows() {
           : null;
       },
       fallback,
-      batch => tallyBatch(tally, batch),
+      batch => {
+        updated += batch.updated;
+        for (const id of batch.refused) refused.add(id);
+      },
     );
     if (failure) toastService.error(failure.body);
     // A queued row has no answer yet and replays on reconnect: it counts as added.
     return {
-      added: rows.length - tally.updated - tally.refused.size,
-      updated: tally.updated,
-      refused: tally.refused,
+      added: rows.length - updated - refused.size,
+      updated,
+      refused,
       failed: failure !== null,
     };
   };

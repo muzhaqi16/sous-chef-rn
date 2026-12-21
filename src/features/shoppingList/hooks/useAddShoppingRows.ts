@@ -5,7 +5,6 @@ import {
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
 import type {
-  AddedLine,
   LineRequest,
   NewLineShown,
 } from '#entities/shoppingList/domain/lineAdd';
@@ -17,18 +16,12 @@ import {
   createShoppingListRow,
 } from '#features/shoppingList/offline/createShoppingListRow';
 import { newLines } from '#features/shoppingList/offline/newLines';
-import { isListedToBuy } from '#features/shoppingList/offline/readListRow';
+import {
+  isListedToBuy,
+  readListRow,
+} from '#features/shoppingList/offline/readListRow';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { addItemToShoppingListWrite } from '#features/shoppingList/offline/localWrites';
-
-/** How each line of an applied answer ended. */
-const addedLinesOf = (
-  data: AddItemToShoppingListMutation | null | undefined,
-): AddedLine[] =>
-  (appliedPayload(data)?.results ?? []).map(line => ({
-    index: line.index,
-    rowId: line.didSucceed ? line.item?.id ?? null : null,
-    merged: line.outcome === CreateOutcome.Merged,
-  }));
 
 /** How the add of one line ended. */
 interface AddedRow {
@@ -45,16 +38,45 @@ interface AddedRow {
   wasPackageSizeCleared: boolean;
 }
 
-/** One batch, as it ended: what was sent, and what the server said of it. */
-export interface AddedBatch<TItem> {
-  sent: readonly TItem[];
-  /** How each line ended, by its place in `sent`; none when failed or queued. */
-  lines: readonly AddedLine[];
-  /** The batch was refused whole, so none of its rows landed. */
-  failed: boolean;
-  /** Whether the list showed this row before the answer landed. */
-  wasListed: (rowId: string) => boolean;
+type SentLines = readonly { readonly id: string }[];
+
+/** One batch, as it ended; every other line was added, or its add queued. */
+export interface AddedBatch {
+  /** The ids sent of the lines that did not land, alone or with the batch. */
+  refused: readonly string[];
+  /** The lines that added to one the list showed left to buy. */
+  updated: number;
 }
+
+/**
+ * The batch as its answer states it, read before the answer is committed; null
+ * with no answer. A MERGED line is an update only when the list already showed
+ * it: the server also answers MERGED for a bought or removed line it reuses,
+ * which reappears.
+ */
+const answeredBatch = (
+  listId: string,
+  sent: SentLines,
+  data: AddItemToShoppingListMutation | null | undefined,
+): AddedBatch | null => {
+  const results = appliedPayload(data)?.results;
+  if (!results) return null;
+  return {
+    refused: results.flatMap(({ index, didSucceed, item }) => {
+      const line = sent[index];
+      return line && !(didSucceed && item) ? [line.id] : [];
+    }),
+    updated: results.filter(
+      ({ didSucceed, item, outcome }) =>
+        didSucceed &&
+        item &&
+        outcome === CreateOutcome.Merged &&
+        isListedToBuy(listId, item.id),
+    ).length,
+  };
+};
+
+const countToBuy = (listId: string) => readListRow(listId)?.remainingItems ?? 0;
 
 /**
  * The one door to adding lines to a list, from any feature: one document, one
@@ -64,6 +86,7 @@ export interface AddedBatch<TItem> {
  */
 export function useAddShoppingRows() {
   const client = useApolloClient();
+  const withoutAccount = useUsesWithoutAccount();
   const [mutate, { loading: adding }] = useMutation(
     addItemToShoppingListWrite.document,
     { context: { localFirst: true } },
@@ -92,9 +115,10 @@ export function useAddShoppingRows() {
     items: readonly TItem[],
     rowOf: (line: TItem) => (NewLineShown & { readonly id: string }) | null,
     fallback: string,
-    onBatch?: (batch: AddedBatch<TItem>) => void,
-  ): Promise<SettledFailure | null> =>
-    addItemsInSlices(
+    onBatch?: (batch: AddedBatch) => void,
+  ): Promise<SettledFailure | null> => {
+    let toBuy = countToBuy(listId);
+    return addItemsInSlices(
       client.cache,
       listId,
       items,
@@ -103,27 +127,23 @@ export function useAddShoppingRows() {
         return row && { ...row, shoppingListId: listId };
       },
       (write, sent) => {
-        let lines: readonly AddedLine[] = [];
-        let listed: ReadonlySet<string> = new Set();
+        // Nothing answers without an account. The rows are on the list by now,
+        // so a line it gained none for added to one it showed.
+        const before = toBuy;
+        toBuy = countToBuy(listId);
+        let ended: AddedBatch = {
+          refused: [],
+          updated: withoutAccount ? before + sent.length - toBuy : 0,
+        };
         // Once, as the batch ended: the update runs for a refusal too.
         const report = (failed: boolean) =>
-          onBatch?.({
-            sent,
-            lines: failed ? [] : lines,
-            failed,
-            wasListed: rowId => !failed && listed.has(rowId),
-          });
+          onBatch?.(
+            failed ? { refused: sent.map(({ id }) => id), updated: 0 } : ended,
+          );
         return mutate({
           ...write,
-          // Read before the answer is committed: a merged line counts as
-          // already listed only when the list showed it beforehand.
           update: (cache, result) => {
-            lines = addedLinesOf(result.data);
-            listed = new Set(
-              lines.flatMap(({ rowId }) =>
-                rowId && isListedToBuy(listId, rowId) ? [rowId] : [],
-              ),
-            );
+            ended = answeredBatch(listId, sent, result.data) ?? ended;
             write.update(cache, result);
           },
         }).then(
@@ -143,6 +163,7 @@ export function useAddShoppingRows() {
         linesReported: onBatch !== undefined,
       },
     );
+  };
 
   /** Adds `lines` to the list in the app's values; resolves to the first refusal, or null. */
   const addLines = (

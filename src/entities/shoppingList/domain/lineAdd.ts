@@ -95,13 +95,3 @@ export interface ShownLabels {
   readonly brand: string;
   readonly store: string;
 }
-
-/** How one line of a batch add ended. */
-export interface AddedLine {
-  /** Its place in the batch sent. */
-  readonly index: number;
-  /** The line it landed on; null when the server refused it. */
-  readonly rowId: string | null;
-  /** It was folded into a line the list already had. */
-  readonly merged: boolean;
-}
