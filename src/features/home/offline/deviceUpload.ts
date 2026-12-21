@@ -10,9 +10,13 @@ import { CreateHomeDocument } from '#operations/home/home.generated';
 /** A home goes to the account as made, its pantries apart: none is made for it. */
 export const HOME_DEVICE_UPLOADS = {
   home: uploadOf(HOME_TABLE, {
+    kindKey: 'home',
+    leavesOut: {
+      dietaryNeeds: 'The server gathers its members’ own',
+    },
     after: [],
-    sends: home => [
-      sendOf(CreateHomeDocument, {
+    sends: home => ({
+      create: sendOf(CreateHomeDocument, {
         input: {
           id: home.id,
           name: home.name,
@@ -24,7 +28,8 @@ export const HOME_DEVICE_UPLOADS = {
           shouldCreateDefaultPantry: false,
         },
       }),
-    ],
+      details: [],
+    }),
     label: home => home.name,
   }),
   home_membership: leftOut(

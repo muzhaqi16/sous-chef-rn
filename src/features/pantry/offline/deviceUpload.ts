@@ -1,11 +1,16 @@
 import {
+  NOTHING_SENT,
+  rowNamed,
   sendOf,
   uploadOf,
   type DeviceUploads,
   type UploadContext,
-  type UploadedRowRef,
   type UploadSend,
 } from '#apollo/deviceUpload/deviceUploads';
+import {
+  heldQuantityInputOf,
+  heldUnitPriceInputOf,
+} from '#entities/currency/moneyInput';
 import { snapStock } from '#entities/pantryItem/domain/stockDisplay';
 import { packageHeld } from '#entities/pantryItem/packageRows';
 import {
@@ -28,39 +33,34 @@ import {
   type QuantityInput,
   type RestockPantryItemInput,
   type StockAmountInput,
-  type UnitPriceInput,
 } from '#graphql/generated/schemaTypes';
 
 type StackRow = PantryItemFields;
 type PackageRow = PantryItemBatchFields;
 
-const quantityOf = (
+/** What a package holds, stated only in a unit: never so many pieces. */
+const contentsOf = (
   amount: { value: number; unitId: string } | null,
 ): QuantityInput | null =>
   amount?.unitId ? { value: amount.value, unit: { id: amount.unitId } } : null;
 
-/** `count` of the unit a stack is in; with none stated, a count of packages. */
-function stockOf(count: number, { heldQuantity }: StackRow): StockAmountInput {
-  const measured = quantityOf({ value: count, unitId: heldQuantity.unitId });
-  if (measured) return { measured };
-  return Number.isInteger(count) && count > 0
-    ? { packages: { count } }
-    : { measured: { value: count, unit: PIECE_REF } };
-}
-
-function priceOf(
+/**
+ * `count` of the unit a stack is in; with none stated, a count of packages. A
+ * price or a threshold is then per a piece, so the packages are counted in
+ * pieces too: a unit the server picked might not convert to them.
+ */
+function stockOf(
+  count: number,
+  stack: StackRow,
   price: PackageRow['unitPrice'] | StackRow['unitCost'],
-): UnitPriceInput | null {
-  const per = price && quantityOf(price.per);
-  return per
-    ? {
-        money: {
-          amount: price.money.amount,
-          currencyCode: price.money.currencyCode,
-        },
-        per,
-      }
-    : null;
+): StockAmountInput {
+  const { unitId } = stack.heldQuantity;
+  if (unitId) return { measured: { value: count, unit: { id: unitId } } };
+  if (!Number.isInteger(count) || count <= 0) {
+    return { measured: { value: count, unit: PIECE_REF } };
+  }
+  const statesPerUnit = price ?? stack.minQuantity ?? stack.restockQuantity;
+  return { packages: { count, ...(statesPerUnit && { unit: PIECE_REF }) } };
 }
 
 function storageOf(stack: PantryItemFields): CreatePantryItemInput['storage'] {
@@ -114,12 +114,12 @@ const stockOfPackage = (
   pack: PackageRow,
   store = pack.store,
 ): StatedStock => ({
-  stockAmount: stockOf(snapStock(packageHeld(pack)), stack),
+  stockAmount: stockOf(snapStock(packageHeld(pack)), stack, pack.unitPrice),
   expiresOn: pack.expiresOn,
   purchase: {
     acquisitionMethod: stack.acquisitionMethod,
     storeId: store?.id ?? null,
-    unitPrice: priceOf(pack.unitPrice),
+    unitPrice: heldUnitPriceInputOf(pack.unitPrice),
   },
 });
 
@@ -137,13 +137,18 @@ function openingStock(
     return stockOfPackage(stack, opening, opening.store ?? stack.store);
   }
   const isOnItsRow = packages.length === 0;
+  const price = isOnItsRow ? stack.unitCost : null;
   return {
-    stockAmount: stockOf(isOnItsRow ? stack.heldQuantity.value : 0, stack),
+    stockAmount: stockOf(
+      isOnItsRow ? stack.heldQuantity.value : 0,
+      stack,
+      price,
+    ),
     expiresOn: isOnItsRow ? stack.expiresOn : null,
     purchase: {
       acquisitionMethod: stack.acquisitionMethod,
       storeId: stack.store?.id ?? null,
-      unitPrice: isOnItsRow ? priceOf(stack.unitCost) : null,
+      unitPrice: heldUnitPriceInputOf(price),
     },
   };
 }
@@ -169,10 +174,10 @@ function stackInputOf(
     tags: stack.tags,
     brand: stack.brand && { name: stack.brand.name },
     consumeUnit: stack.consumeUnit && { id: stack.consumeUnit.id },
-    packageSize: quantityOf(stack.packageSize),
+    packageSize: contentsOf(stack.packageSize),
     thresholds: {
-      minQuantity: quantityOf(stack.minQuantity),
-      restockQuantity: quantityOf(stack.restockQuantity),
+      minQuantity: heldQuantityInputOf(stack.minQuantity),
+      restockQuantity: heldQuantityInputOf(stack.restockQuantity),
     },
     measurementProfile: stack.portionUnitId
       ? {
@@ -194,9 +199,9 @@ function restockedStock(
   pack: PackageRow,
 ): Pick<RestockPantryItemInput, 'stockAmount' | 'unitPrice'> {
   const { stockAmount } = stockOfPackage(stack, pack);
-  const unitPrice = priceOf(pack.unitPrice);
-  const size = quantityOf(pack.packageSize);
-  const inside = quantityOf(pack.remaining);
+  const unitPrice = heldUnitPriceInputOf(pack.unitPrice);
+  const size = contentsOf(pack.packageSize);
+  const inside = contentsOf(pack.remaining);
   if (!size || !inside || isStackSize(stack, pack)) {
     return { stockAmount, unitPrice };
   }
@@ -236,7 +241,7 @@ const packageSendOf = (stack: StackRow, pack: PackageRow): UploadSend =>
           pantryId: stack.pantryId,
           item: { inline: { id: stack.itemId, name: stack.itemName } },
           ...stockOfPackage(stack, pack),
-          packageSize: quantityOf(pack.packageSize),
+          packageSize: contentsOf(pack.packageSize),
           shouldForceAdd: true,
         },
       });
@@ -250,9 +255,11 @@ const stackOf = (
 /** Pantries, the stacks in them, then each package a stack's create left out. */
 export const PANTRY_DEVICE_UPLOADS = {
   pantry: uploadOf(PANTRY_TABLE, {
+    kindKey: 'pantry',
+    leavesOut: {},
     after: ['home'],
-    sends: pantry => [
-      sendOf(CreatePantryDocument, {
+    sends: pantry => ({
+      create: sendOf(CreatePantryDocument, {
         input: {
           id: pantry.id,
           homeId: pantry.homeId,
@@ -261,40 +268,92 @@ export const PANTRY_DEVICE_UPLOADS = {
           isDefault: pantry.isDefault,
         },
       }),
-    ],
+      details: [],
+    }),
     needs: pantry => [{ table: 'home', id: pantry.homeId }],
     label: pantry => pantry.name,
   }),
   pantry_item: uploadOf(PANTRY_ITEM_TABLE, {
+    kindKey: 'pantry_item',
+    leavesOut: {
+      activeBatchCount: 'The server works it out',
+      amountLeft: 'The server works it out',
+      consumptionUnits: 'The server works it out',
+      displayAmount: 'The server works it out',
+      displayUnit: 'The server works it out',
+      earliestBatchExpiresOn: 'The server works it out',
+      isLowStock: 'The server works it out',
+      packageBreakdown: 'The server works it out',
+      quantity: 'The server works it out',
+      remaining: 'The server works it out',
+      remainingPortions: 'The server works it out',
+      restockUnits: 'The server works it out',
+      stillGoodKind: 'The server works it out',
+      stillGoodStepDays: 'The server works it out',
+      stockBreakdown: 'The server works it out',
+      totalCost: 'The server works it out',
+      trackingUnit: 'The amount held names it',
+      expiryKind: 'No create says how a date was judged',
+      image: 'A photo needs an account',
+      isLowStockAlertEnabled: 'Notifications need an account',
+      purchase:
+        'Its unit price and store state it, and no create dates a purchase',
+      portionUnit: 'portionUnitId states it',
+      'item.canEdit': 'The server works it out',
+      'item.canSuggest': 'The server works it out',
+      'item.categories.isPrimary': 'Only the first is sent',
+      'item.imageUrl': 'A photo needs an account',
+      'item.images': 'A photo needs an account',
+      'item.name': 'itemName states it',
+      'item.photos': 'A photo needs an account',
+      'item.shelfLifeDays': 'The server works it out',
+      'item.shelfLifeOpenedDays': 'The server works it out',
+      'item.shownNutrition': 'The catalog’s own',
+    },
     after: ['pantry', 'storage_location', 'store'],
-    sends: (stack, context) => [
-      sendOf(CreatePantryItemDocument, {
+    sends: (stack, context) => ({
+      create: sendOf(CreatePantryItemDocument, {
         input: stackInputOf(stack, packagesOf(stack.id, context)),
       }),
+      details: [],
+    }),
+    needs: ({ pantryId, storageLocation: location, store }) => [
+      { table: 'pantry', id: pantryId },
+      ...(location && !isTypedLocation(location)
+        ? rowNamed('storage_location', location.id)
+        : []),
+      ...rowNamed('store', store?.id),
     ],
-    needs: stack => {
-      const location = stack.storageLocation;
-      const named: UploadedRowRef[] = [{ table: 'pantry', id: stack.pantryId }];
-      if (location && !isTypedLocation(location)) {
-        named.push({ table: 'storage_location', id: location.id });
-      }
-      if (stack.store) named.push({ table: 'store', id: stack.store.id });
-      return named;
-    },
     label: stack => stack.itemName,
   }),
   pantry_item_batch: uploadOf(PANTRY_ITEM_BATCH_TABLE, {
+    kindKey: 'pantry_item_batch',
+    leavesOut: {
+      batchNumber: 'The server numbers its own',
+      depletedAt: 'A package used up is not sent',
+      wasteReason: 'A package used up is not sent',
+      expiryKind: 'No create says how a date was judged',
+      isExpiryManual: 'No create says how a date was judged',
+      isOpened: 'No create or restock states it',
+      openedAt: 'No create or restock states it',
+      purchase:
+        'Its unit price and store state it, and no create dates a purchase',
+      quantity: 'What is left of it is sent',
+      totalPrice: 'The unit price states it',
+    },
     after: ['pantry_item', 'store'],
     sends: (pack, context) => {
       const stack = stackOf(pack, context);
-      if (!stack) return [];
+      if (!stack) return NOTHING_SENT;
       const packages = packagesOf(stack.id, context);
       const isSentHere =
         packages.some(({ id }) => id === pack.id) &&
         openingPackage(stack, packages)?.id !== pack.id;
-      return isSentHere ? [packageSendOf(stack, pack)] : [];
+      return isSentHere
+        ? { create: packageSendOf(stack, pack), details: [] }
+        : NOTHING_SENT;
     },
-    needs: ({ store }) => (store ? [{ table: 'store', id: store.id }] : []),
+    needs: ({ store }) => rowNamed('store', store?.id),
     partOf: ({ pantryItemId }) => ({ table: 'pantry_item', id: pantryItemId }),
     label: (pack, context) => stackOf(pack, context)?.itemName ?? '',
   }),

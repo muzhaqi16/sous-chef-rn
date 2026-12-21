@@ -5,6 +5,7 @@ import {
   type UploadContext,
   type UploadedRowRef,
 } from '#apollo/deviceUpload/deviceUploads';
+import { heldMoneyInputOf } from '#entities/currency/moneyInput';
 import {
   MEAL_PLAN_ITEM_TABLE,
   MEAL_PLAN_TABLE,
@@ -49,9 +50,13 @@ const mealLabel = (
 /** Meal templates and plans, then their meals; a meal done stays done. */
 export const MEAL_PLAN_DEVICE_UPLOADS = {
   meal_template: uploadOf(MEAL_TEMPLATE_TABLE, {
+    kindKey: 'meal_template',
+    leavesOut: {
+      user: 'It is the account’s',
+    },
     after: ['home'],
-    sends: template => [
-      sendOf(CreateMealTemplateDocument, {
+    sends: template => ({
+      create: sendOf(CreateMealTemplateDocument, {
         input: {
           id: template.id,
           name: template.name,
@@ -63,15 +68,18 @@ export const MEAL_PLAN_DEVICE_UPLOADS = {
           templateCategory: template.templateCategory,
         },
       }),
-    ],
+      details: [],
+    }),
     needs: template =>
       template.homeId ? [{ table: 'home', id: template.homeId }] : [],
     label: template => template.name,
   }),
   meal_template_item: uploadOf(MEAL_TEMPLATE_ITEM_TABLE, {
+    kindKey: 'meal_template_item',
+    leavesOut: {},
     after: ['meal_template', 'recipe'],
-    sends: meal => [
-      sendOf(CreateMealTemplateItemDocument, {
+    sends: meal => ({
+      create: sendOf(CreateMealTemplateItemDocument, {
         input: {
           id: meal.id,
           templateId: meal.templateId,
@@ -82,7 +90,8 @@ export const MEAL_PLAN_DEVICE_UPLOADS = {
           servings: meal.servings,
         },
       }),
-    ],
+      details: [],
+    }),
     needs: meal => [
       { table: 'meal_template', id: meal.templateId },
       ...recipeNeeded(meal),
@@ -90,9 +99,15 @@ export const MEAL_PLAN_DEVICE_UPLOADS = {
     label: (meal, context) => mealLabel(meal, context),
   }),
   meal_plan: uploadOf(MEAL_PLAN_TABLE, {
+    kindKey: 'meal_plan',
+    leavesOut: {
+      createdBy: 'It is the account’s',
+      user: 'It is the account’s',
+      dietaryProfile: 'It is the account’s',
+    },
     after: ['home'],
-    sends: plan => [
-      sendOf(CreateMealPlanDocument, {
+    sends: plan => ({
+      create: sendOf(CreateMealPlanDocument, {
         input: {
           id: plan.id,
           name: plan.name,
@@ -102,20 +117,22 @@ export const MEAL_PLAN_DEVICE_UPLOADS = {
           startsOn: plan.startsOn,
           endsOn: plan.endsOn,
           servings: plan.planServings,
-          budgetAmount: plan.budgetAmount && {
-            amount: plan.budgetAmount.amount,
-            currencyCode: plan.budgetAmount.currencyCode,
-          },
+          budgetAmount: heldMoneyInputOf(plan.budgetAmount),
         },
       }),
-    ],
+      details: [],
+    }),
     needs: plan => (plan.homeId ? [{ table: 'home', id: plan.homeId }] : []),
     label: plan => plan.name,
   }),
   meal_plan_item: uploadOf(MEAL_PLAN_ITEM_TABLE, {
+    kindKey: 'meal_plan_item',
+    leavesOut: {
+      cookingLogId: 'The server logs a cook',
+    },
     after: ['meal_plan', 'recipe'],
-    sends: meal => {
-      const create = sendOf(CreateMealPlanItemDocument, {
+    sends: meal => ({
+      create: sendOf(CreateMealPlanItemDocument, {
         input: {
           id: meal.id,
           mealPlanId: meal.mealPlanId,
@@ -126,22 +143,22 @@ export const MEAL_PLAN_DEVICE_UPLOADS = {
           servings: meal.servings,
           calories: meal.calories,
         },
-      });
-      if (!meal.isCompleted) return [create];
-      return [
-        create,
-        // The phone already took what the cook used: the pantry isn't drawn again.
-        sendOf(UpdateMealPlanItemDocument, {
-          input: {
-            id: meal.id,
-            version: NEW_ROW_VERSION,
-            isCompleted: true,
-            completedAt: meal.completedAt,
-            shouldDeductFromPantry: false,
-          },
-        }),
-      ];
-    },
+      }),
+      details: meal.isCompleted
+        ? [
+            // The phone already took what the cook used: the pantry isn't drawn again.
+            sendOf(UpdateMealPlanItemDocument, {
+              input: {
+                id: meal.id,
+                version: NEW_ROW_VERSION,
+                isCompleted: true,
+                completedAt: meal.completedAt,
+                shouldDeductFromPantry: false,
+              },
+            }),
+          ]
+        : [],
+    }),
     needs: meal => [
       { table: 'meal_plan', id: meal.mealPlanId },
       ...recipeNeeded(meal),

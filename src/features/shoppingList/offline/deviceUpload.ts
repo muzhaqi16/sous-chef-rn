@@ -1,5 +1,7 @@
 import { requireApolloClient } from '#apollo/clientRegistry';
 import {
+  NOTHING_SENT,
+  rowNamed,
   sendAtHeldVersion,
   sendOf,
   uploadOf,
@@ -9,13 +11,16 @@ import {
 } from '#apollo/deviceUpload/deviceUploads';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import {
+  heldMoneyInputOf,
+  heldQuantityInputOf,
+  heldUnitPriceInputOf,
+} from '#entities/currency/moneyInput';
+import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
   type ShoppingListFields,
   type ShoppingListItemFields,
 } from '#entities/shoppingList/listRows.generated';
-import { PIECE_REF } from '#entities/unit/domain/unit';
-import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import {
   AddItemToShoppingListDocument,
   CompleteShoppingListDocument,
@@ -28,9 +33,7 @@ import {
 import {
   ListStatus,
   type BatchAddShoppingListItemInput,
-  type CurrencyAmountInput,
   type QuantityInput,
-  type UnitPriceInput,
 } from '#graphql/generated/schemaTypes';
 import {
   ShoppingListUploadStateDocument,
@@ -51,20 +54,6 @@ const listState =
     return { data: data as ShoppingListUploadStateQuery | undefined, error };
   };
 
-const moneyOf = (
-  money: { amount: string; currencyCode: string } | null,
-): CurrencyAmountInput | null =>
-  money && { amount: money.amount, currencyCode: money.currencyCode };
-
-/** An amount as the phone holds it: one naming no unit counts pieces. */
-const quantityOf = (
-  amount: { value: number; unitId: string } | null,
-): QuantityInput | null =>
-  amount && {
-    value: amount.value,
-    unit: unitRefInputOf({ id: amount.unitId }) ?? PIECE_REF,
-  };
-
 /**
  * A line's amount. As in an add, an unpriced one of no unit is left out: the
  * API counts it in the unit the item is counted in.
@@ -75,25 +64,7 @@ function lineQuantityOf({
 }: ShoppingListItemFields): QuantityInput | null {
   const unstated =
     !quantity?.unitId && quantity?.value === 1 && !priceEstimate.unitPrice;
-  return unstated ? null : quantityOf(quantity);
-}
-
-function unitPriceOf(
-  price: {
-    money: { amount: string; currencyCode: string };
-    per: { value: number; unitId: string };
-  } | null,
-): UnitPriceInput | null {
-  const per = price && quantityOf(price.per);
-  return price && per
-    ? {
-        money: {
-          amount: price.money.amount,
-          currencyCode: price.money.currencyCode,
-        },
-        per,
-      }
-    : null;
+  return unstated ? null : heldQuantityInputOf(quantity);
 }
 
 function lineInputOf(
@@ -116,7 +87,7 @@ function lineInputOf(
       value: line.packageSize.value,
       unit: { id: line.packageSize.unit.id },
     },
-    pricing: { unitPrice: unitPriceOf(line.priceEstimate.unitPrice) },
+    pricing: { unitPrice: heldUnitPriceInputOf(line.priceEstimate.unitPrice) },
     storePrefs: {
       preferredStoreId: line.storeInfo.preferredStore?.id ?? null,
       storeDepartmentOverride: line.storeDepartmentOverride,
@@ -148,7 +119,9 @@ function listMoneySends(list: ShoppingListFields): UploadSend[] {
                 version: shoppingList.version,
                 planning: {
                   currencyCode,
-                  ...(budgetAmount && { budgetAmount: moneyOf(budgetAmount) }),
+                  ...(budgetAmount && {
+                    budgetAmount: heldMoneyInputOf(budgetAmount),
+                  }),
                 },
               },
             }
@@ -157,7 +130,39 @@ function listMoneySends(list: ShoppingListFields): UploadSend[] {
   ];
 }
 
-/** What a list states once its lines are in: its schedule, then template or done. */
+/**
+ * The store a list is for and whether it tracks prices. A purchase is recorded
+ * at the one, and in a price history by the other, so both come before the lines.
+ */
+function listSettingsSends(list: ShoppingListFields): UploadSend[] {
+  const { isPriceTrackingEnabled } = list;
+  const targetStoreId = list.targetStore?.id;
+  if (!targetStoreId && isPriceTrackingEnabled) return [];
+  return [
+    sendAtHeldVersion(
+      listState(list.id),
+      UpdateShoppingListDocument,
+      ({ shoppingList }) =>
+        shoppingList &&
+        ((targetStoreId && shoppingList.targetStore?.id !== targetStoreId) ||
+          shoppingList.isPriceTrackingEnabled !== isPriceTrackingEnabled)
+          ? {
+              input: {
+                id: list.id,
+                version: shoppingList.version,
+                ...(targetStoreId && { planning: { targetStoreId } }),
+                settings: { isPriceTrackingEnabled },
+              },
+            }
+          : null,
+    ),
+  ];
+}
+
+/**
+ * What a list states once its lines are in: its schedule, then whether it is a
+ * template, done or archived.
+ */
 function listStateSends(list: ShoppingListFields): UploadSend[] {
   const sends: UploadSend[] = [];
   const { recurringPattern, recurringInterval } = list;
@@ -200,19 +205,44 @@ function listStateSends(list: ShoppingListFields): UploadSend[] {
       ),
     );
   }
-  if (list.status === ListStatus.Completed) {
+  const isArchived = list.status === ListStatus.Archived;
+  // Archived once done, it is done first: only a completion states when.
+  if (
+    list.status === ListStatus.Completed ||
+    (isArchived && list.completedAt)
+  ) {
     sends.push(
       sendAtHeldVersion(
         listState(list.id),
         CompleteShoppingListDocument,
         ({ shoppingList }) =>
-          shoppingList && shoppingList.status !== ListStatus.Completed
+          shoppingList &&
+          shoppingList.status !== ListStatus.Completed &&
+          shoppingList.status !== ListStatus.Archived
             ? {
                 input: {
                   id: list.id,
                   version: shoppingList.version,
                   completedAt: list.completedAt,
-                  totalPrice: moneyOf(list.totalPrice),
+                  totalPrice: heldMoneyInputOf(list.totalPrice),
+                },
+              }
+            : null,
+      ),
+    );
+  }
+  if (isArchived) {
+    sends.push(
+      sendAtHeldVersion(
+        listState(list.id),
+        UpdateShoppingListDocument,
+        ({ shoppingList }) =>
+          shoppingList && shoppingList.status !== ListStatus.Archived
+            ? {
+                input: {
+                  id: list.id,
+                  version: shoppingList.version,
+                  status: ListStatus.Archived,
                 },
               }
             : null,
@@ -225,9 +255,25 @@ function listStateSends(list: ShoppingListFields): UploadSend[] {
 /** Lists, then their lines; a list's state once its lines are in. */
 export const SHOPPING_LIST_DEVICE_UPLOADS = {
   shopping_list: uploadOf(SHOPPING_LIST_TABLE, {
-    after: ['home'],
-    sends: (list, { account }) => [
-      sendOf(CreateShoppingListDocument, {
+    kindKey: 'shopping_list',
+    leavesOut: {
+      basedOnTemplate: 'No create states it',
+      canMoveToPantry: 'The server works it out',
+      completedItems: 'The server works it out',
+      completionPercent: 'The server works it out',
+      remainingItems: 'The server works it out',
+      totalItems: 'The server works it out',
+      home: 'homeId states it',
+      isPublic: 'Sharing needs an account',
+      ownerships: 'Sharing needs an account',
+      shareCode: 'Sharing needs an account',
+      shareLink: 'Sharing needs an account',
+      isReminderEnabled: 'A reminder needs an account',
+      reminderOn: 'A reminder needs an account',
+    },
+    after: ['home', 'store'],
+    sends: (list, { account }) => ({
+      create: sendOf(CreateShoppingListDocument, {
         // A setting the list lacks is left out, as `newListWrite` does: the
         // API refuses a null description.
         input: {
@@ -240,44 +286,64 @@ export const SHOPPING_LIST_DEVICE_UPLOADS = {
           isDefault: account === 'new' && list.isDefault,
         },
       }),
-      ...listMoneySends(list),
-    ],
+      details: [...listMoneySends(list), ...listSettingsSends(list)],
+    }),
     finish: listStateSends,
-    needs: list => (list.homeId ? [{ table: 'home', id: list.homeId }] : []),
+    // A store the account refused leaves the list without it, not out.
+    needs: list => rowNamed('home', list.homeId),
     label: list => list.name,
   }),
   shopping_list_item: uploadOf(SHOPPING_LIST_ITEM_TABLE, {
+    kindKey: 'shopping_list_item',
+    leavesOut: {
+      addedBy: 'It is the account’s',
+      lastEditedBy: 'It is the account’s',
+      image: 'A photo needs an account',
+      purchaseHistory: 'The server works it out',
+      storeDepartment: 'The server works it out',
+      suggestedPrice: 'The server works it out',
+      'purchaseInfo.movedToPantryAt': 'A line in the pantry is not sent',
+      'purchaseInfo.purchasedAt': 'No write states it',
+      'purchaseInfo.purchasedBy': 'It is the account’s',
+      quantityInput: 'quantity states it',
+      'sourceInfo.isFromMealPlan': 'No add states it',
+    },
     after: ['shopping_list', 'store'],
     sends: line => {
       const { purchaseInfo } = line;
-      const add = sendOf(AddItemToShoppingListDocument, {
-        input: {
-          shoppingListId: line.shoppingList.id,
-          items: [lineInputOf(line)],
-        },
-      });
-      if (!purchaseInfo.isPurchased) return [add];
-      return [
-        add,
-        // A purchase alone is not held to the line's version.
-        sendOf(UpdateShoppingListItemDocument, {
+      // Its food goes with the pantry, and no write can say it is there: sent,
+      // the line would offer to stock it again.
+      if (purchaseInfo.movedToPantryAt) return NOTHING_SENT;
+      return {
+        create: sendOf(AddItemToShoppingListDocument, {
           input: {
-            id: line.id,
-            version: line.version,
-            purchaseTracking: {
-              isPurchased: true,
-              purchasedQuantity: quantityOf(purchaseInfo.purchasedQuantity),
-              unitPrice: unitPriceOf(purchaseInfo.unitPrice),
-            },
+            shoppingListId: line.shoppingList.id,
+            items: [lineInputOf(line)],
           },
         }),
-      ];
+        details: purchaseInfo.isPurchased
+          ? [
+              // A purchase alone is not held to the line's version.
+              sendOf(UpdateShoppingListItemDocument, {
+                input: {
+                  id: line.id,
+                  version: line.version,
+                  purchaseTracking: {
+                    isPurchased: true,
+                    purchasedQuantity: heldQuantityInputOf(
+                      purchaseInfo.purchasedQuantity,
+                    ),
+                    unitPrice: heldUnitPriceInputOf(purchaseInfo.unitPrice),
+                  },
+                },
+              }),
+            ]
+          : [],
+      };
     },
     needs: line => [
       { table: 'shopping_list', id: line.shoppingList.id },
-      ...(line.storeInfo.preferredStore
-        ? [{ table: 'store', id: line.storeInfo.preferredStore.id }]
-        : []),
+      ...rowNamed('store', line.storeInfo.preferredStore?.id),
     ],
     label: line => line.itemName ?? '',
   }),

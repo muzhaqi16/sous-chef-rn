@@ -1,6 +1,7 @@
 import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import { requireApolloClient } from '#apollo/clientRegistry';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import type { KeyUnder } from '#i18n';
 import type { SqlRow } from '#platform/ports';
 import { decodeRow, type RowTable } from '#replica/rowTables';
 import type { PhoneMadeTable } from '#replica/tableShapes.generated';
@@ -10,7 +11,7 @@ export type UploadAccount = 'new' | 'existing';
 
 /** A row by its table's name and its id, as an upload names what it sent or refused. */
 export interface UploadedRowRef {
-  table: string;
+  table: PhoneMadeTable;
   id: string;
 }
 
@@ -28,19 +29,42 @@ export interface UploadSend {
   run(context: Record<string, unknown>): Promise<UploadAnswer>;
 }
 
+/** What puts a row in the account, and what is stated of it once it is there. */
+export interface RowSends {
+  /** The mutation that makes the row; null where none does. Refused, the row isn't added. */
+  create: UploadSend | null;
+  /** Each stands on its own: one refused keeps neither the row nor the others back. */
+  details: readonly UploadSend[];
+}
+
+/** A row the upload leaves out. */
+export const NOTHING_SENT: RowSends = { create: null, details: [] };
+
 export interface UploadContext {
   account: UploadAccount;
   /** Every row of `table` the phone holds, for a create that carries them. */
   rowsOf<TRow>(table: RowTable<TRow, unknown>): readonly TRow[];
 }
 
+/** The kind of thing a table's row is, as the person calls it. */
+export type UploadedKind = KeyUnder<'deviceUpload.kinds'>;
+
+/** Why a detail stays on the phone, by its column or its path inside a JSON one. */
+type LeavesOut<TRow> = Readonly<
+  Partial<
+    Record<(keyof TRow & string) | `${keyof TRow & string}.${string}`, string>
+  >
+>;
+
 interface TableUploadSpec<TRow> {
+  kindKey: UploadedKind;
+  /** What isn't sent, why: `detailsAreSentOrExplained.test.ts` finds one in neither. */
+  leavesOut: LeavesOut<TRow>;
   /** The tables whose rows this table's rows name, sent first. */
   after: readonly PhoneMadeTable[];
-  /** The mutations that put the row in the account; none to leave it out. */
-  sends(row: TRow, context: UploadContext): readonly UploadSend[];
-  /** What the row states once every table is sent: a state its children come before. */
-  finish?(row: TRow): readonly UploadSend[];
+  sends(row: TRow, context: UploadContext): RowSends;
+  /** The details a row states once every table is sent: a state its children come before. */
+  finish?(row: TRow, context: UploadContext): readonly UploadSend[];
   /** The rows this row names: refused, they keep it from being sent. */
   needs?(row: TRow): readonly UploadedRowRef[];
   /** The row this one is a part of: refused, it is named for them both. */
@@ -52,13 +76,23 @@ interface TableUploadSpec<TRow> {
 /** A table's upload, its row type held inside it. */
 export interface TableUpload {
   kind: 'sent';
+  kindKey: UploadedKind;
+  leavesOut: Readonly<Record<string, string | undefined>>;
   table: RowTable<unknown, unknown>;
   after: readonly PhoneMadeTable[];
-  sends(row: SqlRow, context: UploadContext): readonly UploadSend[];
-  finish(row: SqlRow): readonly UploadSend[];
+  sends(row: SqlRow, context: UploadContext): RowSends;
+  finish(row: SqlRow, context: UploadContext): readonly UploadSend[];
   needs(row: SqlRow): readonly UploadedRowRef[];
   partOf(row: SqlRow): UploadedRowRef | null;
   label(row: SqlRow, context: UploadContext): string;
+}
+
+/** A table whose rows go inside another's create. */
+interface TableSentInside {
+  kind: 'sentInside';
+  within: PhoneMadeTable;
+  leavesOut: Readonly<Record<string, string | undefined>>;
+  table: RowTable<unknown, unknown>;
 }
 
 /** A table the upload leaves out, and why no account needs its rows. */
@@ -67,15 +101,29 @@ export interface TableLeftOut {
   why: string;
 }
 
+type AnyTableUpload = TableUpload | TableSentInside | TableLeftOut;
+
 /** Each feature's part: the phone-made tables it sends or leaves out. */
 export type DeviceUploads = {
-  readonly [T in PhoneMadeTable]?: TableUpload | TableLeftOut;
+  readonly [T in PhoneMadeTable]?: AnyTableUpload;
 };
 
 /** Every phone-made table, sent or left out: a new table fails to compile until named. */
 export type AllDeviceUploads = {
-  readonly [T in PhoneMadeTable]: TableUpload | TableLeftOut;
+  readonly [T in PhoneMadeTable]: AnyTableUpload;
 };
+
+/** The row of `table` a row names, or none where it names none. */
+export const rowNamed = (
+  table: PhoneMadeTable,
+  id: string | null | undefined,
+): readonly UploadedRowRef[] => (id ? [{ table, id }] : []);
+
+/** Whether `name` is a table of `uploads`: a stored position holds any text. */
+export const isTableOf = (
+  uploads: AllDeviceUploads,
+  name: string,
+): name is PhoneMadeTable => Object.hasOwn(uploads, name);
 
 /** `table`'s upload: `spec` reads its rows as the table's row type. */
 export function uploadOf<TRow>(
@@ -85,15 +133,24 @@ export function uploadOf<TRow>(
   const read = (row: SqlRow): TRow => decodeRow(table, row);
   return {
     kind: 'sent',
+    kindKey: spec.kindKey,
+    leavesOut: spec.leavesOut,
     table,
     after: spec.after,
     sends: (row, context) => spec.sends(read(row), context),
-    finish: row => spec.finish?.(read(row)) ?? [],
+    finish: (row, context) => spec.finish?.(read(row), context) ?? [],
     needs: row => spec.needs?.(read(row)) ?? [],
     partOf: row => spec.partOf?.(read(row)) ?? null,
     label: (row, context) => spec.label(read(row), context),
   };
 }
+
+/** `table`'s rows go inside the create of the `within` row they belong to. */
+export const sentInside = <TRow>(
+  table: RowTable<TRow, unknown>,
+  within: PhoneMadeTable,
+  leavesOut: LeavesOut<TRow>,
+): TableSentInside => ({ kind: 'sentInside', within, leavesOut, table });
 
 export const leftOut = (why: string): TableLeftOut => ({
   kind: 'leftOut',

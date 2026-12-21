@@ -25,7 +25,13 @@ export interface StoredUpload {
   account: 'new' | 'existing';
   stage: DeviceUploadStage;
   after: { table: string; id: string; phase: 'create' | 'finish' } | null;
-  notAdded: readonly { table: string; id: string; label: string }[];
+  /** What the account didn't take: a row, or only some of its details. */
+  notAdded: readonly {
+    table: string;
+    id: string;
+    label: string;
+    part?: 'details';
+  }[];
 }
 
 interface StoredDeviceProfile {

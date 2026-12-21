@@ -3,6 +3,7 @@ jest.mock('#native/storage/keychain', () =>
 );
 
 import React from 'react';
+import { ServerError } from '@apollo/client/errors';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { signedInFromThePhone } from '#/test-utils/builders/deviceProfile';
@@ -15,6 +16,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { AccountRowDocument } from '#entities/account/account.generated';
+import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { AddDietaryRestrictionDocument } from '#operations/user/user.generated';
 import {
   AddItemToShoppingListDocument,
@@ -24,6 +26,8 @@ import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { storedDeviceProfile } from '#store/deviceProfile';
+import { storage } from '#store/deviceStorage';
+import { DEVICE_PROFILE_KEY } from '#store/persistedKeys';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { DeviceUploadScreen } from '../DeviceUploadScreen';
 
@@ -76,9 +80,22 @@ async function arrive(
 const listsSent = (server: EdgeServer) =>
   server.requestsFor(CreateShoppingListDocument).length;
 
+/** The way out: offered only while adding isn't moving. */
+const signOutButton = () => screen.queryByText(t('deviceUpload.signOut'));
+
+const expectMoving = () => {
+  expect(screen.getByText(t('deviceUpload.sendingTitle'))).toBeVisible();
+  expect(signOutButton()).toBeNull();
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   memoryKeychain.reset();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 describe('DeviceUploadScreen', () => {
@@ -134,7 +151,7 @@ describe('DeviceUploadScreen', () => {
         answering().holds(AddItemToShoppingListDocument),
       );
 
-      expect(screen.getByText(t('deviceUpload.sendingTitle'))).toBeVisible();
+      expectMoving();
       expect(
         screen.getByLabelText(
           t('deviceUpload.progress', { answered: 1, total: 2 }),
@@ -157,7 +174,8 @@ describe('DeviceUploadScreen', () => {
             new NetworkRequestError('Network request failed'),
             { times: 1 },
           )
-          .holds(CreateShoppingListDocument, { times: 1 }),
+          .holds(CreateShoppingListDocument, { times: 1 })
+          .holds(AddItemToShoppingListDocument),
       );
       server.health('down');
       act(() => {
@@ -166,16 +184,75 @@ describe('DeviceUploadScreen', () => {
       await server.release(CreateShoppingListDocument);
 
       expect(await screen.findByText(t('deviceUpload.waiting'))).toBeVisible();
+      expect(signOutButton()).toBeVisible();
 
       server.health('up');
       act(() => {
         useStore.setState({ isOnline: true, apiReachable: true });
       });
+      await server.receives(AddItemToShoppingListDocument);
+      expectMoving();
+      await server.release(AddItemToShoppingListDocument);
 
       expect(
         await screen.findByText(t('deviceUpload.doneTitle')),
       ).toBeVisible();
       expect(listsSent(server)).toBe(2);
+    });
+
+    it('offers to sign out while the account keeps failing one thing, and keeps the phone’s data', async () => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const server = await arrive(
+        'new',
+        answering().fails(
+          CreateShoppingListDocument,
+          new ServerError('HTTP', {
+            response: new Response('', { status: 503 }),
+            bodyText: '',
+          }),
+        ),
+      );
+      expectMoving();
+
+      await act(() => jest.advanceTimersByTimeAsync(10_000));
+
+      expect(screen.getByText(t('deviceUpload.stuck'))).toBeVisible();
+
+      const tries = listsSent(server);
+      await user.press(screen.getByText(t('deviceUpload.signOut')));
+      await act(() => jest.advanceTimersByTimeAsync(120_000));
+
+      expect(useStore.getState().user).toBeNull();
+      expect(listsSent(server)).toBe(tries);
+      expect(storedDeviceProfile()?.upload).toMatchObject({ stage: 'sending' });
+    });
+
+    it('goes on from where it stopped once told to try again', async () => {
+      const server = await arrive(
+        'new',
+        answering().holds(CreateShoppingListDocument),
+      );
+      const save = storage.set.bind(storage);
+      const saving = jest
+        .spyOn(storage, 'set')
+        .mockImplementation((key, value) => {
+          if (key === DEVICE_PROFILE_KEY) throw new Error('disk full');
+          save(key, value);
+        });
+      await server.release(CreateShoppingListDocument);
+
+      expect(await screen.findByText(t('deviceUpload.stopped'))).toBeVisible();
+      expect(signOutButton()).toBeVisible();
+
+      saving.mockRestore();
+      await userEvent.press(screen.getByText(t('labels.tryAgain')));
+
+      expect(
+        await screen.findByText(t('deviceUpload.doneTitle')),
+      ).toBeVisible();
+      const [first, again] = server.keysFor(CreateShoppingListDocument);
+      expect(again).toBe(first);
     });
 
     it('names what the account didn’t take, and keeps it until closed', async () => {
@@ -186,10 +263,12 @@ describe('DeviceUploadScreen', () => {
       } as const;
       const server = answering()
         .answers(CreateShoppingListDocument, { createShoppingList: refused })
-        .answers(AddDietaryRestrictionDocument, { addRestriction: refused });
+        .answers(AddDietaryRestrictionDocument, { addRestriction: refused })
+        .answers(UpdateUserProfileDocument, { updateProfile: refused });
       await arrive('new', server, [
         anAccount({
           id: 'device-1',
+          profile: { firstName: 'Ada' },
           restrictions: [{ id: 'r-dairy', intolerance: 'DAIRY' }],
         }),
       ]);
@@ -197,9 +276,18 @@ describe('DeviceUploadScreen', () => {
       expect(
         await screen.findByText(t('deviceUpload.notAddedTitle')),
       ).toBeVisible();
-      expect(screen.getByText('Weekend')).toBeVisible();
-      expect(screen.getByText('Milk')).toBeVisible();
-      expect(screen.getByText(t('recipes.intolerance.DAIRY'))).toBeVisible();
+      for (const [kind, name] of [
+        ['shopping_list', 'Weekend'],
+        ['shopping_list_item', 'Milk'],
+        ['dietary_restriction', t('recipes.intolerance.DAIRY')],
+      ] as const) {
+        expect(screen.getByText(t(`deviceUpload.kinds.${kind}`))).toBeVisible();
+        expect(screen.getByText(name)).toBeVisible();
+      }
+      expect(screen.getByText(t('deviceUpload.kinds.account'))).toBeVisible();
+      expect(
+        screen.getAllByText(t('deviceUpload.detailsNotAdded')),
+      ).toHaveLength(1);
       expect(storedDeviceProfile()).not.toBeNull();
 
       await userEvent.press(screen.getByText(t('labels.done')));

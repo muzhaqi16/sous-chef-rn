@@ -16,6 +16,8 @@ export const authTestIDs = {
   deviceUploadLeaveButton: 'device-upload-leave-button',
   deviceUploadProgress: 'device-upload-progress',
   deviceUploadDoneButton: 'device-upload-done-button',
+  deviceUploadTryAgainButton: 'device-upload-try-again-button',
+  deviceUploadSignOutButton: 'device-upload-sign-out-button',
   termsLink: 'landing-terms-link',
   privacyLink: 'landing-privacy-link',
 

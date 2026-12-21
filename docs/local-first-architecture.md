@@ -306,16 +306,26 @@ once; any other account is asked first, and "Don't add it" deletes them after a
 confirmation.
 
 `FEATURE_DEVICE_UPLOADS` (`src/features/registry.data.ts`) names, for every
-table a phone makes, the creates that state its row, or why it isn't sent; a
-table missing from it fails the typecheck. `uploadDeviceRows` sends each row
+table a phone makes, what states its row (one create, then its details), or why
+it isn't sent; a table missing from it fails the typecheck. A detail that isn't
+sent is named in the table's `leavesOut` with its reason, and
+`detailsAreSentOrExplained.test.ts` fails for one that is neither.
+`uploadDeviceRows` reads each table once and sends each row
 after the rows it names, under the row's id and an `Idempotency-Key` that is
 the SHA-256 hex of `<table>:<id>` (the API takes 1 to 64 letters, digits, `-`
-or `_`), with `skipQueueLink`, so the queue never holds them. A list's
-schedule, template or completion goes once every table is sent, at the version
-the account reads for it. A list holding an amount is put in its own currency,
-with its budget, before its lines go: the API makes it in the account's and
-refuses an amount in another. The phone records that currency with the list's
-first price or budget (`priceListIn`).
+or `_`), with `skipQueueLink`, so the queue never holds them. A list holding an
+amount is put in its own currency, with its budget, before its lines go: the API
+makes it in the account's and refuses an amount in another. The phone records
+that currency with the list's first price or budget (`priceListIn`). The list's
+store and price tracking go before its lines too, as a purchase is recorded at
+the list's store. Its schedule, template, completion or archiving goes once
+every table is sent, at the version the account reads for it. A line already
+moved to the pantry isn't sent: no input says a purchase is in the pantry, so
+the account would offer to move it again.
+
+The account table also holds the row of an account that signed in here. Only the
+phone's own person is sent (`phoneRowsOf`), as details of the account, without
+the profile's empty fields: a null would clear the name typed at sign-up.
 
 A stack's create carries its first package that has the stack's own size and no
 notes. Each other package is a step of its own (`pantry_item_batch`): a create
@@ -327,10 +337,17 @@ stays undated. A refused stack is named once, not for each package (`partOf`).
 
 `ALREADY_EXISTS` counts as sent, as only this phone's row can hold the id; a
 passing failure waits (for the connection, or the backoff the queue's error
-policy gives) and sends the same row again; a lasting refusal names the row and
-skips each row that names it. The stored device profile records the last step
-answered, so a launch, or a later sign-in to the same account, resumes from
-there and sends nothing twice.
+policy gives) and sends the same row again. A create refused for good names the
+row and skips each row that names it; a refused detail names the row as added
+without some of its details, and the rest of it still goes. The stored device
+profile records the last step answered, so a launch, or a later sign-in to the
+same account, resumes from there and sends nothing twice.
+
+The screen says that adding isn't moving while the phone is offline, from a
+row's third failed try in a row, and when an error ended the run, which Try
+again starts again. Then, and only then, it offers to sign out, which keeps the
+rows and the position. A session on its way out sends nothing more, so a row it
+fails isn't taken for refused.
 
 That position holds only for rows no one changes, so from its first send until
 the person closes its end screen an upload keeps the phone's person out

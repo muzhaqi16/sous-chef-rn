@@ -7,9 +7,13 @@ jest.mock('#native/storage/keychain', () =>
 );
 
 import { act, renderHook } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import { providingClient } from '#/test-utils/builders/clientProvider';
 import { deviceClient, relaunch } from '#/test-utils/builders/deviceClient';
-import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import {
+  aDeviceProfile,
+  signedInFromThePhone,
+} from '#/test-utils/builders/deviceProfile';
 import { takingUploads } from '#/test-utils/builders/deviceUpload';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import type { Seed } from '#/test-utils/builders/seed';
@@ -26,6 +30,7 @@ import {
   LoginDocument,
   RegisterDocument,
 } from '#operations/auth/auth.generated';
+import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { authService } from '#services/authService';
 import { Telemetry } from '#services/telemetry';
 import { handleStoreRehydration, useStore } from '#store';
@@ -214,6 +219,34 @@ describe('signing in from the phone', () => {
     expect(eventsSent()).toEqual([
       ['device_profile_left', { to: 'uploaded', sent: 3, refused: 0 }],
     ]);
+  });
+
+  it('skips onboarding once the account holds that it was finished, whatever else it refused', async () => {
+    deviceClient({
+      seed: [
+        aDeviceProfile({ id: 'device-1' }),
+        anAccount({ id: 'device-1', profile: { firstName: 'Ada' } }),
+        signedInFromThePhone(),
+      ],
+      server: takingUploads(server),
+    });
+    useStore.setState(state => ({
+      user: state.user && { ...state.user, isOnboarded: false },
+    }));
+    server
+      .answers(UpdateUserProfileDocument, {
+        updateProfile: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          disposition: 'FAIL',
+        },
+      })
+      .answers(AccountRowDocument, { me: { id: 'user-1', isOnboarded: true } });
+
+    await sendPhoneData(jest.fn());
+    await finishDeviceUpload();
+
+    expect(stage()).toBe('main_app');
   });
 
   it('asks an account it didn’t sign up before sending anything', async () => {

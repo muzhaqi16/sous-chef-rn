@@ -5,6 +5,10 @@ query ShoppingListUploadState($id: ID!) {
     version
     status
     isRecurring
+    isPriceTrackingEnabled
+    targetStore {
+      id
+    }
     currencyCode
     budgetAmount {
       amount

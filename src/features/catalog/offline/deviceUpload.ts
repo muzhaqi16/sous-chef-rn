@@ -1,5 +1,7 @@
 import {
   leftOut,
+  NOTHING_SENT,
+  rowNamed,
   sendOf,
   uploadOf,
   type DeviceUploads,
@@ -11,14 +13,19 @@ import {
 } from '#entities/store/storeRows.generated';
 import { CreateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
 import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
-import { AddUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
+import {
+  AddUsualStoreDocument,
+  UpdateUsualStoreDocument,
+} from '#features/catalog/hooks/useUsualStoreWrites.generated';
 
 /** Storage locations, stores and usual stores, as the person made them. */
 export const CATALOG_DEVICE_UPLOADS = {
   storage_location: uploadOf(STORAGE_LOCATION_TABLE, {
+    kindKey: 'storage_location',
+    leavesOut: {},
     after: ['home'],
-    sends: location => [
-      sendOf(CreateStorageLocationDocument, {
+    sends: location => ({
+      create: sendOf(CreateStorageLocationDocument, {
         input: {
           id: location.id,
           homeId: location.homeId,
@@ -37,19 +44,22 @@ export const CATALOG_DEVICE_UPLOADS = {
           },
         },
       }),
-    ],
+      details: [],
+    }),
     needs: location => [
       { table: 'home', id: location.homeId },
-      ...(location.parentLocation
-        ? [{ table: 'storage_location', id: location.parentLocation.id }]
-        : []),
+      ...rowNamed('storage_location', location.parentLocation?.id),
     ],
     label: location => location.name,
   }),
   store: uploadOf(STORE_TABLE, {
+    kindKey: 'store',
+    leavesOut: {
+      ownerUserId: 'A store the phone made is a home’s',
+    },
     after: ['home'],
-    sends: store => [
-      sendOf(CreateStoreDocument, {
+    sends: store => ({
+      create: sendOf(CreateStoreDocument, {
         input: {
           id: store.id,
           name: store.name,
@@ -59,28 +69,41 @@ export const CATALOG_DEVICE_UPLOADS = {
           homeId: store.ownerHomeId,
         },
       }),
-    ],
-    needs: store =>
-      store.ownerHomeId ? [{ table: 'home', id: store.ownerHomeId }] : [],
+      details: [],
+    }),
+    needs: store => rowNamed('home', store.ownerHomeId),
     label: store => store.name,
   }),
   usual_store: uploadOf(USUAL_STORE_TABLE, {
+    kindKey: 'usual_store',
+    leavesOut: {
+      id: 'The server names it',
+      addedVia: 'The server notes how it was added',
+      lastUsedAt: 'The server notes each use',
+      ownerUserId: 'Its home states whose it is',
+    },
     after: ['home', 'store'],
     sends: usual => {
       const target = usual.store
         ? { storeId: usual.store.id }
         : usual.chain && { chainId: usual.chain.id };
-      return target
-        ? [
-            sendOf(AddUsualStoreDocument, {
-              input: { homeId: usual.ownerHomeId, target },
-            }),
-          ]
-        : [];
+      if (!target) return NOTHING_SENT;
+      return {
+        create: sendOf(AddUsualStoreDocument, {
+          input: { homeId: usual.ownerHomeId, target },
+        }),
+        details: usual.isPinned
+          ? [
+              sendOf(UpdateUsualStoreDocument, {
+                input: { homeId: usual.ownerHomeId, target, isPinned: true },
+              }),
+            ]
+          : [],
+      };
     },
     needs: usual => [
-      ...(usual.ownerHomeId ? [{ table: 'home', id: usual.ownerHomeId }] : []),
-      ...(usual.store ? [{ table: 'store', id: usual.store.id }] : []),
+      ...rowNamed('home', usual.ownerHomeId),
+      ...rowNamed('store', usual.store?.id),
     ],
     label: usual => usual.store?.name ?? '',
   }),

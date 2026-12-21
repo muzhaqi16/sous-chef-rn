@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { UploadProgress } from '#apollo/deviceUpload/uploadDeviceRows';
+import {
+  UploadStoppedError,
+  type UploadProgress,
+} from '#apollo/deviceUpload/uploadDeviceRows';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
@@ -9,6 +12,7 @@ import {
   phoneDataNotAdded,
   sendPhoneData,
 } from '#services/auth/deviceProfile';
+import { authService } from '#services/authService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { useAccountUser, useDeviceUpload } from '#store/useAppStore';
 import { logger } from '#utils/environment';
@@ -18,49 +22,24 @@ export interface NotAddedRow {
   key: string;
   kind: string;
   name: string;
+  /** It is in the account, without some of its details. */
+  isPartial: boolean;
 }
 
-/** The kind of thing a row of `table` is, as the person calls it. */
-function kindOf(table: string): string {
-  switch (table) {
-    case 'home':
-      return t('deviceUpload.kinds.home');
-    case 'storage_location':
-      return t('deviceUpload.kinds.storage_location');
-    case 'store':
-      return t('deviceUpload.kinds.store');
-    case 'usual_store':
-      return t('deviceUpload.kinds.usual_store');
-    case 'pantry':
-      return t('deviceUpload.kinds.pantry');
-    case 'pantry_item':
-      return t('deviceUpload.kinds.pantry_item');
-    case 'pantry_item_batch':
-      return t('deviceUpload.kinds.pantry_item_batch');
-    case 'shopping_list':
-      return t('deviceUpload.kinds.shopping_list');
-    case 'shopping_list_item':
-      return t('deviceUpload.kinds.shopping_list_item');
-    case 'recipe':
-      return t('deviceUpload.kinds.recipe');
-    case 'saved_recipe':
-      return t('deviceUpload.kinds.saved_recipe');
-    case 'meal_template':
-      return t('deviceUpload.kinds.meal_template');
-    case 'meal_template_item':
-      return t('deviceUpload.kinds.meal_template_item');
-    case 'meal_plan':
-      return t('deviceUpload.kinds.meal_plan');
-    case 'meal_plan_item':
-      return t('deviceUpload.kinds.meal_plan_item');
-    case 'account':
-      return t('deviceUpload.kinds.account');
-    case 'dietary_restriction':
-      return t('deviceUpload.kinds.dietary_restriction');
-    default:
-      return '';
-  }
-}
+/** Why adding isn't moving: no connection, one row that keeps failing, or an error that ended it. */
+export type Stall = 'offline' | 'stuck' | 'stopped';
+
+/** Sends the phone's rows from where they stopped; `onStopped` when an error ends it. */
+const sendRows = (
+  onProgress: (progress: UploadProgress) => void,
+  onStopped: () => void,
+): void => {
+  sendPhoneData(onProgress).catch((error: unknown) => {
+    logger.warn('[DeviceUpload] The upload stopped', error);
+    // Its session ended, and this screen goes with it.
+    if (!(error instanceof UploadStoppedError)) onStopped();
+  });
+};
 
 /**
  * The step that takes the phone's own data to the account signed in: asked
@@ -71,16 +50,26 @@ export function useDeviceUploadStep() {
   const upload = useDeviceUpload();
   const email = useAccountUser()?.email ?? '';
   const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [isStopped, setIsStopped] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const isSending = upload?.stage === 'sending';
 
   // A launch resumes the upload with no press to start it; a second run joins the first.
   useEffect(() => {
     if (!isSending) return;
-    sendPhoneData(setProgress).catch((error: unknown) => {
-      logger.warn('[DeviceUpload] The upload stopped', error);
-    });
+    sendRows(setProgress, () => setIsStopped(true));
   }, [isSending]);
+
+  const tryAgain = () => {
+    setIsStopped(false);
+    sendRows(setProgress, () => setIsStopped(true));
+  };
+
+  // Ending the session keeps the phone's rows, and how far adding them got.
+  const signOut = () => {
+    setIsFinishing(true);
+    void authService.logout({ keepBiometricCredentials: true });
+  };
 
   const leave = () => {
     alertService.alert(
@@ -100,21 +89,28 @@ export function useDeviceUploadStep() {
 
   const notAdded: NotAddedRow[] =
     upload?.stage === 'sent'
-      ? phoneDataNotAdded().map(({ table, id, label }) => ({
-          key: `${table}:${id}`,
-          kind: kindOf(table),
+      ? phoneDataNotAdded().map(({ kindKey, label, ...row }) => ({
+          ...row,
+          kind: t(`deviceUpload.kinds.${kindKey}`),
           name: label,
         }))
       : [];
+
+  const state = progress?.state ?? 'sending';
+  const unmoved = state === 'sending' ? null : state;
+  const stall: Stall | null = isStopped ? 'stopped' : unmoved;
 
   return {
     stage: upload?.stage ?? null,
     email,
     progress,
+    stall,
     notAdded,
     isFinishing,
     add: addPhoneData,
     leave,
     finish,
+    tryAgain,
+    signOut,
   };
 }

@@ -13,18 +13,24 @@ import {
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import type { SqlRow } from '#platform/ports';
 import { decodeRow, type RowTable } from '#replica/rowTables';
-import type {
-  AllDeviceUploads,
-  TableUpload,
-  UploadAccount,
-  UploadAnswer,
-  UploadContext,
-  UploadedRowRef,
+import type { PhoneMadeTable } from '#replica/tableShapes.generated';
+import {
+  isTableOf,
+  type AllDeviceUploads,
+  type RowSends,
+  type TableUpload,
+  type UploadAccount,
+  type UploadAnswer,
+  type UploadContext,
+  type UploadedRowRef,
+  type UploadSend,
 } from './deviceUploads';
 
 /** A row the account didn't take, named as the person knows it. */
 export interface NotAdded extends UploadedRowRef {
   label: string;
+  /** Set when the account holds the row, without some of its details. */
+  part?: 'details';
 }
 
 /** A row's create, or its finish once every table is sent. */
@@ -38,11 +44,13 @@ export interface UploadPosition {
   notAdded: readonly NotAdded[];
 }
 
+/** Offline, it goes on once there is a connection; stuck, one row keeps failing. */
+export type UploadState = 'sending' | 'offline' | 'stuck';
+
 export interface UploadProgress {
   answered: number;
   total: number;
-  /** No connection: it goes on once there is one. */
-  waiting: boolean;
+  state: UploadState;
 }
 
 export interface UploadRun {
@@ -70,6 +78,9 @@ export class UploadStoppedError extends Error {
 
 /** The first wait before a failed send goes again; it doubles each time. */
 export const UPLOAD_RETRY_BASE_MS = 1_000;
+
+/** The failed tries in a row of one send that show an upload as stuck. */
+export const TRIES_UNTIL_STUCK = 3;
 
 type Verdict =
   | { kind: 'sent' }
@@ -116,16 +127,17 @@ function verdictOf({ data, error, settled }: UploadAnswer): Verdict {
 }
 
 /** The tables in the order they are sent: each after those its rows name. */
-export function uploadOrder(
+function uploadOrder(
   uploads: AllDeviceUploads,
-): readonly [string, TableUpload][] {
-  const sent = new Map<string, TableUpload>();
-  for (const upload of Object.values(uploads)) {
-    if (upload.kind === 'sent') sent.set(upload.table.name, upload);
+): readonly [PhoneMadeTable, TableUpload][] {
+  const sent = new Map<PhoneMadeTable, TableUpload>();
+  for (const table of Object.keys(uploads)) {
+    const upload = isTableOf(uploads, table) && uploads[table];
+    if (upload && upload.kind === 'sent') sent.set(table, upload);
   }
-  const ordered: [string, TableUpload][] = [];
+  const ordered: [PhoneMadeTable, TableUpload][] = [];
   const placed = new Set<string>();
-  const place = (table: string, path: readonly string[]) => {
+  const place = (table: PhoneMadeTable, path: readonly string[]) => {
     if (placed.has(table)) return;
     if (path.includes(table)) {
       throw new Error(`Upload order loops: ${[...path, table].join(' → ')}`);
@@ -161,15 +173,23 @@ interface PlannedStep {
 export async function uploadDeviceRows(
   run: UploadRun,
 ): Promise<readonly NotAdded[]> {
+  const { storedOf, rowsOf } = heldRows(run);
   const rows = uploadOrder(run.uploads).map(([table, upload]) => ({
     table,
     upload,
-    held: run.rowsOf(upload.table),
+    held: storedOf(upload.table),
   }));
+  const context: UploadContext = { account: run.account, rowsOf };
+  const finishOf = (upload: TableUpload, row: SqlRow): RowSends => ({
+    create: null,
+    details: upload.finish(row, context),
+  });
   const stepsIn = (phase: UploadStep['phase']): PlannedStep[] =>
     rows.flatMap(({ table, upload, held }) =>
       held
-        .filter(row => phase === 'create' || upload.finish(row).length > 0)
+        .filter(
+          row => phase === 'create' || upload.finish(row, context).length > 0,
+        )
         .map(row => ({
           upload,
           row,
@@ -177,20 +197,18 @@ export async function uploadDeviceRows(
         })),
     );
   const planned = [...stepsIn('create'), ...stepsIn('finish')];
-  const context: UploadContext = {
-    account: run.account,
-    rowsOf: table => run.rowsOf(table).map(row => decodeRow(table, row)),
-  };
   const after = run.position?.after;
   const resumed = after
     ? planned.findIndex(({ step }) => stepKeyOf(step) === stepKeyOf(after)) + 1
     : 0;
   const notAdded = [...(run.position?.notAdded ?? [])];
-  const refused = new Set(notAdded.map(keyOf));
-  const report = (answered: number, waiting: boolean) =>
-    run.onProgress({ answered, total: planned.length, waiting });
+  const refused = new Set(
+    notAdded.filter(({ part }) => part !== 'details').map(keyOf),
+  );
+  const report = (answered: number, state: UploadState) =>
+    run.onProgress({ answered, total: planned.length, state });
 
-  report(resumed, false);
+  report(resumed, 'sending');
   for (const [index, { upload, row, step }] of planned.entries()) {
     if (index < resumed) continue;
     const ref = { table: step.table, id: step.id };
@@ -201,63 +219,114 @@ export async function uploadDeviceRows(
     const named = whole !== null && refused.has(keyOf(whole));
     const blocked =
       !finishing && upload.needs(row).some(need => refused.has(keyOf(need)));
-    const sends = finishing ? upload.finish(row) : upload.sends(row, context);
-    const added =
-      named ||
-      (!blocked &&
-        (await sendRow(run, sends, stepKeyOf(step), waiting =>
-          report(index, waiting),
-        )));
-    if (!added) {
-      notAdded.push({ ...ref, label: upload.label(row, context) });
-      refused.add(keyOf(ref));
+    const sends = finishing
+      ? finishOf(upload, row)
+      : upload.sends(row, context);
+    const leavesOut = sends.create === null && sends.details.length === 0;
+    const missing =
+      named || leavesOut
+        ? null
+        : blocked
+        ? 'row'
+        : await sendRow(run, sends, stepKeyOf(step), state =>
+            report(index, state),
+          );
+    if (missing === 'row') refused.add(keyOf(ref));
+    const isNamed = notAdded.some(other => keyOf(other) === keyOf(ref));
+    if (missing && !isNamed) {
+      notAdded.push({
+        ...ref,
+        label: upload.label(row, context),
+        ...(missing === 'details' && { part: missing }),
+      });
     }
     run.savePosition({ after: step, notAdded });
-    report(index + 1, false);
+    report(index + 1, 'sending');
   }
   return notAdded;
 }
 
-/** Sends a row's mutations in turn; false once the server refuses one for good. */
+/** Each table's rows, read and decoded once: no one changes them during a run. */
+function heldRows(run: UploadRun): {
+  storedOf: UploadRun['rowsOf'];
+  rowsOf: UploadContext['rowsOf'];
+} {
+  const stored = new Map<string, readonly SqlRow[]>();
+  const decoded = new Map<string, readonly unknown[]>();
+  const storedOf: UploadRun['rowsOf'] = table => {
+    const rows = stored.get(table.name) ?? run.rowsOf(table);
+    stored.set(table.name, rows);
+    return rows;
+  };
+  return {
+    storedOf,
+    rowsOf: <TRow>(table: RowTable<TRow, unknown>) => {
+      const rows =
+        decoded.get(table.name) ??
+        storedOf(table).map(row => decodeRow(table, row));
+      decoded.set(table.name, rows);
+      // Each entry is its own table's row type, which a map's key can't carry.
+      return rows as readonly TRow[];
+    },
+  };
+}
+
+/** Sends what a row is made of; answers with what the server refused of it for good. */
 async function sendRow(
   run: UploadRun,
-  sends: ReturnType<TableUpload['sends']>,
+  { create, details }: RowSends,
   rowKey: string,
-  onWaiting: (waiting: boolean) => void,
-): Promise<boolean> {
-  for (const [index, send] of sends.entries()) {
-    const key = index === 0 ? rowKey : `${rowKey}:${index}`;
-    let attempt = 0;
-    let keyAttempt = 0;
-    for (;;) {
-      if (!run.isCurrent()) throw new UploadStoppedError();
-      // The API takes 1 to 64 letters, digits, '-' or '_': a step's hex
-      // digest fits, and is the same on every resend.
-      const idempotencyKey = sha256(
-        keyAttempt === 0 ? key : `${key}:retry-${keyAttempt}`,
-      );
-      const answer = await send.run({ skipQueueLink: true, idempotencyKey });
-      // A session that ended meanwhile fails the send, not the row.
-      if (!run.isCurrent()) throw new UploadStoppedError();
-      const verdict = verdictOf(answer);
-      if (verdict.kind === 'sent') break;
-      if (verdict.kind === 'refused') return false;
-      let afterMs: number | undefined;
-      if (verdict.kind === 'offline') {
-        onWaiting(true);
-        const cameBack = await run.untilInReach();
-        onWaiting(false);
-        if (cameBack) continue;
-      } else {
-        if (verdict.newKey) keyAttempt += 1;
-        afterMs = verdict.afterMs;
-      }
-      // A failed request can come before the phone notices the connection went.
-      await run.wait(
-        afterMs ?? calculateRetryDelay(attempt, UPLOAD_RETRY_BASE_MS),
-      );
-      attempt += 1;
-    }
+  onState: (state: UploadState) => void,
+): Promise<'row' | 'details' | null> {
+  if (create && !(await isTaken(run, create, rowKey, onState))) return 'row';
+  let missing: 'details' | null = null;
+  for (const [index, detail] of details.entries()) {
+    const taken = await isTaken(run, detail, `${rowKey}:${index + 1}`, onState);
+    if (!taken) missing = 'details';
   }
-  return true;
+  return missing;
+}
+
+/** Sends one mutation until the server takes it, or refuses it for good. */
+async function isTaken(
+  run: UploadRun,
+  send: UploadSend,
+  key: string,
+  onState: (state: UploadState) => void,
+): Promise<boolean> {
+  let failed = 0;
+  let keyAttempt = 0;
+  const moving = (): UploadState =>
+    failed < TRIES_UNTIL_STUCK ? 'sending' : 'stuck';
+  for (;;) {
+    if (!run.isCurrent()) throw new UploadStoppedError();
+    // The API takes 1 to 64 letters, digits, '-' or '_': a step's hex
+    // digest fits, and is the same on every resend.
+    const idempotencyKey = sha256(
+      keyAttempt === 0 ? key : `${key}:retry-${keyAttempt}`,
+    );
+    const answer = await send.run({ skipQueueLink: true, idempotencyKey });
+    // A session that ended meanwhile fails the send, not the row.
+    if (!run.isCurrent()) throw new UploadStoppedError();
+    const verdict = verdictOf(answer);
+    if (verdict.kind === 'sent' || verdict.kind === 'refused') {
+      if (moving() === 'stuck') onState('sending');
+      return verdict.kind === 'sent';
+    }
+    let afterMs: number | undefined;
+    if (verdict.kind === 'offline') {
+      onState('offline');
+      const cameBack = await run.untilInReach();
+      onState(moving());
+      if (cameBack) continue;
+    } else {
+      if (verdict.newKey) keyAttempt += 1;
+      afterMs = verdict.afterMs;
+    }
+    // A failed request can come before the phone notices the connection went.
+    const waitMs = afterMs ?? calculateRetryDelay(failed, UPLOAD_RETRY_BASE_MS);
+    failed += 1;
+    if (moving() === 'stuck') onState('stuck');
+    await run.wait(waitMs);
+  }
 }

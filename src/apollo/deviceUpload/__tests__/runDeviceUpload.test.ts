@@ -1,4 +1,5 @@
 import type { DocumentNode, OperationVariables } from '@apollo/client';
+import { waitFor } from '@testing-library/react-native';
 import { ServerError } from '@apollo/client/errors';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { anAccount } from '#/test-utils/builders/account';
@@ -25,13 +26,14 @@ import {
 import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
-import { aStore } from '#/test-utils/builders/store';
+import { aStore, aUsualStore } from '#/test-utils/builders/store';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
 import {
   CreatePantryDocument,
   CreatePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { UpdateUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import {
   AddRecipeToFavoritesDocument,
   CreateRecipeDocument,
@@ -50,6 +52,7 @@ import {
 import { SHOPPING_LIST_DEVICE_UPLOADS } from '#features/shoppingList/offline/deviceUpload';
 import { ShoppingListUploadStateDocument } from '#features/shoppingList/offline/deviceUpload.generated';
 import {
+  PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_DEFAULTS,
   PANTRY_ITEM_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
@@ -66,15 +69,26 @@ import {
   type ErrorCode,
   ListStatus,
 } from '#graphql/generated/schemaTypes';
-import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import {
+  CompleteOnboardingDocument,
+  UpdateUserPreferencesDocument,
+  UpdateUserProfileDocument,
+} from '#operations/auth/user.generated';
 import { CreateHomeDocument } from '#operations/home/home.generated';
-import { AddDietaryRestrictionDocument } from '#operations/user/user.generated';
+import {
+  AddDietaryRestrictionDocument,
+  UpdateDietaryProfileDocument,
+} from '#operations/user/user.generated';
+import { heldReplica } from '#replica/heldReplica';
 import { encodeRow } from '#replica/rowTables';
 import { useStore } from '#store';
+import { storedDeviceProfile } from '#store/deviceProfile';
+import { isSessionEnding } from '#store/sessionEnding';
 import { isRecord } from '#utils/isRecord';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import type { RowSends } from '../deviceUploads';
 import { runDeviceUpload } from '../runDeviceUpload';
-import { UPLOAD_RETRY_BASE_MS } from '../uploadDeviceRows';
+import { TRIES_UNTIL_STUCK, UPLOAD_RETRY_BASE_MS } from '../uploadDeviceRows';
 
 const HOME_ID = 'home-1';
 const PANTRY_ID = 'pantry-1';
@@ -175,6 +189,12 @@ const REFUSED = {
   code: 'VALIDATION_FAILED',
 } as const;
 
+/** A new account, for a row sent on its own. */
+const FRESH = { account: 'new' as const, rowsOf: () => [] };
+
+const sendsOf = ({ create, details }: RowSends) =>
+  create ? [create, ...details] : details;
+
 const isLater = ({ input }: OperationVariables) => idOf(input) === 'twelve';
 
 /** Refuses the later package's create with `code`, and takes every other row. */
@@ -221,9 +241,15 @@ const keysSent = (server: EdgeServer) =>
 describe('sending the phone’s rows to an account', () => {
   it('sends each row after the rows it names, under a key of its own', async () => {
     const server = signedInWithPhoneRows();
+    const read = jest.spyOn(heldReplica()!, 'read');
 
     await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
 
+    // Each stack looks for its packages, in rows read once for them all.
+    const packageReads = read.mock.calls.filter(
+      ([sql]) => sql === `SELECT * FROM ${PANTRY_ITEM_BATCH_TABLE.name}`,
+    );
+    expect(packageReads).toHaveLength(1);
     const rows = rowsSent(server);
     const at = (id: string) => rows.indexOf(id);
     expect(rows).toEqual(
@@ -304,6 +330,51 @@ describe('sending the phone’s rows to an account', () => {
     ]);
     expect(sent(server)).not.toContain('CreatePantryItem');
     expect(sent(server)).toContain('AddItemToShoppingList');
+  });
+
+  it('names a list whose budget the account refuses, and sends its lines', async () => {
+    const server = accepting()
+      .answers(ShoppingListUploadStateDocument, {
+        shoppingList: { version: 1, budgetAmount: null, targetStore: null },
+      })
+      .answersFrom(UpdateShoppingListDocument, ({ input }) =>
+        isRecord(input) &&
+        isRecord(input.planning) &&
+        input.planning.budgetAmount
+          ? { updateShoppingList: { ...REFUSED, disposition: 'FAIL' } }
+          : {},
+      );
+    deviceClient({
+      server,
+      seed: [
+        aDeviceProfile(),
+        aShoppingList({
+          id: 'list-1',
+          name: 'Weekend',
+          budget: { amount: 50, currencyCode: 'USD' },
+          tracksPrices: false,
+          lines: LINES,
+        }),
+        signedInFromThePhone(),
+      ],
+    });
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+      {
+        table: 'shopping_list',
+        id: 'list-1',
+        label: 'Weekend',
+        part: 'details',
+      },
+    ]);
+    expect(server.requestsFor(UpdateShoppingListDocument)).toContainEqual({
+      input: expect.objectContaining({
+        settings: { isPriceTrackingEnabled: false },
+      }),
+    });
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toHaveLength(
+      LINES.length,
+    );
   });
 
   describe('a stack held in packages', () => {
@@ -666,6 +737,108 @@ describe('sending the phone’s rows to an account', () => {
     });
   });
 
+  it('leaves out a line whose food is already in the pantry', async () => {
+    const server = signedInWithPhoneRows(accepting(), [
+      aShoppingList({
+        id: 'list-2',
+        lines: [
+          aListLine({ id: 'milk', name: 'Milk', stockedAt: '2026-12-01' }),
+          aListLine({ id: 'eggs', name: 'Eggs', bought: true }),
+        ],
+      }),
+    ]);
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+    expect(rowsSent(server)).toContain('eggs');
+    expect(rowsSent(server)).not.toContain('milk');
+  });
+
+  describe('what the person chose for a list and a store', () => {
+    const NEW_LIST = {
+      version: 1,
+      status: ListStatus.Active,
+      isPriceTrackingEnabled: true,
+      targetStore: null,
+    };
+    const CHOSEN = [
+      aStore({ id: 'store-1', name: 'Market', home: HOME_ID }),
+      aUsualStore({
+        store: { id: 'store-1', name: 'Market' },
+        home: HOME_ID,
+        isPinned: true,
+      }),
+      aShoppingList({
+        id: 'list-2',
+        status: ListStatus.Archived,
+        store: { id: 'store-1', name: 'Market' },
+        tracksPrices: false,
+        lines: [aListLine({ id: 'eggs', name: 'Eggs' })],
+      }),
+    ];
+
+    it('goes with them: its store and price tracking before its lines, archived after', async () => {
+      const server = signedInWithPhoneRows(
+        accepting().answers(ShoppingListUploadStateDocument, {
+          shoppingList: NEW_LIST,
+        }),
+        CHOSEN,
+      );
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(UpdateUsualStoreDocument)).toEqual([
+        {
+          input: {
+            homeId: HOME_ID,
+            target: { storeId: 'store-1' },
+            isPinned: true,
+          },
+        },
+      ]);
+      const stated = server.received
+        .filter(({ variables: { input } }) => idOf(input) === 'list-2')
+        .map(({ variables: { input } }) => input);
+      expect(stated).toEqual([
+        expect.objectContaining({ id: 'list-2' }),
+        {
+          id: 'list-2',
+          version: 1,
+          planning: { targetStoreId: 'store-1' },
+          settings: { isPriceTrackingEnabled: false },
+        },
+        { id: 'list-2', version: 1, status: ListStatus.Archived },
+      ]);
+      const operations = sent(server);
+      const added = operationNameOf(AddItemToShoppingListDocument);
+      const updated = operationNameOf(UpdateShoppingListDocument);
+      expect(operations.indexOf(updated)).toBeLessThan(
+        operations.indexOf(added),
+      );
+      expect(operations.lastIndexOf(updated)).toBeGreaterThan(
+        operations.lastIndexOf(added),
+      );
+    });
+
+    it('is not stated again where the account holds it', async () => {
+      const server = signedInWithPhoneRows(
+        accepting().answers(ShoppingListUploadStateDocument, {
+          shoppingList: {
+            version: 4,
+            status: ListStatus.Archived,
+            isPriceTrackingEnabled: false,
+            targetStore: { id: 'store-1' },
+          },
+        }),
+        CHOSEN,
+      );
+
+      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+      expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
+    });
+  });
+
   it('takes a row the account already holds as sent', async () => {
     const server = signedInWithPhoneRows(
       accepting().answers(CreatePantryDocument, {
@@ -708,6 +881,30 @@ describe('sending the phone’s rows to an account', () => {
     const keys = keysSent(server);
     expect(new Set(keys).size).toBe(keys.length - 1);
     expect(rowsSent(server)).toContain('template-meal-1');
+  });
+
+  it('goes on from the row it was sending when the server ended its session', async () => {
+    const server = signedInWithPhoneRows(
+      accepting().fails(
+        CreatePantryItemDocument,
+        {
+          message: 'The account is suspended',
+          extensions: { code: 'AUTH_ACCOUNT_SUSPENDED', disposition: 'FAIL' },
+        },
+        { times: 1 },
+      ),
+    );
+
+    await expect(runDeviceUpload(jest.fn())).rejects.toThrow(
+      'The upload stopped',
+    );
+    await waitFor(() => expect(isSessionEnding()).toBe(false));
+    expect(storedDeviceProfile()?.upload?.notAdded).toEqual([]);
+
+    signIn('user-1');
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+    const [cutShort, again] = server.keysFor(CreatePantryItemDocument);
+    expect(again).toBe(cutShort);
   });
 
   it('sends a copy of its rows under ids of its own once an account may hold theirs', async () => {
@@ -803,22 +1000,63 @@ describe('sending the phone’s rows to an account', () => {
     );
   });
 
+  it('sends a new account each choice of the phone’s person alone, whichever it refuses', async () => {
+    const server = accepting().answers(UpdateUserProfileDocument, {
+      updateProfile: { ...REFUSED, disposition: 'FAIL' },
+    });
+    deviceClient({
+      server,
+      seed: [
+        aDeviceProfile(),
+        anAccount({
+          id: 'device-1',
+          profile: { firstName: 'Ada' },
+          dietaryProfile: { id: 'dietary-1', cooksFor: 2 },
+          restrictions: [{ id: 'diet-1', diet: 'KETO' }],
+        }),
+        // Signed in to on this phone before, and left without its data.
+        anAccount({ id: 'user-2', profile: { firstName: 'Grace' } }),
+        signedInFromThePhone(),
+      ],
+    });
+
+    await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+      expect.objectContaining({ table: 'account', part: 'details' }),
+    ]);
+    // Only what it holds: a null would clear the name typed at sign-up.
+    expect(server.requestsFor(UpdateUserProfileDocument)).toEqual([
+      { input: { firstName: 'Ada' } },
+    ]);
+    expect(sent(server)).toEqual(
+      expect.arrayContaining(
+        [
+          UpdateUserPreferencesDocument,
+          UpdateDietaryProfileDocument,
+          CompleteOnboardingDocument,
+          AddDietaryRestrictionDocument,
+        ].map(operationNameOf),
+      ),
+    );
+  });
+
   it('states each table’s row in variables the account takes', async () => {
     const server = new EdgeServer().answersMatching(
       () => true,
       () => ({}),
     );
     deviceClient({ server, seed: [signedInFromThePhone()] });
-    const context = { account: 'new' as const, rowsOf: () => [] };
-
     for (const upload of Object.values(FEATURE_DEVICE_UPLOADS)) {
-      const fields = upload.kind === 'sent' && upload.table.defaults?.fields;
-      if (upload.kind === 'leftOut' || !isRecord(fields)) continue;
+      if (upload.kind !== 'sent') continue;
+      const fields = upload.table.defaults?.fields;
+      if (!isRecord(fields)) continue;
       const row = encodeRow(upload.table, {
         ...fields,
         id: `${upload.table.name}-1`,
       });
-      const sends = [...upload.sends(row, context), ...upload.finish(row)];
+      const sends = [
+        ...sendsOf(upload.sends(row, FRESH)),
+        ...upload.finish(row, FRESH),
+      ];
       await Promise.all(sends.map(send => send.run({})));
     }
 
@@ -852,7 +1090,7 @@ describe('sending the phone’s rows to an account', () => {
     });
 
     const { sends } = SHOPPING_LIST_DEVICE_UPLOADS.shopping_list_item;
-    for (const send of sends(row, { account: 'new', rowsOf: () => [] })) {
+    for (const send of sendsOf(sends(row, FRESH))) {
       await send.run({ idempotencyKey: 'line-1' });
     }
 
@@ -895,7 +1133,7 @@ describe('sending the phone’s rows to an account', () => {
     });
 
     const { needs, sends } = PANTRY_DEVICE_UPLOADS.pantry_item;
-    for (const send of sends(row, { account: 'new', rowsOf: () => [] })) {
+    for (const send of sendsOf(sends(row, FRESH))) {
       await send.run({ idempotencyKey: 'stack-1' });
     }
 
@@ -909,6 +1147,32 @@ describe('sending the phone’s rows to an account', () => {
           },
           storage: expect.objectContaining({
             storageLocation: { name: 'Cellar' },
+          }),
+        }),
+      },
+    ]);
+  });
+
+  it('counts a priced stack of no unit in pieces, which its price is per', async () => {
+    const server = accepting();
+    deviceClient({ server, seed: [signedInFromThePhone()] });
+    const { fields } = PANTRY_ITEM_DEFAULTS;
+    const money = { amount: '1.5', currencyCode: 'USD' };
+    const row = encodeRow(PANTRY_ITEM_TABLE, {
+      ...fields,
+      id: 'stack-1',
+      heldQuantity: { value: 2, unitId: '' },
+      unitCost: { money, per: { value: 1, unitId: '' } },
+    });
+
+    await PANTRY_DEVICE_UPLOADS.pantry_item.sends(row, FRESH).create?.run({});
+
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          stockAmount: { packages: { count: 2, unit: PIECE_REF } },
+          purchase: expect.objectContaining({
+            unitPrice: { money, per: { value: 1, unit: PIECE_REF } },
           }),
         }),
       },
@@ -931,7 +1195,7 @@ describe('sending the phone’s rows to an account', () => {
       jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
     });
 
-    it('sends it again after a wait when the server fails', async () => {
+    it('sends it again after each wait while the server fails, stuck from the third try', async () => {
       const server = signedInWithPhoneRows(
         accepting().fails(
           CreatePantryDocument,
@@ -939,18 +1203,25 @@ describe('sending the phone’s rows to an account', () => {
             response: new Response('', { status: 503 }),
             bodyText: '',
           }),
-          { times: 1 },
+          { times: TRIES_UNTIL_STUCK },
         ),
       );
+      const progress = jest.fn();
+      const states = () => progress.mock.calls.map(([{ state }]) => state);
 
-      const upload = runDeviceUpload(jest.fn());
+      const upload = runDeviceUpload(progress);
       await server.receives(CreatePantryDocument);
       await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+      expect(states()).not.toContain('stuck');
+      await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS * 2);
+      expect(states().at(-1)).toBe('stuck');
+      await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS * 4);
 
       await expect(upload).resolves.toEqual([]);
+      expect(states().at(-1)).toBe('sending');
       const [first, ...again] = server.keysFor(CreatePantryDocument);
       expect(first).toEqual(expect.any(String));
-      expect(again).toEqual([first]);
+      expect(again).toEqual(Array(TRIES_UNTIL_STUCK).fill(first));
     });
 
     it('waits as long as a rate limit says before sending again', async () => {
@@ -998,7 +1269,7 @@ describe('sending the phone’s rows to an account', () => {
       await server.release(CreatePantryDocument);
       await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
       expect(progress).toHaveBeenLastCalledWith(
-        expect.objectContaining({ waiting: true }),
+        expect.objectContaining({ state: 'offline' }),
       );
       expect(server.requestsFor(CreatePantryDocument)).toHaveLength(1);
 

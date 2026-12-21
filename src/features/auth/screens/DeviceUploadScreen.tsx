@@ -6,12 +6,19 @@ import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { Screen } from '#components/templates/Screen';
 import { authTestIDs } from '#features/auth/testIDs';
-import { useTranslation } from '#i18n';
-import { useDeviceUploadStep } from '../hooks/useDeviceUploadStep';
+import { useTranslation, type TranslationKey } from '#i18n';
+import { useDeviceUploadStep, type Stall } from '../hooks/useDeviceUploadStep';
+
+const STALLED: Record<Stall, TranslationKey> = {
+  offline: 'deviceUpload.waiting',
+  stuck: 'deviceUpload.stuck',
+  stopped: 'deviceUpload.stopped',
+};
 
 /**
  * The phone's own data on its way to the account signed in. It has no way
- * past: until the account holds the rows, they are no one's but the phone's.
+ * past, and a way back only while adding isn't moving: signed out part-way, a
+ * later upload may come in as a second home.
  */
 export const DeviceUploadScreen = () => {
   const { t } = useTranslation();
@@ -101,6 +108,11 @@ export const DeviceUploadScreen = () => {
                 ) : (
                   <Text role="body">{row.kind}</Text>
                 )}
+                {row.isPartial ? (
+                  <Text role="footnote" tone="secondary">
+                    {t('deviceUpload.detailsNotAdded')}
+                  </Text>
+                ) : null}
               </View>
             ))}
           </View>
@@ -109,7 +121,7 @@ export const DeviceUploadScreen = () => {
     );
   }
 
-  const progress = step.progress;
+  const { progress, stall } = step;
   const progressLabel = progress
     ? t('deviceUpload.progress', {
         answered: progress.answered,
@@ -117,17 +129,51 @@ export const DeviceUploadScreen = () => {
       })
     : '';
   return (
-    <Screen testID={authTestIDs.deviceUploadScreen} scroll="scroll">
+    <Screen
+      testID={authTestIDs.deviceUploadScreen}
+      scroll="scroll"
+      footer={
+        stall ? (
+          <View style={styles.footer}>
+            {stall === 'stopped' ? (
+              <Button
+                title={t('labels.tryAgain')}
+                onPress={step.tryAgain}
+                fullWidth
+                testID={authTestIDs.deviceUploadTryAgainButton}
+              />
+            ) : null}
+            <Button
+              title={t('deviceUpload.signOut')}
+              onPress={step.signOut}
+              loading={step.isFinishing}
+              variant="secondary"
+              fullWidth
+              testID={authTestIDs.deviceUploadSignOutButton}
+            />
+          </View>
+        ) : undefined
+      }
+    >
       <View style={styles.message}>
-        <Icon name="cloud-upload-outline" size="2xl" tone="primary" />
+        <Icon
+          name={stall ? 'cloud-offline-outline' : 'cloud-upload-outline'}
+          size="2xl"
+          tone={stall ? 'warning' : 'primary'}
+        />
         <Text role="title" accessibilityRole="header" align="center">
-          {t('deviceUpload.sendingTitle')}
+          {stall
+            ? t('deviceUpload.stalledTitle')
+            : t('deviceUpload.sendingTitle')}
         </Text>
         <Text role="body" tone="secondary" align="center">
-          {progress?.waiting
-            ? t('deviceUpload.waiting')
-            : t('deviceUpload.sendingBody')}
+          {stall ? t(STALLED[stall]) : t('deviceUpload.sendingBody')}
         </Text>
+        {stall ? (
+          <Text role="body" tone="secondary" align="center">
+            {t('deviceUpload.signOutKeeps')}
+          </Text>
+        ) : null}
         <View style={styles.progress} testID={authTestIDs.deviceUploadProgress}>
           <ProgressBar
             value={

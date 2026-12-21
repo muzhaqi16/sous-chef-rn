@@ -1,6 +1,7 @@
 import {
   leftOut,
   sendOf,
+  sentInside,
   uploadOf,
   type DeviceUploads,
 } from '#apollo/deviceUpload/deviceUploads';
@@ -14,6 +15,7 @@ import { SAVED_RECIPE_TABLE } from '#entities/recipe/savedRecipeRows.generated';
 import {
   AddRecipeToFavoritesDocument,
   CreateRecipeDocument,
+  UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import {
   RecipeStatus,
@@ -90,19 +92,57 @@ function recipeInputOf(
 /** Recipes with their ingredients and steps, then the ones saved. */
 export const RECIPE_DEVICE_UPLOADS = {
   recipe: uploadOf(RECIPE_TABLE, {
+    kindKey: 'recipe',
+    leavesOut: {
+      averageRating: 'The server works it out',
+      catalogScore: 'The server works it out',
+      healthScore: 'The server works it out',
+      likes: 'The server works it out',
+      nutritionPerServing:
+        'Its calories are sent, and the server works out the rest',
+      rating1Count: 'The server works it out',
+      rating2Count: 'The server works it out',
+      rating3Count: 'The server works it out',
+      rating4Count: 'The server works it out',
+      rating5Count: 'The server works it out',
+      totalReviews: 'The server works it out',
+      createdBy: 'It is the account’s',
+      dataAttributions: 'The server credits its sources',
+      isExternal: 'The phone makes none',
+      sourceMapping: 'The phone makes none',
+      forkedFrom: 'No create states it',
+      forkedFromId: 'No create states it',
+      imageUrl: 'A photo needs an account',
+      'instructions.number': 'Their order states it',
+      latestRevision: 'A review needs an account',
+      pendingRevision: 'A review needs an account',
+      publishedAt: 'A review needs an account',
+      reviewNote: 'A review needs an account',
+    },
     after: [],
-    sends: (recipe, { rowsOf }) => [
-      sendOf(CreateRecipeDocument, {
+    sends: (recipe, { rowsOf }) => ({
+      create: sendOf(CreateRecipeDocument, {
         input: recipeInputOf(recipe, rowsOf(RECIPE_INGREDIENT_TABLE)),
       }),
-    ],
+      details: [],
+    }),
     label: recipe => recipe.name,
   }),
-  recipe_ingredient: leftOut('Sent inside its recipe’s create'),
+  recipe_ingredient: sentInside(RECIPE_INGREDIENT_TABLE, 'recipe', {
+    id: 'The server names it',
+    imageUrl: 'A photo needs an account',
+    item: 'The line’s name states it: the phone’s item ids are its own',
+  }),
   saved_recipe: uploadOf(SAVED_RECIPE_TABLE, {
+    kindKey: 'saved_recipe',
+    leavesOut: {
+      cookedCount: 'No input states it',
+      lastCookedAt: 'No input states it',
+      recipe: 'recipeId states it',
+    },
     after: ['recipe'],
-    sends: saved => [
-      sendOf(AddRecipeToFavoritesDocument, {
+    sends: saved => ({
+      create: sendOf(AddRecipeToFavoritesDocument, {
         input: {
           id: saved.id,
           recipeId: saved.recipeId,
@@ -111,7 +151,18 @@ export const RECIPE_DEVICE_UPLOADS = {
           tags: saved.tags,
         },
       }),
-    ],
+      details:
+        saved.personalRating === null
+          ? []
+          : [
+              sendOf(UpdateFavoriteRecipeDocument, {
+                input: {
+                  recipeId: saved.recipeId,
+                  personalRating: saved.personalRating,
+                },
+              }),
+            ],
+    }),
     needs: saved => [{ table: 'recipe', id: saved.recipeId }],
     label: saved => saved.recipe?.name ?? '',
   }),

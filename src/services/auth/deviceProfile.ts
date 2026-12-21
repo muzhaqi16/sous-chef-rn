@@ -3,11 +3,9 @@ import { requireApolloClient } from '#apollo/clientRegistry';
 import {
   phoneRowCount,
   runDeviceUpload,
+  uploadNotAdded,
 } from '#apollo/deviceUpload/runDeviceUpload';
-import type {
-  NotAdded,
-  UploadProgress,
-} from '#apollo/deviceUpload/uploadDeviceRows';
+import type { UploadProgress } from '#apollo/deviceUpload/uploadDeviceRows';
 import { heldReplica } from '#replica/heldReplica';
 import { resetReplica } from '#replica/localReplica';
 import { confirmDeletePhoneData } from '#services/destructiveConfirm';
@@ -129,7 +127,9 @@ const handOverRows = async (): Promise<void> => {
   heldReplica()?.setOwnsRows(false);
   resetSessionScopedStores();
   forgetDeviceProfile();
-  await rereadAccountRow(requireApolloClient());
+  const account = await rereadAccountRow(requireApolloClient());
+  // A launch that finishes this has no upload left to say what the account took.
+  if (account?.isOnboarded) updateSignedInUser({ isOnboarded: true });
   setDeviceUpload(null);
   // Where the sign-in goes on, as `handleLogin` routes it.
   const user = signedInUser();
@@ -151,7 +151,7 @@ async function leaveToAccount(end: DeviceProfileEnd): Promise<void> {
   const stored = storedDeviceProfile();
   if (!stored) return;
   if (!stored.leaving) {
-    const refused = stored.upload?.notAdded.length ?? 0;
+    const refused = uploadNotAdded().filter(row => !row.isPartial).length;
     const sent = phoneRowCount() - refused;
     markDeviceProfileLeaving(end);
     Telemetry.trackEvent(
@@ -195,8 +195,14 @@ let reportProgress: (progress: UploadProgress) => void = () => {};
 
 const send = async (): Promise<void> => {
   const stored = storedDeviceProfile();
-  await runDeviceUpload(progress => reportProgress(progress));
-  if (stored?.upload?.account === 'new' && stored.profile.isOnboarded) {
+  const notAdded = await runDeviceUpload(progress => reportProgress(progress));
+  // Refused, the account's own row says it, read as the phone's go.
+  const isAccountWhole = !notAdded.some(({ table }) => table === 'account');
+  if (
+    stored?.upload?.account === 'new' &&
+    stored.profile.isOnboarded &&
+    isAccountWhole
+  ) {
     updateSignedInUser({ isOnboarded: true });
   }
   moveUploadTo('sent');
@@ -227,8 +233,7 @@ export function sendPhoneData(
 }
 
 /** What the account didn't take, for the person to see before the phone's copy goes. */
-export const phoneDataNotAdded = (): readonly NotAdded[] =>
-  storedDeviceProfile()?.upload?.notAdded ?? [];
+export const phoneDataNotAdded = uploadNotAdded;
 
 /** The person has seen how the upload ended: the account's copy replaces the phone's. */
 export function finishDeviceUpload(): Promise<void> {
