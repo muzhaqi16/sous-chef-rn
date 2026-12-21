@@ -919,8 +919,8 @@ describe('what a search says', () => {
 
   describe('while the API is out', () => {
     /** The tab with Tomato soup and Bean stew shown, the API then lost. */
-    const outage = async () => {
-      const { server } = await openRecipes();
+    const outage = async (visit?: Visit) => {
+      const { server } = await openRecipes(visit);
       server
         .fails(
           SearchRecipesConnectionDocument,
@@ -950,6 +950,17 @@ describe('what a search says', () => {
       expect(alertService.alert).not.toHaveBeenCalled();
       expect(screen.getByText('Tomato soup')).toBeTruthy();
       expect(screen.queryByText('Bean stew')).not.toBeOnTheScreen();
+    });
+
+    it('shows no filter over the ideas it narrows, which took none', async () => {
+      const server = await outage({ profile: { maxCookTimeMinutes: 30 } });
+
+      await searched(server, 'soup');
+
+      expect(screen.getByText('Tomato soup')).toBeTruthy();
+      expect(
+        screen.queryByTestId(recipesTestIDs.activeFiltersSummary),
+      ).not.toBeOnTheScreen();
     });
 
     it('says a wider search needs the connection when nothing shown matches', async () => {
@@ -1187,6 +1198,42 @@ describe('the filters', () => {
         filters: {},
       });
       expect(screen.getByLabelText('Eggs, Spinach')).toBeTruthy();
+    });
+
+    it('find nothing while the API is out, which it says, keeping the ingredients and filters until it is back', async () => {
+      const { server, user } = await eggsAndSpinachForDinner([FRITTATA]);
+      server.fails(
+        CatalogRecipesByIngredientsDocument,
+        new Error('Network request failed'),
+        { times: 1 },
+      );
+      await act(async () => {
+        useStore.setState({ apiReachable: false });
+      });
+
+      await filtersPicked(user, [
+        t('recipeFilters.cookTimeOption', { minutes: 15 }),
+      ]);
+      await allAnswered(server);
+
+      expect(screen.getByText(t('errors.notAvailableOffline'))).toBeTruthy();
+      for (const { name } of [SOUP, STEW, FRITTATA]) {
+        expect(screen.queryByText(name)).not.toBeOnTheScreen();
+      }
+      expect(screen.getByLabelText('Eggs, Spinach')).toBeTruthy();
+      expect(
+        screen.getByTestId(recipesTestIDs.activeFiltersSummary),
+      ).toBeTruthy();
+
+      await act(async () => {
+        useStore.setState({ apiReachable: true });
+      });
+      await allAnswered(server);
+      expect(searches(server).at(-1)).toEqual({
+        ...EGGS_AND_SPINACH,
+        filters: { ...VEGETARIAN_DINNER, maxReadyTimeMinutes: 15 },
+      });
+      expect(screen.getByText('Spinach frittata')).toBeTruthy();
     });
 
     it('go again with the same ingredients on a pull after a search that failed', async () => {

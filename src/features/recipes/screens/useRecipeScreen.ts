@@ -144,9 +144,12 @@ export function useRecipeScreen() {
 
   // ── Derived display state ──
   const showSearchResults = searchPerformed && searchResults.length > 0;
+  // Out of the API's reach, a text search narrows the ideas by its words. A
+  // search by ingredients has none, and no idea answers it.
+  const narrowsIdeas =
+    waitingForApi && searchQuery !== '' && !showSearchResults;
   const showDiscovery =
-    (!searchPerformed || (waitingForApi && !showSearchResults)) &&
-    discovery.rows.length > 0;
+    (!searchPerformed || narrowsIdeas) && discovery.rows.length > 0;
 
   // The whole list is shown; pagination is real, not a client-side slice.
   const searchItems = showSearchResults ? searchResults : [];
@@ -317,8 +320,12 @@ export function useRecipeScreen() {
     searchHasMore,
     loadMoreSearch,
     selectedIngredients,
-    /** The search shown took the filters, so they show over it. */
-    searchFiltered: recipeSearch.filtered,
+    /**
+     * The search shown took the filters, so they show over it; rows narrowed
+     * while the API is out did not.
+     */
+    searchFiltered:
+      recipeSearch.filtered && !(waitingForApi && items.length > 0),
 
     // Display
     showSearchResults,
