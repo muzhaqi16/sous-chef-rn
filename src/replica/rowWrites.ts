@@ -296,12 +296,15 @@ export class RowWrites implements LocalEffects {
     const mutator = answered ? this.mutators[answered.operationName] : null;
     const named = answered ? mutator?.removes?.(answered) ?? [] : [];
     const landed = this.rowsIn(data);
-    // A row the answer states is the server's, whatever the write took away.
+    // A row the answer states is the server's, unless the write names it gone:
+    // a removal may answer the row it removed.
     const stated = new Set(
       landed
         .filter(({ row }) => statesRow(row))
         .map(({ table, row }) => keyOf(table, row.id)),
     );
+    for (const { table, id: rowId } of named)
+      stated.delete(keyOf(table, rowId));
     const taken = [
       ...named,
       ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),

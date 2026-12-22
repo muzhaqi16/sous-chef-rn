@@ -22,7 +22,8 @@ import {
   type Priority,
   type RecurringPattern,
 } from '#graphql/generated/schemaTypes';
-import { heldReplica } from '#replica/heldReplica';
+import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { reachOf } from '#replica/localReplica';
 import {
   landLines,
@@ -581,3 +582,12 @@ export const noShoppingLists: Seed = {
     landLists([]);
   },
 };
+
+/** The line `id`, gone from the device, as a write or another member takes it. */
+export const aLineTakenOff = (id: string): Seed => ({
+  land() {
+    heldReplicaWrites()?.applyServer({
+      removed: [{ table: SHOPPING_LIST_ITEM_TABLE.name, id }],
+    });
+  },
+});

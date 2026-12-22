@@ -59,6 +59,10 @@ const MUTATORS: RowMutatorTable = {
     apply: (edit, { variables }) => edit.remove(LINE, String(variables.id)),
     removes: ({ variables }) => [{ table: 'line', id: String(variables.id) }],
   },
+  // Takes the row from view, and leaves what becomes of it to the answer.
+  HideLine: {
+    apply: (edit, { variables }) => edit.remove(LINE, String(variables.id)),
+  },
   // Answered with a whole list: what it leaves out is gone on the server.
   Tidy: {
     apply: () => undefined,
@@ -389,16 +393,27 @@ describe('a write restored before its rows', () => {
 });
 
 describe('a write that took a row away', () => {
+  const answeredWhole = {
+    line: { __typename: 'Line', id: 'a', version: 4, name: 'Oat milk' },
+  };
+
   it('keeps it when the answer states it', () => {
-    const remove = write('RemoveLine', { id: 'a' });
-    rows.begin(remove);
+    const hide = write('HideLine', { id: 'a' });
+    rows.begin(hide);
     expect(shown('a')).toBeNull();
 
-    rows.confirm(remove.id, {
-      line: { __typename: 'Line', id: 'a', version: 4, name: 'Oat milk' },
-    });
+    rows.confirm(hide.id, answeredWhole);
 
     expect(shown('a')).toMatchObject({ version: 4, name: 'Oat milk' });
+  });
+
+  it('lets it go when the write names it gone, though the answer states it', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.confirm(remove.id, answeredWhole);
+
+    expect(shown('a')).toBeNull();
   });
 
   it('lets it go when the answer names only its key', () => {

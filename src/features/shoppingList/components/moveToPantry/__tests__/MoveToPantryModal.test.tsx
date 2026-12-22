@@ -15,6 +15,7 @@ import {
 import { theReference } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
+  aLineTakenOff,
   aListLine,
   aShoppingList,
   type ShoppingListLineSeed,
@@ -566,15 +567,20 @@ describe('MoveToPantryModal', () => {
       expect(onClose).toHaveBeenCalled();
     });
 
-    it('stays open when the move is refused', async () => {
+    it('keeps what was typed when the move is refused, though the line left the list as it was sent', async () => {
       const { onConfirm, onClose } = await openWithPurchase({
-        onConfirm: jest.fn().mockResolvedValue(false),
+        onConfirm: jest.fn(async () => {
+          seedDevice(aLineTakenOff(LINE_ID));
+          return false;
+        }),
       });
+      typeQuantity('3');
 
       await confirm();
 
       expect(onConfirm).toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
+      expect(quantityInput()).toHaveDisplayValue('3');
     });
 
     it('sends a whole count of jars with their size as packages', async () => {
