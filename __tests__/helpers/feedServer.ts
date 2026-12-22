@@ -287,18 +287,28 @@ const batched =
     };
   };
 
+/** What a client gives once the test that made it has ended. */
+const afterItsTest = fault('ANSWERED_AFTER_ITS_TEST');
+
+// MockLink answers 20–50 ms after the request, so a read sent as a test ends is
+// answered in the next one: only the test that made the client records it.
 const mock = <TData, TVariables extends OperationVariables>(
+  madeIn: string | undefined,
   query: TypedDocumentNode<TData, TVariables>,
   respond: (variables: TVariables) => Answer,
 ): MockLink.MockedResponse =>
   completeMockedResponse({
     request: { query, variables: () => true },
     maxUsageCount: Number.POSITIVE_INFINITY,
-    result: respond,
+    result: (variables: TVariables) =>
+      expect.getState().currentTestName === madeIn
+        ? respond(variables)
+        : afterItsTest,
   });
 
 /** Answers from the schema, so a row is as complete as the server's. */
 export function clientOver(server: Partial<Server>): ApolloClient {
+  const madeIn = expect.getState().currentTestName;
   return new ApolloClient({
     cache: makeCache(),
     dataMasking: true,
@@ -306,59 +316,66 @@ export function clientOver(server: Partial<Server>): ApolloClient {
     link: ApolloLink.from([
       gate,
       new MockLink([
-        mock(FeedScopesDocument, ({ after, kinds }) => {
+        mock(madeIn, FeedScopesDocument, ({ after, kinds }) => {
           scopeReads.push({ kinds });
           return (server.scopes ?? (() => listed([])))(after ?? null);
         }),
-        mock(ListFeedChangesDocument, ({ input }) => {
+        mock(madeIn, ListFeedChangesDocument, ({ input }) => {
           pulls.push(input);
           return (server.pull ?? (() => pulled([])))(input);
         }),
         mock(
+          madeIn,
           ListFeedSnapshotDocument,
           batched(server.snapshot ?? (() => wholeList([]))),
         ),
-        mock(PantryReplicaChangesDocument, ({ input }) => {
+        mock(madeIn, PantryReplicaChangesDocument, ({ input }) => {
           pantryPulls.push(input);
           return (server.pantryPull ?? (() => pulled([])))(input);
         }),
         mock(
+          madeIn,
           PantryReplicaSnapshotDocument,
           batched(server.pantrySnapshot ?? (() => wholeList([]))),
         ),
-        mock(HomeReplicaChangesDocument, ({ input }) => {
+        mock(madeIn, HomeReplicaChangesDocument, ({ input }) => {
           homePulls.push(input);
           return (server.homePull ?? (() => pulled([])))(input);
         }),
         mock(
+          madeIn,
           HomeReplicaSnapshotDocument,
           batched(server.homeSnapshot ?? (() => wholeList([]))),
         ),
-        mock(MealPlanFeedChangesDocument, ({ input }) =>
+        mock(madeIn, MealPlanFeedChangesDocument, ({ input }) =>
           (server.planPull ?? (() => pulled([])))(input),
         ),
         mock(
+          madeIn,
           MealPlanFeedSnapshotDocument,
           batched(server.planSnapshot ?? (() => wholeList([]))),
         ),
-        mock(UserFeedChangesDocument, ({ input }) =>
+        mock(madeIn, UserFeedChangesDocument, ({ input }) =>
           (server.accountPull ?? (() => pulled([])))(input),
         ),
         mock(
+          madeIn,
           UserFeedSnapshotDocument,
           batched(server.accountSnapshot ?? (() => wholeList([]))),
         ),
-        mock(RecipeFeedChangesDocument, ({ input }) =>
+        mock(madeIn, RecipeFeedChangesDocument, ({ input }) =>
           (server.recipePull ?? (() => pulled([])))(input),
         ),
         mock(
+          madeIn,
           RecipeFeedSnapshotDocument,
           batched(server.recipeSnapshot ?? (() => wholeList([]))),
         ),
-        mock(ReferenceFeedChangesDocument, ({ input }) =>
+        mock(madeIn, ReferenceFeedChangesDocument, ({ input }) =>
           (server.referencePull ?? (() => pulled([])))(input),
         ),
         mock(
+          madeIn,
           ReferenceFeedSnapshotDocument,
           batched(server.referenceSnapshot ?? (() => wholeList([]))),
         ),
