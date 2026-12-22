@@ -6,6 +6,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { InlineAutocomplete } from '#features/catalog/components/InlineAutocomplete';
 import { t } from '#i18n';
 import { useStore } from '#store';
+import { sizes } from '#theme/foundations/sizes';
 
 interface Row {
   id: string;
@@ -155,6 +156,18 @@ describe('InlineAutocomplete', () => {
     fireEvent(screen.getByTestId('unit-input'), 'endEditing');
 
     expect(onEndEditing).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers each suggestion at the least height a touch needs', () => {
+    render(<InlineAutocomplete {...field} items={['kg']} testID="unit" />);
+    fireEvent.changeText(screen.getByTestId('unit'), 'k');
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+
+    expect(screen.getByRole('button', { name: 'kg' })).toHaveStyle({
+      minHeight: sizes.touchTarget.min,
+    });
   });
 
   describe('reserveDropdownSpace', () => {

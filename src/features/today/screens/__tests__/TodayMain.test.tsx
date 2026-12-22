@@ -870,7 +870,10 @@ describe("Today's +", () => {
       .setup()
       .press(screen.getByRole('menuitem', { name: entry }));
 
-    expect(screen.getByTestId(kitTestIDs.tab(tab))).toBeSelected();
+    // Recipes' own menu hides the bar behind it.
+    expect(
+      screen.getByTestId(kitTestIDs.tab(tab), { includeHiddenElements: true }),
+    ).toBeSelected();
     expect(started()).toBeVisible();
   });
 });

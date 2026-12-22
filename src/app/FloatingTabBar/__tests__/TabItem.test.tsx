@@ -50,6 +50,7 @@ describe('TabItem', () => {
     expect(screen.getByText('Recipe')).toBeOnTheScreen();
   });
 
+  // Measured at half its size, which Android never enlarges less than the rest.
   it("tells the bar the room its label has and the label's full width", () => {
     const onLabelRoom = jest.fn();
     const onLabelWidth = jest.fn();
@@ -67,7 +68,7 @@ describe('TabItem', () => {
     if (!fullWidth) throw new Error('no full-width label');
 
     fireEvent(shown, 'layout', { nativeEvent: { layout: { width: 64 } } });
-    fireEvent(fullWidth, 'layout', { nativeEvent: { layout: { width: 80 } } });
+    fireEvent(fullWidth, 'layout', { nativeEvent: { layout: { width: 40 } } });
 
     expect(onLabelRoom).toHaveBeenCalledWith(64);
     expect(onLabelWidth).toHaveBeenCalledWith(80);

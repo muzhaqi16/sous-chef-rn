@@ -1,0 +1,46 @@
+# On its side a phone is too short for the add menu and for Plan's calendar
+# above its meals: the menu scrolls to its farthest entry, and Plan's calendar
+# scrolls away to show its last meal section. Leaves the device upright on the
+# Today tab.
+appId: dev.souschef.app
+name: Reach the ends in landscape (subflow)
+tags:
+  - subflow
+---
+- tapOn:
+    id: tab-today
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd
+- tapOn:
+    id: tab-bar-add-button
+- waitForAnimationToEnd
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-08-landscape-add-menu
+- scrollUntilVisible:
+    element:
+      id: tab-bar-add-action-recipe
+    direction: UP
+    visibilityPercentage: 100
+- tapOn:
+    id: tab-bar-add-button
+- tapOn:
+    id: tab-mealplan
+- extendedWaitUntil:
+    visible:
+      id: meal-plan-screen
+    timeout: 30000
+- swipe:
+    direction: UP
+- swipe:
+    direction: UP
+- waitForAnimationToEnd
+- assertNotVisible:
+    id: week-strip
+- assertVisible: Dinner
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-09-landscape-meal-plan
+- setOrientation: PORTRAIT
+- tapOn:
+    id: tab-today
+- extendedWaitUntil:
+    visible:
+      id: today-screen
+    timeout: 10000

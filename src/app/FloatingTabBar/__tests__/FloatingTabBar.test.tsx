@@ -8,7 +8,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => mockWindow,
 }));
-import type { StyleProp, ViewStyle } from 'react-native';
+import { PixelRatio, type StyleProp, type ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import {
   act,
@@ -215,7 +215,7 @@ describe('FloatingTabBar', () => {
     const menuReadsOpen = () =>
       addButton().props.accessibilityLabel === t('labels.close');
 
-    it('opens the menu instead of running a handler, and closes it again', async () => {
+    it('opens the menu over the bar instead of running a handler, and closes it again', async () => {
       const menu = [entry('Link'), entry('Photo')];
       const user = userEvent.setup();
       renderTabBar({ menu });
@@ -223,9 +223,15 @@ describe('FloatingTabBar', () => {
       await user.press(addButton());
       expect(menuReadsOpen()).toBe(true);
       expect(menu[0]?.onPress).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: t('labels.pantry') }),
+      ).toBeNull();
 
       await user.press(addButton());
       expect(menuReadsOpen()).toBe(false);
+      expect(
+        screen.getByRole('button', { name: t('labels.pantry') }),
+      ).toBeOnTheScreen();
     });
 
     it('shows the entries while open and runs a picked one, closing', async () => {
@@ -415,13 +421,22 @@ describe('FloatingTabBar', () => {
           .getAllByText(t(key), { includeHiddenElements: true })
           .find(text => text !== label);
         if (!fullWidth) throw new Error(`no full-width ${route} label`);
-        fireEvent(fullWidth, 'layout', { nativeEvent: { layout: { width } } });
+        // The hidden label is measured at half its size.
+        fireEvent(fullWidth, 'layout', {
+          nativeEvent: { layout: { width: width / 2 } },
+        });
       });
 
       expect(typeof fullSize).toBe('number');
       const sizes = labels.map((_, index) => fontSizeOf(index));
       expect(new Set(sizes).size).toBe(1);
-      expect(sizes[0]).toBe(Number(fullSize) / 2);
+      // Android rounds a text size up to a whole pixel, and it still fits.
+      const pixels = PixelRatio.get();
+      const drawn = Math.ceil(Number(sizes[0]) * pixels);
+      expect((120 * drawn) / (Number(fullSize) * pixels)).toBeLessThanOrEqual(
+        60,
+      );
+      expect(sizes[0]).toBeGreaterThan(Number(fullSize) * 0.45);
     });
 
     it('keeps its height when labels are hidden, and the add button stays put', () => {
@@ -456,6 +471,28 @@ describe('FloatingTabBar', () => {
       expect(addButtonBottom()).toBeGreaterThanOrEqual(
         barBottom + TAB_BAR_HEIGHT,
       );
+    });
+
+    it('keeps enlarged labels small enough for a short window', () => {
+      mockWindow.fontScale = 2;
+      withWindow(915, 411);
+      renderTabBar();
+      const shown = DEFAULT_ROUTES.map(route => {
+        const [label, whole] = within(screen.getByTestId(kitTestIDs.tab(route)))
+          .getAllByText(/./, { includeHiddenElements: true })
+          .filter(text => text.props.numberOfLines === 1);
+        if (!label || !whole) throw new Error(`no ${route} labels`);
+        fireEvent(label, 'layout', { nativeEvent: { layout: { width: 90 } } });
+        fireEvent(whole, 'layout', { nativeEvent: { layout: { width: 20 } } });
+        return label;
+      });
+
+      for (const label of shown) {
+        const { fontSize = 0 } = StyleSheet.flatten(label.props.style) ?? {};
+        // The phone doubles it: at most 1.15 times the default 14.
+        expect(fontSize * 2).toBeCloseTo(14 * 1.15);
+      }
+      mockWindow.fontScale = 1;
     });
 
     it('lifts the + above a bar a wrapped label grew', () => {

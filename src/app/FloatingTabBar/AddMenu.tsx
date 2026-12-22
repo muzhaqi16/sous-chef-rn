@@ -2,7 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import {
   AccessibilityInfo,
   BackHandler,
+  ScrollView,
   View,
+  type ScrollViewInstance,
   type ViewInstance,
 } from 'react-native';
 import Animated, {
@@ -28,6 +30,8 @@ interface AddMenuProps {
   fade: SharedValue<number>;
   /** Distance from the window's bottom to the `+`. */
   buttonBottom: number;
+  /** The `+`'s own `right`, which landscape moves inward. */
+  buttonRightStyle?: React.ComponentProps<typeof Animated.View>['style'];
   onClose: () => void;
 }
 
@@ -43,9 +47,11 @@ export const AddMenu: React.FC<AddMenuProps> = ({
   open,
   fade,
   buttonBottom,
+  buttonRightStyle,
   onClose,
 }) => {
   const firstEntryRef = useRef<ViewInstance>(null);
+  const scrollerRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -88,88 +94,128 @@ export const AddMenu: React.FC<AddMenuProps> = ({
         />
       </Animated.View>
       {open ? (
-        <View style={styles.menu(buttonBottom)} accessibilityRole="menu">
-          {stacked.map((action, index) => (
-            <Animated.View
-              key={action.key}
-              entering={FadeInDown.duration(motion.timing.FAST).delay(
-                (stacked.length - 1 - index) * STAGGER_MS,
-              )}
-              exiting={FadeOut.duration(motion.timing.INSTANT)}
-            >
-              <Pressable
-                ref={index === stacked.length - 1 ? firstEntryRef : undefined}
-                testID={action.testID ?? kitTestIDs.tabBarAddAction(action.key)}
-                style={styles.entry}
-                disabled={!!action.disabledReason}
-                accessibilityRole="menuitem"
-                accessibilityLabel={
-                  action.disabledReason
-                    ? `${action.label}, ${action.disabledReason}`
-                    : action.label
-                }
-                accessibilityState={{ disabled: !!action.disabledReason }}
-                onPress={() => {
-                  onClose();
-                  action.onPress();
-                }}
+        <Animated.View
+          style={[styles.menu(buttonBottom), buttonRightStyle]}
+          pointerEvents="box-none"
+        >
+          <ScrollView
+            ref={scrollerRef}
+            testID={kitTestIDs.tabBarAddMenu}
+            accessibilityRole="menu"
+            style={styles.scroller}
+            contentContainerStyle={styles.entries}
+            // Opens on the entry nearest the `+`.
+            onContentSizeChange={() =>
+              scrollerRef.current?.scrollToEnd({ animated: false })
+            }
+          >
+            {stacked.map((action, index) => (
+              <Animated.View
+                key={action.key}
+                entering={FadeInDown.duration(motion.timing.FAST).delay(
+                  (stacked.length - 1 - index) * STAGGER_MS,
+                )}
+                exiting={FadeOut.duration(motion.timing.INSTANT)}
               >
-                <View style={styles.labelPill}>
-                  <Text
-                    role="label"
-                    tone={action.disabledReason ? 'tertiary' : 'primary'}
-                  >
-                    {action.label}
-                  </Text>
-                  {action.disabledReason ? (
-                    <Text role="footnote" tone="secondary">
-                      {action.disabledReason}
-                    </Text>
-                  ) : null}
-                </View>
-                <View
-                  style={[
-                    styles.entryButton,
-                    action.disabledReason ? styles.entryButtonDisabled : null,
-                  ]}
+                <Pressable
+                  ref={index === stacked.length - 1 ? firstEntryRef : undefined}
+                  testID={
+                    action.testID ?? kitTestIDs.tabBarAddAction(action.key)
+                  }
+                  style={styles.entry}
+                  disabled={!!action.disabledReason}
+                  accessibilityRole="menuitem"
+                  accessibilityLabel={
+                    action.disabledReason
+                      ? `${action.label}, ${action.disabledReason}`
+                      : action.label
+                  }
+                  accessibilityState={{ disabled: !!action.disabledReason }}
+                  onPress={() => {
+                    onClose();
+                    action.onPress();
+                  }}
                 >
-                  <Icon
-                    name={action.icon}
-                    library={action.iconLibrary}
-                    size="md"
-                    tone={action.disabledReason ? 'iconDisabled' : 'primary'}
-                  />
-                </View>
-              </Pressable>
-            </Animated.View>
-          ))}
-        </View>
+                  <View style={styles.labelPill}>
+                    <Text
+                      role="label"
+                      tone={action.disabledReason ? 'tertiary' : 'primary'}
+                    >
+                      {action.label}
+                    </Text>
+                    {action.disabledReason ? (
+                      <Text role="footnote" tone="secondary">
+                        {action.disabledReason}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View
+                    style={[
+                      styles.entryButton,
+                      action.disabledReason ? styles.entryButtonDisabled : null,
+                    ]}
+                  >
+                    <Icon
+                      name={action.icon}
+                      library={action.iconLibrary}
+                      size="md"
+                      tone={action.disabledReason ? 'iconDisabled' : 'primary'}
+                    />
+                  </View>
+                </Pressable>
+              </Animated.View>
+            ))}
+          </ScrollView>
+        </Animated.View>
       ) : null}
     </>
   );
 };
 
-const styles = StyleSheet.create(theme => ({
+const styles = StyleSheet.create((theme, rt) => ({
   scrim: {
     flex: 1,
     backgroundColor: theme.colors.black,
   },
-  // Each entry's button is centred over the `+`.
+  // From the status bar down to the `+`: the most the entries can take.
   menu: (buttonBottom: number) => ({
     position: 'absolute',
-    bottom: buttonBottom + theme.sizes.fab.md + theme.spacing.md,
+    top: rt.insets.top,
+    bottom: buttonBottom + theme.sizes.fab.md,
+    left: rt.insets.left,
+    right: theme.layout.pageGutter,
     zIndex: theme.zIndex.overlay,
-    right:
-      theme.layout.pageGutter + (theme.sizes.fab.md - theme.sizes.fab.sm) / 2,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+  }),
+  scroller: {
+    flexGrow: 0,
+    flexShrink: 1,
+    // Each entry's button is centred over the `+`.
+    marginRight:
+      (theme.sizes.fab.md - theme.sizes.fab.sm) / 2 - theme.spacing.md,
+  },
+  // The padding keeps the entries' shadows inside the scroller's clip.
+  entries: {
     alignItems: 'flex-end',
     gap: theme.spacing.md,
-  }),
+    padding: theme.spacing.md,
+  },
+  // As wide as the screen allows, so a long label wraps: the scroller takes its
+  // width from its content.
   entry: {
+    maxWidth:
+      rt.screen.width -
+      rt.insets.left -
+      rt.insets.right -
+      theme.layout.pageGutter * 2 -
+      (theme.sizes.fab.md - theme.sizes.fab.sm) / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
   },
   labelPill: {
+    flexShrink: 1,
     alignItems: 'flex-end',
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,

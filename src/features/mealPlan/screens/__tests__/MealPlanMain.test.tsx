@@ -1,4 +1,5 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
+import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
@@ -272,6 +273,39 @@ describe('the meal plan tab', () => {
     expect(
       screen.getByLabelText(t('calendarToggle.collapseToWeek')),
     ).toBeTruthy();
+  });
+});
+
+/** Turns the phone, as the system reports it. */
+const turnTo = (width: number, height: number) =>
+  act(() => {
+    const size = { width, height, scale: 2, fontScale: 1 };
+    Dimensions.set({ window: size, screen: size });
+  });
+
+describe('the calendar and the meals', () => {
+  const upright = Dimensions.get('window');
+  afterEach(() => {
+    turnTo(upright.width, upright.height);
+  });
+
+  it('scroll as one on a phone on its side, keeping the day picked', async () => {
+    await openPlans();
+    const dayId = mealPlanTestIDs.weekStripDay(toDateKey(TODAY));
+    const inTheList = () =>
+      within(screen.getByTestId(mealPlanTestIDs.dayMealList)).queryByTestId(
+        dayId,
+      );
+    turnTo(411, 915);
+    expect(inTheList()).toBeNull();
+
+    turnTo(915, 411);
+    expect(inTheList()).toBeSelected();
+    expect(screen.getByText('Lasagna')).toBeVisible();
+
+    turnTo(411, 915);
+    expect(inTheList()).toBeNull();
+    expect(screen.getByTestId(dayId)).toBeSelected();
   });
 });
 

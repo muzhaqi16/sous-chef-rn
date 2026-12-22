@@ -6,6 +6,7 @@ import { DayMealList } from '#features/mealPlan/components/DayMealList';
 import { NutritionSummaryCard } from '#features/mealPlan/components/NutritionSummaryCard';
 import { PlanDinnersCard } from '#features/mealPlan/components/PlanDinnersCard';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
+import { useShortWindow } from '#hooks/ui/useShortWindow';
 import { useUsesWithoutAccount } from '#store/useAppStore';
 import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
@@ -26,7 +27,10 @@ interface MealPlanDayViewProps {
   onRefresh: () => void;
 }
 
-/** The plan's calendar, week or month, over the selected day's meals. */
+/**
+ * The plan's calendar, week or month, over the selected day's meals. In a short
+ * window it scrolls with them: held in place, it would leave them no room.
+ */
 export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
   figures,
   calendar,
@@ -39,9 +43,10 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
 }) => {
   const canEdit = !!onAddMeal;
   const withoutAccount = useUsesWithoutAccount();
+  const isShort = useShortWindow();
   const isMonth = calendar.viewMode === 'month';
 
-  return (
+  const dayPicker = (
     <>
       {isMonth ? (
         <MonthCalendar
@@ -70,7 +75,12 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         isExpanded={isMonth}
         onToggle={() => calendar.setViewMode(isMonth ? 'week' : 'month')}
       />
+    </>
+  );
 
+  return (
+    <>
+      {isShort ? null : dayPicker}
       <DayMealList
         selectedDate={calendar.selectedDate}
         dailyMeals={day.dailyMeals}
@@ -82,6 +92,7 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         onAddMeal={onAddMeal}
         refreshing={refreshing}
         onRefresh={onRefresh}
+        dayPicker={isShort ? dayPicker : undefined}
         listHeader={
           <>
             {onPlanDinners ? <PlanDinnersCard onPress={onPlanDinners} /> : null}

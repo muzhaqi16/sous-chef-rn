@@ -510,7 +510,9 @@ The rules are in `ui.md` § Gestures; the mechanisms:
   spinner drops from the scroll view's top edge and everything inside moves
   with the pull, so a header, search or filter tabs inside
   `ListHeaderComponent` would move with it; on every tab the spinner appears
-  below still chrome.
+  below still chrome. The exception is Plan in a window under 480 dp tall
+  (`useShortWindow`), a phone on its side: its calendar scrolls with the meals,
+  which it would otherwise leave no room.
 - **`SwipeAwareScrollComponent`** serves a standalone RNGH scroller offering
   pull-to-refresh as well as a FlashList, because of the host, not the list:
 

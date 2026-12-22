@@ -360,7 +360,10 @@ const styles = StyleSheet.create(theme => ({
   scrollView: {
     flex: 1,
   },
-  suggestion: {},
+  suggestion: {
+    minHeight: theme.sizes.touchTarget.min,
+    justifyContent: 'center',
+  },
   note: {
     padding: theme.spacing.md,
   },

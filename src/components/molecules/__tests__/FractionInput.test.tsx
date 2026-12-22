@@ -21,9 +21,31 @@ describe('FractionInput', () => {
     expect(screen.getByTestId('fraction-input')).toBeTruthy();
   });
 
-  it('displays label when provided', () => {
-    render(<FractionInput {...defaultProps} label="Amount" />);
+  it('is named by the label it shows, with required and its error', () => {
+    const { rerender } = render(
+      <FractionInput {...defaultProps} label="Amount" />,
+    );
     expect(screen.getByText('Amount')).toBeTruthy();
+    expect(screen.getByTestId('fraction-input')).toHaveProp(
+      'accessibilityLabel',
+      'Amount',
+    );
+
+    rerender(
+      <FractionInput
+        {...defaultProps}
+        label="Amount"
+        required
+        error="Enter an amount"
+      />,
+    );
+    const input = screen.getByTestId('fraction-input');
+    const spoken = 'Amount, required, Error: Enter an amount';
+    expect(input).toHaveProp('accessibilityLabel', spoken);
+    // TalkBack names a field through its label, so the label says it too.
+    const label = screen.getByText(/^Amount/);
+    expect(label).toHaveProp('nativeID', input.props.accessibilityLabelledBy);
+    expect(label).toHaveProp('accessibilityLabel', spoken);
   });
 
   it('displays placeholder text', () => {

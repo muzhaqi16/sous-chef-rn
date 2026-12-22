@@ -33,6 +33,11 @@ tags:
     when:
       true: ${TEXT_SIZE}
     commands:
+      # With enlarged text the options stack, the largest below the fold.
+      - scrollUntilVisible:
+          element:
+            id: appearance-font-scale-${TEXT_SIZE}
+          centerElement: true
       - tapOn:
           id: appearance-font-scale-${TEXT_SIZE}
       - assertVisible:

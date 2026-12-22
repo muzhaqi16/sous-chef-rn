@@ -45,7 +45,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - `scroll` and `none` pad by the bottom inset plus `pageBottom`; a `list` child reads `useScreenListInset()`.
 - Every scrolling page keeps a focused field above the keyboard; an action that must stay reachable while typing goes in `footer`.
 - `leadIn={false}` only where the first child brings its own lead-in.
-- A tab root's chrome sits above its list, never inside `ListHeaderComponent` and never as an overlay.
+- A tab root's chrome sits above its list, never inside `ListHeaderComponent` and never as an overlay; Plan's calendar scrolls with the meals in a window under 480 dp tall (`useShortWindow`).
 - A tab gives its `+` its add actions with `useTabBarAddMenu(actions)`.
 - Disabled, never hidden: an action that cannot run carries a `disabledReason`.
 - A screen shows each count once.

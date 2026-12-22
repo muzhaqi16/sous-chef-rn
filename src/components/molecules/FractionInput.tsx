@@ -9,6 +9,7 @@ import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
 import { Text } from '#components/atoms/Text';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { quantityKeypadTypesFractions } from '#utils/quantityKeypad';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
 interface FractionInputProps {
   value: string;
@@ -65,6 +66,13 @@ export const FractionInput: React.FC<FractionInputProps> = ({
     t(typesFractions ? 'labels.eG1114Or15' : 'labels.eG1Or15'),
   );
 
+  const shownError = hasError ? error ?? formatsHint : undefined;
+  const field = useLabelledField({
+    label,
+    required,
+    error: shownError,
+  });
+
   const variantStyles = styles.useVariants({
     focused: isFocused,
     error: hasError,
@@ -74,12 +82,14 @@ export const FractionInput: React.FC<FractionInputProps> = ({
   return (
     <FormFieldWrapper
       label={label ?? ''}
-      error={hasError ? error ?? formatsHint : undefined}
+      error={shownError}
       required={required}
+      labelProps={field.labelProps}
       inputTestID={testID}
     >
       <View style={variantStyles.row}>
         <QuantityTextInput
+          {...field.inputProps}
           ref={node => assignRef(ref, node)}
           style={variantStyles.input}
           value={value}

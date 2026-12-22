@@ -30,7 +30,7 @@ const ThemedCalendar = withUnistyles(Calendar, theme => ({
     calendarBackground: theme.colors.background,
     selectedDayBackgroundColor: theme.colors.primary,
     selectedDayTextColor: theme.colors.onPrimary,
-    todayTextColor: theme.colors.primary,
+    todayTextColor: theme.colors.primaryText,
     dayTextColor: theme.colors.textPrimary,
     textDisabledColor: theme.colors.textTertiary,
     dotColor: theme.colors.primary,
