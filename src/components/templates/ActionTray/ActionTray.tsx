@@ -18,7 +18,7 @@ import {
   type BottomSheetFooterProps,
   type BottomSheetScrollViewMethods,
 } from '@gorhom/bottom-sheet';
-import { Pressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet as UnistylesStyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
@@ -182,7 +182,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
         {showCloseButton ? (
           // RNGH's `Pressable`, as `ActionMenuRow`: the handle is gorhom's
           // drag surface, which wins a touch from RN's on Android.
-          <Pressable
+          <GesturePressable
             onPress={handleDismiss}
             style={styles.closeTarget}
             accessibilityRole="button"
@@ -193,7 +193,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
                 <Icon name="close" size="xs" tone="textSecondary" />
               </View>
             )}
-          </Pressable>
+          </GesturePressable>
         ) : null}
       </View>
     ) : null;

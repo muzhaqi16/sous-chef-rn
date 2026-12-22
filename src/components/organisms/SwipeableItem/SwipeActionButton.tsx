@@ -4,7 +4,7 @@ import { View } from 'react-native';
 // RNGH's Pressable (not the themed RN re-export). The action button sits in
 // RNGH Swipeable's underlay; RN's Pressable doesn't register with RNGH's
 // gesture coordinator, so taps on the revealed action are silently dropped.
-import { Pressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import Animated, {
   useAnimatedStyle,
   interpolate,
@@ -99,7 +99,7 @@ const SwipeActionButtonComponent: React.FC<SwipeActionButtonProps> = ({
   // RNGH Pressable (see import comment) instead of GestureDetector + Gesture.Tap()
   // — lighter weight and sufficient for simple tap actions on a Swipeable underlay.
   return (
-    <Pressable
+    <GesturePressable
       onPress={handlePress}
       style={buttonStyle}
       testID={testID}
@@ -111,7 +111,7 @@ const SwipeActionButtonComponent: React.FC<SwipeActionButtonProps> = ({
       ) : (
         content
       )}
-    </Pressable>
+    </GesturePressable>
   );
 };
 

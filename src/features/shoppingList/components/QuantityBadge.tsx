@@ -1,10 +1,10 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-// RNGH's Pressable, not the themed RN re-export: nested inside the row's RNGH
+// Not the themed RN re-export: nested inside the row's RNGH
 // Swipeable, only RNGH's native button captures the tap. An RN Pressable is in a
 // separate gesture system, so the tap fires both edit and row navigation.
-import { Pressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { StyleSheet } from 'react-native-unistyles';
 import type { RowThemeColors } from '#components/atoms/rowTheme';
 import {
@@ -74,7 +74,7 @@ export const QuantityBadge: React.FC<QuantityBadgeProps> = ({
     : null;
 
   return (
-    <Pressable
+    <GesturePressable
       testID={testID}
       onPress={onPress}
       disabled={isDisabled}
@@ -108,7 +108,7 @@ export const QuantityBadge: React.FC<QuantityBadgeProps> = ({
           </Text>
         )}
       </View>
-    </Pressable>
+    </GesturePressable>
   );
 };
 

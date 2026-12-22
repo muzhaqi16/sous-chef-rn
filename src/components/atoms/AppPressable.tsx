@@ -31,7 +31,7 @@ export interface AppPressableProps extends Omit<PressableProps, 'style'> {
  * Appends the `pressed` style to the caller's, so caller-owned variants survive.
  * Never wrap this (or its inner `Pressable`) with `withUnistyles` or rebuild it
  * on RNGH's — either freezes variants (unistyles#1109). Gesture composition
- * imports RNGH's `Pressable` at the call site instead.
+ * takes `GesturePressable` instead.
  */
 export const AppPressable: React.FC<AppPressableProps> = ({
   style,

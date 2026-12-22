@@ -486,7 +486,9 @@ The rules are in `ui.md` § Gestures; the mechanisms:
   ShadowTree, so function-style styles and theme switches work with no
   wrapper. RN's Pressable does not take part in RNGH's gesture system, which is
   why a control inside a `Swipeable`, a `GestureDetector` chain or
-  `RectButton`-style coordination takes RNGH's.
+  `RectButton`-style coordination takes `GesturePressable`, RNGH's with one
+  addition: RNGH reports TalkBack's double tap at (0, 0) and drops it until a
+  finger has pressed the control, so on Android the `activate` action takes it.
 - **A swipeable row in an RNGH scrollable host.** RNGH cancels a row's pending
   v3 gesture when a native scrollable takes the touch, so a drifting scroll
   does not open rows and a fling-stopping tap does not press one, over either

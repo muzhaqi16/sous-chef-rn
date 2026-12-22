@@ -939,6 +939,15 @@ const overrides = [
     },
   },
   {
+    // The wrapper IS the mechanism the gesture `Pressable` ban points at.
+    files: ['src/components/atoms/GesturePressable.tsx'],
+    rules: {
+      'no-restricted-imports': restrictedImports({
+        allow: { 'react-native-gesture-handler': ['Pressable'] },
+      }),
+    },
+  },
+  {
     // The two files that DEFINE the '#i18n' entry point.
     files: ['src/i18n/index.ts', 'src/i18n/config.ts'],
     rules: {
@@ -956,17 +965,17 @@ const overrides = [
             name: '#components/atoms/themedComponents',
             importNames: ['Pressable'],
             message:
-              "themedComponents' Pressable is RN's Pressable — inside a Swipeable use RNGH's: import { Pressable } from 'react-native-gesture-handler'.",
+              "themedComponents' Pressable is RN's Pressable — inside a Swipeable use GesturePressable from '#components/atoms/GesturePressable'.",
           },
           {
             name: '#components/atoms/AppPressable',
             message:
-              "AppPressable wraps RN's Pressable — inside a Swipeable use RNGH's Pressable from 'react-native-gesture-handler'.",
+              "AppPressable wraps RN's Pressable — inside a Swipeable use GesturePressable from '#components/atoms/GesturePressable'.",
           },
           {
             name: '#components/atoms/PressableScale',
             message:
-              "PressableScale wraps RN's Pressable — inside a Swipeable use RNGH's Pressable from 'react-native-gesture-handler'.",
+              "PressableScale wraps RN's Pressable — inside a Swipeable use GesturePressable from '#components/atoms/GesturePressable'.",
           },
         ],
       }),
@@ -1087,6 +1096,7 @@ const overrides = [
       'src/components/atoms/Icon.tsx',
       'src/components/molecules/Toast.tsx',
       'src/components/atoms/BottomSheetFormScrollView.tsx',
+      'src/components/atoms/GesturePressable.tsx',
     ],
     rules: {
       'no-restricted-imports': restrictedImports({

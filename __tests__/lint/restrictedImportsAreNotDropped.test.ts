@@ -92,6 +92,10 @@ const ALLOWED_DROPS: Record<string, string[]> = {
   'src/hooks/ui/useAnimatedTheme.ts': [
     'react-native-unistyles/reanimated#useAnimatedTheme',
   ],
+  // The wrapper IS the mechanism the gesture `Pressable` ban points at.
+  'src/components/atoms/GesturePressable.tsx': [
+    'react-native-gesture-handler#Pressable',
+  ],
   'src/components/molecules/Loading.tsx': ['react-native#ActivityIndicator'],
   'src/services/permissions/PermissionService.ts': [
     'react-native-permissions#*',

@@ -104,9 +104,9 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Gestures (§ Pressable & gestures)
 
-- The default `Pressable` comes from `#components/atoms/themedComponents`; inside a `Swipeable`, a `GestureDetector` chain or `RectButton`-style coordination, use RNGH's; RNGH's `ScrollView` only with RNGH gestures inside it, or for a horizontal scroller in a sheet.
+- The default `Pressable` comes from `#components/atoms/themedComponents`; inside a `Swipeable`, a `GestureDetector` chain or `RectButton`-style coordination, use `GesturePressable`, RNGH's with TalkBack's press; RNGH's `ScrollView` only with RNGH gestures inside it, or for a horizontal scroller in a sheet.
 - A horizontal scroller inside a gorhom sheet is RNGH's `ScrollView` (`ChipScrollRow`): RN's does not scroll there. (@gorhom/bottom-sheet 5.2.14, react-native-gesture-handler 3.5.1; seen on a device)
-- An RN `Pressable` inside a gorhom sheet on Android may drop its first tap: reproduce the drop before switching to RNGH's `Pressable`, with the themed row on an inner `View`. (@gorhom/bottom-sheet 5.2.14; not reproduced 2026-12-01)
+- An RN `Pressable` inside a gorhom sheet on Android may drop its first tap: reproduce the drop before switching to `GesturePressable`, with the themed row on an inner `View`. (@gorhom/bottom-sheet 5.2.14; not reproduced 2026-12-01)
 - `SwipeAwareScrollComponent`'s `nestedScrollEnabled={false}` stays until a real-finger A/B measures it. (probe `scrollViewNestedScroll.library.test.tsx`)
 - Never pass `minDistance` beside `activeOffsetX`, and keep `dragOffsetFromRight` non-positive: `validatePanConfig` throws in `__DEV__`. (react-native-gesture-handler 3.5.1)
 
