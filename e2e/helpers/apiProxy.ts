@@ -1,5 +1,6 @@
 import http from 'node:http';
 import net from 'node:net';
+import { device } from 'detox';
 
 const API = { host: 'localhost', port: 4000 };
 // Long enough for the queue's backoff and the reachability probe to come round.
@@ -152,6 +153,8 @@ export async function startApiProxy(port = 4100): Promise<ApiProxy> {
       server.listen(port, () => resolve());
     });
   await listen();
+  // An Android device's localhost is its own; iOS has nothing to forward.
+  await device.reverseTcpPort(port);
 
   // A rule no request meets fails the spec by name, not by its own timeout.
   const withRule = (operation: string, kind: Rule['kind']) =>

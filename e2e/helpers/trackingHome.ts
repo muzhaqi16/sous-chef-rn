@@ -1,9 +1,18 @@
+/// <reference path="../../src/types/graphqlScalars.d.ts" />
 import { element, by, waitFor } from 'detox';
 import { asTestUser, payloadOf } from './api';
 import { retry } from './waitFor';
 import { homeTestIDs } from '../../src/features/home/testIDs';
 import { todayTestIDs } from '../../src/features/today/testIDs';
 import { tapBarBack } from './actions';
+import type {
+  CreateHomeInput,
+  CreateMealPlanInput,
+  CreateMealPlanItemInput,
+  CreatePantryItemInput,
+  CreatePantryItemUsageInput,
+  CreateRecipeInput,
+} from '../../src/graphql/generated/schemaTypes';
 
 const ERROR = '... on Error { code message }';
 
@@ -39,11 +48,6 @@ async function deleteHome(homeId: string): Promise<void> {
 }
 
 /**
- * Deletes the homes earlier specs opened and never closed, as when the API went
- * away before their `afterAll`. A left-over home can stay the account's default,
- * which the next spec would then restore as the default it found.
- */
-/**
  * Deletes the spec homes left over long enough to be no running spec's, and
  * answers the home a spec restores as default on closing: the account's own,
  * never a spec home (a left-over one would be restored by every spec after it).
@@ -51,14 +55,19 @@ async function deleteHome(homeId: string): Promise<void> {
 async function deleteLeftOverHomes(): Promise<string | null> {
   const { me } = await asTestUser<{
     me: {
-      homesConnection: {
-        edges: { node: { id: string; name: string; isDefault: boolean } }[];
+      defaultHomeId: string | null;
+      membershipsConnection: {
+        edges: { node: { home: { id: string; name: string } } }[];
       };
     } | null;
   }>(
-    '{ me { id homesConnection(first: 50) { edges { node { id name isDefault } } } } }',
+    '{ me { id defaultHomeId membershipsConnection(first: 50) { edges { node { home { id name } } } } } }',
   );
-  const all = me?.homesConnection.edges.map(edge => edge.node) ?? [];
+  const all =
+    me?.membershipsConnection.edges.map(({ node: { home } }) => ({
+      ...home,
+      isDefault: home.id === me.defaultHomeId,
+    })) ?? [];
   const now = Date.now();
   const leftOver = all.filter(home => {
     const opened = SPEC_HOME.exec(home.name)?.[1];
@@ -89,7 +98,12 @@ export async function openTrackingHome(name: string): Promise<TrackingHome> {
     `mutation ($input: CreateHomeInput!) { createHome(input: $input) { __typename
       ... on CreateHomePayload { home { id pantriesConnection(first: 2) { edges { node { id isDefault } } } } }
       ${ERROR} } }`,
-    { input: { name, shouldCreateDefaultPantry: true } },
+    {
+      input: {
+        name,
+        shouldCreateDefaultPantry: true,
+      } satisfies CreateHomeInput,
+    },
   );
   const home = payloadOf(createHome, 'CreateHomePayload').home;
   const pantries = home?.pantriesConnection.edges.map(edge => edge.node) ?? [];
@@ -153,7 +167,7 @@ export async function seedStack(
     | { packages: SeededPackages }
   ),
 ): Promise<SeededStack> {
-  const quantity =
+  const stockAmount =
     'packages' in stack
       ? {
           packages: {
@@ -184,10 +198,10 @@ export async function seedStack(
       input: {
         pantryId,
         item: { inline: { name: stack.name } },
-        quantity,
+        stockAmount,
         today: localDate(),
         ...(stack.expiresOn ? { expiresOn: stack.expiresOn } : {}),
-      },
+      } satisfies CreatePantryItemInput,
     },
   );
   const created = payloadOf(createPantryItem, 'CreatePantryItemPayload');
@@ -247,7 +261,7 @@ export async function seedRecipe(recipe: {
         instructions: [{ text: 'Cook it.' }],
         metadata: { servings: recipe.servings },
         ingredients,
-      },
+      } satisfies CreateRecipeInput,
     },
   );
   const created = payloadOf(createRecipe, 'CreateRecipePayload');
@@ -277,7 +291,7 @@ export async function seedPlannedMeal(
         planType: 'DAILY',
         startsOn: today,
         endsOn: today,
-      },
+      } satisfies CreateMealPlanInput,
     },
   );
   const plan = payloadOf(createMealPlan, 'CreateMealPlanPayload').mealPlan;
@@ -294,7 +308,7 @@ export async function seedPlannedMeal(
         meal: { recipeId },
         mealType: 'DINNER',
         plannedOn: today,
-      },
+      } satisfies CreateMealPlanItemInput,
     },
   );
   const meal = payloadOf(
@@ -411,12 +425,12 @@ export async function useOnServer(
     {
       input: {
         pantryItemId: stackId,
-        quantity: {
+        usageAmount: {
           measured: { value: quantity, unit: { id: await unitId(unit) } },
         },
         purpose: 'GENERAL',
         today: localDate(),
-      },
+      } satisfies CreatePantryItemUsageInput,
     },
   );
   payloadOf(createPantryItemUsage, 'CreatePantryItemUsagePayload');

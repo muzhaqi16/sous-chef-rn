@@ -127,7 +127,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
     await element(by.id(pantryTestIDs.stockCheckEntry)).tap();
     await waitForModalReady(pantryTestIDs.stockCheckSave, WAIT);
     await element(
-      by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'STILL_HAVE')),
+      by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'STILL_GOOD')),
     ).tap();
     await element(
       by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'SOME_LEFT')),
@@ -295,10 +295,10 @@ describe('Pantry tracking when delivery goes wrong', () => {
     const startedAt = Date.now();
 
     await element(
-      by.id(pantryTestIDs.stockCheckAnswer(staleMilk.id, 'STILL_HAVE')),
+      by.id(pantryTestIDs.stockCheckAnswer(staleMilk.id, 'STILL_GOOD')),
     ).tap();
     await element(
-      by.id(pantryTestIDs.stockCheckAnswer(staleEggs.id, 'STILL_HAVE')),
+      by.id(pantryTestIDs.stockCheckAnswer(staleEggs.id, 'STILL_GOOD')),
     ).tap();
     await element(
       by.id(pantryTestIDs.stockCheckAnswer(staleEggs.id, 'SOME_LEFT')),
