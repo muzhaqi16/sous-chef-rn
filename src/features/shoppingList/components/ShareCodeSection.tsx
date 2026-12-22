@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View } from 'react-native';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import Animated, { FadeIn } from 'react-native-reanimated';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
@@ -16,7 +14,7 @@ import { buildJoinListUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
 import { trackInviteShared } from '#services/telemetry/growthEvents';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import { motion } from '#theme/motion';
+import { SettingSwitch } from '#components/molecules/SettingSwitch';
 
 interface ShareCodeSectionProps {
   listId: string;
@@ -102,47 +100,15 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
       <SectionHeader style={styles.sectionTitleSpacing}>
         {t('shoppingListScreens.shareViaCode')}
       </SectionHeader>
-      <Text role="caption" style={styles.shareCodeDescription}>
-        {t('shoppingListScreens.shareCodeDescription')}
-      </Text>
-      <AppPressable
-        style={styles.shareCodeToggle}
-        onPress={handleToggleShareCode}
-        disabled={togglingShareCode}
-      >
-        <Animated.View
-          key={isPublic ? 'public-on' : 'public-off'}
-          entering={FadeIn.duration(motion.timing.STANDARD)}
-          style={styles.shareCodeToggleContent}
-        >
-          <Icon
-            name={isPublic ? 'link-outline' : 'lock-closed-outline'}
-            size="sm"
-            tone={isPublic ? 'primary' : 'textSecondary'}
-          />
-          <Text role="bodyStrong" style={styles.shareCodeToggleText}>
-            {isPublic
-              ? t('shoppingListScreens.publicSharingEnabled')
-              : t('shoppingListScreens.publicSharingDisabled')}
-          </Text>
-        </Animated.View>
-        <View style={styles.toggleSlot}>
-          {togglingShareCode ? (
-            <PrimaryActivityIndicator size="small" />
-          ) : (
-            <View
-              style={[styles.toggleTrack, isPublic && styles.toggleTrackActive]}
-            >
-              <View
-                style={[
-                  styles.toggleThumb,
-                  isPublic && styles.toggleThumbActive,
-                ]}
-              />
-            </View>
-          )}
-        </View>
-      </AppPressable>
+      <SettingSwitch
+        title={t('shoppingListScreens.publicSharing')}
+        description={t('shoppingListScreens.shareCodeDescription')}
+        value={isPublic}
+        onValueChange={handleToggleShareCode}
+        loading={togglingShareCode}
+        showBorder={false}
+        containerStyle={styles.shareCodeSwitch}
+      />
       <Reveal open={!!isPublic && !!shareCode}>
         {shownCode ? (
           <View style={styles.shareActionsRow}>
@@ -180,52 +146,9 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  shareCodeDescription: {
-    color: theme.colors.textSecondary,
-    marginBottom: theme.spacing.md,
-  },
-  shareCodeToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: theme.spacing.base,
-    backgroundColor: theme.colors.surface,
+  shareCodeSwitch: {
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
-  },
-  shareCodeToggleContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  shareCodeToggleText: {
-    color: theme.colors.textPrimary,
-  },
-  toggleSlot: {
-    width: 44,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  toggleTrack: {
-    width: 44,
-    height: 24,
-    borderRadius: theme.radii.full,
-    backgroundColor: theme.colors.border,
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing['2xs'],
-  },
-  toggleTrackActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  toggleThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: theme.radii.full,
-    backgroundColor: theme.colors.surface,
-  },
-  toggleThumbActive: {
-    alignSelf: 'flex-end',
   },
   shareActionsRow: {
     flexDirection: 'row',

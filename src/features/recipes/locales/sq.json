@@ -228,7 +228,7 @@
     "deleteRecipeA11y": "Fshi recetën",
     "editReviewA11y": "Modifiko vlerësimin",
     "deleteReviewA11y": "Fshi vlerësimin",
-    "removeFromSavedA11y": "Hiq nga të ruajturat",
+    "removeFromSaved": "Hiq nga të ruajturat",
     "instructions": "Udhëzimet",
     "addToMealPlanA11y": "Shto te plani i vakteve",
     "noExistingLists": "Asnjë listë ekzistuese",
@@ -482,7 +482,9 @@
     "yourRating": "Vlerësimi yt",
     "ratingFormat": "{{rating}}/5",
     "tagsPlaceholder": "Shto etiketa...",
-    "notes": "Shënimet"
+    "notes": "Shënimet",
+    "removeTitle": "Të hiqet nga të ruajturat?",
+    "removeBody": "Vlerësimi, etiketat dhe shënimet e tua për këtë recetë do të fshihen."
   },
   "ingredientMatching": {
     "reviewIngredients": "Shqyrto përbërësit",

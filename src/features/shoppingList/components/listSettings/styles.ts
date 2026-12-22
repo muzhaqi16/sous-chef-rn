@@ -11,30 +11,9 @@ export const listSettingsStyles = StyleSheet.create(theme => ({
   pressed: {
     opacity: theme.opacity.pressed,
   },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.base,
-  },
-  actionText: {
-    flex: 1,
-    marginLeft: theme.spacing.base,
-  },
-  sharedInfo: {
-    marginTop: theme.spacing.sm,
-  },
-  deleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.base,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.error,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-  },
-  deleteButtonText: {
-    marginLeft: theme.spacing.sm,
+  // A read value among the pressed rows of a settings card, on their inset.
+  infoRow: {
+    paddingHorizontal: theme.spacing.md,
   },
   pickerButton: {
     flexDirection: 'row',
@@ -48,24 +27,10 @@ export const listSettingsStyles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.smPlus,
     backgroundColor: theme.colors.surface,
   },
+  sectionTitle: {
+    marginBottom: theme.spacing.sm,
+  },
   fieldNote: {
     marginTop: theme.spacing.sm,
-  },
-  leaveDescription: {
-    marginTop: theme.spacing.sm,
-  },
-  disabledLeaveButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.base,
-    borderWidth: theme.borderWidth.hairline,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    borderColor: theme.colors.border,
-    opacity: 0.6,
-  },
-  disabledButtonText: {
-    marginLeft: theme.spacing.sm,
   },
 }));

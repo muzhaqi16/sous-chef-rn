@@ -8,6 +8,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { FolderPicker } from '#features/recipes/components/FolderPicker';
 
 const defaultProps = {
@@ -378,21 +379,30 @@ describe('FolderPicker', () => {
     expect(screen.getByText('Delete Folder')).toBeTruthy();
   });
 
-  it('renders delete confirmation view text', async () => {
+  it('names the folder and asks before it deletes it', async () => {
+    const onDeleteFolder = jest.fn().mockResolvedValue(true);
     render(
       <FolderPicker
         {...defaultProps}
-        onRenameFolder={jest.fn()}
-        onDeleteFolder={jest.fn()}
+        onDeleteFolder={onDeleteFolder}
         protectedFolders={[]}
         onSelectedFolderMoved={jest.fn()}
       />,
     );
     await manageFolder('Dinner');
-    // The delete confirmation is toggled via showDeleteConfirm state
-    // Default is false, so we should see normal manage view
-    expect(screen.getByText('Manage Folder')).toBeTruthy();
-    expect(screen.queryByText(/^Delete .+\?$/)).toBeNull();
+    fireEvent.press(screen.getByText('Delete Folder'));
+
+    const [title, , buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    expect(title).toBe('Delete Dinner?');
+    // Declining runs nothing: the folder stays.
+    expect(buttons?.[0]).toEqual({ text: t('labels.cancel'), style: 'cancel' });
+    expect(onDeleteFolder).not.toHaveBeenCalled();
+
+    await act(async () => {
+      buttons?.[1]?.onPress?.();
+    });
+    expect(onDeleteFolder).toHaveBeenCalledWith('Dinner');
   });
 
   it('does not show hint when hasFolderActions is false and folders exist', () => {

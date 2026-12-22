@@ -13,11 +13,11 @@ import { ChangePasswordScreen } from '../ChangePasswordScreen';
 /** A password field, by the name a screen reader gives it. */
 const field = (
   name: 'Current Password' | 'New Password' | 'Confirm New Password',
-) => screen.getByLabelText(name);
+) => screen.getByLabelText(new RegExp(`^${name}`));
 
 /** The field a screen reader says `error` is wrong with, if any. */
 const fieldWith = (error: string) =>
-  screen.queryByHintText(t('a11y.fieldError', { error }));
+  screen.queryByLabelText(t('a11y.fieldError', { error }), { exact: false });
 
 describe('ChangePasswordScreen — submitting', () => {
   // Submit stays pressable: what is missing is said on each field, never by a

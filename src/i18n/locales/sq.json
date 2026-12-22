@@ -840,8 +840,7 @@
     "resetCrop": "Rivendos prerjen",
     "notificationSettings": "Cilësimet e njoftimeve",
     "requiredField": "{{label}}, i detyrueshëm",
-    "fieldError": "Gabim: {{error}}",
-    "hintWithError": "{{hint}}. {{error}}"
+    "fieldError": "Gabim: {{error}}"
   },
   "toasts": {
     "noLowStockItems": "Nuk u gjet asnjë artikull me stok të ulët",

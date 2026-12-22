@@ -166,6 +166,8 @@ const HOSTS_INHERITING_A_GUTTER = [
   'src/features/mealPlan/components/SaveAsTemplateSheet.tsx',
   'src/features/pantry/ui/StockCheckSheet.tsx',
   'src/features/receipts/components/ReceiptLineSheet.tsx',
+  // SaveRecipeSheet and ManageRecipeSheet, both form Sheets.
+  'src/features/recipes/components/TagInput.tsx',
   // PantryItemForm's FormScreen and ShareList's SubScreen, both gutter="page".
   'src/features/pantry/components/form/StorageDetailsSection.tsx',
   'src/features/shoppingList/components/ShareInviteSection.tsx',

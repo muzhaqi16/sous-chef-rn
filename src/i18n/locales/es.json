@@ -840,8 +840,7 @@
     "resetCrop": "Restablecer recorte",
     "notificationSettings": "Ajustes de notificaciones",
     "requiredField": "{{label}}, obligatorio",
-    "fieldError": "Error: {{error}}",
-    "hintWithError": "{{hint}}. {{error}}"
+    "fieldError": "Error: {{error}}"
   },
   "toasts": {
     "noLowStockItems": "No se encontraron artículos con pocas existencias",

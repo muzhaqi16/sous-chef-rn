@@ -6,6 +6,7 @@ import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { useForkRecipe } from '#features/recipes/hooks/useForkRecipe';
 import { usePublishRecipe } from '#features/recipes/offline/recipeEdits';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
 import type { RecipeDetailState } from './useRecipeDetail';
@@ -50,9 +51,9 @@ export function useRecipeHeaderActions(
   } = detail;
   const busy = saving || updatingFolderTags;
 
-  const isInFavorites = isSaved && savedFolder === 'Favorites';
+  const isInFavorites = isSaved && savedFolder === DEFAULT_RECIPE_FOLDER;
   const isInOtherFolder =
-    isSaved && !!savedFolder && savedFolder !== 'Favorites';
+    isSaved && !!savedFolder && savedFolder !== DEFAULT_RECIPE_FOLDER;
   const showHeartIcon = !isSaved || isInFavorites || !savedFolder;
   const showFolderIcon = !isSaved || isInOtherFolder || !savedFolder;
 
@@ -77,7 +78,7 @@ export function useRecipeHeaderActions(
   const handleHeartPress = () => {
     if (busy) return;
     if (isInFavorites) openSheet({ type: 'manage' });
-    else handleSaveRecipe('Favorites');
+    else handleSaveRecipe(DEFAULT_RECIPE_FOLDER);
   };
 
   // Saved: manage it. Otherwise save it with a folder, tags and notes.

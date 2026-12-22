@@ -73,6 +73,7 @@
     "defaultPantryDesc": "Establecer esta como despensa predeterminada de este hogar",
     "itemsInPantry": "Artículos en la despensa",
     "deleteWarning": "Eliminar esta despensa quitará permanentemente todos los artículos que contiene. Esta acción no se puede deshacer.",
+    "readOnlyNote": "Puedes ver esta despensa, pero no modificarla. Solo pueden hacerlo el propietario, los administradores y los miembros del hogar.",
     "deleteConfirmMessage": "¿Seguro que quieres eliminar esta despensa? Esta acción no se puede deshacer y eliminará todos los artículos.",
     "nameEmptyError": "El nombre de la despensa no puede estar vacío",
     "userCreatedDescription": "Despensa creada por el usuario"

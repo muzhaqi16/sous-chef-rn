@@ -1,7 +1,14 @@
 'use no memo';
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { SaveRecipeSheet } from '../SaveRecipeSheet';
 
 const defaultProps = {
@@ -13,6 +20,13 @@ const defaultProps = {
   saving: false,
   recipeName: 'Pasta Carbonara',
 };
+
+const tagField = () => screen.getByPlaceholderText('Add tags...');
+const close = () => fireEvent.press(screen.getByLabelText(t('labels.close')));
+const save = () =>
+  userEvent
+    .setup()
+    .press(screen.getByRole('button', { name: t('labels.save') }));
 
 describe('SaveRecipeSheet', () => {
   beforeEach(() => {
@@ -100,5 +114,65 @@ describe('SaveRecipeSheet', () => {
     const allFavorites = screen.getAllByText('Favorites');
     // Should only appear once (deduped)
     expect(allFavorites.length).toBe(1);
+  });
+
+  it('saves the tags added and the one still being typed', async () => {
+    const user = userEvent.setup();
+    render(<SaveRecipeSheet {...defaultProps} />);
+
+    // Holding a tag, the field shows no placeholder to find it by.
+    const field = tagField();
+    await user.type(field, 'quick', { submitEditing: true });
+    fireEvent.changeText(field, 'weeknight');
+    await save();
+
+    expect(defaultProps.onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ tags: ['quick', 'weeknight'] }),
+    );
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a folder picked', () => fireEvent.press(screen.getByText('Dinner'))],
+    [
+      'a tag added',
+      () => {
+        fireEvent.changeText(tagField(), 'quick');
+        fireEvent(tagField(), 'submitEditing');
+      },
+    ],
+    ['a tag half typed', () => fireEvent.changeText(tagField(), 'qui')],
+    [
+      'notes typed',
+      () =>
+        fireEvent.changeText(
+          screen.getByPlaceholderText(t('labels.addAnyNotesAboutThisRecipe')),
+          'Less salt',
+        ),
+    ],
+  ])('asks before a close drops %s', async (_, change) => {
+    render(<SaveRecipeSheet {...defaultProps} />);
+
+    change();
+    close();
+
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+    const [title, , buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    expect(title).toBe(t('confirmations.discardChangesTitle'));
+    await act(async () => {
+      buttons?.[1]?.onPress?.();
+    });
+    expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes without asking while nothing has changed', () => {
+    render(<SaveRecipeSheet {...defaultProps} />);
+
+    close();
+
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
   });
 });

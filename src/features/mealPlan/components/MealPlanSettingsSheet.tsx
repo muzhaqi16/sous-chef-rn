@@ -3,7 +3,6 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { View } from 'react-native';
 import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { alertService } from '#services/alertService';
 import { StyleSheet } from 'react-native-unistyles';
 import { parseISO } from 'date-fns';
@@ -13,14 +12,16 @@ import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
 import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
-import type { MealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
+import type { ViewerMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
 import { Text } from '#components/atoms/Text';
 import { formatDateRangeWithYear } from '#utils/formatters/date';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import { Divider } from '#components/atoms/Divider';
 import { Sheet } from '#components/templates/Sheet';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
+import { DangerZone } from '#components/organisms/DangerZone';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { personName } from '#utils/formatters/memberFormatters';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
@@ -32,7 +33,7 @@ interface MealPlanSettingsSheetProps {
   mealPlanId: string | null;
   /** What the server computes over the plan, read online. */
   figures: MealPlanFigures;
-  permissions: MealPlanPermissions;
+  permissions: ViewerMealPlanPermissions;
   onClose: () => void;
   /** Opens the week planner; absent where it is not offered. */
   onPlanDinners?: () => void;
@@ -40,51 +41,6 @@ interface MealPlanSettingsSheetProps {
   onSaveAsTemplate: () => void;
   onDelete: (id: string) => void;
   deleting: boolean;
-}
-
-function ActionItem({
-  icon,
-  label,
-  description,
-  onPress,
-  destructive = false,
-  disabled,
-}: {
-  icon: string;
-  label: string;
-  description?: string;
-  onPress: () => void;
-  destructive?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <AppPressable
-      onPress={onPress}
-      style={actionStyles.item}
-      disabled={disabled}
-    >
-      <Icon
-        name={icon}
-        size="md"
-        tone={destructive ? 'danger' : 'textPrimary'}
-      />
-      <View style={actionStyles.content}>
-        <Text role="bodyStrong" tone={destructive ? 'danger' : 'primary'}>
-          {label}
-        </Text>
-        {!!description && (
-          <Text
-            role="caption"
-            tone="secondary"
-            style={actionStyles.description}
-          >
-            {description}
-          </Text>
-        )}
-      </View>
-      <Icon name="chevron-forward" size="xsPlus" tone="textTertiary" />
-    </AppPressable>
-  );
 }
 
 export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
@@ -179,6 +135,10 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
     });
   }
 
+  /** Why an action can't run: the role it needs, once the role is known. */
+  const reasonWithout = (allowed: boolean, needsRole: string) =>
+    allowed ? undefined : permissions.known ? needsRole : t('labels.loading');
+
   return (
     <Sheet
       visible={visible}
@@ -223,86 +183,73 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         )}
       </View>
 
-      {/* Actions */}
-      <View style={styles.section}>
-        <SectionHeader variant="overline">
-          {t('mealPlanSettings.actionsLabel')}
-        </SectionHeader>
-        <View>
-          {onPlanDinners ? (
-            <>
-              <ActionItem
-                icon="restaurant-outline"
-                label={t('weekPlanner.title')}
-                description={t('weekPlanner.menuDescription')}
-                onPress={() => {
-                  onClose();
-                  onPlanDinners();
-                }}
-              />
-              <Divider />
-            </>
-          ) : null}
-          {permissions.canSaveAsTemplate ? (
-            <>
-              <ActionItem
-                icon="bookmark-outline"
-                label={t('labels.saveAsTemplate')}
-                description={t('mealPlanSettings.saveAsTemplateDesc')}
-                onPress={() => {
-                  onClose();
-                  onSaveAsTemplate();
-                }}
-              />
-              <Divider />
-            </>
-          ) : null}
-          {permissions.canDuplicate ? (
-            <>
-              <ActionItem
-                icon="copy-outline"
-                label={t('labels.duplicatePlan')}
-                description={t('mealPlanSettings.duplicatePlanDesc')}
-                onPress={() => {
-                  onClose();
-                  onDuplicate();
-                }}
-              />
-              {withoutAccount ? null : <Divider />}
-            </>
-          ) : null}
-          {/* The server works out a plan's nutrition. */}
-          {withoutAccount ? null : (
-            <>
-              <ActionItem
-                icon="nutrition-outline"
-                label={
-                  showNutrition
-                    ? t('mealPlanSettings.hideNutrition')
-                    : t('mealPlanSettings.viewNutrition')
-                }
-                description={t('mealPlanSettings.viewNutritionDesc')}
-                onPress={() => setShowNutrition(prev => !prev)}
-              />
-              {!!dietaryProfile && (
-                <>
-                  <Divider />
-                  <ActionItem
-                    icon="fitness-outline"
-                    label={
-                      isDietaryLinked
-                        ? t('mealPlanSettings.nutritionTrackingOn')
-                        : t('labels.trackNutritionGoals')
-                    }
-                    description={t('mealPlanSettings.trackNutritionDesc')}
-                    onPress={handleToggleDietary}
-                  />
-                </>
-              )}
-            </>
+      <SettingsSection title={t('mealPlanSettings.actionsLabel')}>
+        {onPlanDinners ? (
+          <SettingPressRow
+            icon="restaurant-outline"
+            title={t('weekPlanner.title')}
+            description={t('weekPlanner.menuDescription')}
+            trailingIcon="chevron-forward"
+            onPress={() => {
+              onClose();
+              onPlanDinners();
+            }}
+          />
+        ) : null}
+        <SettingPressRow
+          icon="bookmark-outline"
+          title={t('labels.saveAsTemplate')}
+          description={t('mealPlanSettings.saveAsTemplateDesc')}
+          disabledReason={reasonWithout(
+            permissions.canSaveAsTemplate,
+            t('mealPlanSettings.editNeedsRole'),
           )}
-        </View>
-      </View>
+          trailingIcon="chevron-forward"
+          onPress={() => {
+            onClose();
+            onSaveAsTemplate();
+          }}
+        />
+        <SettingPressRow
+          icon="copy-outline"
+          title={t('labels.duplicatePlan')}
+          description={t('mealPlanSettings.duplicatePlanDesc')}
+          disabledReason={reasonWithout(
+            permissions.canDuplicate,
+            t('mealPlanSettings.editNeedsRole'),
+          )}
+          trailingIcon="chevron-forward"
+          onPress={() => {
+            onClose();
+            onDuplicate();
+          }}
+        />
+        {/* The server works out a plan's nutrition. */}
+        {withoutAccount ? null : (
+          <SettingPressRow
+            icon="nutrition-outline"
+            title={
+              showNutrition
+                ? t('mealPlanSettings.hideNutrition')
+                : t('mealPlanSettings.viewNutrition')
+            }
+            description={t('mealPlanSettings.viewNutritionDesc')}
+            onPress={() => setShowNutrition(prev => !prev)}
+          />
+        )}
+        {!withoutAccount && !!dietaryProfile && (
+          <SettingPressRow
+            icon="fitness-outline"
+            title={
+              isDietaryLinked
+                ? t('mealPlanSettings.nutritionTrackingOn')
+                : t('labels.trackNutritionGoals')
+            }
+            description={t('mealPlanSettings.trackNutritionDesc')}
+            onPress={handleToggleDietary}
+          />
+        )}
+      </SettingsSection>
 
       {/* Nutrition details */}
       {!!showNutrition && !!figures.nutritionSummary && (
@@ -331,28 +278,17 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         </View>
       )}
 
-      {/* Danger zone */}
-      {permissions.canDelete ? (
-        <View style={styles.section}>
-          <SectionHeader variant="overline">
-            {t('labels.dangerZone')}
-          </SectionHeader>
-          <View>
-            <ActionItem
-              icon="trash-outline"
-              label={
-                deleting
-                  ? t('mealPlanSettings.deletingLabel')
-                  : t('mealPlanSettings.deletePlanLabel')
-              }
-              description={t('mealPlanSettings.deletePlanDesc')}
-              onPress={handleDelete}
-              destructive
-              disabled={deleting}
-            />
-          </View>
-        </View>
-      ) : null}
+      <DangerZone
+        heading="overline"
+        description={t('mealPlanSettings.deletePlanDesc')}
+        actionLabel={t('mealPlanSettings.deletePlanLabel')}
+        disabledReason={reasonWithout(
+          permissions.canDelete,
+          t('mealPlanSettings.deleteNeedsRole'),
+        )}
+        loading={deleting}
+        onPress={handleDelete}
+      />
     </Sheet>
   );
 };
@@ -383,20 +319,5 @@ const styles = StyleSheet.create(theme => ({
   },
   listName: {
     flex: 1,
-  },
-}));
-
-const actionStyles = StyleSheet.create(theme => ({
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.md,
-    gap: theme.spacing.md,
-  },
-  content: {
-    flex: 1,
-  },
-  description: {
-    marginTop: theme.spacing['2xs'],
   },
 }));

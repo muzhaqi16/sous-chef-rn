@@ -18,9 +18,12 @@ const renderPrivate = (server: EdgeServer) =>
     { link: server.link, seed: [aShoppingList({ id: 'list-1', version: 4 })] },
   );
 
+const shareSwitch = () =>
+  screen.getByRole('switch', { name: /^Public sharing/ });
+
 /** Turns public sharing on, and waits for the server's answer to land. */
 const sharePublicly = async (server: EdgeServer) => {
-  await userEvent.setup().press(screen.getByText('Public sharing disabled'));
+  await userEvent.setup().press(shareSwitch());
   await server.answered(ShareShoppingListDocument);
   await act(async () => undefined);
 };
@@ -32,6 +35,24 @@ afterEach(() => {
 beforeEach(() => jest.clearAllMocks());
 
 describe('ShareCodeSection', () => {
+  it.each([true, false])(
+    'is one switch, checked when the list is public: %s',
+    isPublic => {
+      renderOnDevice(
+        <ShareCodeSection
+          listId="list-1"
+          isPublic={isPublic}
+          shareCode={null}
+        />,
+      );
+
+      expect(shareSwitch()).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ checked: isPublic }),
+      );
+    },
+  );
+
   it('counts taps on the code while its copy still shows as one invite', async () => {
     jest.useFakeTimers();
     const user = userEvent.setup();

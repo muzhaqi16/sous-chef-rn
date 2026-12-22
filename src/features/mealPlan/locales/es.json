@@ -76,8 +76,9 @@
     "trackNutritionDesc": "Compara este plan con tu perfil dietético",
     "generatedLists": "Listas generadas",
     "deletePlanLabel": "Eliminar plan",
-    "deletingLabel": "Eliminando...",
-    "deletePlanDesc": "Eliminar permanentemente este plan de comidas"
+    "deletePlanDesc": "Eliminar permanentemente este plan de comidas",
+    "editNeedsRole": "Solo el propietario, los administradores y los miembros del hogar pueden hacerlo.",
+    "deleteNeedsRole": "Solo el propietario del plan, o el propietario o un administrador del hogar, puede eliminarlo."
   },
   "addToMealPlan": {
     "title": "Añadir al plan de comidas",

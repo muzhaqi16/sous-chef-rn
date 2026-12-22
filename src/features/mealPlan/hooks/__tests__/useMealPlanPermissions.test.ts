@@ -26,6 +26,7 @@ describe('useMealPlanPermissions', () => {
       canDuplicate: false,
       canGenerateShoppingList: false,
       canSaveAsTemplate: false,
+      known: false,
     });
   });
 
@@ -48,5 +49,21 @@ describe('useMealPlanPermissions', () => {
     expect(result.current.canEdit).toBe(false);
     expect(result.current.canDelete).toBe(false);
     expect(result.current.canGenerateShoppingList).toBe(true);
+  });
+
+  it.each([
+    ['a personal plan', { homeId: null, ownerId: 'user-1' }, [], true],
+    ["a plan's owner", { homeId: 'home-1', ownerId: 'user-1' }, [], true],
+    [
+      'a home held',
+      { homeId: 'home-1', ownerId: 'user-2' },
+      [inHome(MembershipRole.Guest)],
+      true,
+    ],
+    ['a home not held', { homeId: 'home-1', ownerId: 'user-2' }, [], false],
+  ])('says whether it knows them, for %s', (_, plan, seed, known) => {
+    const { result } = renderRights(plan, ...seed);
+
+    expect(result.current.known).toBe(known);
   });
 });

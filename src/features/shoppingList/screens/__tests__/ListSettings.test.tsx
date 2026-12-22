@@ -255,6 +255,22 @@ describe('an owner’s list', () => {
     ).toBeDisabled();
   });
 
+  it('heads each group of settings, for a reader who moves by headings', () => {
+    openSettings();
+
+    for (const heading of [
+      t('labels.general'),
+      t('shoppingListScreens.listStatusSection'),
+      t('shoppingListScreens.recurringSection'),
+      t('shoppingListScreens.templateSection'),
+      t('shoppingListScreens.reminderSection'),
+      t('shoppingListScreens.sharing'),
+      t('labels.dangerZone'),
+    ]) {
+      expect(screen.getByRole('header', { name: heading })).toBeTruthy();
+    }
+  });
+
   it('manages its members', () => {
     openSettings();
 
@@ -537,6 +553,17 @@ describe('a list someone else owns', () => {
     expect(screen.getByText('Alex')).toBeTruthy();
     expect(screen.getByText(t('collaboratorRoles.viewer'))).toBeTruthy();
     expect(
+      screen.getByText(t('shoppingListScreens.listStatusActive')),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t('shoppingListScreens.readOnlyNote')),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('header', {
+        name: t('shoppingListScreens.listInformation'),
+      }),
+    ).toBeTruthy();
+    expect(
       screen.getByText(t('labels.memberCount', { count: 2 })),
     ).toBeTruthy();
     expect(
@@ -572,10 +599,9 @@ describe('a list someone else owns', () => {
       },
     );
 
-    // The section's title reads the same.
-    const [, leaveButton] = screen.getAllByText(t('labels.leaveList'));
-    if (!leaveButton) throw new Error('no Leave List button');
-    fireEvent.press(leaveButton);
+    fireEvent.press(
+      screen.getByRole('button', { name: t('labels.leaveList') }),
+    );
     answerAlert(t('labels.leaveList'));
     await server.answered(RemoveCollaboratorDocument);
 
@@ -609,11 +635,13 @@ describe('a list someone else owns', () => {
       { also: [inFamilyAs(MembershipRole.Member)] },
     );
 
+    const why = t('shoppingListScreens.cantLeaveHomeLinkedMessage', {
+      name: 'Family',
+    });
+    expect(screen.getByText(why)).toBeTruthy();
     expect(
-      screen.getByText(
-        t('shoppingListScreens.cantLeaveHomeLinkedMessage', { name: 'Family' }),
-      ),
-    ).toBeTruthy();
+      screen.getByRole('button', { name: `${t('labels.leaveList')}, ${why}` }),
+    ).toBeDisabled();
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageHome')));
 
     expect(

@@ -840,8 +840,7 @@
     "resetCrop": "Reimposta ritaglio",
     "notificationSettings": "Impostazioni notifiche",
     "requiredField": "{{label}}, obbligatorio",
-    "fieldError": "Errore: {{error}}",
-    "hintWithError": "{{hint}}. {{error}}"
+    "fieldError": "Errore: {{error}}"
   },
   "toasts": {
     "noLowStockItems": "Nessun articolo in esaurimento",

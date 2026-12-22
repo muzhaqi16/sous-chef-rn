@@ -1,5 +1,6 @@
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, type MealPlanSeed } from '#/test-utils/builders/mealPlan';
@@ -8,7 +9,12 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import type { Money } from '#domain/money';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
-import type { MealPlanPermissions } from '#features/mealPlan/domain/mealPlanPermissions';
+import {
+  useMealPlanPermissions,
+  type ViewerMealPlanPermissions,
+} from '#features/mealPlan/hooks/useMealPlanPermissions';
+import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
+import { t } from '#i18n';
 import { useStore } from '#store';
 import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
 
@@ -28,7 +34,8 @@ const figuresWith = (
   ...overrides,
 });
 
-const EVERY_RIGHT: MealPlanPermissions = {
+const EVERY_RIGHT: ViewerMealPlanPermissions = {
+  known: true,
   canDelete: true,
   canEdit: true,
   canDuplicate: true,
@@ -75,7 +82,7 @@ const renderSheet = (
     deleting = false,
   }: {
     figures?: MealPlanFigures;
-    permissions?: MealPlanPermissions;
+    permissions?: ViewerMealPlanPermissions;
     deleting?: boolean;
   },
   ...seed: Seed[]
@@ -94,6 +101,36 @@ const renderSheet = (
     />,
     { seed },
   );
+
+/** The sheet over someone else's plan in `home-1`, on the rights its screen reads. */
+function SharedPlanSettings({ spies }: { spies: Record<Gated, jest.Mock> }) {
+  const permissions = useMealPlanPermissions(useHeldMealPlan('mp-1').plan);
+  return (
+    <MealPlanSettingsSheet
+      visible
+      mealPlanId="mp-1"
+      figures={figuresWith()}
+      permissions={permissions}
+      onClose={() => {}}
+      onSaveAsTemplate={spies.template}
+      onDuplicate={spies.duplicate}
+      onDelete={spies.delete}
+      deleting={false}
+    />
+  );
+}
+
+type Gated = 'template' | 'duplicate' | 'delete';
+
+const GATED: Record<Gated, string> = {
+  template: t('labels.saveAsTemplate'),
+  duplicate: t('labels.duplicatePlan'),
+  delete: t('mealPlanSettings.deletePlanLabel'),
+};
+
+const NEEDS_EDIT = t('mealPlanSettings.editNeedsRole');
+const NEEDS_DELETE = t('mealPlanSettings.deleteNeedsRole');
+const LOADING = t('labels.loading');
 
 beforeEach(() => {
   useStore.setState({
@@ -169,22 +206,58 @@ describe('MealPlanSettingsSheet', () => {
     expect(screen.queryByText('Generate Shopping List')).toBeNull();
   });
 
-  it('offers no template save or delete without those rights', () => {
-    renderSheet(
-      {
-        permissions: {
-          ...EVERY_RIGHT,
-          canSaveAsTemplate: false,
-          canDelete: false,
-        },
-      },
-      plan(),
-    );
+  it.each([
+    [
+      'a member, who may not delete it',
+      [aHome({ id: 'home-1', role: MembershipRole.Member })],
+      { template: null, duplicate: null, delete: NEEDS_DELETE },
+    ],
+    [
+      'a guest, who may only view it',
+      [aHome({ id: 'home-1', role: MembershipRole.Guest })],
+      { template: NEEDS_EDIT, duplicate: NEEDS_EDIT, delete: NEEDS_DELETE },
+    ],
+    [
+      'someone whose role is not held yet, as loading',
+      [],
+      { template: LOADING, duplicate: LOADING, delete: LOADING },
+    ],
+  ])(
+    'lists what it cannot run, disabled and why, for %s',
+    (_, home, reasons) => {
+      const spies = {
+        template: jest.fn(),
+        duplicate: jest.fn(),
+        delete: jest.fn(),
+      };
+      renderOnDevice(<SharedPlanSettings spies={spies} />, {
+        seed: [...home, plan({ homeId: 'home-1', ownerId: 'user-2' })],
+      });
 
-    expect(screen.getByText('Duplicate Plan')).toBeTruthy();
-    expect(screen.queryByText('Save as Template')).toBeNull();
-    expect(screen.queryByText('Delete Plan')).toBeNull();
-  });
+      for (const key of ['template', 'duplicate', 'delete'] as const) {
+        const reason = reasons[key];
+        const action = screen.getByRole('button', {
+          name: new RegExp(`^${GATED[key]}`),
+        });
+        if (reason === null) {
+          expect(action).toBeEnabled();
+          continue;
+        }
+        expect(action).toBeDisabled();
+        expect(action).toHaveProp(
+          'accessibilityLabel',
+          `${GATED[key]}, ${reason}`,
+        );
+        expect(screen.getAllByText(reason).length).toBeGreaterThan(0);
+        fireEvent.press(action);
+        expect(spies[key]).not.toHaveBeenCalled();
+      }
+      if (home.length === 0) {
+        expect(screen.queryByText(NEEDS_EDIT)).toBeNull();
+        expect(screen.queryByText(NEEDS_DELETE)).toBeNull();
+      }
+    },
+  );
 
   // The server works out a plan's nutrition.
   it('offers no nutrition without an account', () => {
@@ -198,7 +271,7 @@ describe('MealPlanSettingsSheet', () => {
   it('says it is deleting while the plan goes', () => {
     renderSheet({ deleting: true }, plan());
 
-    expect(screen.getByText('Deleting...')).toBeTruthy();
+    expect(screen.getByRole('button', { name: GATED.delete })).toBeBusy();
   });
 
   it('lists the lists the plan generated, named from their rows', () => {

@@ -12,8 +12,6 @@ const renderSheet = (
       onDismiss={jest.fn()}
       managingFolder="Dinner"
       otherFolders={['Breakfast']}
-      showDeleteConfirm={false}
-      onShowDeleteConfirm={jest.fn()}
       onRenameConfirm={jest.fn()}
       onDeleteConfirm={jest.fn()}
       onClose={jest.fn()}
@@ -34,13 +32,6 @@ const renameTo = async (name: string) => {
   // The form's validation resolves without a timer.
   await act(async () => undefined);
 };
-
-describe('ManageFolderSheet delete confirmation', () => {
-  it('names the folder it is about to delete', () => {
-    renderSheet({ showDeleteConfirm: true });
-    expect(screen.getByText('Delete Dinner?')).toBeTruthy();
-  });
-});
 
 describe('ManageFolderSheet rename', () => {
   it('says on the field that a name is needed, and renames nothing', async () => {

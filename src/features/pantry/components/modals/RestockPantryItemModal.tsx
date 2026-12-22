@@ -362,7 +362,6 @@ const RestockFields: React.FC<{
             onSelect={value => amount.onChange(formatQuantityForInput(value))}
             selectedValue={typedAmount ?? undefined}
             unit={shared.activeUnit}
-            isDisplayedAsFraction
           />
         ) : null}
       </View>

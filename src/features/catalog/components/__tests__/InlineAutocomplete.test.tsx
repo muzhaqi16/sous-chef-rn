@@ -92,10 +92,7 @@ describe('InlineAutocomplete as a field', () => {
     const input = screen.getByTestId('brand');
 
     expect(input.props.accessibilityLabel).toBe(
-      t('a11y.requiredField', { label: 'Brand' }),
-    );
-    expect(input.props.accessibilityHint).toBe(
-      t('a11y.fieldError', { error: 'Pick a brand' }),
+      'Brand, required, Error: Pick a brand',
     );
   });
 });

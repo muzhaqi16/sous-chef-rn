@@ -1,9 +1,16 @@
 'use no memo';
 import React from 'react';
-import { screen, fireEvent, userEvent } from '@testing-library/react-native';
+import {
+  fireEvent,
+  screen,
+  userEvent,
+  waitFor,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
+import { requirePlatform } from '#platform/install';
+import { alertService } from '#services/alertService';
 import { PurchaseAmountSheet } from '../PurchaseAmountSheet';
 
 type PurchaseAmountSheetProps = React.ComponentProps<
@@ -51,7 +58,11 @@ const renderWithInit = (props: PurchaseAmountSheetProps, pricesOn = true) => {
   return view;
 };
 
-const confirm = () => screen.getByLabelText(t('labels.save'));
+const quantityInput = () => screen.getByTestId('purchase-quantity-input');
+const priceInput = () => screen.getByTestId('purchase-price-input');
+
+const confirm = () =>
+  userEvent.setup().press(screen.getByLabelText(t('labels.save')));
 
 describe('PurchaseAmountSheet', () => {
   beforeEach(() => {
@@ -155,10 +166,10 @@ describe('PurchaseAmountSheet', () => {
     expect(price.props.placeholder).toBe('0.00');
   });
 
-  it('records an untouched price as unknown, never as the estimate', () => {
+  it('records an untouched price as unknown, never as the estimate', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
-    fireEvent.press(confirm());
+    await confirm();
     expect(onConfirm).toHaveBeenCalledWith(2, null);
   });
 
@@ -167,7 +178,7 @@ describe('PurchaseAmountSheet', () => {
     renderWithInit(buildProps({ onConfirm }));
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '3');
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '7.50');
-    fireEvent.press(confirm());
+    await confirm();
     expect(onConfirm).toHaveBeenCalledWith(3, 7.5);
   });
 
@@ -186,31 +197,30 @@ describe('PurchaseAmountSheet', () => {
   });
 
   // A list with "Ask for prices on this list" off: the amount bought alone.
-  it('asks for the amount alone when it may not ask for a price', () => {
+  it('asks for the amount alone when it may not ask for a price', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm, askPrice: false }));
     expect(screen.queryByTestId('purchase-price-input')).toBeNull();
     expect(screen.queryByText('Total paid')).toBeNull();
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '3');
-    fireEvent.press(confirm());
+    await confirm();
     expect(onConfirm).toHaveBeenCalledWith(3, null);
   });
 
-  it('passes null price to onConfirm when the price input is cleared', () => {
+  it('passes null price to onConfirm when the price input is cleared', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '9.98');
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '');
-    fireEvent.press(confirm());
+    await confirm();
     expect(onConfirm).toHaveBeenCalledWith(2, null);
   });
 
   it('confirms via the header checkmark action', async () => {
-    const user = userEvent.setup();
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '9.98');
-    await user.press(confirm());
+    await confirm();
     expect(onConfirm).toHaveBeenCalledWith(2, 9.98);
   });
 
@@ -246,12 +256,12 @@ describe('PurchaseAmountSheet', () => {
     );
   });
 
-  it('does not confirm via the header checkmark while loading', () => {
+  it('does not confirm via the header checkmark while loading', async () => {
     const onConfirm = jest.fn();
     render(
       <PurchaseAmountSheet {...buildProps({ loading: true, onConfirm })} />,
     );
-    fireEvent.press(confirm());
+    await confirm();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });
@@ -264,59 +274,83 @@ describe('an unusable quantity is refused, not substituted', () => {
    * and records the purchase at quantity 0 for nothing, silently discarding the
    * amount the shopper typed.
    */
-  it('does not confirm when the quantity is cleared', () => {
+  it('does not confirm when the quantity is cleared', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
 
     // The input has `selectTextOnFocus`, so tapping it selects the pre-filled
     // value and one backspace empties it. This is the realistic path in.
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '');
-    fireEvent.press(confirm());
+    await confirm();
 
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('does not confirm when the quantity cannot be parsed', () => {
+  it('does not confirm when the quantity cannot be parsed', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
 
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), 'abc');
-    fireEvent.press(confirm());
+    await confirm();
 
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('does not confirm at quantity zero', () => {
+  it('does not confirm at quantity zero', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
 
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '0');
-    fireEvent.press(confirm());
+    await confirm();
 
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('reports the problem on the field, not through an alert', () => {
+  it('waits for the person to finish the field before it says so', async () => {
     renderWithInit(buildProps());
+
+    fireEvent.changeText(quantityInput(), '');
     expect(screen.queryByTestId('purchase-quantity-error')).toBeNull();
 
-    fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '');
+    fireEvent(quantityInput(), 'blur', { nativeEvent: {} });
+    expect(await screen.findByTestId('purchase-quantity-error')).toBeTruthy();
+  });
 
-    expect(screen.getByTestId('purchase-quantity-error')).toBeTruthy();
+  it('says so on the field, in its name and aloud, at every press', async () => {
+    const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
+    renderWithInit(buildProps());
+    const message = 'Enter a quantity greater than zero';
+
+    fireEvent.changeText(quantityInput(), '');
+    await confirm();
+    await confirm();
+
+    expect(screen.getByTestId('purchase-quantity-error')).toHaveTextContent(
+      message,
+    );
+    expect(quantityInput()).toHaveProp(
+      'accessibilityLabel',
+      `Quantity, Error: ${message}`,
+    );
+    expect(announce.mock.calls).toEqual([[message], [message]]);
+    announce.mockRestore();
     // The field stays on screen and editable — a modal would cover the form and,
     // once dismissed, could not say which field it meant.
     expect(screen.getByTestId('purchase-quantity-input')).toBeTruthy();
   });
 
-  it('clears the message and confirms once the quantity is usable again', () => {
+  it('clears the message and confirms once the quantity is usable again', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
 
-    fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '');
-    fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '4');
+    fireEvent.changeText(quantityInput(), '');
+    await confirm();
+    fireEvent.changeText(quantityInput(), '4');
 
-    expect(screen.queryByTestId('purchase-quantity-error')).toBeNull();
-    fireEvent.press(confirm());
+    await waitFor(() =>
+      expect(screen.queryByTestId('purchase-quantity-error')).toBeNull(),
+    );
+    await confirm();
     expect(onConfirm).toHaveBeenCalledWith(4, null);
   });
 });
@@ -325,12 +359,12 @@ describe('a total paid that is no amount', () => {
   // It was dropped without a word: the purchase was recorded with no price.
   it.each(['-3', '4,99x'])(
     'refuses %p on the field and does not confirm',
-    typed => {
+    async typed => {
       const onConfirm = jest.fn();
       renderWithInit(buildProps({ onConfirm }));
 
       fireEvent.changeText(screen.getByTestId('purchase-price-input'), typed);
-      fireEvent.press(confirm());
+      await confirm();
 
       expect(screen.getByTestId('purchase-price-error')).toHaveTextContent(
         'Enter the amount paid, like 3.49, or leave it empty.',
@@ -339,15 +373,67 @@ describe('a total paid that is no amount', () => {
     },
   );
 
-  it('clears the message and confirms once the total is usable', () => {
+  it('clears the message and confirms once the total is usable', async () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
 
-    fireEvent.changeText(screen.getByTestId('purchase-price-input'), '4,99x');
-    fireEvent.changeText(screen.getByTestId('purchase-price-input'), '3.49');
+    fireEvent.changeText(priceInput(), '4,99x');
+    await confirm();
+    fireEvent.changeText(priceInput(), '3.49');
 
-    expect(screen.queryByTestId('purchase-price-error')).toBeNull();
-    fireEvent.press(confirm());
+    await waitFor(() =>
+      expect(screen.queryByTestId('purchase-price-error')).toBeNull(),
+    );
+    await confirm();
     expect(onConfirm).toHaveBeenCalledWith(2, 3.49);
+  });
+});
+
+describe('leaving with an amount typed', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  const askedToDiscard = () =>
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('confirmations.discardChangesTitle'),
+      t('confirmations.discardChanges'),
+      expect.any(Array),
+    );
+  const close = () => fireEvent.press(screen.getByLabelText(t('labels.close')));
+
+  it.each([
+    ['quantity', quantityInput],
+    ['total paid', priceInput],
+  ])('asks before dropping a typed %s', (_, input) => {
+    const onClose = jest.fn();
+    renderWithInit(buildProps({ onClose }));
+
+    fireEvent.changeText(input(), '7');
+    close();
+
+    askedToDiscard();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes without asking once the quantity is back as it was', () => {
+    const onClose = jest.fn();
+    renderWithInit(buildProps({ onClose }));
+
+    fireEvent.changeText(quantityInput(), '7');
+    fireEvent.changeText(quantityInput(), '2');
+    close();
+
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing when its owner closes it after a save', async () => {
+    const props = buildProps();
+    const { rerender } = renderWithInit(props);
+
+    fireEvent.changeText(priceInput(), '7');
+    await confirm();
+    rerender(<PurchaseAmountSheet {...props} visible={false} />);
+
+    expect(alertService.alert).not.toHaveBeenCalled();
   });
 });

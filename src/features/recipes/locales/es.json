@@ -228,7 +228,7 @@
     "deleteRecipeA11y": "Eliminar receta",
     "editReviewA11y": "Editar reseña",
     "deleteReviewA11y": "Eliminar reseña",
-    "removeFromSavedA11y": "Quitar de guardadas",
+    "removeFromSaved": "Quitar de guardadas",
     "instructions": "Instrucciones",
     "addToMealPlanA11y": "Añadir al plan de comidas",
     "noExistingLists": "No hay listas existentes",
@@ -482,7 +482,9 @@
     "yourRating": "Tu valoración",
     "ratingFormat": "{{rating}}/5",
     "tagsPlaceholder": "Añadir etiquetas...",
-    "notes": "Notas"
+    "notes": "Notas",
+    "removeTitle": "¿Quitar de guardadas?",
+    "removeBody": "Se eliminarán tu valoración, tus etiquetas y tus notas de esta receta."
   },
   "ingredientMatching": {
     "reviewIngredients": "Revisar ingredientes",

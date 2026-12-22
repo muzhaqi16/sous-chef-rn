@@ -23,6 +23,7 @@ import {
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
+import { t } from '#i18n';
 import { Text as AppText } from '#components/atoms/Text';
 import { lightTheme } from '#theme/themes';
 import { PantrySettings } from '../PantrySettings';
@@ -45,6 +46,8 @@ interface Opening {
   server?: EdgeServer;
   /** The signed-in person's role in the home; its owner unless said. */
   role?: MembershipRole;
+  /** Whether the device holds the home, and so the person's role in it. */
+  homeHeld?: boolean;
   name?: string;
   /** Whether it is its home's default pantry; not unless said. */
   isDefault?: boolean;
@@ -54,6 +57,7 @@ interface Opening {
 function openSettings({
   server = new EdgeServer(),
   role,
+  homeHeld = true,
   name = 'Kitchen Pantry',
   isDefault,
 }: Opening = {}) {
@@ -67,7 +71,7 @@ function openSettings({
       from: overTheTabs,
       seed: [
         anAccount({ id: 'user-1' }),
-        aHome({ id: 'h1', role }),
+        ...(homeHeld ? [aHome({ id: 'h1', role })] : []),
         aPantry({
           id: 'p1',
           homeId: 'h1',
@@ -148,6 +152,24 @@ describe('editing a pantry', () => {
 
     expect(screen.getByText('Save')).toBeTruthy();
     expect(screen.queryByText('Danger Zone')).toBeNull();
+  });
+
+  it('reads as text to a guest, saying why', () => {
+    openSettings({ role: MembershipRole.Guest, isDefault: true });
+
+    expect(screen.queryByDisplayValue('Kitchen Pantry')).toBeNull();
+    expect(screen.getByText('Main pantry')).toBeTruthy();
+    expect(screen.getByText('Yes')).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText(t('pantrySettings.readOnlyNote'))).toBeTruthy();
+    expect(screen.queryByText('Save')).toBeNull();
+  });
+
+  it('stays editable while the role is not known', () => {
+    openSettings({ homeHeld: false });
+
+    expect(screen.getByDisplayValue('Kitchen Pantry')).toBeTruthy();
+    expect(screen.queryByText(t('pantrySettings.readOnlyNote'))).toBeNull();
   });
 
   // The accent says there is something to save; with nothing, Save still saves.

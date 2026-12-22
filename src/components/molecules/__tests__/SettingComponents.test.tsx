@@ -5,6 +5,7 @@ import { Text } from '#components/atoms/Text';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { Sheet } from '#components/templates/Sheet';
 import { kitTestIDs } from '#components/testIDs';
+import { SettingPressRow } from '../SettingPressRow';
 import { SettingSwitch } from '../SettingSwitch';
 
 describe('SettingsSection', () => {
@@ -166,5 +167,59 @@ describe('SettingSwitch in a settings card', () => {
     expect(screen.getByTestId(kitTestIDs.settingSwitchSurface)).toHaveStyle({
       backgroundColor: lightTheme.colors.surface,
     });
+  });
+});
+
+describe('SettingPressRow', () => {
+  const onPress = jest.fn();
+  beforeEach(() => onPress.mockClear());
+
+  it('is named with what a press does, never only in a hint', async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingPressRow
+        title="Duplicate plan"
+        description="Copy it to other dates"
+        onPress={onPress}
+      />,
+    );
+
+    await user.press(
+      screen.getByRole('button', {
+        name: 'Duplicate plan, Copy it to other dates',
+      }),
+    );
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows and reads why it is disabled, and runs nothing', async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingPressRow
+        title="Duplicate plan"
+        description="Copy it to other dates"
+        disabledReason="Only a member can"
+        onPress={onPress}
+      />,
+    );
+
+    const row = screen.getByRole('button', {
+      name: 'Duplicate plan, Only a member can',
+      disabled: true,
+    });
+    expect(screen.getByText('Only a member can')).toBeOnTheScreen();
+    expect(screen.queryByText('Copy it to other dates')).toBeNull();
+    await user.press(row);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('runs nothing while what it does is under way', async () => {
+    const user = userEvent.setup();
+    render(<SettingPressRow title="Archive" disabled onPress={onPress} />);
+
+    await user.press(
+      screen.getByRole('button', { name: 'Archive', disabled: true }),
+    );
+    expect(onPress).not.toHaveBeenCalled();
   });
 });

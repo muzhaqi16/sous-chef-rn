@@ -29,7 +29,7 @@ export const SavedRecipeCard: React.FC<SavedRecipeCardProps> = ({
           key: 'remove',
           icon: 'trash-outline',
           tone: 'error',
-          labelKey: 'recipes.removeFromSavedA11y',
+          labelKey: 'recipes.removeFromSaved',
           onPress: () => onRemove(recipeId),
         },
       ]

@@ -29,17 +29,17 @@ describe('a labelled text field', () => {
     );
   });
 
-  it('announces the error it shows, and the one its form shows', () => {
+  it('is named with the error it shows, and the one its form shows', () => {
     render(
       <>
         <BaseInput label="Email" errorMessage="Enter an email" testID="own" />
         <BaseInput label="Email" error="Enter an email" testID="form" />
       </>,
     );
-    const hint = t('a11y.fieldError', { error: 'Enter an email' });
+    const name = 'Email, Error: Enter an email';
 
-    expect(screen.getByTestId('own').props.accessibilityHint).toBe(hint);
-    expect(screen.getByTestId('form').props.accessibilityHint).toBe(hint);
+    expect(screen.getByTestId('own').props.accessibilityLabel).toBe(name);
+    expect(screen.getByTestId('form').props.accessibilityLabel).toBe(name);
   });
 
   it("keeps a caller's own name for the field", () => {

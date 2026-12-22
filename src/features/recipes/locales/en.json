@@ -228,7 +228,7 @@
     "deleteRecipeA11y": "Delete recipe",
     "editReviewA11y": "Edit review",
     "deleteReviewA11y": "Delete review",
-    "removeFromSavedA11y": "Remove from saved",
+    "removeFromSaved": "Remove from saved",
     "instructions": "Instructions",
     "addToMealPlanA11y": "Add to meal plan",
     "noExistingLists": "No existing lists",
@@ -482,7 +482,9 @@
     "yourRating": "Your Rating",
     "ratingFormat": "{{rating}}/5",
     "tagsPlaceholder": "Add tags...",
-    "notes": "Notes"
+    "notes": "Notes",
+    "removeTitle": "Remove from saved?",
+    "removeBody": "Your rating, tags and notes for this recipe will be deleted."
   },
   "ingredientMatching": {
     "reviewIngredients": "Review Ingredients",

@@ -91,7 +91,6 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   const [manageVisible, setManageVisible] = useState(false);
 
   const [managingFolder, setManagingFolder] = useState<string | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const hasFolderActions = Boolean(onRenameFolder ?? onDeleteFolder);
 
@@ -110,7 +109,6 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   const handleManageDismiss = () => {
     setManageVisible(false);
     setManagingFolder(null);
-    setShowDeleteConfirm(false);
   };
 
   // The decision lives in `resolveFolderLongPress` so it can be tested — this
@@ -129,7 +127,6 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
     }
 
     setManagingFolder(folder);
-    setShowDeleteConfirm(false);
   };
 
   const handleRenameConfirm = async (newName: string) => {
@@ -195,8 +192,6 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
         onDismiss={handleManageDismiss}
         managingFolder={managingFolder}
         otherFolders={folders.filter(folder => folder !== managingFolder)}
-        showDeleteConfirm={showDeleteConfirm}
-        onShowDeleteConfirm={setShowDeleteConfirm}
         onRenameConfirm={name => {
           void handleRenameConfirm(name);
         }}

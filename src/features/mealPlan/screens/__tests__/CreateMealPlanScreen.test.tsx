@@ -288,8 +288,8 @@ describe('a refused plan', () => {
 
     expect(
       screen.getByTestId(mealPlanTestIDs.createNameInput).props
-        .accessibilityHint,
-    ).toBe(t('a11y.fieldError', { error: t('mealPlan.failedToCreate') }));
+        .accessibilityLabel,
+    ).toContain(t('a11y.fieldError', { error: t('mealPlan.failedToCreate') }));
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(tabs()).not.toBeVisible();
   });

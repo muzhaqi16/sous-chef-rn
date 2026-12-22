@@ -152,7 +152,7 @@ describe('the saved list', () => {
     expect(screen.queryByText(/servings/)).toBeNull();
     await userEvent
       .setup()
-      .press(screen.getByLabelText(t('recipes.removeFromSavedA11y')));
+      .press(screen.getByLabelText(t('recipes.removeFromSaved')));
     await server.receives(RemoveRecipeFromFavoritesDocument);
 
     expect(server.requestsFor(RemoveRecipeFromFavoritesDocument)).toEqual([
@@ -167,7 +167,7 @@ describe('the saved list', () => {
 
     await userEvent
       .setup()
-      .press(screen.getByLabelText(t('recipes.removeFromSavedA11y')));
+      .press(screen.getByLabelText(t('recipes.removeFromSaved')));
     await server.receives(RemoveRecipeFromFavoritesDocument);
 
     expect(shown()).toEqual([]);
@@ -917,7 +917,7 @@ describe('the pantry filter', () => {
     await user.press(tab('canMake'));
     await server.receives(SavedRecipeMatchesDocument);
     await user.press(tab('all'));
-    const [apple] = screen.getAllByLabelText(t('recipes.removeFromSavedA11y'));
+    const [apple] = screen.getAllByLabelText(t('recipes.removeFromSaved'));
     await user.press(apple!);
     await user.press(tab('canMake'));
 

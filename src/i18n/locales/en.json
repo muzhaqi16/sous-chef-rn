@@ -840,8 +840,7 @@
     "resetCrop": "Reset crop",
     "notificationSettings": "Notification settings",
     "requiredField": "{{label}}, required",
-    "fieldError": "Error: {{error}}",
-    "hintWithError": "{{hint}}. {{error}}"
+    "fieldError": "Error: {{error}}"
   },
   "toasts": {
     "noLowStockItems": "No low stock items found",

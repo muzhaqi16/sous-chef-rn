@@ -76,8 +76,9 @@
     "trackNutritionDesc": "Krahaso këtë plan me profilin tënd dietik",
     "generatedLists": "Listat e gjeneruara",
     "deletePlanLabel": "Fshi planin",
-    "deletingLabel": "Po fshihet...",
-    "deletePlanDesc": "Hiq përgjithmonë këtë plan vaktesh"
+    "deletePlanDesc": "Hiq përgjithmonë këtë plan vaktesh",
+    "editNeedsRole": "Vetëm pronari, administratorët dhe anëtarët e shtëpisë mund ta bëjnë këtë.",
+    "deleteNeedsRole": "Vetëm pronari i planit, ose pronari a një administrator i shtëpisë, mund ta fshijë."
   },
   "addToMealPlan": {
     "title": "Shto në planin e vakteve",

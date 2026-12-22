@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatDecimal } from '#utils/formatters/number';
 import { View, ScrollView } from 'react-native';
 import { useTranslation } from '#i18n';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
@@ -81,7 +82,13 @@ export const UsageTab: React.FC<
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.avgPerDay')}
-          value={usageData?.averageUsageCountPerDay.toFixed(1)}
+          value={
+            usageData
+              ? formatDecimal(usageData.averageUsageCountPerDay, {
+                  maximumFractionDigits: 1,
+                })
+              : undefined
+          }
           icon="time-outline"
           subtitle={t('pantryAnalytics.itemsPerDay')}
         />

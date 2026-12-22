@@ -76,8 +76,9 @@
     "trackNutritionDesc": "Compare this plan against your dietary profile",
     "generatedLists": "Generated Lists",
     "deletePlanLabel": "Delete Plan",
-    "deletingLabel": "Deleting...",
-    "deletePlanDesc": "Permanently remove this meal plan"
+    "deletePlanDesc": "Permanently remove this meal plan",
+    "editNeedsRole": "Only the home's owner, admins and members can do this.",
+    "deleteNeedsRole": "Only the plan's owner, or the home's owner or an admin, can delete it."
   },
   "addToMealPlan": {
     "title": "Add to Meal Plan",

@@ -76,8 +76,9 @@
     "trackNutritionDesc": "Confronta questo piano con il tuo profilo dietetico",
     "generatedLists": "Liste generate",
     "deletePlanLabel": "Elimina piano",
-    "deletingLabel": "Eliminazione in corso...",
-    "deletePlanDesc": "Rimuovi definitivamente questo piano pasti"
+    "deletePlanDesc": "Rimuovi definitivamente questo piano pasti",
+    "editNeedsRole": "Solo il proprietario, gli amministratori e i membri della casa possono farlo.",
+    "deleteNeedsRole": "Solo il proprietario del piano, oppure il proprietario o un amministratore della casa, può eliminarlo."
   },
   "addToMealPlan": {
     "title": "Aggiungi al piano pasti",

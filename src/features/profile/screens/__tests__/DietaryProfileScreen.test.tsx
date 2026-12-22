@@ -12,6 +12,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
+import { kitTestIDs } from '#components/testIDs';
 import { alertService } from '#services/alertService';
 import {
   AddDietaryRestrictionDocument,
@@ -116,7 +117,51 @@ afterEach(() => {
   useStore.setState({ user: null });
 });
 
+/** The label each section's add or edit button carries, and its sheet's title. */
+const SHEETS = [
+  [
+    t('labels.addNamed', { name: t('labels.diet') }),
+    'dietaryProfile.dietSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dietaryProfile.constraintsTitle') }),
+    'dietaryProfile.constraintsSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('labels.allergiesIntolerances') }),
+    'dietaryProfile.intolerancesSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dietaryProfile.goalsTitle') }),
+    'dietaryProfile.goalsSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }),
+    'dietaryProfile.avoidSheetTitle',
+  ],
+  [
+    t('a11y.editNamed', { name: t('labels.cookingPreferences') }),
+    'labels.cookingPreferences',
+  ],
+  [
+    t('a11y.editNamed', { name: t('macroTargets.title') }),
+    'macroTargets.title',
+  ],
+] as const;
+
 describe('the dietary profile', () => {
+  it('holds one sheet open at a time', async () => {
+    await openDietary();
+
+    for (const [button, title] of SHEETS) {
+      await press(button);
+
+      const bars = screen.getAllByTestId(kitTestIDs.sheetBar);
+      expect(bars).toHaveLength(1);
+      expect(bars[0]).toHaveTextContent(t(title));
+    }
+  });
+
   it('says it is loading while it has nothing to show', async () => {
     await openDietary({ accountHeld: false });
 

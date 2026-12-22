@@ -24,6 +24,10 @@ import { RecurringSection } from '#features/shoppingList/components/listSettings
 import { ReminderSection } from '#features/shoppingList/components/listSettings/ReminderSection';
 import { TemplateSection } from '#features/shoppingList/components/listSettings/TemplateSection';
 import { SubScreen } from '#components/templates/SubScreen';
+import { SectionHeader } from '#components/atoms/SectionHeader';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
+import { DangerZone } from '#components/organisms/DangerZone';
 import { reportValidationErrors } from '#utils/validation/common';
 import type { ListSettingsValues } from '#features/shoppingList/hooks/listSettings/useListDetailsSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
@@ -205,41 +209,47 @@ const ListSettingsContent: React.FC<
       }
     >
       {!canEdit && listId ? (
-        <>
-          {/* Read-only view for collaborators */}
-          <View>
-            <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-              {t('shoppingListScreens.listInformation')}
-            </Text>
+        // Read-only: the same facts as text, and why once.
+        <View>
+          <SectionHeader variant="overline">
+            {t('shoppingListScreens.listInformation')}
+          </SectionHeader>
 
-            <InfoRow label={t('shoppingListScreens.listName')} value={name} />
+          <InfoRow label={t('shoppingListScreens.listName')} value={name} />
 
+          <InfoRow
+            label={t('shoppingListScreens.yourRole')}
+            value={roleDisplay}
+          />
+
+          <InfoRow label={t('labels.status')} value={statusDisplay} />
+
+          {!!ownerInfo && (
             <InfoRow
-              label={t('shoppingListScreens.yourRole')}
-              value={roleDisplay}
+              label={t('shoppingListScreens.owner')}
+              value={ownerInfo.name ?? t('labels.unknown')}
             />
+          )}
 
-            {!!ownerInfo && (
-              <InfoRow
-                label={t('shoppingListScreens.owner')}
-                value={ownerInfo.name ?? t('labels.unknown')}
-              />
-            )}
+          {!!isShared && (
+            <InfoRow
+              label={t('shoppingListScreens.sharedWith')}
+              value={t('labels.memberCount', {
+                count: collaborators.length,
+              })}
+            />
+          )}
 
-            {!!isShared && (
-              <InfoRow
-                label={t('shoppingListScreens.sharedWith')}
-                value={t('labels.memberCount', {
-                  count: collaborators.length,
-                })}
-              />
-            )}
-          </View>
-        </>
+          <Text role="caption" tone="secondary" style={styles.fieldNote}>
+            {t('shoppingListScreens.readOnlyNote')}
+          </Text>
+        </View>
       ) : (
         // Editable for anyone the API lets edit the list
         <View style={styles.stack}>
-          <Text role="bodyStrong">{t('labels.general')}</Text>
+          <SectionHeader variant="overline">
+            {t('labels.general')}
+          </SectionHeader>
 
           <Controller
             control={control}
@@ -309,9 +319,9 @@ const ListSettingsContent: React.FC<
             list's settings. */}
       {!listId && templates.length > 0 && (
         <View>
-          <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
+          <SectionHeader variant="overline" style={styles.sectionTitle}>
             {t('shoppingListScreens.templateSection')}
-          </Text>
+          </SectionHeader>
 
           <Text role="label" style={commonStyles.settingsLabel}>
             {t('shoppingListScreens.startFromTemplate')}
@@ -391,134 +401,60 @@ const ListSettingsContent: React.FC<
       )}
 
       {!!listId && !!isOwner && (
-        <View>
-          <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-            {t('shoppingListScreens.sharing')}
-          </Text>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.actionRow,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => toShareList({ listId: listId })}
-          >
-            <Icon name="person-add" size="sm" tone="primary" />
-            <Text role="body" tone="accent" style={styles.actionText}>
-              {t('shoppingListScreens.manageMembers')}
-            </Text>
-            <Icon name="chevron-forward" size="sm" tone="textSecondary" />
-          </Pressable>
-
-          {!!isShared && (
-            <Text role="caption" tone="secondary" style={styles.sharedInfo}>
-              {t('shoppingListScreens.sharedWithMembers', {
-                count: collaborators.length,
-              })}
-            </Text>
-          )}
-        </View>
+        <SettingsSection title={t('shoppingListScreens.sharing')}>
+          <SettingPressRow
+            icon="person-add"
+            title={t('shoppingListScreens.manageMembers')}
+            description={
+              isShared
+                ? t('shoppingListScreens.sharedWithMembers', {
+                    count: collaborators.length,
+                  })
+                : undefined
+            }
+            trailingIcon="chevron-forward"
+            onPress={() => toShareList({ listId })}
+          />
+        </SettingsSection>
       )}
 
       {!!listId && !isOwner && (
-        <View>
-          <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-            {t('labels.leaveList')}
-          </Text>
-
-          {isHomeMember ? (
-            <>
-              <View style={styles.disabledLeaveButton}>
-                <Icon name="log-out-outline" size="sm" tone="textSecondary" />
-                <Text
-                  role="bodyStrong"
-                  tone="secondary"
-                  style={styles.disabledButtonText}
-                >
-                  {t('labels.leaveList')}
-                </Text>
-              </View>
-              <Text
-                role="caption"
-                tone="secondary"
-                style={styles.leaveDescription}
-              >
-                {t('shoppingListScreens.cantLeaveHomeLinkedMessage', {
-                  name: shoppingList?.home?.name ?? '',
-                })}
-              </Text>
-              {!!linkedHomeId && (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.actionRow,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => toHomeDetail({ homeId: linkedHomeId })}
-                >
-                  <Icon name="people-outline" size="sm" tone="primary" />
-                  <Text role="body" tone="accent" style={styles.actionText}>
-                    {t('shoppingListScreens.manageHome')}
-                  </Text>
-                  <Icon name="chevron-forward" size="sm" tone="textSecondary" />
-                </Pressable>
-              )}
-            </>
-          ) : (
-            <>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.deleteButton,
-                  pressed && styles.pressed,
-                ]}
-                onPress={handleLeaveList}
-                disabled={leaving}
-              >
-                <Icon name="log-out-outline" size="sm" tone="error" />
-                <Text
-                  role="bodyStrong"
-                  tone="danger"
-                  style={styles.deleteButtonText}
-                >
-                  {leaving
-                    ? t('shoppingListScreens.leaving')
-                    : t('labels.leaveList')}
-                </Text>
-              </Pressable>
-              <Text
-                role="caption"
-                tone="secondary"
-                style={styles.leaveDescription}
-              >
-                {t('shoppingListScreens.leaveDescription')}
-              </Text>
-            </>
+        <View style={styles.stack}>
+          <DangerZone
+            heading="overline"
+            description={t('shoppingListScreens.leaveDescription')}
+            actionLabel={t('labels.leaveList')}
+            disabledReason={
+              isHomeMember
+                ? t('shoppingListScreens.cantLeaveHomeLinkedMessage', {
+                    name: shoppingList?.home?.name ?? '',
+                  })
+                : undefined
+            }
+            loading={leaving}
+            onPress={handleLeaveList}
+          />
+          {!!isHomeMember && !!linkedHomeId && (
+            <SettingsSection>
+              <SettingPressRow
+                icon="people-outline"
+                title={t('shoppingListScreens.manageHome')}
+                trailingIcon="chevron-forward"
+                onPress={() => toHomeDetail({ homeId: linkedHomeId })}
+              />
+            </SettingsSection>
           )}
         </View>
       )}
 
       {!!listId && !!canDelete && (
-        <View>
-          <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-            {t('labels.dangerZone')}
-          </Text>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.deleteButton,
-              pressed && styles.pressed,
-            ]}
-            onPress={handleDelete}
-          >
-            <Icon name="trash-outline" size="sm" tone="error" />
-            <Text
-              role="bodyStrong"
-              tone="danger"
-              style={styles.deleteButtonText}
-            >
-              {t('labels.deleteList')}
-            </Text>
-          </Pressable>
-        </View>
+        <DangerZone
+          // Someone who may leave has the heading over that already.
+          heading={isOwner ? 'overline' : undefined}
+          description={t('shoppingListScreens.deleteDescription')}
+          actionLabel={t('labels.deleteList')}
+          onPress={handleDelete}
+        />
       )}
 
       <ModalPicker

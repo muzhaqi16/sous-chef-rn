@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Text } from '#components/atoms/Text';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 
@@ -22,6 +21,7 @@ import { CollaboratorMemberCard } from '#features/shoppingList/components/Collab
 import { ShareCodeSection } from '#features/shoppingList/components/ShareCodeSection';
 import { ShareInviteSection } from '#features/shoppingList/components/ShareInviteSection';
 import { SectionHeader } from '#components/atoms/SectionHeader';
+import { DangerZone } from '#components/organisms/DangerZone';
 import { SubScreen } from '#components/templates/SubScreen';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import type {
@@ -220,15 +220,12 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
           {/* Leave List section - only show for non-owners who are collaborators on non-home-linked lists */}
           {!!currentUserCollaborator && !isOwner && !isHomeLinked && (
             <View style={styles.leaveSection}>
-              <SectionHeader>{t('labels.dangerZone')}</SectionHeader>
-              <Text role="caption" style={styles.leaveDescription}>
-                {t('shoppingListScreens.leaveDescription')}
-              </Text>
-              <Button
-                title={t('labels.leaveList')}
-                onPress={handleLeaveList}
-                variant="danger"
+              <DangerZone
+                heading="title"
+                description={t('shoppingListScreens.leaveDescription')}
+                actionLabel={t('labels.leaveList')}
                 loading={leaving}
+                onPress={handleLeaveList}
               />
             </View>
           )}
@@ -280,10 +277,6 @@ const styles = StyleSheet.create(theme => ({
   // Held to the foot of a short page.
   leaveSection: {
     marginTop: 'auto',
-    gap: theme.layout.stackGap,
-  },
-  leaveDescription: {
-    color: theme.colors.textSecondary,
   },
   sectionTitleSpacing: {
     marginBottom: theme.spacing.base,

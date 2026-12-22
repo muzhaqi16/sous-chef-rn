@@ -1,8 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Pressable } from '#components/atoms/themedComponents';
-import { Icon } from '#components/atoms/Icon';
-import { Text } from '#components/atoms/Text';
+import { SectionHeader } from '#components/atoms/SectionHeader';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
 import { useTranslation } from '#i18n';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { fromDateKey } from '#domain/dateKey';
@@ -32,7 +32,9 @@ export const ReminderSection: React.FC<ReminderSectionProps> = ({
 
   return (
     <View style={styles.stack}>
-      <Text role="bodyStrong">{t('shoppingListScreens.reminderSection')}</Text>
+      <SectionHeader variant="overline">
+        {t('shoppingListScreens.reminderSection')}
+      </SectionHeader>
 
       <DatePickerField
         label={t('shoppingListScreens.reminderDateLabel')}
@@ -43,15 +45,13 @@ export const ReminderSection: React.FC<ReminderSectionProps> = ({
       />
 
       {!!isReminderEnabled && (
-        <Pressable
-          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
-          onPress={handleClearReminder}
-        >
-          <Icon name="notifications-off-outline" size="sm" tone="primary" />
-          <Text role="body" tone="accent" style={styles.actionText}>
-            {t('shoppingListScreens.clearReminder')}
-          </Text>
-        </Pressable>
+        <SettingsSection>
+          <SettingPressRow
+            icon="notifications-off-outline"
+            title={t('shoppingListScreens.clearReminder')}
+            onPress={handleClearReminder}
+          />
+        </SettingsSection>
       )}
     </View>
   );

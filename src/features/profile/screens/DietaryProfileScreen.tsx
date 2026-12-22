@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
@@ -21,6 +21,8 @@ import { DietaryRestrictionSelector } from '#features/profile/components/Dietary
 import type { RestrictionSectionItem } from '#features/profile/components/RestrictionSection/RestrictionSection';
 import { DietarySharingSection } from '#features/profile/components/DietarySharingSection';
 import { useUsesWithoutAccount } from '#store/useAppStore';
+import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
+import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
@@ -40,6 +42,7 @@ export const DietaryProfileScreen: React.FC = () => {
     addDietaryRestriction,
     removeDietaryRestriction,
   } = useDietaryProfile();
+  const sheets = useActiveSheet<DietaryProfileSheet>();
   const sharing = useDietarySharing();
   const withoutAccount = useUsesWithoutAccount();
 
@@ -119,21 +122,15 @@ export const DietaryProfileScreen: React.FC = () => {
     return failedGroups.size === 0;
   };
 
-  // Cooking preferences state
-  const [editingCookingPrefs, setEditingCookingPrefs] = useState(false);
-
   const handleSaveCookingPrefs = async (values: {
     maxCookTimeMinutes?: number | null;
   }) => {
     const success = await updateDietaryProfile(values);
     if (success) {
-      setEditingCookingPrefs(false);
+      sheets.close('cookingPreferences');
     }
     return success;
   };
-
-  // Macro targets state
-  const [editingMacros, setEditingMacros] = useState(false);
 
   const handleSaveMacros = async (values: {
     calorieTarget?: number | null;
@@ -143,16 +140,10 @@ export const DietaryProfileScreen: React.FC = () => {
   }) => {
     const success = await updateDietaryProfile(values);
     if (success) {
-      setEditingMacros(false);
+      sheets.close('macroTargets');
     }
     return success;
   };
-
-  // Modal handlers
-  const handleOpenCookingPrefs = () => setEditingCookingPrefs(true);
-  const handleCloseCookingPrefs = () => setEditingCookingPrefs(false);
-  const handleOpenMacros = () => setEditingMacros(true);
-  const handleCloseMacros = () => setEditingMacros(false);
 
   // Gate on "nothing to show", not on `loading` — `cache-and-network` reports
   // `loading: true` for the whole network leg on every mount, so a bare
@@ -207,6 +198,7 @@ export const DietaryProfileScreen: React.FC = () => {
             onAdd={handleAddRestrictions}
             onRemove={handleRemoveRestriction}
             onChangeDiets={handleChangeDiets}
+            sheets={sheets}
           />
         </View>
         <View style={styles.sectionCard}>
@@ -249,7 +241,7 @@ export const DietaryProfileScreen: React.FC = () => {
               name="create-outline"
               size="sm"
               tone="primary"
-              onPress={handleOpenCookingPrefs}
+              onPress={() => sheets.open({ type: 'cookingPreferences' })}
               accessibilityLabel={t('a11y.editNamed', {
                 name: t('labels.cookingPreferences'),
               })}
@@ -284,7 +276,7 @@ export const DietaryProfileScreen: React.FC = () => {
               name="create-outline"
               size="sm"
               tone="primary"
-              onPress={handleOpenMacros}
+              onPress={() => sheets.open({ type: 'macroTargets' })}
               accessibilityLabel={t('a11y.editNamed', {
                 name: t('macroTargets.title'),
               })}
@@ -329,15 +321,15 @@ export const DietaryProfileScreen: React.FC = () => {
       </Animated.View>
       {/* Cooking Preferences Sheet */}
       <CookingPreferencesSheet
-        visible={editingCookingPrefs}
-        onClose={handleCloseCookingPrefs}
+        visible={sheets.active?.type === 'cookingPreferences'}
+        onClose={() => sheets.close('cookingPreferences')}
         onSave={handleSaveCookingPrefs}
         initialValues={{ maxCookTimeMinutes: profile.maxCookTimeMinutes }}
       />
       {/* Macro Targets Sheet */}
       <MacroTargetsSheet
-        visible={editingMacros}
-        onClose={handleCloseMacros}
+        visible={sheets.active?.type === 'macroTargets'}
+        onClose={() => sheets.close('macroTargets')}
         onSave={handleSaveMacros}
         initialValues={{
           calorieTarget: profile.calorieTarget,

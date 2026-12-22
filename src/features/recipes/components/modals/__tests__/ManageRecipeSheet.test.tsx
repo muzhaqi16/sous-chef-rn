@@ -1,6 +1,13 @@
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 
 jest.mock('@react-native-vector-icons/ionicons', () => ({
@@ -108,5 +115,43 @@ describe('ManageRecipeSheet', () => {
   it('does not show recipe name when not provided', () => {
     render(<ManageRecipeSheet {...defaultProps} recipeName={undefined} />);
     expect(screen.queryByText('Pasta Carbonara')).toBeNull();
+  });
+
+  // A close dismisses the keyboard, and the field's blur is what saves.
+  it('saves the notes and a tag still being typed as their field loses focus, once', () => {
+    render(<ManageRecipeSheet {...defaultProps} />);
+
+    const notes = screen.getByLabelText(t('manageRecipe.notes'));
+    fireEvent.changeText(notes, 'Less salt');
+    expect(defaultProps.onUpdateNotes).not.toHaveBeenCalled();
+    fireEvent(notes, 'blur', { nativeEvent: {} });
+    expect(defaultProps.onUpdateNotes.mock.calls).toEqual([['Less salt']]);
+
+    const tag = screen.getByPlaceholderText(t('manageRecipe.tagsPlaceholder'));
+    fireEvent.changeText(tag, 'weeknight');
+    fireEvent(tag, 'blur', { nativeEvent: {} });
+    fireEvent(tag, 'blur', { nativeEvent: {} });
+    expect(defaultProps.onUpdateTags.mock.calls).toEqual([[['weeknight']]]);
+  });
+
+  it('asks before it removes the recipe, and keeps it when declined', async () => {
+    render(<ManageRecipeSheet {...defaultProps} />);
+
+    fireEvent.press(
+      screen.getByRole('button', { name: t('recipes.removeFromSaved') }),
+    );
+
+    const [title, , buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    expect(title).toBe(t('manageRecipe.removeTitle'));
+    expect(buttons?.[0]).toEqual({ text: t('labels.cancel'), style: 'cancel' });
+    expect(defaultProps.onRemove).not.toHaveBeenCalled();
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+
+    await act(async () => {
+      buttons?.[1]?.onPress?.();
+    });
+    expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
   });
 });
