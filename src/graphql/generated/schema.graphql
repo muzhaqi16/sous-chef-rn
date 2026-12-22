@@ -7112,7 +7112,14 @@ type Item {
   Where this item is cheaper, by store and by chain, so a barcode lookup
   carries it. The items of one request are compared in one read.
   """
-  priceComparison: ItemPriceComparison!
+  priceComparison(
+    """
+    Count only stores within 80 km of the ones the viewer's households
+    compare: a chain with none there has no row. Every store counts when none
+    of theirs has a known place.
+    """
+    onlyNearby: Boolean = false
+  ): ItemPriceComparison!
   """The item's main UPC barcode, or null when it has none."""
   primaryUpc: String
   """A concept's products, most popular first. Empty for a product."""
@@ -12064,6 +12071,19 @@ input PackageInfoInput {
 }
 
 """
+How a price paid for a whole package answers a line, its size unknown or not comparable with the line.
+"""
+enum PackagePriceMatch {
+  """
+  The food was bought there in packages of several sizes, or its price varies
+  as food sold by weight does: a rough guide, to show as one
+  """
+  SAME_FOOD
+  """The same package was bought there: its price is what one costs"""
+  SAME_PACKAGE
+}
+
+"""
 What a package-size correction restates: exactly one of the batch's size or its portions.
 """
 input PackageSizeCorrectionInput @oneOf {
@@ -13635,6 +13655,12 @@ type PriceSuggestion {
   """The basis the observations were compared on"""
   basis: PriceBasis!
   """
+  Priced from branches of the store's chain more than 80 km away, none nearer
+  having a price: show it as another area's price. priceScope is then CHAIN.
+  Only with onlyNearby; without it a chain's price counts every branch.
+  """
+  isFromOtherArea: Boolean!
+  """
   Priced from similar products of the same kind, because the line's own
   product has no price at that scope
   """
@@ -13645,6 +13671,13 @@ type PriceSuggestion {
   observations: Int!
   """The latest observation behind it"""
   observedAt: DateTime!
+  """
+  Set when the price is what receipts paid for a whole package of the item at
+  this store or chain, which no weight, volume or piece count compares; price
+  is then per one package and basis is EACH. Label it as a package price. Null
+  for a comparable price.
+  """
+  packageMatch: PackagePriceMatch
   """The suggested price per one of the line's unit"""
   price: UnitPrice!
   """Where the price came from: the line's store, its chain, or any store"""
@@ -13653,7 +13686,9 @@ type PriceSuggestion {
 
 """Where a suggested price came from."""
 enum PriceSuggestionScope {
-  """Any store"""
+  """
+  Any store; with onlyNearby, any within 80 km, or anywhere when no store of the shopper's has a known place
+  """
   ANY
   """Other stores of the line's store's chain"""
   CHAIN
@@ -14494,7 +14529,7 @@ type Query {
     intolerances: [Intolerance!]
   ): CatalogRecipeDraw!
   """
-  A receipt parse the caller created; null for any other. Deleted after 7 days.
+  A receipt parse the caller created; null for any other. Deleted after 30 days.
   """
   receiptParse(
     """The id minted for it in createReceiptParse"""
@@ -17999,7 +18034,10 @@ type ShoppingList {
   """
   completionPercent: Float!
   """What the lines not yet bought will cost"""
-  costToGo: ShoppingListCostToGo!
+  costToGo(
+    """Price the lines as suggestedPrice does with its onlyNearby"""
+    onlyNearby: Boolean = false
+  ): ShoppingListCostToGo!
   """When the list was created"""
   createdAt: DateTime!
   """
@@ -18553,7 +18591,14 @@ type ShoppingListItem {
   Null with no usable observation, or when the unit cannot be converted
   without an assumption. Never written onto the line.
   """
-  suggestedPrice: PriceSuggestion
+  suggestedPrice(
+    """
+    Count only stores within 80 km of the line's store, or of the ones the
+    household compares when it has no known place; the store's chain farther
+    away answers only when none of its branches nearer has a price
+    """
+    onlyNearby: Boolean = false
+  ): PriceSuggestion
   """
   The label shown for quantity.unit, as stored and the same in every language: the label the client gave, else the unit's symbol; null when the line has no unit or none was recorded. A label that spelled the unit itself (its name or symbol, in any vocabulary language) was stored as the unit's symbol, which the client renders in its own language
   """
@@ -18757,6 +18802,12 @@ type ShoppingListStoreSavings {
 
 """The shopping list shoppingListStoreSavings prices."""
 input ShoppingListStoreSavingsInput {
+  """
+  Estimate each store's lines only from stores within 80 km of it, or of the
+  ones the household compares when it has no known place, and from its chain
+  farther away when none nearer has a price
+  """
+  onlyNearby: Boolean = false
   """The list; the caller must be able to read it"""
   shoppingListId: ID!
 }
@@ -19525,6 +19576,11 @@ type StoreSavingsCandidate {
 type StoreSavingsLine {
   """Observed within the last 8 days"""
   isCurrent: Boolean!
+  """
+  An ESTIMATED price from branches of the store's chain more than 80 km away,
+  none nearer having one: show it as another area's price
+  """
+  isFromOtherArea: Boolean!
   """How the line is priced at this store"""
   kind: StoreLineMatch!
   """The list line priced"""
