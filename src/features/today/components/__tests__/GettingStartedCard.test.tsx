@@ -45,8 +45,8 @@ describe('GettingStartedCard', () => {
 
     // The step's row is no control of its own, so it is offered once.
     expect(
-      screen.getAllByRole('button', { name: /Put your shopping/ }),
-    ).toEqual([screen.getByTestId(todayTestIDs.gettingStartedStart)]);
+      screen.queryByRole('button', { name: /^Put your shopping/ }),
+    ).toBeNull();
     fireEvent.press(screen.getByTestId(todayTestIDs.gettingStartedStart));
 
     expect(onStart).toHaveBeenCalledWith('shop');

@@ -7,21 +7,45 @@ import { element, by, waitFor } from 'detox';
 import { ShoppingListScreen } from '../../screens/ShoppingListScreen';
 import { bootstrapAuthenticatedSession } from '../../helpers/auth';
 import { relaunchToHomeTab } from '../../helpers/flows';
+import { asTestUser, payloadOf } from '../../helpers/api';
 import { generateItemName } from '../../helpers/data';
 import { TIMEOUTS } from '../../helpers/waitFor';
+import { generateEntityId } from '../../../src/utils/generateEntityId';
 import { shoppingListTestIDs } from '../../../src/features/shoppingList/testIDs';
 
 describe('Shopping List Purchase', () => {
   const shoppingListScreen = new ShoppingListScreen();
 
+  // A list of its own: the cases tick its first line, or every one.
+  const listName = generateItemName('Purchases');
+  const id = generateEntityId();
+
   beforeAll(async () => {
     await bootstrapAuthenticatedSession();
+    const { createShoppingList } = await asTestUser<{
+      createShoppingList: { __typename: string };
+    }>(
+      'mutation ($input: CreateShoppingListInput!) { createShoppingList(input: $input) { __typename ... on Error { code message } } }',
+      { input: { id, name: listName } },
+    );
+    payloadOf(createShoppingList, 'CreateShoppingListPayload');
+  });
+
+  afterAll(async () => {
+    const { deleteShoppingList } = await asTestUser<{
+      deleteShoppingList: { __typename: string };
+    }>(
+      'mutation ($input: DeleteShoppingListInput!) { deleteShoppingList(input: $input) { __typename ... on Error { code message } } }',
+      { input: { id } },
+    );
+    payloadOf(deleteShoppingList, 'DeleteShoppingListPayload');
   });
 
   beforeEach(async () => {
     await relaunchToHomeTab();
     await shoppingListScreen.navigateToTab();
     // navigateToTab already calls waitForScreen internally
+    await shoppingListScreen.selectList(listName);
   });
 
   describe('Mark as Purchased', () => {
@@ -56,7 +80,7 @@ describe('Shopping List Purchase', () => {
     it('says everything is checked off, and leads to what was bought', async () => {
       const itemName = generateItemName('Finish');
       await shoppingListScreen.addItem(itemName);
-      await shoppingListScreen.checkOffEveryItem();
+      await shoppingListScreen.checkOffEveryItem(listName);
 
       await shoppingListScreen.viewPurchased();
 

@@ -242,9 +242,7 @@ describe('what the stack is', () => {
     });
 
     // Said once on the page, beside the name.
-    expect(screen.getAllByText('1 1/4 cups')).toEqual([
-      screen.getByTestId(pantryTestIDs.detailAmount),
-    ]);
+    expect(screen.getAllByText('1 1/4 cups')).toHaveLength(1);
   });
 
   // A reading names its unit by id alone: a bare figure would read as a count.

@@ -1,20 +1,14 @@
 /** Screen object model for the Shopping List screen. */
 
 import { BaseScreen } from './BaseScreen';
-import { element, by, waitFor } from 'detox';
-import { isOnScreen } from '../helpers/waitFor';
+import { element, by, expect, waitFor } from 'detox';
+import { isOnScreen, retry } from '../helpers/waitFor';
 import { shoppingListTestIDs } from '../../src/features/shoppingList/testIDs';
 import { catalogTestIDs } from '../../src/features/catalog/testIDs';
 import { kitTestIDs } from '../../src/components/testIDs';
 
 const SHOPPING_TAB = kitTestIDs.tab('ShoppingList');
 const ADD_ITEM_SHEET_MODAL = catalogTestIDs.addItemSheetModal(
-  shoppingListTestIDs.addSheetPrefix,
-);
-const ADD_ITEM_SEARCH_INPUT = catalogTestIDs.addItemSheetSearchInput(
-  shoppingListTestIDs.addSheetPrefix,
-);
-const ADD_MANUALLY_BUTTON = catalogTestIDs.addManuallyButton(
   shoppingListTestIDs.addSheetPrefix,
 );
 
@@ -55,15 +49,20 @@ export class ShoppingListScreen extends BaseScreen {
 
   async openFilterTab(routeKey: 'shopping' | 'purchased') {
     const tab = this.filterTab(routeKey);
-    await waitFor(tab).toBeVisible().withTimeout(5000);
+    // While the loading placeholder fades out, its tab bar matches as well.
+    await retry(() => waitFor(tab).toBeVisible().withTimeout(5000));
     await tab.tap();
   }
 
-  /** Ticks the first line until the finished state shows in the list's place. */
-  async checkOffEveryItem(limit = 30) {
+  /**
+   * Ticks this list's first line until the finished state shows in its place.
+   * Throws before a tick that would land on another list.
+   */
+  async checkOffEveryItem(listName: string, limit = 5) {
     const finished = shoppingListTestIDs.viewPurchasedButton;
     for (let i = 0; i < limit; i += 1) {
       if (await isOnScreen(finished, 1500)) return;
+      await expect(this.listInHeader(listName)).toExist();
       await element(by.id(shoppingListTestIDs.anyItemCheckbox()))
         .atIndex(0)
         .tap();
@@ -256,49 +255,58 @@ export class ShoppingListScreen extends BaseScreen {
     }
   }
 
-  /**
-   * Open the details form: tab-bar add button -> picker sheet -> search a term ->
-   * "Add Manually". The row lives in the SEARCH RESULTS, so a term has to be
-   * typed first. Both taps are retried — a tap landing mid-animation is
-   * swallowed with no error. Extracted so every caller gets the retries.
-   */
+  /** Open the details form: the tab bar's add button, then its "Add manually". */
   async openAddDetailsForm() {
-    await this.tapAddButton();
-
-    try {
-      await waitFor(element(by.id(ADD_ITEM_SEARCH_INPUT)))
-        .toBeVisible()
-        .withTimeout(3000);
-    } catch {
-      console.log('Picker sheet did not open, retrying add button tap...');
+    const addManually = kitTestIDs.tabBarAddAction('manual');
+    // A tap landing while a sheet's backdrop fades is swallowed with no error.
+    await retry(async () => {
       await this.tapAddButton();
-      await waitFor(element(by.id(ADD_ITEM_SEARCH_INPUT)))
+      await waitFor(element(by.id(addManually)))
         .toBeVisible()
         .withTimeout(3000);
-    }
-
-    // The search bar debounces 250ms before the results (and the row below)
-    // render, so the wait that follows is what settles it.
-    await element(by.id(ADD_ITEM_SEARCH_INPUT)).replaceText('zz');
-    await waitFor(element(by.id(ADD_MANUALLY_BUTTON)))
+    });
+    await element(by.id(addManually)).tap();
+    await waitFor(element(by.id(shoppingListTestIDs.addSheetNameInput)))
       .toBeVisible()
       .withTimeout(5000);
+  }
 
-    // Wait on the NAME INPUT, not on the picker sheet's modal: that id belongs
-    // to the PICKER sheet, which this tap navigates away from, so waiting for it
-    // afterwards can only time out.
-    await element(by.id(ADD_MANUALLY_BUTTON)).tap();
+  /** The header, while it names this list. */
+  private listInHeader(name: string) {
+    return element(
+      by.text(name).withAncestor(by.id(shoppingListTestIDs.listSelectorButton)),
+    );
+  }
+
+  /** Shows the list with this name, once a sync has brought it to the device. */
+  async selectList(name: string) {
+    const shown = this.listInHeader(name);
     try {
-      await waitFor(element(by.id(shoppingListTestIDs.addSheetNameInput)))
-        .toBeVisible()
-        .withTimeout(5000);
+      await waitFor(shown).toExist().withTimeout(1500);
+      return;
     } catch {
-      console.log('Details step did not open, retrying "Add Manually" tap...');
-      await element(by.id(ADD_MANUALLY_BUTTON)).tap();
-      await waitFor(element(by.id(shoppingListTestIDs.addSheetNameInput)))
-        .toBeVisible()
-        .withTimeout(5000);
+      // Another list is shown.
     }
+
+    await this.tapByID(shoppingListTestIDs.listSelectorButton);
+    const row = element(
+      by.text(name).withAncestor(by.id(kitTestIDs.actionTrayScroll)),
+    );
+    await waitFor(row).toExist().withTimeout(10000);
+    // The picker glides to the current list as it opens, which can hide this
+    // row or swallow its tap.
+    await retry(async () => {
+      await waitFor(row)
+        .toBeVisible()
+        .whileElement(by.id(kitTestIDs.actionTrayScroll))
+        .scroll(150, 'up', NaN, 0.5);
+      await row.tap();
+      await waitFor(shown).toExist().withTimeout(3000);
+    });
+    // Its backdrop takes the next tap until it has closed.
+    await waitFor(element(by.id(kitTestIDs.actionTrayScroll)))
+      .not.toExist()
+      .withTimeout(5000);
   }
 
   /** `quantity` accepts a number, a fraction ("1 1/4"), or a decimal ("0.25"). */
@@ -369,10 +377,10 @@ export class ShoppingListScreen extends BaseScreen {
 
     // Wait for the form to close: 15s covers the mutation plus the cache update.
     // Waits on the NAME INPUT, which only the details step renders —
-    // the modal id is the PICKER sheet's, and `not.toBeVisible()`
-    // on an id that is not on screen passes instantly, asserting nothing.
+    // the modal id is the PICKER sheet's, which is already gone here.
+    // Gone, not hidden: a closing sheet's field still holds the item's name.
     await waitFor(element(by.id(shoppingListTestIDs.addSheetNameInput)))
-      .not.toBeVisible()
+      .not.toExist()
       .withTimeout(15000);
 
     await waitFor(element(by.id(this.screenID)))

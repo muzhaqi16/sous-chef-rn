@@ -45,6 +45,8 @@ export const kitTestIDs = {
   stateNeedsAccount: 'state-needs-account',
   stateError: 'state-error',
   stateUnavailable: 'state-unavailable',
+  /** `ActionTray`'s scroll view: a picker's rows. */
+  actionTrayScroll: 'action-tray-scroll',
   /** `PaginatedHistoryScreen`'s list. */
   historyList: 'history-list',
   /** `ItemList`'s scroll view, its rows or its empty state, and a row's photo. */

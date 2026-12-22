@@ -11,6 +11,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
+import { kitTestIDs } from '#components/testIDs';
 import {
   BottomSheetScrollView,
   BottomSheetFooter,
@@ -248,6 +249,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
             height and the sheet overflows). */}
       <BottomSheetScrollView
         ref={scrollRef}
+        testID={kitTestIDs.actionTrayScroll}
         onLayout={handleScrollLayout}
         contentContainerStyle={
           footer != null ? styles.contentWithFooter : styles.content
