@@ -37,8 +37,9 @@ export const REACH_TABLE = 'reach_read';
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
  * how far each scope has been read (with the feed kind it belongs to), the
- * removals kept against older reads, and the scopes the server last said the
- * person reaches, with when it said so for each kind.
+ * removals kept against older reads, the rows whose server copy already holds a
+ * pending write, and the scopes the server last said the person reaches, with
+ * when it said so for each kind.
  */
 interface KernelTable {
   table: string;
@@ -50,6 +51,7 @@ const KERNEL_TABLES: readonly KernelTable[] = [
   { table: 'row_shadow', of: 'table_name' },
   { table: 'sync_cursor', of: 'kind' },
   { table: 'row_tombstone', of: 'table_name' },
+  { table: 'row_reached', of: 'table_name' },
   { table: 'scope_reach', of: 'kind' },
   { table: REACH_TABLE, of: 'id' },
 ];
@@ -65,6 +67,7 @@ const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER, language TEXT)',
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
+  'CREATE TABLE IF NOT EXISTS row_reached (write_id TEXT NOT NULL, table_name TEXT NOT NULL, id TEXT NOT NULL, reached_at INTEGER NOT NULL, PRIMARY KEY (write_id, table_name, id))',
   'CREATE TABLE IF NOT EXISTS scope_reach (id TEXT PRIMARY KEY, kind TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reach_read (id TEXT PRIMARY KEY, read_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS row_table_shape (table_name TEXT PRIMARY KEY, shape TEXT NOT NULL)',

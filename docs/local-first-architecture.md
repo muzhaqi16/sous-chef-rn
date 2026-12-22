@@ -88,7 +88,9 @@ server lists and pokes only a kind it is asked for.
   links hold it like any request and nothing reaches Apollo's cache. The documents select only stored
   columns, as the feed alone fills the replica. A page's rows, its removals and the scope's position
   land in one transaction (`RowWrites.applyServer`), under the pending writes, which run again over
-  them (§2).
+  them (§2). A row the page's `applied` says a waiting write reached already shows it, so that write
+  leaves that row alone (`row_reached`, kept with the rows through a restart until the write settles):
+  a use is taken off once. A page asking for a full read hands its `applied` to that read.
 - **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
   holds, and dates the position.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or

@@ -153,8 +153,18 @@ export interface ServerRow {
   row: Readonly<Record<string, unknown>> & { id: string };
 }
 
+/** A row whose server copy holds a write of this device's. */
+export interface ReachedRow extends RowKey {
+  writeId: string;
+}
+
 export interface ServerChange {
   rows?: readonly ServerRow[];
+  /**
+   * The rows these copies show a write in already, its answer still to come:
+   * the write leaves them alone, or a relative one would count twice.
+   */
+  reached?: readonly ReachedRow[];
   removed?: readonly { table: string; id: string }[];
   /**
    * When the read that carried these rows was sent. A row read before a
@@ -178,6 +188,9 @@ const uniqueKeys = (keys: readonly RowKey[]): RowKey[] => [
 
 /** How long a removal is kept against older reads: none outlives a day. */
 const TOMBSTONE_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
+/** How long a reached row is kept for a write nothing settled. */
+const REACHED_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 
 /**
  * The writes the row store shows ahead of the server, and the server's rows
@@ -209,12 +222,15 @@ export class RowWrites implements LocalEffects {
       this.byName.set(table.name, table);
       this.byTypename.set(table.typename, table);
     }
-    // No read sent a day ago is still on its way.
-    store.transaction(tx =>
+    store.transaction(tx => {
+      // No read sent a day ago is still on its way.
       tx.read('DELETE FROM row_tombstone WHERE removed_at < ?', [
         Date.now() - TOMBSTONE_LIFETIME_MS,
-      ]),
-    );
+      ]);
+      tx.read('DELETE FROM row_reached WHERE reached_at < ?', [
+        Date.now() - REACHED_LIFETIME_MS,
+      ]);
+    });
   }
 
   get ownsRows(): boolean {
@@ -336,6 +352,7 @@ export class RowWrites implements LocalEffects {
           [table, rowId, removedAt],
         );
       }
+      this.forgetReached(tx, id);
       this.rebuild(tx, next);
     });
     this.writes = next;
@@ -394,6 +411,7 @@ export class RowWrites implements LocalEffects {
   drop(id: string): void {
     if (!this.holds(id)) return;
     this.replaceWrites(this.writes.filter(write => write.id !== id));
+    this.store.transaction(tx => this.forgetReached(tx, id));
     this.landKept();
   }
 
@@ -485,6 +503,13 @@ export class RowWrites implements LocalEffects {
    */
   applyServer(change: ServerChange): void {
     this.store.transaction(tx => {
+      for (const { writeId, table, id } of change.reached ?? []) {
+        if (!this.holds(writeId)) continue;
+        tx.read(
+          'INSERT OR REPLACE INTO row_reached (write_id, table_name, id, reached_at) VALUES (?, ?, ?, ?)',
+          [writeId, table, id, Date.now()],
+        );
+      }
       const shadowed = this.landRows(
         tx,
         change.rows ?? [],
@@ -684,6 +709,21 @@ export class RowWrites implements LocalEffects {
     }
   }
 
+  /** The rows whose server copy holds the write already. */
+  private reachedBy(tx: RowWriter, writeId: string): ReadonlySet<string> {
+    return new Set(
+      tx
+        .read('SELECT table_name, id FROM row_reached WHERE write_id = ?', [
+          writeId,
+        ])
+        .map(row => keyOf(String(row.table_name), String(row.id))),
+    );
+  }
+
+  private forgetReached(tx: RowWriter, writeId: string): void {
+    tx.read('DELETE FROM row_reached WHERE write_id = ?', [writeId]);
+  }
+
   /** The writes become `next`, shown over the server's rows once they commit. */
   private replaceWrites(next: PendingWrite[]): void {
     this.store.transaction(tx => this.rebuild(tx, next));
@@ -751,6 +791,7 @@ export class RowWrites implements LocalEffects {
     // Rows this write shadows count as touched only once it applied.
     const mine = new Set<string>();
     const removing = new Set<string>();
+    const reached = this.reachedBy(tx, write.id);
     const touch = (table: string, id: string) => {
       const key = keyOf(table, id);
       if (touched.has(key) || mine.has(key)) return;
@@ -762,10 +803,12 @@ export class RowWrites implements LocalEffects {
     const edit: RowEdit = {
       ...this.reader(tx),
       put: (table, row) => {
+        if (reached.has(keyOf(table.name, row.id))) return;
         touch(table.name, row.id);
         tx.put(table.name, encodeRow(table, row));
       },
       patch: (table, id, fields) => {
+        if (reached.has(keyOf(table.name, id))) return;
         if (!this.visibleRow(tx, table.name, id)) return;
         touch(table.name, id);
         tx.patch(table.name, id, encodeColumns(table, fields));

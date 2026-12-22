@@ -44,6 +44,17 @@ const MUTATORS: RowMutatorTable = {
     apply: (edit, { variables }) =>
       edit.patch(LINE, String(variables.id), { done: true }),
   },
+  // Relative to what the row holds: a second run over its own result shows.
+  Tag: {
+    apply: (edit, { variables }) => {
+      const id = String(variables.id);
+      const held = edit.read(LINE, id);
+      if (!held) return;
+      edit.patch(LINE, id, {
+        tags: [...(held.tags ?? []), String(variables.tag)],
+      });
+    },
+  },
   AddLine: {
     apply: (edit, { variables }) =>
       edit.put(LINE, {
@@ -291,6 +302,57 @@ describe('a pending write', () => {
 
     expect(shown('a')).toMatchObject({ name: 'Oat milk', done: true });
     expect(shadows()).toEqual([{ id: 'a', absent: false }]);
+  });
+});
+
+describe('a server copy that holds a write still waiting', () => {
+  const tagged = (version: number, tags: string[]) =>
+    server({ id: 'a', version, tags });
+  const reachedBy = (id: string) => [{ writeId: id, table: 'line', id: 'a' }];
+
+  it('shows the write once, with the writes the copy lacks over it', () => {
+    const first = write('Tag', { id: 'a', tag: 'dairy' });
+    const second = write('Tag', { id: 'a', tag: 'cold' });
+    rows.begin(first);
+    rows.begin(second);
+
+    rows.applyServer({
+      rows: [tagged(4, ['dairy'])],
+      reached: reachedBy(first.id),
+    });
+    expect(shown('a')?.tags).toEqual(['dairy', 'cold']);
+
+    rows.applyServer({ rows: [tagged(5, ['dairy', 'sale'])] });
+    expect(shown('a')?.tags).toEqual(['dairy', 'sale', 'cold']);
+    expect(rows.holds(first.id)).toBe(true);
+  });
+
+  it('shows it once after a restart, and once its answer lands', () => {
+    const tag = write('Tag', { id: 'a', tag: 'dairy' });
+    rows.begin(tag);
+    rows.applyServer({
+      rows: [tagged(4, ['dairy'])],
+      reached: reachedBy(tag.id),
+    });
+
+    const reopened = new RowWrites(store, [LINE], MUTATORS);
+    reopened.restore([tag]);
+    expect(shown('a')?.tags).toEqual(['dairy']);
+
+    reopened.confirm(tag.id, { line: tagged(4, ['dairy']).row });
+    expect(shown('a')?.tags).toEqual(['dairy']);
+    expect(shadows()).toEqual([]);
+    expect(store.read('SELECT * FROM row_reached')).toEqual([]);
+  });
+
+  it('still shows the write on the rows it has not reached', () => {
+    rows.applyServer({ rows: [server({ id: 'b', version: 1, name: 'Tea' })] });
+    const rename = write('Rename', { id: 'b', name: 'Green tea' });
+    rows.begin(rename);
+
+    rows.applyServer({ reached: reachedBy(rename.id) });
+
+    expect(shown('b')).toMatchObject({ name: 'Green tea' });
   });
 });
 

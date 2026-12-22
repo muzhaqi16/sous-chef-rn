@@ -14,13 +14,19 @@ import type { RowStore } from '#replica/rowStore';
 import { serverStateOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import type { RowTable } from '#replica/rowTables';
-import type { RowKey, RowWrites, ServerRow } from '#replica/rowWrites';
+import type {
+  ReachedRow,
+  RowKey,
+  RowWrites,
+  ServerRow,
+} from '#replica/rowWrites';
 import { getResolvedLanguage } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import { readWholeScopes, type SnapshotsPage } from './readWholeScopes';
 import { replicaNow } from '#replica/replicaClock';
 import {
   feedAppliedOf,
+  feedReachedOf,
   feedRemovalsOf,
   feedRowsOf,
   isStatus,
@@ -107,24 +113,32 @@ function pageOf(
   entry: Record<string, unknown>,
   readAt: number,
   poked: ReadonlySet<string>,
+  reachedBefore: Map<string, readonly ReachedRow[]>,
 ): FeedPage {
   const scopeId = textOf(isRecord(entry.scope) ? entry.scope.id : null) ?? '';
   const cursor = textOf(entry.cursor);
   const status = isStatus(entry.status) ? entry.status : SyncPageStatus.Current;
   const changed = feedRowsOf(spec.tables, entry.changed);
   const removed = feedRemovalsOf(spec.tables, entry.removed);
+  const applied = feedAppliedOf(entry.applied);
+  const reached = feedReachedOf(spec.tables, applied);
+  // The full read it asks for shows these writes and does not name them.
+  if (status === SyncPageStatus.ResyncRequired) {
+    reachedBefore.set(scopeId, reached);
+  }
   const reportsArrivals = poked.has(scopeId) && spec.arrived !== undefined;
   return {
     scopeId,
     status,
     cursor,
     hasMore: entry.hasMore === true,
-    applied: feedAppliedOf(entry.applied),
+    applied,
     // One transaction: the rows, the removals and the position land together.
     apply: () => {
       const fresh = reportsArrivals ? unheld(store, changed) : [];
       rows.applyServer({
         rows: changed,
+        reached,
         removed,
         readAt,
         also: tx => {
@@ -143,6 +157,8 @@ function rowFeedAdapter(
   store: RowStore,
 ): FeedAdapter {
   const { fillsLater } = spec;
+  /** What a pull that asked for a full read said this device's writes reached. */
+  const reachedBefore = new Map<string, readonly ReachedRow[]>();
   return {
     kind: spec.kind,
 
@@ -165,7 +181,7 @@ function rowFeedAdapter(
       return {
         data: pages.flatMap((page: unknown) =>
           isRecord(page)
-            ? [pageOf(spec, rows, store, page, readAt, poked)]
+            ? [pageOf(spec, rows, store, page, readAt, poked, reachedBefore)]
             : [],
         ),
       };
@@ -202,6 +218,7 @@ function rowFeedAdapter(
             replace: () => {
               rows.applyServer({
                 rows: landed,
+                reached: reachedBefore.get(id),
                 removed: spec
                   .rowsOf(store, id)
                   .filter(
@@ -217,6 +234,7 @@ function rowFeedAdapter(
                   }
                 },
               });
+              reachedBefore.delete(id);
             },
           };
         }),
@@ -228,6 +246,7 @@ function rowFeedAdapter(
         removed: spec.rowsOf(store, id),
         also: tx => deletePosition(tx, id),
       });
+      reachedBefore.delete(id);
       spec.evicted?.(id);
     },
 

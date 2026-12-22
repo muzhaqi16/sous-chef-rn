@@ -1,4 +1,5 @@
 import { registerApolloClient } from '#apollo/clientRegistry';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import { clearPositions } from '#replica/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
@@ -11,7 +12,11 @@ import {
 import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
-import { PANTRY_ITEM_BATCH_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import {
+  PANTRY_ITEM_BATCH_TABLE,
+  PANTRY_ITEM_DEFAULTS,
+} from '#entities/pantryItem/pantryRows.generated';
+import { CreatePantryItemUsageDocument } from '#features/pantry/graphql/pantry.generated';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
   clientOver,
@@ -38,6 +43,15 @@ const stack = (id: string) => ({
   pantryId: PANTRY,
   itemId: `item-${id}`,
   storageLocation: { __typename: 'StorageLocation', id: 'loc-1', version: 1 },
+});
+
+/** `stack` with every column a write on it reads. */
+const aWholeStack = (id: string) => ({
+  ...PANTRY_ITEM_DEFAULTS.fields,
+  ...stack(id),
+  quantity: { __typename: 'Quantity', value: 12 },
+  heldQuantity: { __typename: 'Quantity', value: 12, unitId: 'unit-pc' },
+  trackingUnit: { __typename: 'Unit', id: 'unit-pc' },
 });
 
 const batch = (id: string, pantryItemId: string) => ({
@@ -127,6 +141,91 @@ describe('the pantry feed over the replica', () => {
 
     expect(heldRow(PANTRY_ITEM_BATCH_TABLE, 'b-1')?.quantity.value).toBe(0.5);
   });
+
+  it.each([
+    ['a page', false],
+    ['the full read a page asks for', true],
+  ])(
+    'takes a use still waiting for its answer off once, when %s holds it',
+    async (_name, resyncs) => {
+      const drawn = {
+        ...batch('b-1', 's-1'),
+        version: 2,
+        quantity: { __typename: 'Quantity', value: 10 },
+      };
+      const applied = [
+        {
+          __typename: 'SyncApplied',
+          operationId: 'write-use',
+          entityType: 'PantryItemBatch',
+          entityId: 'b-1',
+          version: 2,
+        },
+      ];
+      const client = openWith({
+        pantryPull: () =>
+          pulled([
+            page(
+              PANTRY,
+              resyncs
+                ? {
+                    status: SyncPageStatus.ResyncRequired,
+                    cursor: null,
+                    applied,
+                  }
+                : { changed: [drawn], applied },
+            ),
+          ]),
+        pantrySnapshot: () =>
+          wholeList([stack('s-1'), drawn], { cursor: 'kept' }),
+      });
+      const rows = heldReplicaWrites();
+      rows?.applyServer({
+        rows: [
+          { table: 'pantry_item', row: aWholeStack('s-1') },
+          {
+            table: 'pantry_item_batch',
+            row: {
+              ...batch('b-1', 's-1'),
+              quantity: { __typename: 'Quantity', value: 12 },
+            },
+          },
+        ],
+      });
+      rows?.begin({
+        id: 'write-use',
+        operationName: operationNameOf(CreatePantryItemUsageDocument),
+        document: CreatePantryItemUsageDocument,
+        variables: { input: { pantryItemId: 's-1', targetBatchId: 'b-1' } },
+        inputs: {
+          delta: -2,
+          stated: null,
+          usedUnitId: null,
+          batchId: 'b-1',
+          now: '2026-12-22T12:00:00.000Z',
+          ownsRows: false,
+        },
+      });
+      // A batch held in part, so its column is read and not its row.
+      const held = () =>
+        heldReplica()?.read(
+          "SELECT json_extract(quantity, '$.value') AS held FROM pantry_item_batch",
+        )[0]?.held;
+      expect(held()).toBe(10);
+
+      const pull = await pantryFeedOnStore.pull(client, [
+        { id: PANTRY, cursor: 'c0' },
+      ]);
+      if (resyncs) {
+        const read = await pantryFeedOnStore.snapshots(client, [PANTRY]);
+        read.data?.forEach(each => each.replace());
+      } else {
+        pull.data?.forEach(each => each.apply());
+      }
+
+      expect(held()).toBe(10);
+    },
+  );
 
   it("replaces a pantry's stacks and their batches with a full read", async () => {
     const client = openWith({
