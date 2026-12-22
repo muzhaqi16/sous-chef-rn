@@ -113,7 +113,9 @@ const pantryWith = (stack: PantryItemSeed | null) =>
   aPantry({
     id: 'p1',
     selected: true,
-    locations: [{ id: 'loc-freezer', name: 'Freezer', temperature: 'FROZEN' }],
+    locations: [
+      { id: 'loc-freezer', name: 'Garage freezer', temperature: 'FROZEN' },
+    ],
     items: stack ? [stack] : [],
   });
 
@@ -192,7 +194,7 @@ async function saveEdit() {
 function pickFreezer() {
   goTo('Storage');
   fireEvent.changeText(field(t('itemForm.locationPlaceholder')), 'Fre');
-  fireEvent.press(screen.getByText('Freezer'));
+  fireEvent.press(screen.getByText('Garage freezer'));
 }
 
 beforeEach(() => {

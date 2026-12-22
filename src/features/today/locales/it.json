@@ -20,8 +20,9 @@
       "progress": "{{done}} di {{total}} fatti",
       "hide": "Nascondi Per iniziare",
       "start": "Inizia",
+      "startStep": "Inizia: {{step}}",
       "stock": "Riempi la dispensa",
-      "shop": "Fai la spesa con la lista",
+      "shop": "Metti la spesa in dispensa",
       "cook": "Cucina con la dispensa",
       "allDoneTitle": "Le basi sono fatte",
       "allDoneBody": "Tutto il resto è a un tocco da qui."

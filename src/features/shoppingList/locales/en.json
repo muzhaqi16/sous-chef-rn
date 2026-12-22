@@ -2,6 +2,9 @@
   "shoppingListScreens": {
     "emptyTitle": "Your list is empty",
     "emptyDescription": "Add items to start your shopping list",
+    "finishedTitle": "Everything’s checked off",
+    "finishedDescription": "What you bought is under Purchased.",
+    "viewPurchased": "View purchased",
     "searchAddPrompt": "Would you like to add it to your list?",
     "purchasedEmptyTitle": "No purchased items yet",
     "purchasedEmptyDescription": "Check off items as you shop to see them here",

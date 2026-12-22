@@ -33,16 +33,20 @@ describe('GettingStartedCard', () => {
     expect(
       [
         'Stock your pantry',
-        'Shop from your list',
+        'Start: Put your shopping in the pantry',
         'Cook from your pantry',
         'Plan a meal',
       ].map(label => screen.getByRole('button', { name: label })),
     ).toHaveLength(4);
   });
 
-  it('Arriving from onboarding with staples: "Shop from your list" is offered first', () => {
+  it('Arriving from onboarding with staples: "Put your shopping in the pantry" is offered first', () => {
     const { onStart } = renderCard(['stock']);
 
+    // The step's row is no control of its own, so it is offered once.
+    expect(
+      screen.getAllByRole('button', { name: /Put your shopping/ }),
+    ).toEqual([screen.getByTestId(todayTestIDs.gettingStartedStart)]);
     fireEvent.press(screen.getByTestId(todayTestIDs.gettingStartedStart));
 
     expect(onStart).toHaveBeenCalledWith('shop');

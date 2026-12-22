@@ -52,6 +52,20 @@ describe('Shopping List Purchase', () => {
     });
   });
 
+  describe('Finished list', () => {
+    it('says everything is checked off, and leads to what was bought', async () => {
+      const itemName = generateItemName('Finish');
+      await shoppingListScreen.addItem(itemName);
+      await shoppingListScreen.checkOffEveryItem();
+
+      await shoppingListScreen.viewPurchased();
+
+      await waitFor(element(by.text(itemName)))
+        .toBeVisible()
+        .withTimeout(TIMEOUTS.DEFAULT);
+    });
+  });
+
   describe('Shopping List Basic', () => {
     it('should verify shopping list is visible', async () => {
       await shoppingListScreen.waitForScreen(TIMEOUTS.DEFAULT);

@@ -20,8 +20,9 @@
       "progress": "{{done}} de {{total}} hechos",
       "hide": "Ocultar Primeros pasos",
       "start": "Empezar",
+      "startStep": "Empezar: {{step}}",
       "stock": "Llena tu despensa",
-      "shop": "Compra con tu lista",
+      "shop": "Guarda la compra en la despensa",
       "cook": "Cocina con tu despensa",
       "allDoneTitle": "Ya tienes lo básico",
       "allDoneBody": "Todo lo demás está a un toque de aquí."

@@ -32,6 +32,7 @@ import {
   type ShoppingListTabData,
 } from './ShoppingListDataContext';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
+import { useFinishedAnnouncement } from './useFinishedAnnouncement';
 import { StyleSheet } from 'react-native-unistyles';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ListWithControls } from '#components/templates/ListWithControls';
@@ -46,6 +47,7 @@ interface TabRoute extends Route {
 }
 
 interface ShoppingListTabsProps {
+  listId?: string;
   /** Controls above the tabs, such as the list's search; fixed with them. */
   leadingControls?: React.ReactNode;
   items?: ShoppingListRowItem[];
@@ -115,6 +117,7 @@ const renderSceneDataFree = ({ route }: { route: TabRoute }) => {
 const noTabBar = () => null;
 
 const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
+  listId,
   leadingControls,
   items,
   unpurchasedItems: preFilteredUnpurchased,
@@ -280,6 +283,18 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     ? undefined
     : { shopping: unpurchasedCount, purchased: purchasedCount };
 
+  const isFinished =
+    counts !== undefined && counts.shopping === 0 && counts.purchased > 0;
+  useFinishedAnnouncement({
+    listId,
+    remaining: counts?.shopping,
+    showsFinished:
+      isFinished &&
+      shoppingTabActive &&
+      !isTransitioning &&
+      !searchQuery?.trim(),
+  });
+
   const jumpTo = (key: ShoppingListTabId) => {
     const routeIndex = ROUTE_KEYS.indexOf(key);
     if (routeIndex >= 0) handleIndexChange(routeIndex);
@@ -354,6 +369,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onMomentumScrollEnd: shoppingTabActive ? onMomentumScrollEnd : undefined,
     scrollEventThrottle,
     listHeaderComponent,
+    onViewPurchased: isFinished ? () => jumpTo('purchased') : undefined,
   };
 
   const purchasedTabData: ShoppingListTabData = {

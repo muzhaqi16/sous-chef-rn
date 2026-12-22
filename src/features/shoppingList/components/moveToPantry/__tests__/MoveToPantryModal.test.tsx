@@ -25,6 +25,7 @@ import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantr
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { UnitType } from '#graphql/generated/schemaTypes';
+import { PIECE_REF } from '#entities/unit/domain/unit';
 import { t } from '#i18n';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
@@ -39,6 +40,8 @@ const UNITS = [
   { id: 'unit-gal', name: 'gallon', symbol: 'gal', type: UnitType.Volume },
   { id: 'unit-can', name: 'can', symbol: 'can', type: UnitType.Count },
   { id: 'unit-box', name: 'box', symbol: 'box', type: UnitType.Count },
+  { id: 'unit-l', name: 'liter', symbol: 'L', type: UnitType.Volume },
+  { id: 'unit-piece', ...PIECE_REF, name: 'piece', type: UnitType.Count },
 ].map(unit => ({
   ...unit,
   localizedSymbolForms: { one: unit.symbol, other: unit.symbol },
@@ -235,7 +238,7 @@ describe('MoveToPantryModal', () => {
     ['a Default badge on the default pantry', ['Default']],
     ['the Quantity input, marked required', ['Quantity *']],
     ['the Storage Type section', ['Storage Type']],
-    ['every storage state', ['Ambient', 'Refrigerated', 'Frozen']],
+    ['every storage state', ['Dry pantry', 'Fridge', 'Freezer']],
     ['the Expiration Date section', ['Expiration Date']],
     ['a blank date as estimated', ['Leave blank for an estimate']],
     ['the Remove from shopping list toggle', ['Remove from shopping list']],
@@ -268,6 +271,54 @@ describe('MoveToPantryModal', () => {
       milk({ quantity: null, unit: undefined, unitName: 'gallons' }),
     );
     expect(screen.getByText(/Shopping list quantity: 1 gallons/)).toBeTruthy();
+  });
+
+  describe('a line naming no unit', () => {
+    const NO_UNIT = { quantity: null, unit: undefined };
+
+    it.each([
+      ['pieces, confirmed at once', undefined, 'unit-piece'],
+      ['the unit it is corrected to', 'liter', 'unit-l'],
+    ])('moves in %s', async (_, typed, unitId) => {
+      const onConfirm = jest.fn().mockResolvedValue(true);
+      renderSheet({ onConfirm }, milk(NO_UNIT));
+      expect(lineUnitField()).toHaveDisplayValue('pc');
+
+      if (typed) fireEvent.changeText(lineUnitField(), typed);
+      await confirm();
+
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: { measured: { quantity: 1, unitId } },
+        }),
+      );
+    });
+
+    it('keeps a word no unit has, and says so on confirm', async () => {
+      useStore.setState({ isOnline: false });
+      const onConfirm = jest.fn();
+      renderSheet({ onConfirm }, milk({ ...NO_UNIT, unitName: 'bunches' }));
+      expect(lineUnitField()).toHaveDisplayValue('bunches');
+
+      await confirm();
+
+      expect(screen.getByText(t('errors.unknownUnit'))).toBeTruthy();
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+  });
+
+  it('asks whether the line leaves the list right after the amount', () => {
+    renderSheet();
+
+    const tree = JSON.stringify(screen.toJSON());
+    const at = [
+      t('labels.quantity'),
+      t('moveToPantry.removeFromShopping'),
+      t('moveToPantry.packageSizeHint'),
+      t('moveToPantry.storageType'),
+    ].map(label => tree.indexOf(`"${label}`));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('shows quantity as 1 when no quantity is set', () => {
@@ -818,6 +869,21 @@ describe('MoveToPantryModal', () => {
       expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe(
         'u-purchase',
       );
+    });
+
+    it('keeps a unit picked before the purchase landed', async () => {
+      server.answers(MoveToPantryPurchaseInfoDocument, purchaseOf(LB));
+      const onConfirm = jest.fn().mockResolvedValue(true);
+      renderSheet(
+        { onConfirm },
+        milk({ ...NO_UNIT_LINE, purchase: { quantity: 5 } }),
+      );
+      fireEvent.changeText(lineUnitField(), 'liter');
+
+      await server.answered(MoveToPantryPurchaseInfoDocument);
+      await confirm();
+
+      expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe('unit-l');
     });
 
     it("keeps the line's own unit when a purchase names a different one", async () => {

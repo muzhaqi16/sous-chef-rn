@@ -190,15 +190,6 @@ export const ShoppingListDetailsStep: React.FC<
           )}
         />
 
-        <BrandAutocompleteField
-          variant="modal"
-          label={t('labels.brand')}
-          value={brand}
-          onChangeText={text => setFieldValue('brand', text)}
-          onBrandSelected={handleBrandSelected}
-          placeholder={t('shoppingListScreens.brandPlaceholder')}
-        />
-
         <CategoryAutocompleteField
           variant="modal"
           label={t('labels.category')}
@@ -277,6 +268,15 @@ export const ShoppingListDetailsStep: React.FC<
             )}
           />
         </FieldRow>
+
+        <BrandAutocompleteField
+          variant="modal"
+          label={t('labels.brand')}
+          value={brand}
+          onChangeText={text => setFieldValue('brand', text)}
+          onBrandSelected={handleBrandSelected}
+          placeholder={t('shoppingListScreens.brandPlaceholder')}
+        />
 
         {showPrices ? (
           <Controller

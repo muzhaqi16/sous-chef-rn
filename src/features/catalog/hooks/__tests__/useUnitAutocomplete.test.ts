@@ -111,4 +111,63 @@ describe('useUnitAutocomplete', () => {
       expect(server.requestsFor(SearchUnitsDocument)).toEqual([]);
     },
   );
+
+  // The device's order puts the smaller measures first, as the catalog does.
+  describe('the order of its matches', () => {
+    const MEASURES = [
+      ['cL', 'centiliter'],
+      ['dL', 'deciliter'],
+      ['gal', 'gallon'],
+      ['mL', 'milliliter'],
+      ['tsp', 'teaspoon'],
+      ['L', 'liter'],
+      ['tbsp', 'tablespoon'],
+    ].map(([symbol = '', name = ''], sortOrder) => ({
+      id: symbol,
+      name,
+      symbol,
+      sortOrder,
+    }));
+
+    const openPicker = (server: EdgeServer) =>
+      renderHookOnDevice(() => useUnitAutocomplete(), {
+        link: server.link,
+        seed: [theReference({ units: MEASURES })],
+      });
+
+    it.each([
+      ['L', 'en', 'L'],
+      ['Liter', 'en', 'L'],
+      ['tbsp.', 'it', 'tbsp'],
+      ['gal', 'en', 'gal'],
+    ] as const)(
+      'starts with the unit "%s" names, in %s, from the device',
+      async (term, language, first) => {
+        await act(() => changeLanguage(language));
+        useStore.setState({ isOnline: false, apiReachable: null });
+        const picker = openPicker(new EdgeServer());
+
+        act(() => picker.result.current.handleSearchTermChange(term));
+
+        expect(idsOf(picker.result.current.displayItems)[0]).toBe(first);
+      },
+    );
+
+    it('starts with the unit named, from the server', async () => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+      const server = new EdgeServer().answers(SearchUnitsDocument, {
+        searchUnits: ['cL', 'dL', 'mL', 'L'].map(id => ({ id })),
+      });
+      const picker = openPicker(server);
+
+      await search(picker, server, 'liter');
+
+      expect(idsOf(picker.result.current.displayItems)).toEqual([
+        'L',
+        'cL',
+        'dL',
+        'mL',
+      ]);
+    });
+  });
 });

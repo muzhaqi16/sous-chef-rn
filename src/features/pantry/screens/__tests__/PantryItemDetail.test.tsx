@@ -241,7 +241,10 @@ describe('what the stack is', () => {
       },
     });
 
-    expect(shown('1 1/4 cups')).toBe(true);
+    // Said once on the page, beside the name.
+    expect(screen.getAllByText('1 1/4 cups')).toEqual([
+      screen.getByTestId(pantryTestIDs.detailAmount),
+    ]);
   });
 
   // A reading names its unit by id alone: a bare figure would read as a count.

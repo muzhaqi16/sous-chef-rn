@@ -2,6 +2,9 @@
   "shoppingListScreens": {
     "emptyTitle": "Lista jote është bosh",
     "emptyDescription": "Shto artikuj për të nisur listën tënde të blerjeve",
+    "finishedTitle": "Gjithçka u shënua",
+    "finishedDescription": "Ato që bleve janë te «Të blera».",
+    "viewPurchased": "Shiko të blerat",
     "searchAddPrompt": "Dëshiron ta shtosh në listën tënde?",
     "purchasedEmptyTitle": "Ende asnjë artikull i blerë",
     "purchasedEmptyDescription": "Shëno artikujt ndërsa blen për t'i parë këtu",

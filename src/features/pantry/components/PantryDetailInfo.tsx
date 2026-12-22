@@ -44,8 +44,6 @@ interface PantryDetailInfoProps {
     | 'createdAt'
   >;
   brandName: string | null;
-  /** What is left, as the header shows it: the user's unit system where read. */
-  quantityText: string | null;
   netWeightText: string | null;
   packageBreakdownText: string | null;
   shelfLifeDays: number | null | undefined;
@@ -62,7 +60,6 @@ interface PantryDetailInfoProps {
 export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   item,
   brandName,
-  quantityText,
   netWeightText,
   packageBreakdownText,
   shelfLifeDays,
@@ -107,16 +104,6 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
 
   return (
     <>
-      {/* Quantity Row: what is left, as the stack is shown */}
-      <InfoRow
-        label={t('labels.quantity')}
-        value={quantityText}
-        icon="apps-outline"
-        showColon={false}
-        labelTone="secondary"
-        valueTone="primary"
-        containerStyle={styles.rowContainer}
-      />
       {/* Packages Row: a partly used package still counts as one */}
       {item.quantity !== item.heldQuantity && (
         <InfoRow

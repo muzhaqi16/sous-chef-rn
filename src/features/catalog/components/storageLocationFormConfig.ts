@@ -79,14 +79,11 @@ export const STORAGE_TYPE_VALUES: Array<{ key: FormKey; value: StorageType }> =
     value,
   }));
 
-export const TEMPERATURE_OPTION_VALUES: Array<{
-  key: FormKey;
-  value: StorageState;
-}> = [
-  { key: 'tempNone', value: 'NONE' },
-  { key: 'tempAmbient', value: 'AMBIENT' },
-  { key: 'tempRefrigerated', value: 'REFRIGERATED' },
-  { key: 'tempFrozen', value: 'FROZEN' },
+export const TEMPERATURE_OPTION_VALUES: readonly StorageState[] = [
+  'NONE',
+  'AMBIENT',
+  'REFRIGERATED',
+  'FROZEN',
 ];
 
 export const COLOR_PRESETS: Array<{ key: FormKey; value: string }> = [

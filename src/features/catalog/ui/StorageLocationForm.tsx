@@ -323,26 +323,26 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
           >
             {TEMPERATURE_OPTION_VALUES.map(option => (
               <AppPressable
-                key={option.value}
+                key={option}
                 style={
-                  temperature === option.value
+                  temperature === option
                     ? styles.parentButtonSelected
                     : styles.parentButton
                 }
                 onPress={() =>
-                  setValue('temperature', option.value, { shouldDirty: true })
+                  setValue('temperature', option, { shouldDirty: true })
                 }
-                accessibilityState={{ selected: temperature === option.value }}
+                accessibilityState={{ selected: temperature === option }}
               >
                 <Text
                   role="label"
                   style={
-                    temperature === option.value
+                    temperature === option
                       ? styles.parentLabelSelected
                       : styles.parentLabel
                   }
                 >
-                  {t(`storageLocationForm.${option.key}`)}
+                  {t(`storageState.${option}`)}
                 </Text>
               </AppPressable>
             ))}

@@ -59,6 +59,24 @@ export class ShoppingListScreen extends BaseScreen {
     await tab.tap();
   }
 
+  /** Ticks the first line until the finished state shows in the list's place. */
+  async checkOffEveryItem(limit = 30) {
+    const finished = shoppingListTestIDs.viewPurchasedButton;
+    for (let i = 0; i < limit; i += 1) {
+      if (await isOnScreen(finished, 1500)) return;
+      await element(by.id(shoppingListTestIDs.anyItemCheckbox()))
+        .atIndex(0)
+        .tap();
+    }
+    await waitFor(element(by.id(finished)))
+      .toBeVisible()
+      .withTimeout(5000);
+  }
+
+  async viewPurchased() {
+    await this.tapByID(shoppingListTestIDs.viewPurchasedButton);
+  }
+
   /**
    * Blur by tapping the details sheet's header title: inert, and ABOVE the
    * keyboard so it stays hittable. These call sites do not all know which field

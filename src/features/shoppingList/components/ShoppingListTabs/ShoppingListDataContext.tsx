@@ -27,6 +27,8 @@ export interface ShoppingListTabData {
   onScrollEndDrag?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onMomentumScrollEnd?: () => void;
   scrollEventThrottle?: number;
+  /** Shows what was bought; given once nothing is left to buy and something was. */
+  onViewPurchased?: () => void;
   // Scrollable header content — rendered above the list as ListHeaderComponent
   listHeaderComponent?: React.ReactElement | null;
 }

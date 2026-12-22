@@ -381,6 +381,7 @@ export const ShoppingListMainContent: React.FC<
       ? batchMoveToPantry
       : undefined,
     // State
+    listId: currentListId,
     loading: isLoadingInitial,
     disabled: !!searchQuery.trim(),
     isTransitioning,

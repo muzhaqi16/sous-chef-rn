@@ -20,8 +20,9 @@
       "progress": "{{done}} of {{total}} done",
       "hide": "Hide Getting started",
       "start": "Start",
+      "startStep": "Start: {{step}}",
       "stock": "Stock your pantry",
-      "shop": "Shop from your list",
+      "shop": "Put your shopping in the pantry",
       "cook": "Cook from your pantry",
       "allDoneTitle": "That’s the basics covered",
       "allDoneBody": "Everything else is a tap away from here."

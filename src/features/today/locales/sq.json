@@ -20,8 +20,9 @@
       "progress": "{{done}} nga {{total}} të bëra",
       "hide": "Fshih Hapat e parë",
       "start": "Fillo",
+      "startStep": "Fillo: {{step}}",
       "stock": "Mbush qilarin",
-      "shop": "Bëj pazarin me listën",
+      "shop": "Vendos blerjet në qilar",
       "cook": "Gatuaj me çka ke në qilar",
       "allDoneTitle": "Bazat janë gati",
       "allDoneBody": "Gjithçka tjetër është një prekje larg."

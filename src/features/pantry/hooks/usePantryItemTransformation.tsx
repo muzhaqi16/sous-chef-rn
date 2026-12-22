@@ -33,10 +33,7 @@ export type PantryLocation = 'fridge' | 'freezer' | 'pantry';
 // helper only when an argument changes, so one that reached for the module's
 // own `t` would keep the language the row first rendered in.
 
-/**
- * The short register for the detail screen ("Fridge", not "Refrigerated"); its
- * own namespace because `storageState.*` is the long form the pickers show.
- */
+/** Where an item is kept, by the name every picker and filter gives it. */
 export const formatStorageState = (
   state: StorageState | null | undefined,
   translate: Translate,
@@ -44,7 +41,7 @@ export const formatStorageState = (
   if (!state) return '';
   // `string`: the wire can carry a member the generated enum predates; every
   // member the app knows has its copy.
-  const key: string = `storageStateShort.${state}` satisfies TranslationKey;
+  const key: string = `storageState.${state}` satisfies TranslationKey;
   return isTranslationKey(key) ? translate(key) : translate('labels.unknown');
 };
 

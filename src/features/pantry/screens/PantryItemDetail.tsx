@@ -239,7 +239,6 @@ const PantryItemDetailContent: React.FC<
         <PantryItemInfoSections
           itemId={itemId}
           item={item}
-          quantityText={quantityText}
           data={data}
           actions={actions}
           canEdit={permissions.canEditItems}

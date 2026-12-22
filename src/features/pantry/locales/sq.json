@@ -7,7 +7,6 @@
     "stopTrackingDate": "Mos e ndiq më datën",
     "stopTrackingDateTitle": "Të mos ndiqet më data?",
     "stopTrackingDateBody": "Nuk do të ketë më kujtesa skadimi për këtë artikull, dhe paketimet e tij humbasin gjithashtu datën.",
-    "amount": "Sasia",
     "nutrition": "Ushqyerja",
     "noShoppingListSelectedTitle": "Asnjë listë blerjesh e zgjedhur",
     "noShoppingListSelectedMessage": "Ju lutemi zgjidhni fillimisht një listë blerjesh.",
@@ -342,10 +341,10 @@
     "stockLastConfirmed": "Konfirmimi i fundit: {{when}}"
   },
   "storageState": {
-    "AMBIENT": "Ambient",
-    "FROZEN": "I ngrirë",
+    "AMBIENT": "Qilar",
+    "FROZEN": "Ngrirje",
     "NONE": "Asnjë",
-    "REFRIGERATED": "Në frigorifer"
+    "REFRIGERATED": "Frigorifer"
   },
   "baseDimension": {
     "none": "Asnjë",
@@ -391,12 +390,6 @@
   },
   "conversionPreview": {
     "approximate": "(afërsisht)"
-  },
-  "storageStateShort": {
-    "AMBIENT": "Qilar",
-    "FROZEN": "Ngrirje",
-    "NONE": "Asnjë",
-    "REFRIGERATED": "Frigorifer"
   },
   "batchSection": {
     "viewAll_one": "Shih {{count}} lot",

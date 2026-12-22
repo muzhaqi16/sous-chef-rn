@@ -273,6 +273,7 @@ describe('a location', () => {
         KITCHEN,
         {
           ...FRIDGE,
+          name: 'Drinks fridge',
           storageState: 'REFRIGERATED',
           capacity: { value: 40, unitText: 'litres' },
         },
@@ -280,7 +281,7 @@ describe('a location', () => {
       server: new EdgeServer().holds(UpdateStorageLocationDocument),
     });
 
-    await pressIn('Fridge', t('labels.edit'));
+    await pressIn('Drinks fridge', t('labels.edit'));
     await nameAndConfirm('Big fridge', t('labels.update'));
     await server.receives(UpdateStorageLocationDocument);
 

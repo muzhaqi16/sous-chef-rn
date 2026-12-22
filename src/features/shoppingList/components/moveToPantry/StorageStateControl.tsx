@@ -22,9 +22,9 @@ export const StorageStateControl: React.FC<StorageStateControlProps> = ({
   const { t } = useTranslation();
 
   const storageStateLabel: Record<StorageState, string> = {
-    AMBIENT: t('labels.storageAmbient'),
+    AMBIENT: t('storageState.AMBIENT'),
     REFRIGERATED: t('storageState.REFRIGERATED'),
-    FROZEN: t('labels.storageFrozen'),
+    FROZEN: t('storageState.FROZEN'),
     NONE: '',
   };
 

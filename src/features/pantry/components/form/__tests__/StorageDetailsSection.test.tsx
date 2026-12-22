@@ -55,7 +55,7 @@ describe('StorageDetailsSection', () => {
     renderSection();
     expect(screen.getByText('Storage State')).toBeTruthy();
     // Each StorageState value renders as a selectable pill.
-    expect(screen.getByText('Refrigerated')).toBeTruthy();
+    expect(screen.getByText('Fridge')).toBeTruthy();
   });
 
   it('renders date picker', () => {

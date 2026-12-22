@@ -60,7 +60,7 @@ compile; a plural key is named without its `_one`/`_other` suffix.
   `Record<Enum, …>` of keys) is typed `TranslationKey` where it is declared, so
   every literal in the table is checked.
 - A key under a known prefix takes `KeyUnder<'prefix'>`; a key built from an enum
-  uses a template literal over it (`` `storageStateShort.${StorageState}` ``),
+  uses a template literal over it (`` `storageState.${StorageState}` ``),
   which proves every value has copy.
 - A key built from data the types cannot see (a server `field`, a refusal code)
   goes through `isTranslationKey(key)`, a runtime check against the loaded copy,

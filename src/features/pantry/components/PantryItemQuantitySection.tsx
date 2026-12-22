@@ -120,14 +120,6 @@ export const PantryItemQuantitySection: React.FC<
               {expiry.value}
             </Text>
           </View>
-          <View style={styles.column}>
-            <Text role="caption" style={styles.columnLabel}>
-              {t('pantryItemDetail.amount')}
-            </Text>
-            <Text role="label" style={styles.columnValue}>
-              {quantityText}
-            </Text>
-          </View>
         </View>
       </DetailSection>
     </View>

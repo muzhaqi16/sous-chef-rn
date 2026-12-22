@@ -47,7 +47,6 @@ const showDetail = (
     <PantryDetailInfo
       item={{ ...LITRES, ...item }}
       brandName={null}
-      quantityText="2 L"
       netWeightText={null}
       packageBreakdownText={null}
       shelfLifeDays={null}
@@ -60,11 +59,11 @@ const showDetail = (
 const shown = (text: string | RegExp) => screen.queryByText(text) !== null;
 
 describe('PantryDetailInfo', () => {
-  it('always shows what is left, how it came, and when it was added', () => {
+  it('always shows how it came and when it was added, never what is left', () => {
     showDetail();
 
-    expect(shown('Quantity')).toBe(true);
-    expect(shown('2 L')).toBe(true);
+    expect(shown('Quantity')).toBe(false);
+    expect(shown('2 L')).toBe(false);
     expect(shown('Purchased')).toBe(true);
     expect(shown('Jan 1, 2024')).toBe(true);
   });
@@ -198,10 +197,10 @@ describe('PantryDetailInfo', () => {
     expect(shown('Packages')).toBe(true);
   });
 
-  it('states what is left once, never again by weight, portions or packages', () => {
-    showDetail({}, { quantityText: '9 cans', netWeightText: '75 fl oz' });
+  it('states a package size, never what is left by weight, portions or packages', () => {
+    showDetail({}, { netWeightText: '75 fl oz' });
 
-    expect(screen.getAllByText('9 cans')).toHaveLength(1);
+    expect(shown('75 fl oz')).toBe(true);
     expect(shown('Remaining Weight')).toBe(false);
     expect(shown('Inventory')).toBe(false);
     expect(shown('Portions')).toBe(false);

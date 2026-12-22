@@ -7,7 +7,6 @@
     "stopTrackingDate": "Dejar de seguir la fecha",
     "stopTrackingDateTitle": "¿Dejar de seguir la fecha?",
     "stopTrackingDateBody": "No habrá más recordatorios de caducidad para este artículo, y sus paquetes también pierden la fecha.",
-    "amount": "Cantidad",
     "nutrition": "Nutrición",
     "noShoppingListSelectedTitle": "Ninguna lista de compras seleccionada",
     "noShoppingListSelectedMessage": "Por favor, selecciona primero una lista de compras.",
@@ -342,10 +341,10 @@
     "stockLastConfirmed": "Última confirmación: {{when}}"
   },
   "storageState": {
-    "AMBIENT": "Ambiente",
-    "FROZEN": "Congelado",
+    "AMBIENT": "Despensa",
+    "FROZEN": "Congelador",
     "NONE": "Ninguno",
-    "REFRIGERATED": "Refrigerado"
+    "REFRIGERATED": "Nevera"
   },
   "baseDimension": {
     "none": "Ninguna",
@@ -391,12 +390,6 @@
   },
   "conversionPreview": {
     "approximate": "(aprox.)"
-  },
-  "storageStateShort": {
-    "AMBIENT": "Despensa",
-    "FROZEN": "Congelador",
-    "NONE": "Ninguno",
-    "REFRIGERATED": "Nevera"
   },
   "batchSection": {
     "viewAll_one": "Ver el lote",

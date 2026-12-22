@@ -167,6 +167,23 @@ describe('the details step', () => {
     ).toBeNull();
   });
 
+  it('asks for the name, category, amount and package size, then the rest', () => {
+    renderStep();
+
+    const tree = JSON.stringify(screen.toJSON());
+    const at = [
+      t('labels.itemName'),
+      t('labels.category'),
+      t('labels.quantity'),
+      t('labels.unit'),
+      t('labels.netWeight'),
+      t('labels.brand'),
+      t('labels.notes'),
+    ].map(label => tree.indexOf(`"${label}`));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
   it('adds a line with all it was given, and closes', async () => {
     const onSuccess = jest.fn();
     const server = renderStep({ server: addTaken(), onSuccess });

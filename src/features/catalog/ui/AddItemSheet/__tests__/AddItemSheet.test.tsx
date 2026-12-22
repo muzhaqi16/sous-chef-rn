@@ -240,6 +240,36 @@ describe('the add-item sheet', () => {
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
   });
 
+  it('closes from its bar, adding nothing', async () => {
+    await openSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: t('labels.close') }));
+
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(props.onQuickAddSuggestion).not.toHaveBeenCalled();
+    expect(props.onQuickAddSearchSuggestion).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<SuggestionsHookResult>]>([
+    ['nothing to suggest', {}],
+    ['suggestions', { state: 'ready', grouped: { lowStock: [item('Milk')] } }],
+  ])('offers manual entry before a search, with %s', async (_, over) => {
+    await openSheet({
+      suggestions: suggestionsOf(over),
+      renderDetails: ({ itemName }) => (
+        <Text role="body">{`[${itemName}]`}</Text>
+      ),
+    });
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: t('labels.addManually') }));
+
+    expect(screen.getByText('[]')).toBeTruthy();
+  });
+
   it('says when there is nothing to suggest', async () => {
     await openSheet();
 
@@ -313,9 +343,6 @@ describe('its search', () => {
     await server.requested(ItemSuggestionsDocument);
 
     expect(screen.getByText('Eggs')).toBe(row);
-    expect(
-      screen.queryByTestId(catalogTestIDs.addManuallyButton(PREFIX)),
-    ).not.toBeOnTheScreen();
   });
 
   it('adds a result picked, and clears for the next, typing not yet searched included', async () => {
@@ -358,6 +385,12 @@ describe('its search', () => {
     );
     await search(server, 'oat milk');
 
+    // One offer, now with the name: `getByTestId` refuses a second.
+    expect(
+      screen.getByText(
+        t('addItemSheet.addManuallyWithTerm', { term: 'oat milk' }),
+      ),
+    ).toBeTruthy();
     await userEvent
       .setup()
       .press(screen.getByTestId(catalogTestIDs.addManuallyButton(PREFIX)));

@@ -15,9 +15,9 @@ const STAPLE_GROUPS: readonly {
   state: StorageState;
   labelKey: TranslationKey;
 }[] = [
-  { state: 'REFRIGERATED', labelKey: 'storageStateShort.REFRIGERATED' },
-  { state: 'FROZEN', labelKey: 'storageStateShort.FROZEN' },
-  { state: 'AMBIENT', labelKey: 'storageStateShort.AMBIENT' },
+  { state: 'REFRIGERATED', labelKey: 'storageState.REFRIGERATED' },
+  { state: 'FROZEN', labelKey: 'storageState.FROZEN' },
+  { state: 'AMBIENT', labelKey: 'storageState.AMBIENT' },
 ];
 
 const groupOf = (state: StorageState): StorageState =>

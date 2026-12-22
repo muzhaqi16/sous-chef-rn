@@ -34,6 +34,7 @@ import {
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
+import { requirePlatform } from '#platform/install';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { hintKey } from '#entities/account/domain/tutorialProgress';
 import {
@@ -621,8 +622,40 @@ describe('an empty list', () => {
     expect(screen.getByText('Oats')).toBeTruthy();
   });
 
-  it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {
+  it('is finished, not empty, once its last line is bought, said once, and leads to it', async () => {
+    const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
+    const finished = t('shoppingListScreens.finishedTitle');
     await openListTab({ lines: [MILK] });
+    const user = userEvent.setup();
+    expect(screen.queryByText(finished)).not.toBeOnTheScreen();
+
+    await user.press(
+      screen.getByTestId(shoppingListTestIDs.itemCheckbox('line-1')),
+    );
+
+    expect(await screen.findByText(finished)).toBeTruthy();
+    expect(listCalledEmpty()).not.toBeOnTheScreen();
+    expect(announce.mock.calls).toEqual([[finished]]);
+    await user.press(
+      screen.getByTestId(shoppingListTestIDs.viewPurchasedButton),
+    );
+    expect(purchasedTab()).toBeSelected();
+    expect(screen.getByLabelText('Milk')).toBeTruthy();
+  });
+
+  it('is finished when opened with every line bought, and says nothing aloud', async () => {
+    const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
+
+    await openListTab({ lines: [BOUGHT_OATS] });
+
+    expect(
+      screen.getByText(t('shoppingListScreens.finishedTitle')),
+    ).toBeTruthy();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {
+    await openListTab({ lines: [BOUGHT_OATS] });
     const user = userEvent.setup();
 
     await user.type(screen.getByTestId(shoppingListTestIDs.searchInput), 'Zuc');
@@ -631,6 +664,9 @@ describe('an empty list', () => {
     expect(
       screen.getByText(t('empty.noResultsFor', { query: 'Zuc' })),
     ).toBeTruthy();
+    expect(
+      screen.queryByText(t('shoppingListScreens.finishedTitle')),
+    ).not.toBeOnTheScreen();
     await user.press(screen.getByText(t('labels.addItem')));
     await addSheetOpened();
     expect(screen.queryAllByRole('menuitem')).toEqual([]);

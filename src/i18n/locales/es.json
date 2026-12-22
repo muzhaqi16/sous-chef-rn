@@ -496,8 +496,6 @@
     "startDate": "Fecha de inicio",
     "status": "Estado",
     "storage": "Almacenamiento",
-    "storageAmbient": "Ambiente",
-    "storageFrozen": "Congelado",
     "storageLocations": "Ubicaciones de almacenamiento",
     "storageState": "Estado de almacenamiento",
     "store": "Tienda",

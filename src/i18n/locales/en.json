@@ -496,8 +496,6 @@
     "startDate": "Start Date",
     "status": "Status",
     "storage": "Storage",
-    "storageAmbient": "Ambient",
-    "storageFrozen": "Frozen",
     "storageLocations": "Storage Locations",
     "storageState": "Storage State",
     "store": "Store",

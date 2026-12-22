@@ -26,6 +26,6 @@ export const getDefaultPantryTabs = (
 ): ChipOption<LocationFilter>[] => [
   { key: 'all', label: translate('pantryScreen.tabAll') },
   { key: 'fridge', label: translate('storageState.REFRIGERATED') },
-  { key: 'freezer', label: translate('labels.storageFrozen') },
-  { key: 'pantry', label: translate('labels.storageAmbient') },
+  { key: 'freezer', label: translate('storageState.FROZEN') },
+  { key: 'pantry', label: translate('storageState.AMBIENT') },
 ];
