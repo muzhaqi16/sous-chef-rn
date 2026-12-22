@@ -51,6 +51,17 @@ const BLOCKER_COPY: Record<DeletionBlockerType, BlockerCopy> = {
   },
 };
 
+// What the API erases and what it keeps once an account is deleted.
+const DELETED: TranslationKey[] = [
+  'account.deleteWipeProfile',
+  'account.deleteWipeUnshared',
+  'account.deleteWipeRecipesAndPlans',
+];
+const KEPT: TranslationKey[] = [
+  'account.deleteKeepShared',
+  'account.deleteKeepPublished',
+];
+
 /** Module-level so the await chain does not bail the screen out of the compiler. */
 async function performDeleteAccount(
   deleteAccount: () => Promise<boolean>,
@@ -225,30 +236,28 @@ export const DeleteAccountScreen: React.FC = () => {
         <SectionHeader style={styles.sectionTitleSpacing}>
           {t('account.deleteWhatWillBeDeleted')}
         </SectionHeader>
-        <View style={styles.bulletPoint}>
-          <Icon name="close-circle-outline" size="sm" tone="error" />
-          <Text role="body" style={styles.bulletText}>
-            {t('account.deleteWipeProfile')}
-          </Text>
-        </View>
-        <View style={styles.bulletPoint}>
-          <Icon name="close-circle-outline" size="sm" tone="error" />
-          <Text role="body" style={styles.bulletText}>
-            {t('account.deleteWipePantry')}
-          </Text>
-        </View>
-        <View style={styles.bulletPoint}>
-          <Icon name="close-circle-outline" size="sm" tone="error" />
-          <Text role="body" style={styles.bulletText}>
-            {t('account.deleteWipeShoppingLists')}
-          </Text>
-        </View>
-        <View style={styles.bulletPoint}>
-          <Icon name="close-circle-outline" size="sm" tone="error" />
-          <Text role="body" style={styles.bulletText}>
-            {t('account.deleteWipePreferences')}
-          </Text>
-        </View>
+        {DELETED.map(line => (
+          <View key={line} style={styles.bulletPoint}>
+            <Icon name="close-circle-outline" size="sm" tone="error" />
+            <Text role="body" style={styles.bulletText}>
+              {t(line)}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      <View>
+        <SectionHeader style={styles.sectionTitleSpacing}>
+          {t('account.deleteWhatStays')}
+        </SectionHeader>
+        {KEPT.map(line => (
+          <View key={line} style={styles.bulletPoint}>
+            <Icon name="people-outline" size="sm" tone="iconSecondary" />
+            <Text role="body" style={styles.bulletText}>
+              {t(line)}
+            </Text>
+          </View>
+        ))}
       </View>
 
       <View>
@@ -256,13 +265,10 @@ export const DeleteAccountScreen: React.FC = () => {
           {t('account.deleteBeforeYouProceed')}
         </SectionHeader>
         <Text role="body" style={styles.text}>
-          • {t('account.deleteProceedIrreversible')}
+          • {t('account.deleteProceedNoRecovery')}
         </Text>
         <Text role="body" style={styles.text}>
           • {t('account.deleteProceedLogout')}
-        </Text>
-        <Text role="body" style={styles.text}>
-          • {t('account.deleteProceedNoRecovery')}
         </Text>
       </View>
 

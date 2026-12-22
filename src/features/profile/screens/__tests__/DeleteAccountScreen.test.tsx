@@ -75,16 +75,30 @@ describe('DeleteAccountScreen - delete form', () => {
     return utils;
   }
 
-  it('says what goes and asks for the word before deleting', async () => {
+  it('says what goes, what stays and asks for the word before deleting', async () => {
     await renderForm();
     expect(screen.getByText('What will be deleted:')).toBeTruthy();
     expect(
-      screen.getByText('Your profile and account information'),
+      screen.getByText('Your profile, settings and dietary profile'),
     ).toBeTruthy();
     expect(
-      screen.getByText('All your pantry items and inventory'),
+      screen.getByText(
+        'Homes and shopping lists nobody else uses, with everything in them',
+      ),
     ).toBeTruthy();
-    expect(screen.getByText('Your shopping lists')).toBeTruthy();
+    expect(
+      screen.getByText('Your private recipes and personal meal plans'),
+    ).toBeTruthy();
+    expect(screen.getByText('What stays, without your name:')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'What you added to homes and lists other people still use',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Recipes you published and your reviews'),
+    ).toBeTruthy();
+    expect(screen.getByText("• Deleted data can't be recovered")).toBeTruthy();
     expect(screen.getByPlaceholderText('Type DELETE')).toBeTruthy();
     expect(screen.getByText('Delete My Account Forever')).toBeTruthy();
     expect(screen.getByText('Cancel')).toBeTruthy();
