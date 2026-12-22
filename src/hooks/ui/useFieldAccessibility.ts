@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from '#i18n';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
@@ -33,5 +34,32 @@ export function useFieldAccessibility({
       ? accessibilityLabelOf(fullName, t('a11y.fieldError', { error }))
       : fullName,
     accessibilityHint,
+  };
+}
+
+/**
+ * `useFieldAccessibility` for a field with a visible label. TalkBack speaks an
+ * edit field's text or placeholder in place of its name, and names it only
+ * through the view that labels it, so that view speaks "required" and the
+ * error too.
+ */
+export function useLabelledField(input: FieldAccessibilityInput) {
+  const { label, required, error } = input;
+  const labelId = useId();
+  const { accessibilityLabel } = useFieldAccessibility({
+    label,
+    required,
+    error,
+  });
+
+  return {
+    labelProps: {
+      nativeID: labelId,
+      accessibilityLabel: required || error ? accessibilityLabel : undefined,
+    },
+    inputProps: {
+      ...useFieldAccessibility(input),
+      accessibilityLabelledBy: label ? labelId : undefined,
+    },
   };
 }

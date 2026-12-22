@@ -3,6 +3,7 @@ import type { TextInputProps, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { assignRef, type FocusableInputRef } from './inputRef';
 
 interface FormTextAreaProps
@@ -25,8 +26,17 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
   inputStyle,
   numberOfLines = 4,
   ref,
+  accessibilityLabel,
+  accessibilityHint,
   ...textInputProps
 }) => {
+  const field = useLabelledField({
+    label,
+    required,
+    error,
+    accessibilityLabel,
+    accessibilityHint,
+  });
   const variantStyles = styles.useVariants({ error: !!error });
 
   // Calculate height based on number of lines
@@ -38,6 +48,7 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
       error={error}
       required={required}
       containerStyle={containerStyle}
+      labelProps={field.labelProps}
     >
       <ThemedTextInput
         ref={node => assignRef(ref, node)}
@@ -45,6 +56,7 @@ export const FormTextArea: React.FC<FormTextAreaProps> = ({
         multiline
         numberOfLines={numberOfLines}
         textAlignVertical="top"
+        {...field.inputProps}
         {...textInputProps}
       />
     </FormFieldWrapper>

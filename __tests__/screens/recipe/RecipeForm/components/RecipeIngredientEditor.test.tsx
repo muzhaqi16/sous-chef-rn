@@ -38,8 +38,7 @@ const typeName = (text: string) =>
     screen.getByPlaceholderText(t('recipes.ingredientNamePlaceholder')),
     text,
   );
-const quantity = () =>
-  screen.getByLabelText(t('a11y.valueSuffix', { label: t('labels.quantity') }));
+const quantity = () => screen.getByLabelText(t('labels.quantity'));
 const save = () =>
   userEvent.setup().press(screen.getByLabelText(t('labels.save')));
 

@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { Label } from '#components/atoms/Label';
+import type { TextProps } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 
 interface FormFieldWrapperProps {
@@ -15,6 +16,8 @@ interface FormFieldWrapperProps {
   children: React.ReactNode;
   containerStyle?: ViewStyle;
   accessibilityLabel?: string;
+  /** `useLabelledField`'s, for a wrapped text input. */
+  labelProps?: Pick<TextProps, 'nativeID' | 'accessibilityLabel'>;
   /** The field's input id; its error text takes `kitTestIDs.inputError` of it. */
   inputTestID?: string;
 }
@@ -31,6 +34,7 @@ export const FormFieldWrapper: React.FC<FormFieldWrapperProps> = ({
   children,
   containerStyle,
   accessibilityLabel,
+  labelProps,
   inputTestID,
 }) => {
   return (
@@ -40,7 +44,9 @@ export const FormFieldWrapper: React.FC<FormFieldWrapperProps> = ({
       accessibilityRole="none"
     >
       <View style={styles.labelled}>
-        <Label required={required}>{label}</Label>
+        <Label required={required} {...labelProps}>
+          {label}
+        </Label>
         {children}
       </View>
       {error ? (

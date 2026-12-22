@@ -1,9 +1,10 @@
 import React from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { Text } from '#components/atoms/Text';
+import { Text, type TextProps } from '#components/atoms/Text';
 
-export interface SectionHeaderProps {
+export interface SectionHeaderProps
+  extends Pick<TextProps, 'nativeID' | 'accessibilityLabel'> {
   children: React.ReactNode;
   /**
    * `title` names a section in the body's own scale; `overline` is the small
@@ -26,6 +27,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   variant = 'title',
   style,
   testID,
+  ...labelling
 }) => {
   const variantStyles = styles.useVariants({ variant });
   return (
@@ -35,6 +37,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       accessibilityRole="header"
       style={[variantStyles.header, style]}
       testID={testID}
+      {...labelling}
     >
       {children}
     </Text>

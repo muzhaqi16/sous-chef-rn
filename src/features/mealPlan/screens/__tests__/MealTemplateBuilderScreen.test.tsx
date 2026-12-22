@@ -120,8 +120,7 @@ function openBuilder({
   };
 }
 
-const counter = (label: string) =>
-  screen.getByLabelText(t('a11y.valueSuffix', { label }));
+const counter = (label: string) => screen.getByLabelText(label);
 
 // Typed over whole, as a select-on-focus field is.
 const setCounter = (label: string, value: string) => {

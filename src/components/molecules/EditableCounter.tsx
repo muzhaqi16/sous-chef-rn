@@ -15,6 +15,7 @@ import {
   type QuantityNotation,
 } from '#utils/formatQuantity';
 import { Label } from '#components/atoms/Label';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
 
@@ -59,6 +60,15 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   onSubmitEditing,
 }) => {
   const { t } = useTranslation();
+  const field = useLabelledField({
+    label,
+    required,
+    error,
+    accessibilityLabel: label
+      ? t('a11y.valueSuffix', { label })
+      : t('a11y.quantityValue'),
+    accessibilityHint: t('editableCounter.hint'),
+  });
   const [isFocused, setIsFocused] = useState(false);
   // `error` last so an invalid value stays visibly invalid while focused —
   // the focus ring would otherwise paint over the thing being reported.
@@ -95,10 +105,7 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
     selectTextOnFocus: true,
     textAlign: 'center',
     accessible: true,
-    accessibilityLabel: label
-      ? t('a11y.valueSuffix', { label })
-      : t('a11y.quantityValue'),
-    accessibilityHint: t('editableCounter.hint'),
+    ...field.inputProps,
     testID,
     returnKeyType,
     submitBehavior,
@@ -108,7 +115,11 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   return (
     <View>
       <View style={variantStyles.labelled}>
-        {label ? <Label required={required}>{label}</Label> : null}
+        {label ? (
+          <Label required={required} {...field.labelProps}>
+            {label}
+          </Label>
+        ) : null}
         {/* Not one accessible element: that hides the field from VoiceOver,
             so a value could only be stepped, never typed. */}
         <View style={variantStyles.container}>

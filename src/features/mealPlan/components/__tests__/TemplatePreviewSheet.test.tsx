@@ -37,8 +37,7 @@ const held = (template: MealTemplate, meals: TemplateMeal[] = []) =>
 const myHome = aHome({ id: 'home-1', name: 'My Home' });
 
 /** The servings counter's field, which starts at the template's. */
-const servings = () =>
-  screen.getByLabelText(t('a11y.valueSuffix', { label: t('labels.servings') }));
+const servings = () => screen.getByLabelText(t('labels.servings'));
 
 type PreviewProps = React.ComponentProps<typeof TemplatePreviewSheet>;
 

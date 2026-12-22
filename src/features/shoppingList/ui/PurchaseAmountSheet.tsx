@@ -9,7 +9,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useOpening } from '#hooks/ui/useOpening';
-import { useFieldAccessibility } from '#hooks/ui/useFieldAccessibility';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import {
   ThemedTextInput,
   type ThemedTextInputRef,
@@ -115,12 +115,16 @@ const AmountField: React.FC<AmountFieldProps> = ({
   testID,
   errorTestID,
 }) => {
-  const accessibility = useFieldAccessibility({ label, error });
+  const field = useLabelledField({ label, error });
   const variantStyles = styles.useVariants({ error: !!error });
 
   return (
     <View>
-      <SectionHeader variant="overline" style={variantStyles.sectionLabel}>
+      <SectionHeader
+        variant="overline"
+        style={variantStyles.sectionLabel}
+        {...field.labelProps}
+      >
         {label}
       </SectionHeader>
       <View style={variantStyles.inputRow}>
@@ -140,7 +144,7 @@ const AmountField: React.FC<AmountFieldProps> = ({
           maxLength={maxLength}
           placeholder={placeholder}
           testID={testID}
-          {...accessibility}
+          {...field.inputProps}
         />
         {suffix ? (
           <Text role="body" tone="secondary" style={variantStyles.affix}>
