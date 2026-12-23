@@ -68,9 +68,7 @@
     "addMoreStores": "Shto dyqane të tjera",
     "yourStores": "Dyqanet e tua: {{names}}",
     "yourStoresAndMore_one": "Dyqanet e tua: {{names}} dhe {{count}} tjetër",
-    "yourStoresAndMore_other": "Dyqanet e tua: {{names}} dhe {{count}} të tjera"
-  },
-  "onboarding": {
+    "yourStoresAndMore_other": "Dyqanet e tua: {{names}} dhe {{count}} të tjera",
     "progress": "Hapi {{step}} nga {{total}}"
   },
   "createHome": {

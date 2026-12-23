@@ -1,31 +1,4 @@
 {
-  "inviteMembers": {
-    "title": "Fto familjen dhe miqtë",
-    "subtitleHasNeither": "Krijo më parë një shtëpi ose listë blerjesh për të ftuar të tjerë",
-    "subtitleHasBoth": "Fto të tjerë te shtëpia jote dhe listat e blerjeve (opsionale)",
-    "subtitleHasHome": "Fto të tjerë te shtëpia jote (opsionale)",
-    "subtitleHasList": "Fto të tjerë te lista jote e blerjeve (opsionale)",
-    "nothingToShare": "Asgjë për të ndarë ende",
-    "nothingToShareDesc": "Duhet të krijosh më parë një shtëpi ose listë blerjesh. Mund të ftosh më vonë nga cilësimet.",
-    "offlineTitle": "Ftesat kërkojnë lidhje",
-    "offlineDescription": "Ftesa i dërgon dikujt një lidhje që vetëm serveri mund ta krijojë. Vazhdo tani për tani dhe fto njerëz nga cilësimet e shtëpisë kur të rikthehesh në linjë.",
-    "noInvitesYet": "Ende pa ftesa",
-    "noInvitesYetDesc": "Shto adresa email-i sipër për të ftuar anëtarë",
-    "invitingPersonSingular": "Ftuar {{count}} person:",
-    "invitingPersonPlural": "Ftuar {{count}} persona:",
-    "tip": "💡 Këshillë: Mund të ftosh më shumë njerëz më vonë nga cilësimet",
-    "sending": "Po dërgohen ftesat...",
-    "sendInviteSingular": "Dërgo {{count}} ftesë",
-    "sendInvitePlural": "Dërgo {{count}} ftesa",
-    "sendInviteZero": "Dërgo ftesat",
-    "invalidEmailTitle": "Email i pavlefshëm",
-    "duplicateEmailTitle": "Email i dyfishuar",
-    "duplicateEmailMessage": "Ky email është shtuar tashmë",
-    "cantInviteSelf": "Nuk mund ta ftosh veten",
-    "partialSuccessTitle": "Sukses i pjesshëm",
-    "partialSuccessMessage": "Disa ftesa mund të kenë dështuar. Mund të ftosh më shumë anëtarë më vonë nga cilësimet.",
-    "inviteHomeMessage": "{{name}} të ka ftuar t'i bashkohesh shtëpisë së tij/saj për të menaxhuar qilarin dhe listat së bashku!"
-  },
   "inviteUser": {
     "roleMemberDescription": "Mund të shtojë dhe modifikojë artikuj në qilar",
     "roleAdminDescription": "Mund të menaxhojë anëtarët dhe cilësimet",
@@ -40,9 +13,6 @@
     "inviteeAlreadyIn": "Ky person është tashmë në këtë shtëpi ose refuzoi një ftesë gjatë ditës së fundit.",
     "emailLabel": "Adresa e email-it",
     "emailPlaceholder": "Fut adresën e email-it"
-  },
-  "invitationAcceptance": {
-    "unknownType": "Lloj ftese i panjohur"
   },
   "homeManagement": {
     "title": "Shtëpitë e Mia",
@@ -99,8 +69,7 @@
     "pantryCount_other": "{{count}} qilarë"
   },
   "createHome": {
-    "allowJoinCode": "Lejo të tjerët të bashkohen me një kod",
-    "pantryFailedTitle": "Njoftim"
+    "allowJoinCode": "Lejo të tjerët të bashkohen me një kod"
   },
   "homeMembers": {
     "noMembers": "Asnjë anëtar"

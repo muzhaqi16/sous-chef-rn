@@ -1,31 +1,4 @@
 {
-  "inviteMembers": {
-    "title": "Invite family & friends",
-    "subtitleHasNeither": "Create a home or shopping list first to invite others",
-    "subtitleHasBoth": "Invite others to your home and shopping lists (optional)",
-    "subtitleHasHome": "Invite others to your home (optional)",
-    "subtitleHasList": "Invite others to your shopping list (optional)",
-    "nothingToShare": "Nothing to share yet",
-    "nothingToShareDesc": "You need to create a home or shopping list first to invite others. You can invite people later from settings.",
-    "offlineTitle": "Invites need a connection",
-    "offlineDescription": "Inviting someone sends them a link only the server can create. Continue for now and invite people from home settings once you are back online.",
-    "noInvitesYet": "No invitations added yet",
-    "noInvitesYetDesc": "Add email addresses above to invite members",
-    "invitingPersonSingular": "Inviting {{count}} person:",
-    "invitingPersonPlural": "Inviting {{count}} people:",
-    "tip": "💡 Tip: You can always invite more people later from your settings",
-    "sending": "Sending Invites...",
-    "sendInviteSingular": "Send {{count}} Invite",
-    "sendInvitePlural": "Send {{count}} Invites",
-    "sendInviteZero": "Send Invites",
-    "invalidEmailTitle": "Invalid Email",
-    "duplicateEmailTitle": "Duplicate Email",
-    "duplicateEmailMessage": "This email has already been added",
-    "cantInviteSelf": "You can't invite yourself",
-    "partialSuccessTitle": "Partial Success",
-    "partialSuccessMessage": "Some invitations may have failed. You can invite more members later from settings.",
-    "inviteHomeMessage": "{{name}} has invited you to join their home for managing pantry and shopping lists together!"
-  },
   "inviteUser": {
     "roleMemberDescription": "Can add and edit items in pantry",
     "roleAdminDescription": "Can manage members and settings",
@@ -40,9 +13,6 @@
     "inviteeAlreadyIn": "This person is already in this home, or turned down an invitation in the last day.",
     "emailLabel": "Email Address",
     "emailPlaceholder": "Enter email address"
-  },
-  "invitationAcceptance": {
-    "unknownType": "Unknown invitation type"
   },
   "homeManagement": {
     "title": "My Homes",
@@ -99,8 +69,7 @@
     "pantryCount_other": "{{count}} pantries"
   },
   "createHome": {
-    "allowJoinCode": "Allow others to join with a code",
-    "pantryFailedTitle": "Notice"
+    "allowJoinCode": "Allow others to join with a code"
   },
   "homeMembers": {
     "noMembers": "No members"

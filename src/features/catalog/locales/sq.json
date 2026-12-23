@@ -67,7 +67,6 @@
   },
   "addItemSheet": {
     "allAdded": "Të gjitha u shtuan",
-    "dismiss": "Hiq sugjerimin",
     "dismissed": "U hoq {{name}}",
     "dismissFailed": "S'u hoq dot sugjerimi",
     "undoFailed": "S'u zhbë dot",
@@ -257,12 +256,6 @@
     "failedTitle": "Fotoja nuk u ndryshua",
     "failedBody": "Fotoja mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
   },
-  "itemForm": {
-    "addFailed": "Shtimi i artikullit dështoi. Provo përsëri.",
-    "addTitle": "Shto artikull në qilar",
-    "quantityUnit": "Sasia dhe njësia",
-    "quantityRequired": "Sasia *"
-  },
   "autocomplete": {
     "offlineTitle": "Kërkimi nuk funksionon offline",
     "needsAccountTitle": "Për të kërkuar duhet një llogari",
@@ -360,7 +353,6 @@
     "nearMe": "Dyqanet pranë meje",
     "nearMeTitle": "Gjej dyqane pranë teje",
     "nearMeBody": "{{appName}} përdor vendndodhjen tënde të përafërt për të shfaqur dyqanet përreth. Nuk i duhet vendndodhja e saktë, dhe mjafton edhe një kod postar.",
-    "locating": "Po kërkojmë dyqane pranë teje…",
     "locationOff": "Vendndodhja është e çaktivizuar për {{appName}}. Aktivizoje te Cilësimet ose shkruaj një kod postar.",
     "locationFailed": "Nuk u kuptua dot ku ndodhesh. Shkruaj një kod postar.",
     "hasPrices": "Ka çmime",

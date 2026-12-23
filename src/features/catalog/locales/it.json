@@ -67,7 +67,6 @@
   },
   "addItemSheet": {
     "allAdded": "Tutto aggiunto",
-    "dismiss": "Ignora suggerimento",
     "dismissed": "{{name}} rimosso",
     "dismissFailed": "Impossibile rimuovere il suggerimento",
     "undoFailed": "Impossibile annullare",
@@ -257,12 +256,6 @@
     "failedTitle": "Impossibile cambiare la foto",
     "failedBody": "La foto è rimasta com'era. Controlla la connessione e riprova."
   },
-  "itemForm": {
-    "addFailed": "Impossibile aggiungere l'articolo. Riprova.",
-    "addTitle": "Aggiungi articolo alla dispensa",
-    "quantityUnit": "Quantità e unità",
-    "quantityRequired": "Quantità *"
-  },
   "autocomplete": {
     "offlineTitle": "Ricerca non disponibile offline",
     "needsAccountTitle": "Per cercare serve un account",
@@ -360,7 +353,6 @@
     "nearMe": "Negozi vicino a me",
     "nearMeTitle": "Trova negozi vicino a te",
     "nearMeBody": "{{appName}} usa la tua posizione approssimativa per mostrarti i negozi della zona. Non serve la posizione esatta, e va bene anche un CAP.",
-    "locating": "Ricerca dei negozi vicini…",
     "locationOff": "La posizione è disattivata per {{appName}}. Attivala in Impostazioni o inserisci un CAP.",
     "locationFailed": "Impossibile capire dove ti trovi. Inserisci un CAP.",
     "hasPrices": "Prezzi disponibili",

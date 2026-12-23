@@ -11,9 +11,7 @@
     "shareWith": "Compartir con",
     "personal": "Personal",
     "orCreateFromTemplate": "O crear desde una plantilla",
-    "nameRequiredTitle": "Nombre requerido",
     "nameRequiredMessage": "Introduce un nombre para tu plan de comidas.",
-    "startDateRequiredTitle": "Fecha de inicio requerida",
     "startDateRequiredMessage": "Selecciona una fecha de inicio.",
     "failedToCreate": "No se pudo crear el plan de comidas.",
     "needsThePlan": "Este plan aún no está en este dispositivo. Conéctate a internet para cargarlo.",
@@ -86,7 +84,6 @@
     "dateLabel": "Fecha"
   },
   "duplicatePlan": {
-    "duplicating": "Duplicando...",
     "duplicate": "Duplicar",
     "currentPlanLabel": "Plan actual",
     "newNameLabel": "Nombre del nuevo plan",
@@ -98,7 +95,6 @@
     "someSkipped_other": "Se omitieron {{count}} comidas porque no indican ni receta ni nombre."
   },
   "generateShoppingList": {
-    "generating": "Generando...",
     "generate": "Generar",
     "sharedWithHome": "La lista de la compra se compartirá con {{name}}",
     "checkPantry": "Comprobar disponibilidad en la despensa",
@@ -143,8 +139,7 @@
     "title": "Explorar plantillas",
     "searchPlaceholder": "Buscar plantillas...",
     "noTemplates": "No se encontraron plantillas",
-    "categoryAll": "Todas",
-    "offline": "Las plantillas no están disponibles sin conexión. Vuelve a conectarte para verlas."
+    "categoryAll": "Todas"
   },
   "templateCard": {
     "usedTimes": "Usada {{count}}x"
@@ -178,9 +173,7 @@
     "addMeal": "Añadir comida",
     "updateMeal": "Actualizar comida",
     "itemSummary": "Día {{day}} · {{meal}} · {{servings}} raciones",
-    "nameRequiredTitle": "Nombre obligatorio",
     "nameRequiredMessage": "Ponle un nombre a tu plantilla.",
-    "itemNameRequiredTitle": "Nombre de comida obligatorio",
     "itemNameRequiredMessage": "Ponle un nombre a la comida.",
     "failedToCreate": "No se pudo crear la plantilla",
     "failedToSave": "No se pudo guardar la plantilla",

@@ -157,8 +157,7 @@
     "lowStockEmpty": "Të gjithë artikujt janë mbi nivelin minimal të stokut",
     "expiringEmpty": "Asnjë artikull nuk po skadon së shpejti",
     "expiredEmpty": "Asnjë artikull i skaduar",
-    "addToShoppingFailed": "Shtimi në listën e blerjeve dështoi",
-    "noListSelected": "Zgjidh më parë një listë blerjesh"
+    "addToShoppingFailed": "Shtimi në listën e blerjeve dështoi"
   },
   "pantrySelector": {
     "emptyMessage": "Asnjë qilar i disponueshëm",
@@ -260,7 +259,6 @@
     "methodBarcodeScan": "Skanim i barkodit"
   },
   "pantryScreen": {
-    "greetingFallback": "Mirëmëngjes",
     "searchPlaceholder": "Kërko në qilarin tënd...",
     "sortedBy": "Rendit, tani sipas {{field}}",
     "tabAll": "Të gjitha",
@@ -336,9 +334,6 @@
     "failedTitle": "Kjo hyrje nuk u kalua",
     "failedBody": "Mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
   },
-  "expiration": {
-    "noExpiryDate": "Pa datë skadimi"
-  },
   "conversionPreview": {
     "approximate": "(afërsisht)"
   },
@@ -347,7 +342,6 @@
     "viewAll_other": "Shih të gjitha {{count}} lotet"
   },
   "pantryItemCard": {
-    "remainingAmount": "Mbeten {{amount}}",
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageWithTotal": "{{breakdown}} ({{total}} {{weightUnit}} gjithsej)"

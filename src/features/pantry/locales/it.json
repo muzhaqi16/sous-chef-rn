@@ -157,8 +157,7 @@
     "lowStockEmpty": "Tutti gli articoli sono sopra il livello minimo di scorta",
     "expiringEmpty": "Nessun articolo in scadenza a breve",
     "expiredEmpty": "Nessun articolo scaduto",
-    "addToShoppingFailed": "Impossibile aggiungere alla lista della spesa",
-    "noListSelected": "Seleziona prima una lista della spesa"
+    "addToShoppingFailed": "Impossibile aggiungere alla lista della spesa"
   },
   "pantrySelector": {
     "emptyMessage": "Nessuna dispensa disponibile",
@@ -260,7 +259,6 @@
     "methodBarcodeScan": "Scansione codice a barre"
   },
   "pantryScreen": {
-    "greetingFallback": "Buongiorno",
     "searchPlaceholder": "Cerca nella tua dispensa...",
     "sortedBy": "Ordina, ora per {{field}}",
     "tabAll": "Tutti",
@@ -336,9 +334,6 @@
     "failedTitle": "Impossibile spostare questa voce",
     "failedBody": "È rimasta com'era. Controlla la connessione e riprova."
   },
-  "expiration": {
-    "noExpiryDate": "Nessuna data di scadenza"
-  },
   "conversionPreview": {
     "approximate": "(circa)"
   },
@@ -347,7 +342,6 @@
     "viewAll_other": "Vedi tutti i {{count}} lotti"
   },
   "pantryItemCard": {
-    "remainingAmount": "{{amount}} rimanenti",
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageWithTotal": "{{breakdown}} ({{total}} {{weightUnit}} in totale)"

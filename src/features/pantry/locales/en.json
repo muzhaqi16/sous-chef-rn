@@ -157,8 +157,7 @@
     "lowStockEmpty": "All items are above minimum stock levels",
     "expiringEmpty": "No items are expiring soon",
     "expiredEmpty": "No expired items",
-    "addToShoppingFailed": "Failed to add to shopping list",
-    "noListSelected": "Select a shopping list first"
+    "addToShoppingFailed": "Failed to add to shopping list"
   },
   "pantrySelector": {
     "emptyMessage": "No pantries available",
@@ -260,7 +259,6 @@
     "methodBarcodeScan": "Barcode scan"
   },
   "pantryScreen": {
-    "greetingFallback": "Good morning",
     "searchPlaceholder": "Search your pantry...",
     "sortedBy": "Sort, now by {{field}}",
     "tabAll": "All",
@@ -336,9 +334,6 @@
     "failedTitle": "Couldn't move this entry",
     "failedBody": "It's as it was. Check your connection and try again."
   },
-  "expiration": {
-    "noExpiryDate": "No expiry date"
-  },
   "conversionPreview": {
     "approximate": "(approx.)"
   },
@@ -347,7 +342,6 @@
     "viewAll_other": "View all {{count}} batches"
   },
   "pantryItemCard": {
-    "remainingAmount": "{{amount}} remaining",
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageWithTotal": "{{breakdown}} ({{total}} {{weightUnit}} total)"

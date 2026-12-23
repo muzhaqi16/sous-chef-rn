@@ -53,7 +53,6 @@
     "deleteTypePlaceholder": "Escribe DELETE",
     "deleteInProgress": "Eliminando cuenta...",
     "deleteForever": "Eliminar mi cuenta para siempre",
-    "deleteFailedAlert": "No se pudo eliminar la cuenta: {{error}}",
     "deleteTypeConfirmError": "Escribe DELETE para confirmar",
     "deleteFinalConfirmTitle": "Confirmación final",
     "deleteFinalConfirmMessage": "¿Seguro que quieres continuar? Los datos eliminados no se pueden recuperar.",
@@ -195,13 +194,7 @@
     "homeNoLongerShared": "Un hogar ya no se comparte contigo",
     "addedToHome": "Se te ha añadido a un nuevo hogar",
     "shoppingListNoLongerShared": "Una lista de la compra ya no se comparte contigo",
-    "addedToShoppingList": "Se te ha añadido a una lista de la compra",
-    "accountBanned": "Tu cuenta ha sido bloqueada",
-    "accountSuspended": "Tu cuenta ha sido suspendida",
-    "accountLockedAttempts_one": "Tu cuenta está bloqueada tras {{count}} intento de inicio de sesión fallido. Se desbloqueará sola en breve.",
-    "accountLockedAttempts_other": "Tu cuenta está bloqueada tras {{count}} intentos de inicio de sesión fallidos. Se desbloqueará sola en breve.",
-    "accountLocked": "Tu cuenta está bloqueada tras demasiados intentos de inicio de sesión fallidos. Se desbloqueará sola en breve.",
-    "warningReceived": "Has recibido una advertencia de un moderador"
+    "addedToShoppingList": "Se te ha añadido a una lista de la compra"
   },
   "biometrics": {
     "disableTitle": "Desactivar la autenticación biométrica",
@@ -213,13 +206,6 @@
     "tapToEnable": "Toca para activar el inicio de sesión con {{method}}",
     "useToLogin": "Usa {{method}} para iniciar sesión",
     "genericMethod": "biometría"
-  },
-  "biometricPrompt": {
-    "title": "Desbloquea tus credenciales guardadas",
-    "subtitleBiometric": "Usa tu biometría o el código del dispositivo",
-    "subtitlePasscode": "Introduce el código de tu dispositivo",
-    "description": "Autentícate para acceder a tu información de inicio de sesión guardada",
-    "checkCredentials": "Comprobar credenciales"
   },
   "profileValidation": {
     "displayNameMin": "El nombre debe tener al menos {{count}} caracteres",

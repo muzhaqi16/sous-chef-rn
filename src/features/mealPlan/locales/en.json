@@ -11,9 +11,7 @@
     "shareWith": "Share With",
     "personal": "Personal",
     "orCreateFromTemplate": "Or create from a template",
-    "nameRequiredTitle": "Name Required",
     "nameRequiredMessage": "Please enter a name for your meal plan.",
-    "startDateRequiredTitle": "Start Date Required",
     "startDateRequiredMessage": "Please select a start date.",
     "failedToCreate": "Failed to create meal plan.",
     "needsThePlan": "This plan isn't on this device yet. Connect to the internet to load it.",
@@ -86,7 +84,6 @@
     "dateLabel": "Date"
   },
   "duplicatePlan": {
-    "duplicating": "Duplicating...",
     "duplicate": "Duplicate",
     "currentPlanLabel": "Current Plan",
     "newNameLabel": "New Plan Name",
@@ -98,7 +95,6 @@
     "someSkipped_other": "{{count}} meals were left out because they name neither a recipe nor themselves."
   },
   "generateShoppingList": {
-    "generating": "Generating...",
     "generate": "Generate",
     "sharedWithHome": "The shopping list will be shared with {{name}}",
     "checkPantry": "Check pantry availability",
@@ -143,8 +139,7 @@
     "title": "Browse Templates",
     "searchPlaceholder": "Search templates...",
     "noTemplates": "No templates found",
-    "categoryAll": "All",
-    "offline": "Templates aren't available offline. Reconnect to browse them."
+    "categoryAll": "All"
   },
   "templateCard": {
     "usedTimes": "Used {{count}}x"
@@ -178,9 +173,7 @@
     "addMeal": "Add Meal",
     "updateMeal": "Update Meal",
     "itemSummary": "Day {{day}} · {{meal}} · {{servings}} servings",
-    "nameRequiredTitle": "Name required",
     "nameRequiredMessage": "Give your template a name.",
-    "itemNameRequiredTitle": "Meal name required",
     "itemNameRequiredMessage": "Give the meal a name.",
     "failedToCreate": "Failed to create template",
     "failedToSave": "Failed to save template",

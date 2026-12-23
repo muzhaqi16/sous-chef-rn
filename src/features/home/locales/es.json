@@ -1,31 +1,4 @@
 {
-  "inviteMembers": {
-    "title": "Invita a familia y amigos",
-    "subtitleHasNeither": "Primero crea un hogar o una lista para poder invitar a otros",
-    "subtitleHasBoth": "Invita a otros a tu hogar y listas de la compra (opcional)",
-    "subtitleHasHome": "Invita a otros a tu hogar (opcional)",
-    "subtitleHasList": "Invita a otros a tu lista de la compra (opcional)",
-    "nothingToShare": "Nada que compartir aún",
-    "nothingToShareDesc": "Necesitas crear un hogar o una lista de la compra para poder invitar. Puedes invitar más tarde desde ajustes.",
-    "offlineTitle": "Las invitaciones necesitan conexión",
-    "offlineDescription": "Invitar a alguien envía un enlace que solo el servidor puede crear. Continúa por ahora e invita a personas desde los ajustes del hogar cuando vuelvas a estar en línea.",
-    "noInvitesYet": "Aún no hay invitaciones",
-    "noInvitesYetDesc": "Añade direcciones de email arriba para invitar a miembros",
-    "invitingPersonSingular": "Invitando a {{count}} persona:",
-    "invitingPersonPlural": "Invitando a {{count}} personas:",
-    "tip": "💡 Consejo: Siempre puedes invitar a más gente más tarde desde ajustes",
-    "sending": "Enviando invitaciones...",
-    "sendInviteSingular": "Enviar {{count}} invitación",
-    "sendInvitePlural": "Enviar {{count}} invitaciones",
-    "sendInviteZero": "Enviar invitaciones",
-    "invalidEmailTitle": "Email inválido",
-    "duplicateEmailTitle": "Email duplicado",
-    "duplicateEmailMessage": "Este email ya se ha añadido",
-    "cantInviteSelf": "No puedes invitarte a ti mismo",
-    "partialSuccessTitle": "Éxito parcial",
-    "partialSuccessMessage": "Algunas invitaciones pueden haber fallado. Puedes invitar a más miembros desde ajustes.",
-    "inviteHomeMessage": "¡{{name}} te ha invitado a unirte a su hogar para gestionar la despensa y las listas juntos!"
-  },
   "inviteUser": {
     "roleMemberDescription": "Puede añadir y editar artículos de la despensa",
     "roleAdminDescription": "Puede gestionar miembros y ajustes",
@@ -40,9 +13,6 @@
     "inviteeAlreadyIn": "Esta persona ya está en este hogar o rechazó una invitación en el último día.",
     "emailLabel": "Correo electrónico",
     "emailPlaceholder": "Introduce un correo electrónico"
-  },
-  "invitationAcceptance": {
-    "unknownType": "Tipo de invitación desconocido"
   },
   "homeManagement": {
     "title": "Mis Hogares",
@@ -99,8 +69,7 @@
     "pantryCount_other": "{{count}} despensas"
   },
   "createHome": {
-    "allowJoinCode": "Permitir que otros se unan con un código",
-    "pantryFailedTitle": "Aviso"
+    "allowJoinCode": "Permitir que otros se unan con un código"
   },
   "homeMembers": {
     "noMembers": "Sin miembros"

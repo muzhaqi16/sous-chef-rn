@@ -11,9 +11,7 @@
     "shareWith": "Condividi con",
     "personal": "Personale",
     "orCreateFromTemplate": "O crea da un modello",
-    "nameRequiredTitle": "Nome richiesto",
     "nameRequiredMessage": "Inserisci un nome per il piano dei pasti.",
-    "startDateRequiredTitle": "Data di inizio richiesta",
     "startDateRequiredMessage": "Seleziona una data di inizio.",
     "failedToCreate": "Impossibile creare il piano dei pasti.",
     "needsThePlan": "Questo piano non è ancora su questo dispositivo. Connettiti a internet per caricarlo.",
@@ -86,7 +84,6 @@
     "dateLabel": "Data"
   },
   "duplicatePlan": {
-    "duplicating": "Duplicazione in corso...",
     "duplicate": "Duplica",
     "currentPlanLabel": "Piano attuale",
     "newNameLabel": "Nome nuovo piano",
@@ -98,7 +95,6 @@
     "someSkipped_other": "{{count}} pasti sono stati esclusi perché non indicano né una ricetta né un nome."
   },
   "generateShoppingList": {
-    "generating": "Generazione in corso...",
     "generate": "Genera",
     "sharedWithHome": "La lista della spesa sarà condivisa con {{name}}",
     "checkPantry": "Verifica disponibilità in dispensa",
@@ -143,8 +139,7 @@
     "title": "Sfoglia modelli",
     "searchPlaceholder": "Cerca modelli...",
     "noTemplates": "Nessun modello trovato",
-    "categoryAll": "Tutti",
-    "offline": "I modelli non sono disponibili offline. Riconnettiti per sfogliarli."
+    "categoryAll": "Tutti"
   },
   "templateCard": {
     "usedTimes": "Usato {{count}} volte"
@@ -178,9 +173,7 @@
     "addMeal": "Aggiungi pasto",
     "updateMeal": "Aggiorna pasto",
     "itemSummary": "Giorno {{day}} · {{meal}} · {{servings}} porzioni",
-    "nameRequiredTitle": "Nome obbligatorio",
     "nameRequiredMessage": "Assegna un nome al modello.",
-    "itemNameRequiredTitle": "Nome del pasto obbligatorio",
     "itemNameRequiredMessage": "Assegna un nome al pasto.",
     "failedToCreate": "Impossibile creare il modello",
     "failedToSave": "Impossibile salvare il modello",

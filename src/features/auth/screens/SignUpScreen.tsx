@@ -9,7 +9,7 @@ import { AuthWrapper } from '#features/auth/components/AuthWrapper';
 import { CodeVerificationScreen } from '#features/auth/screens/CodeVerificationScreen';
 import { EmailInput } from '#components/molecules/EmailInput';
 import { PasswordInput } from '#components/molecules/PasswordInput';
-import { NameInput } from '#components/molecules/NameInput';
+import { NameInput } from '#features/auth/components/NameInput';
 import { signUpSchema } from '#utils/validation/auth';
 import { reportValidationErrors } from '#utils/validation/common';
 import type { NewAccount } from '#features/auth/domain/credentials';

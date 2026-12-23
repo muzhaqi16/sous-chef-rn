@@ -68,9 +68,7 @@
     "addMoreStores": "Añadir más tiendas",
     "yourStores": "Tus tiendas: {{names}}",
     "yourStoresAndMore_one": "Tus tiendas: {{names}} y {{count}} más",
-    "yourStoresAndMore_other": "Tus tiendas: {{names}} y {{count}} más"
-  },
-  "onboarding": {
+    "yourStoresAndMore_other": "Tus tiendas: {{names}} y {{count}} más",
     "progress": "Paso {{step}} de {{total}}"
   },
   "createHome": {

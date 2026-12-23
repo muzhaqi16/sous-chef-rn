@@ -21,11 +21,11 @@ describe('t()', () => {
       // Spanish copy holding one key, so the other is missing in `es`.
       i18n.removeResourceBundle('es', 'translation');
       i18n.addResourceBundle('es', 'translation', {
-        success: { itemAdded: 'Artículo añadido' },
+        labels: { cancel: 'Cancelar' },
       });
       await i18n.changeLanguage('es');
 
-      expect(t('success.itemAdded')).toBe('Artículo añadido');
+      expect(t('labels.cancel')).toBe('Cancelar');
       expect(t('errors.addItemFailed')).toBe('Failed to add item');
     });
   });
@@ -35,7 +35,7 @@ describe('t()', () => {
   });
 
   it('resolves nested keys', () => {
-    expect(t('success.itemAdded')).toBe('Item added successfully');
+    expect(t('labels.cancel')).toBe('Cancel');
   });
 });
 

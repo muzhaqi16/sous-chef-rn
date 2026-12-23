@@ -67,7 +67,6 @@
   },
   "addItemSheet": {
     "allAdded": "All added",
-    "dismiss": "Dismiss suggestion",
     "dismissed": "Removed {{name}}",
     "dismissFailed": "Couldn't remove suggestion",
     "undoFailed": "Couldn't undo",
@@ -257,12 +256,6 @@
     "failedTitle": "Couldn't change the photo",
     "failedBody": "The photo is as it was. Check your connection and try again."
   },
-  "itemForm": {
-    "addFailed": "Failed to add pantry item. Please try again.",
-    "addTitle": "Add Pantry Item",
-    "quantityUnit": "Quantity & Unit",
-    "quantityRequired": "Quantity *"
-  },
   "autocomplete": {
     "offlineTitle": "Search unavailable offline",
     "needsAccountTitle": "Searching needs an account",
@@ -360,7 +353,6 @@
     "nearMe": "Stores near me",
     "nearMeTitle": "Find stores near you",
     "nearMeBody": "{{appName}} uses your approximate location to list the stores around you. Precise location isn't needed, and a zip code works too.",
-    "locating": "Finding stores near you…",
     "locationOff": "Location is off for {{appName}}. Turn it on in Settings, or enter a zip code.",
     "locationFailed": "Couldn't tell where you are. Enter a zip code instead.",
     "hasPrices": "Has prices",

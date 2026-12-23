@@ -53,7 +53,6 @@
     "deleteTypePlaceholder": "Shkruaj DELETE",
     "deleteInProgress": "Po fshihet llogaria...",
     "deleteForever": "Fshi llogarinë time përgjithmonë",
-    "deleteFailedAlert": "Nuk u fshi dot llogaria: {{error}}",
     "deleteTypeConfirmError": "Shkruaj DELETE për të konfirmuar",
     "deleteFinalConfirmTitle": "Konfirmim përfundimtar",
     "deleteFinalConfirmMessage": "Vërtet dëshiron të vazhdosh? Të dhënat e fshira nuk mund të rikuperohen.",
@@ -195,13 +194,7 @@
     "homeNoLongerShared": "Një shtëpi nuk ndahet më me ty",
     "addedToHome": "Je shtuar në një shtëpi të re",
     "shoppingListNoLongerShared": "Një listë blerjesh nuk ndahet më me ty",
-    "addedToShoppingList": "Je shtuar në një listë blerjesh",
-    "accountBanned": "Llogaria jote është bllokuar",
-    "accountSuspended": "Llogaria jote është pezulluar",
-    "accountLockedAttempts_one": "Llogaria jote është kyçur pas {{count}} përpjekjeje të dështuar hyrjeje. Shkyçet vetë së shpejti.",
-    "accountLockedAttempts_other": "Llogaria jote është kyçur pas {{count}} përpjekjesh të dështuara hyrjeje. Shkyçet vetë së shpejti.",
-    "accountLocked": "Llogaria jote është kyçur pas shumë përpjekjesh të dështuara hyrjeje. Shkyçet vetë së shpejti.",
-    "warningReceived": "Ke marrë një paralajmërim nga një moderator"
+    "addedToShoppingList": "Je shtuar në një listë blerjesh"
   },
   "biometrics": {
     "disableTitle": "Çaktivizo autentifikimin biometrik",
@@ -213,13 +206,6 @@
     "tapToEnable": "Trokit për të aktivizuar hyrjen me {{method}}",
     "useToLogin": "Përdor {{method}} për të hyrë",
     "genericMethod": "biometrinë"
-  },
-  "biometricPrompt": {
-    "title": "Shkyç të dhënat e ruajtura të hyrjes",
-    "subtitleBiometric": "Përdor biometrinë ose kodin e pajisjes",
-    "subtitlePasscode": "Fut kodin e pajisjes",
-    "description": "Vërtetohu për të përdorur të dhënat e ruajtura të hyrjes",
-    "checkCredentials": "Kontrollo kredencialet"
   },
   "profileValidation": {
     "displayNameMin": "Emri duhet të ketë të paktën {{count}} karaktere",

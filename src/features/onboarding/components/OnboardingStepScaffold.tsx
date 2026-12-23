@@ -75,7 +75,7 @@ export const OnboardingStepScaffold = ({
   const route = useRoute();
   const progress = onboardingProgress(route.name, useOnboardingStepContext());
   const progressLabel = progress
-    ? t('onboarding.progress', { step: progress.step, total: progress.total })
+    ? t('onBoarding.progress', { step: progress.step, total: progress.total })
     : null;
   const hasFooter = !!primary || progress != null;
 

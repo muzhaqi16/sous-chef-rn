@@ -11,9 +11,7 @@
     "shareWith": "Ndaj me",
     "personal": "Personale",
     "orCreateFromTemplate": "Ose krijo nga një shabllon",
-    "nameRequiredTitle": "Kërkohet emri",
     "nameRequiredMessage": "Shkruaj një emër për planin e vakteve.",
-    "startDateRequiredTitle": "Kërkohet data e fillimit",
     "startDateRequiredMessage": "Zgjidh një datë fillimi.",
     "failedToCreate": "Nuk u krijua dot plani i vakteve.",
     "needsThePlan": "Ky plan nuk është ende në këtë pajisje. Lidhu me internetin për ta ngarkuar.",
@@ -86,7 +84,6 @@
     "dateLabel": "Data"
   },
   "duplicatePlan": {
-    "duplicating": "Po dublohet...",
     "duplicate": "Dublo",
     "currentPlanLabel": "Plani aktual",
     "newNameLabel": "Emri i ri i planit",
@@ -98,7 +95,6 @@
     "someSkipped_other": "{{count}} vakte u lanë jashtë sepse nuk emërtojnë as recetë as veten."
   },
   "generateShoppingList": {
-    "generating": "Po gjenerohet...",
     "generate": "Gjenero",
     "sharedWithHome": "Lista e blerjeve do të ndahet me {{name}}",
     "checkPantry": "Kontrollo disponueshmërinë në qilar",
@@ -143,8 +139,7 @@
     "title": "Shfleto modelet",
     "searchPlaceholder": "Kërko modele...",
     "noTemplates": "Nuk u gjet asnjë model",
-    "categoryAll": "Të gjitha",
-    "offline": "Modelet nuk janë të disponueshme jashtë linje. Rilidhu për t'i shfletuar."
+    "categoryAll": "Të gjitha"
   },
   "templateCard": {
     "usedTimes": "Përdorur {{count}} herë"
@@ -178,9 +173,7 @@
     "addMeal": "Shto vakt",
     "updateMeal": "Përditëso vaktin",
     "itemSummary": "Dita {{day}} · {{meal}} · {{servings}} racione",
-    "nameRequiredTitle": "Emri i detyrueshëm",
     "nameRequiredMessage": "Vendos një emër për modelin.",
-    "itemNameRequiredTitle": "Emri i vaktit i detyrueshëm",
     "itemNameRequiredMessage": "Vendos një emër për vaktin.",
     "failedToCreate": "Modeli nuk u krijua",
     "failedToSave": "Modeli nuk u ruajt",

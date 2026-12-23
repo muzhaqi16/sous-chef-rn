@@ -53,7 +53,6 @@
     "deleteTypePlaceholder": "Type DELETE",
     "deleteInProgress": "Deleting Account...",
     "deleteForever": "Delete My Account Forever",
-    "deleteFailedAlert": "Failed to delete account: {{error}}",
     "deleteTypeConfirmError": "Please type DELETE to confirm",
     "deleteFinalConfirmTitle": "Final Confirmation",
     "deleteFinalConfirmMessage": "Are you absolutely sure? Deleted data can't be recovered.",
@@ -195,13 +194,7 @@
     "homeNoLongerShared": "A home is no longer shared with you",
     "addedToHome": "You were added to a new home",
     "shoppingListNoLongerShared": "A shopping list is no longer shared with you",
-    "addedToShoppingList": "You were added to a shopping list",
-    "accountBanned": "Your account has been banned",
-    "accountSuspended": "Your account has been suspended",
-    "accountLockedAttempts_one": "Your account is locked after {{count}} failed sign-in attempt. It unlocks on its own shortly.",
-    "accountLockedAttempts_other": "Your account is locked after {{count}} failed sign-in attempts. It unlocks on its own shortly.",
-    "accountLocked": "Your account is locked after too many failed sign-in attempts. It unlocks on its own shortly.",
-    "warningReceived": "You received a warning from a moderator"
+    "addedToShoppingList": "You were added to a shopping list"
   },
   "biometrics": {
     "disableTitle": "Disable Biometric Authentication",
@@ -213,13 +206,6 @@
     "tapToEnable": "Tap to enable {{method}} sign-in",
     "useToLogin": "Use {{method}} to sign in",
     "genericMethod": "biometric"
-  },
-  "biometricPrompt": {
-    "title": "Unlock your saved credentials",
-    "subtitleBiometric": "Use your biometric or device passcode",
-    "subtitlePasscode": "Enter your device passcode",
-    "description": "Authenticate to access your saved login information",
-    "checkCredentials": "Check credentials"
   },
   "profileValidation": {
     "displayNameMin": "Display name must be at least {{count}} characters",
