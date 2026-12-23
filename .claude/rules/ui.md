@@ -151,7 +151,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Quantities and money (§ Quantities; § Money)
 
-- An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places and the quantity keypad types one, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
+- An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`).
 - Render code formats money through `useMoney` or `useFormatCurrency`.
 

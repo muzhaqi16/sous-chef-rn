@@ -13,7 +13,6 @@ import {
 } from '../formatQuantity';
 import { getI18n } from '#i18n/config';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
-import { requirePlatform } from '#platform/install';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -486,13 +485,6 @@ describe('formatQuantityForInput', () => {
 
   it('seeds a decimal-pad field without a fraction', () => {
     expect(formatQuantityForInput(1.25, { notation: 'decimal' })).toBe('1.25');
-  });
-
-  it('seeds decimals on Android, whose quantity keypad has no slash', () => {
-    jest.replaceProperty(requirePlatform('platformInfo'), 'os', 'android');
-    expect(formatQuantityForInput(1.25)).toBe('1.25');
-    expect(formatQuantityForInput(0.33333334)).toBe('0.333');
-    expect(formatQuantityForInput(2)).toBe('2');
   });
 
   it('seeds nothing for an absent quantity', () => {

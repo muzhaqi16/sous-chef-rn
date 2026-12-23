@@ -283,6 +283,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
               onChangeText={field.onChange}
               min={1}
               step={1}
+              notation="decimal"
             />
           )}
         />

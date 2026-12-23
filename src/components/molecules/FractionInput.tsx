@@ -8,7 +8,6 @@ import { QuantityTextInput } from '#components/atoms/QuantityTextInput';
 import { assignRef, type FocusableInputRef } from '#components/atoms/inputRef';
 import { Text } from '#components/atoms/Text';
 import { localizeNumericHint } from '#utils/formatters/number';
-import { quantityKeypadTypesFractions } from '#utils/quantityKeypad';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
 interface FractionInputProps {
@@ -35,7 +34,7 @@ const isValidFormat = (text: string): boolean =>
 
 /**
  * Accepts decimals ("1.5"), simple fractions ("1/4") and mixed numbers
- * ("1 1/4"); its placeholder and hint name only what the keypad can type.
+ * ("1 1/4").
  */
 export const FractionInput: React.FC<FractionInputProps> = ({
   value,
@@ -52,19 +51,11 @@ export const FractionInput: React.FC<FractionInputProps> = ({
   const { t } = useTranslation('common');
   const [isFocused, setIsFocused] = useState(false);
 
-  const hasError = !!error || (!!value && !isValidFormat(value));
-  const typesFractions = quantityKeypadTypesFractions();
+  // While focused the field holds only starts of a quantity: "1/" is part-typed.
+  const hasError = !!error || (!!value && !isFocused && !isValidFormat(value));
   // With the device's separator substituted.
-  const formatsHint = localizeNumericHint(
-    t(
-      typesFractions
-        ? 'fractionInput.formatsHint'
-        : 'fractionInput.formatsHintDecimal',
-    ),
-  );
-  const example = localizeNumericHint(
-    t(typesFractions ? 'labels.eG1114Or15' : 'labels.eG1Or15'),
-  );
+  const formatsHint = localizeNumericHint(t('fractionInput.formatsHint'));
+  const example = localizeNumericHint(t('labels.eG1114Or15'));
 
   const shownError = hasError ? error ?? formatsHint : undefined;
   const field = useLabelledField({

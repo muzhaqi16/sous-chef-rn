@@ -22,7 +22,8 @@ const takesNoKeypad: 'keyboardType' extends keyof FractionInputProps
 // What each keypad a quantity field may open can type.
 const KEYPAD_TYPES: Partial<Record<KeyboardTypeOptions, RegExp>> = {
   'numbers-and-punctuation': /^[\d.,/ ]*$/,
-  'decimal-pad': /^[\d.,]*$/,
+  // The field draws the slash key this pad lacks.
+  'decimal-pad': /^[\d.,/ ]*$/,
 };
 
 const seededKeypad = () => {

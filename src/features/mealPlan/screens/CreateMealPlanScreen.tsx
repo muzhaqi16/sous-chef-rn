@@ -263,6 +263,7 @@ export const CreateMealPlanScreen: React.FC<
             onChangeText={field.onChange}
             min={1}
             step={1}
+            notation="decimal"
           />
         )}
       />

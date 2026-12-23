@@ -792,15 +792,15 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
 - **`QuantityTextInput`** is the field a quantity is typed in (`FractionInput`,
   `EditableCounter`, the list's quantity sheet). It opens iOS's
   numbers-and-punctuation pad, which has `/` and a space, and Android's decimal
-  pad, since Android has no keypad with `/` (React Native maps
+  pad, since Android has no number pad with `/` (React Native maps
   `numbers-and-punctuation` on iOS only; Android would open the full
-  keyboard). A keystroke no quantity starts with is dropped, and
-  `FractionInput`'s placeholder and hint name only what the keypad types.
+  keyboard). While focused on Android it draws a `/` key beside itself, so its
+  host is a row, or above that row's end with `slashKey="above"`; `takesFractions={false}` leaves the key out. A keystroke no
+  quantity starts with is dropped.
 - **`formatQuantityForInput`** writes a cooking fraction only where the
   fraction equals the value to three places (`0.33333334` → `1/3`, but `0.33`
-  stays `0.33`), so a badge and its edit sheet cannot disagree, and only where
-  the device's quantity keypad can type one (`quantityKeypadTypesFractions`):
-  Android seeds decimals. A `decimal-pad` field passes `notation: 'decimal'`
+  stays `0.33`), so a badge and its edit sheet cannot disagree. A
+  field on a plain `decimal-pad` passes `notation: 'decimal'`
   (`PurchaseAmountSheet`).
 - **`snapDeductionToCap`.** A waste field seeded with 2.4566 shows `2.457`,
   which parses above the stock; it matches the stock in the seed's decimal or

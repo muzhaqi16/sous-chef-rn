@@ -355,6 +355,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
             onChangeText={field.onChange}
             min={1}
             step={1}
+            notation="decimal"
           />
         )}
       />
@@ -523,6 +524,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               }
               min={1}
               step={1}
+              notation="decimal"
             />
           )}
         />
@@ -537,6 +539,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               onChangeText={field.onChange}
               min={1}
               step={1}
+              notation="decimal"
             />
           )}
         />

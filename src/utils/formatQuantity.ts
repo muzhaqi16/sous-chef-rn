@@ -4,7 +4,6 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import { parseStoredQuantityText } from '#domain/quantityText';
 import type { MeasureReadingShape } from '#domain/measure';
 import { getResolvedLanguage, isTranslationKey, t } from '#i18n';
-import { quantityKeypadTypesFractions } from '#utils/quantityKeypad';
 
 /** Every quantity the app renders or seeds is at most this precise: 1/8 is 0.125. */
 const MAX_DECIMALS = 3;
@@ -260,19 +259,15 @@ export function isUnchangedQuantity(edited: number, stored: number): boolean {
 
 /**
  * Seeds a text field the user edits: a cooking fraction only where it equals the
- * value to `MAX_DECIMALS` places and the device's quantity keypad can type one,
- * else the number rounded there, written with the device's decimal separator.
+ * value to `MAX_DECIMALS` places, else the number rounded there, written with
+ * the device's decimal separator.
  */
 export function formatQuantityForInput(
   quantity: number | null | undefined,
   { notation = 'mixed' }: Pick<QuantityDisplayOptions, 'notation'> = {},
 ): string {
   if (quantity == null || !Number.isFinite(quantity)) return '';
-  if (
-    notation !== 'decimal' &&
-    !Number.isInteger(quantity) &&
-    quantityKeypadTypesFractions()
-  ) {
+  if (notation !== 'decimal' && !Number.isInteger(quantity)) {
     const fraction = cookingFraction(quantity);
     if (fraction) return fraction.toFraction(notation === 'mixed');
   }

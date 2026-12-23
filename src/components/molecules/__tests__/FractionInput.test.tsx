@@ -86,6 +86,15 @@ describe('FractionInput', () => {
     expect(screen.getByText('Formats: 1/4, 1 1/4, 0.75, or 2')).toBeTruthy();
   });
 
+  it('holds the format error of a part-typed fraction until it is left', () => {
+    render(<FractionInput {...defaultProps} label="Amount" value="1/" />);
+    const input = screen.getByTestId('fraction-input');
+    fireEvent(input, 'focus');
+    expect(input).toHaveProp('accessibilityLabel', 'Amount');
+    fireEvent(input, 'blur');
+    expect(input.props.accessibilityLabel).toMatch(/^Amount, Error: Formats/);
+  });
+
   it.each(['1,5', '1.5', '1 1/4', '3/4', '2'])(
     'accepts %s without a format error',
     value => {
@@ -131,7 +140,13 @@ describe('FractionInput', () => {
     expect(screen.getByPlaceholderText('e.g., 1, 1 1/4, or 1.5')).toBeTruthy();
   });
 
-  describe('on Android, which has no keypad with a slash', () => {
+  it('draws no slash key on iOS, whose keypad has one', () => {
+    render(<FractionInput {...defaultProps} value="1" />);
+    fireEvent(screen.getByTestId('fraction-input'), 'focus');
+    expect(screen.queryByRole('button', { name: 'Fraction slash' })).toBeNull();
+  });
+
+  describe('on Android, which has no number pad with a slash', () => {
     beforeEach(() => {
       jest.replaceProperty(requirePlatform('platformInfo'), 'os', 'android');
     });
@@ -139,24 +154,53 @@ describe('FractionInput', () => {
       jest.restoreAllMocks();
     });
 
-    it('opens the decimal pad and offers decimals', () => {
+    const renderFocused = (value: string) => {
+      render(<FractionInput {...defaultProps} value={value} />);
+      fireEvent(screen.getByTestId('fraction-input'), 'focus');
+    };
+    const slashKey = () =>
+      screen.getByRole('button', { name: 'Fraction slash' });
+
+    it('opens the decimal pad and offers fractions', () => {
       render(<FractionInput {...defaultProps} />);
       expect(screen.getByTestId('fraction-input').props.keyboardType).toBe(
         'decimal-pad',
       );
-      expect(screen.getByPlaceholderText('e.g., 1 or 1.5')).toBeTruthy();
+      expect(
+        screen.getByPlaceholderText('e.g., 1, 1 1/4, or 1.5'),
+      ).toBeTruthy();
     });
 
-    it('names only decimals in its format error', () => {
-      render(<FractionInput {...defaultProps} value="1.2.3" />);
-      expect(screen.getByText('Formats: 0.75 or 2')).toBeTruthy();
+    it('draws a slash key only while the field is focused', () => {
+      renderFocused('1');
+      expect(slashKey()).toBeTruthy();
+      fireEvent(screen.getByTestId('fraction-input'), 'blur');
+      expect(
+        screen.queryByRole('button', { name: 'Fraction slash' }),
+      ).toBeNull();
     });
 
-    it('still accepts a fraction a paste brings', () => {
-      render(<FractionInput {...defaultProps} value="1" />);
-      fireEvent.changeText(screen.getByTestId('fraction-input'), '1 1/4');
-      expect(defaultProps.onChangeText).toHaveBeenCalledWith('1 1/4');
+    it.each([
+      ['1', '1/'],
+      ['1 1', '1 1/'],
+    ])('adds the slash to %p', (value, typed) => {
+      renderFocused(value);
+      fireEvent.press(slashKey());
+      expect(defaultProps.onChangeText).toHaveBeenCalledWith(typed);
+      // Past the slash, over no selection: the next digit follows it.
+      expect(screen.getByTestId('fraction-input')).toHaveProp('selection', {
+        start: typed.length,
+        end: typed.length,
+      });
     });
+
+    it.each(['', '1.5', '1/', '1/4'])(
+      'disables the key at %p, which takes no slash',
+      value => {
+        renderFocused(value);
+        expect(slashKey()).toBeDisabled();
+      },
+    );
   });
 
   it('draws its accessory beside the input', () => {

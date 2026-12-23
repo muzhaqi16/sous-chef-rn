@@ -432,6 +432,9 @@ const styles = StyleSheet.create(theme => ({
     variants: {
       editing: {
         true: {
+          // The field draws its slash key beside itself on Android.
+          flexDirection: 'row',
+          gap: theme.spacing.sm,
           borderWidth: theme.borderWidth.medium,
           borderRadius: theme.radii.md,
           borderCurve: 'continuous',

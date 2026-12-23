@@ -30,7 +30,7 @@ interface EditableCounterProps {
   step?: number;
   disabled?: boolean;
   required?: boolean;
-  /** How a stepped value is written; `decimal` for a field whose parser rejects `/`. */
+  /** How a stepped value is written; `decimal` for a field whose parser takes no `/`. */
   notation?: QuantityNotation;
   testID?: string;
   /** The field, for a host that focuses it; attached in a sheet or out. */
@@ -139,6 +139,10 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
           <QuantityTextInput
             ref={node => assignRef(ref, node)}
             {...inputProps}
+            takesFractions={notation !== 'decimal'}
+            // Between the steppers of a half-width counter it would leave no
+            // room for "1 1/4".
+            slashKey="above"
           />
 
           <IconButton
