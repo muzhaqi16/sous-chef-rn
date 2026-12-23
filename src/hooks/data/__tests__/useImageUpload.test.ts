@@ -391,7 +391,7 @@ describe('useImageUpload', () => {
 
     expect(returnVal).toBeNull();
     expect(alertService.alert).toHaveBeenCalledWith(
-      'No Internet Connection',
+      'No internet connection',
       expect.stringContaining('internet connection'),
     );
   });
@@ -459,7 +459,7 @@ describe('useImageUpload', () => {
     });
 
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Upload Failed',
+      'Upload failed',
       expect.stringContaining("couldn't read that image"),
     );
 
@@ -484,7 +484,7 @@ describe('useImageUpload', () => {
     });
 
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Upload Failed',
+      'Upload failed',
       expect.stringContaining('JPEG, PNG, or WebP'),
     );
 
@@ -505,7 +505,7 @@ describe('useImageUpload', () => {
     });
 
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Upload Failed',
+      'Upload failed',
       expect.stringContaining('Profile images must be under 2MB'),
     );
 
@@ -531,7 +531,7 @@ describe('useImageUpload', () => {
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Upload Failed',
+      'Upload failed',
       '1 photo(s) could not be uploaded.',
     );
 
@@ -559,7 +559,7 @@ describe('useImageUpload', () => {
     // An error with no `code` can't be classified, so it must not leak its
     // message ('Something went wrong') into the alert.
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Upload Failed',
+      'Upload failed',
       'Something went wrong uploading your image. Please try again.',
     );
 
@@ -584,7 +584,7 @@ describe('useImageUpload', () => {
 
     // A thrown string has no `code` either — same translated fallback.
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Upload Failed',
+      'Upload failed',
       'Something went wrong uploading your image. Please try again.',
     );
 

@@ -90,7 +90,7 @@ describe('AuthFormTemplate', () => {
 
   it('carries no back control — the screen header owns it', () => {
     render(<Wrapper />);
-    expect(screen.queryByLabelText('Go Back')).toBeNull();
+    expect(screen.queryByLabelText('Go back')).toBeNull();
   });
 
   it('renders footer link when all footer props provided', () => {

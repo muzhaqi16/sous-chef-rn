@@ -131,10 +131,10 @@ describe('ResetPasswordScreen', () => {
     expect(server.requestsFor(ValidatePasswordResetTokenDocument)).toEqual([
       { input: { token: TOKEN } },
     ]);
-    expect(screen.getByText('Reset Your Password')).toBeTruthy();
+    expect(screen.getByText('Reset your password')).toBeTruthy();
     expect(screen.getByText(/Enter your new password below/)).toBeTruthy();
-    expect(screen.getByText('New Password')).toBeTruthy();
-    expect(screen.getByText('Confirm Password')).toBeTruthy();
+    expect(screen.getByText('New password')).toBeTruthy();
+    expect(screen.getByText('Confirm password')).toBeTruthy();
     expect(logout).not.toHaveBeenCalled();
   });
 
@@ -164,7 +164,7 @@ describe('ResetPasswordScreen', () => {
     async (_case, token) => {
       await open(ruling(token));
 
-      expect(screen.getByText('Invalid Reset Link')).toBeTruthy();
+      expect(screen.getByText('Invalid reset link')).toBeTruthy();
       expect(logout).not.toHaveBeenCalled();
     },
   );
@@ -174,7 +174,7 @@ describe('ResetPasswordScreen', () => {
     const server = ruling();
     showLink({ link: server.link });
 
-    expect(screen.getByText('Invalid Reset Link')).toBeTruthy();
+    expect(screen.getByText('Invalid reset link')).toBeTruthy();
     expect(server.received).toEqual([]);
     expect(logout).not.toHaveBeenCalled();
   });
@@ -251,7 +251,7 @@ describe('ResetPasswordScreen', () => {
       await act(async () => undefined);
 
       // A spent link must take the user off the form: it can never succeed.
-      expect(screen.getByText('Invalid Reset Link')).toBeTruthy();
+      expect(screen.getByText('Invalid reset link')).toBeTruthy();
     });
 
     // The server ended every session of the link's account, perhaps this one,
@@ -333,7 +333,7 @@ describe('ResetPasswordScreen - a token too short to be one', () => {
     const user = userEvent.setup();
     showLink();
 
-    expect(screen.getByText('Invalid Reset Link')).toBeTruthy();
+    expect(screen.getByText('Invalid reset link')).toBeTruthy();
     await user.press(screen.getByText('Back to sign in'));
 
     expect(signIn()).toBeVisible();
@@ -344,7 +344,7 @@ describe('ResetPasswordScreen - a token too short to be one', () => {
     const user = userEvent.setup();
     showLink();
 
-    await user.press(screen.getByText('Go Back'));
+    await user.press(screen.getByText('Go back'));
 
     expect(opener()).toBeVisible();
     expect(signIn()).toBeNull();

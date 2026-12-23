@@ -50,19 +50,19 @@ const renderSection = () =>
 describe('StorageDetailsSection', () => {
   it('renders section title', () => {
     renderSection();
-    expect(screen.getByText('Storage Details')).toBeTruthy();
+    expect(screen.getByText('Storage details')).toBeTruthy();
   });
 
   it('renders storage state options', () => {
     renderSection();
-    expect(screen.getByText('Storage State')).toBeTruthy();
+    expect(screen.getByText('Storage state')).toBeTruthy();
     // Each StorageState value renders as a selectable pill.
     expect(screen.getByText('Fridge')).toBeTruthy();
   });
 
   it('renders date picker', () => {
     renderSection();
-    expect(screen.getByText('Expiration Date')).toBeTruthy();
+    expect(screen.getByText('Expiration date')).toBeTruthy();
     expect(screen.getByText(t('labels.selectDate'))).toBeTruthy();
   });
 
@@ -73,6 +73,6 @@ describe('StorageDetailsSection', () => {
 
   it('renders the notes field label', () => {
     renderSection();
-    expect(screen.getByText('Storage Notes')).toBeTruthy();
+    expect(screen.getByText('Storage notes')).toBeTruthy();
   });
 });

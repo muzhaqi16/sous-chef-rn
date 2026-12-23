@@ -15,9 +15,9 @@
     "emailPlaceholder": "Inserisci indirizzo email"
   },
   "homeManagement": {
-    "title": "Le Mie Case",
+    "title": "Le mie case",
     "modeCreate": "Crea casa",
-    "modeJoin": "Unisciti con Codice",
+    "modeJoin": "Unisciti con codice",
     "join": "Unisciti",
     "errorNotMember": "Non sei un membro di questa casa",
     "errorNoInvitePermission": "Non hai il permesso di invitare membri in questa casa",
@@ -30,11 +30,11 @@
     "cardDefault": "Predefinita"
   },
   "homeDetail": {
-    "title": "Dettagli Casa",
-    "sectionHomeInformation": "Informazioni Casa",
-    "labelAllowJoinCode": "Consenti Codice di Accesso",
+    "title": "Dettagli casa",
+    "sectionHomeInformation": "Informazioni casa",
+    "labelAllowJoinCode": "Consenti codice di accesso",
     "descriptionAllowJoinCode": "Permetti ad altri di unirsi a questa casa con un codice",
-    "labelJoinCode": "Codice di Accesso",
+    "labelJoinCode": "Codice di accesso",
     "rotateJoinCodeTitle": "Rigenera codice di accesso",
     "rotateJoinCodeMessage": "Questo invalida il codice attuale e ogni link condiviso. I membri già presenti restano. Continuare?",
     "rotateJoinCodeConfirm": "Rigenera",
@@ -47,7 +47,7 @@
     "permEditPantry": "Può modificare la dispensa",
     "permInviteOthers": "Può invitare altri",
     "permManageHome": "Può gestire la casa",
-    "sectionMembersInvites": "Membri e Inviti",
+    "sectionMembersInvites": "Membri e inviti",
     "storageLocationsSubtitle": "Gestisci dove vengono conservati gli articoli",
     "storesSectionTitle": "Dove fai la spesa",
     "usualStoresRowSubtitle": "I negozi usati dai confronti di prezzo di questa casa",
@@ -57,9 +57,9 @@
     "dietaryNeedsRowSubtitle": "Allergie e restrizioni che i membri condividono con questa casa"
   },
   "joinHome": {
-    "enterCodeTitle": "Inserisci il Codice",
+    "enterCodeTitle": "Inserisci il codice",
     "enterCodeDescription": "Inserisci il codice di accesso che hai ricevuto per unirti a una casa.",
-    "findHome": "Trova Casa",
+    "findHome": "Trova casa",
     "notFoundDescription": "Non abbiamo trovato una casa per quel codice. Potrebbe non essere valido o il codice potrebbe essere stato disattivato.",
     "tryDifferentCode": "Prova un altro codice",
     "invitedToJoin": "Hai ricevuto un invito a unirti a",

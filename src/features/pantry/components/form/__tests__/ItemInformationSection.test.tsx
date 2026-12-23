@@ -42,14 +42,14 @@ const renderSection = (
 describe('ItemInformationSection', () => {
   it('renders section title', () => {
     renderSection();
-    expect(screen.getByText('Item Information')).toBeTruthy();
+    expect(screen.getByText('Item information')).toBeTruthy();
   });
 
   it('renders the edit fields', () => {
     // There is no `add` variant: the form this section belongs to is
     // edit-only.
     renderSection();
-    expect(screen.getByText('Item Name')).toBeTruthy();
+    expect(screen.getByText('Item name')).toBeTruthy();
     expect(screen.getByText('Brand (optional)')).toBeTruthy();
     // A category is the catalog item's: a stack's edit cannot write one.
     expect(screen.queryByText('Category')).toBeNull();

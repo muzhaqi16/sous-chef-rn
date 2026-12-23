@@ -145,7 +145,7 @@ describe('editing a pantry', () => {
     expect(screen.getByDisplayValue('Main pantry')).toBeTruthy();
     expect(screen.getByText('Items in pantry:')).toBeTruthy();
     expect(screen.getByText('2 items')).toBeTruthy();
-    expect(screen.getByText('Danger Zone')).toBeTruthy();
+    expect(screen.getByText('Danger zone')).toBeTruthy();
     expect(screen.getByText('Save')).toBeTruthy();
   });
 
@@ -237,7 +237,7 @@ describe('editing a pantry', () => {
   ])('shows the Default switch %s', (_, isDefault) => {
     openSettings({ isDefault });
 
-    expect(screen.getByLabelText('Default Pantry').props.value).toBe(isDefault);
+    expect(screen.getByLabelText('Default pantry').props.value).toBe(isDefault);
   });
 
   it('puts the Default switch back when the server refuses it', async () => {
@@ -252,9 +252,9 @@ describe('editing a pantry', () => {
           },
         }),
     });
-    const isOn = () => screen.getByLabelText('Default Pantry').props.value;
+    const isOn = () => screen.getByLabelText('Default pantry').props.value;
 
-    fireEvent(screen.getByLabelText('Default Pantry'), 'valueChange', true);
+    fireEvent(screen.getByLabelText('Default pantry'), 'valueChange', true);
     await server.receives(MarkPantryAsDefaultDocument);
     expect(isOn()).toBe(true);
 
@@ -267,7 +267,7 @@ describe('editing a pantry', () => {
     it('asks first, naming the pantry', () => {
       openSettings();
 
-      fireEvent.press(screen.getByText('Delete Pantry'));
+      fireEvent.press(screen.getByText('Delete pantry'));
 
       expect(alertService.alert).toHaveBeenCalledWith(
         'Delete Kitchen Pantry?',
@@ -289,7 +289,7 @@ describe('editing a pantry', () => {
       });
       expect(screen.getByText('Kitchen Pantry')).toBeTruthy();
 
-      fireEvent.press(screen.getByText('Delete Pantry'));
+      fireEvent.press(screen.getByText('Delete pantry'));
       act(() => {
         destructiveButton()?.onPress?.();
       });
@@ -315,7 +315,7 @@ describe('creating a pantry', () => {
 
     expect(screen.getByText('Create')).toBeTruthy();
     expect(screen.queryByText('Information')).toBeNull();
-    expect(screen.queryByText('Danger Zone')).toBeNull();
+    expect(screen.queryByText('Danger zone')).toBeNull();
   });
 
   it('adds it to the home as typed, selects it and goes back', async () => {
@@ -333,10 +333,10 @@ describe('creating a pantry', () => {
     });
 
     fireEvent.changeText(
-      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen Pantry)'),
+      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen pantry)'),
       '  Garage  ',
     );
-    fireEvent(screen.getByLabelText('Default Pantry'), 'valueChange', true);
+    fireEvent(screen.getByLabelText('Default pantry'), 'valueChange', true);
     fireEvent.press(screen.getByText('Create'));
     await server.receives(CreatePantryDocument);
 
@@ -370,7 +370,7 @@ describe('creating a pantry', () => {
     const server = openNewPantry({ homeless: true });
 
     fireEvent.changeText(
-      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen Pantry)'),
+      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen pantry)'),
       'Garage',
     );
     await settledInAct(() => fireEvent.press(screen.getByText('Create')));

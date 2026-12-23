@@ -25,13 +25,13 @@ const makeSummary = (
 describe('NutritionSummaryCard', () => {
   it('renders title', () => {
     render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
-    expect(screen.getByText('Nutrition Summary')).toBeTruthy();
+    expect(screen.getByText('Nutrition summary')).toBeTruthy();
   });
 
   // The figures are the server's: offline they say so, never zeros.
   it('says the nutrition shows once online when it holds none', () => {
     render(<NutritionSummaryCard nutritionSummary={null} />);
-    expect(screen.getByText('Nutrition Summary')).toBeTruthy();
+    expect(screen.getByText('Nutrition summary')).toBeTruthy();
     expect(screen.getByText('Shows once online')).toBeTruthy();
   });
 
@@ -43,15 +43,15 @@ describe('NutritionSummaryCard', () => {
   it('expands to show details when pressed', async () => {
     const user = userEvent.setup();
     render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
-    await user.press(screen.getByText('Nutrition Summary'));
-    expect(screen.getByText('Daily Averages')).toBeTruthy();
-    expect(screen.getByText('Plan Totals')).toBeTruthy();
+    await user.press(screen.getByText('Nutrition summary'));
+    expect(screen.getByText('Daily averages')).toBeTruthy();
+    expect(screen.getByText('Plan totals')).toBeTruthy();
   });
 
   it('shows macro stats when expanded', async () => {
     const user = userEvent.setup();
     render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
-    await user.press(screen.getByText('Nutrition Summary'));
+    await user.press(screen.getByText('Nutrition summary'));
     expect(screen.getByText('Calories')).toBeTruthy();
     expect(screen.getByText('Protein')).toBeTruthy();
     expect(screen.getByText('Carbs')).toBeTruthy();

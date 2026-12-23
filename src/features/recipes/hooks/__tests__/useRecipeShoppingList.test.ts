@@ -359,7 +359,7 @@ const addOne = (result: Hook, overrides: Partial<RecipeIngredient> = {}) =>
     await result.current.handleAddSingleIngredient(ingredient(overrides));
   });
 
-/** Taps "Add All", which opens the list picker. */
+/** Taps "Add all", which opens the list picker. */
 const openPicker = (result: Hook) => {
   act(() => {
     result.current.handleAddAll();
@@ -532,7 +532,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
       const [created] = server.requestsFor(CreateShoppingListDocument);
       const listId = isRecord(created?.input) ? created.input.id : undefined;
       expect(created?.input).toMatchObject({
-        name: 'Weekly Groceries',
+        name: 'Weekly groceries',
         isDefault: true,
       });
       expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
@@ -550,12 +550,12 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
       // The new list is the one the person works in, and shows the line.
       expect(result.current.activeListId).toBe(listId);
       expect(result.current.shoppingLists.map(list => list.name)).toEqual([
-        'Weekly Groceries',
+        'Weekly groceries',
       ]);
       expect(result.current.toBuy).toEqual([
         expect.objectContaining({ itemName: 'Flour', quantity: 2 }),
       ]);
-      expect(toasts()).toEqual(succeeded('Added to "Weekly Groceries"'));
+      expect(toasts()).toEqual(succeeded('Added to "Weekly groceries"'));
       expect(marked(result)).toEqual(['ing-1']);
     },
   );

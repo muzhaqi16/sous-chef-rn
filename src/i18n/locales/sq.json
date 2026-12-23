@@ -234,7 +234,7 @@
     "added": "U shtua",
     "admin": "Administrator",
     "alertWhenBelow": "Sinjalizo kur është nën",
-    "allergiesIntolerances": "Alergjitë & Intolerancat",
+    "allergiesIntolerances": "Alergjitë & intolerancat",
     "anyAdditionalNotes": "Çdo shënim shtesë...",
     "appSettings": "Cilësimet e aplikacionit",
     "appearance": "Pamja",
@@ -273,7 +273,7 @@
     "cookingFail": "Dështim gatimi",
     "cookingPreferences": "Preferencat e gatimit",
     "copy": "Kopjo",
-    "copyOfName": "{{name}} (Kopje)",
+    "copyOfName": "{{name}} (kopje)",
     "nameWithDetail": "{{name}} ({{detail}})",
     "license": "Licenca",
     "couldnTSendThat": "Nuk u dërgua dot",
@@ -348,7 +348,7 @@
     "itemCount_one": "{{count}} artikull",
     "itemCount_other": "{{count}} artikuj",
     "itemName": "Emri i artikullit",
-    "joinHome": "Bashkohu me Shtëpinë",
+    "joinHome": "Bashkohu me shtëpinë",
     "joined": "U bashkove me \"{{name}}\"",
     "language": "Gjuha",
     "leave": "Largohu",
@@ -627,7 +627,7 @@
   },
   "notFound": {
     "message": "Kjo pamje nuk ekziston. Kontrollo URL-në ose kthehu te një pamje e vlefshme.",
-    "goToHome": "Shko te Kreu"
+    "goToHome": "Shko te kreu"
   },
   "searchResults": {
     "title": "Rezultatet e kërkimit",

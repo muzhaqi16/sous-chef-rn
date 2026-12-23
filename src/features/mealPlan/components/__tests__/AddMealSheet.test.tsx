@@ -318,20 +318,20 @@ describe('AddMealSheet', () => {
     expect(screen.getByText(/Add "Tacos" as custom meal/)).toBeVisible();
   });
 
-  it('keeps "Your Recipes" section header while searching with matches', async () => {
+  it('keeps "Your recipes" section header while searching with matches', async () => {
     openSheet();
-    expect(screen.getByText('Your Recipes')).toBeVisible();
+    expect(screen.getByText('Your recipes')).toBeVisible();
     await typeQuery('Pasta');
     // The header labels the saved-recipe matches, separating them from the
     // API results rendered below.
-    expect(screen.getByText('Your Recipes')).toBeVisible();
+    expect(screen.getByText('Your recipes')).toBeVisible();
   });
 
-  it('drops "Your Recipes" section header when no saved recipe matches', async () => {
+  it('drops "Your recipes" section header when no saved recipe matches', async () => {
     openSheet();
-    expect(screen.getByText('Your Recipes')).toBeVisible();
+    expect(screen.getByText('Your recipes')).toBeVisible();
     await typeQuery('zzz');
-    expect(screen.queryByText('Your Recipes')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Your recipes')).not.toBeOnTheScreen();
   });
 
   it('narrows the saved-recipe rows to search matches', async () => {

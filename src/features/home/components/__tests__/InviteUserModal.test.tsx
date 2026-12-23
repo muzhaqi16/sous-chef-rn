@@ -28,7 +28,7 @@ describe('InviteUserModal', () => {
 
   it('renders the default title', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Invite Member to Home')).toBeTruthy();
+    expect(screen.getByText('Invite member to home')).toBeTruthy();
   });
 
   it('renders custom title when provided', () => {
@@ -38,13 +38,13 @@ describe('InviteUserModal', () => {
 
   it('renders email input field', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Email Address')).toBeTruthy();
+    expect(screen.getByText('Email address')).toBeTruthy();
     expect(screen.getByPlaceholderText('Enter email address')).toBeTruthy();
   });
 
   it('renders role selection section', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Select Role')).toBeTruthy();
+    expect(screen.getByText('Select role')).toBeTruthy();
   });
 
   it('renders Member, Admin, and Guest roles by default (excludes Owner)', () => {
@@ -68,7 +68,7 @@ describe('InviteUserModal', () => {
 
   it('renders default button text', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Send Invite')).toBeTruthy();
+    expect(screen.getByText('Send invite')).toBeTruthy();
     expect(screen.getByText('Cancel')).toBeTruthy();
   });
 
@@ -121,7 +121,7 @@ describe('InviteUserModal', () => {
   it('reports an empty email on the field, in the shared wording', async () => {
     const user = userEvent.setup();
     render(<InviteUserModal {...defaultProps} />);
-    await user.press(screen.getByText('Send Invite'));
+    await user.press(screen.getByText('Send invite'));
     expect(screen.getByText('Email is required')).toBeTruthy();
   });
 
@@ -130,7 +130,7 @@ describe('InviteUserModal', () => {
     render(<InviteUserModal {...defaultProps} />);
     const emailInput = screen.getByPlaceholderText('Enter email address');
     fireEvent.changeText(emailInput, 'not-an-email');
-    await user.press(screen.getByText('Send Invite'));
+    await user.press(screen.getByText('Send invite'));
     expect(screen.getByText('Please enter a valid email address')).toBeTruthy();
   });
 
@@ -147,7 +147,7 @@ describe('InviteUserModal', () => {
       'someone@example.com',
     );
 
-    await user.press(screen.getByText('Send Invite'));
+    await user.press(screen.getByText('Send invite'));
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(

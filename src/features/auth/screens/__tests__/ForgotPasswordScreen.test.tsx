@@ -62,7 +62,7 @@ describe('ForgotPasswordScreen', () => {
 
     expect(screen.getByText('Forgot password')).toBeTruthy();
     expect(screen.getByText('Enter your email to reset')).toBeTruthy();
-    expect(screen.getByText('Send Reset Link')).toBeTruthy();
+    expect(screen.getByText('Send reset link')).toBeTruthy();
     expect(
       screen.getByTestId(authTestIDs.forgotPasswordLoginLink),
     ).toHaveTextContent(/^Remembered it\? /);

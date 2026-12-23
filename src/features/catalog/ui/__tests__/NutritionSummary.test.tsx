@@ -42,19 +42,19 @@ describe('NutritionSummary', () => {
 
   it('renders highlight badges when showHighlights is true', () => {
     render(<NutritionSummary nutritionFacts={facts} showHighlights />);
-    expect(screen.getByText('High Protein')).toBeTruthy();
+    expect(screen.getByText('High protein')).toBeTruthy();
   });
 
   it('does not render highlights when showHighlights is false', () => {
     render(<NutritionSummary nutritionFacts={facts} showHighlights={false} />);
-    expect(screen.queryByText('High Protein')).toBeNull();
+    expect(screen.queryByText('High protein')).toBeNull();
   });
 
   it('calls onPress from View Details', async () => {
     const user = userEvent.setup();
     const onPress = jest.fn();
     render(<NutritionSummary nutritionFacts={facts} onPress={onPress} />);
-    await user.press(screen.getByText('View Details'));
+    await user.press(screen.getByText('View details'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 

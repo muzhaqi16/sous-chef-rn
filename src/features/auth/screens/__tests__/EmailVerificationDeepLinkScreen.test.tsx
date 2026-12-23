@@ -126,7 +126,7 @@ describe('EmailVerificationDeepLinkScreen', () => {
   it('says the address is verified and marks the signed-in account so', async () => {
     await open(verifying());
 
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
+    expect(screen.getByText('Email verified!')).toBeTruthy();
     expect(signedInVerified()).toBe(true);
   });
 
@@ -141,13 +141,13 @@ describe('EmailVerificationDeepLinkScreen', () => {
     view.rerender(<EmailVerificationDeepLinkScreen />);
 
     expect(server.requestsFor(VerifyEmailDocument)).toHaveLength(1);
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
+    expect(screen.getByText('Email verified!')).toBeTruthy();
   });
 
   it('does not mark the signed-in account verified for another account’s link', async () => {
     await open(verifying('account-b'));
 
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
+    expect(screen.getByText('Email verified!')).toBeTruthy();
     expect(signedInVerified()).toBe(false);
   });
 
@@ -156,14 +156,14 @@ describe('EmailVerificationDeepLinkScreen', () => {
   it('counts a spent link as verified once the signed-in account reads verified', async () => {
     await open(refusing({ verified: true }), AccountRowDocument);
 
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
+    expect(screen.getByText('Email verified!')).toBeTruthy();
     expect(signedInVerified()).toBe(true);
   });
 
   it('says a refused link failed while the signed-in account is unverified, never in the server’s words', async () => {
     await open(refusing({ message: 'SERVER PROSE' }), AccountRowDocument);
 
-    expect(screen.getByText('Verification Failed')).toBeTruthy();
+    expect(screen.getByText('Verification failed')).toBeTruthy();
     expect(screen.getAllByText(REFUSED).length).toBeGreaterThan(0);
     // The refusal's `message` is English by construction.
     expect(screen.queryByText('SERVER PROSE')).toBeNull();
@@ -183,7 +183,7 @@ describe('EmailVerificationDeepLinkScreen', () => {
     );
     await server.receives(VerifyEmailDocument, 2);
 
-    expect(screen.getByText('Verification Failed')).toBeTruthy();
+    expect(screen.getByText('Verification failed')).toBeTruthy();
     expect(screen.getAllByText(REFUSED).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('Verifying your email...')).toBeNull();
     await server.release(VerifyEmailDocument);
@@ -195,8 +195,8 @@ describe('EmailVerificationDeepLinkScreen', () => {
     showLink(server);
     await act(async () => undefined);
 
-    expect(screen.getByText('Verification Failed')).toBeTruthy();
-    expect(screen.getByText('Try Again')).toBeTruthy();
+    expect(screen.getByText('Verification failed')).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
     expect(server.received).toEqual([]);
   });
 });
@@ -214,7 +214,7 @@ describe('EmailVerificationDeepLinkScreen - the hand-off', () => {
   async function verified() {
     const view = showLink(verifying());
     await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
+    expect(screen.getByText('Email verified!')).toBeTruthy();
     return view;
   }
 
@@ -267,7 +267,7 @@ describe('EmailVerificationDeepLinkScreen - the hand-off', () => {
     // removes and resurfaces as the top route right after login.
     expect(signIn()).toBeVisible();
     expect(
-      screen.queryByText('Email Verified!', { includeHiddenElements: true }),
+      screen.queryByText('Email verified!', { includeHiddenElements: true }),
     ).toBeNull();
   });
 });

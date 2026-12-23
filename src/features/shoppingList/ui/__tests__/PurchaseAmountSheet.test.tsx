@@ -73,7 +73,7 @@ describe('PurchaseAmountSheet', () => {
 
   it('renders the static title and the item name inside the sheet', () => {
     render(<PurchaseAmountSheet {...buildProps()} />);
-    expect(screen.getByText('Mark Purchased')).toBeTruthy();
+    expect(screen.getByText('Mark purchased')).toBeTruthy();
     expect(screen.getByText('Milk')).toBeTruthy();
   });
 

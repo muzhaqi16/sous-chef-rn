@@ -27,7 +27,7 @@ const sheet = (props: Partial<SheetProps> = {}) => (
 );
 
 const saveButton = () => screen.getByRole('button', { name: t('labels.save') });
-const nameInput = () => screen.getByDisplayValue('Weekly Plan Template');
+const nameInput = () => screen.getByDisplayValue('Weekly Plan template');
 
 describe('SaveAsTemplateSheet', () => {
   beforeEach(() => {
@@ -36,13 +36,13 @@ describe('SaveAsTemplateSheet', () => {
 
   it('shows Save as Template title', () => {
     render(sheet());
-    expect(screen.getByText('Save as Template')).toBeTruthy();
+    expect(screen.getByText('Save as template')).toBeTruthy();
   });
 
   it('renders Template Name input', () => {
     render(sheet());
     // A required field's label ends in its marker.
-    expect(screen.getByText('Template Name', { exact: false })).toBeTruthy();
+    expect(screen.getByText('Template name', { exact: false })).toBeTruthy();
   });
 
   it('renders Description input', () => {
@@ -64,7 +64,7 @@ describe('SaveAsTemplateSheet', () => {
 
     expect(onSave).toHaveBeenCalledWith({
       mealPlanId: 'mp1',
-      name: 'Weekly Plan Template',
+      name: 'Weekly Plan template',
       description: undefined,
       category: TemplateCategory.Weekly,
       tags: undefined,

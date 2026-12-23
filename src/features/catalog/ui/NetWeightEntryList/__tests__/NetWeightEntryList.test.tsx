@@ -36,7 +36,7 @@ describe('NetWeightEntryList', () => {
       <Form initial={[{ id: 'e1', value: '3.4', unitName: 'oz' }]} />,
     );
 
-    expect(screen.getByText('Net Weights')).toBeTruthy();
+    expect(screen.getByText('Net weights')).toBeTruthy();
     expect(screen.getByText('Weight')).toBeTruthy();
     expect(screen.getByDisplayValue('3.4')).toBeTruthy();
     expect(screen.getByText('Unit')).toBeTruthy();
@@ -47,10 +47,10 @@ describe('NetWeightEntryList', () => {
     renderOnDevice(<Form initial={[]} maxEntries={1} />);
     expect(screen.queryByText('Weight')).toBeNull();
 
-    await userEvent.setup().press(screen.getByText('Add Net Weight'));
+    await userEvent.setup().press(screen.getByText('Add net weight'));
 
     expect(screen.getByText('Weight')).toBeTruthy();
-    expect(screen.queryByText('Add Net Weight')).toBeNull();
+    expect(screen.queryByText('Add net weight')).toBeNull();
     expect(reported.mock.lastCall?.[0]).toEqual([{ id: expect.any(String) }]);
   });
 

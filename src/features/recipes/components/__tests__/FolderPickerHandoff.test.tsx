@@ -27,19 +27,19 @@ const renderPicker = () => {
 describe('FolderPicker hand-off to the manage sheet', () => {
   it('swaps the picker for the manage sheet, and back, without cancelling', async () => {
     const { onCancel } = renderPicker();
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.getByText('Select folder')).toBeTruthy();
 
     await settledInAct(() =>
       fireEvent(screen.getByText('Dinner'), 'longPress'),
     );
 
-    expect(screen.getByText('Manage Folder')).toBeTruthy();
-    expect(screen.queryByText('Select Folder')).toBeNull();
+    expect(screen.getByText('Manage folder')).toBeTruthy();
+    expect(screen.queryByText('Select folder')).toBeNull();
 
     await settledInAct(() => fireEvent.press(screen.getByLabelText('Close')));
 
-    expect(screen.getByText('Select Folder')).toBeTruthy();
-    expect(screen.queryByText('Manage Folder')).toBeNull();
+    expect(screen.getByText('Select folder')).toBeTruthy();
+    expect(screen.queryByText('Manage folder')).toBeNull();
     expect(onCancel).not.toHaveBeenCalled();
   });
 });

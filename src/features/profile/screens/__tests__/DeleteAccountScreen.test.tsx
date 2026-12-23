@@ -100,7 +100,7 @@ describe('DeleteAccountScreen - delete form', () => {
     ).toBeTruthy();
     expect(screen.getByText("• Deleted data can't be recovered")).toBeTruthy();
     expect(screen.getByPlaceholderText('Type DELETE')).toBeTruthy();
-    expect(screen.getByText('Delete My Account Forever')).toBeTruthy();
+    expect(screen.getByText('Delete my account forever')).toBeTruthy();
     expect(screen.getByText('Cancel')).toBeTruthy();
   });
 
@@ -175,7 +175,7 @@ describe('DeleteAccountScreen - blocked state', () => {
 
   it('shows blocked state with blocker information', async () => {
     await openAnswered(deciding(HOME_AND_LIST));
-    expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
+    expect(screen.getByText('Cannot delete account')).toBeTruthy();
     expect(screen.getByText('My Home')).toBeTruthy();
     expect(
       screen.getByText(
@@ -197,7 +197,7 @@ describe('DeleteAccountScreen - blocked state', () => {
 
   it('renders no server message text', async () => {
     await openAnswered(deciding(HOME_AND_LIST));
-    expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
+    expect(screen.getByText('Cannot delete account')).toBeTruthy();
     expect(screen.queryByText(HOME_SERVER_MESSAGE)).toBeNull();
     expect(screen.queryByText(LIST_SERVER_MESSAGE)).toBeNull();
     expect(screen.queryByText(/only owner|\(s\)/)).toBeNull();
@@ -216,7 +216,7 @@ describe('DeleteAccountScreen - blocked state', () => {
         },
       ]),
     );
-    expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
+    expect(screen.getByText('Cannot delete account')).toBeTruthy();
     expect(
       screen.getByText(
         'Nobody else owns "My Home", and it still has other members.',
@@ -236,7 +236,7 @@ describe('DeleteAccountScreen - blocked state', () => {
         },
       ]),
     );
-    expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
+    expect(screen.getByText('Cannot delete account')).toBeTruthy();
     expect(
       screen.getByText(
         '"Thing" has to be resolved before your account can be deleted.',
@@ -248,6 +248,6 @@ describe('DeleteAccountScreen - blocked state', () => {
 
   it('shows Go Back button in blocked state', async () => {
     await openAnswered(deciding(HOME_AND_LIST));
-    expect(screen.getByText('Go Back')).toBeTruthy();
+    expect(screen.getByText('Go back')).toBeTruthy();
   });
 });

@@ -15,9 +15,9 @@
     "emailPlaceholder": "Introduce un correo electrónico"
   },
   "homeManagement": {
-    "title": "Mis Hogares",
+    "title": "Mis hogares",
     "modeCreate": "Crear hogar",
-    "modeJoin": "Unirse con Código",
+    "modeJoin": "Unirse con código",
     "join": "Unirse",
     "errorNotMember": "No eres miembro de este hogar",
     "errorNoInvitePermission": "No tienes permiso para invitar miembros a este hogar",
@@ -30,11 +30,11 @@
     "cardDefault": "Predeterminado"
   },
   "homeDetail": {
-    "title": "Detalles del Hogar",
-    "sectionHomeInformation": "Información del Hogar",
-    "labelAllowJoinCode": "Permitir Código de Acceso",
+    "title": "Detalles del hogar",
+    "sectionHomeInformation": "Información del hogar",
+    "labelAllowJoinCode": "Permitir código de acceso",
     "descriptionAllowJoinCode": "Permite a otros unirse a este hogar con un código",
-    "labelJoinCode": "Código de Acceso",
+    "labelJoinCode": "Código de acceso",
     "rotateJoinCodeTitle": "Regenerar código de acceso",
     "rotateJoinCodeMessage": "Esto invalida el código actual y cualquier enlace compartido. Los miembros actuales permanecen. ¿Continuar?",
     "rotateJoinCodeConfirm": "Regenerar",
@@ -47,7 +47,7 @@
     "permEditPantry": "Puede editar la despensa",
     "permInviteOthers": "Puede invitar a otros",
     "permManageHome": "Puede gestionar el hogar",
-    "sectionMembersInvites": "Miembros e Invitaciones",
+    "sectionMembersInvites": "Miembros e invitaciones",
     "storageLocationsSubtitle": "Gestiona dónde se guardan los artículos",
     "storesSectionTitle": "Dónde compras",
     "usualStoresRowSubtitle": "Las tiendas que usan las comparaciones de precios de este hogar",
@@ -57,9 +57,9 @@
     "dietaryNeedsRowSubtitle": "Alergias y restricciones que los miembros comparten con este hogar"
   },
   "joinHome": {
-    "enterCodeTitle": "Introduce el Código",
+    "enterCodeTitle": "Introduce el código",
     "enterCodeDescription": "Introduce el código de acceso que recibiste para unirte a un hogar.",
-    "findHome": "Buscar Hogar",
+    "findHome": "Buscar hogar",
     "notFoundDescription": "No pudimos encontrar un hogar para ese código. Puede que no sea válido o que el código se haya desactivado.",
     "tryDifferentCode": "Probar otro código",
     "invitedToJoin": "Te han invitado a unirte a",

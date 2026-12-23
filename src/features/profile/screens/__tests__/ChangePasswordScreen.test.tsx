@@ -112,9 +112,9 @@ describe('ChangePasswordScreen', () => {
       ),
     ).toBeTruthy();
     for (const label of [
-      'Current Password',
-      'New Password',
-      'Confirm New Password',
+      'Current password',
+      'New password',
+      'Confirm new password',
     ]) {
       expect(screen.getByText(label)).toBeTruthy();
     }

@@ -46,7 +46,7 @@ describe('LandingAuthScreen', () => {
     openLanding();
 
     expect(screen.getByTestId('landing-auth-screen')).toBeTruthy();
-    expect(screen.getByText('End Waste, Save Time & Money')).toBeTruthy();
+    expect(screen.getByText('End waste, save time & money')).toBeTruthy();
     expect(
       screen.getByText(
         "Know what you have, plan what's next, and shop smarter every time.",
@@ -70,11 +70,11 @@ describe('LandingAuthScreen', () => {
   // Each is its own link to its own page, not one target for the whole line.
   it.each([
     [
-      'Terms & Conditions',
+      'Terms & conditions',
       'https://app.example.com/terms-of-use/?utm_source=app&utm_medium=in-app&utm_campaign=landing',
     ],
     [
-      'Privacy Policy',
+      'Privacy policy',
       'https://app.example.com/privacy-policy/?utm_source=app&utm_medium=in-app&utm_campaign=landing',
     ],
   ])('offers "%s" as its own link to %s', async (name, url) => {

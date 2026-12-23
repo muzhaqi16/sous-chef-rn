@@ -96,8 +96,8 @@ describe('PantryDetailInfo', () => {
         },
       );
 
-      expect(shown('Avg Cost/Unit')).toBe(false);
-      expect(shown('Cost/Unit')).toBe(false);
+      expect(shown('Avg cost/unit')).toBe(false);
+      expect(shown('Cost/unit')).toBe(false);
       expect(shown('Stock value')).toBe(false);
       expect(shown(/\$/)).toBe(false);
       expect(shown('Last purchase')).toBe(true);
@@ -150,7 +150,7 @@ describe('PantryDetailInfo', () => {
       'Default package size',
       '500g',
     ],
-    ['rate', { costPerUnit: usd(3.5) }, {}, 'Cost/Unit', '$3.50'],
+    ['rate', { costPerUnit: usd(3.5) }, {}, 'Cost/unit', '$3.50'],
     ['stock value', { totalCost: usd(7) }, {}, 'Stock value', '$7.00'],
     [
       'two-word way it came',
@@ -178,12 +178,12 @@ describe('PantryDetailInfo', () => {
       'Tags',
       'Package',
       'Default package size',
-      'Cost/Unit',
+      'Cost/unit',
       'Stock value',
-      'Min Stock',
-      'Restock At',
-      'Last Used',
-      'Shelf Life',
+      'Min stock',
+      'Restock at',
+      'Last used',
+      'Shelf life',
       'Packages',
     ]) {
       expect([label, shown(label)]).toEqual([label, false]);
@@ -201,7 +201,7 @@ describe('PantryDetailInfo', () => {
     showDetail({}, { netWeightText: '75 fl oz' });
 
     expect(shown('75 fl oz')).toBe(true);
-    expect(shown('Remaining Weight')).toBe(false);
+    expect(shown('Remaining weight')).toBe(false);
     expect(shown('Inventory')).toBe(false);
     expect(shown('Portions')).toBe(false);
   });
@@ -220,7 +220,7 @@ describe('PantryDetailInfo', () => {
         },
       );
 
-      expect(shown('Avg Cost/Unit')).toBe(true);
+      expect(shown('Avg cost/unit')).toBe(true);
       expect(shown('$0.74')).toBe(true);
       expect(shown('$5.95')).toBe(true);
       expect(shown('Aug 31, 2026 · $3.00')).toBe(true);
@@ -275,8 +275,8 @@ describe('PantryDetailInfo', () => {
         },
       );
 
-      expect(shown('Cost/Unit')).toBe(true);
-      expect(shown('Avg Cost/Unit')).toBe(false);
+      expect(shown('Cost/unit')).toBe(true);
+      expect(shown('Avg cost/unit')).toBe(false);
       expect(shown('Last purchase')).toBe(false);
     });
 
@@ -294,7 +294,7 @@ describe('PantryDetailInfo', () => {
         },
       );
 
-      expect(shown('Cost/Unit')).toBe(false);
+      expect(shown('Cost/unit')).toBe(false);
       expect(shown('$0.30')).toBe(false);
       expect(shown('$2.95')).toBe(true);
     });
@@ -303,16 +303,16 @@ describe('PantryDetailInfo', () => {
   it('reads its thresholds in cooking fractions of its unit', () => {
     showDetail({ minQuantity: 0.5, restockQuantity: 1.3333334 });
 
-    expect(shown('Min Stock')).toBe(true);
+    expect(shown('Min stock')).toBe(true);
     expect(shown('1/2 L')).toBe(true);
-    expect(shown('Restock At')).toBe(true);
+    expect(shown('Restock at')).toBe(true);
     expect(shown('1 1/3 L')).toBe(true);
   });
 
   it('says when it was last used', () => {
     showDetail({ lastUsedAt: '2024-06-15T12:00:00' });
 
-    expect(shown('Last Used')).toBe(true);
+    expect(shown('Last used')).toBe(true);
     expect(shown('Jun 15, 2024')).toBe(true);
   });
 
@@ -336,7 +336,7 @@ describe('PantryDetailInfo', () => {
   ])('reads a shelf life of %s days, %s once opened', (days, opened, text) => {
     showDetail({}, { shelfLifeDays: days, shelfLifeOpenedDays: opened });
 
-    expect(shown('Shelf Life')).toBe(true);
+    expect(shown('Shelf life')).toBe(true);
     expect(shown(text)).toBe(true);
   });
 });

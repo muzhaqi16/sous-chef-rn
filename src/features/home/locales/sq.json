@@ -15,9 +15,9 @@
     "emailPlaceholder": "Fut adresën e email-it"
   },
   "homeManagement": {
-    "title": "Shtëpitë e Mia",
-    "modeCreate": "Krijo Shtëpi",
-    "modeJoin": "Bashkohu me Kod",
+    "title": "Shtëpitë e mia",
+    "modeCreate": "Krijo shtëpi",
+    "modeJoin": "Bashkohu me kod",
     "join": "Bashkohu",
     "errorNotMember": "Nuk je anëtar i kësaj shtëpie",
     "errorNoInvitePermission": "Nuk ke leje për të ftuar anëtarë në këtë shtëpi",
@@ -30,11 +30,11 @@
     "cardDefault": "Parazgjedhur"
   },
   "homeDetail": {
-    "title": "Detajet e Shtëpisë",
-    "sectionHomeInformation": "Informacioni i Shtëpisë",
-    "labelAllowJoinCode": "Lejo Kodin e Bashkimit",
+    "title": "Detajet e shtëpisë",
+    "sectionHomeInformation": "Informacioni i shtëpisë",
+    "labelAllowJoinCode": "Lejo kodin e bashkimit",
     "descriptionAllowJoinCode": "Lejo të tjerët të bashkohen në këtë shtëpi me një kod",
-    "labelJoinCode": "Kodi i Bashkimit",
+    "labelJoinCode": "Kodi i bashkimit",
     "rotateJoinCodeTitle": "Rigjenero kodin e hyrjes",
     "rotateJoinCodeMessage": "Kjo çvlerëson kodin aktual dhe çdo lidhje të ndarë. Anëtarët ekzistues mbeten. Vazhdo?",
     "rotateJoinCodeConfirm": "Rigjenero",
@@ -47,7 +47,7 @@
     "permEditPantry": "Mund të modifikojë qilarin",
     "permInviteOthers": "Mund të ftojë të tjerë",
     "permManageHome": "Mund të menaxhojë shtëpinë",
-    "sectionMembersInvites": "Anëtarët & Ftesat",
+    "sectionMembersInvites": "Anëtarët & ftesat",
     "storageLocationsSubtitle": "Menaxho ku ruhen artikujt",
     "storesSectionTitle": "Ku blen",
     "usualStoresRowSubtitle": "Dyqanet që përdorin krahasimet e çmimeve të kësaj shtëpie",
@@ -57,9 +57,9 @@
     "dietaryNeedsRowSubtitle": "Alergjitë dhe kufizimet që anëtarët ndajnë me këtë shtëpi"
   },
   "joinHome": {
-    "enterCodeTitle": "Fut Kodin e Bashkimit",
+    "enterCodeTitle": "Fut kodin e bashkimit",
     "enterCodeDescription": "Fut kodin e bashkimit që more për t'u bashkuar me një shtëpi.",
-    "findHome": "Gjej Shtëpinë",
+    "findHome": "Gjej shtëpinë",
     "notFoundDescription": "Nuk gjetëm një shtëpi për atë kod. Mund të jetë i pavlefshëm ose kodi mund të jetë çaktivizuar.",
     "tryDifferentCode": "Provo një kod tjetër",
     "invitedToJoin": "Ke marrë një ftesë për t’u bashkuar me",

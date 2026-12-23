@@ -21,7 +21,7 @@ describe('TemplateBrowserSheet', () => {
   it('lists the templates the device holds, under its title and search', () => {
     openBrowser(aMealTemplate({ id: 't1', name: 'Weeknights' }));
 
-    expect(screen.getByText('Browse Templates')).toBeTruthy();
+    expect(screen.getByText('Browse templates')).toBeTruthy();
     expect(screen.getByPlaceholderText('Search templates...')).toBeTruthy();
     expect(screen.getByText('Weeknights')).toBeTruthy();
   });

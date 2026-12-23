@@ -43,7 +43,7 @@ describe('ManageRecipeSheet', () => {
 
   it('renders Manage Recipe title', () => {
     render(<ManageRecipeSheet {...defaultProps} />);
-    expect(screen.getByText('Manage Recipe')).toBeTruthy();
+    expect(screen.getByText('Manage recipe')).toBeTruthy();
   });
 
   it('displays the recipe name', () => {
@@ -53,13 +53,13 @@ describe('ManageRecipeSheet', () => {
 
   it('renders Your Rating section', () => {
     render(<ManageRecipeSheet {...defaultProps} />);
-    expect(screen.getByText('Your Rating')).toBeTruthy();
+    expect(screen.getByText('Your rating')).toBeTruthy();
   });
 
   it('renders Folder section with options', () => {
     render(<ManageRecipeSheet {...defaultProps} />);
     expect(screen.getByText('Folder')).toBeTruthy();
-    expect(screen.getByText('No Folder')).toBeTruthy();
+    expect(screen.getByText('No folder')).toBeTruthy();
     expect(screen.getByText('Favorites')).toBeTruthy();
     expect(screen.getByText('Dinner')).toBeTruthy();
     expect(screen.getByText('Lunch')).toBeTruthy();
@@ -80,7 +80,7 @@ describe('ManageRecipeSheet', () => {
 
   it('renders Create New Folder button', () => {
     render(<ManageRecipeSheet {...defaultProps} />);
-    expect(screen.getByText('Create New Folder')).toBeTruthy();
+    expect(screen.getByText('Create new folder')).toBeTruthy();
   });
 
   it('says it is updating while a write is out, and still takes a tag and notes typed then', async () => {

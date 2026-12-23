@@ -141,14 +141,14 @@
         "placeholder": "Shkruaj përshkrimin e artikullit (opsional)"
       },
       "vendor": {
-        "label": "Marka/Furnizuesi",
+        "label": "Marka/furnizuesi",
         "placeholder": "Shkruaj emrin e markës ose të furnizuesit"
       },
       "type": {
         "label": "Lloji i artikullit"
       },
       "upc": {
-        "label": "UPC/Barkodi",
+        "label": "UPC/barkodi",
         "placeholder": "Shkruaj UPC-në/barkodin (opsional)"
       },
       "sku": {
@@ -359,7 +359,7 @@
     "takeBackHint": "E heq nga dyqanet e tua"
   },
   "barcode": {
-    "upc": "UPC/Barkod"
+    "upc": "UPC/barkod"
   },
   "baseDimension": {
     "none": "Asnjë",

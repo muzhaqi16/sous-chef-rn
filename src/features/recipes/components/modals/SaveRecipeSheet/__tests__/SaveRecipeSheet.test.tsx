@@ -37,7 +37,7 @@ describe('SaveRecipeSheet', () => {
 
   it('renders the Save Recipe title', () => {
     render(<SaveRecipeSheet {...defaultProps} />);
-    expect(screen.getByText('Save Recipe')).toBeTruthy();
+    expect(screen.getByText('Save recipe')).toBeTruthy();
   });
 
   it('displays the recipe name', () => {
@@ -54,14 +54,14 @@ describe('SaveRecipeSheet', () => {
     render(<SaveRecipeSheet {...defaultProps} />);
     expect(screen.getByText('Folder')).toBeTruthy();
     expect(screen.getByText('Favorites')).toBeTruthy();
-    expect(screen.getByText('No Folder')).toBeTruthy();
+    expect(screen.getByText('No folder')).toBeTruthy();
     expect(screen.getByText('Dinner')).toBeTruthy();
     expect(screen.getByText('Lunch')).toBeTruthy();
   });
 
   it('renders Create New Folder button', () => {
     render(<SaveRecipeSheet {...defaultProps} />);
-    expect(screen.getByText('Create New Folder')).toBeTruthy();
+    expect(screen.getByText('Create new folder')).toBeTruthy();
   });
 
   it('renders Tags section', () => {
@@ -80,7 +80,7 @@ describe('SaveRecipeSheet', () => {
 
   it.each([
     ['the folder pressed', 'Dinner', 'Dinner'],
-    ['no folder', 'No Folder', null],
+    ['no folder', 'No folder', null],
   ])('saves into %s', async (_, pressed, folder) => {
     const user = userEvent.setup();
     render(<SaveRecipeSheet {...defaultProps} />);
@@ -121,7 +121,7 @@ describe('SaveRecipeSheet', () => {
   it('shows new folder input when Create New Folder is pressed', async () => {
     const user = userEvent.setup();
     render(<SaveRecipeSheet {...defaultProps} />);
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
     expect(screen.getByPlaceholderText('Enter folder name...')).toBeTruthy();
     expect(screen.getByText('Create')).toBeTruthy();
   });

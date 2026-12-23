@@ -16,7 +16,7 @@ describe('DangerZone', () => {
     const user = userEvent.setup();
     render(<DangerZone heading="overline" {...zone} />);
 
-    expect(screen.getByRole('header', { name: 'Danger Zone' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Danger zone' })).toBeTruthy();
     expect(screen.getByText('Its items go too')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Delete pantry' }));
     expect(onPress).toHaveBeenCalledTimes(1);

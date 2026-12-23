@@ -47,7 +47,7 @@ describe('NutritionDetailList', () => {
 
   it('renders the serving size header', () => {
     render(<NutritionDetailList nutritionFacts={facts} />);
-    expect(screen.getByText('Serving Size')).toBeTruthy();
+    expect(screen.getByText('Serving size')).toBeTruthy();
     expect(screen.getByText('100 g')).toBeTruthy();
   });
 

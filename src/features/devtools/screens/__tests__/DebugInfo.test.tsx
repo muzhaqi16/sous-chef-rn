@@ -40,7 +40,7 @@ describe('DebugInfo', () => {
 
   it('shows Copy All Info button', () => {
     renderOnDevice(<DebugInfo />);
-    expect(screen.getByText('Copy All Info')).toBeVisible();
+    expect(screen.getByText('Copy all info')).toBeVisible();
   });
 
   it('shows not available message when debug features disabled', () => {

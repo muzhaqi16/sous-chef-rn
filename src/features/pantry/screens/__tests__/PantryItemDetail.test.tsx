@@ -868,7 +868,7 @@ describe('what the stock cost', () => {
       ],
     });
 
-    expect(shown('Avg Cost/Unit')).toBe(true);
+    expect(shown('Avg cost/unit')).toBe(true);
     expect(shown('$0.74')).toBe(true);
     expect(shown('$5.95')).toBe(true);
     expect(shown('Last purchase')).toBe(true);
@@ -885,8 +885,8 @@ describe('what the stock cost', () => {
       batches: [batch('b1', 5, 0.59, 2.95)],
     });
 
-    expect(shown('Cost/Unit')).toBe(true);
-    expect(shown('Avg Cost/Unit')).toBe(false);
+    expect(shown('Cost/unit')).toBe(true);
+    expect(shown('Avg cost/unit')).toBe(false);
   });
 
   it('hides a rate diluted by stock with no recorded cost', async () => {
@@ -910,7 +910,7 @@ describe('what the stock cost', () => {
       batches: [batch('b1', 5, null)],
     });
 
-    expect(shown('Cost/Unit')).toBe(false);
+    expect(shown('Cost/unit')).toBe(false);
     expect(shown('Stock value')).toBe(false);
   });
 });

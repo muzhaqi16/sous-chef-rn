@@ -81,7 +81,7 @@ describe('PendingListInvites', () => {
     renderInvites(server);
 
     await server.answered(GetPendingListInvitesDocument);
-    expect(screen.getByText('Pending Invitations')).toBeTruthy();
+    expect(screen.getByText('Pending invitations')).toBeTruthy();
     expect(screen.getByText('Weekly groceries')).toBeTruthy();
     expect(screen.getByText('Alice invited you · Editor')).toBeTruthy();
     // No name to show: the sender is left out rather than guessed.
@@ -132,7 +132,7 @@ describe('PendingListInvites', () => {
     );
 
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Decline Invitation',
+      'Decline invitation',
       'Are you sure you want to decline this invitation to Party?',
       expect.any(Array),
     );

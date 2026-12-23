@@ -1,23 +1,23 @@
 {
   "storageLocations": {
-    "listView": "List View",
-    "treeView": "Tree View",
-    "noLocations": "No Storage Locations",
+    "listView": "List view",
+    "treeView": "Tree view",
+    "noLocations": "No storage locations",
     "noLocationsDesc": "Create storage locations to organize your pantry items by where they're stored.",
-    "cantDeleteDefaultTitle": "Cannot Delete Default Location",
+    "cantDeleteDefaultTitle": "Cannot delete default location",
     "cantDeleteDefaultMessage": "Set another location as default first.",
-    "cantDeleteTitle": "Cannot Delete Location",
+    "cantDeleteTitle": "Cannot delete location",
     "cantDeleteWithItems": "\"{{name}}\" has {{description}}. Move or remove them first.",
     "subLocationSingular": "{{count}} sub-location",
     "subLocationPlural": "{{count}} sub-locations",
-    "gotIt": "Got It",
-    "deleteTitle": "Delete Storage Location"
+    "gotIt": "Got it",
+    "deleteTitle": "Delete storage location"
   },
   "storageLocationForm": {
     "name": "Name",
-    "namePlaceholder": "e.g., Main Refrigerator",
+    "namePlaceholder": "e.g., Main refrigerator",
     "type": "Type",
-    "parentLabel": "Parent Location (Optional)",
+    "parentLabel": "Parent location (optional)",
     "parentNone": "None",
     "parentHint": "Organize locations hierarchically (e.g., drawer inside fridge)",
     "descriptionPlaceholder": "Notes about this location...",
@@ -28,16 +28,16 @@
       "FROZEN": "Frozen",
       "NONE": "None"
     },
-    "colorLabel": "Color (Optional)",
-    "advancedSettings": "Advanced Settings",
-    "climateControlled": "Climate Controlled",
+    "colorLabel": "Color (optional)",
+    "advancedSettings": "Advanced settings",
+    "climateControlled": "Climate controlled",
     "capacity": "Capacity",
     "capacityPlaceholder": "e.g., 100",
     "unitPlaceholder": "Select unit",
-    "setAsDefault": "Set as Default Location",
+    "setAsDefault": "Set as default location",
     "typeRefrigerator": "Refrigerator",
     "typeFreezer": "Freezer",
-    "typePantryShelf": "Pantry Shelf",
+    "typePantryShelf": "Pantry shelf",
     "typeCabinet": "Cabinet",
     "typeDrawer": "Drawer",
     "typeCounter": "Counter",
@@ -45,8 +45,8 @@
     "typeGarage": "Garage",
     "typeCloset": "Closet",
     "typeOutdoor": "Outdoor",
-    "typeBoatStorage": "Boat Storage",
-    "typeRvStorage": "RV Storage",
+    "typeBoatStorage": "Boat storage",
+    "typeRvStorage": "RV storage",
     "colorTeal": "Teal",
     "colorOrange": "Orange",
     "colorBrown": "Brown",
@@ -54,16 +54,16 @@
     "colorIndigo": "Indigo",
     "capacityLiters": "Liters",
     "capacityGallons": "Gallons",
-    "capacityCubicFeet": "Cubic Feet",
-    "capacityCubicMeters": "Cubic Meters",
+    "capacityCubicFeet": "Cubic feet",
+    "capacityCubicMeters": "Cubic meters",
     "capacityItems": "Items"
   },
   "addStorageLocation": {
     "createFailed": "Failed to create location",
     "nameRequired": "Location name is required",
-    "locationName": "Location Name",
-    "namePlaceholder": "e.g., Kitchen Cabinet, Garage Shelf",
-    "hintText": "You can edit details later in Settings > Storage Locations"
+    "locationName": "Location name",
+    "namePlaceholder": "e.g., Kitchen cabinet, Garage shelf",
+    "hintText": "You can edit details later in Settings > Storage locations"
   },
   "addItemSheet": {
     "allAdded": "All added",
@@ -73,15 +73,15 @@
     "addManuallyWithTerm": "Add \"{{term}}\" manually",
     "noMatchesAddManually": "No matches. Add \"{{term}}\" manually",
     "sections": {
-      "lowStock": "Low Stock",
-      "expiringSoon": "Expiring Soon"
+      "lowStock": "Low stock",
+      "expiringSoon": "Expiring soon"
     },
     "emptyPantrySubtext": "Add items to your pantry to get personalized suggestions",
     "emptyShoppingListSubtext": "Add items to your list and they'll appear here for quick re-adding"
   },
   "storageLocationSheet": {
-    "editTitle": "Edit Storage Location",
-    "addTitle": "Add Storage Location"
+    "editTitle": "Edit storage location",
+    "addTitle": "Add storage location"
   },
   "suggestItemEdit": {
     "sentBody": "Thanks — an admin will review your changes. The listing stays as it is until they're approved.",
@@ -115,21 +115,21 @@
   "addItemForm": {
     "modes": {
       "create": {
-        "title": "Add New Item",
+        "title": "Add new item",
         "subtitle": "Create a new item with basic information",
         "subtitleScanned": "Add this item to the database for future scans"
       },
       "edit": {
         "subtitle": "An admin reviews your changes — the listing stays as it is until then",
-        "button": "Submit Suggestion"
+        "button": "Submit suggestion"
       },
       "directEdit": {
         "subtitle": "Your changes go live right away"
       },
       "variant": {
-        "title": "Create New Version",
+        "title": "Create new version",
         "subtitle": "Create a new version of this item for your region",
-        "button": "Create Version"
+        "button": "Create version"
       }
     },
     "scanUpcA11y": "Scan UPC with camera",
@@ -141,15 +141,15 @@
         "placeholder": "Enter item description (optional)"
       },
       "vendor": {
-        "label": "Brand/Vendor",
+        "label": "Brand/vendor",
         "placeholder": "Enter brand or vendor name"
       },
       "type": {
-        "label": "Item Type"
+        "label": "Item type"
       },
       "upc": {
-        "label": "UPC/Barcode",
-        "placeholder": "Enter UPC/Barcode (optional)"
+        "label": "UPC/barcode",
+        "placeholder": "Enter UPC/barcode (optional)"
       },
       "sku": {
         "placeholder": "Enter SKU (optional)"
@@ -159,24 +159,24 @@
         "placeholder": "Search for store"
       },
       "shelfLife": {
-        "label": "Shelf Life (Days)",
+        "label": "Shelf life (days)",
         "placeholder": "Enter shelf life in days"
       },
       "shelfLifeOpened": {
-        "label": "Shelf Life Once Opened (Days)",
+        "label": "Shelf life once opened (days)",
         "placeholder": "Enter shelf life once opened"
       },
       "baseDimension": {
-        "label": "Base Dimension"
+        "label": "Base dimension"
       },
       "tags": {
         "placeholder": "Comma-separated tags (e.g., organic, gluten-free)"
       },
       "foodStamp": {
-        "label": "Food Stamp Eligible"
+        "label": "Food stamp eligible"
       },
       "fsa": {
-        "label": "FSA Eligible"
+        "label": "FSA eligible"
       },
       "editNote": {
         "label": "What needs fixing?",
@@ -189,9 +189,9 @@
     "FOOD": "Food",
     "FOUNDATION": "Staples",
     "HOUSEHOLD": "Household",
-    "PERSONAL_CARE": "Personal Care",
-    "PET": "Pet Supplies",
-    "PRODUCT": "Non-Food Goods",
+    "PERSONAL_CARE": "Personal care",
+    "PET": "Pet supplies",
+    "PRODUCT": "Non-food goods",
     "SUPPLEMENT": "Supplements"
   },
   "itemValidation": {
@@ -220,13 +220,13 @@
     "greaterThanZero": "Must be greater than 0"
   },
   "imagePicker": {
-    "productImages": "Product Images",
-    "addPhotos": "Add Photos",
-    "addMore": "Add More",
+    "productImages": "Product images",
+    "addPhotos": "Add photos",
+    "addMore": "Add more",
     "selectUpTo": "Select up to {{max}} images",
     "removeImage": "Remove image",
     "changePerspective": "Change image perspective",
-    "selectPerspective": "Select Perspective"
+    "selectPerspective": "Select perspective"
   },
   "itemPhotos": {
     "pendingReview": "Pending review",
@@ -290,9 +290,9 @@
   },
   "unitEntryList": {
     "title": "Units",
-    "addUnit": "Add Unit",
+    "addUnit": "Add unit",
     "size": "Size",
-    "unitDefaultLabel": "Unit (Default)",
+    "unitDefaultLabel": "Unit (default)",
     "unitPlaceholder": "e.g., kg, lbs",
     "contains": "Contains"
   },
@@ -359,7 +359,7 @@
     "takeBackHint": "Removes it from your stores"
   },
   "barcode": {
-    "upc": "UPC/Barcode"
+    "upc": "UPC/barcode"
   },
   "baseDimension": {
     "none": "None",
@@ -368,11 +368,11 @@
     "COUNT": "Count"
   },
   "netWeightEntry": {
-    "sectionTitle": "Net Weights",
+    "sectionTitle": "Net weights",
     "weightLabel": "Weight",
     "weightPlaceholder": "e.g., 3.4",
     "unitPlaceholder": "e.g., oz, g",
-    "addButton": "Add Net Weight"
+    "addButton": "Add net weight"
   },
   "nutritionSummary": {
     "perServing": "Per {{serving}}"

@@ -37,19 +37,19 @@ describe('FolderPicker', () => {
 
   it('renders the title', () => {
     render(<FolderPicker {...defaultProps} />);
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.getByText('Select folder')).toBeTruthy();
   });
 
   it('renders the No Folder option', () => {
     render(<FolderPicker {...defaultProps} />);
-    expect(screen.getByText('No Folder')).toBeTruthy();
+    expect(screen.getByText('No folder')).toBeTruthy();
   });
 
   it('renders folder items (via BottomSheetFlatList which is mocked as View)', () => {
     // BottomSheetFlatList is globally mocked as View, so folder items won't render by default.
     // Verify the component renders without errors and shows the No Folder option
     render(<FolderPicker {...defaultProps} />);
-    expect(screen.getByText('No Folder')).toBeTruthy();
+    expect(screen.getByText('No folder')).toBeTruthy();
   });
 
   it('says folders that could not be read are not available offline', () => {
@@ -66,12 +66,12 @@ describe('FolderPicker', () => {
 
   it('renders Create New Folder button when allowCreate is true', () => {
     render(<FolderPicker {...defaultProps} />);
-    expect(screen.getByText('Create New Folder')).toBeTruthy();
+    expect(screen.getByText('Create new folder')).toBeTruthy();
   });
 
   it('does not render Create New Folder button when allowCreate is false', () => {
     render(<FolderPicker {...defaultProps} allowCreate={false} />);
-    expect(screen.queryByText('Create New Folder')).toBeNull();
+    expect(screen.queryByText('Create new folder')).toBeNull();
   });
 
   it('shows loading state when loading is true', () => {
@@ -104,7 +104,7 @@ describe('FolderPicker', () => {
   it('shows loading overlay while a folder action runs', () => {
     render(<FolderPicker {...defaultProps} folderAction="rename" />);
     // The ActivityIndicator is rendered
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.getByText('Select folder')).toBeTruthy();
   });
 
   it('does not show search when fewer than 6 folders', () => {
@@ -129,18 +129,18 @@ describe('FolderPicker', () => {
 
   it('does not show create button when allowCreate is false', () => {
     render(<FolderPicker {...defaultProps} allowCreate={false} />);
-    expect(screen.queryByText('Create New Folder')).toBeNull();
+    expect(screen.queryByText('Create new folder')).toBeNull();
   });
 
   it('shows create new folder button by default', () => {
     render(<FolderPicker {...defaultProps} />);
-    expect(screen.getByText('Create New Folder')).toBeTruthy();
+    expect(screen.getByText('Create new folder')).toBeTruthy();
   });
 
   it('shows new folder input after pressing Create New Folder', async () => {
     const user = userEvent.setup();
     render(<FolderPicker {...defaultProps} />);
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
     // After pressing, the input and Create button should appear
     expect(screen.getByText('Create')).toBeTruthy();
   });
@@ -148,19 +148,19 @@ describe('FolderPicker', () => {
   it('calls onSelect with null when No Folder is pressed', async () => {
     const user = userEvent.setup();
     render(<FolderPicker {...defaultProps} />);
-    await user.press(screen.getByText('No Folder'));
+    await user.press(screen.getByText('No folder'));
     expect(defaultProps.onSelect).toHaveBeenCalledWith(null);
   });
 
   it('renders with selected folder showing checkmark', () => {
     render(<FolderPicker {...defaultProps} selectedFolder="Dinner" />);
     // No Folder should not have the selected style
-    expect(screen.getByText('No Folder')).toBeTruthy();
+    expect(screen.getByText('No folder')).toBeTruthy();
   });
 
   it('renders with no selectedFolder highlighting No Folder', () => {
     render(<FolderPicker {...defaultProps} selectedFolder={null} />);
-    expect(screen.getByText('No Folder')).toBeTruthy();
+    expect(screen.getByText('No folder')).toBeTruthy();
   });
 
   it('renders manage folder section header when managing a folder', async () => {
@@ -175,7 +175,7 @@ describe('FolderPicker', () => {
     );
     await manageFolder('Dinner');
     // Manage folder sheet content should show
-    expect(screen.getByText('Manage Folder')).toBeTruthy();
+    expect(screen.getByText('Manage folder')).toBeTruthy();
   });
 
   it('renders Rename section when onRenameFolder is provided', async () => {
@@ -202,8 +202,8 @@ describe('FolderPicker', () => {
       />,
     );
     await manageFolder('Dinner');
-    expect(screen.getByText('Delete Folder')).toBeTruthy();
-    expect(screen.getByText('Recipes will be moved to No Folder')).toBeTruthy();
+    expect(screen.getByText('Delete folder')).toBeTruthy();
+    expect(screen.getByText('Recipes will be moved to No folder')).toBeTruthy();
   });
 
   it('does not render Rename section when onRenameFolder is not provided', () => {
@@ -213,7 +213,7 @@ describe('FolderPicker', () => {
 
   it('does not render Delete Folder button when onDeleteFolder is not provided', () => {
     render(<FolderPicker {...defaultProps} />);
-    expect(screen.queryByText('Delete Folder')).toBeNull();
+    expect(screen.queryByText('Delete folder')).toBeNull();
   });
 
   it('does not show folder management hint when no actions', () => {
@@ -225,7 +225,7 @@ describe('FolderPicker', () => {
 
   it('shows loading overlay while a folder action runs and sheet is visible', () => {
     render(<FolderPicker {...defaultProps} folderAction="rename" />);
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.getByText('Select folder')).toBeTruthy();
   });
 
   it('renders loading text when loading prop is true', () => {
@@ -250,7 +250,7 @@ describe('FolderPicker', () => {
   it('creates the folder when the name is submitted from the keyboard', async () => {
     const user = userEvent.setup();
     render(<FolderPicker {...defaultProps} />);
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
     const input = screen.getByPlaceholderText('Enter folder name...');
     await user.type(input, 'My New Folder', { submitEditing: true });
     expect(defaultProps.onSelect).toHaveBeenCalledWith('My New Folder');
@@ -259,7 +259,7 @@ describe('FolderPicker', () => {
   it('does not create folder when name is empty, and says so on the field', async () => {
     const user = userEvent.setup();
     render(<FolderPicker {...defaultProps} />);
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
     await user.press(screen.getByText('Create'));
     expect(defaultProps.onSelect).not.toHaveBeenCalled();
     expect(screen.getByText(t('folderPicker.nameRequired'))).toBeOnTheScreen();
@@ -268,7 +268,7 @@ describe('FolderPicker', () => {
   it('does not create folder when name is only whitespace', async () => {
     const user = userEvent.setup();
     render(<FolderPicker {...defaultProps} />);
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
     const input = screen.getByPlaceholderText('Enter folder name...');
     fireEvent.changeText(input, '   ');
     await user.press(screen.getByText('Create'));
@@ -280,16 +280,16 @@ describe('FolderPicker', () => {
   it('opens the create row empty each time', async () => {
     const user = userEvent.setup();
     const view = render(<FolderPicker {...defaultProps} />);
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
     fireEvent.changeText(
       screen.getByPlaceholderText('Enter folder name...'),
       'Draft',
     );
-    await user.press(screen.getByText('No Folder'));
+    await user.press(screen.getByText('No folder'));
     view.rerender(<FolderPicker {...defaultProps} visible={false} />);
     view.rerender(<FolderPicker {...defaultProps} />);
 
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
 
     expect(
       screen.getByPlaceholderText('Enter folder name...').props.defaultValue,
@@ -299,7 +299,7 @@ describe('FolderPicker', () => {
   it('creates folder with trimmed name via Create button', async () => {
     const user = userEvent.setup();
     render(<FolderPicker {...defaultProps} />);
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
     const input = screen.getByPlaceholderText('Enter folder name...');
     fireEvent.changeText(input, '  Snacks  ');
     await user.press(screen.getByText('Create'));
@@ -327,7 +327,7 @@ describe('FolderPicker', () => {
     const searchInput = screen.getByPlaceholderText('Search folders...');
     fireEvent.changeText(searchInput, 'Alpha');
     // The BottomSheetFlatList is mocked as View so we verify component does not crash
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.getByText('Select folder')).toBeTruthy();
   });
 
   it('shows no match message when search query returns empty results', () => {
@@ -350,7 +350,7 @@ describe('FolderPicker', () => {
     );
     await manageFolder('Dinner');
     expect(screen.getAllByText('Rename').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Delete Folder')).toBeTruthy();
+    expect(screen.getByText('Delete folder')).toBeTruthy();
   });
 
   it('renders only rename section when only onRenameFolder is provided', async () => {
@@ -364,7 +364,7 @@ describe('FolderPicker', () => {
     );
     await manageFolder('Dinner');
     expect(screen.getAllByText('Rename').length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText('Delete Folder')).toBeNull();
+    expect(screen.queryByText('Delete folder')).toBeNull();
   });
 
   it('renders only delete section when only onDeleteFolder is provided', async () => {
@@ -378,7 +378,7 @@ describe('FolderPicker', () => {
     );
     await manageFolder('Dinner');
     expect(screen.queryByText('Rename')).toBeNull();
-    expect(screen.getByText('Delete Folder')).toBeTruthy();
+    expect(screen.getByText('Delete folder')).toBeTruthy();
   });
 
   it('names the folder and asks before it deletes it', async () => {
@@ -392,7 +392,7 @@ describe('FolderPicker', () => {
       />,
     );
     await manageFolder('Dinner');
-    fireEvent.press(screen.getByText('Delete Folder'));
+    fireEvent.press(screen.getByText('Delete folder'));
 
     const [title, , buttons] =
       jest.mocked(alertService.alert).mock.lastCall ?? [];
@@ -446,7 +446,7 @@ describe('FolderPicker', () => {
   it('does not show loading overlay with no folder action running', () => {
     render(<FolderPicker {...defaultProps} folderAction={null} />);
     // No ActivityIndicator should appear in the overlay position
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.getByText('Select folder')).toBeTruthy();
   });
 
   it('renders manage folder header with close button', async () => {
@@ -460,7 +460,7 @@ describe('FolderPicker', () => {
       />,
     );
     await manageFolder('Dinner');
-    expect(screen.getByText('Manage Folder')).toBeTruthy();
+    expect(screen.getByText('Manage folder')).toBeTruthy();
   });
 
   it('renders the rename input with placeholder', async () => {
@@ -488,18 +488,18 @@ describe('FolderPicker', () => {
       />,
     );
     await manageFolder('Dinner');
-    expect(screen.getByText('Recipes will be moved to No Folder')).toBeTruthy();
+    expect(screen.getByText('Recipes will be moved to No folder')).toBeTruthy();
   });
 
   it('renders with both visible true and folders but selectedFolder is set', () => {
     render(<FolderPicker {...defaultProps} selectedFolder="Lunch" />);
-    expect(screen.getByText('No Folder')).toBeTruthy();
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.getByText('No folder')).toBeTruthy();
+    expect(screen.getByText('Select folder')).toBeTruthy();
   });
 
   it('renders with visible false', () => {
     render(<FolderPicker {...defaultProps} visible={false} />);
-    expect(screen.queryByText('Select Folder')).toBeNull();
+    expect(screen.queryByText('Select folder')).toBeNull();
   });
 });
 
@@ -526,7 +526,7 @@ describe('FolderPicker protected folders', () => {
 
     // An explicitly empty list is a deliberate declaration, not a default —
     // the type makes a caller offering these actions state one.
-    expect(screen.getByText('Manage Folder')).toBeTruthy();
+    expect(screen.getByText('Manage folder')).toBeTruthy();
   });
 
   it('clears its search and its filter with the ✕', () => {
@@ -566,7 +566,7 @@ describe('FolderPicker protected folders', () => {
       screen.getByPlaceholderText('Search folders...'),
       'bre',
     );
-    await user.press(screen.getByText('Create New Folder'));
+    await user.press(screen.getByText('Create new folder'));
 
     view.rerender(
       <FolderPicker {...defaultProps} folders={folders} visible={false} />,
@@ -577,6 +577,6 @@ describe('FolderPicker protected folders', () => {
       '',
     );
     expect(screen.getByText('Lunch')).toBeOnTheScreen();
-    expect(screen.getByText('Create New Folder')).toBeOnTheScreen();
+    expect(screen.getByText('Create new folder')).toBeOnTheScreen();
   });
 });

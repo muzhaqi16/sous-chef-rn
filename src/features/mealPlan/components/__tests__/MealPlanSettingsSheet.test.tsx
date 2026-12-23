@@ -156,18 +156,18 @@ describe('MealPlanSettingsSheet', () => {
   it('shows the plan: its name, description, days and the viewer who made it', () => {
     renderSheet({}, plan({ description: 'My meal plan description' }));
 
-    expect(screen.getByText('Plan Settings')).toBeTruthy();
+    expect(screen.getByText('Plan settings')).toBeTruthy();
     expect(screen.getByText('Weekly Plan')).toBeTruthy();
     expect(screen.getByText('My meal plan description')).toBeTruthy();
     expect(screen.getByText('Mar 1 - Mar 7, 2024')).toBeTruthy();
     expect(screen.getByText('Created by John Doe')).toBeTruthy();
-    expect(screen.queryByText('Generated Lists')).toBeNull();
+    expect(screen.queryByText('Generated lists')).toBeNull();
   });
 
   it('shows nothing for a plan the device does not hold', () => {
     renderSheet({}, plan({ id: 'mp-2' }));
 
-    expect(screen.queryByText('Plan Settings')).toBeNull();
+    expect(screen.queryByText('Plan settings')).toBeNull();
   });
 
   it("names a home plan's home, and its maker from the home's members", () => {
@@ -203,11 +203,11 @@ describe('MealPlanSettingsSheet', () => {
   it("offers what the person may do with it, but not the header's shopping list", () => {
     renderSheet({}, plan());
 
-    expect(screen.getByText('Save as Template')).toBeTruthy();
-    expect(screen.getByText('Duplicate Plan')).toBeTruthy();
-    expect(screen.getByText('View Nutrition')).toBeTruthy();
-    expect(screen.getByText('Delete Plan')).toBeTruthy();
-    expect(screen.queryByText('Generate Shopping List')).toBeNull();
+    expect(screen.getByText('Save as template')).toBeTruthy();
+    expect(screen.getByText('Duplicate plan')).toBeTruthy();
+    expect(screen.getByText('View nutrition')).toBeTruthy();
+    expect(screen.getByText('Delete plan')).toBeTruthy();
+    expect(screen.queryByText('Generate shopping list')).toBeNull();
   });
 
   it.each([
@@ -283,8 +283,8 @@ describe('MealPlanSettingsSheet', () => {
   it('offers no nutrition without an account', () => {
     renderSheet({}, aDeviceProfile(), plan());
 
-    expect(screen.getByText('Duplicate Plan')).toBeTruthy();
-    expect(screen.queryByText('View Nutrition')).toBeNull();
+    expect(screen.getByText('Duplicate plan')).toBeTruthy();
+    expect(screen.queryByText('View nutrition')).toBeNull();
     expect(screen.queryByText('Track nutrition goals')).toBeNull();
   });
 
@@ -302,7 +302,7 @@ describe('MealPlanSettingsSheet', () => {
       aShoppingList({ id: 'sl-2', name: 'Grocery Run 2' }),
     );
 
-    expect(screen.getByText('Generated Lists')).toBeTruthy();
+    expect(screen.getByText('Generated lists')).toBeTruthy();
     expect(screen.getByText('Grocery Run 1')).toBeTruthy();
     expect(screen.getByText('Grocery Run 2')).toBeTruthy();
   });

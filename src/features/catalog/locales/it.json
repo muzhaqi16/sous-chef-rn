@@ -141,14 +141,14 @@
         "placeholder": "Inserisci la descrizione dell'articolo (facoltativo)"
       },
       "vendor": {
-        "label": "Marchio/Fornitore",
+        "label": "Marchio/fornitore",
         "placeholder": "Inserisci il nome del marchio o del fornitore"
       },
       "type": {
         "label": "Tipo di articolo"
       },
       "upc": {
-        "label": "UPC/Codice a barre",
+        "label": "UPC/codice a barre",
         "placeholder": "Inserisci UPC/codice a barre (facoltativo)"
       },
       "sku": {
@@ -359,7 +359,7 @@
     "takeBackHint": "Lo rimuove dai tuoi negozi"
   },
   "barcode": {
-    "upc": "UPC/Codice a barre"
+    "upc": "UPC/codice a barre"
   },
   "baseDimension": {
     "none": "Nessuna",

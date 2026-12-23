@@ -43,7 +43,7 @@ describe('StockSettingsPage', () => {
     expect(screen.queryByText('Cost per unit')).toBeNull();
     expect(screen.getByText('Store')).toBeTruthy();
     expect(screen.getByText('How acquired')).toBeTruthy();
-    expect(screen.getByText('Alert When Below')).toBeTruthy();
+    expect(screen.getByText('Alert when below')).toBeTruthy();
   });
 
   it('promises a low-stock notification only with an account, which the server sends it to', () => {
@@ -53,6 +53,6 @@ describe('StockSettingsPage', () => {
     act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
 
     expect(screen.queryByText(t('addToPantry.lowStockHint'))).toBeNull();
-    expect(screen.getByText('Alert When Below')).toBeTruthy();
+    expect(screen.getByText('Alert when below')).toBeTruthy();
   });
 });

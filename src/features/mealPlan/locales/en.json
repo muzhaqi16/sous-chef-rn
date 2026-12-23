@@ -1,14 +1,14 @@
 {
   "mealPlan": {
     "name": "Name",
-    "namePlaceholder": "e.g., Week 8 Plan",
+    "namePlaceholder": "e.g., Week 8 plan",
     "descriptionPlaceholder": "Optional description...",
-    "planType": "Plan Type",
+    "planType": "Plan type",
     "weekly": "Weekly",
     "monthly": "Monthly",
     "budgetAmount": "Budget (optional)",
     "budgetPlaceholder": "No budget",
-    "shareWith": "Share With",
+    "shareWith": "Share with",
     "personal": "Personal",
     "orCreateFromTemplate": "Or create from a template",
     "nameRequiredMessage": "Please enter a name for your meal plan.",
@@ -27,7 +27,7 @@
     "searchPlaceholder": "Search recipes or add a custom meal...",
     "addCustom": "Add \"{{query}}\" as custom meal",
     "searchAllRecipes": "Search all recipes for \"{{query}}\"",
-    "yourRecipes": "Your Recipes",
+    "yourRecipes": "Your recipes",
     "noSavedRecipes": "No recipes yet",
     "typeANameInstead": "Type a meal's name in the search box to add it without a recipe.",
     "noResults": "No recipes match your search",
@@ -38,11 +38,11 @@
     "addHint": "Tap + to add a meal"
   },
   "mealPlanEmpty": {
-    "title": "Plan Your Meals",
+    "title": "Plan your meals",
     "subtitle": "Create a meal plan to organize your weekly or monthly meals, track nutrition, and generate shopping lists.",
     "subtitleWithoutAccount": "Create a meal plan to organize your weekly or monthly meals and generate shopping lists.",
-    "createFirst": "Create Your First Meal Plan",
-    "createFromTemplate": "Create from Template"
+    "createFirst": "Create your first meal plan",
+    "createFromTemplate": "Create from template"
   },
   "calendarToggle": {
     "collapseToWeek": "Collapse to week view",
@@ -58,35 +58,35 @@
     "calories": "{{count}} cal"
   },
   "mealPlanSettings": {
-    "deleteTitle": "Delete Meal Plan",
-    "planSettings": "Plan Settings",
+    "deleteTitle": "Delete meal plan",
+    "planSettings": "Plan settings",
     "sharedWith": "Shared with {{name}}",
     "createdBy": "Created by {{name}}",
     "actionsLabel": "Actions",
     "saveAsTemplateDesc": "Reuse this plan's meals for another week",
     "duplicatePlanDesc": "Copy this plan to a new date range",
-    "viewNutrition": "View Nutrition",
-    "hideNutrition": "Hide Nutrition",
+    "viewNutrition": "View nutrition",
+    "hideNutrition": "Hide nutrition",
     "viewNutritionDesc": "Calories, macros, and goal progress",
     "budgetSpent": "Spent {{spent}} of {{budget}}",
     "budgetOnly": "Budget {{budget}}",
     "spentAmount": "Spent {{spent}}",
     "nutritionTrackingOn": "Nutrition tracking on",
     "trackNutritionDesc": "Compare this plan against your dietary profile",
-    "generatedLists": "Generated Lists",
-    "deletePlanLabel": "Delete Plan",
+    "generatedLists": "Generated lists",
+    "deletePlanLabel": "Delete plan",
     "deletePlanDesc": "Permanently remove this meal plan",
     "editNeedsRole": "Only the home's owner, admins and members can do this.",
     "deleteNeedsRole": "Only the plan's owner, or the home's owner or an admin, can delete it."
   },
   "addToMealPlan": {
-    "title": "Add to Meal Plan",
+    "title": "Add to meal plan",
     "dateLabel": "Date"
   },
   "duplicatePlan": {
     "duplicate": "Duplicate",
-    "currentPlanLabel": "Current Plan",
-    "newNameLabel": "New Plan Name",
+    "currentPlanLabel": "Current plan",
+    "newNameLabel": "New plan name",
     "newNamePlaceholder": "Enter plan name",
     "infoText": "All meals will be copied to the new date range with the same structure.",
     "endDateSubtext": "to {{date}}",
@@ -100,9 +100,9 @@
     "checkPantry": "Check pantry availability",
     "checkPantryDesc": "Deduct items you already have in your pantry",
     "destination": "Destination",
-    "newList": "New List",
-    "existingList": "Existing List",
-    "listNameLabel": "List Name (optional)",
+    "newList": "New list",
+    "existingList": "Existing list",
+    "listNameLabel": "List name (optional)",
     "listNamePlaceholder": "Defaults to meal plan name",
     "selectListLabel": "Select a list",
     "noLists": "No shopping lists found",
@@ -126,17 +126,17 @@
   },
   "saveAsTemplate": {
     "sharedWithHome": "This template will be shared with {{name}}",
-    "templateNamePlaceholder": "e.g., My Weekly Dinner Plan",
-    "templateNameSuffix": "{{name}} Template",
+    "templateNamePlaceholder": "e.g., My weekly dinner plan",
+    "templateNameSuffix": "{{name}} template",
     "descriptionPlaceholder": "What's special about this template?",
     "tagsLabel": "Tags (comma-separated)",
     "tagsPlaceholder": "e.g., healthy, quick, budget",
     "categoryHoliday": "Holiday",
-    "categorySpecialDiet": "Special Diet",
+    "categorySpecialDiet": "Special diet",
     "categoryCustom": "Custom"
   },
   "templateBrowser": {
-    "title": "Browse Templates",
+    "title": "Browse templates",
     "searchPlaceholder": "Search templates...",
     "noTemplates": "No templates found",
     "categoryAll": "All"
@@ -146,14 +146,14 @@
   },
   "templatePreview": {
     "configuration": "Configuration",
-    "planNameLabel": "Plan Name (optional)",
+    "planNameLabel": "Plan name (optional)",
     "preview": "Preview",
     "emptyPreview": "No meals in this template",
     "day": "Day {{day}}",
     "metaLine": "{{days}} days · {{servings}} servings",
-    "duplicateTemplate": "Duplicate Template",
-    "deleteTemplate": "Delete Template",
-    "duplicateNameLabel": "New Template Name"
+    "duplicateTemplate": "Duplicate template",
+    "deleteTemplate": "Delete template",
+    "duplicateNameLabel": "New template name"
   },
   "mealPlanMain": {
     "generateShoppingListLabel": "Generate shopping list",
@@ -163,15 +163,15 @@
     "nutritionNotHeld": "Shows once online"
   },
   "mealTemplateBuilder": {
-    "namePlaceholder": "e.g. Weeknight Dinners",
+    "namePlaceholder": "e.g. Weeknight dinners",
     "descriptionPlaceholder": "Optional notes",
     "mealsSection": "Meals",
     "noMeals": "No meals added yet",
     "mealName": "Meal",
     "mealNamePlaceholder": "e.g. Spaghetti Bolognese",
     "dayNumber": "Day",
-    "addMeal": "Add Meal",
-    "updateMeal": "Update Meal",
+    "addMeal": "Add meal",
+    "updateMeal": "Update meal",
     "itemSummary": "Day {{day}} · {{meal}} · {{servings}} servings",
     "nameRequiredMessage": "Give your template a name.",
     "itemNameRequiredMessage": "Give the meal a name.",
@@ -185,7 +185,7 @@
     "changeRecipe": "Change recipe"
   },
   "mealPlanSelector": {
-    "title": "Select Meal Plan",
+    "title": "Select meal plan",
     "emptyMessage": "No meal plans available",
     "createFromTemplate": "Template",
     "searchPlaceholder": "Search plans",
@@ -237,23 +237,23 @@
     "notChecked": "Ingredients not checked"
   },
   "nutritionSummary": {
-    "title": "Nutrition Summary",
+    "title": "Nutrition summary",
     "kcalPerDay": "{{count}} kcal/day",
-    "dailyAverages": "Daily Averages",
-    "planTotals": "Plan Totals",
-    "totalMeals": "Total Meals",
-    "mealsWithNutritionData": "Meals with Nutrition Data",
-    "totalCalories": "Total Calories",
-    "goalProgress": "Goal Progress",
+    "dailyAverages": "Daily averages",
+    "planTotals": "Plan totals",
+    "totalMeals": "Total meals",
+    "mealsWithNutritionData": "Meals with nutrition data",
+    "totalCalories": "Total calories",
+    "goalProgress": "Goal progress",
     "unitKcal": "kcal",
     "unitGrams": "g",
     "caloriesValue": "{{count}} kcal",
     "coverage": "{{count}} ({{percent}}%)"
   },
   "nutritionGoal": {
-    "overallScore": "Overall Score",
+    "overallScore": "Overall score",
     "scoreFormat": "{{score}}/100",
-    "statusOnTarget": "On Target",
+    "statusOnTarget": "On target",
     "statusUnder": "Under",
     "statusOver": "Over",
     "labelFatG": "Fat (g)"

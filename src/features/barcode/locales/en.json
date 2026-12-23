@@ -5,10 +5,10 @@
     "flashOff": "Turn flash off"
   },
   "barcode": {
-    "itemNotFound": "Item Not Found",
+    "itemNotFound": "Item not found",
     "noItemWithCode": "No item found with barcode: {{barcode}}",
     "addItemHint": "You can add this item to the database by tapping the button below.",
-    "newVersion": "New Version",
+    "newVersion": "New version",
     "barcodeValue": "Barcode: {{barcode}}",
     "servingAmount": "One serving: {{amount}}",
     "referenceAmount": "Nutrition per {{amount}}",

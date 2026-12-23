@@ -42,7 +42,7 @@ describe('PantryUsageHistory', () => {
       />,
     );
 
-    expect(screen.getByText('Usage History')).toBeTruthy();
+    expect(screen.getByText('Usage history')).toBeTruthy();
     // The server's total, not the handful the detail query fetched.
     expect(screen.getByText('87')).toBeTruthy();
     expect(screen.getByText('Jan 1, 2024')).toBeTruthy();
@@ -69,7 +69,7 @@ describe('PantryUsageHistory', () => {
       />,
     );
 
-    await user.press(screen.getByText('View Details'));
+    await user.press(screen.getByText('View details'));
     expect(onViewAll).toHaveBeenCalled();
   });
 });

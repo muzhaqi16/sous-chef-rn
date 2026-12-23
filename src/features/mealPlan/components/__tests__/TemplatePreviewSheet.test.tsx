@@ -84,12 +84,12 @@ describe('TemplatePreviewSheet', () => {
     renderPreview();
 
     expect(screen.getByText('Configuration')).toBeTruthy();
-    expect(screen.getByText('Plan Name (optional)')).toBeTruthy();
-    expect(screen.getByText(/^Start Date/)).toBeTruthy();
+    expect(screen.getByText('Plan name (optional)')).toBeTruthy();
+    expect(screen.getByText(/^Start date/)).toBeTruthy();
     expect(screen.getByText(formatMonthDayYear(new Date()))).toBeTruthy();
     expect(servings()).toHaveDisplayValue('4');
     expect(screen.getByText('Preview')).toBeTruthy();
-    expect(screen.getByLabelText('Create Meal Plan')).toBeTruthy();
+    expect(screen.getByLabelText('Create meal plan')).toBeTruthy();
   });
 
   it('shows nothing without a template', () => {
@@ -150,7 +150,7 @@ describe('TemplatePreviewSheet', () => {
     const onConfirm = jest.fn();
     renderPreview({ onConfirm });
 
-    await user.press(screen.getByLabelText('Create Meal Plan'));
+    await user.press(screen.getByLabelText('Create meal plan'));
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -173,7 +173,7 @@ describe('TemplatePreviewSheet', () => {
       '  Spring Plan  ',
     );
     fireEvent.changeText(servings(), '6');
-    await user.press(screen.getByLabelText('Create Meal Plan'));
+    await user.press(screen.getByLabelText('Create meal plan'));
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Spring Plan', servings: 6 }),

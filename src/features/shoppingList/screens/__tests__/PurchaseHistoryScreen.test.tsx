@@ -155,7 +155,7 @@ describe('PurchaseHistoryScreen', () => {
     expect(screen.getByText('2 kg')).toBeTruthy();
     expect(screen.queryByText('$5.00')).toBeNull();
     expect(screen.queryByText('$2.50 per kg')).toBeNull();
-    expect(screen.queryByText('Total Spent:', { exact: false })).toBeNull();
+    expect(screen.queryByText('Total spent:', { exact: false })).toBeNull();
   });
 
   it('splits the total into a per-unit line', async () => {

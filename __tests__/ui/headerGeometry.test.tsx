@@ -176,7 +176,7 @@ describe('standard header titles', () => {
   });
 
   it('sit on the bar centre when only one side has actions', () => {
-    render(<Header title="Home Details" onBack={jest.fn()} centerTitle />);
+    render(<Header title="Home details" onBack={jest.fn()} centerTitle />);
 
     // One group of actions per side, each measured as it lays out.
     const groups = screen.getAllByTestId(kitTestIDs.barActions);
@@ -190,7 +190,7 @@ describe('standard header titles', () => {
     fireEvent(right, 'layout', layoutOfWidth(0));
 
     const { marginLeft, marginRight } = flat(
-      screen.getByText('Home Details').props.style,
+      screen.getByText('Home details').props.style,
     );
     expect(44 + Number(marginLeft)).toBe(0 + Number(marginRight));
   });

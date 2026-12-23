@@ -62,12 +62,12 @@ describe('StorageLocationCard', () => {
 
   it('renders Set Default button when not default', () => {
     render(<StorageLocationCard {...defaultProps} />);
-    expect(screen.getByText('Set Default')).toBeTruthy();
+    expect(screen.getByText('Set default')).toBeTruthy();
   });
 
   it('hides Set Default button when isDefault', () => {
     render(<StorageLocationCard {...defaultProps} isDefault={true} />);
-    expect(screen.queryByText('Set Default')).toBeNull();
+    expect(screen.queryByText('Set default')).toBeNull();
   });
 
   it('renders Edit and Delete buttons', () => {

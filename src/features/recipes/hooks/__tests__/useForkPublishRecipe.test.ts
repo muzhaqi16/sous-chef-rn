@@ -127,7 +127,7 @@ describe('useForkRecipe', () => {
     expect(rendered.result.current.mine).toEqual([
       {
         id,
-        name: 'Soup (My Version)',
+        name: 'Soup (my version)',
         status: RecipeStatus.Draft,
         forkedFromName: 'Soup',
       },

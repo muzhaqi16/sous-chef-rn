@@ -59,9 +59,9 @@ describe('DietaryRestrictionSelector', () => {
   it('renders all restriction sections', () => {
     renderOnDevice(<Selector {...defaultProps} />);
     expect(screen.getByText('Diet')).toBeTruthy();
-    expect(screen.getByText('Dietary Constraints')).toBeTruthy();
-    expect(screen.getByText('Allergies & Intolerances')).toBeTruthy();
-    expect(screen.getByText('Health Goals')).toBeTruthy();
+    expect(screen.getByText('Dietary constraints')).toBeTruthy();
+    expect(screen.getByText('Allergies & intolerances')).toBeTruthy();
+    expect(screen.getByText('Health goals')).toBeTruthy();
   });
 
   it('shows empty messages when no restrictions exist', () => {
@@ -96,7 +96,7 @@ describe('DietaryRestrictionSelector', () => {
     );
     // Lifestyle diet shows (Diet section); constraint shows (Constraints section)
     expect(screen.getByText('Vegan')).toBeTruthy();
-    expect(screen.getByText('Gluten Free')).toBeTruthy();
+    expect(screen.getByText('Gluten free')).toBeTruthy();
   });
 
   it('keeps one animal-food diet and one eating style', async () => {
@@ -186,7 +186,7 @@ describe('DietaryRestrictionSelector', () => {
     renderOnDevice(
       <Selector {...defaultProps} existingRestrictions={restrictions} />,
     );
-    expect(screen.getByText('Low Carb')).toBeTruthy();
+    expect(screen.getByText('Low carb')).toBeTruthy();
   });
 
   it('calls onRemove when remove button is pressed', async () => {

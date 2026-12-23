@@ -913,7 +913,7 @@ describe('a refused write', () => {
 
       // The refusal's own message is unlocalizable English, so the copy is ours.
       expect(alertService.alert).toHaveBeenCalledWith(
-        'Invalid Unit',
+        'Invalid unit',
         'That unit cannot be used here.',
       );
       expect(result.current.actions[modal].visible).toBe(open);
@@ -954,7 +954,7 @@ describe('a refused write', () => {
     await consume(result);
 
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Changed Elsewhere',
+      'Changed elsewhere',
       t('errors.codes.versionConflict'),
     );
   });

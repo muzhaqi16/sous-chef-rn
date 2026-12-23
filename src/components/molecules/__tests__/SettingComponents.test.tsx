@@ -48,7 +48,7 @@ describe('SettingsSection', () => {
 
 describe('SettingSwitch', () => {
   const defaultProps = {
-    title: 'Push Notifications',
+    title: 'Push notifications',
     value: false,
     onValueChange: jest.fn(),
   };
@@ -59,7 +59,7 @@ describe('SettingSwitch', () => {
 
   it('renders title', () => {
     render(<SettingSwitch {...defaultProps} />);
-    expect(screen.getByText('Push Notifications')).toBeOnTheScreen();
+    expect(screen.getByText('Push notifications')).toBeOnTheScreen();
   });
 
   it('renders description when provided', () => {
@@ -89,7 +89,7 @@ describe('SettingSwitch', () => {
     );
 
     const row = screen.getByRole('switch', {
-      name: 'Push Notifications, On this phone',
+      name: 'Push notifications, On this phone',
     });
     expect(row).not.toBeChecked();
     expect(screen.getAllByRole('switch')).toHaveLength(1);
@@ -103,7 +103,7 @@ describe('SettingSwitch', () => {
       />,
     );
     expect(
-      screen.getByRole('switch', { name: 'Push Notifications' }),
+      screen.getByRole('switch', { name: 'Push notifications' }),
     ).toBeChecked();
   });
 
@@ -111,7 +111,7 @@ describe('SettingSwitch', () => {
     const user = userEvent.setup();
     render(<SettingSwitch {...defaultProps} value />);
 
-    await user.press(screen.getByText('Push Notifications'));
+    await user.press(screen.getByText('Push notifications'));
 
     expect(defaultProps.onValueChange).toHaveBeenCalledWith(false);
   });
@@ -119,10 +119,10 @@ describe('SettingSwitch', () => {
   it('ignores a press while disabled or saving', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<SettingSwitch {...defaultProps} disabled />);
-    await user.press(screen.getByText('Push Notifications'));
+    await user.press(screen.getByText('Push notifications'));
 
     rerender(<SettingSwitch {...defaultProps} loading />);
-    await user.press(screen.getByText('Push Notifications'));
+    await user.press(screen.getByText('Push notifications'));
 
     expect(defaultProps.onValueChange).not.toHaveBeenCalled();
     expect(screen.getByRole('switch')).toBeBusy();
@@ -139,7 +139,7 @@ describe('SettingSwitch', () => {
     );
 
     await user.press(
-      screen.getByRole('switch', { name: 'Push Notifications' }),
+      screen.getByRole('switch', { name: 'Push notifications' }),
     );
 
     expect(defaultProps.onValueChange).toHaveBeenCalledWith(true);

@@ -125,14 +125,14 @@ describe('useOnboardingSetup', () => {
       {
         input: expect.objectContaining({
           homeId,
-          name: 'Kitchen Pantry',
+          name: 'Kitchen pantry',
           isDefault: true,
         }),
       },
     ]);
     expect(lists).toEqual([
       {
-        input: expect.objectContaining({ name: 'Weekly Groceries', homeId }),
+        input: expect.objectContaining({ name: 'Weekly groceries', homeId }),
       },
     ]);
     const state = useStore.getState();

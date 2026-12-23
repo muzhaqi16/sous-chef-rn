@@ -141,14 +141,14 @@
         "placeholder": "Introduce la descripción del artículo (opcional)"
       },
       "vendor": {
-        "label": "Marca/Proveedor",
+        "label": "Marca/proveedor",
         "placeholder": "Introduce el nombre de la marca o del proveedor"
       },
       "type": {
         "label": "Tipo de artículo"
       },
       "upc": {
-        "label": "UPC/Código de barras",
+        "label": "UPC/código de barras",
         "placeholder": "Introduce el UPC/código de barras (opcional)"
       },
       "sku": {
@@ -359,7 +359,7 @@
     "takeBackHint": "La quita de tus tiendas"
   },
   "barcode": {
-    "upc": "UPC/Código de barras"
+    "upc": "UPC/código de barras"
   },
   "baseDimension": {
     "none": "Ninguna",

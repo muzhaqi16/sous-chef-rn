@@ -4,7 +4,7 @@
     "liveFps": "FPS en vivo",
     "fpsSubtitle": "Monitor de framerate (solo DEV)",
     "currentFps": "FPS actuales",
-    "minAvgMax": "Mín / Promedio / Máx",
+    "minAvgMax": "Mín / promedio / máx",
     "lowFpsEvents": "Eventos de FPS bajos",
     "lastUpdated": "Última actualización: {{time}}",
     "tracking": "Seguimiento de rendimiento",

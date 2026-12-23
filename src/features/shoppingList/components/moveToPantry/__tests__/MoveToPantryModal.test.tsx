@@ -236,17 +236,17 @@ describe('MoveToPantryModal', () => {
   });
 
   it.each([
-    ['the Move to Pantry title', ['Move to Pantry']],
+    ['the Move to Pantry title', ['Move to pantry']],
     ['the item name', ['Milk']],
     ['the pantry options', ['Kitchen Pantry', 'Garage']],
     ['a Default badge on the default pantry', ['Default']],
     ['the Quantity input, marked required', ['Quantity *']],
-    ['the Storage Type section', ['Storage Type']],
+    ['the Storage Type section', ['Storage type']],
     ['every storage state', ['Dry pantry', 'Fridge', 'Freezer']],
-    ['the Expiration Date section', ['Expiration Date']],
+    ['the Expiration Date section', ['Expiration date']],
     ['a blank date as estimated', ['Leave blank for an estimate']],
     ['the Remove from shopping list toggle', ['Remove from shopping list']],
-    ['the notes input', ['Notes (Optional)']],
+    ['the notes input', ['Notes (optional)']],
     // The same question Mark Purchased asks.
     ['the total paid question', ['Total paid']],
     ['the shopping list quantity with its unit', [/Shopping list quantity: 2/]],
@@ -267,7 +267,7 @@ describe('MoveToPantryModal', () => {
     renderSheet();
     act(() => seedDevice(aDeviceProfile()));
 
-    expect(screen.getByText('Expiration Date')).toBeTruthy();
+    expect(screen.getByText('Expiration date')).toBeTruthy();
     expect(screen.queryByText(t('instructions.expiryOptional'))).toBeNull();
   });
 
@@ -1024,7 +1024,7 @@ describe('MoveToPantryModal', () => {
     renderSheet({ pantries: [] });
     // Should still render but without pantry selector
     expect(screen.getByText('Milk')).toBeTruthy();
-    expect(screen.queryByText('Select Pantry')).toBeNull();
+    expect(screen.queryByText('Select pantry')).toBeNull();
   });
 
   it('hides empty pantries section label when no pantries', () => {

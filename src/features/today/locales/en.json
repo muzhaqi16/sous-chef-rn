@@ -14,7 +14,7 @@
     "householdHint": "Switch or manage households",
     "tutorialHouseholdTitle": "Tap to manage homes",
     "tutorialHouseholdSubtitle": "Switch between homes or manage home settings",
-    "householdFallback": "Your Home",
+    "householdFallback": "Your home",
     "gettingStarted": {
       "title": "Getting started",
       "progress": "{{done}} of {{total}} done",

@@ -44,7 +44,7 @@ describe('UnitEntryList', () => {
     renderOnDevice(<Form initial={[KG, LBS]} />);
 
     expect(screen.getByText('Units')).toBeTruthy();
-    expect(screen.getByText('Unit (Default)')).toBeTruthy();
+    expect(screen.getByText('Unit (default)')).toBeTruthy();
     expect(screen.getByDisplayValue('kg')).toBeTruthy();
     expect(screen.getByDisplayValue('1')).toBeTruthy();
     expect(screen.getByDisplayValue('lbs')).toBeTruthy();
@@ -54,11 +54,11 @@ describe('UnitEntryList', () => {
   it('adds the first unit as the default, and the next as another', async () => {
     const user = userEvent.setup();
     renderOnDevice(<Form initial={[]} />);
-    expect(screen.queryByText('Unit (Default)')).toBeNull();
+    expect(screen.queryByText('Unit (default)')).toBeNull();
 
-    await user.press(screen.getByText('Add Unit'));
-    expect(screen.getByText('Unit (Default)')).toBeTruthy();
-    await user.press(screen.getByText('Add Unit'));
+    await user.press(screen.getByText('Add unit'));
+    expect(screen.getByText('Unit (default)')).toBeTruthy();
+    await user.press(screen.getByText('Add unit'));
 
     expect(reported.mock.lastCall?.[0]).toEqual([
       expect.objectContaining({ isDefault: true }),

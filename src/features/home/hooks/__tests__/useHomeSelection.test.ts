@@ -214,7 +214,7 @@ describe('making a home the default', () => {
     // Its code selects the copy, never its message.
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Not Found',
+      'Not found',
       expect.any(String),
     );
     expect(alertService.alert).not.toHaveBeenCalledWith(

@@ -77,9 +77,9 @@ describe('AddToMealPlanSheet', () => {
   it('asks for the day and the meal on the plan it adds to', () => {
     openSheet(new EdgeServer(), thisWeek);
 
-    expect(screen.getByText('Add to Meal Plan')).toBeTruthy();
+    expect(screen.getByText('Add to meal plan')).toBeTruthy();
     expect(screen.getByText('Date')).toBeTruthy();
-    expect(screen.getByText('Meal Type')).toBeTruthy();
+    expect(screen.getByText('Meal type')).toBeTruthy();
     for (const meal of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
       expect(screen.getByText(meal)).toBeTruthy();
     }

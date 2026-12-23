@@ -33,13 +33,13 @@ beforeEach(() => {
 describe('RecipeTagsSection', () => {
   it('renders section title', () => {
     render(<RecipeTagsSection {...defaultProps} />);
-    expect(screen.getByText('Tags & Dietary Info')).toBeTruthy();
+    expect(screen.getByText('Tags & dietary info')).toBeTruthy();
   });
 
   it('renders all three chip groups', () => {
     render(<RecipeTagsSection {...defaultProps} />);
     expect(screen.getByText('Diets')).toBeTruthy();
-    expect(screen.getByText('Health Goals')).toBeTruthy();
+    expect(screen.getByText('Health goals')).toBeTruthy();
     expect(screen.getByText('Intolerances')).toBeTruthy();
   });
 
@@ -68,8 +68,8 @@ describe('RecipeTagsSection', () => {
     const user = userEvent.setup();
     render(<RecipeTagsSection {...defaultProps} />);
 
-    await user.press(screen.getByText('Health Goals'));
-    expect(sheetTitled('Health Goals')).toBeVisible();
+    await user.press(screen.getByText('Health goals'));
+    expect(sheetTitled('Health goals')).toBeVisible();
   });
 
   it('opens intolerances sheet when pressed', async () => {
@@ -84,7 +84,7 @@ describe('RecipeTagsSection', () => {
     render(
       <RecipeTagsSection {...defaultProps} healthGoals={['HIGH_PROTEIN']} />,
     );
-    expect(screen.getByText('High Protein')).toBeTruthy();
+    expect(screen.getByText('High protein')).toBeTruthy();
   });
 
   it('renders multiple selected chips', () => {

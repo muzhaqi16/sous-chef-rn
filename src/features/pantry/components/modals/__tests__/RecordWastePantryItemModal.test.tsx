@@ -170,14 +170,14 @@ beforeEach(() => {
 
 it('records all the stack holds when nothing is typed, and closes as it is sent', async () => {
   const server = openWaste();
-  expect(screen.getByText('Record Waste')).toBeOnTheScreen();
+  expect(screen.getByText('Record waste')).toBeOnTheScreen();
 
   expect(amountInput()).toHaveDisplayValue('5');
   await confirm();
   await server.receives(CreatePantryItemUsageDocument);
 
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([wasted()]);
-  expect(screen.queryByText('Record Waste')).toBeNull();
+  expect(screen.queryByText('Record waste')).toBeNull();
 });
 
 it('records the reason, what was kept from the bin, and the notes', async () => {
@@ -188,7 +188,7 @@ it('records the reason, what was kept from the bin, and the notes', async () => 
   expect(screen.getByText('Recycled (packaging)')).toBeOnTheScreen();
 
   typeAmount('2');
-  await user.press(screen.getByText('Waste Reason *'));
+  await user.press(screen.getByText('Waste reason *'));
   await user.press(screen.getByText('Spoiled'));
   fireEvent.press(screen.getByText('Composted'));
   fireEvent.changeText(notesInput(), 'went mouldy');
@@ -215,7 +215,7 @@ it('says on the amount field that it is more than is held, until it is not, and 
   expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
   expect(alertService.alert).not.toHaveBeenCalled();
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([]);
-  expect(screen.getByText('Record Waste')).toBeOnTheScreen();
+  expect(screen.getByText('Record waste')).toBeOnTheScreen();
   await retypeAmount('12');
   expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
   await retypeAmount('5');
@@ -286,7 +286,7 @@ describe('from one batch', () => {
         },
       },
     ]);
-    expect(screen.queryByText('Record Waste')).toBeNull();
+    expect(screen.queryByText('Record waste')).toBeNull();
   });
 
   it('holds the amount to what the batch holds', async () => {

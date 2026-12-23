@@ -40,7 +40,7 @@ const pressJoin = async (
       link: server.link,
     },
   );
-  await user.press(screen.getByText('Join List'));
+  await user.press(screen.getByText('Join list'));
   await act(async () => undefined);
 };
 
@@ -70,7 +70,7 @@ describe('JoinByShareCodeScreen', () => {
     expect(server.requestsFor(JoinShoppingListByShareCodeDocument)).toEqual([
       { input: { shareCode: CODE } },
     ]);
-    expect(screen.getByText('Join List')).toBeVisible();
+    expect(screen.getByText('Join list')).toBeVisible();
   });
 
   it('says joining needs an account without one, and keeps the link', () => {
@@ -81,7 +81,7 @@ describe('JoinByShareCodeScreen', () => {
     );
 
     expect(screen.getByText(t('withoutAccount.joining'))).toBeVisible();
-    expect(screen.queryByText('Join List')).toBeNull();
+    expect(screen.queryByText('Join list')).toBeNull();
     expect(useStore.getState().pendingDeepLinkAction).toMatchObject({
       type: 'join_list',
       code: CODE,
@@ -103,7 +103,7 @@ describe('JoinByShareCodeScreen', () => {
     expect(toastService.error).toHaveBeenCalledWith(
       'Failed to join list. The code may be invalid or expired.',
     );
-    expect(screen.getByText('Join List')).toBeVisible();
+    expect(screen.getByText('Join list')).toBeVisible();
   });
 
   it('asks for a code on the field when Join is pressed without one', async () => {
@@ -130,7 +130,7 @@ describe('JoinByShareCodeScreen', () => {
     expect(
       screen.getByText(standInText('Home', { screen: 'ShoppingList' })),
     ).toBeVisible();
-    expect(screen.queryByText('Join List')).toBeNull();
+    expect(screen.queryByText('Join list')).toBeNull();
     expect(toastService.error).not.toHaveBeenCalled();
     expect(toastService.success).toHaveBeenCalledWith(
       expect.stringContaining('Party'),
