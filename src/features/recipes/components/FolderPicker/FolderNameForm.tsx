@@ -35,6 +35,8 @@ interface FolderNameFormProps {
   disabled?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  /** Told the name as it is typed, for an owner whose own save includes it. */
+  onDraftChange?: (name: string) => void;
 }
 
 /** A folder's name, new or renamed, mounted fresh each time it opens. */
@@ -48,6 +50,7 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
   disabled = false,
   placeholder,
   autoFocus = false,
+  onDraftChange,
 }) => {
   const { t } = useTranslation('recipes');
   const {
@@ -82,7 +85,10 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
               style={styles.input}
               placeholder={placeholder ?? t('labels.enterFolderName')}
               defaultValue={field.value}
-              onChangeText={field.onChange}
+              onChangeText={typed => {
+                field.onChange(typed);
+                onDraftChange?.(typed);
+              }}
               onBlur={field.onBlur}
               autoFocus={autoFocus}
               autoCapitalize="words"

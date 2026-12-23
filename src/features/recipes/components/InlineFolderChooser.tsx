@@ -15,6 +15,8 @@ interface InlineFolderChooserProps {
   onSelect: (folder: string | null) => void;
   /** Called with a trimmed, non-empty name. The caller owns the folder list. */
   onCreateFolder: (name: string) => void;
+  /** Told the name typed and not created yet; blank once its row closes. */
+  onDraftChange?: (name: string) => void;
 }
 
 /**
@@ -29,17 +31,23 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
   selectedFolder,
   onSelect,
   onCreateFolder,
+  onDraftChange,
 }) => {
   const { t } = useTranslation('recipes');
   const [showNewFolder, setShowNewFolder] = useState(false);
 
-  const handleSelect = (folder: string | null) => {
+  const closeNewFolder = () => {
     setShowNewFolder(false);
+    onDraftChange?.('');
+  };
+
+  const handleSelect = (folder: string | null) => {
+    closeNewFolder();
     onSelect(folder);
   };
 
   const handleCreate = (name: string) => {
-    setShowNewFolder(false);
+    closeNewFolder();
     onCreateFolder(name);
   };
 
@@ -79,6 +87,7 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
           onSubmit={handleCreate}
           actionLabel={t('labels.create')}
           autoFocus
+          onDraftChange={onDraftChange}
         />
       ) : (
         <AppPressable

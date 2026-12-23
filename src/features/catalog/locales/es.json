@@ -63,7 +63,7 @@
     "nameRequired": "El nombre de la ubicación es obligatorio",
     "locationName": "Nombre de la ubicación",
     "namePlaceholder": "p. ej., Armario de cocina, Estante del garaje",
-    "hintText": "Puedes editar los detalles más tarde en Ajustes > Ubicaciones de almacenamiento"
+    "hintText": "Puedes editar los detalles más tarde en tu hogar, en Ubicaciones de almacenamiento"
   },
   "addItemSheet": {
     "allAdded": "Todo añadido",

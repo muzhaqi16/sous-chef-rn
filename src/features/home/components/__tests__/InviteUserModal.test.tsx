@@ -123,6 +123,10 @@ describe('InviteUserModal', () => {
     render(<InviteUserModal {...defaultProps} />);
     await user.press(screen.getByText('Send invite'));
     expect(screen.getByText('Email is required')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Enter email address')).toHaveProp(
+      'accessibilityLabel',
+      expect.stringMatching(/Error: Email is required$/),
+    );
   });
 
   it('shows error for invalid email format', async () => {

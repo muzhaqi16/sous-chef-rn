@@ -5,6 +5,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { RowCard } from '#components/atoms/RowCard';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
 import { ROLE_PERMISSIONS } from '#features/shoppingList/components/collaboratorRoles';
+import { knownEntry } from '#utils/closedEnum';
 import { commonStyles } from '#styles/commonStyles';
 import { rowType } from '#theme/foundations/type';
 import { StyleSheet } from 'react-native-unistyles';
@@ -63,7 +64,9 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
 
   const roleText = isOwner
     ? t('shoppingListScreens.owner')
-    : t(ROLE_PERMISSIONS[member.role].labelKey);
+    : t(
+        knownEntry(ROLE_PERMISSIONS, member.role)?.labelKey ?? 'labels.unknown',
+      );
   const invitedOn = member.sentAt
     ? t('shoppingListScreens.invitedOn', {
         date: formatShortDate(new Date(member.sentAt)),

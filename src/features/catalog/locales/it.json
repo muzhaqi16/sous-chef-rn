@@ -63,7 +63,7 @@
     "nameRequired": "Il nome della posizione è obbligatorio",
     "locationName": "Nome posizione",
     "namePlaceholder": "es., Credenza cucina, Scaffale garage",
-    "hintText": "Puoi modificare i dettagli in seguito in Impostazioni > Posizioni di conservazione"
+    "hintText": "Puoi modificare i dettagli in seguito nella tua casa, in Posizioni di archiviazione"
   },
   "addItemSheet": {
     "allAdded": "Tutto aggiunto",

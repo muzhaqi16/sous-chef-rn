@@ -18,7 +18,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
-import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#domain/entryLimits';
+import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#features/recipes/domain/savedNoteLimit';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { defaultFolderFirst } from '#features/recipes/utils/folders';
@@ -72,6 +72,8 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
   const [tagDraft, setTagDraft] = useState('');
   // Folders made here, listed before the write that creates them lands.
   const [localFolders, setLocalFolders] = useState<string[]>([]);
+  // Removed: the fields losing focus as the sheet closes have no save to edit.
+  const [removed, setRemoved] = useState(false);
   const selectedFolder = currentFolder ?? null;
   const rating = currentRating ?? null;
 
@@ -81,7 +83,7 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
   };
 
   const handleNotesBlur = async () => {
-    if (notes !== (currentNotes ?? '')) {
+    if (!removed && notes !== (currentNotes ?? '')) {
       await onUpdateNotes(notes);
     }
   };
@@ -96,6 +98,7 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       t('manageRecipe.removeTitle'),
       t('manageRecipe.removeBody'),
       destructiveConfirm(t('labels.remove'), () => {
+        setRemoved(true);
         void onRemove().then(onClose);
       }),
     );
@@ -166,7 +169,7 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
         label={t('labels.tags')}
         tags={currentTags}
         onTagsChange={newTags => {
-          void onUpdateTags(newTags);
+          if (!removed) void onUpdateTags(newTags);
         }}
         draft={tagDraft}
         onDraftChange={setTagDraft}

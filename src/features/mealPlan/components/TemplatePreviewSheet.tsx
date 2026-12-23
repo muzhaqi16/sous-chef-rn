@@ -25,7 +25,10 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/app/useDataState';
 import { useOpening } from '#hooks/ui/useOpening';
 import { toDateKey } from '#domain/dateKey';
-import { destructiveConfirm } from '#services/destructiveConfirm';
+import {
+  confirmDiscardChanges,
+  destructiveConfirm,
+} from '#services/destructiveConfirm';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   duplicateTemplateSchema,
@@ -84,13 +87,20 @@ const DuplicateTemplateForm: React.FC<DuplicateTemplateFormProps> = ({
     onDuplicate(name);
   }, reportValidationErrors);
 
+  // Asks for this name alone: the sheet's guard would also ask for, and on a
+  // discard forget, what the plan form behind holds.
+  const goBack = () => {
+    if (isDirty) confirmDiscardChanges(onCancel);
+    else onCancel();
+  };
+
   return (
     <>
       <SheetHeaderSlot>
         <SheetHeader
           title={t('templatePreview.duplicateTemplate')}
           leading="back"
-          onClose={onCancel}
+          onClose={goBack}
           confirm={{
             onPress: () => {
               void duplicate();

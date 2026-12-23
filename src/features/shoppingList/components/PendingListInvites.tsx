@@ -12,6 +12,7 @@ import {
   usePendingListInvites,
   type PendingListInvitesOptions,
 } from '#features/shoppingList/hooks/usePendingListInvites';
+import { knownEntry } from '#utils/closedEnum';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SelectorSectionHeader } from './SelectorSectionHeader';
 import { RowGroup } from '#components/atoms/RowGroup';
@@ -33,7 +34,10 @@ export const PendingListInvites: React.FC<
       />
       <RowGroup>
         {invites.map(invite => {
-          const role = t(ROLE_PERMISSIONS[invite.role].labelKey);
+          const role = t(
+            knownEntry(ROLE_PERMISSIONS, invite.role)?.labelKey ??
+              'labels.unknown',
+          );
           const inFlight =
             answering?.inviteId === invite.id ? answering.answer : null;
           return (

@@ -11,6 +11,7 @@ import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
@@ -91,7 +92,12 @@ const TextEditForm: React.FC<Omit<TextEditBottomSheetProps, 'visible'>> = ({
     onClose();
   };
 
-  const fieldError = form.formState.errors[fieldKey];
+  const { error: fieldError } = form.getFieldState(fieldKey, form.formState);
+  const { labelProps, inputProps } = useLabelledField({
+    label,
+    error: fieldError?.message,
+    accessibilityLabel: label ?? title,
+  });
   const variantStyles = styles.useVariants({ multiline, error: !!fieldError });
 
   return (
@@ -110,7 +116,12 @@ const TextEditForm: React.FC<Omit<TextEditBottomSheetProps, 'visible'>> = ({
       </SheetHeaderSlot>
       <View style={variantStyles.inputContainer}>
         {!!label && (
-          <Text role="label" tone="secondary" style={variantStyles.label}>
+          <Text
+            role="label"
+            tone="secondary"
+            style={variantStyles.label}
+            {...labelProps}
+          >
             {label}
           </Text>
         )}
@@ -121,6 +132,7 @@ const TextEditForm: React.FC<Omit<TextEditBottomSheetProps, 'visible'>> = ({
           render={({ field, fieldState }) => (
             <View>
               <ThemedTextInput
+                {...inputProps}
                 ref={field.ref}
                 style={variantStyles.input}
                 value={

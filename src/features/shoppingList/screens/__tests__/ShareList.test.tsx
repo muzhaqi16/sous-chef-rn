@@ -216,6 +216,23 @@ describe('the owner', () => {
     expect(screen.queryByText('gone@example.com')).not.toBeOnTheScreen();
   });
 
+  it('shows a member whose role this build does not know', () => {
+    openShare(
+      sharedList({
+        collaborators: [
+          {
+            personId: 'u6',
+            email: 'new@example.com',
+            role: 'STEWARD' as CollaboratorRole,
+          },
+        ],
+      }),
+    );
+
+    expect(screen.getByText('new@example.com')).toBeTruthy();
+    expect(screen.getByText(t('labels.unknown'))).toBeTruthy();
+  });
+
   it('removes a member once confirmed', async () => {
     const server = openShare(
       sharedList(),

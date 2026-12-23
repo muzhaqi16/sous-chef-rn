@@ -2,7 +2,7 @@
   "shoppingListScreens": {
     "emptyTitle": "La tua lista è vuota",
     "emptyDescription": "Aggiungi articoli per iniziare la tua lista della spesa",
-    "finishedTitle": "Hai spuntato tutto",
+    "finishedTitle": "Non resta niente da comprare",
     "finishedDescription": "Quello che hai comprato è in Acquistati.",
     "viewPurchased": "Vedi acquistati",
     "searchAddPrompt": "Vuoi aggiungerlo alla tua lista?",

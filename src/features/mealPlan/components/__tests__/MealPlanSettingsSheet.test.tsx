@@ -280,6 +280,24 @@ describe('MealPlanSettingsSheet', () => {
     },
   );
 
+  it.each([
+    ['still being read', 'loading', true, LOADING],
+    ['out of reach offline', 'offline', false, CONNECT],
+    ['refused', 'error', true, t('dataState.errorTitle')],
+  ] as const)(
+    'lists nutrition disabled, and why, while it is %s',
+    (_, state, isOnline, reason) => {
+      useStore.setState({ isOnline });
+      renderSheet({ figures: figuresWith({ state }) }, plan());
+
+      expect(
+        screen.getByRole('button', {
+          name: `${t('mealPlanSettings.viewNutrition')}, ${reason}`,
+        }),
+      ).toBeDisabled();
+    },
+  );
+
   // The server works out a plan's nutrition.
   it('offers no nutrition without an account', () => {
     renderSheet({}, aDeviceProfile(), plan());
