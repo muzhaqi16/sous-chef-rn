@@ -64,16 +64,16 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
   const roleText = isOwner
     ? t('shoppingListScreens.owner')
     : t(ROLE_PERMISSIONS[member.role].labelKey);
-  const statusText = [
-    formatStatus(member.status),
-    member.sentAt
-      ? t('shoppingListScreens.invitedOn', {
-          date: formatShortDate(new Date(member.sentAt)),
-        })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const invitedOn = member.sentAt
+    ? t('shoppingListScreens.invitedOn', {
+        date: formatShortDate(new Date(member.sentAt)),
+      })
+    : null;
+  // A waiting invite's date already says it is one.
+  const statusText =
+    member.status === 'PENDING' && invitedOn
+      ? invitedOn
+      : [formatStatus(member.status), invitedOn].filter(Boolean).join(' · ');
   const displayName = getCollaboratorDisplayName(member, t, currentUserId);
   const memberEmail = member.collaborator?.email ?? member.email ?? '';
   const showEmailRow = !!memberEmail && memberEmail !== displayName;

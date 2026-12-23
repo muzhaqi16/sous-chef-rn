@@ -148,15 +148,18 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
   },
+  // The button takes its own line where the code would be cut short.
   shareActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'stretch',
     gap: theme.spacing.sm,
     // Inside the Reveal, so the space slides with the row.
     paddingTop: theme.spacing.md,
   },
   shareCodeDisplay: {
-    flex: 1,
+    flexGrow: 1,
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -127,6 +127,7 @@ export const WasteTab: React.FC<
           {/* Waste Trend */}
           <ChartSection
             title={t('pantryAnalytics.wasteTrend')}
+            subtitle={t('pantryAnalytics.wasteTrendSubtitle')}
             loading={wasteLoading}
             isEmpty={!wasteData?.wasteTrend.length}
             chartHeight={200}
@@ -135,7 +136,6 @@ export const WasteTab: React.FC<
               data={wasteData?.wasteTrend ?? []}
               height={200}
               uniProps={theme => ({ color: theme.colors.error })}
-              subtitle={t('pantryAnalytics.wasteTrendSubtitle')}
             />
           </ChartSection>
 

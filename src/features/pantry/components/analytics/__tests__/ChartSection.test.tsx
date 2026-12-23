@@ -17,14 +17,15 @@ describe('ChartSection', () => {
     expect(screen.getByText('chart')).toBeTruthy();
   });
 
-  it('shows the loading state when there is nothing to draw', () => {
+  it('shows the caption and the loading state when there is nothing to draw', () => {
     render(
-      <ChartSection title="Spend" loading isEmpty>
+      <ChartSection title="Spend" subtitle="Per day" loading isEmpty>
         <Text role="body">chart</Text>
       </ChartSection>,
     );
 
     expect(screen.queryByText('chart')).toBeNull();
+    expect(screen.getByText('Per day')).toBeOnTheScreen();
     expect(
       screen.getByRole('progressbar', { name: t('labels.loading') }),
     ).toBeOnTheScreen();

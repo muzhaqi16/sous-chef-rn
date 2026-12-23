@@ -70,18 +70,22 @@ export const OnboardingOffers = ({
   const apiUnavailable = useIsApiUnavailable();
   const withoutAccount = useUsesWithoutAccount();
   if (!homeId || withoutAccount) return null;
+  const invites = cooksFor !== null && cooksFor > 1;
+  // Finding stores needs the API.
+  const findsStores = !apiUnavailable;
+  if (!invites && !findsStores) return null;
   return (
-    <>
-      {cooksFor !== null && cooksFor > 1 ? (
-        <InviteHousehold homeId={homeId} />
-      ) : null}
-      {/* Finding stores needs the API. */}
-      {apiUnavailable ? null : <StoresOffer homeId={homeId} />}
-    </>
+    <View style={styles.offers}>
+      {invites ? <InviteHousehold homeId={homeId} /> : null}
+      {findsStores ? <StoresOffer homeId={homeId} /> : null}
+    </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
+  offers: {
+    alignSelf: 'stretch',
+  },
   invite: {
     alignSelf: 'stretch',
     gap: theme.spacing.sm,

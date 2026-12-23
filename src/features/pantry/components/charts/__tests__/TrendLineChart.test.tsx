@@ -69,17 +69,6 @@ describe('TrendLineChart', () => {
     expect(screen.getByText('Shopping Trends')).toBeTruthy();
   });
 
-  it('renders subtitle when provided', () => {
-    render(
-      <TrendLineChart
-        data={sampleData}
-        title="Trends"
-        subtitle="Last 7 days"
-      />,
-    );
-    expect(screen.getByText('Last 7 days')).toBeTruthy();
-  });
-
   it('renders title in empty state', () => {
     render(<TrendLineChart data={[]} title="No Data Chart" />);
     expect(screen.getByText('No Data Chart')).toBeTruthy();

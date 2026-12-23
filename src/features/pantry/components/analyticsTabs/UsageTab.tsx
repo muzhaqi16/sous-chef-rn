@@ -101,6 +101,7 @@ export const UsageTab: React.FC<
           {/* Usage Trend */}
           <ChartSection
             title={t('pantryAnalytics.usageTrend')}
+            subtitle={t('pantryAnalytics.usageTrendSubtitle')}
             loading={usageLoading}
             isEmpty={!usageData?.usageTrend.length}
             chartHeight={200}
@@ -109,7 +110,6 @@ export const UsageTab: React.FC<
               data={usageData?.usageTrend ?? []}
               height={200}
               uniProps={theme => ({ color: theme.colors.primaryText })}
-              subtitle={t('pantryAnalytics.usageTrendSubtitle')}
             />
           </ChartSection>
 
