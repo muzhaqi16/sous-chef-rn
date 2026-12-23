@@ -22,10 +22,13 @@ const SAME_QUANTITY_TOLERANCE = 0.5 * 10 ** -MAX_DECIMALS;
 // on device. Six digits is three orders past what this file displays.
 const SCALE = 1e6;
 
-/** At most 3 decimals, trailing zeros stripped: 3 → "3", 0.3333 → "0.333". */
+/**
+ * At most 3 decimals, trailing zeros stripped, in the device's separator:
+ * 3 → "3", 0.3333 → "0.333", or "0,333" on a comma device.
+ */
 export function formatQuantity(value: number): string {
   if (Number.isInteger(value)) return value.toString();
-  return value.toFixed(MAX_DECIMALS).replace(/\.?0+$/, '') || '0';
+  return formatNumberForInput(Number(value.toFixed(MAX_DECIMALS)));
 }
 
 /**
@@ -273,7 +276,7 @@ export function formatQuantityForInput(
     const fraction = cookingFraction(quantity);
     if (fraction) return fraction.toFraction(notation === 'mixed');
   }
-  return formatNumberForInput(Number(quantity.toFixed(MAX_DECIMALS)));
+  return formatQuantity(quantity);
 }
 
 /**

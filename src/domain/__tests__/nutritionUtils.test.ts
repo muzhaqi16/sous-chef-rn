@@ -1,7 +1,6 @@
 import {
   hasNutritionData,
   generateHighlights,
-  formatNutritionValue,
   formatCalories,
   getNutrientEntries,
   groupNutrientsByCategory,
@@ -9,6 +8,7 @@ import {
   type NutritionFactsValues,
 } from '#domain/nutrition';
 import {
+  formatNutritionValue,
   formatServing,
   extractMacroSummary,
 } from '#utils/formatters/nutrition';
@@ -163,15 +163,19 @@ describe('formatNutritionValue', () => {
   });
 
   it('formats whole numbers without decimal', () => {
-    expect(formatNutritionValue(5, 'g')).toBe('5g');
+    expect(formatNutritionValue(5, 'g')).toBe('5 g');
   });
 
   it('formats decimals to 1 place', () => {
-    expect(formatNutritionValue(5.4, 'g')).toBe('5.4g');
+    expect(formatNutritionValue(5.4, 'g')).toBe('5.4 g');
+  });
+
+  it('writes the figure alone where no unit is named', () => {
+    expect(formatNutritionValue(5.4)).toBe('5.4');
   });
 
   it('rounds to 1 decimal', () => {
-    expect(formatNutritionValue(5.46, 'mg')).toBe('5.5mg');
+    expect(formatNutritionValue(5.46, 'mg')).toBe('5.5 mg');
   });
 });
 

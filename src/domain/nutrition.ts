@@ -257,27 +257,6 @@ export function generateHighlights(
 // =============================================================================
 
 /**
- * Format a nutrition value with its unit
- * e.g., formatNutritionValue(5.4, 'g') => '5.4g'
- */
-export function formatNutritionValue(
-  amount: number | null | undefined,
-  unit: string,
-): string {
-  if (amount === null || amount === undefined) {
-    return '-';
-  }
-
-  // Round to 1 decimal place if needed
-  const rounded = Math.round(amount * 10) / 10;
-
-  // Format as integer if whole number
-  const formatted = rounded % 1 === 0 ? rounded.toString() : rounded.toFixed(1);
-
-  return `${formatted}${unit}`;
-}
-
-/**
  * Format calorie value (no unit, just number)
  */
 export function formatCalories(amount: number | null | undefined): string {

@@ -9,11 +9,13 @@ import type { NutritionHighlight } from '#types/nutrition';
 import {
   type NutritionSummaryFacts,
   generateHighlights,
-  formatNutritionValue,
   formatCalories,
   hasNutritionData,
 } from '#domain/nutrition';
-import { extractMacroSummary } from '#utils/formatters/nutrition';
+import {
+  formatNutritionValue,
+  extractMacroSummary,
+} from '#utils/formatters/nutrition';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { Card } from '#components/atoms/Card';
 
@@ -150,19 +152,19 @@ export const NutritionSummary: React.FC<NutritionSummaryProps> = ({
         />
         <MacroCircle
           label={t('labels.protein')}
-          value={formatNutritionValue(macros.protein, '')}
+          value={formatNutritionValue(macros.protein)}
           unit="g"
           tone="protein"
         />
         <MacroCircle
           label={t('labels.carbs')}
-          value={formatNutritionValue(macros.carbs, '')}
+          value={formatNutritionValue(macros.carbs)}
           unit="g"
           tone="carbs"
         />
         <MacroCircle
           label={t('nutritionSummary.macroFat')}
-          value={formatNutritionValue(macros.fat, '')}
+          value={formatNutritionValue(macros.fat)}
           unit="g"
           tone="fat"
         />

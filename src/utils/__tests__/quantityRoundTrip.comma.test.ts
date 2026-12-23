@@ -1,7 +1,10 @@
 import {
+  formatQuantityDisplay,
   formatQuantityForDisplay,
   formatQuantityForInput,
+  formatQuantityWithUnit,
 } from '../formatQuantity';
+import { formatNutritionValue } from '../formatters/nutrition';
 import { parseDecimalInput } from '../parseDecimalInput';
 import { getDeviceDecimalSeparator } from '../deviceLocale';
 
@@ -38,6 +41,26 @@ describe('a quantity written by the app and read back by the app', () => {
     // The grouping heuristic is deliberate and separately tested; nothing here
     // may change what a person typing `1.234` on a comma device means.
     expect(parseDecimalInput('1.234')).toBe(1234);
+  });
+});
+
+describe('an amount on screen', () => {
+  it("is written with the device's separator, as its field is", () => {
+    const decimal = { notation: 'decimal' } as const;
+
+    expect(formatQuantityWithUnit(226.796, { symbol: 'g' }, decimal)).toBe(
+      '226,796 g',
+    );
+    expect(formatQuantityForDisplay(1.97)).toBe(
+      formatQuantityForInput(1.97, decimal),
+    );
+    expect(formatQuantityDisplay(1500, { symbol: 'g' })).toBe('1,5 kg');
+    expect(formatNutritionValue(5.46, 'g')).toBe('5,5 g');
+  });
+
+  it('keeps a cooking fraction and a whole number as they are', () => {
+    expect(formatQuantityForDisplay(1.25)).toBe('1 1/4');
+    expect(formatQuantityForDisplay(3)).toBe('3');
   });
 });
 

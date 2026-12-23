@@ -8,11 +8,13 @@ import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import {
   formatCalories,
-  formatNutritionValue,
   hasNutritionData,
   type ShownNutritionValues,
 } from '#domain/nutrition';
-import { extractMacroSummary } from '#utils/formatters/nutrition';
+import {
+  formatNutritionValue,
+  extractMacroSummary,
+} from '#utils/formatters/nutrition';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 
 interface ScanNutritionSectionProps {
@@ -47,7 +49,7 @@ export const ScanNutritionSection: React.FC<ScanNutritionSectionProps> = ({
       : t('barcode.nutrition.calories', {
           calories: formatCalories(macros.calories),
         });
-  const grams = (amount: number) => formatNutritionValue(amount, '');
+  const grams = (amount: number) => formatNutritionValue(amount);
   const macroLine = [
     macros.protein === null
       ? null
