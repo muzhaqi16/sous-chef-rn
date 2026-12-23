@@ -43,7 +43,9 @@ function sourceName(
     case ExternalSource.Receipt:
     case ExternalSource.Spoonacular:
     case ExternalSource.Tasty:
+    case ExternalSource.TraderJoes:
     case ExternalSource.UserCreated:
+    case ExternalSource.WholeFoods:
     default:
       return null;
   }

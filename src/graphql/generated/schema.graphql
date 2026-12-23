@@ -1013,10 +1013,8 @@ input BulkUpdateItemFieldsInput {
   """Item units to add, update and remove"""
   itemUnitOps: ItemUnitOpsInput
   """
-  Client-settable item metadata. Deliberately narrower than the stored
-  `Item.metadata`: the moderation and audit keys on that column
-  (`rejectionReason`, `flagReason`, `mergedFrom`) are written by the server
-  and are not accepted here.
+  Client-settable item metadata. The moderation and audit keys the server
+  keeps beside it are not accepted here.
   """
   metadata: ItemMetadataInput
   """The name every item takes, cleaned and bounded as on createItem"""
@@ -2407,10 +2405,8 @@ input CreateItemInput {
   """The units the item is packaged, sold or portioned in; at most 100"""
   itemUnits: [ItemUnitInput!]
   """
-  Client-settable item metadata. Deliberately narrower than the stored
-  `Item.metadata`: the moderation and audit keys on that column
-  (`rejectionReason`, `flagReason`, `mergedFrom`) are written by the server
-  and are not accepted here.
+  Client-settable item metadata. The moderation and audit keys the server
+  keeps beside it are not accepted here.
   """
   metadata: ItemMetadataInput
   """
@@ -2906,7 +2902,7 @@ a downward correction. Stock is added with restockPantryItem.
 """
 input CreatePantryItemUsageInput {
   """
-  The cooking log this use belongs to, linked on the ledger row and listed in that log's pantryItemsUsed. Refused (ValidationError on cookingLogId) unless the log is the caller's own.
+  The cooking log this use belongs to, linked on the ledger row and listed in that log's pantryItemsUsedConnection. Refused (ValidationError on cookingLogId) unless the log is the caller's own.
   """
   cookingLogId: ID
   """
@@ -5581,12 +5577,18 @@ enum ExternalSource {
   SPOONACULAR
   """Tasty's recipe catalog"""
   TASTY
+  """
+  Trader Joe's store product listings, matched by Trader Joe's product number
+  """
+  TRADER_JOES
   """The USDA FoodData Central database"""
   USDA
   """
   Made in the app by a user: an upload, or a recipe from no external source
   """
   USER_CREATED
+  """Whole Foods Market's store product listings, matched by its product id"""
+  WHOLE_FOODS
 }
 
 """
@@ -6310,7 +6312,9 @@ What a household itself paid: its own purchases and receipts only; other househo
 type HouseholdPriceSummary {
   """The household's newest paid price, however old; null when it has none"""
   lastPaid: HouseholdPaidPrice
-  """Null below minimumObservations days; a sale price never counts"""
+  """
+  Null with regular prices on fewer than 3 days; a sale price never counts
+  """
   usual: HouseholdUsualPrice
 }
 
@@ -7819,7 +7823,7 @@ type ItemStorePrice {
   """
   coveredDays: Int!
   """
-  Listed within the last 8 days; a price that is not current is never the cheapest
+  Listed within the last 8 days, and no sale that has ended; a price that is not current is never the cheapest
   """
   isCurrent: Boolean!
   """
@@ -9066,7 +9070,7 @@ type MealPlanReminderNotificationData {
 }
 
 """
-The period a meal plan is organised by. A label: the plan's days are its startDate to endDate
+The period a meal plan is organised by. A label: the plan's days are its startsOn to endsOn
 """
 enum MealPlanType {
   """Organised by a span the other types do not name"""
@@ -9753,6 +9757,12 @@ input MovePurchasedItemsToPantryInput {
   """
   shoppingListId: ID!
   """
+  Whether to remove each line from the list as it moves. A line that fails, or
+  that another request already moved, is left as it is. Default false: the lines
+  stay on the list, stamped as moved.
+  """
+  shouldRemoveFromList: Boolean
+  """
   The viewer's calendar date, for every line. Each new batch expires on this date
   plus its item's shelf life; without it no expiry is set.
   """
@@ -9805,8 +9815,9 @@ type MovePurchasedLineOutcome implements BatchElementOutcome {
   """
   pantryItem: PantryItem
   """
-  The line as the call left it, stamped purchaseInfo.movedToPantryAt; null when
-  didSucceed is false, or when the line no longer exists
+  The line as the call left it, stamped purchaseInfo.movedToPantryAt; the removed
+  line when shouldRemoveFromList was set. Null when didSucceed is false, or when
+  the line no longer exists
   """
   shoppingListItem: ShoppingListItem
   """The purchased line this result is for"""
@@ -10186,7 +10197,7 @@ type Mutation {
   admins with the reason, the photo, the reporter and the time, and the item
   is flagged for review. A repeat by the same person on the same item and
   photo, while their earlier report is open, records nothing and answers
-  alreadyReported.
+  outcome MERGED.
   """
   createItemReport(
     """The item or photo reported, and why"""
@@ -10449,10 +10460,7 @@ type Mutation {
   Remove a pantry item: the stack stops being held and leaves the pantry's
   inventory, keeping its quantity, batches, costs and change history. It moves
   no stock, so it writes no consumption record and changes no usage or waste
-  total.
-  
-  There is no client-facing permanent delete — destroying a stack is
-  adminPurgePantryItems.
+  total. Data retention erases a removed stack later.
   """
   deletePantryItem(
     """The stack to remove"""
@@ -10678,13 +10686,13 @@ type Mutation {
   ): MarkStorageLocationAsDefaultResult!
   """
   Move every purchased line not yet stocked to the home's default pantry; home
-  lists only. The lines stay on the list, stamped
-  purchaseInfo.movedToPantryAt, so a repeat naming no line in its hints acts on
-  nothing (total: 0). A line a hint names that this purchase already stocked is
-  answered again with its stack and line, so a resend answers every line it
-  moved. summary.succeeded counts the lines this call moved; skipped is a line
-  this purchase had already stocked. A line whose catalog item was deleted is
-  re-resolved from its name.
+  lists only. Each moved line is stamped purchaseInfo.movedToPantryAt, and stays
+  on the list unless shouldRemoveFromList is set, so a repeat naming no line in
+  its hints acts on nothing (total: 0). A line a hint names that this purchase
+  already stocked is answered again with its stack and line, so a resend answers
+  every line it moved. summary.succeeded counts the lines this call moved;
+  skipped is a line this purchase had already stocked. A line whose catalog item
+  was deleted is re-resolved from its name.
   """
   movePurchasedItemsToPantry(
     """The list, with optional id hints and the viewer's date"""
@@ -11158,9 +11166,8 @@ type Mutation {
   ): UpsertExternalRecipeResult!
   """
   Add or update an item-specific unit conversion. An admin may write one on
-  any item and set source, confidence and isVerified. Anyone else may write
-  one only on their own PRIVATE item, with the defaults: a PUBLIC item answers
-  ForbiddenError, and another user's PRIVATE item NotFoundError.
+  any item. Anyone else may write one only on their own PRIVATE item: a PUBLIC
+  item answers ForbiddenError, and another user's PRIVATE item NotFoundError.
   """
   upsertItemUnitConversion(
     """The item, its two units and the ratio between them"""
@@ -11727,7 +11734,7 @@ enum NotificationType {
   """Confirms that a recipe has been saved to the user's collection"""
   RECIPE_SAVED
   """
-  Items the household usually buys are predicted to run out within two days; gated by `lowStockAlerts`
+  Items the household usually buys are predicted to run out within two days; gated by `isLowStockAlertsEnabled`
   """
   RUNNING_LOW
   """Other participants changed the items on a shared shopping list"""
@@ -12182,7 +12189,7 @@ type Pantry {
     """Page size: default 20, at most 100"""
     first: Int = 20
     """
-    Sort order; most recently added first when omitted. Fields apply in the order createdAt, addedAt, itemName, currentQuantity, expiresOn, not request order
+    Sort order; most recently added first when omitted. Fields apply in the order createdAt, addedAt, itemName, quantity, expiresOn, not request order
     """
     orderBy: [PantryItemOrder!]
   ): PantryItemConnection!
@@ -12264,7 +12271,7 @@ type Pantry {
 }
 
 """
-Other members changed pantry items in one 15-minute window (NEW_ITEM_ADDED, ITEM_UPDATED, ITEM_DELETED; the type says which).
+Other members changed pantry items (NEW_ITEM_ADDED, ITEM_UPDATED, ITEM_DELETED; the type says which).
 """
 type PantryChangeNotificationData {
   """The display names of who made the changes."""
@@ -12407,6 +12414,17 @@ type PantryItem {
   """The stack's id: one item, in one unit, in one pantry"""
   id: ID!
   """
+  The date expiresOn would become if the whole stack were moved to the freezer: what
+  updatePantryItem writes for a move made on or before expiresOn, whichever day that
+  is. Null when the stack is already kept frozen, when the food should not be frozen
+  or its freezer life is unknown, and when freezing gives no later date.
+  """
+  ifFrozenExpiresOn: LocalDate
+  """
+  The kind ifFrozenExpiresOn would have; null exactly when there is no such date
+  """
+  ifFrozenExpiryKind: ExpiryKind
+  """
   The photo this entry shows (EntryImage gives the order). Null when there is none.
   """
   image: EntryImage
@@ -12428,8 +12446,9 @@ type PantryItem {
   """
   isWholePortionsOnly: Boolean!
   """
-  The catalog item this stack is of. When itemUpc matches one of its product
-  variants, it carries that variant's details, such as its images.
+  The catalog item this stack is of. When the barcode the stack was added by
+  matches one of its product variants, it carries that variant's details, such
+  as its images.
   """
   item: Item!
   """The id of the catalog item this stack is of"""
@@ -12646,6 +12665,15 @@ type PantryItemBatch {
   expiryKind: ExpiryKind
   """The batch's id"""
   id: ID!
+  """
+  The date expiresOn would become if the batch's stack were moved to the freezer, as
+  PantryItem.ifFrozenExpiresOn; null too when the batch holds no stock.
+  """
+  ifFrozenExpiresOn: LocalDate
+  """
+  The kind ifFrozenExpiresOn would have; null exactly when there is no such date
+  """
+  ifFrozenExpiryKind: ExpiryKind
   """
   True when a person stated expiresOn (typed it, or it was read from what was
   bought). Opening never moves a stated date; an estimated one is brought
@@ -12934,8 +12962,8 @@ type PantryItemSuggestion {
   soon), the unit a removed stack used, else one the item is bought or
   tracked in (its preferred tracking unit, else its oldest retail unit),
   never a base measure such as a gram. Null when the item has none; an add
-  naming no unit then lands where resolveTrackingUnit puts it (the pantry's
-  unit for the item, the item's tracking or retail unit, else a count).
+  naming no unit then lands in the pantry's unit for the item, else the item's
+  tracking or retail unit, else a count.
   """
   defaultUnitId: ID
   """Unique suggestion ID (itemId or pantryItemId depending on source)"""
@@ -13609,9 +13637,9 @@ type PriceEstimate {
 
 """
 Whether a household has price data enough for the app to offer prices, read
-over the last 90 days. Enough is either: receiptDays at least 3 or
-recordedPrices at least 10, with knownStores at least 1; or pricedLines at
-least half of comparableLines.
+over the last 90 days. Enough is either: receipts on at least 3 days or
+at least 10 recorded prices, with at least one known store; or a price for at
+least half of the open lines that can be compared.
 """
 type PriceReadiness {
   """Whether the price data is enough, by the rule above"""
@@ -14461,9 +14489,8 @@ type Query {
     id: ID!
   ): Pantry
   """
-  Fetch a single pantry item by its ID; null when no stack carries it. On the
-  admin surface this is how one stack and its usageRecords (with
-  adjustmentKind) are read directly.
+  Fetch a single pantry item by its ID; null when no stack carries it. Its
+  usageRecordsConnection reads the stack's ledger.
   """
   pantryItem(
     """The id of the PantryItem to read"""
@@ -16032,10 +16059,9 @@ type RecipeFieldChange {
 }
 
 """
-Filter criteria for recipe list queries (adminRecipesConnection,
-searchRecipesConnection). A field marked with queries applies to those only;
-the others apply to both. The searchRecipesConnection filters mirror the
-Spoonacular complexSearch parameters:
+Filter criteria for recipe list queries. On searchRecipesConnection every
+field but includeDeleted applies, and these mirror the Spoonacular
+complexSearch parameters:
   - diets               -> recipe must match ALL selected, a stricter diet's
                            tag counting (VEGAN matches VEGETARIAN)
   - intolerances        -> exclude recipes containing ANY selected intolerance
@@ -16045,19 +16071,25 @@ Spoonacular complexSearch parameters:
   - maxReadyTimeMinutes -> maxReadyTime: the longest total time
 """
 input RecipeFilters {
-  """Cuisines to match any of (searchRecipesConnection)"""
+  """Cuisines to match any of"""
   cuisines: [Cuisine!]
   """
-  Diets every recipe must hold; a recipe tagged with a stricter diet counts (searchRecipesConnection)
+  Diets every recipe must hold; a recipe tagged with a stricter diet counts
   """
   diets: [Diet!]
-  """Filter by difficulty"""
+  """
+  Filter by difficulty. The external catalog states none, so searchRecipesConnection then answers only recipes the API holds
+  """
   difficulty: Difficulty
-  """Include soft-deleted recipes (adminRecipesConnection)"""
+  """
+  Include soft-deleted recipes. Without effect on searchRecipesConnection, which never answers one
+  """
   includeDeleted: Boolean
-  """Intolerances to exclude (searchRecipesConnection)"""
+  """Intolerances to exclude"""
   intolerances: [Intolerance!]
-  """Maximum total ready time in minutes (searchRecipesConnection)"""
+  """
+  Maximum total ready time in minutes; a recipe stating no time is left out
+  """
   maxReadyTimeMinutes: Int
   """
   Only recipes stating a category that suits this meal, as recipeSuggestions
@@ -16072,8 +16104,9 @@ input RecipeFilters {
   """
   recipeCategory: RecipeCategory
   """
-  Filter by status. `adminRecipesConnection` with PENDING_REVIEW is the
-  moderation queue.
+  Filter by status. searchRecipesConnection reads the caller's own recipes at
+  any status and everyone else's only once published, so another status than
+  PUBLISHED selects among the caller's own and leaves out the external catalog.
   """
   status: RecipeStatus
 }
@@ -16671,7 +16704,7 @@ type RecipeRevision {
   """When the revision last changed: an author edit or a decision"""
   updatedAt: DateTime!
   """
-  Bumped by every author edit; approveRecipeRevision names the version reviewed.
+  Bumped by every author edit, so an approval applies only to the version reviewed.
   """
   version: Int!
 }
@@ -17985,11 +18018,13 @@ type SharedDietaryRestriction {
 }
 
 """
-Other participants changed a shared list's items in one 15-minute window (SHARED_LIST_CHANGED).
+Other participants changed a shared list's items (SHARED_LIST_CHANGED). While unread it is updated under its id, covering everything since it was first sent.
 """
 type SharedListChangedNotificationData {
   """The display names of who made the changes."""
   actorNames: [String!]!
+  """How many of the list's lines changed, each counted once."""
+  changeCount: Int!
   """The list's name when the notification was sent."""
   listName: String!
 }
@@ -20068,9 +20103,7 @@ enum TemplateCategory {
   WEEKLY
 }
 
-"""
-A test notification the recipient sent themselves (sendTestNotification), of any type.
-"""
+"""A test notification the recipient sent themselves, of any type."""
 type TestNotificationData {
   """When the test was requested."""
   requestedAt: DateTime!
@@ -20195,7 +20228,7 @@ enum TopLevelErrorCode {
   """A write named a related record that does not exist"""
   DB_CONSTRAINT_VIOLATION
   """
-  A feature the operation needs is OFF for the caller. Carries feature, the FeatureFlagName. Retrying cannot fix it: re-read myFeatureFlags and hide the feature. Clients must not sign the user out.
+  A feature the operation needs is OFF for the caller. Carries feature, the FeatureFlagName. Retrying cannot fix it: re-read User.featureFlags and hide the feature. Clients must not sign the user out.
   """
   FEATURE_DISABLED
   """
@@ -21176,10 +21209,8 @@ input UpdateItemInput {
   """
   media: MediaAssetsInput
   """
-  Client-settable item metadata. Deliberately narrower than the stored
-  `Item.metadata`: the moderation and audit keys on that column
-  (`rejectionReason`, `flagReason`, `mergedFrom`) are written by the server
-  and are not accepted here.
+  Client-settable item metadata. The moderation and audit keys the server
+  keeps beside it are not accepted here.
   """
   metadata: ItemMetadataInput
   """
@@ -22439,10 +22470,7 @@ the variant can be discriminated.
 """
 union UpsertExternalRecipeResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | UpsertExternalRecipePayload | ValidationError
 
-"""
-Input for adding or updating item-specific unit conversion.
-Admin-only fields (source, confidence, isVerified) are ignored for non-admin users.
-"""
+"""Input for adding or updating item-specific unit conversion."""
 input UpsertItemUnitConversionInput {
   """
   How many toUnit one fromUnit equals (120 for 1 cup of flour = 120 g); greater than 0
@@ -23178,7 +23206,7 @@ enum ViolationSeverity {
 Where a violation stands. Only a CONFIRMED violation counts against the user.
 """
 enum ViolationStatus {
-  """A moderator's finding; counted in violationCount."""
+  """A moderator's finding; counted on the user's moderation record."""
   CONFIRMED
   """No violation, or a confirmed one overturned; not counted."""
   DISMISSED

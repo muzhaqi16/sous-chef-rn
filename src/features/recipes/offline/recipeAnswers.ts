@@ -30,8 +30,10 @@ const APP_SOURCES = {
   RECEIPT: 'RECEIPT',
   SPOONACULAR: 'SPOONACULAR',
   TASTY: 'TASTY',
+  TRADER_JOES: 'TRADER_JOES',
   USDA: 'USDA',
   USER_CREATED: 'USER_CREATED',
+  WHOLE_FOODS: 'WHOLE_FOODS',
 } satisfies Record<ExternalSource, CatalogSource> &
   Record<CatalogSource, ExternalSource>;
 
