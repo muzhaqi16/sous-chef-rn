@@ -94,6 +94,28 @@ describe('SaveRecipeSheet', () => {
     });
   });
 
+  it.each([
+    ['typed and not created yet', () => undefined, 'Weeknight'],
+    [
+      'typed, then another picked',
+      () => fireEvent.press(screen.getByText('Dinner')),
+      'Dinner',
+    ],
+  ])('files it by a new folder name %s', async (_, then, folder) => {
+    render(<SaveRecipeSheet {...defaultProps} />);
+    fireEvent.press(screen.getByText(t('labels.createNewFolder')));
+    fireEvent.changeText(
+      screen.getByPlaceholderText(t('labels.enterFolderName')),
+      ' Weeknight ',
+    );
+    then();
+    await save();
+
+    expect(defaultProps.onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ folder }),
+    );
+  });
+
   it('stays open with what was typed when the save is refused', async () => {
     defaultProps.onSave.mockResolvedValueOnce(false);
     render(<SaveRecipeSheet {...defaultProps} />);

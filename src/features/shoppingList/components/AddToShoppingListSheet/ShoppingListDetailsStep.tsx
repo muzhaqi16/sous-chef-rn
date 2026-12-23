@@ -30,12 +30,11 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#features/shoppingList/domain/noteLimit';
 
 interface ShoppingListDetailsStepProps {
   shoppingListId: string | undefined;
   prefilledItemName?: string;
-  /** Refetch used by the add hook's cache-update fallback (suggestions list). */
   /** `back` when it opened from the search, `close` when the sheet opened here. */
   leading: 'back' | 'close';
   /** What the leading button does. */

@@ -50,6 +50,7 @@ export function useRecipeHeaderActions(
     saving,
     updatingFolderTags,
     handleSaveRecipe,
+    handleUpdateFolder,
   } = detail;
   const busy = saving || updatingFolderTags;
 
@@ -76,10 +77,12 @@ export function useRecipeHeaderActions(
       : null;
   const status: RecipeStatus = displayData?.status ?? 'DRAFT';
 
-  // Saved in Favorites: manage it. Otherwise one press saves it there.
+  // Saved in Favorites: manage it. Otherwise one press files it there, a move
+  // for one saved in no folder, as saving it again keeps the save it has.
   const handleHeartPress = () => {
     if (busy) return;
     if (isInFavorites) openSheet({ type: 'manage' });
+    else if (isSaved) void handleUpdateFolder(DEFAULT_RECIPE_FOLDER);
     else void handleSaveRecipe(DEFAULT_RECIPE_FOLDER);
   };
 

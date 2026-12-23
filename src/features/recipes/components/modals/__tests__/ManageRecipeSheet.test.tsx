@@ -155,5 +155,15 @@ describe('ManageRecipeSheet', () => {
     });
     expect(defaultProps.onRemove).toHaveBeenCalledTimes(1);
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
+
+    // The sheet's fields lose focus as it closes, over a save already gone.
+    const notes = screen.getByLabelText(t('manageRecipe.notes'));
+    const tag = screen.getByPlaceholderText(t('manageRecipe.tagsPlaceholder'));
+    fireEvent.changeText(notes, 'Less salt');
+    fireEvent(notes, 'blur', { nativeEvent: {} });
+    fireEvent.changeText(tag, 'weeknight');
+    fireEvent(tag, 'blur', { nativeEvent: {} });
+    expect(defaultProps.onUpdateNotes).not.toHaveBeenCalled();
+    expect(defaultProps.onUpdateTags).not.toHaveBeenCalled();
   });
 });

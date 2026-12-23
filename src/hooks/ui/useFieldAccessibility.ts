@@ -39,10 +39,9 @@ export function useFieldAccessibility({
 }
 
 /**
- * `useFieldAccessibility` for a field with a visible label. TalkBack speaks an
- * edit field's text or placeholder in place of its name, and names it only
- * through the view that labels it, so on Android that view speaks "required"
- * and the error too. VoiceOver reads them on the field, and the label beside it.
+ * `useFieldAccessibility` for a field with a visible label. TalkBack names an
+ * edit field only through the view that labels it, so on Android that view
+ * speaks "required" and the error too; VoiceOver reads them on the field.
  */
 export function useLabelledField(input: FieldAccessibilityInput) {
   const { label, required, error } = input;

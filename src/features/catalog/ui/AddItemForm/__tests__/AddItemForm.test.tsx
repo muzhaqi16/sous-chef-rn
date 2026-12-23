@@ -27,6 +27,7 @@ import type {
 import AddItemForm from '../AddItemForm';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { InFormSheet } from '#/test-utils/inFormSheet';
+import { inOneBatch } from '#/test-utils/inOneBatch';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import {
   createItemSchema,
@@ -173,6 +174,24 @@ describe('an edit', () => {
     await save();
 
     expect(sent()).toMatchObject({ brandName: 'Oatly' });
+    expect(sent().brandId).toBeUndefined();
+  });
+
+  it('sends a brand typed over the picked one by its name when Save follows at once', async () => {
+    openForm({
+      mode: 'directEdit',
+      initialData: { name: 'Oat milk', brandId: 'brand-1', vendor: 'Oatly' },
+    });
+
+    await inOneBatch(() => {
+      fireEvent.changeText(
+        screen.getByPlaceholderText(t('addItemForm.fields.vendor.placeholder')),
+        'Minor Figures',
+      );
+      fireEvent.press(screen.getByLabelText(t('labels.saveChanges')));
+    });
+
+    expect(sent()).toMatchObject({ brandName: 'Minor Figures' });
     expect(sent().brandId).toBeUndefined();
   });
 

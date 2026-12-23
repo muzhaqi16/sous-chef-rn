@@ -87,8 +87,8 @@ type TabFieldGroups = {
 
 export const buildTabFieldGroups = (
   t: Translate<'catalog'>,
-  setSelectedBrandId: (id: string | null) => void,
-  setSelectedStoreId: (id: string | null) => void,
+  onBrandSelected: (id: string | null) => void,
+  onStoreSelected: (id: string | null) => void,
   mode: AddItemFormMode,
   onScanUpc: (() => void) | undefined,
 ): Record<PageName, TabFieldGroups> => {
@@ -113,7 +113,7 @@ export const buildTabFieldGroups = (
     component: 'brandAutocomplete',
     props: {
       componentType: 'autocomplete',
-      onBrandSelected: setSelectedBrandId,
+      onBrandSelected,
     },
   };
 
@@ -150,7 +150,7 @@ export const buildTabFieldGroups = (
     component: 'storeAutocomplete',
     props: {
       componentType: 'autocomplete',
-      onStoreSelected: setSelectedStoreId,
+      onStoreSelected,
     },
   };
 

@@ -199,6 +199,11 @@ describe('a recipe the device holds', () => {
     expect(screen.getByText(t('recipes.noReviews'))).toBeOnTheScreen();
 
     await openTheSheet();
+    expect(screen.getByText(t('recipes.commentOptional'))).toHaveProp(
+      'nativeID',
+      screen.getByPlaceholderText(t('recipes.reviewPlaceholder')).props
+        .accessibilityLabelledBy,
+    );
     await pressLabel(t('recipes.submitReview'));
     expect(screen.getByText(t('recipes.ratingRequired'))).toBeOnTheScreen();
     expect(server.requestsFor(CreateRecipeReviewDocument)).toEqual([]);

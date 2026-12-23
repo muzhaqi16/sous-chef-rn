@@ -37,7 +37,10 @@ describe('AddStorageLocationSheet', () => {
   it('names the sheet and the field', () => {
     render(sheet());
     expect(screen.getByText(t('labels.addLocation'))).toBeTruthy();
-    expect(screen.getByText(t('addStorageLocation.locationName'))).toBeTruthy();
+    expect(screen.getByText(t('addStorageLocation.locationName'))).toHaveProp(
+      'nativeID',
+      nameInput().props.accessibilityLabelledBy,
+    );
     expect(screen.getByText(/You can edit details later/)).toBeTruthy();
   });
 

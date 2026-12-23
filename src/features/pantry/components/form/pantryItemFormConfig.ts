@@ -1,7 +1,6 @@
 import type { FieldNamesMarkedBoolean } from 'react-hook-form';
 import { translateIn } from '#i18n';
 import { object, string } from 'yup';
-import type { UnitType } from '#domain/measure';
 import { editedAmount } from '#entities/pantryItem/domain/editedAmount';
 import {
   STORAGE_STATES,
@@ -38,6 +37,8 @@ export interface PantryItemFormValues {
 
   quantityInput?: string;
   unit: string; // Tracking unit (for counting items)
+  /** The unit picked, or the stack's own; blank for a typed one. */
+  unitId?: string;
 
   tags?: string[];
 
@@ -61,21 +62,6 @@ export interface PantryItemFormValues {
 export type PantryItemFormDirty = Partial<
   Readonly<FieldNamesMarkedBoolean<PantryItemFormValues>>
 >;
-
-/** The unit the amount is counted in, as picked or as the stack holds it. */
-export interface UnitSelection {
-  id: string | null;
-  name: string | null;
-  symbol: string | null;
-  type: UnitType | null;
-}
-
-export const emptyUnitSelection: UnitSelection = {
-  id: null,
-  name: null,
-  symbol: null,
-  type: null,
-};
 
 type FieldName = keyof PantryItemFormValues;
 
@@ -125,6 +111,7 @@ export const editItemSchema = object({
       return value === seed || withinQuantityCap(value);
     }),
   unit: string(), // Tracking unit
+  unitId: string(),
   minQuantity: string(),
   restockQuantity: string(),
   // All-or-nothing: `usePantryItemSubmission` drops the weight unless BOTH a
@@ -195,6 +182,7 @@ export function pantryItemFormValues(item: FilledFrom): PantryItemFormValues {
     itemName: item.name,
     quantityInput: formatQuantityForInput(edited.quantity) || '1',
     unit: unitLabel(edited.unit),
+    unitId: edited.unit.id,
     minQuantity: decimalQuantityInput(item.minQuantity),
     restockQuantity: decimalQuantityInput(item.restockQuantity),
     brand: item.brandName ?? '',

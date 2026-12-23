@@ -45,6 +45,7 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
+import { inOneBatch } from '#/test-utils/inOneBatch';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import { PantryItemForm } from '../PantryItemForm';
 import {
@@ -397,6 +398,28 @@ describe('the quantity', () => {
     ]);
   });
 
+  it('saves the amount in the field when Save follows the typing at once', async () => {
+    openForm();
+    goTo('Inventory');
+
+    await inOneBatch(() => {
+      fireEvent.changeText(
+        screen.getByTestId(pantryTestIDs.editItemQuantityInput),
+        '2',
+      );
+      fireEvent.press(saveButton());
+    });
+    await server.requested(UpdatePantryItemQuantityDocument);
+
+    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          quantity: { value: '2', unit: { id: 'unit-kg' } },
+        }),
+      }),
+    ]);
+  });
+
   // The seeded amount reaches the schema through the resolver's context.
   it('refuses an amount changed to nothing left, on the field', async () => {
     openForm();
@@ -420,6 +443,26 @@ describe('the quantity', () => {
 
     expect(screen.queryByText(t('errors.invalidQuantity'))).toBeNull();
     expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([]);
+  });
+
+  it('previews a change to a known unit typed just before Save', async () => {
+    openForm();
+    goTo('Inventory');
+
+    await inOneBatch(() => {
+      fireEvent.changeText(
+        screen.getByTestId(pantryTestIDs.editItemUnitPicker),
+        'stick',
+      );
+      fireEvent.press(saveButton());
+    });
+    await server.receives(PantryItemUnitChangePreviewDocument);
+
+    expect(
+      server.requestsFor(PantryItemUnitChangePreviewDocument),
+    ).toContainEqual({
+      input: expect.objectContaining({ trackingUnit: { id: 'unit-stick' } }),
+    });
   });
 
   it('previews a change to the unit picked from the search', async () => {

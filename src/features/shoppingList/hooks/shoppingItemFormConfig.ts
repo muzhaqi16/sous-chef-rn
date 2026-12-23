@@ -7,7 +7,7 @@ import {
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#features/shoppingList/domain/noteLimit';
 import { parseFractionalInput } from '#utils/fractionUtils';
 
 const t = translateIn('shoppingList');

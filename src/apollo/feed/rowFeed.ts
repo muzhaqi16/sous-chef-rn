@@ -1,10 +1,11 @@
-import type { DocumentNode } from '@apollo/client';
+import type { ApolloClient, DocumentNode } from '@apollo/client';
 import {
   SyncPageStatus,
   type SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import {
   deletePosition,
+  lastCursorOf,
   writePosition,
   writeReach,
 } from '#replica/localReplica';
@@ -22,7 +23,11 @@ import type {
 } from '#replica/rowWrites';
 import { getResolvedLanguage } from '#i18n';
 import { isRecord } from '#utils/isRecord';
-import { readWholeScopes, type SnapshotsPage } from './readWholeScopes';
+import {
+  readWholeScopes,
+  STOPPED_TO_WAIT,
+  type SnapshotsPage,
+} from './readWholeScopes';
 import { replicaNow } from '#replica/replicaClock';
 import {
   feedAppliedOf,
@@ -33,7 +38,12 @@ import {
   rawQuery,
   textOf,
 } from './rowFeedParts';
-import type { FeedAdapter, FeedPage, FeedScopeCursor } from './types';
+import type {
+  FeedAdapter,
+  FeedAnswer,
+  FeedPage,
+  FeedScopeCursor,
+} from './types';
 
 /** A `syncSnapshots` page as the scope's document answers it, untyped. */
 function snapshotsPageOf(page: unknown): SnapshotsPage<unknown> | null {
@@ -113,7 +123,6 @@ function pageOf(
   entry: Record<string, unknown>,
   readAt: number,
   poked: ReadonlySet<string>,
-  reachedBefore: Map<string, readonly ReachedRow[]>,
 ): FeedPage {
   const scopeId = textOf(isRecord(entry.scope) ? entry.scope.id : null) ?? '';
   const cursor = textOf(entry.cursor);
@@ -121,11 +130,6 @@ function pageOf(
   const changed = feedRowsOf(spec.tables, entry.changed);
   const removed = feedRemovalsOf(spec.tables, entry.removed);
   const applied = feedAppliedOf(entry.applied);
-  const reached = feedReachedOf(spec.tables, applied);
-  // The full read it asks for shows these writes and does not name them.
-  if (status === SyncPageStatus.ResyncRequired) {
-    reachedBefore.set(scopeId, reached);
-  }
   const reportsArrivals = poked.has(scopeId) && spec.arrived !== undefined;
   return {
     scopeId,
@@ -138,7 +142,7 @@ function pageOf(
       const fresh = reportsArrivals ? unheld(store, changed) : [];
       rows.applyServer({
         rows: changed,
-        reached,
+        reached: feedReachedOf(spec.tables, applied),
         removed,
         readAt,
         also: tx => {
@@ -150,6 +154,49 @@ function pageOf(
   };
 }
 
+/**
+ * The rows the waiting writes have reached since each scope was last read. A
+ * full read shows those writes and names none, so it asks here once it has its
+ * rows; a scope never read has no place to ask from.
+ */
+async function reachedSince(
+  client: ApolloClient,
+  spec: RowFeedSpec,
+  store: RowStore,
+  ids: readonly string[],
+  mayAsk: () => boolean,
+): Promise<FeedAnswer<ReadonlyMap<string, readonly ReachedRow[]>>> {
+  const reached = new Map<string, ReachedRow[]>();
+  let from = ids.flatMap(id => {
+    const cursor = lastCursorOf(store, id);
+    return cursor ? [{ kind: spec.kind, id, cursor }] : [];
+  });
+  while (from.length > 0) {
+    if (!mayAsk()) return { error: STOPPED_TO_WAIT };
+    const { data, error } = await rawQuery(client, spec.changes, {
+      input: { scopes: from },
+    });
+    const pages = data?.syncChanges;
+    if (error || !Array.isArray(pages)) {
+      return { error: error ?? new Error('No changes page') };
+    }
+    from = pages.flatMap((page: unknown) => {
+      if (!isRecord(page)) return [];
+      const id = textOf(isRecord(page.scope) ? page.scope.id : null);
+      if (!id) return [];
+      reached.set(id, [
+        ...(reached.get(id) ?? []),
+        ...feedReachedOf(spec.tables, feedAppliedOf(page.applied)),
+      ]);
+      const cursor = textOf(page.cursor);
+      return page.hasMore === true && cursor
+        ? [{ kind: spec.kind, id, cursor }]
+        : [];
+    });
+  }
+  return { data: reached };
+}
+
 /** A scope's feed over the replica. */
 function rowFeedAdapter(
   spec: RowFeedSpec,
@@ -157,8 +204,6 @@ function rowFeedAdapter(
   store: RowStore,
 ): FeedAdapter {
   const { fillsLater } = spec;
-  /** What a pull that asked for a full read said this device's writes reached. */
-  const reachedBefore = new Map<string, readonly ReachedRow[]>();
   return {
     kind: spec.kind,
 
@@ -181,13 +226,13 @@ function rowFeedAdapter(
       return {
         data: pages.flatMap((page: unknown) =>
           isRecord(page)
-            ? [pageOf(spec, rows, store, page, readAt, poked, reachedBefore)]
+            ? [pageOf(spec, rows, store, page, readAt, poked)]
             : [],
         ),
       };
     },
 
-    async snapshots(client, ids, mayAsk) {
+    async snapshots(client, ids, mayAsk = () => true) {
       const readAt = replicaNow();
       // Names come back in the language asked, which the position records.
       const language = getResolvedLanguage();
@@ -202,6 +247,18 @@ function rowFeedAdapter(
           ? { error: error ?? new Error('No snapshot page') }
           : { data: page };
       }, mayAsk);
+      const current = answer.data.flatMap(({ id, status }) =>
+        status === SyncPageStatus.Current ? [id] : [],
+      );
+      const reached: FeedAnswer<ReadonlyMap<string, readonly ReachedRow[]>> =
+        rows.pending().length > 0
+          ? await reachedSince(client, spec, store, current, mayAsk)
+          : { data: new Map() };
+      if (!reached.data) {
+        // Landed without it, a write already in these rows would count twice.
+        return { data: [], error: reached.error };
+      }
+      const reachedIn = reached.data;
       return {
         error: answer.error,
         data: answer.data.map(({ id, status, cursor, rows: entries }) => {
@@ -218,7 +275,7 @@ function rowFeedAdapter(
             replace: () => {
               rows.applyServer({
                 rows: landed,
-                reached: reachedBefore.get(id),
+                reached: reachedIn.get(id),
                 removed: spec
                   .rowsOf(store, id)
                   .filter(
@@ -234,7 +291,6 @@ function rowFeedAdapter(
                   }
                 },
               });
-              reachedBefore.delete(id);
             },
           };
         }),
@@ -246,7 +302,6 @@ function rowFeedAdapter(
         removed: spec.rowsOf(store, id),
         also: tx => deletePosition(tx, id),
       });
-      reachedBefore.delete(id);
       spec.evicted?.(id);
     },
 

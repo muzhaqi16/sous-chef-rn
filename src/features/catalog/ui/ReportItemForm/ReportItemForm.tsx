@@ -14,6 +14,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
 import { CachedImage } from '#components/atoms/CachedImage';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useReportItem } from '#features/catalog/hooks/useReportItem';
 import { MIN_EDIT_REASON_LENGTH } from '#features/catalog/utils/itemValidation';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -56,6 +57,9 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
     if (closeGuard) closeGuard.requestClose(onClose);
     else onClose();
   };
+  const { labelProps, inputProps } = useLabelledField({
+    label: t('reportItem.reasonLabel'),
+  });
   const reasonTooShort = trimmedReason.length < MIN_EDIT_REASON_LENGTH;
 
   const onlyCandidateId =
@@ -146,13 +150,15 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
               )}
             </View>
             <View style={styles.field}>
-              <Text role="label">{t('reportItem.reasonLabel')}</Text>
+              <Text role="label" {...labelProps}>
+                {t('reportItem.reasonLabel')}
+              </Text>
               <ThemedTextInput
+                {...inputProps}
                 style={styles.reasonInput}
                 value={reason}
                 onChangeText={setReason}
                 placeholder={t('reportItem.reasonPlaceholder')}
-                accessibilityLabel={t('reportItem.reasonLabel')}
                 multiline
                 numberOfLines={3}
                 editable={!loading}

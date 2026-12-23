@@ -102,9 +102,11 @@ export function feedReachedOf(
   applied: readonly FeedApplied[],
 ): ReachedRow[] {
   const tableOf = tableNamesOf(tables);
-  return applied.flatMap(({ operationId, entityType, entityId }) => {
+  return applied.flatMap(({ operationId, entityType, entityId, version }) => {
     const table = tableOf.get(entityType);
-    return table ? [{ writeId: operationId, table, id: entityId }] : [];
+    return table
+      ? [{ writeId: operationId, table, id: entityId, version }]
+      : [];
   });
 }
 

@@ -142,12 +142,14 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
     });
   }
 
-  /** Why an action can't run: the role it needs, once the role is known. */
-  const unknownRole = apiUnavailable
+  const notRead = apiUnavailable
     ? t('errors.codes.needsConnection')
     : t('labels.loading');
+  /** Why an action can't run: the role it needs, once the role is known. */
   const reasonWithout = (allowed: boolean, needsRole: string) =>
-    allowed ? undefined : permissions.known ? needsRole : unknownRole;
+    allowed ? undefined : permissions.known ? needsRole : notRead;
+  const nutritionUnread =
+    figures.state === 'error' ? t('dataState.errorTitle') : notRead;
 
   return (
     <Sheet
@@ -244,6 +246,9 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
                 : t('mealPlanSettings.viewNutrition')
             }
             description={t('mealPlanSettings.viewNutritionDesc')}
+            disabledReason={
+              figures.nutritionSummary ? undefined : nutritionUnread
+            }
             onPress={() => setShowNutrition(prev => !prev)}
           />
         )}

@@ -370,6 +370,47 @@ describe('a server copy that holds a write still waiting', () => {
 
     expect(shown('b')).toMatchObject({ name: 'Green tea' });
   });
+
+  it('shows the write over a copy from before the version it left', () => {
+    const tag = write('Tag', { id: 'a', tag: 'dairy' });
+    rows.begin(tag);
+
+    rows.applyServer({
+      rows: [tagged(4, [])],
+      reached: [{ writeId: tag.id, table: 'line', id: 'a', version: 5 }],
+    });
+
+    expect(shown('a')?.tags).toEqual(['dairy']);
+  });
+
+  it('shows a row someone put back after the removal, before and after its answer', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.applyServer({
+      rows: [server({ id: 'a', version: 5, name: 'Milk' })],
+      reached: reachedBy(remove.id),
+    });
+    expect(shown('a')).toMatchObject({ version: 5 });
+
+    rows.confirm(remove.id, { line: { __typename: 'Line', id: 'a' } });
+    expect(shown('a')).toMatchObject({ version: 5 });
+    expect(shadows()).toEqual([]);
+  });
+
+  it('keeps a removed row away when the copy no longer holds it', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.applyServer({
+      removed: [{ table: 'line', id: 'a' }],
+      reached: reachedBy(remove.id),
+    });
+    expect(shown('a')).toBeNull();
+
+    rows.confirm(remove.id, { line: { __typename: 'Line', id: 'a' } });
+    expect(shown('a')).toBeNull();
+  });
 });
 
 describe("a write's commit", () => {

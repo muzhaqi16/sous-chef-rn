@@ -63,7 +63,7 @@
     "nameRequired": "Location name is required",
     "locationName": "Location name",
     "namePlaceholder": "e.g., Kitchen cabinet, Garage shelf",
-    "hintText": "You can edit details later in Settings > Storage locations"
+    "hintText": "You can edit details later in your home, under Storage locations"
   },
   "addItemSheet": {
     "allAdded": "All added",

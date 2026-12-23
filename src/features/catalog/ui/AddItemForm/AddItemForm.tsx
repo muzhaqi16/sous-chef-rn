@@ -192,12 +192,6 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
   initialData,
   onScanUpc,
 }) => {
-  const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
-  const [seededBrandId, setSeededBrandId] = useState<string | undefined>(
-    undefined,
-  );
-  const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
-
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
   const [unitEntries, setUnitEntries] = useState<UnitEntry[]>([]);
   const [netWeightEntries, setNetWeightEntries] = useState<NetWeightEntry[]>(
@@ -236,7 +230,9 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       shelfLifeOpenedDays: undefined,
       baseDimension: '',
       vendor: '',
+      brandId: '',
       storeName: '',
+      storeId: '',
       isFoodStampItem: false,
       isFsaEligible: false,
       editReason: '',
@@ -257,6 +253,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       if (initialData.name) values.name = initialData.name;
       if (initialData.description) values.description = initialData.description;
       if (initialData.upc) values.upc = initialData.upc;
+      if (initialData.brandId) values.brandId = initialData.brandId;
       if (initialData.vendor) values.vendor = initialData.vendor;
       if (initialData.imageUrl) values.imageUrl = initialData.imageUrl;
       const type = ITEM_TYPES.find(value => value === initialData.type);
@@ -280,26 +277,6 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
     return values;
   };
 
-  // Once per incoming brandId: re-seeding would undo the null
-  // BrandAutocompleteField sets when the user types a different brand, pinning
-  // the original brand id to the new name.
-  if (initialData?.brandId && seededBrandId !== initialData.brandId) {
-    setSeededBrandId(initialData.brandId);
-    setSelectedBrandId(initialData.brandId);
-  }
-
-  const TAB_FIELDS = buildTabFieldGroups(
-    t,
-    setSelectedBrandId,
-    setSelectedStoreId,
-    mode,
-    onScanUpc,
-  );
-  const fieldsOn = (page: PageName) => {
-    const { primary, advanced } = TAB_FIELDS[page];
-    return [...primary, ...advanced];
-  };
-
   const {
     control,
     handleSubmit,
@@ -316,11 +293,28 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
 
+  const TAB_FIELDS = buildTabFieldGroups(
+    t,
+    brandId => setValue('brandId', brandId ?? '', { shouldDirty: true }),
+    storeId => setValue('storeId', storeId ?? '', { shouldDirty: true }),
+    mode,
+    onScanUpc,
+  );
+  const fieldsOn = (page: PageName) => {
+    const { primary, advanced } = TAB_FIELDS[page];
+    return [...primary, ...advanced];
+  };
+
   useEffect(() => {
     if (initialData?.upc) {
       setValue('upc', initialData.upc, { shouldValidate: true });
     }
   }, [initialData?.upc, setValue]);
+
+  // Once per incoming brand: a brand typed over it clears the id.
+  useEffect(() => {
+    if (initialData?.brandId) setValue('brandId', initialData.brandId);
+  }, [initialData?.brandId, setValue]);
 
   // The editor rows are the form's `netWeights` / `units` fields. Written on
   // every change rather than at submit: a field the resolver cannot see makes
@@ -365,15 +359,6 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       systemTags.push('fsa-eligible');
     }
 
-    let brandId: string | undefined;
-    let brandName: string | undefined;
-    if (selectedBrandId) {
-      brandId = selectedBrandId;
-      brandName = data.vendor;
-    } else if (data.vendor) {
-      brandName = data.vendor;
-    }
-
     const rows = await unitRowsById(data, resolveUnitId);
     if ('word' in rows) {
       openPageOf(rows.field);
@@ -393,8 +378,8 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       name: data.name,
       description: firstNonBlank(data.description),
       type: data.type ?? undefined,
-      brandId,
-      brandName: firstNonBlank(brandName),
+      brandId: firstNonBlank(data.brandId),
+      brandName: firstNonBlank(data.vendor),
       storageState: data.storageState ?? undefined,
       categoryIds:
         data.categoryIds && data.categoryIds.length > 0
@@ -408,7 +393,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       netWeights: netWeights.length > 0 ? netWeights : undefined,
       units: units.length > 0 ? units : undefined,
       sku: firstNonBlank(data.sku),
-      storeId: selectedStoreId ?? undefined,
+      storeId: firstNonBlank(data.storeId),
       baseDimension:
         data.baseDimension === '' ? undefined : data.baseDimension ?? undefined,
       editReason: firstNonBlank(data.editReason),

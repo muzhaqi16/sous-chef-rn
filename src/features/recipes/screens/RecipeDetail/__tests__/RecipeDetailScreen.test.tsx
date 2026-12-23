@@ -470,6 +470,19 @@ describe('saving it', () => {
     expect(screen.queryByText(t(stays))).not.toBeOnTheScreen();
   });
 
+  it('moves one saved in no folder to Favorites from the heart', async () => {
+    const server = await openRecipe({ saved: { folder: null } });
+
+    fireEvent.press(screen.getByLabelText(t('recipes.favoriteA11y')));
+    await server.requested(UpdateFavoriteRecipeDocument);
+
+    expect(server.requestsFor(UpdateFavoriteRecipeDocument)).toEqual([
+      { input: { recipeId: 'recipe-1', folder: 'Favorites' } },
+    ]);
+    expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([]);
+    expect(screen.getByLabelText(t('recipes.unfavoriteA11y'))).toBeTruthy();
+  });
+
   it('manages a favorite from its heart rather than saving it again', async () => {
     const server = await openRecipe({ saved: { folder: 'Favorites' } });
 

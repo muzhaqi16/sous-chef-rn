@@ -10,6 +10,7 @@ import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -85,6 +86,10 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
     }
   }, reportValidationErrors);
 
+  const { labelProps, inputProps } = useLabelledField({
+    label: t('addStorageLocation.locationName'),
+    error: fieldState.error?.message,
+  });
   const variantStyles = styles.useVariants({ error: !!fieldState.error });
 
   return (
@@ -104,11 +109,17 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
       </SheetHeaderSlot>
 
       <View>
-        <Text role="label" tone="secondary" style={variantStyles.label}>
+        <Text
+          role="label"
+          tone="secondary"
+          style={variantStyles.label}
+          {...labelProps}
+        >
           {t('addStorageLocation.locationName')}
         </Text>
 
         <ThemedTextInput
+          {...inputProps}
           ref={ref}
           style={variantStyles.input}
           defaultValue={field.value}

@@ -143,11 +143,25 @@ describe('the pantry feed over the replica', () => {
   });
 
   it.each([
-    ['a page', false],
-    ['the full read a page asks for', true],
+    { name: 'a page', read: 'page', cursorIn: 'sync_cursor' },
+    {
+      name: 'the full read a page asks for',
+      read: 'resync',
+      cursorIn: 'sync_cursor',
+    },
+    {
+      name: 'a full read no page asked for',
+      read: 'full',
+      cursorIn: 'sync_cursor',
+    },
+    {
+      name: 'a full read after the rows changed shape',
+      read: 'full',
+      cursorIn: 'lapsed_cursor',
+    },
   ])(
-    'takes a use still waiting for its answer off once, when %s holds it',
-    async (_name, resyncs) => {
+    'takes a use still waiting for its answer off once, when $name holds it',
+    async ({ read, cursorIn }) => {
       const drawn = {
         ...batch('b-1', 's-1'),
         version: 2,
@@ -167,7 +181,7 @@ describe('the pantry feed over the replica', () => {
           pulled([
             page(
               PANTRY,
-              resyncs
+              read === 'resync'
                 ? {
                     status: SyncPageStatus.ResyncRequired,
                     cursor: null,
@@ -179,6 +193,12 @@ describe('the pantry feed over the replica', () => {
         pantrySnapshot: () =>
           wholeList([stack('s-1'), drawn], { cursor: 'kept' }),
       });
+      heldReplica()?.transaction(tx =>
+        tx.read(
+          `INSERT INTO ${cursorIn} (scope_id, kind, cursor) VALUES (?, 'PANTRY', 'c0')`,
+          [PANTRY],
+        ),
+      );
       const rows = heldReplicaWrites();
       rows?.applyServer({
         rows: [
@@ -213,14 +233,14 @@ describe('the pantry feed over the replica', () => {
         )[0]?.held;
       expect(held()).toBe(10);
 
-      const pull = await pantryFeedOnStore.pull(client, [
-        { id: PANTRY, cursor: 'c0' },
-      ]);
-      if (resyncs) {
-        const read = await pantryFeedOnStore.snapshots(client, [PANTRY]);
-        read.data?.forEach(each => each.replace());
-      } else {
+      if (read === 'page') {
+        const pull = await pantryFeedOnStore.pull(client, [
+          { id: PANTRY, cursor: 'c0' },
+        ]);
         pull.data?.forEach(each => each.apply());
+      } else {
+        const whole = await pantryFeedOnStore.snapshots(client, [PANTRY]);
+        whole.data.forEach(each => each.replace());
       }
 
       expect(held()).toBe(10);

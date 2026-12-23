@@ -9,6 +9,7 @@ import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
 import type { MembershipRole } from '#entities/home/domain/home';
 import { Icon } from '#components/atoms/Icon';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { localizedErrorMessage } from '#services/errorService';
@@ -178,6 +179,11 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
     defaultValues: { email: '', role: defaultRole },
   });
 
+  const { labelProps, inputProps } = useLabelledField({
+    label: t('inviteUser.emailLabel'),
+    error: errors.email?.message,
+  });
+
   const isOffline = useIsApiUnavailable();
 
   const variantStyles2 = styles.useVariants({ hasError: !!error });
@@ -221,7 +227,7 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
 
         {/* Email Input */}
         <View>
-          <Text role="bodyStrong" style={variantStyles2.label}>
+          <Text role="bodyStrong" style={variantStyles2.label} {...labelProps}>
             {t('inviteUser.emailLabel')}
           </Text>
           <Controller
@@ -229,6 +235,7 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
             name="email"
             render={({ field: { value, onChange, onBlur, ref } }) => (
               <ThemedTextInput
+                {...inputProps}
                 ref={ref}
                 style={variantStyles2.input}
                 placeholder={t('inviteUser.emailPlaceholder')}

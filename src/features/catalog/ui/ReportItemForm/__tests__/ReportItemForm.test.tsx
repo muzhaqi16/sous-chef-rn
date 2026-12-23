@@ -66,7 +66,11 @@ describe('ReportItemForm', () => {
 
     await userEvent.press(screen.getByText('Milk Chocolate'));
 
-    expect(screen.getByTestId('report-item-reason-input')).toBeTruthy();
+    expect(screen.getByText(t('reportItem.reasonLabel'))).toHaveProp(
+      'nativeID',
+      screen.getByTestId('report-item-reason-input').props
+        .accessibilityLabelledBy,
+    );
   });
 
   it('sends the report and returns to the search step on success', async () => {

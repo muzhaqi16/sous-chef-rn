@@ -187,9 +187,9 @@ export const createItemSchema = object({
   upc: upcRule,
   sku: skuRule,
   editReason: editReasonRule,
-  // Display text for the store autocomplete. The resolved store id is tracked
-  // separately (selectedStoreId); this field only holds the searchable name.
+  // The store as typed, and the one picked; blank for a typed one.
   storeName: string().optional(),
+  storeId: string().optional(),
 
   // Net Weights (manufacturer-provided, e.g., dual-label packaging)
   netWeights: array()

@@ -63,7 +63,7 @@
     "nameRequired": "Emri i vendndodhjes është i nevojshëm",
     "locationName": "Emri i vendndodhjes",
     "namePlaceholder": "p.sh. Dollapi i kuzhinës, Rafti i garazhit",
-    "hintText": "Mund t'i modifikosh detajet më vonë te Cilësimet > Vendndodhjet e ruajtjes"
+    "hintText": "Mund t'i modifikosh detajet më vonë te shtëpia jote, te Vendet e ruajtjes"
   },
   "addItemSheet": {
     "allAdded": "Të gjitha u shtuan",

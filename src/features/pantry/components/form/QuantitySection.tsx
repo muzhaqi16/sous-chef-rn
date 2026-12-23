@@ -10,16 +10,10 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { FieldRow } from '#components/atoms/FieldRow';
 import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import type { UnitType } from '#domain/measure';
 
 interface QuantitySectionProps {
   control: Control<PantryItemFormValues>;
-  onUnitSelected?: (
-    unitId: string | null,
-    unitName: string | null,
-    unitType?: UnitType | null,
-    unitSymbol?: string | null,
-  ) => void;
+  onUnitSelected?: (unitId: string | null) => void;
   testID?: string;
   unitTestID?: string;
 }

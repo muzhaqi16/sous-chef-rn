@@ -15,7 +15,7 @@ import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
-import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#domain/entryLimits';
+import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#features/recipes/domain/savedNoteLimit';
 import { reportValidationErrors } from '#utils/validation/common';
 import { defaultFolderFirst } from '#features/recipes/utils/folders';
 import { tagToAdd } from '#features/recipes/utils/tags';
@@ -72,7 +72,8 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
     const allTags = typedTag ? [...values.tags, typedTag] : values.tags;
 
     const saved = await onSave({
-      folder: values.folder,
+      // The folder row's own Create may not have been pressed either.
+      folder: values.folderDraft || values.folder,
       tags: allTags.length > 0 ? allTags : undefined,
       notes: values.notes.trim() || undefined,
     });
@@ -113,6 +114,9 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
         selectedFolder={folder}
         onSelect={pickFolder}
         onCreateFolder={handleCreateFolder}
+        onDraftChange={typed =>
+          setValue('folderDraft', typed, { shouldDirty: true })
+        }
       />
 
       {/* Tags */}
