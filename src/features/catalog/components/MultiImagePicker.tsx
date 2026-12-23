@@ -303,9 +303,12 @@ const styles = StyleSheet.create(theme => ({
     bottom: 2 - (theme.sizes.touchTarget.min - theme.sizes.iconFill.xs) / 2,
     left: 2 - (theme.sizes.touchTarget.min - theme.sizes.iconFill.xs) / 2,
   },
+  // A thumbnail's size, or more where the label needs it.
   addMoreButton: {
-    width: 80,
-    height: 80,
+    alignSelf: 'flex-start',
+    minWidth: 80,
+    minHeight: 80,
+    paddingHorizontal: theme.spacing.xs,
     borderWidth: theme.borderWidth.medium,
     borderColor: theme.colors.primary,
     borderStyle: 'dashed',

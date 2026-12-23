@@ -23,3 +23,11 @@ export function useTextScale(): number {
 export function useTextEnlarged(): boolean {
   return useTextScale() > 1;
 }
+
+/** The largest text scale at which four labelled figures fit across a phone. */
+const FOUR_ACROSS_MAX_SCALE = 1.2;
+
+/** Whether a row of four labelled figures is laid out two by two. */
+export function useFiguresTwoByTwo(): boolean {
+  return useTextScale() > FOUR_ACROSS_MAX_SCALE;
+}

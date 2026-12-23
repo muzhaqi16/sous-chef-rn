@@ -18,6 +18,7 @@ import {
 } from '#utils/formatters/nutrition';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { Card } from '#components/atoms/Card';
+import { useFiguresTwoByTwo, useTextScale } from '#hooks/ui/useTextEnlarged';
 
 interface NutritionSummaryProps {
   nutritionFacts: NutritionSummaryFacts | null;
@@ -30,6 +31,8 @@ interface NutritionSummaryProps {
   /** Container style */
   style?: ViewStyle;
 }
+
+const RING_SIZE = 56;
 
 type MacroTone = 'calories' | 'protein' | 'carbs' | 'fat';
 
@@ -53,10 +56,19 @@ const MacroCircle: React.FC<MacroCircleProps> = ({
   unit,
   tone,
 }) => {
-  const circleStylesWithVariants = circleStyles.useVariants({ tone });
+  const textScale = useTextScale();
+  const twoByTwo = useFiguresTwoByTwo();
+  const circleStylesWithVariants = circleStyles.useVariants({
+    tone,
+    twoByTwo,
+  });
   return (
     <View style={circleStylesWithVariants.container}>
-      <View style={circleStylesWithVariants.circle}>
+      <View
+        style={circleStylesWithVariants.circle(
+          RING_SIZE * Math.max(1, textScale),
+        )}
+      >
         <Text role="bodyStrong" tone={MACRO_TEXT_TONE[tone]}>
           {value}
         </Text>
@@ -227,8 +239,10 @@ const styles = StyleSheet.create(theme => ({
   },
   macrosRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-around',
     alignItems: 'center',
+    rowGap: theme.spacing.md,
   },
   highlightsScroll: {
     marginTop: theme.spacing.md,
@@ -258,11 +272,17 @@ const circleStyles = StyleSheet.create(theme => ({
   container: {
     alignItems: 'center',
     minWidth: 60,
+    variants: {
+      twoByTwo: {
+        true: { width: '50%' },
+      },
+    },
   },
-  circle: {
-    width: 56,
-    height: 56,
-    borderRadius: theme.radii['4xl'],
+  // The ring grows with the text it holds.
+  circle: (size: number) => ({
+    width: size,
+    height: size,
+    borderRadius: size / 2,
     borderCurve: 'continuous',
     borderWidth: theme.borderWidth.thick,
     alignItems: 'center',
@@ -276,7 +296,7 @@ const circleStyles = StyleSheet.create(theme => ({
         fat: { borderColor: theme.colors.error },
       },
     },
-  },
+  }),
   unit: {
     marginTop: -theme.spacing['2xs'],
   },
