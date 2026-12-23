@@ -3,6 +3,9 @@
  *
  * Launches once in `beforeAll`; the Error/Edge/Navigation blocks clear form
  * fields between tests rather than relaunching (~1s vs ~60s).
+ *
+ * A wrong password goes to an address with no account: five in 15 minutes lock
+ * a real one, and every suite signs in as TEST_USER.
  */
 
 import { element, by, waitFor } from 'detox';
@@ -15,6 +18,7 @@ import {
   isOnScreen,
   waitForNetworkIdle,
 } from '../../helpers/waitFor';
+import { generateTestEmail } from '../../helpers/data';
 import { TEST_USER } from '../../fixtures/testData';
 import { authTestIDs } from '../../../src/features/auth/testIDs';
 import { kitTestIDs } from '../../../src/components/testIDs';
@@ -166,7 +170,7 @@ describe('Login', () => {
     });
 
     it('should show error for incorrect password', async () => {
-      await loginScreen.enterEmail(TEST_USER.email);
+      await loginScreen.enterEmail(generateTestEmail());
       await loginScreen.enterPassword('wrong_password_123');
 
       await loginScreen.submit();
@@ -187,7 +191,7 @@ describe('Login', () => {
     });
 
     it('should handle special characters in password', async () => {
-      await loginScreen.enterEmail(TEST_USER.email);
+      await loginScreen.enterEmail(generateTestEmail());
       await loginScreen.enterPassword('P@$$w0rd!#$%^&*()');
       await loginScreen.submit();
 
@@ -195,8 +199,8 @@ describe('Login', () => {
 
       await device.takeScreenshot('edge-special-chars');
 
-      // Not TEST_USER's password, so the outcome is unambiguous: the server
-      // must reject it and the app must stay on the login screen.
+      // No account has these details: the server must reject them and the app
+      // must stay on the login screen.
       await loginScreen.waitForScreen(TIMEOUTS.DEFAULT);
       await loginScreen.expectErrorMessage();
     });
