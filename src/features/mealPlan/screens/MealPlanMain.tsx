@@ -221,13 +221,14 @@ const MealPlanMainInner: React.FC = () => {
     sheets,
   });
 
+  const createPlan = () => toCreateMealPlan();
+
   // Always registered, so the `+` says why it cannot add rather than doing
-  // nothing. Until the plan is known the add waits, as one Today handed over does.
+  // nothing. Until the plan is known the add waits, as one Today handed over
+  // does; with no plan it starts one, whose form hands the add back.
+  const mealNeedsPlan = plansState === 'empty';
   const mealAdd = (() => {
-    if (permissions.canEdit) return { pending: false };
-    if (plansState === 'empty') {
-      return { disabledReason: t('mealPlan.addNeedsPlan'), pending: false };
-    }
+    if (permissions.canEdit || mealNeedsPlan) return { pending: false };
     if (activeMealPlan) {
       return { disabledReason: t('mealPlan.noAddPermission'), pending: false };
     }
@@ -241,7 +242,10 @@ const MealPlanMainInner: React.FC = () => {
       key: 'meal',
       label: t('mealTemplateBuilder.addMeal'),
       icon: 'add',
-      onPress: () => openAddMeal(),
+      onPress: () => {
+        if (mealNeedsPlan) toCreateMealPlan({ thenAddMeal: true });
+        else openAddMeal();
+      },
       ...mealAdd,
     },
   ]);
@@ -259,7 +263,7 @@ const MealPlanMainInner: React.FC = () => {
     loading: plansLoading,
     setSelectedMealPlanId: (id: string) => setSelectedMealPlanId(id),
     closeSelector,
-    toCreateMealPlan,
+    toCreateMealPlan: createPlan,
     onCreateFromTemplate: () => sheets.open({ type: 'templates' }),
     onCreateTemplate: () => toMealTemplateBuilder(),
     listHeader:
@@ -277,7 +281,7 @@ const MealPlanMainInner: React.FC = () => {
     noPlans: mealPlans.length === 0 && plansState === 'empty',
     canEdit: permissions.canEdit,
     paused: sheets.active?.type === 'addMeal',
-    onCreatePlan: offersPlanner ? planWeekInView : toCreateMealPlan,
+    onCreatePlan: offersPlanner ? planWeekInView : createPlan,
     onAddMeal: () => openAddMeal(),
   });
 
@@ -313,7 +317,7 @@ const MealPlanMainInner: React.FC = () => {
           <DataStateView state={plansState} onRetry={handleRetryPlans} />
         ) : (
           <MealPlanEmptyState
-            onCreatePlan={toCreateMealPlan}
+            onCreatePlan={createPlan}
             onCreateFromTemplate={() => sheets.open({ type: 'templates' })}
             onPlanDinners={offersPlanner ? planWeekInView : undefined}
             measureMain={{

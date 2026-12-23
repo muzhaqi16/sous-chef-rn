@@ -7,6 +7,7 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
+  aMealTemplate,
   aPlannedMeal,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
@@ -33,6 +34,7 @@ import { clockAt } from '#/test-utils/clockAt';
 import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {
+  CreateMealPlanDocument,
   CreateMealPlanItemDocument,
   DeleteMealPlanDocument,
   UpdateMealPlanItemDocument,
@@ -41,6 +43,8 @@ import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTempl
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
+import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
+import { navigationRef } from '#services/NavigationService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
@@ -109,7 +113,11 @@ async function openPlans(
     'MealPlan',
     { name: 'MealPlanMain' },
     {
-      screens: { RecipeDetail: standIn, WeekPlanner: standIn },
+      screens: {
+        RecipeDetail: standIn,
+        WeekPlanner: standIn,
+        CreateMealPlan: mealPlanDetailScreens.CreateMealPlan,
+      },
       seed: [
         anAccount({ id: ME }),
         aRecipe({ id: 'recipe-1', name: 'Lasagna', servings: 4 }),
@@ -138,6 +146,19 @@ const inputsSent = (server: EdgeServer, document: DocumentNode) =>
 const mintedIdOf = ({ input }: { input?: unknown }) =>
   isRecord(input) && typeof input.id === 'string' ? input.id : '';
 
+/** A server that makes each plan it is sent, for the person who sent it. */
+const creatingPlans = () =>
+  new EdgeServer().answersFrom(CreateMealPlanDocument, variables => ({
+    createMealPlan: {
+      __typename: 'CreateMealPlanPayload',
+      mealPlan: {
+        ...(isRecord(variables.input) ? variables.input : {}),
+        user: { id: ME },
+        createdBy: { id: ME },
+      },
+    },
+  }));
+
 /** The add-meal sheet's search field, shown while the sheet is open. */
 const addMealSearch = () =>
   screen.queryByPlaceholderText(t('addMealSheet.searchPlaceholder'));
@@ -162,6 +183,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   useStore.setState({
     selectedMealPlanId: null,
+    pendingTabAdd: null,
     isOnline: true,
     apiReachable: true,
   });
@@ -222,12 +244,79 @@ describe('the meal plan tab', () => {
     );
   });
 
-  it('points at starting a plan when there is none', async () => {
-    await openPlans(new EdgeServer(), { plans: noMealPlans });
+  describe('with no plan', () => {
+    const NAME = 'Week one';
+    const createScreen = () =>
+      screen.queryByTestId(mealPlanTestIDs.createScreen);
+    const typeName = (user: ReturnType<typeof userEvent.setup>) =>
+      user.type(screen.getByTestId(mealPlanTestIDs.createNameInput), NAME);
 
-    expect(screen.getByText(t('mealPlanEmpty.title'))).toBeVisible();
-    await pressAdd();
-    expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.addNeedsPlan'));
+    it('starts one from the +, saying why, then asks for the meal once', async () => {
+      const server = await openPlans(creatingPlans(), { plans: noMealPlans });
+      const user = userEvent.setup();
+
+      await pressAdd();
+      expect(screen.getByText(t('mealPlan.addNeedsPlan'))).toBeVisible();
+      await typeName(user);
+      await user.press(screen.getByLabelText(t('labels.save')));
+      await server.answered(CreateMealPlanDocument);
+      await act(async () => undefined);
+
+      expect(createScreen()).toBeNull();
+      expect(screen.getByText(NAME)).toBeVisible();
+      expect(addMealSearch()).toBeVisible();
+      expect(useStore.getState().pendingTabAdd).toBeNull();
+    });
+
+    it('asks for the meal after a plan made from a template too', async () => {
+      await openPlans(creatingPlans(), {
+        plans: noMealPlans,
+        seed: [aMealTemplate({ id: 'template-1' })],
+      });
+      const user = userEvent.setup();
+
+      await pressAdd();
+      const form = within(screen.getByTestId(mealPlanTestIDs.createScreen));
+      await user.press(form.getByText(t('mealPlan.orCreateFromTemplate')));
+      await user.press(screen.getByText('Weeknights'));
+      await user.press(
+        screen.getByTestId(mealPlanTestIDs.templatePreviewConfirmButton),
+      );
+      await act(async () => undefined);
+
+      expect(createScreen()).toBeNull();
+      expect(addMealSearch()).toBeVisible();
+    });
+
+    it('starts one for an add Today handed over, and drops the add when closed', async () => {
+      useStore
+        .getState()
+        .setPendingTabAdd({ tab: 'MealPlan', actionKey: 'meal' });
+      await openPlans(new EdgeServer(), { plans: noMealPlans });
+      expect(screen.getByText(t('mealPlan.addNeedsPlan'))).toBeVisible();
+
+      act(() => navigationRef.goBack());
+      await act(async () => undefined);
+
+      expect(screen.getByText(t('mealPlanEmpty.title'))).toBeVisible();
+      expect(createScreen()).toBeNull();
+      expect(useStore.getState().pendingTabAdd).toBeNull();
+    });
+
+    it('asks for no meal after a plan created for its own sake', async () => {
+      const server = await openPlans(creatingPlans(), { plans: noMealPlans });
+      const user = userEvent.setup();
+
+      await user.press(screen.getByText(t('mealPlanEmpty.createFirst')));
+      expect(screen.queryByText(t('mealPlan.addNeedsPlan'))).toBeNull();
+      await typeName(user);
+      await user.press(screen.getByLabelText(t('labels.save')));
+      await server.answered(CreateMealPlanDocument);
+      await act(async () => undefined);
+
+      expect(screen.getByText(NAME)).toBeVisible();
+      expect(addMealSearch()).toBeNull();
+    });
   });
 
   // Plans the feed has not brought are not "no plan yet".
@@ -238,6 +327,7 @@ describe('the meal plan tab', () => {
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeVisible();
     await pressAdd();
     expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
+    expect(screen.queryByTestId(mealPlanTestIDs.createScreen)).toBeNull();
   });
 
   it('leaves the nutrition out without an account', async () => {

@@ -31,6 +31,7 @@
     "searchAllRecipes": "Kërko «{{query}}» në të gjitha recetat",
     "yourRecipes": "Recetat e tua",
     "noSavedRecipes": "Ende nuk ka receta",
+    "typeANameInstead": "Shkruaj emrin e një vakti te kërkimi për ta shtuar pa recetë.",
     "noResults": "Asnjë recetë nuk përputhet me kërkimin tënd",
     "addRecipeFailed": "Shtimi i recetës dështoi. Provo sërish."
   },

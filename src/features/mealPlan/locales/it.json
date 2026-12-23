@@ -31,6 +31,7 @@
     "searchAllRecipes": "Cerca «{{query}}» in tutte le ricette",
     "yourRecipes": "Le tue ricette",
     "noSavedRecipes": "Ancora nessuna ricetta",
+    "typeANameInstead": "Scrivi il nome di un pasto nella casella di ricerca per aggiungerlo senza ricetta.",
     "noResults": "Nessuna ricetta corrisponde alla tua ricerca",
     "addRecipeFailed": "Impossibile aggiungere la ricetta. Riprova."
   },

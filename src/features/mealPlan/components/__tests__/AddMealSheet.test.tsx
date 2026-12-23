@@ -136,12 +136,16 @@ describe('AddMealSheet', () => {
       });
       expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeVisible();
       expect(screen.queryByText(t('addMealSheet.noSavedRecipes'))).toBeNull();
+      expect(screen.queryByText(t('addMealSheet.typeANameInstead'))).toBeNull();
 
       act(() => {
         seedDevice(noOtherRecipes());
       });
 
       expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeVisible();
+      expect(
+        screen.getByText(t('addMealSheet.typeANameInstead')),
+      ).toBeVisible();
       expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
     });
 

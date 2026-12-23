@@ -849,7 +849,8 @@ tab's query are explained in [`architecture.md`](architecture.md) § Navigation:
 its add actions. With two or more the `+` opens `AddMenu`
 (`src/app/FloatingTabBar/`): labelled entries above the `+`, which turns into
 the close control. One action runs on press; one that cannot run dims the `+`,
-and the press shows its `disabledReason`, as an entry shows it under its label.
+is read with its `disabledReason`, and shows it on the press, as an entry shows
+it under its label.
 
 - **Per tab, not per focus.** A menu is keyed by the tab the hook finds at
   focus: the focused route of the nearest tab navigator. It is removed on

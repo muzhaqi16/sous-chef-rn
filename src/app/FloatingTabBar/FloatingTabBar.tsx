@@ -321,7 +321,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         onPress={handleAddPress}
         icon={addButtonConfig.icon}
         iconLibrary={addButtonConfig.iconLibrary}
-        disabled={!hasMenu && !!onlyAction?.disabledReason}
+        disabledReason={hasMenu ? undefined : onlyAction?.disabledReason}
         {...(hasMenu && { menuOpen: isAddMenuOpen, menuProgress })}
       />
     </Animated.View>

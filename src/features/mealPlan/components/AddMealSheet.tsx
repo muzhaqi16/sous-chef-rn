@@ -361,6 +361,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
                 empty={{
                   size: 'compact',
                   title: t('addMealSheet.noSavedRecipes'),
+                  description: t('addMealSheet.typeANameInstead'),
                 }}
               />
             ) : null}
