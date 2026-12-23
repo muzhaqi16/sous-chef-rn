@@ -76,6 +76,7 @@ async function setUp() {
   await user.press(
     await screen.findByTestId(onboardingTestIDs.householdChoice('two')),
   );
+  await user.press(screen.getByText(t('labels.continue')));
   await user.press(
     await screen.findByText(t('onBoarding.dietaryNothingToAvoid')),
   );
@@ -211,7 +212,11 @@ describe('using the app without an account', () => {
     await openTab('Recipe');
     await userEvent
       .setup()
-      .press(screen.getByRole('button', { name: t('recipes.myRecipes') }));
+      .press(
+        within(screen.getByTestId(kitTestIDs.stateNeedsAccount)).getByText(
+          t('recipes.myRecipes'),
+        ),
+      );
     expect(await screen.findByText('Rice pudding')).toBeVisible();
     expect(server.received).toEqual([]);
   });

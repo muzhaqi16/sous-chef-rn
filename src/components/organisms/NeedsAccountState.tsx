@@ -14,6 +14,8 @@ interface NeedsAccountStateProps {
   description?: string;
   /** `compact` inside a sheet or beside other content. */
   size?: EmptyStateProps['size'];
+  /** What works without one: the main button, the account second. */
+  lead?: EmptyStateProps['secondaryAction'];
   testID?: string;
 }
 
@@ -22,15 +24,18 @@ export const NeedsAccountState: React.FC<NeedsAccountStateProps> = ({
   title,
   description,
   size,
+  lead,
   testID = kitTestIDs.stateNeedsAccount,
 }) => {
   const { t } = useTranslation();
+  const create = { label: t('withoutAccount.create'), onPress: goToAccount };
   return (
     <EmptyState
       icon="person-circle-outline"
       title={title ?? t('withoutAccount.neededTitle')}
       description={description ?? t('withoutAccount.neededBody')}
-      action={{ label: t('withoutAccount.create'), onPress: goToAccount }}
+      action={lead ?? create}
+      secondaryAction={lead ? create : undefined}
       size={size}
       testID={testID}
     />

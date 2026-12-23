@@ -787,6 +787,38 @@ describe('without an account', () => {
     );
   });
 
+  it('leads with their own recipes, until they search', async () => {
+    const server = await withoutAccount();
+    server.fails(SearchRecipesConnectionDocument, new NeedsAccountError());
+    const ways = () =>
+      screen
+        .getAllByText(
+          new RegExp(
+            `^(${t('recipes.myRecipes')}|${t('withoutAccount.create')})$`,
+          ),
+        )
+        .map(way => way.props.children);
+    expect(ways()).toEqual([
+      t('recipes.myRecipes'),
+      t('withoutAccount.create'),
+    ]);
+    expect(screen.getByText(t('recipes.moreWithAccount'))).toBeVisible();
+
+    searchFor('lasagna');
+    await server.answered(SearchRecipesConnectionDocument);
+    await act(async () => undefined);
+    expect(ways()).toEqual([t('withoutAccount.create')]);
+    expect(screen.getByText(t('withoutAccount.neededTitle'))).toBeVisible();
+  });
+
+  it('opens their own recipes from there', async () => {
+    await withoutAccount();
+
+    fireEvent.press(screen.getByText(t('recipes.myRecipes')));
+
+    expect(screen.getByText(standInText('MyRecipes'))).toBeVisible();
+  });
+
   it('searches by name only, since the server matches recipes to the pantry', async () => {
     const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
     await server.answered(MyFeatureFlagsDocument);

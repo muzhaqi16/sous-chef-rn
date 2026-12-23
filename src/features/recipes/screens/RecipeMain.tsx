@@ -288,7 +288,7 @@ const RecipeMainInner: React.FC = () => {
       onMeasure: rect => setButtonRect('savedButton', rect),
     },
     {
-      icon: 'create-outline',
+      icon: 'reader-outline',
       onPress: toMyRecipes,
       accessibilityLabel: t('recipes.myRecipes'),
       onMeasure: rect => setButtonRect('myRecipesButton', rect),
@@ -423,6 +423,13 @@ const RecipeMainInner: React.FC = () => {
               screen.emptyStateConfig ?? (
                 <NeedsAccountState
                   description={t('errors.searchNeedsAccount')}
+                  {...(!screen.searchPerformed && {
+                    title: t('recipes.moreWithAccount'),
+                    lead: {
+                      label: t('recipes.myRecipes'),
+                      onPress: toMyRecipes,
+                    },
+                  })}
                 />
               )
             }
@@ -564,7 +571,7 @@ const RecipeMainFallback: React.FC = () => {
             accessibilityLabel: t('recipes.savedRecipes'),
           },
           {
-            icon: 'create-outline',
+            icon: 'reader-outline',
             onPress: noop,
             accessibilityLabel: t('recipes.myRecipes'),
           },

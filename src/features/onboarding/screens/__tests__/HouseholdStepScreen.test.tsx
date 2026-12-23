@@ -67,6 +67,9 @@ async function arrive({
 const choose = (user: ReturnType<typeof userEvent.setup>, choice: Choice) =>
   user.press(screen.getByTestId(onboardingTestIDs.householdChoice(choice)));
 
+const pressContinue = (user: ReturnType<typeof userEvent.setup>) =>
+  user.press(screen.getByText(t('labels.continue')));
+
 type Choice = 'one' | 'two' | 'family';
 
 /** Whether `choice` is checked, read on the step behind the next one too. */
@@ -145,6 +148,7 @@ describe('HouseholdStepScreen — setup still running', () => {
     expect(screen.getByText('Welcome, Maya')).toBeTruthy();
     expect(screen.queryByText("Maya's home")).toBeNull();
     await choose(user, 'two');
+    await pressContinue(user);
 
     expect(await sent(server)).toEqual([{ input: { cooksFor: 2 } }]);
     expect(dietaryStep()).toBeVisible();
@@ -170,30 +174,36 @@ describe('HouseholdStepScreen — answers already saved', () => {
 });
 
 describe('HouseholdStepScreen', () => {
-  it('answers "just me" in one tap, saves it to the profile and moves on', async () => {
+  it('opens with nothing chosen and nothing to continue with', async () => {
+    await arrive();
+
+    expect([checked('one'), checked('two'), checked('family')]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(screen.queryByText(t('labels.continue'))).toBeNull();
+  });
+
+  it('saves the last answer chosen, only on Continue', async () => {
     const user = userEvent.setup();
     const server = await arrive();
 
     await choose(user, 'one');
-
-    expect(await sent(server)).toEqual([{ input: { cooksFor: 1 } }]);
-    expect(dietaryStep()).toBeVisible();
-    expect(recordedCooksFor()).toBe(1);
     expect(checked('one')).toBe(true);
-  });
-
-  it('answers "two of us" in one tap', async () => {
-    const user = userEvent.setup();
-    const server = await arrive();
-
     await choose(user, 'two');
+    expect([checked('one'), checked('two')]).toEqual([false, true]);
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
+    expect(dietaryStep()).toBeNull();
+
+    await pressContinue(user);
 
     expect(await sent(server)).toEqual([{ input: { cooksFor: 2 } }]);
     expect(dietaryStep()).toBeVisible();
     expect(recordedCooksFor()).toBe(2);
   });
 
-  it('saves a family of four only on Continue', async () => {
+  it('saves a family with the count set for it', async () => {
     const user = userEvent.setup();
     const server = await arrive();
 
@@ -201,12 +211,10 @@ describe('HouseholdStepScreen', () => {
     expect(
       screen.getByText(t('labels.peopleCount', { count: 4 })),
     ).toBeTruthy();
-    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
-    expect(dietaryStep()).toBeNull();
+    await user.press(screen.getByTestId(kitTestIDs.peopleMore));
+    await pressContinue(user);
 
-    await user.press(screen.getByText(t('labels.continue')));
-
-    expect(await sent(server)).toEqual([{ input: { cooksFor: 4 } }]);
+    expect(await sent(server)).toEqual([{ input: { cooksFor: 5 } }]);
     expect(dietaryStep()).toBeVisible();
   });
 
@@ -229,19 +237,23 @@ describe('HouseholdStepScreen', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('takes a new answer when the person comes back to the step', async () => {
+  it('keeps the answer when the person comes back, and takes a new one', async () => {
     const user = userEvent.setup();
     const server = await arrive();
-
     await choose(user, 'two');
+    await pressContinue(user);
     await sent(server);
+
+    act(() => navigationRef.goBack());
+    expect(checked('two')).toBe(true);
+    await pressContinue(user);
+    expect((await sent(server, 2))[1]).toEqual({ input: { cooksFor: 2 } });
     expect(dietaryStep()).toBeVisible();
 
     act(() => navigationRef.goBack());
-
     await choose(user, 'one');
-    await sent(server, 2);
-    expect(dietaryStep()).toBeVisible();
+    await pressContinue(user);
+    await sent(server, 3);
     expect(recordedCooksFor()).toBe(1);
   });
 
@@ -249,6 +261,7 @@ describe('HouseholdStepScreen', () => {
     const user = userEvent.setup();
     const server = await arrive();
 
+    await choose(user, 'two');
     await user.press(
       screen.getByTestId(
         onboardingTestIDs.skipButton(onboardingTestIDs.householdScreen),
