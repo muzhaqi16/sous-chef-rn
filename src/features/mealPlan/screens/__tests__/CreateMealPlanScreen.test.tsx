@@ -12,7 +12,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
@@ -21,6 +21,8 @@ import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.gene
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { CreateMealPlanScreen } from '../CreateMealPlanScreen';
+
+const t = translateIn('mealPlan');
 
 /** The tabs the form was opened from, beneath it. */
 const tabs = () =>

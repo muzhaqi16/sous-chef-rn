@@ -7,9 +7,11 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { SaveRecipeSheet } from '../SaveRecipeSheet';
+
+const t = translateIn('recipes');
 
 const defaultProps = {
   visible: true,

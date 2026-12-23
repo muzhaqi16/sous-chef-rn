@@ -54,7 +54,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   onWaste,
   onCorrectSize,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const today = useToday();
   const money = useMoney();
   const readingSystem = useReadingSystem();

@@ -21,7 +21,7 @@ interface UsePantrySettingsArgs {
 
 /** The pantry a settings screen reads, and every write it can make to it. */
 export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   // The create is `useCreatePantry`'s — one pantry create, wherever it is made.
   const { createPantry: createPantryWrite } = useCreatePantry();
   const hasValidPantryId = !!pantryId?.trim();

@@ -26,7 +26,7 @@ export const TopItemsBarChart: React.FC<TopItemsBarChartProps> = ({
   title,
   color,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   if (data.length === 0) {
     return (
       <View style={{ minHeight: height }}>

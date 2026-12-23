@@ -36,7 +36,7 @@ export type Member = {
 /** Resolves to "You" for `currentUserId`, else the first non-empty name source. */
 export function getMemberDisplayName(
   member: Member,
-  translate: Translate,
+  translate: Translate<'common'>,
   currentUserId?: string,
 ): string {
   if (currentUserId && member.user?.id === currentUserId) {

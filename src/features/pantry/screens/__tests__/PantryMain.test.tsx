@@ -40,7 +40,9 @@ import { GUIDE_TOURS } from '#domain/guides';
 import { Telemetry } from '#services/telemetry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('pantry');
 
 const kitchen: PantrySeed = {
   id: 'p1',

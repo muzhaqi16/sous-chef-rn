@@ -1,9 +1,6 @@
 import { object, string, date, mixed, type ObjectSchema } from 'yup';
-import {
-  itemNameText,
-  lazyMessage,
-  quantityRule,
-} from '#utils/validation/common';
+import { translateIn } from '#i18n';
+import { itemNameText, quantityRule } from '#utils/validation/common';
 import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import {
   STORAGE_STATES,
@@ -21,6 +18,8 @@ import {
   packageContentsFields,
 } from '#features/pantry/ui/packageContentsRules';
 import type { AddPantryItemFormData } from '#features/pantry/types';
+
+const t = translateIn('pantry');
 
 // Shape, defaults and validation for the four-page Add-to-Pantry sheet.
 // Validation renders ON the field; `usePantryItemSubmission` only submits.
@@ -65,12 +64,12 @@ export const addPantryItemDefaults = (
 });
 
 export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
-  itemName: itemNameText(lazyMessage('errors.itemNameRequired')),
-  quantityInput: quantityRule(lazyMessage('errors.invalidQuantity'))
+  itemName: itemNameText(() => t('errors.itemNameRequired')),
+  quantityInput: quantityRule(() => t('errors.invalidQuantity'))
     .trim()
     .test(
       'whole-packages',
-      lazyMessage('packageSize.wholePackages'),
+      () => t('packageSize.wholePackages'),
       (value, context: { parent: AddPantryItemFormData }) =>
         isWholeWhenSized(
           value,
@@ -84,7 +83,7 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
     .defined()
     .test(
       'size-unit-picked',
-      lazyMessage('packageSize.unitRequired'),
+      () => t('packageSize.unitRequired'),
       (value, context: { parent: AddPantryItemFormData }) =>
         isPickedWhenSized(
           value,
@@ -104,7 +103,7 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
     .defined()
     .test(
       'unit-known',
-      lazyMessage('errors.unknownUnit'),
+      () => t('errors.unknownUnit'),
       (value, context: { parent: AddPantryItemFormData }) =>
         !!value || !context.parent.unit.trim(),
     ),

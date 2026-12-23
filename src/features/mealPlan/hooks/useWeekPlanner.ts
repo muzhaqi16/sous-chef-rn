@@ -73,7 +73,7 @@ interface Proposal {
  * it lives here and nothing is written.
  */
 export function useWeekPlanner(weekOf?: string) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const userId = useUserId() ?? null;
   const pantryId = useSelectedPantryId() ?? null;
   const offline = useIsApiUnavailable();

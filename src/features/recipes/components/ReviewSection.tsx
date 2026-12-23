@@ -63,7 +63,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   hasVotedHelpful,
   submitting,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [sheetVisible, setSheetVisible] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const reviewsFailed = reviewsState === 'error' || reviewsState === 'offline';

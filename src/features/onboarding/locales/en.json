@@ -9,10 +9,8 @@
     "setupError": "An error occurred during setup",
     "settingUpTitle": "Setting up your kitchen…",
     "setupFailedTitle": "We couldn't finish setting up",
-    "defaultPantryName": "Kitchen Pantry",
     "defaultHomeName": "{{name}}'s home",
     "defaultHomeNameNoName": "My home",
-    "defaultShoppingListName": "Weekly Groceries",
     "staplesAssumedBasics": "We assume you have salt, pepper, oil, flour and sugar.",
     "addItemSingular": "Add {{count}} Item",
     "addItemPlural": "Add {{count}} Items",
@@ -74,5 +72,8 @@
   },
   "onboarding": {
     "progress": "Step {{step}} of {{total}}"
+  },
+  "createHome": {
+    "pantryFailedBody": "Pantry creation failed but you can create it later from settings."
   }
 }

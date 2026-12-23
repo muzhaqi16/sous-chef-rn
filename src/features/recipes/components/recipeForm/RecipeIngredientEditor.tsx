@@ -62,7 +62,7 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
   onClose,
   candidatesFor,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const {
     control,
     handleSubmit,

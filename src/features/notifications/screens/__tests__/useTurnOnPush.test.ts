@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react-native';
 import notifee from 'react-native-notify-kit';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { RegisterDeviceDocument } from '#operations/auth/device.generated';
 import { anAccount } from '#/test-utils/builders/account';
@@ -10,6 +10,8 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { useTurnOnPush } from '../useTurnOnPush';
+
+const t = translateIn('notifications');
 
 type Write = Parameters<typeof useTurnOnPush>[0];
 const write = jest.fn<ReturnType<Write>, Parameters<Write>>();

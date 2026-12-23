@@ -119,7 +119,7 @@ const takesSize = (stack: PantryItemRow, size: StatedSize): boolean =>
 
 /** A recount: what the stack holds, set absolutely. */
 export function useAdjustPantryItemQuantity() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = { fallback: t('errors.adjustQuantityFailed') };
   const adjust = useLocalWrite(adjustPantryItemQuantityWrite, settle);
 
@@ -214,7 +214,7 @@ export function useAdjustPantryItemQuantity() {
  * is used by: a new one defines it, and the one it has corrects the batch's.
  */
 export function useCorrectPackageSize() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     fallback: t('errors.correctWeightFailed'),
     present: 'none',
@@ -411,7 +411,7 @@ function shownFields(
 
 /** An edit of a stack's own fields; one that changes nothing stands unsent. */
 export function useUpdatePantryItem() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const client = useApolloClient();
   const settle: WriteSettle = {
     fallback: t('errors.updateItemFailed'),
@@ -483,7 +483,7 @@ interface TypedQuantity {
 
 /** Sets what a stack holds; its unit changes through a unit change. */
 export function useUpdatePantryItemQuantity() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     fallback: t('errors.updateItemFailed'),
     onConflictRefresh: () => {
@@ -566,7 +566,7 @@ type MoveOutcome =
  * of that item in this unit the device holds is named before anything is sent.
  */
 export function useMovePantryItem() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     title: t('relinkItem.failedTitle'),
     fallback: t('relinkItem.failedBody'),
@@ -631,7 +631,7 @@ export function useMovePantryItem() {
  * the same; a save made elsewhere since is refused, not overwritten.
  */
 export function useSavePantry() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     fallback: t('errors.saveSettingsFailed'),
     onConflictRefresh: () => {
@@ -665,7 +665,7 @@ export function useSavePantry() {
  * when the flag did not stick, so the caller can put its switch back.
  */
 export function useMarkPantryAsDefault() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = { fallback: t('errors.saveSettingsFailed') };
   const markAsDefault = useLocalWrite(markPantryAsDefaultWrite, settle);
 

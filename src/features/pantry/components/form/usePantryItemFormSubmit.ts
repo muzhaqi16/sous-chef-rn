@@ -1,6 +1,6 @@
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   formatQuantityWithUnit,
@@ -26,6 +26,8 @@ import {
   type UnitSelection,
 } from './pantryItemFormConfig';
 import { runUnitChange, type UnitChangeField } from './unitChangeFlow';
+
+const t = translateIn('pantry');
 
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;

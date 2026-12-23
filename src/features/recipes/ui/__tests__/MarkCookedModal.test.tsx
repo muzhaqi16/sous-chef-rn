@@ -6,13 +6,15 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { MarkCookedModal } from '../MarkCookedModal';
+
+const t = translateIn('recipes');
 
 /** The servings field, by the default its placeholder offers. */
 const servingsField = () =>

@@ -58,7 +58,7 @@ export function useMoveToPantryForm({
   onConfirm,
   onClose,
 }: UseMoveToPantryFormOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const {
     shoppingListItem,
     purchasedQuantity,

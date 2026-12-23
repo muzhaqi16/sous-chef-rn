@@ -25,7 +25,7 @@ interface PhotoFormProps {
 }
 
 const PhotoForm: React.FC<PhotoFormProps> = ({ onSend, sending, onClose }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const photos = useCapturePhotos();
   const [failure, setFailure] = useState<string | null>(null);
   // Pages taken are input a close would drop.

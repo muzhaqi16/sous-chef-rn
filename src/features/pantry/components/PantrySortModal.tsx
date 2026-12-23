@@ -25,8 +25,8 @@ interface PantrySortModalProps {
 /** Each field's label, and what each direction means for it. */
 const SORT_OPTIONS: ReadonlyArray<{
   key: SortOption;
-  labelKey: TranslationKey;
-  directionKeys: Readonly<Record<SortDirection, TranslationKey>>;
+  labelKey: TranslationKey<'pantry'>;
+  directionKeys: Readonly<Record<SortDirection, TranslationKey<'pantry'>>>;
 }> = [
   {
     key: PantrySortOption.NAME,
@@ -68,7 +68,9 @@ const DIRECTIONS: readonly SortDirection[] = [
 ];
 
 /** The label of a sort option, for a control that names the active sort. */
-export const sortOptionLabelKey = (option: SortOption): TranslationKey =>
+export const sortOptionLabelKey = (
+  option: SortOption,
+): TranslationKey<'pantry'> =>
   SORT_OPTIONS.find(entry => entry.key === option)?.labelKey ??
   'pantrySort.sortName';
 
@@ -80,7 +82,7 @@ export const PantrySortModal: React.FC<PantrySortModalProps> = ({
   onSelectDirection,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const directionKeys = SORT_OPTIONS.find(
     option => option.key === sortOption,
   )?.directionKeys;

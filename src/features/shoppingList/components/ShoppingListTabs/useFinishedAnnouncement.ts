@@ -20,7 +20,7 @@ export function useFinishedAnnouncement({
   remaining,
   showsFinished,
 }: FinishedAnnouncement) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const before = useRef({ listId, remaining });
 
   const announce = useEffectEvent(() => {

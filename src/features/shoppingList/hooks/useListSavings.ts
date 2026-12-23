@@ -88,7 +88,7 @@ const onShelf = (kind: SavingsLineKind) =>
 function toListSavings(
   answer: Answer,
   lineNamed: ReadonlyMap<string, NamedLine>,
-  t: Translate,
+  t: Translate<'shoppingList'>,
   readingSystem: ReadingSystem,
   decimalsOf: DecimalsOf,
   { units, chains }: { units: UnitIndex; chains: ChainIndex },
@@ -227,7 +227,7 @@ export function useListSavings(
   listId: string | undefined,
   fetchPolicy: 'cache-and-network' | 'cache-first' = 'cache-and-network',
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const readingSystem = useReadingSystem();
   const decimalsOf = useCurrencyDecimals();
   const units = useUnitIndex();

@@ -17,7 +17,7 @@ export const AvoidFoodRow: React.FC<AvoidFoodRowProps> = ({
   food,
   onPress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
 
   return (
     <RowCard testID={profileTestIDs.avoidCandidate(food.id)}>

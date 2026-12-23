@@ -1,6 +1,8 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
 import { isBudgetInput } from '#features/shoppingList/screens/useListBudget';
+
+const t = translateIn('shoppingList');
 
 export interface ListPriceSettingsValues {
   budget: string;
@@ -13,7 +15,7 @@ export const listPriceSettingsSchema: ObjectSchema<ListPriceSettingsValues> =
       .defined()
       .test(
         'budget',
-        lazyMessage('shoppingListScreens.budget.invalid'),
+        () => t('shoppingListScreens.budget.invalid'),
         isBudgetInput,
       ),
     store: string().defined(),

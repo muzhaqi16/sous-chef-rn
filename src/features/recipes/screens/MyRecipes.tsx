@@ -29,7 +29,7 @@ const getItemType = () => 'item';
 
 const MyRecipesContent: React.FC = () => {
   useScreenTransition('MyRecipes');
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { toRecipeDetail, toRecipeEdit, toRecipeCreate } = useAppNavigation();
   const listInset = useScreenListInset({ belowControls: true });
   const [searchQuery, setSearchQuery] = useState('');
@@ -159,7 +159,7 @@ const MyRecipesContent: React.FC = () => {
 };
 
 export const MyRecipes: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

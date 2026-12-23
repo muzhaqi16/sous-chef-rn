@@ -4,8 +4,10 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { StockSettingsPage } from '../StockSettingsPage';
+
+const t = translateIn('pantry');
 
 const props: React.ComponentProps<typeof StockSettingsPage> = {
   minQuantity: '',

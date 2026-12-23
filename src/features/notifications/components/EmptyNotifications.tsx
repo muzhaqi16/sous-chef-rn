@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import { EmptyState } from '#components/molecules/EmptyState';
 
 export const EmptyNotifications: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   return (
     <EmptyState
       icon="notifications-outline"

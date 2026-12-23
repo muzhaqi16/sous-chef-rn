@@ -11,7 +11,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
 import { alertService } from '#services/alertService';
 import {
@@ -20,6 +20,8 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
+
+const t = translateIn('profile');
 
 const PROFILE: DietaryProfileSeed = { id: 'profile-1', cooksFor: 2 };
 

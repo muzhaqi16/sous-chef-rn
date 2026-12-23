@@ -30,7 +30,7 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
   onSelect,
   onCreateFolder,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [showNewFolder, setShowNewFolder] = useState(false);
 
   const handleSelect = (folder: string | null) => {

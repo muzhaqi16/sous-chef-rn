@@ -6,8 +6,10 @@ import {
   fireEvent,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
+
+const t = translateIn('profile');
 
 /** The calories field, by the hint it shows while empty. */
 const calories = () =>

@@ -223,5 +223,8 @@
     "urgent": "🚨 Urgent",
     "yesterday": "Yesterday",
     "older": "Older"
+  },
+  "invitationAcceptance": {
+    "unavailableHere": "Open this invitation from its notification, or the email we sent you, to accept it."
   }
 }

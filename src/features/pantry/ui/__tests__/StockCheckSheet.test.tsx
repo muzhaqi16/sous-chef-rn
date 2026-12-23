@@ -25,7 +25,7 @@ import type {
   StockCheckAnswer,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
@@ -38,6 +38,8 @@ import {
 } from '../../hooks/useStockCheck.generated';
 import { pantryTestIDs } from '../../testIDs';
 import { StockCheckSheet } from '../StockCheckSheet';
+
+const t = translateIn('pantry');
 
 /** A stack the server doubts, for `reasons`, last confirmed a while ago. */
 const doubted = (

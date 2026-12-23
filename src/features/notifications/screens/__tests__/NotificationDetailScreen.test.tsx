@@ -1,5 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   aNotification,
   type NotificationSeed,
@@ -15,6 +15,8 @@ import { seedDevice } from '#/test-utils/builders/seed';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
 import { notificationScreens } from '../registration';
+
+const t = translateIn('notifications');
 
 jest.mock('date-fns/format', () => ({
   format: () => 'Jan 1, 2026',

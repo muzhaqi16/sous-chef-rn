@@ -55,7 +55,7 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
   homeName,
   generatedListIds,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const madeBefore = useGeneratedListNames(generatedListIds);
   const {
     control,

@@ -16,7 +16,7 @@ import type {
   SubmissionStatus,
 } from '#features/profile/domain/submission';
 
-const SUBJECT_LABEL_KEYS: Record<ReportedContent, TranslationKey> = {
+const SUBJECT_LABEL_KEYS: Record<ReportedContent, TranslationKey<'profile'>> = {
   RECIPE: 'reports.about.recipe',
   RECIPE_REVIEW: 'reports.about.recipeReview',
   PROFILE: 'reports.about.profile',
@@ -25,13 +25,13 @@ const SUBJECT_LABEL_KEYS: Record<ReportedContent, TranslationKey> = {
 /** An outcome reads differently for a report, an edit and a photo. */
 type Outcome = 'report' | 'suggestion' | 'photo';
 
-const ACCEPTED_LABEL_KEYS: Record<Outcome, TranslationKey> = {
+const ACCEPTED_LABEL_KEYS: Record<Outcome, TranslationKey<'profile'>> = {
   report: 'reports.status.upheld',
   suggestion: 'reports.status.accepted',
   photo: 'reports.status.approved',
 };
 
-const DECLINED_LABEL_KEYS: Record<Outcome, TranslationKey> = {
+const DECLINED_LABEL_KEYS: Record<Outcome, TranslationKey<'profile'>> = {
   report: 'reports.status.closed',
   suggestion: 'reports.status.declined',
   photo: 'reports.status.notApproved',
@@ -47,7 +47,7 @@ const STATUS_BADGE: Record<SubmissionStatus, BadgeVariant> = {
 function statusLabelKey(
   status: SubmissionStatus,
   outcome: Outcome,
-): TranslationKey | undefined {
+): TranslationKey<'profile'> | undefined {
   switch (status) {
     case 'PENDING':
       return 'reports.status.pending';
@@ -64,8 +64,8 @@ function statusLabelKey(
 }
 
 interface Described {
-  kind: TranslationKey;
-  reason?: TranslationKey;
+  kind: TranslationKey<'profile'>;
+  reason?: TranslationKey<'profile'>;
   outcome: Outcome;
 }
 
@@ -102,10 +102,10 @@ interface MyReportRowProps {
  * their note and any reviewer's, when, and where it stands.
  */
 export const MyReportRow: React.FC<MyReportRowProps> = ({ submission }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
 
   // The wire can carry a member this build's enum predates, which has no key.
-  const labelOf = (key: TranslationKey | undefined) =>
+  const labelOf = (key: TranslationKey<'profile'> | undefined) =>
     key ? t(key) : t('labels.unknown');
   const { kind, reason, outcome } = describe(submission);
   const { subject } = submission;

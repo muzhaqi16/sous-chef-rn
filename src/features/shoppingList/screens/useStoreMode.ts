@@ -109,7 +109,7 @@ export function useStoreMode(listId: string) {
     removeItem,
   });
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const money = useFormatCurrency();
   const { pickStore } = useEditList();
   const chooseStore = async (store: { id: string; name: string }) => {

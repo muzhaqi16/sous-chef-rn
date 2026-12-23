@@ -27,7 +27,7 @@ export const NutritionDetailList: React.FC<NutritionDetailListProps> = ({
   nutritionFacts,
   style,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
 
   if (!hasNutritionData(nutritionFacts)) {
     return (

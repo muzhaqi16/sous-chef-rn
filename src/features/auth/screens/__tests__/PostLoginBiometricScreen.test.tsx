@@ -4,7 +4,7 @@ jest.mock('#native/storage/keychain', () =>
 
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { IssueDeviceCredentialDocument } from '#operations/auth/auth.generated';
@@ -14,6 +14,8 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { PostLoginBiometricScreen } from '../PostLoginBiometricScreen';
+
+const t = translateIn('auth');
 
 const EMAIL = 'chef@example.com';
 const CREDENTIAL = 'issued-for-this-device';

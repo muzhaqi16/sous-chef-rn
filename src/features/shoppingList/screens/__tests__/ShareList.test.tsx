@@ -22,7 +22,7 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
   CollaboratorRole,
@@ -37,6 +37,8 @@ import {
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { shoppingListDetailScreens } from '../registration';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('shoppingList');
 
 /** The list's settings, where sharing is opened from. */
 const SETTINGS = { name: 'ListSettings', params: { listId: 'sl1' } } as const;
@@ -117,7 +119,7 @@ function answerAlert(label: string) {
   act(() => onPress());
 }
 
-const roleChip = (role: TranslationKey) =>
+const roleChip = (role: TranslationKey<'shoppingList'>) =>
   screen.queryByRole('button', { name: t(role) });
 
 beforeEach(() => {

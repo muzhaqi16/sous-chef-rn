@@ -64,7 +64,6 @@
     "restrictions": "Restrizioni alimentari",
     "removeRestrictionConfirm": "Vuoi davvero rimuovere questa restrizione alimentare?",
     "removeRestrictionFailed": "Impossibile rimuovere la restrizione",
-    "nutritionGoals": "Obiettivi nutrizionali",
     "minutes": "minuti",
     "macroTargets": "Obiettivi macro (avanzato)",
     "macroTargetsEmpty": "Nessun obiettivo impostato",
@@ -78,23 +77,6 @@
     "sharedWithNone": "Attiva una casa perché i suoi membri vedano ciò che non puoi mangiare quando scansionano o cucinano.",
     "sharingFailed": "Impossibile cambiare chi vede le tue restrizioni. Riprova."
   },
-  "biometricSetup": {
-    "authRequiredTitle": "Autenticazione richiesta",
-    "authRequiredMessage": "L'autenticazione biometrica è necessaria per attivare questa impostazione.",
-    "setupFailedTitle": "Configurazione non riuscita",
-    "setupFailedGenericMessage": "La configurazione biometrica non è riuscita. Puoi attivarla più tardi nelle Impostazioni.",
-    "title": "Attiva accesso con {{type}}",
-    "description": "Usa {{authType}} per accedere al tuo account in modo rapido e sicuro senza inserire la password ogni volta.",
-    "setupLater": "Configura più tardi",
-    "benefitQuickAccess": "Accesso rapido e sicuro",
-    "benefitNoPassword": "Nessuna password richiesta",
-    "benefitEnhancedSecurity": "Sicurezza avanzata",
-    "footer": "Puoi sempre attivarlo più tardi nelle Impostazioni"
-  },
-  "postLoginBiometric": {
-    "title": "Configurare accesso con {{type}}?",
-    "description": "Usa {{authType}} per un accesso più rapido e sicuro la prossima volta. Puoi sempre attivarlo più tardi nelle Impostazioni se cambi idea."
-  },
   "appearance": {
     "themeSection": "Tema",
     "themeLight": "Chiaro",
@@ -104,14 +86,7 @@
     "fontScale": "Dimensione del testo",
     "fontScaleDesc": "Regola in questa app la dimensione del testo del telefono",
     "highContrast": "Contrasto elevato",
-    "highContrastDesc": "Aumenta il contrasto di testo e bordi per l'accessibilità",
-    "densityCompact": "Compatta",
-    "densityComfortable": "Comoda",
-    "densitySpacious": "Spaziosa",
-    "fontSmall": "Più piccolo",
-    "fontDefault": "Uguale",
-    "fontLarge": "Più grande",
-    "fontExtraLarge": "Massimo"
+    "highContrastDesc": "Aumenta il contrasto di testo e bordi per l'accessibilità"
   },
   "dietaryProfile": {
     "dietEmpty": "Nessuna dieta ancora selezionata",
@@ -128,18 +103,7 @@
     "goalsEmpty": "Nessun obiettivo di salute ancora aggiunto",
     "goalsSheetTitle": "Seleziona obiettivi di salute",
     "addGoalsFailed": "Impossibile aggiungere gli obiettivi di salute",
-    "diets": {
-      "pescetarian": "Pescetariana",
-      "lactoVegetarian": "Latto-vegetariana",
-      "ovoVegetarian": "Ovo-vegetariana",
-      "primal": "Primal"
-    },
-    "intolerances": {
-      "egg": "Uova"
-    },
-    "avoidTitle": "Alimenti che evito",
     "avoidEmpty": "Scegli alimenti dal catalogo, come pancetta o funghi.",
-    "avoidSheetTitle": "Evita un alimento",
     "avoidHint": "Ogni sua varietà viene segnalata, a te e alle case con cui condividi.",
     "avoidSearchPlaceholder": "Cerca alimenti",
     "avoidSearchNeedsConnection": "Per cercare alimenti serve una connessione. Riprova quando torni online.",
@@ -147,11 +111,6 @@
     "avoidSuggestionsTitle": "Spesso evitati",
     "avoidNamed": "Evita {{name}}",
     "avoidSeverityLabel": "Motivo",
-    "avoidSeverity": {
-      "preference": "Evita",
-      "intolerance": "Intolleranza",
-      "allergy": "Allergia"
-    },
     "avoidAllergy": "{{name}} (allergia)",
     "avoidIntolerance": "{{name}} (intolleranza)",
     "addAvoidFailed": "Impossibile aggiungere questo alimento. Riprova.",
@@ -260,10 +219,7 @@
     "subtitleBiometric": "Usa la biometria o il codice del dispositivo",
     "subtitlePasscode": "Inserisci il codice del dispositivo",
     "description": "Autenticati per accedere alle informazioni di accesso salvate",
-    "checkCredentials": "Verifica credenziali",
-    "keychainTitle": "Sblocca le credenziali salvate",
-    "saveTitle": "Salva l'accesso su questo dispositivo",
-    "useManualLogin": "Usa l'accesso manuale"
+    "checkCredentials": "Verifica credenziali"
   },
   "profileValidation": {
     "displayNameMin": "Il nome deve contenere almeno {{count}} caratteri",
@@ -283,8 +239,6 @@
     "empty": "Nessuno aggiunto"
   },
   "reports": {
-    "reportReview": "Segnala questa recensione",
-    "reportRecipe": "Segnala questa ricetta",
     "sheetTitle": "Segnala ai moderatori",
     "reason": {
       "spam": "Spam",
@@ -388,5 +342,30 @@
     "privacyLink": "Informativa sulla privacy",
     "allow": "Consenti",
     "dontAllow": "Non consentire"
+  },
+  "auth": {
+    "verifyEmailBannerSubtitle": "Condivisione e collaborazione restano bloccate fino ad allora",
+    "verifyEmailBannerTitle": "Verifica la tua email"
+  },
+  "macroTargets": {
+    "caloriesRange": "Le calorie devono essere tra {{min}} e {{max}}",
+    "proteinRange": "Le proteine devono essere tra {{min}}g e {{max}}g",
+    "carbsRange": "I carboidrati devono essere tra {{min}}g e {{max}}g",
+    "fatRange": "I grassi devono essere tra {{min}}g e {{max}}g",
+    "updateFailed": "Impossibile aggiornare gli obiettivi nutrizionali",
+    "title": "Obiettivi nutrizionali",
+    "subtitle": "Imposta i tuoi obiettivi nutrizionali giornalieri (opzionale)",
+    "dailyCalories": "Calorie giornaliere (kcal)",
+    "caloriesPlaceholder": "es., 2000",
+    "proteinPlaceholder": "es., 150",
+    "carbsPlaceholder": "es., 200",
+    "fat": "Grassi (g)",
+    "fatPlaceholder": "es., 70"
+  },
+  "receipts": {
+    "photoSetting": {
+      "title": "Invia le foto degli scontrini che il telefono non riesce a leggere",
+      "description": "Si leggono in modo più preciso dalle foto, che vengono eliminate dopo la lettura. Se disattivato, viene inviato solo il testo dello scontrino."
+    }
   }
 }

@@ -4,7 +4,7 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
 import { navigationRef } from '#services/NavigationService';
 import {
@@ -23,6 +23,8 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { JoinHomeByCodeScreen } from '../JoinHomeByCodeScreen';
+
+const t = translateIn('home');
 
 const routeTo = (joinCode?: string, list?: string) => ({
   name: 'JoinHomeByCode' as const,

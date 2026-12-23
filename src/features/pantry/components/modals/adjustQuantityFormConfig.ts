@@ -1,7 +1,10 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { lazyMessage, quantityRule } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+import { quantityRule } from '#utils/validation/common';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+
+const t = translateIn('pantry');
 
 export interface AdjustQuantityFormValues {
   quantityInput: string;
@@ -11,12 +14,12 @@ export interface AdjustQuantityFormValues {
 
 export const adjustQuantitySchema: ObjectSchema<AdjustQuantityFormValues> =
   object({
-    quantityInput: quantityRule(lazyMessage('errors.invalidQuantity'), {
+    quantityInput: quantityRule(() => t('errors.invalidQuantity'), {
       allowZero: true,
     }),
     reason: string()
       .trim()
-      .required(lazyMessage('adjustQuantity.reasonRequired')),
+      .required(() => t('adjustQuantity.reasonRequired')),
     // Optional, and only shown for an opened item; a blank one means "unchanged".
     remainingWeightInput: string().defined(),
   });

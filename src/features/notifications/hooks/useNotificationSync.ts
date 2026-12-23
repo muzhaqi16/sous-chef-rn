@@ -19,7 +19,7 @@ import { heldNotificationNow } from '#features/notifications/offline/notificatio
 import { unreadCountNow } from '#features/notifications/offline/unreadCount';
 
 export function useNotificationSync() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const markRead = useLocalWrite(markNotificationAsReadWrite, {
     fallback: t('notifications.actionFailed'),
     present: 'none',

@@ -16,7 +16,10 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** Key paths, not resolved strings — `t` is only available inside the
  *  component, and resolving at module load would freeze the language. */
-const TEMPERATURE_LABEL_KEYS: Record<StorageState, TranslationKey | null> = {
+const TEMPERATURE_LABEL_KEYS: Record<
+  StorageState,
+  TranslationKey<'catalog'> | null
+> = {
   REFRIGERATED: 'storageLocationForm.temperatures.REFRIGERATED',
   FROZEN: 'storageLocationForm.temperatures.FROZEN',
   AMBIENT: 'storageLocationForm.temperatures.AMBIENT',
@@ -62,7 +65,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
   onSetDefault,
   actionsDisabled = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   const hasColor = !!location.color;
   // A type added server-side after this build reads as the catch-all, not as

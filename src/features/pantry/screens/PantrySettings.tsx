@@ -38,7 +38,7 @@ const PantrySettingsContent: React.FC<
     | undefined
   >
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   const pantryId = route.params?.pantryId;
 
@@ -316,7 +316,7 @@ const styles = StyleSheet.create(theme => ({
 }));
 
 export const PantrySettings: typeof PantrySettingsContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   const title = props.route.params?.pantryId
     ? t('pantrySettings.title')

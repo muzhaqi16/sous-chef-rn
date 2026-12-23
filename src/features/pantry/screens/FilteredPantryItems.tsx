@@ -82,7 +82,7 @@ const byExpiry = (a: FilteredItem, b: FilteredItem): number =>
   compareExpiry(a.expiresOn, b.expiresOn);
 
 function buildModeConfig(
-  t: Translate,
+  t: Translate<'pantry'>,
   today: string,
 ): Record<FilteredPantryItemsMode, ModeConfig> {
   return {
@@ -162,7 +162,7 @@ const FilteredRenderItemComponent: React.FC<FilteredRenderItemProps> = ({
   showCart,
   onCartMeasure,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { handleAddToList } = useFilteredItemsActions();
   const { ref: cartRef, measure: measureCart } = useMeasuredRect(onCartMeasure);
 
@@ -252,7 +252,7 @@ const FilteredEmpty: React.FC<FilteredEmptyProps> = ({
 const FilteredPantryItemsContent: React.FC<
   StaticScreenProps<FilteredPantryItemsParams | undefined>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const mode = route.params?.mode ?? 'lowStock';
   const today = useToday();
   const config = buildModeConfig(t, today)[mode];
@@ -496,7 +496,7 @@ const styles = StyleSheet.create(theme => ({
 }));
 
 export const FilteredPantryItems: typeof FilteredPantryItemsContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   const today = useToday();
   const title = buildModeConfig(t, today)[

@@ -74,7 +74,7 @@ function reportChangePassword(
 }
 
 export const ChangePasswordScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack } = useAppNavigation();
 
   const [isSubmitting, setIsSubmitting] = useState(false);

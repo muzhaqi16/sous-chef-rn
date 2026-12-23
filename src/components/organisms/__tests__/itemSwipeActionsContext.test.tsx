@@ -31,7 +31,7 @@ const factory: ItemSwipeActionsFactory = id => ({
     {
       key: 'delete',
       icon: 'trash-outline',
-      labelKey: 'labels.delete',
+      label: 'Delete',
       onPress: () => undefined,
     },
   ],
@@ -39,7 +39,7 @@ const factory: ItemSwipeActionsFactory = id => ({
     {
       key: `edit-${id}`,
       icon: 'pencil-outline',
-      labelKey: 'labels.edit',
+      label: 'Edit',
       onPress: () => undefined,
     },
   ],
@@ -74,7 +74,7 @@ describe('ItemSwipeActionsProvider', () => {
         {
           key: 'archive',
           icon: 'archive-outline',
-          labelKey: 'labels.delete',
+          label: 'Delete',
           onPress: () => undefined,
         },
       ],

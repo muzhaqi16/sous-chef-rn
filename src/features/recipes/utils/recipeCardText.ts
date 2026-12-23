@@ -5,7 +5,7 @@ import { formatRating } from '#utils/formatters/number';
 export function timeAndServings(
   totalTimeMinutes: number | null | undefined,
   servings: number,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): string[] {
   const parts: string[] = [];
   if (totalTimeMinutes) {
@@ -25,7 +25,7 @@ interface CardRecipe {
 /** A card's title, "25 min • 4 servings" line and image. */
 export function recipeCardBasics(
   recipe: CardRecipe,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): { title: string; subtitle: string; imageUrl: string | undefined } {
   return {
     title: recipe.name,

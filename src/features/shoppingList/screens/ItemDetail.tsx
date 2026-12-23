@@ -51,7 +51,9 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
  * The flow that put a line on the list. Null for a line someone typed, for a
  * meal-plan line (its own row says so) and for a context this build predates.
  */
-function addedFromSourceKey(context: LineOrigin): TranslationKey | null {
+function addedFromSourceKey(
+  context: LineOrigin,
+): TranslationKey<'shoppingList'> | null {
   switch (context) {
     case 'EXPIRING':
       return 'shoppingListScreens.addedFromSource.expiring';
@@ -98,7 +100,7 @@ const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({
 const ShoppingListItemDetailContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const money = useMoney();
   // Off, the line reads with no estimate or amount paid.
   const showPrices = useBudgetAndPricesEnabled();
@@ -465,7 +467,7 @@ const ShoppingListItemDetailContent: React.FC<
 
 export const ShoppingListItemDetail: typeof ShoppingListItemDetailContent =
   props => {
-    const { t } = useTranslation();
+    const { t } = useTranslation('shoppingList');
     const { goBack } = useAppNavigation();
     return (
       <HeldDataGate

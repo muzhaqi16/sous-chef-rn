@@ -8,10 +8,12 @@ import {
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { alertService } from '#services/alertService';
 import { PurchaseAmountSheet } from '../PurchaseAmountSheet';
+
+const t = translateIn('shoppingList');
 
 type PurchaseAmountSheetProps = React.ComponentProps<
   typeof PurchaseAmountSheet

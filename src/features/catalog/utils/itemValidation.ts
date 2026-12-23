@@ -1,8 +1,8 @@
 import { string, array, object, boolean, type InferType } from 'yup';
+import { translateIn } from '#i18n';
 import { number } from '#utils/validation/number';
 import {
   itemNameText,
-  lazyMessage,
   normalizeSmartPunctuation,
 } from '#utils/validation/common';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
@@ -10,10 +10,15 @@ import type { KeyUnder } from '#i18n';
 import { BASE_DIMENSIONS, ITEM_TYPES } from '#domain/items/createItemMapping';
 import { STORAGE_STATES } from '#entities/pantryItem/domain/pantryItem';
 
-const msg = (
-  key: KeyUnder<'itemValidation'>,
-  options?: Record<string, unknown>,
-) => lazyMessage(`itemValidation.${key}`, options);
+const t = translateIn('catalog');
+
+const msg =
+  (
+    key: KeyUnder<'itemValidation', 'catalog'>,
+    options?: Record<string, unknown>,
+  ) =>
+  () =>
+    t(`itemValidation.${key}`, options);
 
 /**
  * yup's own number cast rejects "0,5", which a comma keypad types. Typed text is

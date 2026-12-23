@@ -80,7 +80,7 @@ export interface ShoppingListMainContentProps {
 export const ShoppingListMainContent: React.FC<
   ShoppingListMainContentProps
 > = ({ screenData, shareOffer, onShareOfferRest }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const {
     state: {
       lists,
@@ -580,7 +580,7 @@ export const ShoppingListMainContent: React.FC<
           }}
           itemSwipeActions={id => ({
             left: [
-              editAction(() => {
+              editAction(t('labels.edit'), () => {
                 if (currentListId) {
                   toEditItem({ listId: currentListId, itemId: id });
                 }
@@ -588,7 +588,7 @@ export const ShoppingListMainContent: React.FC<
             ],
             right: [
               {
-                ...deleteAction(() => {
+                ...deleteAction(t('labels.delete'), () => {
                   void handleDeleteItem(id);
                 }),
                 removesRow: true,

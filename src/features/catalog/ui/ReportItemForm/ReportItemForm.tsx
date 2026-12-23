@@ -42,7 +42,7 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
   candidates,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { reportItem, loading } = useReportItem();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);

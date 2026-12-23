@@ -46,7 +46,7 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
   onSheetChange,
   showsSuggestions = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const filtersIngredients = useFeatureFlag('ingredientSearchFilters');
   // Null until the first opening, so nothing renders before one.
   const opening = useOpening(visible);

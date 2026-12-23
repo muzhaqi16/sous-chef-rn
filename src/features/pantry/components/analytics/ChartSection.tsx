@@ -24,7 +24,7 @@ export const ChartSection: React.FC<ChartSectionProps> = ({
   isEmpty = false,
   chartHeight,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const renderContent = () => {
     // Data outranks a request in flight, so a refetch does not blank a chart
     // that already has something to draw. A failed read is the tab's to say.

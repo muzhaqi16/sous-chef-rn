@@ -48,7 +48,7 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
   transferDisabled,
   onUpdatePermission,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const member = useHomeMember(memberId);
   const ownEmail = useUser()?.email ?? null;

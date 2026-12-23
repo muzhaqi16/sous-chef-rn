@@ -84,7 +84,7 @@ const trackingUnitOf = (item: EditedStack): UnitSelection => {
  * be a second set of cache writes to keep offline-correct.
  */
 export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
 
   const [pickedUnit, setPickedUnit] = useState<UnitSelection | null>(null);

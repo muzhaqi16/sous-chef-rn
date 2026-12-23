@@ -44,7 +44,7 @@ export const StoragePage: React.FC<StoragePageProps> = ({
   setStorageNotes,
   insets,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const formatConditionLabel = (value: ItemCondition) =>
     t(conditionLabelKey(value));
   return (

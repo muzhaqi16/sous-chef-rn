@@ -8,9 +8,11 @@ import type {
   AdjustmentKind,
   UsagePurpose,
 } from '#entities/pantryItem/domain/usage';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { UsageHistoryRow } from '#features/pantry/components/UsageHistoryRow';
 import type { UsageRecord } from '#features/pantry/types';
+
+const t = translateIn('pantry');
 
 const record = (overrides: Partial<UsageRecord> = {}): UsageRecord => ({
   id: '1',

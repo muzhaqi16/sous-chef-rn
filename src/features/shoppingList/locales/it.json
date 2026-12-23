@@ -306,7 +306,6 @@
     "expired": "Questo invito è scaduto"
   },
   "shoppingListScreen": {
-    "label": "Lista della spesa",
     "searchPlaceholder": "Cerca nella lista della spesa...",
     "tabShopping": "Da comprare",
     "tabPurchased": "Acquistati",
@@ -368,5 +367,69 @@
     "createAndAddIngredients": "Crea e aggiungi ingredienti",
     "newList": "Nuova lista",
     "noLists": "Nessuna lista della spesa"
+  },
+  "invitationAcceptance": {
+    "shoppingListAccepted": "Invito alla lista della spesa accettato!",
+    "homeAccepted": "Invito alla casa accettato!",
+    "declineConfirm": "Vuoi davvero rifiutare questo invito?",
+    "invitedHeading": "Hai ricevuto un invito!",
+    "homeInviteText": "{{inviter}} ti ha invitato a unirti",
+    "listInviteText": "{{inviter}} ti ha invitato a collaborare a"
+  },
+  "collaboratorRoles": {
+    "permissions": {
+      "viewItems": "Vedere gli articoli",
+      "addItems": "Aggiungere articoli",
+      "editItems": "Modificare articoli",
+      "removeItems": "Rimuovere articoli",
+      "markPurchased": "Segnare come acquistato",
+      "inviteOthers": "Invitare altri"
+    },
+    "descriptions": {
+      "viewer": "Può vedere la lista della spesa",
+      "shopper": "Può segnare gli articoli come acquistati",
+      "contributor": "Può aggiungere e modificare articoli e segnarli come acquistati",
+      "editor": "Può aggiungere, modificare e rimuovere articoli",
+      "admin": "Controllo totale, inclusa la possibilità di invitare altri",
+      "owner": "Controllo totale sulla lista della spesa"
+    },
+    "permissionsTitle": "Permessi:"
+  },
+  "collaborators": {
+    "editPermissions": "Modifica permessi"
+  },
+  "moveToPantry": {
+    "cannotAddTitle": "Non puoi aggiungere alla dispensa di questa casa",
+    "selectPantryError": "Seleziona una dispensa",
+    "selectUnitError": "Seleziona un'unità",
+    "title": "Sposta in dispensa",
+    "purchasedAmount": "Acquistato: {{amount}} {{unit}}",
+    "requestedAmount": "Quantità lista della spesa: {{amount}} {{unit}}",
+    "requiredAsterisk": " *",
+    "defaultLabel": "Predefinita",
+    "unitPlaceholder": "pcs, kg",
+    "storageType": "Tipo di conservazione",
+    "notesPlaceholder": "Aggiungi note su questo acquisto...",
+    "removeFromShopping": "Rimuovi dalla lista della spesa",
+    "removeFromShoppingDesc": "Disattiva per mantenere l'articolo nella lista della spesa",
+    "noListSelected": "Nessuna lista della spesa selezionata",
+    "movedItems_one": "Spostato {{count}} articolo in dispensa{{skipped}}",
+    "movedItems_other": "Spostati {{count}} articoli in dispensa{{skipped}}",
+    "noItemsMoved": "Nessun articolo è stato spostato in dispensa",
+    "noPantryTitle": "Nessuna dispensa disponibile",
+    "noPantryBody": "Crea prima una dispensa nella tua casa.",
+    "queued": "In coda: gli articoli verranno spostati in dispensa quando tornerai online",
+    "alreadyThereSuffix_one": " ({{count}} era già presente)",
+    "alreadyThereSuffix_other": " ({{count}} erano già presenti)",
+    "allAlreadyThere_one": "Quell’articolo è già in dispensa",
+    "allAlreadyThere_other": "Quei {{count}} articoli sono già in dispensa",
+    "failedItems_one": "Impossibile spostare {{names}}",
+    "failedItems_other": "Impossibile spostare {{count}} articoli, tra cui {{names}}",
+    "nothingLeftToMove": "Tutto ciò che hai comprato è già in dispensa",
+    "packageSizeHint": "Solo se questa confezione è diversa dalla dimensione abituale, come un barattolo da 22 oz. Lascia vuoto per usare la dimensione abituale.",
+    "packageSizeNeedsCount": "La dimensione della confezione va con un numero intero di confezioni in un'unità contabile, come 2 barattoli. Lasciala vuota per una quantità come 500 g."
+  },
+  "dietary": {
+    "nutritionGoals": "Obiettivi nutrizionali"
   }
 }

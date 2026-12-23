@@ -16,7 +16,7 @@ export interface RecipeCardAction {
   icon: React.ComponentProps<typeof Icon>['name'];
   tone: React.ComponentProps<typeof Icon>['tone'];
   /** i18n key for the accessibility label, resolved here. */
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'recipes'>;
   onPress: () => void;
 }
 
@@ -46,7 +46,7 @@ export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   onPress,
   actions,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const meta = [
     servings != null ? t('labels.servingsCount', { count: servings }) : null,
     totalMinutes != null ? t('labels.min', { count: totalMinutes }) : null,

@@ -39,7 +39,7 @@ export const RelinkItemSheet: React.FC<RelinkItemSheetProps> = ({
   stack,
   onConflictRefresh,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   // Read here: the sheet's content renders in gorhom's portal, outside the navigator.
   const { toPantryItemDetail } = useAppNavigation();
   // Each opening searches for the stack as it stood when it opened.
@@ -72,7 +72,7 @@ const RelinkContent: React.FC<
     onOpenExisting: (pantryItemId: string) => void;
   }
 > = ({ onDismiss, stack, onConflictRefresh, onOpenExisting }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const autocomplete = useItemAutocomplete({ debounceMs: 0 });
   const { handleSearchTermChange } = autocomplete;
   const { pick, moving } = useRelinkItem({

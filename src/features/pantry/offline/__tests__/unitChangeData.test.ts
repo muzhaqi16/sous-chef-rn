@@ -27,9 +27,11 @@ import {
   ChangePantryItemUnitDocument,
   PantryItemUnitChangePreviewDocument,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { usePantryUnitChange } from '../unitChangeData';
+
+const t = translateIn('pantry');
 
 /** Ounces and pounds, as the device's reference data holds them. */
 const OUNCES_AND_POUNDS = theReference({

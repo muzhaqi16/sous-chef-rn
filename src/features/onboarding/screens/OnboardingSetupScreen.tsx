@@ -17,7 +17,7 @@ import { useOnboardingNavigation } from './useOnboardingNavigation';
 import { useOnboardingInvites } from './useOnboardingInvites';
 
 const OnboardingSetupScreenComponent = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   useScreenTransition('OnboardingSetupScreen');
   const setup = useOnboardingSetup();
   const { invites } = useOnboardingInvites();

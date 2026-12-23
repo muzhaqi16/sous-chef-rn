@@ -95,7 +95,7 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
   index,
   totalCount,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const money = useMoney();
   // Off, a purchase reads as when and how much, with no price.
   const showPrices = useBudgetAndPricesEnabled();
@@ -200,7 +200,7 @@ const PurchaseHistoryHeader: React.FC<{
   totalSpent: string;
   averageSpent: string;
 }> = ({ totalCount, totalSpent, averageSpent }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const showPrices = useBudgetAndPricesEnabled();
   return (
     <View style={styles.statsContainer}>
@@ -233,7 +233,7 @@ const PurchaseHistoryHeader: React.FC<{
 export const PurchaseHistoryScreen: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { itemId, itemName } = route.params;
 
   const {

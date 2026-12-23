@@ -7,7 +7,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   ResetPasswordDocument,
   ValidatePasswordResetTokenDocument,
@@ -17,6 +17,8 @@ import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { authTestIDs } from '#features/auth/testIDs';
 import { ResetPasswordScreen } from '../ResetPasswordScreen';
+
+const t = translateIn('auth');
 
 const TOKEN = 'valid-token-0123456789';
 

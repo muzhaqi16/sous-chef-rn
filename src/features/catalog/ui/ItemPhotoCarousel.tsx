@@ -73,7 +73,7 @@ export const ItemPhotoCarousel: React.FC<ItemPhotoCarouselProps> = ({
   onPhotoPress,
   onUnrenderable,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { width: windowWidth } = useWindowDimensions();
   const [pageWidth, setPageWidth] = useState(windowWidth);
   const [index, setIndex] = useState(0);
@@ -224,7 +224,7 @@ const PhotoPage: React.FC<{
   onPress,
   onFailed,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const label = photoCaption(photo.perspective, t) ?? undefined;
 
   const frame = (

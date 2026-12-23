@@ -45,7 +45,7 @@ export const StoreRow: React.FC<StoreRowProps> = ({
   swipe,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { title, subtitle } = describeStoreOption(option, t, readingSystem);
   const added = markAdded && option.added ? t('labels.added') : undefined;
   const label = accessibilityLabelOf(

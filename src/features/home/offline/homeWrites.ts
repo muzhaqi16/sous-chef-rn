@@ -16,7 +16,7 @@ import { updateHomeWrite } from './localWrites';
  * the device holds as it sends.
  */
 export function useUpdateHome() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const update = useLocalWrite(updateHomeWrite, {
     fallback: t('errors.updateHomeFailed'),
   });

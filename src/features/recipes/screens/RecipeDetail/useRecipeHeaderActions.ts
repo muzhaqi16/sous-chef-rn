@@ -18,7 +18,9 @@ const PUBLISH_ACTION_ICON: Readonly<Record<RecipeStatus, IconName>> = {
   PENDING_REVIEW: 'hourglass-outline',
   PUBLISHED: 'cloud-done-outline',
 };
-const PUBLISH_ACTION_LABEL: Readonly<Record<RecipeStatus, TranslationKey>> = {
+const PUBLISH_ACTION_LABEL: Readonly<
+  Record<RecipeStatus, TranslationKey<'recipes'>>
+> = {
   DRAFT: 'recipes.publishA11y',
   PENDING_REVIEW: 'recipes.withdrawA11y',
   PUBLISHED: 'recipes.unpublishA11y',
@@ -33,7 +35,7 @@ export function useRecipeHeaderActions(
   openSheet: (sheet: RecipeSheet) => void,
   openMealPlan: () => void,
 ): HeaderAction[] {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { toRecipeEdit, toRecipeDetail } = useAppNavigation();
   const user = useUser();
   const withoutAccount = useUsesWithoutAccount();

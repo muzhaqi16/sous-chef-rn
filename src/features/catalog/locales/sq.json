@@ -20,7 +20,6 @@
     "parentLabel": "Vendndodhja kryesore (opsionale)",
     "parentNone": "Asnjë",
     "parentHint": "Organizo vendndodhjet në mënyrë hierarkike (p.sh., sirtar brenda frigoriferit)",
-    "descriptionLabel": "Përshkrim (opsional)",
     "descriptionPlaceholder": "Shënime për këtë vendndodhje...",
     "temperature": "Temperatura",
     "temperatures": {
@@ -48,13 +47,7 @@
     "typeOutdoor": "Jashtë",
     "typeBoatStorage": "Depo varke",
     "typeRvStorage": "Depo karavani",
-    "typeCustom": "I personalizuar",
-    "colorRed": "E kuqe",
-    "colorPink": "Rozë",
-    "colorPurple": "Vjollcë",
-    "colorBlue": "Blu",
     "colorTeal": "Bruz",
-    "colorGreen": "E gjelbër",
     "colorOrange": "Portokalli",
     "colorBrown": "Kafe",
     "colorGrey": "Gri",
@@ -78,21 +71,14 @@
     "dismissed": "U hoq {{name}}",
     "dismissFailed": "S'u hoq dot sugjerimi",
     "undoFailed": "S'u zhbë dot",
+    "addManuallyWithTerm": "Shto «{{term}}» manualisht",
+    "noMatchesAddManually": "Asnjë përputhje. Shto «{{term}}» manualisht",
     "sections": {
       "lowStock": "Stok i ulët",
-      "expiringSoon": "Skadon së shpejti",
-      "addAgain": "Shto sërish",
-      "favorites": "Të preferuarat e tua",
-      "popular": "Popullore"
+      "expiringSoon": "Skadon së shpejti"
     },
-    "searchPlaceholder": "Kërko një artikull...",
-    "added": "U shtua {{name}}",
-    "emptyTitle": "Ende asnjë sugjerim",
     "emptyPantrySubtext": "Shto artikuj në qilar për të marrë sugjerime të personalizuara",
-    "emptyShoppingListSubtext": "Shto artikuj në listë dhe do të shfaqen këtu për t’i shtuar shpejt sërish",
-    "addToPantry": "Shto në qilar",
-    "addManuallyWithTerm": "Shto «{{term}}» manualisht",
-    "noMatchesAddManually": "Asnjë përputhje. Shto «{{term}}» manualisht"
+    "emptyShoppingListSubtext": "Shto artikuj në listë dhe do të shfaqen këtu për t’i shtuar shpejt sërish"
   },
   "storageLocationSheet": {
     "editTitle": "Modifiko vendndodhjen e ruajtjes",
@@ -103,10 +89,6 @@
     "duplicateBody": "I ke sugjeruar tashmë pikërisht këto ndryshime dhe janë ende në pritje të shqyrtimit, prandaj ruajtëm sugjerimin origjinal.",
     "pendingCapTitle": "5 sugjerime në pritje",
     "pendingCapBody": "Ke 5 sugjerime ndryshimi në pritje të shqyrtimit — ky është kufiri. Sapo një administrator të shqyrtojë njërin, mund të dërgosh një tjetër.",
-    "loadFailedTitle": "Ky artikull nuk u ngarkua dot",
-    "loadFailedBody": "Nuk arritëm t’i ngarkojmë të dhënat aktuale të artikullit, të cilat na duhen për të kuptuar çfarë ndryshove. Kontrollo lidhjen dhe provo përsëri.",
-    "readOnlyTitle": "Ky artikull nuk mund të redaktohet",
-    "readOnlyBody": "Ai nuk është pjesë e katalogut publik, prandaj këtu nuk ka çfarë të korrigjohet. Vetëm artikujt e katalogut publik mund të redaktohen ose të propozohen për shqyrtim.",
     "noChangesTitle": "Asgjë për të sugjeruar",
     "noChangesBody": "Ndrysho një fushë që do të korrigjohet, pastaj dërgoje. Vetëm shënimi yt nuk mund të shqyrtohet.",
     "photosOnlyBody": "Fotoja jote tani është në artikull. Ndrysho edhe një fushë nëse ka diçka tjetër për të korrigjuar.",
@@ -150,10 +132,6 @@
         "subtitle": "Krijo një version të ri të këtij artikulli për rajonin tënd",
         "button": "Krijo versionin"
       }
-    },
-    "tabs": {
-      "basics": "Bazat",
-      "product": "Produkti"
     },
     "scanUpcA11y": "Skano UPC-në me kamerë",
     "fields": {
@@ -212,7 +190,6 @@
     "FOOD": "Ushqim",
     "FOUNDATION": "Përbërës bazë",
     "HOUSEHOLD": "Shtëpiake",
-    "OTHER": "Tjetër",
     "PERSONAL_CARE": "Kujdesi personal",
     "PET": "Për kafshët",
     "PRODUCT": "Produkte joushqimore",
@@ -268,15 +245,6 @@
       "notFoundBody": "Kjo foto nuk gjendet më te artikulli — mund të jetë hequr.",
       "failedBody": "Diçka shkoi keq gjatë përditësimit të fotos kryesore. Provo përsëri."
     },
-    "perspective": {
-      "front": "Para",
-      "back": "Prapa",
-      "left": "Majtas",
-      "right": "Djathtas",
-      "top": "Lart",
-      "nutrition_label": "Ushqyesit",
-      "ingredient_list": "Përbërësit"
-    },
     "householdPhoto": "Fotoja e shtëpisë sate"
   },
   "entryPhoto": {
@@ -290,57 +258,10 @@
     "failedBody": "Fotoja mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
   },
   "itemForm": {
-    "itemInformation": "Informacioni i artikullit",
-    "storageDetails": "Detajet e ruajtjes",
-    "noPantrySelected": "Nuk është zgjedhur asnjë qilar. Zgjidh një qilar së pari.",
     "addFailed": "Shtimi i artikullit dështoi. Provo përsëri.",
-    "updateFailed": "Përditësimi i artikullit dështoi. Provo përsëri.",
-    "brandOptional": "Marka (opsionale)",
-    "placeholderItemName": "p.sh., Oriz, Makarona",
-    "tagsPlaceholder": "Shkruaj etiketat të ndara me presje",
-    "location": "Vendndodhja",
-    "locationPlaceholder": "p.sh., Rafti i sipërm, Sirtari 2",
-    "storageNotes": "Shënime ruajtjeje",
     "addTitle": "Shto artikull në qilar",
-    "editTitle": "Ndrysho artikullin e qilarit",
     "quantityUnit": "Sasia dhe njësia",
-    "quantityStock": "Sasia dhe stoku",
-    "quantityRequired": "Sasia *",
-    "quantityCurrent": "Sasia aktuale",
-    "placeholderBrand": "p.sh., Kellogg’s"
-  },
-  "folderPicker": {
-    "selectFolder": "Zgjidh dosjen",
-    "loading": "Po ngarkohen dosjet...",
-    "longPressHint": "Shtyp gjatë një dosje për ta modifikuar ose fshirë",
-    "searchPlaceholder": "Kërko dosje...",
-    "duplicate": "Një dosje me emrin \"{{name}}\" ekziston tashmë.",
-    "manageTitle": "Menaxho dosjen",
-    "deleteFolder": "Fshi dosjen",
-    "deleteHint": "Recetat do të zhvendosen te \"Pa dosje\"",
-    "renamePlaceholder": "Shkruaj emrin e ri të dosjes...",
-    "nameRequired": "Shkruaj një emër për dosjen.",
-    "noMatches": "Asnjë dosje nuk përputhet me \"{{query}}\"",
-    "deleteConfirmBody": "Recetat në këtë dosje do të zhvendosen te \"{{folder}}\"."
-  },
-  "multiSelectChipSheet": {
-    "noItems": "Asnjë opsion i disponueshëm",
-    "searchPlaceholder": "Kërko...",
-    "noMatches": "Asnjë opsion nuk përputhet me \"{{query}}\""
-  },
-  "tagPicker": {
-    "filterByTags": "Filtro sipas etiketave",
-    "searchPlaceholder": "Kërko etiketa...",
-    "noTags": "Asnjë etiketë e disponueshme",
-    "noMatches": "Asnjë etiketë nuk përputhet me \"{{query}}\"",
-    "noneSelected": "Asnjë etiketë e zgjedhur",
-    "selectedCount_one": "{{count}} etiketë e zgjedhur",
-    "selectedCount_other": "{{count}} etiketa të zgjedhura"
-  },
-  "editableCounter": {
-    "decrease": "Zvogëlo sasinë",
-    "increase": "Rrit sasinë",
-    "hint": "Trokit për ta modifikuar manualisht ose përdor butonat për ta rregulluar"
+    "quantityRequired": "Sasia *"
   },
   "autocomplete": {
     "offlineTitle": "Kërkimi nuk funksionon offline",
@@ -388,46 +309,7 @@
     "capacity_one": "/ {{count}} njësi",
     "capacity_other": "/ {{count}} njësi"
   },
-  "itemSubtitle": {
-    "percentRemaining": "({{percent}}% e mbetur)",
-    "contentUnitCount_one": "{{count}} {{unit}}",
-    "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formatet: 1/4, 1 1/4, 0.75 ose 2",
-    "formatsHintDecimal": "Formatet: 0.75 ose 2"
-  },
-  "tagInput": {
-    "maxTagsReached_one": "U arrit kufiri prej {{count}} etikete",
-    "maxTagsReached_other": "U arrit kufiri prej {{count}} etiketash",
-    "placeholder": "Shto një etiketë..."
-  },
-  "usagePurpose": {
-    "ADJUSTMENT": "Inventari u rregullua",
-    "COOKING": "Gatuar",
-    "GENERAL": "Konsumuar",
-    "MEAL_PREP": "Përgatitje vaktesh",
-    "RESTOCK": "Rifurnizuar",
-    "TRANSFER": "Transferim",
-    "WASTE": "Hedhur",
-    "GIFT": "Dhuratë",
-    "SNACK": "Meze"
-  },
-  "unitType": {
-    "AREA": "Sipërfaqe",
-    "COUNT": "Sasi",
-    "LENGTH": "Gjatësi",
-    "TIME": "Kohë",
-    "WEIGHT": "Peshë",
-    "VOLUME": "Vëllim"
-  },
-  "multiSelect": {
-    "noneSelected": "Asnjë element i zgjedhur",
-    "selectedCount_one": "{{count}} element i zgjedhur",
-    "selectedCount_other": "{{count}} elemente të zgjedhura"
-  },
   "storeShelfPrices": {
-    "title": "Çmimet në dyqane",
     "cheapest": "Më i liri",
     "sale": "Në ofertë",
     "listStore": "Dyqani i kësaj liste",
@@ -444,7 +326,6 @@
     "mightBeCheaper": "Mund të jetë më lirë"
   },
   "usualStores": {
-    "title": "Dyqanet e tua",
     "addStore": "Shto një dyqan",
     "pinned": "I fiksuar",
     "pin": "Fikso",
@@ -484,5 +365,24 @@
     "locationFailed": "Nuk u kuptua dot ku ndodhesh. Shkruaj një kod postar.",
     "hasPrices": "Ka çmime",
     "takeBackHint": "E heq nga dyqanet e tua"
+  },
+  "barcode": {
+    "upc": "UPC/Barkod"
+  },
+  "baseDimension": {
+    "none": "Asnjë",
+    "VOLUME": "Vëllim",
+    "MASS": "Masë",
+    "COUNT": "Numër"
+  },
+  "netWeightEntry": {
+    "sectionTitle": "Peshat neto",
+    "weightLabel": "Pesha",
+    "weightPlaceholder": "p.sh. 3,4",
+    "unitPlaceholder": "p.sh. oz, g",
+    "addButton": "Shto peshë neto"
+  },
+  "nutritionSummary": {
+    "perServing": "Për {{serving}}"
   }
 }

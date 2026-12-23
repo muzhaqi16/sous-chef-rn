@@ -5,11 +5,13 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { ParsedIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { pastedLines } from '#features/recipes/utils/pastedIngredients';
 import { PasteIngredientsSheet } from '../PasteIngredientsSheet';
+
+const t = translateIn('recipes');
 
 beforeEach(() => {
   useStore.setState({ isOnline: true, apiReachable: null });

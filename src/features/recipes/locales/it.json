@@ -180,7 +180,6 @@
     "publishA11y": "Invia ricetta per la revisione",
     "unpublishA11y": "Annulla pubblicazione ricetta",
     "withdrawA11y": "Ritira la ricetta dalla revisione",
-    "dairyFree": "Senza lattosio",
     "about": "Informazioni",
     "addAll": "Aggiungi tutto",
     "addMissing_one": "Aggiungi {{count}} mancante",
@@ -339,7 +338,6 @@
     "difficultyLabel": {
       "VERY_EASY": "Molto facile",
       "EASY": "Facile",
-      "MEDIUM": "Media",
       "HARD": "Difficile",
       "EXPERT": "Esperto"
     },
@@ -349,50 +347,17 @@
       "PENDING_REVIEW": "In revisione"
     },
     "diet": {
-      "GLUTEN_FREE": "Senza glutine",
-      "KETO": "Keto",
       "LACTO_VEGETARIAN": "Latto-vegetariano",
       "LOW_FODMAP": "Basso FODMAP",
       "OVO_VEGETARIAN": "Ovo-vegetariano",
-      "PALEO": "Paleo",
       "PESCETARIAN": "Pescetariano",
-      "PRIMAL": "Primal",
-      "VEGAN": "Vegano",
-      "VEGETARIAN": "Vegetariano",
-      "WHOLE30": "Whole30"
-    },
-    "religiousDiet": {
-      "HALAL": "Halal",
-      "KOSHER": "Kosher"
-    },
-    "healthGoal": {
-      "DIABETIC_FRIENDLY": "Adatto ai diabetici",
-      "HEART_HEALTHY": "Salutare per il cuore",
-      "HIGH_PROTEIN": "Ricco di proteine",
-      "LOW_CARB": "Pochi carboidrati",
-      "LOW_SODIUM": "Povero di sodio",
-      "SUGAR_FREE": "Senza zucchero"
+      "PRIMAL": "Primal"
     },
     "intolerance": {
-      "DAIRY": "Latticini",
       "EGG": "Uovo",
-      "FISH": "Pesce",
-      "GLUTEN": "Glutine",
-      "GRAIN": "Cereali",
-      "PEANUT": "Arachidi",
-      "SEAFOOD": "Frutti di mare",
-      "SESAME": "Sesamo",
-      "SHELLFISH": "Crostacei",
-      "SOY": "Soia",
-      "SULFITE": "Solfito",
-      "TREE_NUT": "Frutta a guscio",
-      "WHEAT": "Grano"
+      "SULFITE": "Solfito"
     },
-    "macroCarbohydrates": "Carboidrati",
     "macroFat": "Grassi",
-    "macroFiber": "Fibre",
-    "macroSugar": "Zuccheri",
-    "macroSodium": "Sodio",
     "helpful": "Utile",
     "helpfulWithCount": "Utile ({{count}})",
     "reviewCount_one": "{{count}} recensione",
@@ -452,30 +417,6 @@
       "ovoVegetarian": "Ovo-vegetariana"
     }
   },
-  "nutritionSummary": {
-    "title": "Riepilogo nutrizionale",
-    "kcalPerDay": "{{count}} kcal/giorno",
-    "dailyAverages": "Medie giornaliere",
-    "planTotals": "Totali del piano",
-    "totalMeals": "Pasti totali",
-    "mealsWithNutritionData": "Pasti con dati nutrizionali",
-    "totalCalories": "Calorie totali",
-    "goalProgress": "Progresso obiettivo",
-    "macroFat": "Grassi",
-    "unitKcal": "kcal",
-    "unitGrams": "g",
-    "caloriesValue": "{{count}} kcal",
-    "coverage": "{{count}} ({{percent}}%)",
-    "perServing": "Per {{serving}}"
-  },
-  "nutritionGoal": {
-    "overallScore": "Punteggio complessivo",
-    "scoreFormat": "{{score}}/100",
-    "statusOnTarget": "In linea",
-    "statusUnder": "Sotto",
-    "statusOver": "Sopra",
-    "labelFatG": "Grassi (g)"
-  },
   "manageRecipe": {
     "title": "Gestisci ricetta",
     "updating": "Aggiornamento in corso...",
@@ -517,23 +458,6 @@
     "tagsPlaceholder": "Aggiungi tag...",
     "notesOptional": "Note (opzionale)"
   },
-  "nutrition": {
-    "noData": "Nessun dato nutrizionale disponibile",
-    "servingSize": "Dimensione porzione",
-    "nutrient": {
-      "totalFat": "Grassi totali",
-      "saturatedFat": "Grassi saturi",
-      "transFat": "Grassi trans",
-      "addedSugars": "Zuccheri aggiunti",
-      "cholesterol": "Colesterolo",
-      "vitaminD": "Vitamina D"
-    },
-    "category": {
-      "macro": "Macronutrienti",
-      "vitamin": "Vitamine",
-      "mineral": "Minerali"
-    }
-  },
   "cuisineSelector": {
     "showAll": "Mostra tutte le cucine",
     "showLess": "Mostra meno"
@@ -568,20 +492,43 @@
     "THAI": "Thai",
     "VIETNAMESE": "Vietnamita"
   },
-  "nutritionHighlights": {
-    "lowFat": "Pochi grassi",
-    "goodFiber": "Ricco di fibre",
-    "lowSugar": "Pochi zuccheri",
-    "highSodium": "Molto sodio",
-    "iron": "Ferro",
-    "calcium": "Calcio",
-    "potassium": "Potassio"
-  },
   "ingredientMatch": {
     "optional": "Opzionale",
     "matchedPantryItem": "Abbinato: {{name}} ({{amount}} disponibili)",
     "qtyLabel": "Q.tà:",
     "useInstead": "Usa invece",
     "substitutePart": "{{part}}: da {{name}} ({{amount}} disponibili)"
+  },
+  "folderPicker": {
+    "selectFolder": "Seleziona cartella",
+    "loading": "Caricamento cartelle...",
+    "longPressHint": "Tieni premuta una cartella per modificarla o eliminarla",
+    "searchPlaceholder": "Cerca cartelle...",
+    "duplicate": "Esiste già una cartella con il nome \"{{name}}\".",
+    "manageTitle": "Gestisci cartella",
+    "deleteFolder": "Elimina cartella",
+    "deleteHint": "Le ricette verranno spostate in Senza cartella",
+    "renamePlaceholder": "Inserisci il nuovo nome della cartella...",
+    "nameRequired": "Inserisci un nome per la cartella.",
+    "noMatches": "Nessuna cartella corrisponde a \"{{query}}\"",
+    "deleteConfirmBody": "Le ricette in questa cartella verranno spostate in \"{{folder}}\"."
+  },
+  "tagPicker": {
+    "filterByTags": "Filtra per tag",
+    "searchPlaceholder": "Cerca tag...",
+    "noTags": "Nessun tag disponibile",
+    "noMatches": "Nessun tag corrisponde a \"{{query}}\"",
+    "noneSelected": "Nessun tag selezionato",
+    "selectedCount_one": "{{count}} tag selezionato",
+    "selectedCount_other": "{{count}} tag selezionati"
+  },
+  "tagInput": {
+    "maxTagsReached_one": "Raggiunto il massimo di {{count}} tag",
+    "maxTagsReached_other": "Raggiunto il massimo di {{count}} tag",
+    "placeholder": "Aggiungi un tag..."
+  },
+  "reports": {
+    "reportReview": "Segnala questa recensione",
+    "reportRecipe": "Segnala questa ricetta"
   }
 }

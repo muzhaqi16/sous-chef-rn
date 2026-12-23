@@ -13,7 +13,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { kitTestIDs } from '#components/testIDs';
@@ -27,6 +27,8 @@ import type {
 } from '#features/catalog/types';
 import type { AddItemSheetConfig } from '../types';
 import { AddItemSheet, AddItemSheetContent } from '../AddItemSheet';
+
+const t = translateIn('catalog');
 
 const PREFIX = pantrySheetConfig.testIDPrefix;
 

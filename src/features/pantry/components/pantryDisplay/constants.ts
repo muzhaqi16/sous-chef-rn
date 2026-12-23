@@ -22,7 +22,7 @@ export const IMAGE_PRELOAD_COUNT = 24;
 // the module loaded in, and the module's own `t` the one a caller first
 // rendered in.
 export const getDefaultPantryTabs = (
-  translate: Translate,
+  translate: Translate<'pantry'>,
 ): ChipOption<LocationFilter>[] => [
   { key: 'all', label: translate('pantryScreen.tabAll') },
   { key: 'fridge', label: translate('storageState.REFRIGERATED') },

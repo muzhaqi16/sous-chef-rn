@@ -14,7 +14,7 @@ import { CreateOutcome, ErrorCode } from '#graphql/generated/schemaTypes';
  * `useSuggestItemEdit` instead.
  */
 export function useReportItem() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const [createReport, { loading }] = useMutation(CreateItemReportDocument);
 
   /** `imageId`: the approved photo the report is about, when it is one. */

@@ -26,7 +26,7 @@ import {
  * which settle has reported.
  */
 export function useUsualStoreWrites(homeId: string | null) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const client = useApolloClient();
   const owner = useStoreOwner(homeId);
 

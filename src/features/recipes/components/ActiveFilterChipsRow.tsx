@@ -46,7 +46,7 @@ export const ActiveFilterChipsRow: React.FC<ActiveFilterChipsRowProps> = ({
   onRemoveFilter,
   onClearAll,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [expanded, setExpanded] = useState(false);
 
   // A value no option lists (an enum member added after this build) shows as written.

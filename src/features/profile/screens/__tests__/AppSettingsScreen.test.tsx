@@ -13,7 +13,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { useDisplayStore } from '#store/displayStore';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
@@ -22,6 +22,8 @@ import { AccountRowDocument } from '#entities/account/account.generated';
 import { ConsentSource } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AppSettingsScreen } from '../AppSettingsScreen';
+
+const t = translateIn('profile');
 
 type ConsentAnswer = { id: string; isGranted: boolean };
 

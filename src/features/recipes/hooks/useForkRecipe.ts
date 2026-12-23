@@ -14,7 +14,7 @@ import { toastService } from '#services/toastService';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 
 export function useForkRecipe() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const unavailable = useUnavailableReason();
   const fork = useForkRecipeWrite();
 

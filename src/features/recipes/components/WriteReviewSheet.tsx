@@ -39,7 +39,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
   onClose,
   submitting,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
   const {
     control,

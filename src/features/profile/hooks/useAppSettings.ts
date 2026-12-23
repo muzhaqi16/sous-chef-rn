@@ -28,7 +28,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export const useAppSettings = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { account, loading, refetch } = useAccount();
   const { updateSettings } = useUpdateSettings();
 

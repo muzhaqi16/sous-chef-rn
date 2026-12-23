@@ -36,7 +36,7 @@ import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { CreateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
 import { HeldReligiousDietDocument } from '#features/profile/offline/deviceUpload.generated';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
-import { t } from '#i18n';
+import { t, translateIn } from '#i18n';
 import {
   CreatePantryDocument,
   CreatePantryItemDocument,
@@ -105,6 +105,8 @@ import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import type { RowSends } from '../deviceUploads';
 import { runDeviceUpload } from '../runDeviceUpload';
 import { TRIES_UNTIL_STUCK, UPLOAD_RETRY_BASE_MS } from '../uploadDeviceRows';
+
+const tMealPlan = translateIn('mealPlan');
 
 const HOME_ID = 'home-1';
 const PANTRY_ID = 'pantry-1';
@@ -1674,7 +1676,7 @@ describe('sending the phone’s rows to an account', () => {
         {
           table: 'meal_plan_item',
           id: 'meal-1',
-          label: t('mealPlanItem.recipeUnavailable'),
+          label: tMealPlan('mealPlanItem.recipeUnavailable'),
         },
       ]);
       expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([]);

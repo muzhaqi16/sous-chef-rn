@@ -66,7 +66,7 @@ const ShoppingTabComponent: React.FC = () => {
     !!loading ||
     (items.length > 0 && !listPainted);
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const searchQuery = useShoppingListSearchQuery();
   const { openAddItemSheet } = useShoppingListModalActions();
   const { setAddMenuOpen } = useTabBarSetters();

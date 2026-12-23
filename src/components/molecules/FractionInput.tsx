@@ -49,7 +49,7 @@ export const FractionInput: React.FC<FractionInputProps> = ({
   ref,
   accessory,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const [isFocused, setIsFocused] = useState(false);
 
   const hasError = !!error || (!!value && !isValidFormat(value));

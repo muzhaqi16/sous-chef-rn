@@ -11,7 +11,7 @@ import { deleteRecipeFolderWrite } from '#features/recipes/offline/localWrites';
  * recipes become unfoldered, with it they move to the new folder.
  */
 export function useFolderActions() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [running, setRunning] = useState<FolderAction | null>(null);
 
   const moveFolder = useLocalWrite(deleteRecipeFolderWrite, {

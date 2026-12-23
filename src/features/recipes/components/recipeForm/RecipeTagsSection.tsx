@@ -35,7 +35,7 @@ export const RecipeTagsSection: React.FC<RecipeTagsSectionProps> = ({
   onHealthGoalsChange,
   onIntolerancesChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [showDiets, setShowDiets] = useState(false);
   const [showHealthGoals, setShowHealthGoals] = useState(false);
   const [showIntolerances, setShowIntolerances] = useState(false);
@@ -133,7 +133,7 @@ interface ChipGroupProps {
 }
 
 const ChipGroup: React.FC<ChipGroupProps> = ({ label, chips, onPress }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   return (
     <AppPressable onPress={onPress} style={styles.chipGroup}>
       <Text role="label" tone="secondary" style={styles.chipGroupLabel}>

@@ -18,7 +18,7 @@ export const StarRatingInput: React.FC<StarRatingInputProps> = ({
   size = 'md',
   disabled = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   return (
     <View style={styles.container(size)}>
       {[1, 2, 3, 4, 5].map(star => (

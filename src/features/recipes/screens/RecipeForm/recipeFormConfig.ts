@@ -1,11 +1,8 @@
 import { array, mixed, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import { number } from '#utils/validation/number';
 import type { TranslationKey } from '#i18n';
-import {
-  commaTagsRule,
-  lazyMessage,
-  utf8ByteLength,
-} from '#utils/validation/common';
+import { commaTagsRule, utf8ByteLength } from '#utils/validation/common';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { Seen } from '#domain/seen';
@@ -25,19 +22,21 @@ import type {
 } from '../../types';
 import { MAX_TAGS } from '#domain/entryLimits';
 
+const t = translateIn('recipes');
+
 // The API's URL scalar takes an absolute http(s) URL of at most 2048 characters
 // and refuses anything else before any resolver runs, with no field to report
 // on. Blank stays valid: the field is optional and is sent as undefined.
-export const httpUrl = (key: TranslationKey) =>
+export const httpUrl = (key: TranslationKey<'recipes'>) =>
   string()
     .defined()
     .trim()
-    .url(lazyMessage(key))
+    .url(() => t(key))
     .matches(/^https?:\/\//i, {
-      message: lazyMessage(key),
+      message: () => t(key),
       excludeEmptyString: true,
     })
-    .max(2048, lazyMessage(key));
+    .max(2048, () => t(key));
 
 /** What a new recipe serves when its servings are left blank. */
 export const DEFAULT_SERVINGS = 4;
@@ -57,7 +56,9 @@ const TIPS_MAX_LENGTH = 2000;
 
 const ingredientSchema: ObjectSchema<IngredientFormState> = object({
   id: string().defined(),
-  name: string().trim().required(lazyMessage('recipes.ingredientNameRequired')),
+  name: string()
+    .trim()
+    .required(() => t('recipes.ingredientNameRequired')),
   quantity: number().nullable().defined(),
   unitId: string().nullable().optional(),
   unitLabel: string().optional(),
@@ -74,12 +75,14 @@ const stepSchema: ObjectSchema<StepFormState> = object({
   id: string().defined(),
   instruction: string()
     .trim()
-    .required(lazyMessage('recipes.stepInstructionsRequired')),
+    .required(() => t('recipes.stepInstructionsRequired')),
   sortOrder: number().defined(),
 });
 
 export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
-  name: string().trim().required(lazyMessage('recipes.nameRequired')),
+  name: string()
+    .trim()
+    .required(() => t('recipes.nameRequired')),
   description: string().defined(),
   photo: mixed<RecipePhoto>().nullable().defined(),
   videoUrl: httpUrl('errors.field.videoUrl'),
@@ -96,10 +99,9 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   intolerances: array().of(mixed<Intolerance>().defined()).defined(),
   ingredients: array()
     .of(ingredientSchema)
-    .min(1, lazyMessage('recipes.ingredientRequired'))
-    .max(
-      MAX_RECIPE_INGREDIENTS,
-      lazyMessage('recipes.ingredientsTooMany', {
+    .min(1, () => t('recipes.ingredientRequired'))
+    .max(MAX_RECIPE_INGREDIENTS, () =>
+      t('recipes.ingredientsTooMany', {
         count: MAX_RECIPE_INGREDIENTS,
       }),
     )
@@ -109,21 +111,22 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   // size and count are checked here, not after a long save.
   steps: array()
     .of(stepSchema)
-    .min(1, lazyMessage('recipes.stepRequired'))
-    .max(
-      JSON_MAX_ITEMS,
-      lazyMessage('recipes.stepsTooMany', { count: JSON_MAX_ITEMS }),
+    .min(1, () => t('recipes.stepRequired'))
+    .max(JSON_MAX_ITEMS, () =>
+      t('recipes.stepsTooMany', { count: JSON_MAX_ITEMS }),
     )
-    .test('json-size', lazyMessage('recipes.stepsTooLarge'), steps =>
-      steps ? utf8ByteLength(JSON.stringify(steps)) <= JSON_MAX_BYTES : true,
+    .test(
+      'json-size',
+      () => t('recipes.stepsTooLarge'),
+      steps =>
+        steps ? utf8ByteLength(JSON.stringify(steps)) <= JSON_MAX_BYTES : true,
     )
     .defined(),
   notes: string().defined(),
   tips: string()
     .defined()
-    .max(
-      TIPS_MAX_LENGTH,
-      lazyMessage('recipes.tipsTooLong', { count: TIPS_MAX_LENGTH }),
+    .max(TIPS_MAX_LENGTH, () =>
+      t('recipes.tipsTooLong', { count: TIPS_MAX_LENGTH }),
     ),
   originalAuthor: string().defined(),
   capturedFrom: mixed<CapturedFrom>().nullable().defined(),

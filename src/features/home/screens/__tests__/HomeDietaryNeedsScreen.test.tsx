@@ -1,11 +1,13 @@
 import { screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { homeTestIDs } from '#features/home/testIDs';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { homeManagementScreens } from '../registration';
+
+const t = translateIn('home');
 
 /** The dietary needs of home-1, over what `seed` holds. */
 const openNeeds = (seed: Seed[]) =>

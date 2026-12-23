@@ -35,7 +35,7 @@ export const UsageTab: React.FC<
   refreshing,
   onRefresh,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
 
   const usagePurposeData =
     usageData?.usageByPurpose.map(item => ({

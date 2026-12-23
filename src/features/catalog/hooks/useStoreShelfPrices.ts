@@ -100,7 +100,7 @@ interface SoldPrice {
  * piece at its own per-piece price reads "$3.49 each", once.
  */
 function pricesOf(
-  t: Translate,
+  t: Translate<'catalog'>,
   decimalsOf: DecimalsOf,
   { price, unit, basis, normalizedPrice }: SoldPrice,
 ): { price: string; perBasis: string | null } {
@@ -134,7 +134,7 @@ type RowMarks = Pick<StoreShelfPriceRow, 'isCheapest' | 'isListStore'>;
 function rowOf(
   node: StorePrice,
   marks: RowMarks,
-  t: Translate,
+  t: Translate<'catalog'>,
   decimalsOf: DecimalsOf,
   units: UnitIndex,
 ): StoreShelfPriceRow {
@@ -192,7 +192,7 @@ function rowOf(
 function similarRowOf(
   similar: SimilarPrice,
   cheapestSame: ReadonlyMap<string, number>,
-  t: Translate,
+  t: Translate<'catalog'>,
   decimalsOf: DecimalsOf,
   units: UnitIndex,
 ): SimilarShelfPriceRow {
@@ -229,7 +229,7 @@ function similarRowOf(
 function similarRowsOf(
   prices: UseStoreShelfPrices_ItemFragment['storePrices'],
   similar: UseStoreShelfPrices_ItemFragment['similarStorePrices'],
-  t: Translate,
+  t: Translate<'catalog'>,
   decimalsOf: DecimalsOf,
   units: UnitIndex,
 ): SimilarShelfPriceRow[] {
@@ -282,7 +282,7 @@ export function useStoreShelfPrices(
   itemId: string | undefined,
   listId: string | null | undefined,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const decimalsOf = useCurrencyDecimals();
   const units = useUnitIndex();
   const offered = useFeatureFlag('storeShelfPrices');

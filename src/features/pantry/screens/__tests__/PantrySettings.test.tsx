@@ -23,10 +23,12 @@ import {
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { Text as AppText } from '#components/atoms/Text';
 import { lightTheme } from '#theme/themes';
 import { PantrySettings } from '../PantrySettings';
+
+const t = translateIn('pantry');
 
 const editing = { params: { pantryId: 'p1' } };
 const creating = { params: undefined };

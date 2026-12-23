@@ -21,7 +21,7 @@ import {
   type RestrictionKindInput,
   type UpdateProfileInput,
 } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   CompleteOnboardingDocument,
   UpdateUserPreferencesDocument,
@@ -33,6 +33,8 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { HeldReligiousDietDocument } from './deviceUpload.generated';
+
+const t = translateIn('profile');
 
 /** Without its empty fields: a null clears the account's own, as the name typed at sign-up. */
 const filledIn = (profile: UpdateProfileInput): UpdateProfileInput =>

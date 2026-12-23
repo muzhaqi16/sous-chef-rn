@@ -15,7 +15,7 @@ export function useStoreModeSwitch({
   onValueChange,
 }: ShoppingSwitchProps): React.ReactElement | null {
   const offered = useFeatureFlag('storeMode');
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   if (!offered) return null;
   return (
     <SettingSwitch
@@ -34,7 +34,7 @@ export function useBudgetAndPricesSwitch({
   onValueChange,
 }: ShoppingSwitchProps): React.ReactElement | null {
   const offered = useFeatureFlag('budgetAndPrices');
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   if (!offered) return null;
   return (
     <SettingSwitch

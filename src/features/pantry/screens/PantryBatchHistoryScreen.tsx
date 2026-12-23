@@ -28,7 +28,7 @@ type RouteParams = {
 const PantryBatchHistoryScreenContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { pantryItemId, itemName } = route.params;
   const { openBatch } = useOpenPantryItemBatch();
   const { wastingBatchId, setWastingBatchId, confirmBatchWaste } =
@@ -84,7 +84,7 @@ const PantryBatchHistoryScreenContent: React.FC<
 
 export const PantryBatchHistoryScreen: typeof PantryBatchHistoryScreenContent =
   props => {
-    const { t } = useTranslation();
+    const { t } = useTranslation('pantry');
     const { goBack } = useAppNavigation();
     return (
       <HeldDataGate

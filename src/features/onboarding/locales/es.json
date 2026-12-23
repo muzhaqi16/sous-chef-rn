@@ -9,10 +9,8 @@
     "setupError": "Ocurrió un error durante la configuración",
     "settingUpTitle": "Preparando tu cocina…",
     "setupFailedTitle": "No pudimos terminar la configuración",
-    "defaultPantryName": "Despensa de cocina",
     "defaultHomeName": "Casa de {{name}}",
     "defaultHomeNameNoName": "Mi casa",
-    "defaultShoppingListName": "Compra semanal",
     "staplesAssumedBasics": "Damos por hecho que tienes sal, pimienta, aceite, harina y azúcar.",
     "addItemSingular": "Añadir {{count}} artículo",
     "addItemPlural": "Añadir {{count}} artículos",
@@ -74,5 +72,8 @@
   },
   "onboarding": {
     "progress": "Paso {{step}} de {{total}}"
+  },
+  "createHome": {
+    "pantryFailedBody": "No se pudo crear la despensa, pero puedes crearla más tarde desde ajustes."
   }
 }

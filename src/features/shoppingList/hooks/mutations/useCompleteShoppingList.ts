@@ -11,7 +11,7 @@ import {
 } from '#features/shoppingList/offline/listStateWrites';
 
 export function useCompleteShoppingList() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const complete = useCompleteList({
     fallback: t('shoppingListScreens.failedToComplete'),
   });

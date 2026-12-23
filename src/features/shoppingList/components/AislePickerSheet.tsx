@@ -25,7 +25,7 @@ export const AislePickerSheet: React.FC<AislePickerSheetProps> = ({
   onMove,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const aisles: AisleOption[] = AISLES.map(id => ({
     id,
     name: t(`shoppingListScreens.aisles.department.${id}`),

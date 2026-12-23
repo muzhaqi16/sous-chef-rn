@@ -98,7 +98,7 @@ export function useInvitationActions(
   invitation: InvitationData | null,
   userId: string | null,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const inviteId = firstNonBlank(invitation?.inviteId, invitation?.id);
 
   /**

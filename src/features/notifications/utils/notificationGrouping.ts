@@ -62,7 +62,7 @@ export type NotificationFeedRow =
  */
 export const createNotificationFeedRows = (
   groups: NotificationGroups,
-  translate: Translate,
+  translate: Translate<'notifications'>,
 ): NotificationFeedRow[] =>
   [
     { title: translate('notificationGroups.urgent'), data: groups.urgent },

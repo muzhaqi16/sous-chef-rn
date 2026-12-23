@@ -72,7 +72,7 @@ type MealTemplateBuilderProps = StaticScreenProps<
 const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
   route,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { goBack } = useAppNavigation();
   const templateId = route.params?.templateId;
   const isEdit = !!templateId;
@@ -569,7 +569,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
 export const MealTemplateBuilderScreen: React.FC<
   MealTemplateBuilderProps
 > = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { goBack } = useAppNavigation();
   const title = props.route.params?.templateId
     ? t('labels.editTemplate')

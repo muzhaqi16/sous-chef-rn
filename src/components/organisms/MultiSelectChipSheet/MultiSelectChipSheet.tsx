@@ -60,7 +60,7 @@ function MultiSelectChipContent<T extends string>({
   loading = false,
   singleSelect = false,
 }: MultiSelectChipContentProps<T>) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItems, setSelectedItems] = useState<T[]>([...initialSelected]);
 

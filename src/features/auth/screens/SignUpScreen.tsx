@@ -19,7 +19,7 @@ import { useAuthNavigation } from '#features/auth/screens/useAuthNavigation';
 import { authTestIDs } from '#features/auth/testIDs';
 
 export const SignUpScreen = (): React.JSX.Element => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const isRegistering = useAuthIsLoading();
   const { navigateToLogin } = useAuthNavigation();
 

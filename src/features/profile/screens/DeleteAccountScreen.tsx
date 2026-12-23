@@ -18,10 +18,10 @@ import { SubScreen } from '#components/templates/SubScreen';
 
 interface BlockerCopy {
   icon: IconName;
-  reason: TranslationKey;
+  reason: TranslationKey<'profile'>;
   /** The count-bearing wording, where the blocker type carries a count. */
-  reasonCounted?: TranslationKey;
-  resolutions: TranslationKey[];
+  reasonCounted?: TranslationKey<'profile'>;
+  resolutions: TranslationKey<'profile'>[];
 }
 
 const BLOCKER_COPY: Record<DeletionBlockerType, BlockerCopy> = {
@@ -52,12 +52,12 @@ const BLOCKER_COPY: Record<DeletionBlockerType, BlockerCopy> = {
 };
 
 // What the API erases and what it keeps once an account is deleted.
-const DELETED: TranslationKey[] = [
+const DELETED: TranslationKey<'profile'>[] = [
   'account.deleteWipeProfile',
   'account.deleteWipeUnshared',
   'account.deleteWipeRecipesAndPlans',
 ];
-const KEPT: TranslationKey[] = [
+const KEPT: TranslationKey<'profile'>[] = [
   'account.deleteKeepShared',
   'account.deleteKeepPublished',
 ];
@@ -80,7 +80,7 @@ async function performDeleteAccount(
 }
 
 export const DeleteAccountScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack } = useAppNavigation();
 
   const [confirmText, setConfirmText] = useState('');

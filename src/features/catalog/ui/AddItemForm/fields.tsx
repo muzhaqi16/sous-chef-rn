@@ -44,7 +44,7 @@ export const PAGES: readonly [PageName, ...PageName[]] = [
 ];
 
 /** Page names double as record keys, so the display label is looked up here. */
-export const PAGE_LABEL_KEYS: Record<PageName, TranslationKey> = {
+export const PAGE_LABEL_KEYS: Record<PageName, TranslationKey<'common'>> = {
   Basics: 'addItemForm.tabs.basics',
   Product: 'addItemForm.tabs.product',
   Storage: 'labels.storage',
@@ -66,7 +66,7 @@ export const detectScanType = (value: string): 'barcode' | 'sku' => {
 export const ScanUpcButton: React.FC<{ onPress: () => void }> = ({
   onPress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   return (
     <IconButton
@@ -86,7 +86,7 @@ type TabFieldGroups = {
 };
 
 export const buildTabFieldGroups = (
-  t: Translate,
+  t: Translate<'catalog'>,
   setSelectedBrandId: (id: string | null) => void,
   setSelectedStoreId: (id: string | null) => void,
   mode: AddItemFormMode,
@@ -278,9 +278,9 @@ export const buildTabFieldGroups = (
 export const MODE_CONFIG: Record<
   AddItemFormMode,
   {
-    title: TranslationKey;
-    subtitle: (hasBarcode: boolean) => TranslationKey;
-    buttonLabel: TranslationKey;
+    title: TranslationKey<'catalog'>;
+    subtitle: (hasBarcode: boolean) => TranslationKey<'catalog'>;
+    buttonLabel: TranslationKey<'catalog'>;
   }
 > = {
   create: {

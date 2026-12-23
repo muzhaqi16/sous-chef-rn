@@ -12,11 +12,13 @@ import type {
   MealTemplate,
   TemplateMeal,
 } from '#entities/mealPlan/domain/mealTemplate';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { TemplatePreviewSheet } from '../TemplatePreviewSheet';
+
+const t = translateIn('mealPlan');
 
 const WEEKLY_HEALTHY: MealTemplate = {
   id: 'tmpl-1',

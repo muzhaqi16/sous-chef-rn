@@ -9,10 +9,12 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { formatCurrency } from '#utils/formatters/number';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useStore } from '#store';
 import { shoppingListDetailScreens } from '../registration';
+
+const t = translateIn('shoppingList');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 

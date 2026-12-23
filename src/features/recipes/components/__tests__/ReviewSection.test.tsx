@@ -35,10 +35,12 @@ import { useRecipeData } from '#features/recipes/hooks/useRecipeData';
 import { useRecipeReviews } from '#features/recipes/hooks/useRecipeReviews';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { ReviewSection } from '../ReviewSection';
+
+const t = translateIn('recipes');
 
 const ME = { id: 'user-1', name: 'Me' };
 const BO = { id: 'user-2', name: 'Bo' };

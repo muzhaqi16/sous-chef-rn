@@ -1,11 +1,13 @@
 /** Creating a home. Renaming and deleting live in the detail screen's hooks. */
 
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useCreateHome } from '#features/home/hooks/useCreateHome';
 import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
 import { heldDefaultPantryId, isOnlyHeldHome } from '#entities/home/homeData';
 import { alertService } from '#services/alertService';
 import { useHomeState, useHasUnverifiedEmail } from '#store/useAppStore';
+
+const t = translateIn('home');
 
 interface UseHomeMutationsOptions {
   setSelectedPantryId: (pantryId: string | null) => void;

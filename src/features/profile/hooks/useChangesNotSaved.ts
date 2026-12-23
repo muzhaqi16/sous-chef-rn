@@ -73,7 +73,7 @@ function reasonOf(entry: QueuedMutation): NotSavedReason {
 
 /** The changes the server would not take, and what the person can do with them. */
 export function useChangesNotSaved() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const refused = useSyncExternalStore(subscribe, getSnapshot);
 
   const changes = refused.map((entry): ChangeNotSaved => {
@@ -83,7 +83,7 @@ export function useChangesNotSaved() {
       id: entry.id,
       name:
         nameOfChange(entry) ??
-        (isTranslationKey(resourceKey)
+        (isTranslationKey(resourceKey, 'profile')
           ? t(resourceKey)
           : t('changesNotSaved.aChange')),
       entered: enteredIn(entry.pendingWrite?.inputs.fields),

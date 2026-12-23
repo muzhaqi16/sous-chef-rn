@@ -31,7 +31,7 @@ export function useReportPhotoHeaderAction(
   gallery: HeroGallery,
   testID: string,
 ): { actions: HeaderAction[]; onPageChange: (page: number) => void } {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { reportWrongPhoto, loading } = useReportWrongPhoto();
   const [page, setPage] = useState(0);
   const shown = photoOnPage(gallery, page);

@@ -10,7 +10,7 @@ const WRONG_PHOTO_REPORT_REASON = 'The photo shows a different product.';
  * the reason is written for the user, so the only input is the decision.
  */
 export function useReportWrongPhoto() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { reportItem, loading } = useReportItem();
 
   /** `imageId`: the approved photo on screen, which the report names. */

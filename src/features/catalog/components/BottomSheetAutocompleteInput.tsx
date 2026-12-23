@@ -107,7 +107,7 @@ export function BottomSheetAutocompleteInput<T>({
   onModalClose,
   onEndEditing,
 }: BottomSheetAutocompleteInputProps<T>) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const field = useLabelledField({ label, required, error });
   const [userDismissed, setUserDismissed] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);

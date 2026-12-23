@@ -10,7 +10,6 @@
     "addItemHint": "Mund ta shtosh këtë artikull në bazën e të dhënave duke trokitur butonin më poshtë.",
     "newVersion": "Version i ri",
     "barcodeValue": "Barkodi: {{barcode}}",
-    "upc": "UPC/Barkod",
     "servingAmount": "Një racion: {{amount}}",
     "referenceAmount": "Vlerat ushqyese për {{amount}}",
     "amount": {
@@ -65,5 +64,9 @@
       "viaParent": "Në listë si {{parent}}, kompania mëmë",
       "addToList": "Shto {{brand}} në një listë"
     }
+  },
+  "suggestItemEdit": {
+    "loadFailedTitle": "Ky artikull nuk u ngarkua dot",
+    "loadFailedBody": "Nuk arritëm t’i ngarkojmë të dhënat aktuale të artikullit, të cilat na duhen për të kuptuar çfarë ndryshove. Kontrollo lidhjen dhe provo përsëri."
   }
 }

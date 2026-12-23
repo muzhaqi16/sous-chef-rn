@@ -35,7 +35,7 @@ interface NotificationActionHandlerProps {
 export const NotificationActionHandler: React.FC<
   NotificationActionHandlerProps
 > = ({ children }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const [invitationModalVisible, setInvitationModalVisible] = useState(false);
   const [currentInvitation, setCurrentInvitation] =
     useState<InvitationData | null>(null);

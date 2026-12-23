@@ -9,7 +9,7 @@ import { useTranslation } from '#i18n';
 import { useMarkListDefault } from '#features/shoppingList/offline/listStateWrites';
 
 export function useSetDefaultShoppingList() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const setAsDefault = useMarkListDefault({
     fallback: t('shoppingListScreens.failedToSetDefault'),
   });

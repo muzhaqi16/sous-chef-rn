@@ -23,7 +23,7 @@ import type {
 
 /** Facade hook for PantryMain: the screen only renders and wires navigation. */
 export function usePantryScreen() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   // 1. User info
 
   // 2. Home/pantry resolution

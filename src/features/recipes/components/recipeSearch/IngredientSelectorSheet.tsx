@@ -45,7 +45,7 @@ interface IngredientSelectorSheetProps {
 export const IngredientSelectorSheet: React.FC<
   IngredientSelectorSheetProps
 > = ({ visible, screen, onSheetChange }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const opening = useOpening(visible);
 
   const close = () => {
@@ -89,7 +89,7 @@ export const IngredientSelectorSheet: React.FC<
 const IngredientSelector: React.FC<{
   screen: IngredientSelectorSheetProps['screen'];
 }> = ({ screen }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const [query, setQuery] = useState('');
   const { results: shownPantryItems } = useDeferredSearch({

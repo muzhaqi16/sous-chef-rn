@@ -20,7 +20,7 @@ const PantryItemScreenContent: React.FC<
 > = ({ route }) => <PantryItemForm itemId={route.params.itemId} />;
 
 export const PantryItemScreen: typeof PantryItemScreenContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

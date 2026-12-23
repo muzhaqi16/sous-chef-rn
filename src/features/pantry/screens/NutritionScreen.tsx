@@ -18,7 +18,7 @@ type NutritionScreenParams = {
 export const NutritionScreen: React.FC<
   StaticScreenProps<NutritionScreenParams>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { itemName, nutritionFacts, typicalOf } = route.params;
 
   return (

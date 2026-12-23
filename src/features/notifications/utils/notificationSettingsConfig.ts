@@ -9,8 +9,8 @@ import { EXPIRATION_THRESHOLD_DAYS } from '#features/notifications/utils/expirat
 /** The notification settings screen's rows, grouped by section. */
 export interface SettingDef {
   key: keyof NotificationSettings;
-  titleKey: TranslationKey;
-  descriptionKey: TranslationKey;
+  titleKey: TranslationKey<'notifications'>;
+  descriptionKey: TranslationKey<'notifications'>;
 }
 
 export const CHANNEL_SETTINGS: SettingDef[] = [
@@ -105,7 +105,7 @@ export const QUIET_HOURS_SETTINGS: SettingDef[] = [
 ];
 
 export const getFrequencyOptions = (
-  t: Translate,
+  t: Translate<'notifications'>,
 ): { label: string; value: ExpirationFrequency }[] => [
   {
     label: t('notifications.frequencyRealTime'),
@@ -129,7 +129,10 @@ export const getFrequencyOptions = (
   },
 ];
 
-const thresholdLabel = (t: Translate, days: number): string => {
+const thresholdLabel = (
+  t: Translate<'notifications'>,
+  days: number,
+): string => {
   if (days === 0) return t('notifications.thresholdSameDay');
   if (days === 1) return t('notifications.thresholdNDaysBefore', { n: 1 });
   return t('notifications.thresholdNDaysBeforePlural', { n: days });
@@ -137,7 +140,7 @@ const thresholdLabel = (t: Translate, days: number): string => {
 
 // Derived from the ladder, so an offered value always maps to a rung the API
 // can actually fire.
-export const getThresholdOptions = (t: Translate) =>
+export const getThresholdOptions = (t: Translate<'notifications'>) =>
   EXPIRATION_THRESHOLD_DAYS.map(days => ({
     label: thresholdLabel(t, days),
     value: String(days),

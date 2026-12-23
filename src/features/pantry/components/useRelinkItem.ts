@@ -18,7 +18,7 @@ export function useRelinkItem({
   onConflictRefresh,
   onOpenExisting,
 }: Relink) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { moveToItem, moving } = useMovePantryItem();
 
   const pick = async (picked: { id: string; name: string }) => {

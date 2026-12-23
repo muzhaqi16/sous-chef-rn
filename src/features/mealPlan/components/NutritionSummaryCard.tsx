@@ -44,7 +44,7 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   nutritionSummary,
   nutritionGoalProgress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const [expanded, setExpanded] = useState(false);
 
   const toggle = () => setExpanded(prev => !prev);

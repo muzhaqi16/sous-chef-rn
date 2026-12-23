@@ -23,7 +23,7 @@ export const StaplesPicker = ({
   isMaxReached,
   onToggle,
 }: StaplesPickerProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   return (
     <View style={styles.list}>
       {/* Recipe matching counts these as held, so they are never asked for. */}

@@ -36,7 +36,7 @@ const NewListForm: React.FC<NewListFormProps> = ({
   creating,
   onCreate,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const {
     control,
     handleSubmit,
@@ -122,7 +122,7 @@ export const ShoppingListPickerSheet: React.FC<
   onCreateListAndAdd,
   onDismiss,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [naming, setNaming] = useState(false);
 
   const renderCustomItem = (

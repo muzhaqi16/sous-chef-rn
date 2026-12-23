@@ -14,7 +14,7 @@ import {
 import { theReference } from '#/test-utils/builders/reference';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
 import {
@@ -33,6 +33,8 @@ import {
   usePantryItemFormSubmit,
   type UsePantryItemFormSubmitParams,
 } from '../usePantryItemFormSubmit';
+
+const t = translateIn('pantry');
 
 type Params = UsePantryItemFormSubmitParams;
 

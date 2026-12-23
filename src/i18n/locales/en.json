@@ -1854,5 +1854,315 @@
       },
       "spellings": "jugs"
     }
+  },
+  "auth": {
+    "biometricNeedsSetupAgain": "Biometric sign-in needs setting up again. Sign in with your password to re-enable it.",
+    "biometricRetryIn_one": "Too many attempts. Try biometric sign-in again in {{count}} second.",
+    "biometricRetryIn_other": "Too many attempts. Try biometric sign-in again in {{count}} seconds.",
+    "biometricUnavailableOnDevice": "Biometric sign-in isn't available on this device right now. Use your password.",
+    "codeMustBeSixDigits": "The code must be 6 digits",
+    "codeRequired": "Verification code is required",
+    "confirmPasswordPlaceholder": "Confirm your new password",
+    "createPasswordPlaceholder": "Create a password",
+    "currentPasswordRequired": "Current password is required",
+    "emailPlaceholder": "e.g. john@example.com",
+    "fullNameMin": "Full name must be at least 2 characters",
+    "fullNameRequired": "Full name is required",
+    "newPassword": "New Password",
+    "newPasswordConfirmRequired": "Please confirm your new password",
+    "newPasswordMustDiffer": "New password must be different from current password",
+    "newPasswordPlaceholder": "Enter your new password",
+    "passwordPlaceholder": "Enter your password",
+    "passwordsMustMatch": "Passwords must match",
+    "tryAgain": "Try Again",
+    "verifyNow": "Verify Now",
+    "verifyToCollaborateMessage": "Sharing lists, inviting people, and joining a home need a verified email address.",
+    "verifyToCollaborateTitle": "Verify your email first"
+  },
+  "deviceUpload": {
+    "kinds": {
+      "home": "Home",
+      "storage_location": "Storage location",
+      "store": "Store",
+      "usual_store": "Usual store",
+      "pantry": "Pantry",
+      "pantry_item": "Pantry item",
+      "pantry_item_batch": "Pantry batch",
+      "shopping_list": "Shopping list",
+      "shopping_list_item": "Shopping item",
+      "recipe": "Recipe",
+      "saved_recipe": "Saved recipe",
+      "meal_template": "Meal template",
+      "meal_template_item": "Template meal",
+      "meal_plan": "Meal plan",
+      "meal_plan_item": "Planned meal",
+      "account": "Your settings",
+      "dietary_restriction": "Dietary restriction"
+    }
+  },
+  "storageLocationForm": {
+    "descriptionLabel": "Description (Optional)",
+    "typeCustom": "Custom",
+    "colorRed": "Red",
+    "colorPink": "Pink",
+    "colorPurple": "Purple",
+    "colorBlue": "Blue",
+    "colorGreen": "Green"
+  },
+  "addItemSheet": {
+    "sections": {
+      "addAgain": "Add Again",
+      "favorites": "Your Favorites",
+      "popular": "Popular"
+    },
+    "searchPlaceholder": "Search for an item...",
+    "added": "Added {{name}}",
+    "emptyTitle": "No suggestions yet",
+    "addToPantry": "Add to Pantry"
+  },
+  "suggestItemEdit": {
+    "readOnlyTitle": "This item can't be edited",
+    "readOnlyBody": "It isn't part of the public catalog, so there's nothing to correct here. Only public catalog items can be edited or suggested for review."
+  },
+  "itemType": {
+    "OTHER": "Other"
+  },
+  "itemPhotos": {
+    "perspective": {
+      "front": "Front",
+      "back": "Back",
+      "left": "Left",
+      "right": "Right",
+      "top": "Top",
+      "nutrition_label": "Nutrition",
+      "ingredient_list": "Ingredients"
+    }
+  },
+  "multiSelectChipSheet": {
+    "noItems": "No items available",
+    "searchPlaceholder": "Search...",
+    "noMatches": "No items match \"{{query}}\""
+  },
+  "editableCounter": {
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "hint": "Tap to edit manually or use buttons to adjust"
+  },
+  "itemSubtitle": {
+    "percentRemaining": "({{percent}}% remaining)",
+    "contentUnitCount_one": "{{count}} {{unit}}",
+    "contentUnitCount_other": "{{count}} {{unit}}"
+  },
+  "fractionInput": {
+    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2",
+    "formatsHintDecimal": "Formats: 0.75 or 2"
+  },
+  "usagePurpose": {
+    "ADJUSTMENT": "Inventory adjusted",
+    "COOKING": "Cooking",
+    "GENERAL": "Consumed",
+    "MEAL_PREP": "Meal prep",
+    "RESTOCK": "Restocked",
+    "TRANSFER": "Transfer",
+    "WASTE": "Wasted",
+    "GIFT": "Gift",
+    "SNACK": "Snack"
+  },
+  "multiSelect": {
+    "noneSelected": "No items selected",
+    "selectedCount_one": "{{count}} item selected",
+    "selectedCount_other": "{{count}} items selected"
+  },
+  "storeShelfPrices": {
+    "title": "Prices at stores"
+  },
+  "usualStores": {
+    "title": "Your stores"
+  },
+  "invitationAcceptance": {
+    "notFound": "Invitation not found or expired",
+    "acceptFailed": "Failed to accept invitation. Please try again.",
+    "declineFailed": "Failed to decline invitation. Please try again.",
+    "wrongAccountTitle": "Signed in as a different account",
+    "wrongAccount": "This invitation was sent to someone else. Sign in with the invited account to accept it."
+  },
+  "homeDetail": {
+    "shareLinkMessage": "Join my home",
+    "youLabel": "You"
+  },
+  "joinLink": {
+    "signInHome": "Sign in to join this home.",
+    "signInList": "Sign in to join this list.",
+    "signInLink": "Sign in to open this link.",
+    "staleHome": "This home invite link expired. Ask for a new link to join.",
+    "staleList": "This list invite link expired. Ask for a new link to join.",
+    "staleLink": "This invite link expired. Ask for a new link to join.",
+    "title": "Open link",
+    "invalidTitle": "Link not found",
+    "invalidDescription": "This link is invalid or has expired."
+  },
+  "collaboratorRoles": {
+    "viewer": "Viewer",
+    "shopper": "Shopper",
+    "contributor": "Contributor",
+    "editor": "Editor"
+  },
+  "onBoarding": {
+    "defaultPantryName": "Kitchen Pantry",
+    "defaultShoppingListName": "Weekly Groceries"
+  },
+  "filteredPantry": {
+    "lowStockTitle": "Low Stock Items",
+    "expiringTitle": "Expiring Items",
+    "expiredTitle": "Expired Items"
+  },
+  "moveToPantry": {
+    "cannotAddBody": "You don't have permission to add items to {{home}}'s pantries. Ask the home's owner to give you access, or switch to a home you can add to."
+  },
+  "pantryScreen": {
+    "noHomeTitle": "No home yet",
+    "noHomeDescription": "Create or join a home to start tracking food"
+  },
+  "storageState": {
+    "AMBIENT": "Dry pantry",
+    "FROZEN": "Freezer",
+    "NONE": "None",
+    "REFRIGERATED": "Fridge"
+  },
+  "packageSize": {
+    "unitRequired": "Pick the size’s unit from the list.",
+    "wholePackages": "Packages are counted whole: 1, 2, 3…"
+  },
+  "biometricSetup": {
+    "authRequiredTitle": "Authentication Required",
+    "authRequiredMessage": "Biometric authentication is required to enable this setting.",
+    "setupFailedTitle": "Setup Failed",
+    "setupFailedGenericMessage": "Biometric setup failed. You can enable it later in Settings.",
+    "title": "Enable {{type}} sign-in",
+    "description": "Use {{authType}} to sign in to your account quickly and securely, without entering your password each time.",
+    "setupLater": "Set up later",
+    "benefitQuickAccess": "Quick and secure access",
+    "benefitNoPassword": "No password required",
+    "benefitEnhancedSecurity": "Enhanced security",
+    "footer": "You can always enable this later in Settings"
+  },
+  "postLoginBiometric": {
+    "title": "Set up {{type}} sign-in?",
+    "description": "Use {{authType}} for faster, more secure sign-in next time. You can always enable this later in Settings if you change your mind."
+  },
+  "appearance": {
+    "densityCompact": "Compact",
+    "densityComfortable": "Comfortable",
+    "densitySpacious": "Spacious",
+    "fontSmall": "Smaller",
+    "fontDefault": "Same",
+    "fontLarge": "Larger",
+    "fontExtraLarge": "Largest"
+  },
+  "dietaryProfile": {
+    "diets": {
+      "pescetarian": "Pescetarian",
+      "lactoVegetarian": "Lacto Vegetarian",
+      "ovoVegetarian": "Ovo Vegetarian",
+      "primal": "Primal"
+    },
+    "intolerances": {
+      "egg": "Egg"
+    },
+    "avoidTitle": "Foods I avoid",
+    "avoidSheetTitle": "Avoid a food",
+    "avoidSeverity": {
+      "preference": "Avoid",
+      "intolerance": "Intolerance",
+      "allergy": "Allergy"
+    }
+  },
+  "biometricPrompt": {
+    "keychainTitle": "Unlock saved credentials",
+    "saveTitle": "Save your sign-in on this device",
+    "useManualLogin": "Sign in manually"
+  },
+  "receipts": {
+    "saved": {
+      "scanAnother": "Scan another receipt"
+    }
+  },
+  "recipes": {
+    "dairyFree": "Dairy Free",
+    "difficultyLabel": {
+      "MEDIUM": "Medium"
+    },
+    "diet": {
+      "GLUTEN_FREE": "Gluten Free",
+      "KETO": "Keto",
+      "PALEO": "Paleo",
+      "VEGAN": "Vegan",
+      "VEGETARIAN": "Vegetarian",
+      "WHOLE30": "Whole30"
+    },
+    "religiousDiet": {
+      "HALAL": "Halal",
+      "KOSHER": "Kosher"
+    },
+    "healthGoal": {
+      "DIABETIC_FRIENDLY": "Diabetic Friendly",
+      "HEART_HEALTHY": "Heart Healthy",
+      "HIGH_PROTEIN": "High Protein",
+      "LOW_CARB": "Low Carb",
+      "LOW_SODIUM": "Low Sodium",
+      "SUGAR_FREE": "Sugar Free"
+    },
+    "intolerance": {
+      "DAIRY": "Dairy",
+      "FISH": "Fish",
+      "GLUTEN": "Gluten",
+      "GRAIN": "Grain",
+      "PEANUT": "Peanut",
+      "SEAFOOD": "Seafood",
+      "SESAME": "Sesame",
+      "SHELLFISH": "Shellfish",
+      "SOY": "Soy",
+      "TREE_NUT": "Tree Nut",
+      "WHEAT": "Wheat"
+    },
+    "macroCarbohydrates": "Carbohydrates",
+    "macroFiber": "Fiber",
+    "macroSugar": "Sugar",
+    "macroSodium": "Sodium"
+  },
+  "nutritionSummary": {
+    "macroFat": "Fat"
+  },
+  "nutrition": {
+    "noData": "No nutrition data available",
+    "servingSize": "Serving Size",
+    "nutrient": {
+      "totalFat": "Total fat",
+      "saturatedFat": "Saturated fat",
+      "transFat": "Trans fat",
+      "addedSugars": "Added sugars",
+      "cholesterol": "Cholesterol",
+      "vitaminD": "Vitamin D"
+    },
+    "category": {
+      "macro": "Macronutrients",
+      "vitamin": "Vitamins",
+      "mineral": "Minerals"
+    }
+  },
+  "nutritionHighlights": {
+    "lowFat": "Low Fat",
+    "goodFiber": "Good Fiber",
+    "lowSugar": "Low Sugar",
+    "highSodium": "High Sodium",
+    "iron": "Iron",
+    "calcium": "Calcium",
+    "potassium": "Potassium"
+  },
+  "addItemForm": {
+    "tabs": {
+      "basics": "Basics",
+      "product": "Product"
+    }
   }
 }

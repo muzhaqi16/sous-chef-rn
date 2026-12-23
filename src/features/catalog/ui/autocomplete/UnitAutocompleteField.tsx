@@ -45,7 +45,7 @@ export const UnitAutocompleteField: React.FC<UnitAutocompleteFieldProps> = ({
   reserveDropdownSpace,
   chaining,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const unit = useUnitAutocomplete();
 
   return (

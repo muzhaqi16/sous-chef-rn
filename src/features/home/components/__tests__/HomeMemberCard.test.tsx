@@ -1,11 +1,13 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { MembershipRole } from '#entities/home/domain/home';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { aHome } from '#/test-utils/builders/home';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeMemberCard } from '../HomeMemberCard';
 import type { HomeViewer } from '#features/home/domain/homePermissions';
+
+const t = translateIn('home');
 
 const viewerAs = (
   role: MembershipRole,

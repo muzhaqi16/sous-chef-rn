@@ -56,7 +56,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   // One list-level useUnistyles, rather than a theme subscription per row.
   const themeColors = useSortableListTheme();
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const { actions, permissions } = useSortableListActions();
   const {

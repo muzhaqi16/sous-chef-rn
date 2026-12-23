@@ -37,7 +37,7 @@ import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shopp
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { DinnerSuggestionsDocument } from '#features/mealPlan/offline/dinnerSuggestions.generated';
 import { UpdateRecipeDismissalDocument } from '#entities/recipe/recipeDismissal.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { navigationRef } from '#services/NavigationService';
@@ -46,6 +46,8 @@ import { kitTestIDs } from '#components/testIDs';
 import { isRecord } from '#utils/isRecord';
 import { mealPlanDetailScreens } from '../registration';
 import { clockAt } from '#/test-utils/clockAt';
+
+const t = translateIn('mealPlan');
 
 const ME = 'user-1';
 /** A Monday, the first day of the app's week, so all seven of its nights are to come. */

@@ -25,7 +25,7 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
   onAddStep,
   error,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   return (
     <View>
       <SectionHeader variant="title" style={styles.sectionTitle}>

@@ -35,7 +35,7 @@ export function useBatchMoveToPantry({
   purchasedItems,
   onSuccess,
 }: UseBatchMoveToPantryOptions): UseBatchMoveToPantryReturn {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const move = useLocalWrite(movePurchasedItemsToPantryWrite, {
     fallback: t('errors.codes.genericRetry'),
   });

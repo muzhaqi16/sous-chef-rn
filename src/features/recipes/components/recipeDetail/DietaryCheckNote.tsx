@@ -29,7 +29,7 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
   restrictionsApply,
   onRetry,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
 
   // With nothing to check for, an account would add nothing to say here.

@@ -1,7 +1,9 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { RecipeStepList } from '../RecipeStepList';
+
+const t = translateIn('recipes');
 
 const onEditStep = jest.fn();
 const onRemoveStep = jest.fn();

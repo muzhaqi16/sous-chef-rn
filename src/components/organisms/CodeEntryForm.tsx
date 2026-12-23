@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import type { TranslationKey } from '#i18n';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
 import { Button } from '#components/molecules/Button';
 import { reportValidationErrors } from '#utils/validation/common';
@@ -17,7 +16,7 @@ interface CodeEntryFormProps {
   placeholder: string;
   submitLabel: string;
   /** Shown on the field when it is submitted blank. */
-  requiredMessage: TranslationKey;
+  requiredMessage: () => string;
   /** Receives the trimmed code; a blank one never reaches it. */
   onSubmit: (code: string) => void;
   submitting?: boolean;

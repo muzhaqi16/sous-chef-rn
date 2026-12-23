@@ -20,7 +20,7 @@ export const ReligiousDietPicker = ({
   value,
   onChange,
 }: ReligiousDietPickerProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   return (
     <View style={styles.section}>
       <Text role="bodyStrong">{t('dietaryProfile.religiousDietTitle')}</Text>

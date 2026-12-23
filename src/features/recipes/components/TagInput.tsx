@@ -35,7 +35,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   placeholder,
   maxTags = MAX_TAGS,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const field = useLabelledField({ label });
   const [isFocused, setIsFocused] = useState(false);
 

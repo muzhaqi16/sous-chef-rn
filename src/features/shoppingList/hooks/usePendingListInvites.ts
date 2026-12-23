@@ -44,7 +44,7 @@ export function usePendingListInvites({
   onAccepted,
   requireVerifiedEmail,
 }: PendingListInvitesOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { acceptListInvite, declineListInvite } = useAnswerListInvite();
   const [answering, setAnswering] = useState<PendingAnswer | null>(null);
   const { data, error, refetch } = useQuery(GetPendingListInvitesDocument, {

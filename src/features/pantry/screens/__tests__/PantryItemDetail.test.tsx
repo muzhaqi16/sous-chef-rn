@@ -31,7 +31,7 @@ import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
@@ -40,6 +40,8 @@ import { addDaysToKey } from '#domain/dateKey';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { PantryItemDetail } from '../PantryItemDetail';
 import { clockAt } from '#/test-utils/clockAt';
+
+const t = translateIn('pantry');
 
 /**
  * The screens the detail opens. Its own route stands in too, so a survivor

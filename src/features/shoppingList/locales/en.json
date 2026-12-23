@@ -306,7 +306,6 @@
     "expired": "This invitation has expired"
   },
   "shoppingListScreen": {
-    "label": "Shopping list",
     "searchPlaceholder": "Search shopping list...",
     "tabShopping": "Shopping",
     "tabPurchased": "Purchased",
@@ -368,5 +367,69 @@
     "createAndAddIngredients": "Create & Add Ingredients",
     "newList": "New list",
     "noLists": "No shopping lists yet"
+  },
+  "invitationAcceptance": {
+    "shoppingListAccepted": "Shopping list invitation accepted!",
+    "homeAccepted": "Home invitation accepted!",
+    "declineConfirm": "Are you sure you want to decline this invitation?",
+    "invitedHeading": "You've been invited!",
+    "homeInviteText": "{{inviter}} has invited you to join",
+    "listInviteText": "{{inviter}} has invited you to collaborate on"
+  },
+  "collaboratorRoles": {
+    "permissions": {
+      "viewItems": "View items",
+      "addItems": "Add items",
+      "editItems": "Edit items",
+      "removeItems": "Remove items",
+      "markPurchased": "Mark purchased",
+      "inviteOthers": "Invite others"
+    },
+    "descriptions": {
+      "viewer": "Can view the shopping list",
+      "shopper": "Can mark items as purchased",
+      "contributor": "Can add and edit items and mark them purchased",
+      "editor": "Can add, edit, and remove items",
+      "admin": "Full control including inviting others",
+      "owner": "Full control over the shopping list"
+    },
+    "permissionsTitle": "Permissions:"
+  },
+  "collaborators": {
+    "editPermissions": "Edit Permissions"
+  },
+  "moveToPantry": {
+    "cannotAddTitle": "Can't add to this home's pantry",
+    "selectPantryError": "Please select a pantry",
+    "selectUnitError": "Please select a unit",
+    "title": "Move to Pantry",
+    "purchasedAmount": "Purchased: {{amount}} {{unit}}",
+    "requestedAmount": "Shopping list quantity: {{amount}} {{unit}}",
+    "requiredAsterisk": " *",
+    "defaultLabel": "Default",
+    "unitPlaceholder": "pcs, kg",
+    "storageType": "Storage Type",
+    "notesPlaceholder": "Add any notes about this purchase...",
+    "removeFromShopping": "Remove from shopping list",
+    "removeFromShoppingDesc": "Turn off to keep the item in your shopping list",
+    "noListSelected": "No shopping list selected",
+    "movedItems_one": "Moved {{count}} item to pantry{{skipped}}",
+    "movedItems_other": "Moved {{count}} items to pantry{{skipped}}",
+    "noItemsMoved": "No items could be moved to pantry",
+    "noPantryTitle": "No Pantry Available",
+    "noPantryBody": "Please create a pantry in your home first.",
+    "queued": "Queued — items will move to your pantry when you're back online",
+    "alreadyThereSuffix_one": " ({{count}} was already there)",
+    "alreadyThereSuffix_other": " ({{count}} were already there)",
+    "allAlreadyThere_one": "That item is already in your pantry",
+    "allAlreadyThere_other": "Those {{count}} items are already in your pantry",
+    "failedItems_one": "Couldn't move {{names}}",
+    "failedItems_other": "Couldn't move {{count}} items, including {{names}}",
+    "nothingLeftToMove": "Everything purchased is already in your pantry",
+    "packageSizeHint": "Only if this package differs from the usual size, like a 22 oz jar. Leave empty to use the usual size.",
+    "packageSizeNeedsCount": "A package size goes with a whole number of packages in a counted unit, like 2 jars. Leave it empty for an amount like 500 g."
+  },
+  "dietary": {
+    "nutritionGoals": "Nutrition Goals"
   }
 }

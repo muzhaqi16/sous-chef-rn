@@ -62,7 +62,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const insets = useSafeAreaInsets();
   const pages = [
     t('addToPantry.pageMain'),

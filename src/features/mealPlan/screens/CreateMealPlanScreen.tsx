@@ -54,7 +54,7 @@ const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof CreateMealPlanFormValues> = [
   'startsOn',
 ];
 
-function getPlanTypeFormatter(t: Translate) {
+function getPlanTypeFormatter(t: Translate<'mealPlan'>) {
   return (value: MealPlanType): string => t(MEAL_PLAN_TYPE_LABEL_KEYS[value]);
 }
 
@@ -64,7 +64,7 @@ type CreateMealPlanParams = { thenAddMeal?: boolean } | undefined;
 export const CreateMealPlanScreen: React.FC<
   Partial<StaticScreenProps<CreateMealPlanParams>>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const withoutAccount = useUsesWithoutAccount();
   const { goBack } = useAppNavigation();
   const { createMealPlan, creating } = useMealPlanActions();

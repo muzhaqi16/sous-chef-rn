@@ -39,7 +39,7 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
   title,
   subtitle,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { theme } = useUnistyles();
   const lineColor = color ?? theme.colors.primary;
 

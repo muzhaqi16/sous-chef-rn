@@ -42,19 +42,7 @@
     "emailPlaceholder": "Inserisci indirizzo email"
   },
   "invitationAcceptance": {
-    "shoppingListAccepted": "Invito alla lista della spesa accettato!",
-    "homeAccepted": "Invito alla casa accettato!",
-    "unknownType": "Tipo di invito sconosciuto",
-    "declineConfirm": "Vuoi davvero rifiutare questo invito?",
-    "notFound": "Invito non trovato o scaduto",
-    "invitedHeading": "Hai ricevuto un invito!",
-    "homeInviteText": "{{inviter}} ti ha invitato a unirti",
-    "listInviteText": "{{inviter}} ti ha invitato a collaborare a",
-    "acceptFailed": "Impossibile accettare l'invito. Riprova.",
-    "declineFailed": "Impossibile rifiutare l'invito. Riprova.",
-    "unavailableHere": "Apri questo invito dalla sua notifica, o dall'email che ti abbiamo inviato, per accettarlo.",
-    "wrongAccountTitle": "Hai effettuato l'accesso con un altro account",
-    "wrongAccount": "Questo invito è stato inviato a un'altra persona. Accedi con l'account invitato per accettarlo."
+    "unknownType": "Tipo di invito sconosciuto"
   },
   "homeManagement": {
     "title": "Le Mie Case",
@@ -72,7 +60,6 @@
     "cardDefault": "Predefinita"
   },
   "homeDetail": {
-    "shareLinkMessage": "Unisciti alla mia casa",
     "title": "Dettagli Casa",
     "sectionHomeInformation": "Informazioni Casa",
     "labelAllowJoinCode": "Consenti Codice di Accesso",
@@ -91,7 +78,6 @@
     "permInviteOthers": "Può invitare altri",
     "permManageHome": "Può gestire la casa",
     "sectionMembersInvites": "Membri e Inviti",
-    "youLabel": "Tu",
     "storageLocationsSubtitle": "Gestisci dove vengono conservati gli articoli",
     "storesSectionTitle": "Dove fai la spesa",
     "usualStoresRowSubtitle": "I negozi usati dai confronti di prezzo di questa casa",
@@ -112,50 +98,12 @@
     "pantryCount_one": "{{count}} dispensa",
     "pantryCount_other": "{{count}} dispense"
   },
-  "joinLink": {
-    "title": "Apri link",
-    "invalidTitle": "Link non trovato",
-    "invalidDescription": "Questo link non è valido o è scaduto.",
-    "signInHome": "Accedi per unirti a questa casa.",
-    "signInList": "Accedi per unirti a questa lista.",
-    "signInLink": "Accedi per aprire questo link.",
-    "staleHome": "Questo link di invito alla casa è scaduto. Richiedi un nuovo link per unirti.",
-    "staleList": "Questo link di invito alla lista è scaduto. Richiedi un nuovo link per unirti.",
-    "staleLink": "Questo link di invito è scaduto. Chiedine uno nuovo per partecipare."
-  },
-  "collaboratorRoles": {
-    "viewer": "Visualizzatore",
-    "shopper": "Acquirente",
-    "contributor": "Collaboratore",
-    "editor": "Editore",
-    "permissions": {
-      "viewItems": "Vedere gli articoli",
-      "addItems": "Aggiungere articoli",
-      "editItems": "Modificare articoli",
-      "removeItems": "Rimuovere articoli",
-      "markPurchased": "Segnare come acquistato",
-      "inviteOthers": "Invitare altri"
-    },
-    "descriptions": {
-      "viewer": "Può vedere la lista della spesa",
-      "shopper": "Può segnare gli articoli come acquistati",
-      "contributor": "Può aggiungere e modificare articoli e segnarli come acquistati",
-      "editor": "Può aggiungere, modificare e rimuovere articoli",
-      "admin": "Controllo totale, inclusa la possibilità di invitare altri",
-      "owner": "Controllo totale sulla lista della spesa"
-    },
-    "permissionsTitle": "Permessi:"
-  },
   "createHome": {
     "allowJoinCode": "Consenti ad altri di unirsi con un codice",
-    "pantryFailedTitle": "Avviso",
-    "pantryFailedBody": "Creazione della dispensa non riuscita, ma puoi crearla più tardi dalle impostazioni."
+    "pantryFailedTitle": "Avviso"
   },
   "homeMembers": {
     "noMembers": "Nessun membro"
-  },
-  "collaborators": {
-    "editPermissions": "Modifica permessi"
   },
   "home": {
     "joinSuccessBody": "Ti sei unito alla casa!",

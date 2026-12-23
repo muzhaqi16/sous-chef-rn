@@ -7,8 +7,10 @@ import {
 } from './common';
 import type { KeyUnder } from '#i18n';
 
-const msg = (key: KeyUnder<'auth'>, options?: Record<string, unknown>) =>
-  lazyMessage(`auth.${key}`, options);
+const msg = (
+  key: KeyUnder<'auth', 'common'>,
+  options?: Record<string, unknown>,
+) => lazyMessage(`auth.${key}`, options);
 
 // ----------------------------------------------------------------------------
 

@@ -20,7 +20,7 @@ export const SavedRecipeCard: React.FC<SavedRecipeCardProps> = ({
   onPress,
   onRemove,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const judgedFor = match && match !== 'leftOut' ? match.servings : null;
 
   const actions: RecipeCardAction[] = onRemove

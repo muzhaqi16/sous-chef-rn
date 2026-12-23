@@ -13,7 +13,7 @@ export interface SkippedDeductions {
  * the cause when one accounts for all of them. The count where no name is known.
  */
 export const skippedCopy = (
-  t: TranslateFn,
+  t: TranslateFn<'recipes'>,
   { count, names, allUnitConversion }: SkippedDeductions,
 ): string => {
   if (names.length === 0) {

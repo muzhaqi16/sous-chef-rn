@@ -39,7 +39,7 @@ export const UnitEntryList: React.FC<UnitEntryListProps> = ({
   onEntriesChanged,
   disabled = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const handleAddEntry = () => {
     const isFirst = entries.length === 0;
     onEntriesChanged([...entries, createDefaultEntry(isFirst)]);

@@ -20,7 +20,6 @@
     "parentLabel": "Parent Location (Optional)",
     "parentNone": "None",
     "parentHint": "Organize locations hierarchically (e.g., drawer inside fridge)",
-    "descriptionLabel": "Description (Optional)",
     "descriptionPlaceholder": "Notes about this location...",
     "temperature": "Temperature",
     "temperatures": {
@@ -48,13 +47,7 @@
     "typeOutdoor": "Outdoor",
     "typeBoatStorage": "Boat Storage",
     "typeRvStorage": "RV Storage",
-    "typeCustom": "Custom",
-    "colorRed": "Red",
-    "colorPink": "Pink",
-    "colorPurple": "Purple",
-    "colorBlue": "Blue",
     "colorTeal": "Teal",
-    "colorGreen": "Green",
     "colorOrange": "Orange",
     "colorBrown": "Brown",
     "colorGrey": "Grey",
@@ -78,21 +71,14 @@
     "dismissed": "Removed {{name}}",
     "dismissFailed": "Couldn't remove suggestion",
     "undoFailed": "Couldn't undo",
+    "addManuallyWithTerm": "Add \"{{term}}\" manually",
+    "noMatchesAddManually": "No matches. Add \"{{term}}\" manually",
     "sections": {
       "lowStock": "Low Stock",
-      "expiringSoon": "Expiring Soon",
-      "addAgain": "Add Again",
-      "favorites": "Your Favorites",
-      "popular": "Popular"
+      "expiringSoon": "Expiring Soon"
     },
-    "searchPlaceholder": "Search for an item...",
-    "added": "Added {{name}}",
-    "emptyTitle": "No suggestions yet",
     "emptyPantrySubtext": "Add items to your pantry to get personalized suggestions",
-    "emptyShoppingListSubtext": "Add items to your list and they'll appear here for quick re-adding",
-    "addToPantry": "Add to Pantry",
-    "addManuallyWithTerm": "Add \"{{term}}\" manually",
-    "noMatchesAddManually": "No matches. Add \"{{term}}\" manually"
+    "emptyShoppingListSubtext": "Add items to your list and they'll appear here for quick re-adding"
   },
   "storageLocationSheet": {
     "editTitle": "Edit Storage Location",
@@ -103,10 +89,6 @@
     "duplicateBody": "You've already suggested these exact changes and they're still waiting for review, so we kept your original one.",
     "pendingCapTitle": "5 suggestions pending",
     "pendingCapBody": "You have 5 edit suggestions waiting for review — that's the limit. Once an admin reviews one, you can send another.",
-    "loadFailedTitle": "Couldn't load this item",
-    "loadFailedBody": "We couldn't load the item's current details, and we need them to work out what you changed. Check your connection and try again.",
-    "readOnlyTitle": "This item can't be edited",
-    "readOnlyBody": "It isn't part of the public catalog, so there's nothing to correct here. Only public catalog items can be edited or suggested for review.",
     "noChangesTitle": "Nothing to suggest",
     "noChangesBody": "Change a field you want corrected, then submit. Your note alone can't be reviewed.",
     "photosOnlyBody": "Your photo is on the item now. Change a field too if something else needs fixing.",
@@ -150,10 +132,6 @@
         "subtitle": "Create a new version of this item for your region",
         "button": "Create Version"
       }
-    },
-    "tabs": {
-      "basics": "Basics",
-      "product": "Product"
     },
     "scanUpcA11y": "Scan UPC with camera",
     "fields": {
@@ -212,7 +190,6 @@
     "FOOD": "Food",
     "FOUNDATION": "Staples",
     "HOUSEHOLD": "Household",
-    "OTHER": "Other",
     "PERSONAL_CARE": "Personal Care",
     "PET": "Pet Supplies",
     "PRODUCT": "Non-Food Goods",
@@ -268,15 +245,6 @@
       "notFoundBody": "This photo isn't on the item any more — it may have been removed.",
       "failedBody": "Something went wrong updating the main photo. Please try again."
     },
-    "perspective": {
-      "front": "Front",
-      "back": "Back",
-      "left": "Left",
-      "right": "Right",
-      "top": "Top",
-      "nutrition_label": "Nutrition",
-      "ingredient_list": "Ingredients"
-    },
     "householdPhoto": "Your home's photo"
   },
   "entryPhoto": {
@@ -290,57 +258,10 @@
     "failedBody": "The photo is as it was. Check your connection and try again."
   },
   "itemForm": {
-    "itemInformation": "Item Information",
-    "storageDetails": "Storage Details",
-    "noPantrySelected": "No pantry selected. Please select a pantry first.",
     "addFailed": "Failed to add pantry item. Please try again.",
-    "updateFailed": "Failed to update pantry item. Please try again.",
-    "brandOptional": "Brand (optional)",
-    "placeholderItemName": "e.g., Rice, Pasta",
-    "tagsPlaceholder": "Enter tags separated by commas",
-    "location": "Location",
-    "locationPlaceholder": "e.g., Top shelf, Drawer 2",
-    "storageNotes": "Storage Notes",
     "addTitle": "Add Pantry Item",
-    "editTitle": "Edit Pantry Item",
     "quantityUnit": "Quantity & Unit",
-    "quantityStock": "Quantity & Stock",
-    "quantityRequired": "Quantity *",
-    "quantityCurrent": "Current Quantity",
-    "placeholderBrand": "e.g., Kellogg's"
-  },
-  "folderPicker": {
-    "selectFolder": "Select Folder",
-    "loading": "Loading folders...",
-    "longPressHint": "Long press a folder to edit or delete",
-    "searchPlaceholder": "Search folders...",
-    "duplicate": "A folder named \"{{name}}\" already exists.",
-    "manageTitle": "Manage Folder",
-    "deleteFolder": "Delete Folder",
-    "deleteHint": "Recipes will be moved to No Folder",
-    "renamePlaceholder": "Enter new folder name...",
-    "nameRequired": "Enter a folder name.",
-    "noMatches": "No folders match \"{{query}}\"",
-    "deleteConfirmBody": "Recipes in this folder will be moved to \"{{folder}}\"."
-  },
-  "multiSelectChipSheet": {
-    "noItems": "No items available",
-    "searchPlaceholder": "Search...",
-    "noMatches": "No items match \"{{query}}\""
-  },
-  "tagPicker": {
-    "filterByTags": "Filter by Tags",
-    "searchPlaceholder": "Search tags...",
-    "noTags": "No tags available",
-    "noMatches": "No tags match \"{{query}}\"",
-    "noneSelected": "No tags selected",
-    "selectedCount_one": "{{count}} tag selected",
-    "selectedCount_other": "{{count}} tags selected"
-  },
-  "editableCounter": {
-    "decrease": "Decrease quantity",
-    "increase": "Increase quantity",
-    "hint": "Tap to edit manually or use buttons to adjust"
+    "quantityRequired": "Quantity *"
   },
   "autocomplete": {
     "offlineTitle": "Search unavailable offline",
@@ -388,46 +309,7 @@
     "capacity_one": "/ {{count}} unit",
     "capacity_other": "/ {{count}} units"
   },
-  "itemSubtitle": {
-    "percentRemaining": "({{percent}}% remaining)",
-    "contentUnitCount_one": "{{count}} {{unit}}",
-    "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2",
-    "formatsHintDecimal": "Formats: 0.75 or 2"
-  },
-  "tagInput": {
-    "maxTagsReached_one": "Maximum {{count}} tag reached",
-    "maxTagsReached_other": "Maximum {{count}} tags reached",
-    "placeholder": "Add a tag..."
-  },
-  "usagePurpose": {
-    "ADJUSTMENT": "Inventory adjusted",
-    "COOKING": "Cooking",
-    "GENERAL": "Consumed",
-    "MEAL_PREP": "Meal prep",
-    "RESTOCK": "Restocked",
-    "TRANSFER": "Transfer",
-    "WASTE": "Wasted",
-    "GIFT": "Gift",
-    "SNACK": "Snack"
-  },
-  "unitType": {
-    "AREA": "Area",
-    "COUNT": "Count",
-    "LENGTH": "Length",
-    "TIME": "Time",
-    "WEIGHT": "Weight",
-    "VOLUME": "Volume"
-  },
-  "multiSelect": {
-    "noneSelected": "No items selected",
-    "selectedCount_one": "{{count}} item selected",
-    "selectedCount_other": "{{count}} items selected"
-  },
   "storeShelfPrices": {
-    "title": "Prices at stores",
     "cheapest": "Cheapest",
     "sale": "Sale",
     "listStore": "This list’s store",
@@ -444,7 +326,6 @@
     "mightBeCheaper": "Might be cheaper"
   },
   "usualStores": {
-    "title": "Your stores",
     "addStore": "Add a store",
     "pinned": "Pinned",
     "pin": "Pin",
@@ -484,5 +365,24 @@
     "locationFailed": "Couldn't tell where you are. Enter a zip code instead.",
     "hasPrices": "Has prices",
     "takeBackHint": "Removes it from your stores"
+  },
+  "barcode": {
+    "upc": "UPC/Barcode"
+  },
+  "baseDimension": {
+    "none": "None",
+    "VOLUME": "Volume",
+    "MASS": "Mass",
+    "COUNT": "Count"
+  },
+  "netWeightEntry": {
+    "sectionTitle": "Net Weights",
+    "weightLabel": "Weight",
+    "weightPlaceholder": "e.g., 3.4",
+    "unitPlaceholder": "e.g., oz, g",
+    "addButton": "Add Net Weight"
+  },
+  "nutritionSummary": {
+    "perServing": "Per {{serving}}"
   }
 }

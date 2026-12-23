@@ -16,7 +16,7 @@ export const ConversionPreview: React.FC<ConversionPreviewProps> = ({
   loading,
   confidence,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
 
   if (!previewText && !loading) return null;
 

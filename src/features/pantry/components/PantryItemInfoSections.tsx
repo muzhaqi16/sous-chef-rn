@@ -35,7 +35,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   actions,
   canEdit,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { toNutritionScreen, toPantryBatchHistory, toPantryUsageHistory } =
     useAppNavigation();
   const readingSystem = useReadingSystem();

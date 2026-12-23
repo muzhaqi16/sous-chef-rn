@@ -16,7 +16,7 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { settledInAct } from '#/test-utils/settledInAct';
@@ -45,6 +45,8 @@ import {
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { shoppingListDetailScreens } from '../registration';
+
+const t = translateIn('shoppingList');
 
 /** The shopping list tab, which opens the settings. */
 const TAB = { name: 'Home', params: { screen: 'ShoppingList' } } as const;
@@ -357,7 +359,7 @@ describe('an owner’s list', () => {
 type OnePress = [
   string,
   Partial<ShoppingListSeed>,
-  TranslationKey,
+  TranslationKey<'shoppingList'>,
   DocumentNode,
 ];
 

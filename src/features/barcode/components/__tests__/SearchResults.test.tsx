@@ -30,8 +30,6 @@ import { isRecord } from '#utils/isRecord';
 import { SearchResults, type SearchResultsProps } from '../SearchResults';
 
 const t = translateIn('barcode');
-const tCatalog = translateIn('catalog');
-const tPantry = translateIn('pantry');
 
 /** The counting units the device holds: a scan is counted in a piece. */
 const COUNT: UnitType = 'COUNT';
@@ -115,7 +113,7 @@ function openResults({
 }
 
 const addLabel = {
-  pantry: () => tCatalog('addItemSheet.addToPantry'),
+  pantry: () => t('addItemSheet.addToPantry'),
   shoppingList: () => t('labels.addToShoppingList'),
 };
 
@@ -321,7 +319,7 @@ describe('a pantry add', () => {
     typeInto(barcodeTestIDs.scanAmountSize, '5');
     await pressAdd();
 
-    expect(screen.getByText(tPantry('packageSize.wholePackages'))).toBeTruthy();
+    expect(screen.getByText(t('packageSize.wholePackages'))).toBeTruthy();
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
@@ -421,7 +419,7 @@ describe('a pantry add with a unit typed, not picked', () => {
     await pressAdd();
     await server.answered(GetUnitBySymbolDocument);
 
-    expect(screen.getByText(tPantry('packageSize.unitRequired'))).toBeTruthy();
+    expect(screen.getByText(t('packageSize.unitRequired'))).toBeTruthy();
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 });

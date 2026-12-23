@@ -81,7 +81,7 @@ const readExpiryReminderFields = (
 // can be off by a day.
 const buildExpiryName = (
   fields: ExpiryReminderFields,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   if (!fields.isMultiBatch) {
     return fields.itemName;
@@ -99,7 +99,7 @@ const buildExpiryName = (
 
 const buildExpiryReminderMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
   today: string,
 ): string | null => {
   const fields = readExpiryReminderFields(data, today);
@@ -143,7 +143,7 @@ const DIGEST_NAME_CAP = 3;
 
 const buildDigestMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string | null => {
   const digest = memberOf(data, 'expiryDigest');
   const names = namesOf(digest?.items);
@@ -175,7 +175,7 @@ const buildDigestMessage = (
 
 const buildHomeInvitationMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const invitation = memberOf(data, 'homeInvitation');
   const inviterName = shownText(invitation?.inviterName);
@@ -188,7 +188,7 @@ const buildHomeInvitationMessage = (
 
 const buildCollaborationInviteMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const invitation = memberOf(data, 'collaborationInvite');
   const inviterName = shownText(invitation?.inviterName);
@@ -211,7 +211,7 @@ const buildCollaborationInviteMessage = (
  * concept, one string. `ADMIN` sits under `labels.*` because it names a
  * membership role too.
  */
-const ROLE_LABEL: Record<CollaboratorRole, TranslationKey> = {
+const ROLE_LABEL: Record<CollaboratorRole, TranslationKey<'notifications'>> = {
   VIEWER: 'collaboratorRoles.viewer',
   SHOPPER: 'collaboratorRoles.shopper',
   CONTRIBUTOR: 'collaboratorRoles.contributor',
@@ -225,7 +225,10 @@ const ROLE_LABEL: Record<CollaboratorRole, TranslationKey> = {
  * this build predates arrives all the same, so it is read as the string it is:
  * rendering it raw would show the reader `CONTRIBUTOR`.
  */
-const roleName = (role: string | undefined, t: Translate): string | null => {
+const roleName = (
+  role: string | undefined,
+  t: Translate<'notifications'>,
+): string | null => {
   const label = Object.entries(ROLE_LABEL).find(([known]) => known === role);
   return label ? t(label[1]) : null;
 };
@@ -236,7 +239,7 @@ const roleName = (role: string | undefined, t: Translate): string | null => {
  */
 const buildRoleChangedMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const change = memberOf(data, 'collaboratorRoleChanged');
   const name = shownText(change?.changerName);
@@ -266,7 +269,7 @@ const buildRoleChangedMessage = (
 
 const buildListUpdatedCopy = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): NotificationCopy => {
   const update = memberOf(data, 'listUpdated');
   const listName = shownText(update?.listName);
@@ -288,7 +291,7 @@ const buildListUpdatedCopy = (
 
 const buildLowStockMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const alert = memberOf(data, 'lowStock');
   const itemName = shownText(alert?.itemName);
@@ -309,9 +312,9 @@ const buildLowStockMessage = (
 const buildActorListMessage = (
   actorName: string | undefined,
   listName: string | null | undefined,
-  named: TranslationKey,
-  generic: TranslationKey,
-  t: Translate,
+  named: TranslationKey<'notifications'>,
+  generic: TranslationKey<'notifications'>,
+  t: Translate<'notifications'>,
 ): string => {
   const name = shownText(actorName);
   const list = shownText(listName);
@@ -325,7 +328,7 @@ const buildActorListMessage = (
 const joinNames = (
   names: string[],
   total: number,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string | null => {
   const shown = names.slice(0, DIGEST_NAME_CAP);
   // No name to lead with: the caller counts instead.
@@ -352,7 +355,13 @@ type PantryChangeType = 'NEW_ITEM_ADDED' | 'ITEM_UPDATED' | 'ITEM_DELETED';
  * made the change: the verb agrees with them in es, it and sq.
  */
 const PANTRY_CHANGE_COPY: Readonly<
-  Record<PantryChangeType, { one: TranslationKey; many: TranslationKey }>
+  Record<
+    PantryChangeType,
+    {
+      one: TranslationKey<'notifications'>;
+      many: TranslationKey<'notifications'>;
+    }
+  >
 > = {
   NEW_ITEM_ADDED: {
     one: 'notifications.copy.message.pantryAdded',
@@ -371,7 +380,7 @@ const PANTRY_CHANGE_COPY: Readonly<
 const buildPantryChangeMessage = (
   type: PantryChangeType,
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const change = memberOf(data, 'pantryChange');
   const pantryName = shownText(change?.pantryName);
@@ -398,7 +407,7 @@ const buildPantryChangeMessage = (
 
 const buildRunningLowMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const prediction = memberOf(data, 'runningLow');
   const itemNames = namesOf(prediction?.items);
@@ -417,7 +426,7 @@ const buildRunningLowMessage = (
 
 const buildListReminderMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const reminder = memberOf(data, 'listReminder');
   const listName = shownText(reminder?.listName);
@@ -430,7 +439,7 @@ const buildListReminderMessage = (
 
 const buildSharedListChangedMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const change = memberOf(data, 'sharedListChanged');
   const listName = shownText(change?.listName);
@@ -448,7 +457,7 @@ const buildSharedListChangedMessage = (
 
 const buildMealPlanReminderMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const reminder = memberOf(data, 'mealPlanReminder');
   const mealNames = namesOf(reminder?.meals);
@@ -473,7 +482,7 @@ const readMealTime = (mealTime: string | undefined): string | null => {
 
 const buildCookingReminderMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const reminder = memberOf(data, 'cookingReminder');
   const recipeName = shownText(reminder?.recipeName);
@@ -487,7 +496,7 @@ const buildCookingReminderMessage = (
 
 const buildRecipeRecommendationsMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const recommendation = memberOf(data, 'recipeRecommendations');
   const recipeNames = namesOf(recommendation?.recipes);
@@ -503,13 +512,16 @@ const buildRecipeRecommendationsMessage = (
     : t('notifications.copy.message.recipeRecommendationsGeneric');
 };
 
-type CountPart = readonly [count: number | undefined, copy: TranslationKey];
+type CountPart = readonly [
+  count: number | undefined,
+  copy: TranslationKey<'notifications'>,
+];
 
 /** A summary's non-zero figures, each worded with its own count, in order. */
 const buildCountsMessage = (
   parts: readonly CountPart[],
-  generic: TranslationKey,
-  t: Translate,
+  generic: TranslationKey<'notifications'>,
+  t: Translate<'notifications'>,
 ): string => {
   const worded = parts.flatMap(([count, copy]) =>
     count !== undefined && count > 0 ? [t(copy, { count })] : [],
@@ -519,7 +531,7 @@ const buildCountsMessage = (
 
 const buildWeeklyDigestMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const digest = memberOf(data, 'pantryWeeklyDigest');
   return buildCountsMessage(
@@ -539,7 +551,7 @@ const buildWeeklyDigestMessage = (
 
 const buildMonthlyReportMessage = (
   data: NotificationCopyData | null,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): string => {
   const report = memberOf(data, 'monthlyReport');
   return buildCountsMessage(
@@ -564,7 +576,7 @@ const buildMonthlyReportMessage = (
 
 export const getNotificationCopy = (
   notification: NotificationCopySource,
-  t: Translate,
+  t: Translate<'notifications'>,
   today: string,
 ): NotificationCopy => {
   const { type, data } = notification;

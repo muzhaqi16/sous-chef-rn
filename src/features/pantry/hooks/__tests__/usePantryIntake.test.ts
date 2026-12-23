@@ -13,10 +13,12 @@ import {
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import { usePantryIntake } from '../usePantryIntake';
+
+const t = translateIn('pantry');
 
 type Input = Parameters<ReturnType<typeof usePantryIntake>['addItem']>[1];
 type Options = Parameters<ReturnType<typeof usePantryIntake>['addItem']>[2];

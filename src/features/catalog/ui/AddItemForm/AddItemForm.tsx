@@ -214,7 +214,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
     Inventory: false,
   });
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { resolveUnitId } = useResolveUnit();
   const modeConfig = MODE_CONFIG[mode];
   const editing = isEditMode(mode);

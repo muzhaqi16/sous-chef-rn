@@ -15,9 +15,11 @@ import {
   type ViewerMealPlanPermissions,
 } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
+
+const t = translateIn('mealPlan');
 
 const dollars = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 

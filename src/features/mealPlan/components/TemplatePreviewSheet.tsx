@@ -69,7 +69,7 @@ const DuplicateTemplateForm: React.FC<DuplicateTemplateFormProps> = ({
   onCancel,
   onDuplicate,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const {
     control,
     handleSubmit,
@@ -136,7 +136,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
   onDuplicate,
   duplicating,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const homeName = useHeldHome(template.homeId)?.name;
 
   const { groupedByDay, loading, hasResult, refetch } = useMealTemplate(

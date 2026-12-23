@@ -5,7 +5,7 @@ import { useTranslation } from '#i18n';
 
 /** Ask the server to email a reset link. */
 export function useRequestPasswordReset() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const [requestPasswordReset] = useMutation(RequestPasswordResetDocument);
 
   return {

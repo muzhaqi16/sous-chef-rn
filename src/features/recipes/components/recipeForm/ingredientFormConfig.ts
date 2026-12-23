@@ -1,11 +1,13 @@
 import { boolean, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import type { IngredientFormState } from '#features/recipes/types';
 import { formatQuantityForInput } from '#utils/formatQuantity';
 import {
-  lazyMessage,
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
+
+const t = translateIn('recipes');
 
 /** The sheet's fields, as typed. */
 export interface IngredientFormValues {
@@ -21,7 +23,9 @@ export interface IngredientFormValues {
 }
 
 export const ingredientSchema: ObjectSchema<IngredientFormValues> = object({
-  name: string().trim().required(lazyMessage('errors.itemNameRequired')),
+  name: string()
+    .trim()
+    .required(() => t('errors.itemNameRequired')),
   itemId: string().nullable().defined(),
   // Blank states no amount ("salt, to taste"); a stated one is held to the cap.
   quantity: string()

@@ -51,7 +51,7 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
   canRename,
   canDelete,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
   const askToDelete = () => {
     if (managingFolder === null) return;

@@ -9,10 +9,8 @@
     "setupError": "Si è verificato un errore durante la configurazione",
     "settingUpTitle": "Stiamo preparando la tua cucina…",
     "setupFailedTitle": "Non siamo riusciti a completare la configurazione",
-    "defaultPantryName": "Dispensa cucina",
     "defaultHomeName": "Casa di {{name}}",
     "defaultHomeNameNoName": "La mia casa",
-    "defaultShoppingListName": "Spesa settimanale",
     "staplesAssumedBasics": "Diamo per scontato che tu abbia sale, pepe, olio, farina e zucchero.",
     "addItemSingular": "Aggiungi {{count}} articolo",
     "addItemPlural": "Aggiungi {{count}} articoli",
@@ -74,5 +72,8 @@
   },
   "onboarding": {
     "progress": "Passaggio {{step}} di {{total}}"
+  },
+  "createHome": {
+    "pantryFailedBody": "Creazione della dispensa non riuscita, ma puoi crearla più tardi dalle impostazioni."
   }
 }

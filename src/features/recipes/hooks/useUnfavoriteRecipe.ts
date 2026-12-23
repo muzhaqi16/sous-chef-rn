@@ -10,7 +10,7 @@ interface UnfavoriteOptions {
 }
 
 export function useUnfavoriteRecipe() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const viewerId = useUserId() ?? undefined;
   const removeFavorite = useLocalWrite(removeRecipeFromFavoritesWrite, {
     fallback: t('recipes.removeRecipeFailed'),

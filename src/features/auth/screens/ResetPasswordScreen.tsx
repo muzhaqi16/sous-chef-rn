@@ -88,7 +88,7 @@ interface ResetPasswordForm {
 }
 
 export const ResetPasswordScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const route = useRoute();
   const { goBack } = useAppNavigation();
   const { replaceWithLogin } = useAuthNavigation();

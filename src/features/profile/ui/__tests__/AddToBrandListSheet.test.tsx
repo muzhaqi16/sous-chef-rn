@@ -1,8 +1,10 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AddToBrandListSheet } from '../AddToBrandListSheet';
+
+const t = translateIn('profile');
 
 const BRAND = { id: 'b-jif', name: 'Jif' };
 const LISTS = [

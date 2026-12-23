@@ -37,7 +37,7 @@ export interface UseQuantityEditModalResult {
  * holds it, so writes reach it while open, and opens on nothing it does not hold.
  */
 export function useQuantityEditModal(): UseQuantityEditModalResult {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { setQuantity } = useEditListLine();
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);

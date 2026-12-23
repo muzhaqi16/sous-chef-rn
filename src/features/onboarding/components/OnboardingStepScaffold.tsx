@@ -68,7 +68,7 @@ export const OnboardingStepScaffold = ({
   primary,
   testID,
 }: OnboardingStepScaffoldProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   // Read off the route, so the flow's one sequence answers both numbers. A
   // screen stating its own position is a second definition, and it is the one
   // that goes stale when a step is added or removed.

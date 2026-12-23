@@ -43,7 +43,7 @@ const ReportContentForm: React.FC<ReportContentFormProps> = ({
   target,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { reportContent } = useReportContent();
   const [sending, setSending] = useState(false);
   // The submission's failure; a field's own message stays on the field.

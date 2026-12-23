@@ -32,7 +32,7 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
   active = true,
   avoided = NONE_AVOIDED,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const search = useAvoidFoodSearch({ active, avoided });
   const { reset } = search;
 

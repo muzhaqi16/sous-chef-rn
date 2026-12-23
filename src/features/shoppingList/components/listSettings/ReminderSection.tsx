@@ -27,7 +27,7 @@ export const ReminderSection: React.FC<ReminderSectionProps> = ({
   reminderDate,
   isReminderEnabled,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   if (!listId || !canEdit) return null;
 
   return (

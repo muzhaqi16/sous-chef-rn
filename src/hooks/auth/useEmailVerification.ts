@@ -34,7 +34,7 @@ export function useEmailVerificationActions() {
  * verifies first, or is offered an account when they have none.
  */
 export function useVerifiedEmailGate() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const hasUnverifiedEmail = useHasUnverifiedEmail();
   const withoutAccount = useUsesWithoutAccount();
   const { toVerifyEmail } = useNavigationIntents();

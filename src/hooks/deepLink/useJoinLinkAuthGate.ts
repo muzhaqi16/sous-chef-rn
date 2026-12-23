@@ -12,7 +12,7 @@ import { toastService } from '#services/toastService';
 
 type JoinLinkType = DeepLinkAction['type'];
 
-const SIGN_IN_MESSAGE_KEY: Record<JoinLinkType, TranslationKey> = {
+const SIGN_IN_MESSAGE_KEY: Record<JoinLinkType, TranslationKey<'common'>> = {
   join_home: 'joinLink.signInHome',
   join_list: 'joinLink.signInList',
   join_link: 'joinLink.signInLink',
@@ -34,7 +34,7 @@ export function useJoinLinkAuthGate(
   code: string,
   landingListId?: string,
 ): JoinGate {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const { toAuth } = useNavigationIntents();
   const withoutAccount = useUsesWithoutAccount();
   const signedOut = useIsLoggedOut();

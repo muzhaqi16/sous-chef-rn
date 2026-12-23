@@ -94,7 +94,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
   isSubmitting,
   availableLocations = [],
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const {
     control,
     handleSubmit,

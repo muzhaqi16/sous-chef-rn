@@ -39,7 +39,7 @@ export function useRecipeSubstitutes(
   recipeId: string | undefined,
   wanted: boolean,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const homeId = useSelectedHomeId();
   const pantryId = useSelectedPantryId();
   const currentUserId = useUser()?.id;

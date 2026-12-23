@@ -31,7 +31,7 @@ export function useMealPlanGuide({
   onCreatePlan,
   onAddMeal,
 }: UseMealPlanGuideOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const started = useTutorialSession().startedGuides.has(GUIDE_TOURS.plan);
   const { addButtonRect, isOverlayOpen } = useTabBarState();
   const isFocused = useIsScreenFocused();

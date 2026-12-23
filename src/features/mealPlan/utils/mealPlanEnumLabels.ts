@@ -10,7 +10,10 @@ import type {
 } from '#entities/mealPlan/domain/mealPlan';
 import type { TranslationKey } from '#i18n';
 
-export const MEAL_TYPE_LABEL_KEYS: Record<MealType, TranslationKey> = {
+export const MEAL_TYPE_LABEL_KEYS: Record<
+  MealType,
+  TranslationKey<'mealPlan'>
+> = {
   BREAKFAST: 'labels.breakfast',
   BRUNCH: 'labels.brunch',
   LUNCH: 'labels.lunch',
@@ -21,7 +24,7 @@ export const MEAL_TYPE_LABEL_KEYS: Record<MealType, TranslationKey> = {
 
 export const TEMPLATE_CATEGORY_LABEL_KEYS: Record<
   TemplateCategory,
-  TranslationKey
+  TranslationKey<'mealPlan'>
 > = {
   WEEKLY: 'labels.weekly',
   MONTHLY: 'labels.monthly',
@@ -33,7 +36,10 @@ export const TEMPLATE_CATEGORY_LABEL_KEYS: Record<
   CUSTOM: 'saveAsTemplate.categoryCustom',
 };
 
-export const MEAL_PLAN_TYPE_LABEL_KEYS: Record<MealPlanType, TranslationKey> = {
+export const MEAL_PLAN_TYPE_LABEL_KEYS: Record<
+  MealPlanType,
+  TranslationKey<'mealPlan'>
+> = {
   DAILY: 'mealPlan.daily',
   WEEKLY: 'mealPlan.weekly',
   MONTHLY: 'mealPlan.monthly',

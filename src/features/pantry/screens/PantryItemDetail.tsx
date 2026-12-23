@@ -42,7 +42,7 @@ const PantryItemDetailContent: React.FC<
     itemId: string;
   }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   useScreenTransition('PantryItemDetail');
   const itemId = route.params.itemId;
   const {
@@ -263,7 +263,7 @@ const PantryItemDetailContent: React.FC<
 };
 
 export const PantryItemDetail: typeof PantryItemDetailContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

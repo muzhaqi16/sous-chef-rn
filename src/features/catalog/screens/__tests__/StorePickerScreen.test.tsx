@@ -19,7 +19,7 @@ import {
   usualStoreAnswer,
 } from '#/test-utils/builders/store';
 import { requirePlatform } from '#platform/install';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -37,6 +37,8 @@ import {
 import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { catalogScreens } from '../registration';
+
+const t = translateIn('catalog');
 
 const banksville = {
   id: 's-ge-b',

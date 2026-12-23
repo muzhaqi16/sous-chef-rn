@@ -53,7 +53,7 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
   onFractionSelect,
   selectedFractionValue,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const showConversion = isConvertedUnit;
   const showRemaining = remaining !== null;
 

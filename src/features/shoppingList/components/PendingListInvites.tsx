@@ -20,7 +20,7 @@ import { RowGroup } from '#components/atoms/RowGroup';
 export const PendingListInvites: React.FC<
   PendingListInvitesOptions
 > = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { invites, answering, accept, decline } = usePendingListInvites(props);
 
   if (invites.length === 0) return null;

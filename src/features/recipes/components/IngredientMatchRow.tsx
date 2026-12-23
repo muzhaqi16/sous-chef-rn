@@ -30,7 +30,7 @@ interface IngredientMatchRowProps {
 /** Key paths — module-level table, resolved by the row that renders it. */
 const BADGE_CONFIG: Record<
   ReturnType<typeof getAvailabilityStatus>,
-  { labelKey: TranslationKey; variant: BadgeVariant }
+  { labelKey: TranslationKey<'recipes'>; variant: BadgeVariant }
 > = {
   available: { labelKey: 'labels.available', variant: 'success' },
   partial: { labelKey: 'labels.partial', variant: 'warning' },
@@ -43,7 +43,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
   readingSystem,
   onUpdate,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const stackAmount = (stack: PantryItem) =>
     formatAmountLeft(stack, readingSystem);
   const {

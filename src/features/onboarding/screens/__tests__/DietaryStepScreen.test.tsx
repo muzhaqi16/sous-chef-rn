@@ -1,5 +1,5 @@
 import { act, screen, userEvent, within } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { anAccount, type RestrictionSeed } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import type { Seed } from '#/test-utils/builders/seed';
@@ -19,6 +19,9 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import { CommonlyAvoidedFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { onboardingScreens } from '../registration';
+
+const t = translateIn('onboarding');
+const tProfile = translateIn('profile');
 
 /** Offline, each answer is queued: the queue answers with no payload. */
 const queueing = () =>
@@ -208,7 +211,7 @@ describe('DietaryStepScreen', () => {
     await tap(user, t('labels.vegetarian'));
     await tap(user, t('recipes.religiousDiet.KOSHER'));
     expect(
-      screen.getByText(t('dietaryProfile.religiousDietPrivate')),
+      screen.getByText(tProfile('dietaryProfile.religiousDietPrivate')),
     ).toBeTruthy();
     await continueStep(user);
     await server.answered(UpdateDietaryProfileDocument);

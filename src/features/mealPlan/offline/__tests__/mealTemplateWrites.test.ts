@@ -18,13 +18,15 @@ import {
   UpdateMealTemplateDocument,
   UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { getVersionConflictMessage } from '#apollo/utils/versionConflict';
 import {
   useTemplateMealWrites,
   useUpdateMealTemplate,
 } from '../mealTemplateWrites';
+
+const t = translateIn('mealPlan');
 
 /** A recipe dinner on the first day and leftovers on the second. */
 const weekA = () =>

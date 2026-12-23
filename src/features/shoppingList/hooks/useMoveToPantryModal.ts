@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import type { DataState } from '#hooks/app/useDataState';
@@ -12,6 +12,8 @@ import {
 } from '#features/shoppingList/utils/moveTargets';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantry } from './useMoveToPantry';
+
+const t = translateIn('shoppingList');
 
 export interface UseMoveToPantryModalOptions {
   currentListId: string | undefined;

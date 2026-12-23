@@ -9,7 +9,7 @@ import { authTestIDs } from '#features/auth/testIDs';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { useDeviceUploadStep, type Stall } from '../hooks/useDeviceUploadStep';
 
-const STALLED: Record<Stall, TranslationKey> = {
+const STALLED: Record<Stall, TranslationKey<'auth'>> = {
   offline: 'deviceUpload.waiting',
   stuck: 'deviceUpload.stuck',
   stopped: 'deviceUpload.stopped',
@@ -21,7 +21,7 @@ const STALLED: Record<Stall, TranslationKey> = {
  * signed out part-way, a later upload may come in as a second home.
  */
 export const DeviceUploadScreen = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const step = useDeviceUploadStep();
 
   if (step.stage === 'asking') {

@@ -45,7 +45,7 @@ export const StoreAutocompleteField: React.FC<StoreAutocompleteFieldProps> = ({
   onEndEditing,
   chaining,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const readingSystem = useReadingSystem();
   const search = useStoreSearch();
   const { createStore } = useCreateStore();

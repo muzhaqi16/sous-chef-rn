@@ -23,7 +23,7 @@ import { useOnboardingNavigation } from './useOnboardingNavigation';
  * user cooks for. Choosing only selects: Continue saves the answer.
  */
 export const HouseholdStepScreen = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   useScreenTransition('HouseholdStepScreen');
   const { navigateToNextStep } = useOnboardingNavigation();
   const greeting = useHouseholdGreeting();

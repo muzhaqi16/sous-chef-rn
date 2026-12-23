@@ -19,7 +19,7 @@ import { SubScreen } from '#components/templates/SubScreen';
 export const JoinByLinkScreen: React.FC<
   StaticScreenProps<{ code?: string } | undefined>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack, replaceWithJoinHomeByCode, replaceWithJoinByShareCode } =
     useAppNavigation();
   const code = route.params?.code ?? '';

@@ -22,9 +22,11 @@ import { Diet } from '#graphql/generated/schemaTypes';
 import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/recipe.generated';
 import { SavedRecipeMatchesDocument } from '#features/recipes/offline/savedRecipeMatches.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { useStore } from '#store';
 import { recipeDetailScreens } from '../registration';
+
+const t = translateIn('recipes');
 
 /** Saves of recipes the device does not hold, listed from their cards. */
 const APPLE: SaveSeed = {
@@ -218,7 +220,7 @@ describe('the saved list', () => {
 });
 
 describe('nothing saved', () => {
-  it.each<[string, Seed[], TranslationKey]>([
+  it.each<[string, Seed[], TranslationKey<'recipes'>]>([
     ['points at recipe search', [], 'recipes.savedRecipesEmptyDescription'],
     [
       'points at the person’s own recipes without an account',

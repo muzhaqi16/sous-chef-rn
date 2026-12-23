@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   DietaryAlertState,
   RestrictionSeverity,
@@ -9,6 +9,8 @@ import type { SubstituteOption } from '#features/recipes/hooks/useRecipeSubstitu
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import type { HouseholdAlert } from '#domain/dietary';
 import { IngredientAlertsSheet } from '../IngredientAlertsSheet';
+
+const t = translateIn('recipes');
 
 const MILK_LEMON: SubstituteOption = {
   id: 's-milk-lemon',

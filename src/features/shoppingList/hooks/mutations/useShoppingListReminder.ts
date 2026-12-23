@@ -11,7 +11,7 @@ import {
 } from '#features/shoppingList/offline/listStateWrites';
 
 export function useShoppingListReminder() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const set = useSetListReminder({
     fallback: t('shoppingListScreens.failedToSetReminder'),
   });

@@ -54,7 +54,7 @@ export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
   canRevoke,
   onRevoke,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const statusKey = getInviteStatusKey(invite.status);
   const statusText = formatInviteStatus(invite.status, t);
 

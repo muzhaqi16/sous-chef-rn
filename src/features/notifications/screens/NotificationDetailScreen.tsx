@@ -18,7 +18,10 @@ import { formatDateTimeLong } from '#utils/formatters/date';
 import type { NotificationAction } from '#features/notifications/domain/notification';
 import type { TranslationKey } from '#i18n';
 
-const ACTION_LABEL: Record<NotificationAction, TranslationKey> = {
+const ACTION_LABEL: Record<
+  NotificationAction,
+  TranslationKey<'notifications'>
+> = {
   ACCEPT_HOME_INVITE: 'notifications.acceptHomeInvitation',
   ACCEPT_SHOPPING_LIST_INVITE: 'notifications.acceptInvitation',
   VIEW_EXPIRING_ITEMS: 'notifications.takeAction',
@@ -28,7 +31,7 @@ export const NotificationDetailScreen: React.FC<
   // A push, the list and `notifications/:id` all open it with the id alone.
   StaticScreenProps<{ id: string }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const today = useToday();
   const { notification, state, retry } = useNotificationDetail(route.params.id);
 

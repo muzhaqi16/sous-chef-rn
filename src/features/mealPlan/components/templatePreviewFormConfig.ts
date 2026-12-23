@@ -1,5 +1,7 @@
 import { date, object, string, type ObjectSchema } from 'yup';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+
+const t = translateIn('mealPlan');
 
 export interface PlanFromTemplateFormValues {
   /** Blank takes the template's name. */
@@ -13,7 +15,7 @@ export const planFromTemplateSchema: ObjectSchema<PlanFromTemplateFormValues> =
     name: string().trim().defined(),
     startsOn: date()
       .nullable()
-      .required(lazyMessage('mealPlan.startDateRequiredMessage')),
+      .required(() => t('mealPlan.startDateRequiredMessage')),
     servings: string().defined(),
   });
 
@@ -25,5 +27,5 @@ export const duplicateTemplateSchema: ObjectSchema<DuplicateTemplateFormValues> 
   object({
     name: string()
       .trim()
-      .required(lazyMessage('mealTemplateBuilder.nameRequiredMessage')),
+      .required(() => t('mealTemplateBuilder.nameRequiredMessage')),
   });

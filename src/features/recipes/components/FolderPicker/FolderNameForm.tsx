@@ -49,7 +49,7 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
   placeholder,
   autoFocus = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const {
     control,
     handleSubmit,

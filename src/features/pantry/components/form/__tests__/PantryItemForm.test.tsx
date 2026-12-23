@@ -23,7 +23,7 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import type { UnitType } from '#domain/measure';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
@@ -51,6 +51,8 @@ import {
   editItemSchema,
   type PantryItemFormValues,
 } from '../pantryItemFormConfig';
+
+const t = translateIn('pantry');
 
 /** The stack's detail, which the edit was opened from. */
 const DETAIL = {

@@ -154,11 +154,8 @@
     "tutorialAddSubtitle": "Tap to add this item to your shopping list",
     "tutorialAddAllTitle": "Add all at once",
     "tutorialAddAllSubtitle": "Add all low stock items to your shopping list at once",
-    "lowStockTitle": "Low Stock Items",
     "lowStockEmpty": "All items are above minimum stock levels",
-    "expiringTitle": "Expiring Items",
     "expiringEmpty": "No items are expiring soon",
-    "expiredTitle": "Expired Items",
     "expiredEmpty": "No expired items",
     "addToShoppingFailed": "Failed to add to shopping list",
     "noListSelected": "Select a shopping list first"
@@ -217,38 +214,6 @@
     "useAll": "Use all",
     "optionalDetails": "Optional details"
   },
-  "moveToPantry": {
-    "cannotAddTitle": "Can't add to this home's pantry",
-    "cannotAddBody": "You don't have permission to add items to {{home}}'s pantries. Ask the home's owner to give you access, or switch to a home you can add to.",
-    "selectPantryError": "Please select a pantry",
-    "selectUnitError": "Please select a unit",
-    "title": "Move to Pantry",
-    "purchasedAmount": "Purchased: {{amount}} {{unit}}",
-    "requestedAmount": "Shopping list quantity: {{amount}} {{unit}}",
-    "requiredAsterisk": " *",
-    "defaultLabel": "Default",
-    "unitPlaceholder": "pcs, kg",
-    "storageType": "Storage Type",
-    "notesPlaceholder": "Add any notes about this purchase...",
-    "removeFromShopping": "Remove from shopping list",
-    "removeFromShoppingDesc": "Turn off to keep the item in your shopping list",
-    "noListSelected": "No shopping list selected",
-    "movedItems_one": "Moved {{count}} item to pantry{{skipped}}",
-    "movedItems_other": "Moved {{count}} items to pantry{{skipped}}",
-    "noItemsMoved": "No items could be moved to pantry",
-    "noPantryTitle": "No Pantry Available",
-    "noPantryBody": "Please create a pantry in your home first.",
-    "queued": "Queued — items will move to your pantry when you're back online",
-    "alreadyThereSuffix_one": " ({{count}} was already there)",
-    "alreadyThereSuffix_other": " ({{count}} were already there)",
-    "allAlreadyThere_one": "That item is already in your pantry",
-    "allAlreadyThere_other": "Those {{count}} items are already in your pantry",
-    "failedItems_one": "Couldn't move {{names}}",
-    "failedItems_other": "Couldn't move {{count}} items, including {{names}}",
-    "nothingLeftToMove": "Everything purchased is already in your pantry",
-    "packageSizeHint": "Only if this package differs from the usual size, like a 22 oz jar. Leave empty to use the usual size.",
-    "packageSizeNeedsCount": "A package size goes with a whole number of packages in a counted unit, like 2 jars. Leave it empty for an amount like 500 g."
-  },
   "pantryAction": {
     "useByDefault": "Use by",
     "availableDefault": "Available:",
@@ -301,12 +266,7 @@
     "tabAll": "All",
     "tabUnassigned": "Unassigned",
     "locationInParent": "{{parent}} › {{name}}",
-    "expiringCount": "{{count}} expiring",
-    "expiredCount": "{{count}} expired",
-    "lowStockCount": "{{count}} low stock",
     "emptySubtitle": "Start tracking your food to reduce waste",
-    "noHomeTitle": "No home yet",
-    "noHomeDescription": "Create or join a home to start tracking food",
     "noHomeSelectedDescription": "Select a home to view your pantry",
     "noHomeSelectedAction": "Go to My Homes",
     "noPantriesTitle": "Create a pantry",
@@ -349,25 +309,6 @@
     "stockDoubtRunOutSoon": "Usually runs out soon",
     "stockLevelUnknown": "Not known",
     "stockLastConfirmed": "Last confirmed {{when}}"
-  },
-  "storageState": {
-    "AMBIENT": "Dry pantry",
-    "FROZEN": "Freezer",
-    "NONE": "None",
-    "REFRIGERATED": "Fridge"
-  },
-  "baseDimension": {
-    "none": "None",
-    "VOLUME": "Volume",
-    "MASS": "Mass",
-    "COUNT": "Count"
-  },
-  "netWeightEntry": {
-    "sectionTitle": "Net Weights",
-    "weightLabel": "Weight",
-    "weightPlaceholder": "e.g., 3.4",
-    "unitPlaceholder": "e.g., oz, g",
-    "addButton": "Add Net Weight"
   },
   "deduction": {
     "invalidWaste": "Please enter a valid waste amount",
@@ -446,8 +387,33 @@
     "defaultHint": "New stock takes this size when none is given. To fix a package you already have, use Correct package size on the item's page.",
     "eachHolds": "Each holds",
     "unitPlaceholder": "lb, can",
-    "sizeInvalid": "Enter a size greater than 0.",
-    "unitRequired": "Pick the size’s unit from the list.",
-    "wholePackages": "Packages are counted whole: 1, 2, 3…"
+    "sizeInvalid": "Enter a size greater than 0."
+  },
+  "itemForm": {
+    "itemInformation": "Item Information",
+    "storageDetails": "Storage Details",
+    "noPantrySelected": "No pantry selected. Please select a pantry first.",
+    "updateFailed": "Failed to update pantry item. Please try again.",
+    "brandOptional": "Brand (optional)",
+    "placeholderItemName": "e.g., Rice, Pasta",
+    "tagsPlaceholder": "Enter tags separated by commas",
+    "location": "Location",
+    "locationPlaceholder": "e.g., Top shelf, Drawer 2",
+    "storageNotes": "Storage Notes",
+    "editTitle": "Edit Pantry Item",
+    "quantityStock": "Quantity & Stock",
+    "quantityCurrent": "Current Quantity",
+    "placeholderBrand": "e.g., Kellogg's"
+  },
+  "unitType": {
+    "AREA": "Area",
+    "COUNT": "Count",
+    "LENGTH": "Length",
+    "TIME": "Time",
+    "WEIGHT": "Weight",
+    "VOLUME": "Volume"
+  },
+  "shoppingListScreen": {
+    "label": "Shopping list"
   }
 }

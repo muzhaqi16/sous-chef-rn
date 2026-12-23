@@ -36,7 +36,7 @@ export const BrandAutocompleteField: React.FC<BrandAutocompleteFieldProps> = ({
   suggestedBrands = [],
   onBrandSelected,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const brand = useBrandAutocomplete({ suggestedBrands });
 
   return (

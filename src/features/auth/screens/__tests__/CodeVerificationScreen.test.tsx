@@ -9,7 +9,7 @@ jest.mock('#native/mailApp', () => ({
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { settledInAct } from '#/test-utils/settledInAct';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
@@ -31,6 +31,8 @@ import {
   CodeVerificationScreen,
   type VerificationContext,
 } from '../CodeVerificationScreen';
+
+const t = translateIn('auth');
 
 const COOK = {
   id: 'u1',

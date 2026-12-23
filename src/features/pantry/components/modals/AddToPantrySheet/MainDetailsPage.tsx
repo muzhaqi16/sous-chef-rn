@@ -53,7 +53,7 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
   setStorageState,
   insets,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const expiryPlaceholder = useExpiryPlaceholder();
   // Keyed off the enum like every other StorageState picker, so `NONE` — which
   // `STORAGE_STATES` puts in this list — gets a label instead of

@@ -32,7 +32,7 @@ interface StepFormProps {
 
 /** One opening, on the step's instruction or empty for a new step. */
 const StepForm: React.FC<StepFormProps> = ({ step, onSave, onClose }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const {
     control,
     handleSubmit,

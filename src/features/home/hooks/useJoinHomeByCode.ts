@@ -32,7 +32,7 @@ export type JoinHomeOutcome =
 
 /** Preview the home a join code points at, then join it. */
 export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const asked = !!code && !skip;
   // The pre-join preview: `homeByJoinCode` serves a whole Home whose
   // connections a non-member may not read, so its answer nulls for them.

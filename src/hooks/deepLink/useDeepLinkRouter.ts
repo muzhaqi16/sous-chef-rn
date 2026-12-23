@@ -16,7 +16,10 @@ import { t, type TranslationKey } from '#i18n';
 
 const STALE_AFTER_MS = 5 * 60 * 1000;
 
-const STALE_MESSAGE_KEY: Record<DeepLinkAction['type'], TranslationKey> = {
+const STALE_MESSAGE_KEY: Record<
+  DeepLinkAction['type'],
+  TranslationKey<'common'>
+> = {
   join_home: 'joinLink.staleHome',
   join_list: 'joinLink.staleList',
   join_link: 'joinLink.staleLink',

@@ -84,7 +84,10 @@ export function translateIn(ns: CopyNamespace): TranslateFn<CopyNamespace> {
  */
 export function useTranslation<Ns extends CopyNamespace = DefaultNamespace>(
   ns?: Ns,
-) {
+): { t: TranslateFn<Ns> };
+export function useTranslation(ns?: CopyNamespace): {
+  t: TranslateFn<CopyNamespace>;
+} {
   return useI18nextTranslation(ns);
 }
 

@@ -1,10 +1,12 @@
 import { Cuisine } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   POPULAR_CUISINES,
   cuisineLabelKey,
   getAllCuisineOptions,
 } from '#features/recipes/utils/cuisines';
+
+const t = translateIn('recipes');
 
 describe('cuisines constants', () => {
   describe('POPULAR_CUISINES', () => {

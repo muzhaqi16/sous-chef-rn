@@ -25,11 +25,13 @@ import {
   MarkStorageLocationAsDefaultDocument,
   UpdateStorageLocationDocument,
 } from '#features/catalog/graphql/storageLocation.generated';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { catalogScreens } from '../registration';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('catalog');
 
 const HOME_ID = 'h1';
 
@@ -330,7 +332,7 @@ describe('a location', () => {
     string,
     string,
     readonly StorageLocationSeed[],
-    TranslationKey,
+    TranslationKey<'catalog'>,
     number,
   ][] = [
     [

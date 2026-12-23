@@ -5,11 +5,13 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { BulkRemoveItemsFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { useShoppingListActions } from '../useShoppingListActions';
+
+const t = translateIn('shoppingList');
 
 /** Milk to buy and oats bought. */
 const groceries = aShoppingList({

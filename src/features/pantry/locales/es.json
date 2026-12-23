@@ -154,11 +154,8 @@
     "tutorialAddSubtitle": "Toca para añadir este artículo a tu lista de la compra",
     "tutorialAddAllTitle": "Añadir todo de una vez",
     "tutorialAddAllSubtitle": "Añade todos los artículos con poco stock a tu lista de la compra de una vez",
-    "lowStockTitle": "Artículos con poco stock",
     "lowStockEmpty": "Todos los artículos están por encima del nivel mínimo",
-    "expiringTitle": "Artículos por caducar",
     "expiringEmpty": "No hay artículos por caducar pronto",
-    "expiredTitle": "Artículos caducados",
     "expiredEmpty": "No hay artículos caducados",
     "addToShoppingFailed": "No se pudo añadir a la lista de la compra",
     "noListSelected": "Selecciona primero una lista de la compra"
@@ -217,38 +214,6 @@
     "useAll": "Usar todo",
     "optionalDetails": "Detalles opcionales"
   },
-  "moveToPantry": {
-    "cannotAddTitle": "No puedes añadir a la despensa de este hogar",
-    "cannotAddBody": "No tienes permiso para añadir artículos a las despensas de {{home}}. Pide acceso al propietario del hogar o cambia a un hogar al que puedas añadir.",
-    "selectPantryError": "Selecciona una despensa",
-    "selectUnitError": "Selecciona una unidad",
-    "title": "Mover a la despensa",
-    "purchasedAmount": "Comprado: {{amount}} {{unit}}",
-    "requestedAmount": "Cantidad en la lista de la compra: {{amount}} {{unit}}",
-    "requiredAsterisk": " *",
-    "defaultLabel": "Predeterminada",
-    "unitPlaceholder": "pcs, kg",
-    "storageType": "Tipo de almacenamiento",
-    "notesPlaceholder": "Añade notas sobre esta compra...",
-    "removeFromShopping": "Quitar de la lista de la compra",
-    "removeFromShoppingDesc": "Desactívalo para mantener el artículo en tu lista de la compra",
-    "noListSelected": "No hay ninguna lista de la compra seleccionada",
-    "movedItems_one": "Se movió {{count}} artículo a la despensa{{skipped}}",
-    "movedItems_other": "Se movieron {{count}} artículos a la despensa{{skipped}}",
-    "noItemsMoved": "No se pudo mover ningún artículo a la despensa",
-    "noPantryTitle": "No hay despensa disponible",
-    "noPantryBody": "Primero crea una despensa en tu hogar.",
-    "queued": "En cola: los artículos se moverán a tu despensa cuando vuelvas a estar en línea",
-    "alreadyThereSuffix_one": " ({{count}} ya estaba)",
-    "alreadyThereSuffix_other": " ({{count}} ya estaban)",
-    "allAlreadyThere_one": "Ese artículo ya está en tu despensa",
-    "allAlreadyThere_other": "Esos {{count}} artículos ya están en tu despensa",
-    "failedItems_one": "No se pudo mover {{names}}",
-    "failedItems_other": "No se pudieron mover {{count}} artículos, incluidos {{names}}",
-    "nothingLeftToMove": "Todo lo comprado ya está en tu despensa",
-    "packageSizeHint": "Solo si este paquete difiere del tamaño habitual, como un frasco de 22 oz. Déjalo vacío para usar el tamaño habitual.",
-    "packageSizeNeedsCount": "El tamaño del paquete va con un número entero de paquetes en una unidad contable, como 2 frascos. Déjalo vacío para una cantidad como 500 g."
-  },
   "pantryAction": {
     "useByDefault": "Consumir antes de",
     "availableDefault": "Disponible:",
@@ -301,12 +266,7 @@
     "tabAll": "Todos",
     "tabUnassigned": "Sin asignar",
     "locationInParent": "{{parent}} › {{name}}",
-    "expiringCount": "{{count}} por vencer",
-    "expiredCount": "{{count}} caducados",
-    "lowStockCount": "{{count}} poca existencia",
     "emptySubtitle": "Empieza a hacer seguimiento de tu comida para reducir el desperdicio",
-    "noHomeTitle": "Aún no hay hogar",
-    "noHomeDescription": "Crea o únete a un hogar para empezar a seguir tu comida",
     "noHomeSelectedDescription": "Selecciona un hogar para ver tu despensa",
     "noHomeSelectedAction": "Ir a Mis Hogares",
     "noPantriesTitle": "Crear una despensa",
@@ -349,25 +309,6 @@
     "stockDoubtRunOutSoon": "Normalmente se acaba pronto",
     "stockLevelUnknown": "Sin datos",
     "stockLastConfirmed": "Última confirmación: {{when}}"
-  },
-  "storageState": {
-    "AMBIENT": "Despensa",
-    "FROZEN": "Congelador",
-    "NONE": "Ninguno",
-    "REFRIGERATED": "Nevera"
-  },
-  "baseDimension": {
-    "none": "Ninguna",
-    "VOLUME": "Volumen",
-    "MASS": "Masa",
-    "COUNT": "Recuento"
-  },
-  "netWeightEntry": {
-    "sectionTitle": "Pesos netos",
-    "weightLabel": "Peso",
-    "weightPlaceholder": "p. ej., 3,4",
-    "unitPlaceholder": "p. ej., oz, g",
-    "addButton": "Añadir peso neto"
   },
   "deduction": {
     "invalidWaste": "Introduce una cantidad de desperdicio válida",
@@ -446,8 +387,33 @@
     "defaultHint": "Las nuevas existencias toman este tamaño si no se indica otro. Para corregir un paquete que ya tienes, usa Corregir tamaño del paquete en la página del artículo.",
     "eachHolds": "Cada uno contiene",
     "unitPlaceholder": "lb, lata",
-    "sizeInvalid": "Introduce un tamaño mayor que 0.",
-    "unitRequired": "Elige de la lista la unidad del tamaño.",
-    "wholePackages": "Los envases se cuentan enteros: 1, 2, 3…"
+    "sizeInvalid": "Introduce un tamaño mayor que 0."
+  },
+  "itemForm": {
+    "itemInformation": "Información del artículo",
+    "storageDetails": "Detalles de almacenamiento",
+    "noPantrySelected": "No hay despensa seleccionada. Selecciona una despensa primero.",
+    "updateFailed": "No se pudo actualizar el artículo. Inténtalo de nuevo.",
+    "brandOptional": "Marca (opcional)",
+    "placeholderItemName": "p. ej., arroz, pasta",
+    "tagsPlaceholder": "Introduce etiquetas separadas por comas",
+    "location": "Ubicación",
+    "locationPlaceholder": "p. ej., estante superior, cajón 2",
+    "storageNotes": "Notas de almacenamiento",
+    "editTitle": "Editar artículo de la despensa",
+    "quantityStock": "Cantidad y existencias",
+    "quantityCurrent": "Cantidad actual",
+    "placeholderBrand": "p. ej., Kellogg’s"
+  },
+  "unitType": {
+    "AREA": "Área",
+    "COUNT": "Cantidad",
+    "LENGTH": "Longitud",
+    "TIME": "Tiempo",
+    "WEIGHT": "Peso",
+    "VOLUME": "Volumen"
+  },
+  "shoppingListScreen": {
+    "label": "Lista de compras"
   }
 }

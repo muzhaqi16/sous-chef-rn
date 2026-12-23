@@ -1,11 +1,13 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   PantrySortDirection,
   PantrySortOption,
 } from '#features/pantry/domain/pantrySort';
 import { PantrySortModal } from '../PantrySortModal';
+
+const t = translateIn('pantry');
 
 const onSelect = jest.fn();
 const onSelectDirection = jest.fn();

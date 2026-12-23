@@ -1,4 +1,5 @@
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import type { KeyUnder } from '#i18n';
 import type { Translate } from '#i18n/types';
 import {
@@ -10,14 +11,15 @@ import {
   type StorageType,
 } from '#entities/storageLocation/domain/storageLocation';
 import { colors } from '#theme/foundations/colors';
-import { lazyMessage } from '#utils/validation/common';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+
+const tGlobal = translateIn('catalog');
 
 /** One rule for a location's name, wherever a location is named. */
 export const storageLocationNameRule = string()
   .trim()
-  .required(lazyMessage('addStorageLocation.nameRequired'))
-  .min(2, lazyMessage('commonValidation.nameMin'));
+  .required(() => tGlobal('addStorageLocation.nameRequired'))
+  .min(2, () => tGlobal('commonValidation.nameMin'));
 
 /** The location form's fields, as typed; the submit maps them to the API's. */
 export interface StorageLocationFields {
@@ -47,14 +49,14 @@ export const storageLocationSchema: ObjectSchema<StorageLocationFields> =
       .defined()
       .test(
         'amount',
-        lazyMessage('errors.invalidQuantity'),
+        () => tGlobal('errors.invalidQuantity'),
         value => value.trim() === '' || parseDecimalInput(value) > 0,
       ),
     capacityUnitText: string().defined(),
     isDefault: boolean().defined(),
   });
 
-type FormKey = KeyUnder<'storageLocationForm'>;
+type FormKey = KeyUnder<'storageLocationForm', 'catalog'>;
 
 /** Keyed by the type, so a type the app gains fails to compile until labelled. */
 export const STORAGE_TYPE_LABEL_KEYS: Record<StorageType, FormKey> = {
@@ -107,7 +109,7 @@ const CAPACITY_UNIT_VALUES: Array<{ key: FormKey; value: string }> = [
   { key: 'capacityItems', value: 'items' },
 ];
 
-export const buildCapacityUnitOptions = (t: Translate) =>
+export const buildCapacityUnitOptions = (t: Translate<'catalog'>) =>
   CAPACITY_UNIT_VALUES.map(opt => ({
     label: t(`storageLocationForm.${opt.key}`),
     value: opt.value,

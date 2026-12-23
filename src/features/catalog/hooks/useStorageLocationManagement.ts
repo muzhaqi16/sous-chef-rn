@@ -77,7 +77,7 @@ function buildTreeFromFlatList(
  * Follows the same pattern as useShoppingListManagement and usePantryManagement
  */
 export function useStorageLocationManagement(homeId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { locations: held, loading, refetch } = useStorageLocationsRead(homeId);
 
   // The home's one list is what the pantry tabs read too, so they sync at once.

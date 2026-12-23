@@ -31,7 +31,7 @@ export interface DietaryAlternative {
  * a product checked before still shows them offline.
  */
 export function useProductDietaryAlerts(itemId: string) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const homeId = useSelectedHomeId();
   const currentUserId = useUser()?.id;
   const offline = useIsApiUnavailable();

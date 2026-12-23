@@ -59,7 +59,7 @@ interface ConsumePantryItemModalProps {
 }
 
 const PURPOSE_OPTIONS: Array<{
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'pantry'>;
   value: UsagePurpose;
 }> = [
   { labelKey: 'consumeItem.purposeCooking', value: 'COOKING' },
@@ -78,7 +78,7 @@ export const ConsumePantryItemModal: React.FC<ConsumePantryItemModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <PantryActionModal
       visible={visible}
@@ -119,7 +119,7 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const {
     control,
     handleSubmit,
@@ -196,7 +196,7 @@ const ConsumeFields: React.FC<{
   showFifoHint: boolean;
   purposeOptions: Array<{ label: string; value: UsagePurpose }>;
 }> = ({ control, compact, sent, shared, showFifoHint, purposeOptions }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const [details, setDetails] = useState(false);
   const {
     field: { ref: quantityRef, ...quantity },

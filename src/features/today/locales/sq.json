@@ -28,5 +28,10 @@
       "allDoneTitle": "Bazat janë gati",
       "allDoneBody": "Gjithçka tjetër është një prekje larg."
     }
+  },
+  "pantryScreen": {
+    "expiringCount": "{{count}} po skadojnë",
+    "expiredCount": "{{count}} të skaduar",
+    "lowStockCount": "{{count}} pak gjendje"
   }
 }

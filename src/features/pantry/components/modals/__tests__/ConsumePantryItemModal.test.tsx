@@ -24,10 +24,12 @@ import {
 import { CreatePantryItemUsageDocument } from '#features/pantry/graphql/pantry.generated';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import { ConsumePantryItemModal } from '../ConsumePantryItemModal';
+
+const t = translateIn('pantry');
 
 /** Five pounds of flour, used by the pound. */
 const FLOUR: PantryItemSeed = {

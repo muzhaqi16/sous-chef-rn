@@ -5,8 +5,10 @@ import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { ItemPhoto } from '#domain/image';
 import { ItemPhotoCarousel } from '#features/catalog/ui/ItemPhotoCarousel';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { catalogTestIDs } from '#features/catalog/testIDs';
+
+const t = translateIn('catalog');
 
 const photo = (overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   id: 'photo-1',

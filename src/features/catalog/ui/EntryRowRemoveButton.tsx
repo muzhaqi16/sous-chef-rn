@@ -18,7 +18,7 @@ export const EntryRowRemoveButton: React.FC<EntryRowRemoveButtonProps> = ({
   onPress,
   disabled = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   return (
     <View style={styles.column}>
       <View

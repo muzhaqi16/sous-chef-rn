@@ -17,15 +17,16 @@ export const ITEM_CONDITION_OPTIONS: readonly ItemCondition[] = [
   'EXPIRED',
 ];
 
-const CONDITION_LABEL_KEYS: Record<ItemCondition, TranslationKey> = {
+const CONDITION_LABEL_KEYS: Record<ItemCondition, TranslationKey<'pantry'>> = {
   GOOD: 'addToPantry.conditionGood',
   FAIR: 'addToPantry.conditionFair',
   SPOILED: 'addToPantry.conditionSpoiled',
   EXPIRED: 'addToPantry.conditionExpired',
 };
 
-export const conditionLabelKey = (value: ItemCondition): TranslationKey =>
-  CONDITION_LABEL_KEYS[value];
+export const conditionLabelKey = (
+  value: ItemCondition,
+): TranslationKey<'pantry'> => CONDITION_LABEL_KEYS[value];
 
 /**
  * Acquisition methods a user picks when manually adding. BARCODE_SCAN /
@@ -43,16 +44,18 @@ export const ACQUISITION_METHOD_OPTIONS: readonly OfferedAcquisitionMethod[] = [
   'OTHER',
 ];
 
-const ACQUISITION_METHOD_LABEL_KEYS: Record<AcquisitionMethod, TranslationKey> =
-  {
-    PURCHASED: 'labels.purchased',
-    BARCODE_SCAN: 'addToPantry.methodBarcodeScan',
-    SHOPPING_LIST: 'shoppingListScreen.label',
-    HOMEGROWN: 'addToPantry.methodHomegrown',
-    GIFTED: 'addToPantry.methodGifted',
-    OTHER: 'itemType.OTHER',
-  };
+const ACQUISITION_METHOD_LABEL_KEYS: Record<
+  AcquisitionMethod,
+  TranslationKey<'pantry'>
+> = {
+  PURCHASED: 'labels.purchased',
+  BARCODE_SCAN: 'addToPantry.methodBarcodeScan',
+  SHOPPING_LIST: 'shoppingListScreen.label',
+  HOMEGROWN: 'addToPantry.methodHomegrown',
+  GIFTED: 'addToPantry.methodGifted',
+  OTHER: 'itemType.OTHER',
+};
 
 export const acquisitionMethodLabelKey = (
   value: AcquisitionMethod,
-): TranslationKey => ACQUISITION_METHOD_LABEL_KEYS[value];
+): TranslationKey<'pantry'> => ACQUISITION_METHOD_LABEL_KEYS[value];

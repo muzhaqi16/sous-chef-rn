@@ -56,7 +56,7 @@ const renderSettings = (
     key: keyof NotificationSettings,
     value: boolean | string | number | ExpirationFrequency,
   ) => void,
-  t: Translate,
+  t: Translate<'notifications'>,
 ) =>
   defs.map(({ key, titleKey, descriptionKey }) => (
     <SettingSwitch
@@ -70,7 +70,7 @@ const renderSettings = (
   ));
 
 export const NotificationSettingsScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const FREQUENCY_OPTIONS = getFrequencyOptions(t);
   const THRESHOLD_OPTIONS = getThresholdOptions(t);
   const [updating, setUpdating] = useState<string | null>(null);

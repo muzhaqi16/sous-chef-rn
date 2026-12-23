@@ -23,7 +23,7 @@ import { StoreList } from '#features/catalog/ui/StoreList';
 import { StoreRow } from '#features/catalog/ui/StoreRow';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 
-const ADDED_VIA: Record<UsualStoreSource, TranslationKey> = {
+const ADDED_VIA: Record<UsualStoreSource, TranslationKey<'catalog'>> = {
   RECEIPT: 'usualStores.addedViaReceipt',
   PURCHASE: 'usualStores.addedViaPurchase',
   LIST_STORE: 'usualStores.addedViaListStore',
@@ -31,7 +31,7 @@ const ADDED_VIA: Record<UsualStoreSource, TranslationKey> = {
 };
 
 /** Pinned; else not compared; else how it came and when it was last used. */
-const statusOf = (row: UsualStoreRow, t: TranslateFn): string => {
+const statusOf = (row: UsualStoreRow, t: TranslateFn<'catalog'>): string => {
   if (row.isPinned) return t('usualStores.pinned');
   if (!row.compared) return t('usualStores.notCompared');
   return [
@@ -53,7 +53,7 @@ type UsualStoresScreenProps = StaticScreenProps<{ homeId: string | null }>;
 
 const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
   useScreenTransition('UsualStoresScreen');
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { homeId } = route.params;
   const { toStorePicker } = useAppNavigation();
   const { stores, loading, refetch } = useUsualStores(homeId);
@@ -118,7 +118,9 @@ const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
           const pin: SwipeAction = {
             key: item.isPinned ? 'unpin' : 'pin',
             icon: item.isPinned ? 'pin' : 'pin-outline',
-            labelKey: item.isPinned ? 'usualStores.unpin' : 'usualStores.pin',
+            label: item.isPinned
+              ? t('usualStores.unpin')
+              : t('usualStores.pin'),
             onPress: () => {
               void writes.setPinned(item.choice, !item.isPinned);
             },
@@ -136,11 +138,10 @@ const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
                 left: [pin],
                 right: [
                   {
-                    ...deleteAction(() => {
+                    ...deleteAction(t('labels.remove'), () => {
                       remove(item);
                     }),
                     key: 'remove',
-                    labelKey: 'labels.remove',
                   },
                 ],
               }}
@@ -152,7 +153,7 @@ const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
                   tone={item.isPinned ? 'primary' : 'textSecondary'}
                   pulled
                   onPress={pin.onPress}
-                  accessibilityLabel={t(pin.labelKey)}
+                  accessibilityLabel={pin.label}
                   accessibilityRole="button"
                   testID={catalogTestIDs.usualStorePin(item.key)}
                   selected={item.isPinned}
@@ -167,7 +168,7 @@ const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
 };
 
 export const UsualStoresScreen: React.FC<UsualStoresScreenProps> = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

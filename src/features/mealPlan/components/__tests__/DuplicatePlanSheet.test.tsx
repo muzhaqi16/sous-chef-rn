@@ -6,8 +6,10 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
+
+const t = translateIn('mealPlan');
 
 describe('DuplicatePlanSheet', () => {
   const mockMealPlan = {

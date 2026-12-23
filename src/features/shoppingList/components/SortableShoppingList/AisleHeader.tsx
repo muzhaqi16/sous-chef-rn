@@ -9,7 +9,7 @@ import type { AisleHeaderRow } from './types';
 
 /** The heading over one aisle's lines, with how many it holds. */
 export const AisleHeader: React.FC<{ aisle: AisleHeaderRow }> = ({ aisle }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   return (
     <View
       style={styles.header}

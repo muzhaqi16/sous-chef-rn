@@ -52,7 +52,7 @@ type DietaryStepParams = { returnTo?: 'OnboardingComplete' } | undefined;
 export const DietaryStepScreen = ({
   route,
 }: Partial<StaticScreenProps<DietaryStepParams>>) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   useScreenTransition('DietaryStepScreen');
   const { navigateToNextStep, navigateToPreviousStep, backToSummary } =
     useOnboardingNavigation();

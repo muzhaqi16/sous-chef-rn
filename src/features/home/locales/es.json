@@ -42,19 +42,7 @@
     "emailPlaceholder": "Introduce un correo electrónico"
   },
   "invitationAcceptance": {
-    "shoppingListAccepted": "¡Invitación a la lista de la compra aceptada!",
-    "homeAccepted": "¡Invitación al hogar aceptada!",
-    "unknownType": "Tipo de invitación desconocido",
-    "declineConfirm": "¿Seguro que quieres rechazar esta invitación?",
-    "notFound": "Invitación no encontrada o caducada",
-    "invitedHeading": "¡Has recibido una invitación!",
-    "homeInviteText": "{{inviter}} te ha invitado a unirte",
-    "listInviteText": "{{inviter}} te ha invitado a colaborar en",
-    "acceptFailed": "No se pudo aceptar la invitación. Inténtalo de nuevo.",
-    "declineFailed": "No se pudo rechazar la invitación. Inténtalo de nuevo.",
-    "unavailableHere": "Abre esta invitación desde su notificación, o desde el correo que te enviamos, para aceptarla.",
-    "wrongAccountTitle": "Has iniciado sesión con otra cuenta",
-    "wrongAccount": "Esta invitación se envió a otra persona. Inicia sesión con la cuenta invitada para aceptarla."
+    "unknownType": "Tipo de invitación desconocido"
   },
   "homeManagement": {
     "title": "Mis Hogares",
@@ -72,7 +60,6 @@
     "cardDefault": "Predeterminado"
   },
   "homeDetail": {
-    "shareLinkMessage": "Únete a mi hogar",
     "title": "Detalles del Hogar",
     "sectionHomeInformation": "Información del Hogar",
     "labelAllowJoinCode": "Permitir Código de Acceso",
@@ -91,7 +78,6 @@
     "permInviteOthers": "Puede invitar a otros",
     "permManageHome": "Puede gestionar el hogar",
     "sectionMembersInvites": "Miembros e Invitaciones",
-    "youLabel": "Tú",
     "storageLocationsSubtitle": "Gestiona dónde se guardan los artículos",
     "storesSectionTitle": "Dónde compras",
     "usualStoresRowSubtitle": "Las tiendas que usan las comparaciones de precios de este hogar",
@@ -112,50 +98,12 @@
     "pantryCount_one": "{{count}} despensa",
     "pantryCount_other": "{{count}} despensas"
   },
-  "joinLink": {
-    "title": "Abrir enlace",
-    "invalidTitle": "Enlace no encontrado",
-    "invalidDescription": "Este enlace no es válido o ha caducado.",
-    "signInHome": "Inicia sesión para unirte a este hogar.",
-    "signInList": "Inicia sesión para unirte a esta lista.",
-    "signInLink": "Inicia sesión para abrir este enlace.",
-    "staleHome": "Este enlace de invitación al hogar ha caducado. Pide un nuevo enlace para unirte.",
-    "staleList": "Este enlace de invitación a la lista ha caducado. Pide un nuevo enlace para unirte.",
-    "staleLink": "Este enlace de invitación ha caducado. Pide uno nuevo para unirte."
-  },
-  "collaboratorRoles": {
-    "viewer": "Visor",
-    "shopper": "Comprador",
-    "contributor": "Colaborador",
-    "editor": "Editor",
-    "permissions": {
-      "viewItems": "Ver artículos",
-      "addItems": "Añadir artículos",
-      "editItems": "Editar artículos",
-      "removeItems": "Quitar artículos",
-      "markPurchased": "Marcar como comprado",
-      "inviteOthers": "Invitar a otros"
-    },
-    "descriptions": {
-      "viewer": "Puede ver la lista de compras",
-      "shopper": "Puede marcar artículos como comprados",
-      "contributor": "Puede añadir y editar artículos y marcarlos como comprados",
-      "editor": "Puede añadir, editar y quitar artículos",
-      "admin": "Control total, incluida la invitación a otros",
-      "owner": "Control total sobre la lista de compras"
-    },
-    "permissionsTitle": "Permisos:"
-  },
   "createHome": {
     "allowJoinCode": "Permitir que otros se unan con un código",
-    "pantryFailedTitle": "Aviso",
-    "pantryFailedBody": "No se pudo crear la despensa, pero puedes crearla más tarde desde ajustes."
+    "pantryFailedTitle": "Aviso"
   },
   "homeMembers": {
     "noMembers": "Sin miembros"
-  },
-  "collaborators": {
-    "editPermissions": "Editar permisos"
   },
   "home": {
     "joinSuccessBody": "¡Te has unido al hogar!",

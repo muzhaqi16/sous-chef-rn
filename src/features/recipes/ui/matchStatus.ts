@@ -18,7 +18,7 @@ const countFirst = (count: string, held: string | null): string =>
 /** The words for `evidence`; `held` says what of the recipe is held. */
 export function matchStatus(
   evidence: MatchEvidence,
-  translate: Translate,
+  translate: Translate<'recipes'>,
   held: string | null = null,
 ): MatchStatus {
   const match = pantryMatch(evidence);

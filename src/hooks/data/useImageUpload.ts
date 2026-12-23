@@ -62,7 +62,7 @@ class UserFacingUploadError extends Error {
  * an English control-flow signal, NEVER shown.
  */
 export const imageErrorMessage = (
-  t: Translate,
+  t: Translate<'common'>,
   error: unknown,
   isProfileImage: boolean,
 ): string => {
@@ -155,7 +155,7 @@ export interface UploadedItemImage {
 }
 
 export const useImageUpload = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const [uploading, setUploading] = useState(false);
 
   // Every transfer in flight: a receipt's photos go up together.
@@ -580,7 +580,7 @@ export const useImageUpload = () => {
 /** The API's photo perspectives with no caption under `itemPhotos.perspective`. */
 type UncaptionedPerspective = Exclude<
   `itemPhotos.perspective.${Lowercase<ImagePerspective>}`,
-  TranslationKey
+  TranslationKey<'common'>
 >;
 
 /** Compiles only while every perspective the API names has its caption. */

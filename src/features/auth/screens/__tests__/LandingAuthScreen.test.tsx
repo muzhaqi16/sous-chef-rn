@@ -10,12 +10,14 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { recordUpload, uploadTo } from '#store/deviceProfile';
 import { getWebAppUrl } from '#utils/environment';
 import { LandingAuthScreen } from '../LandingAuthScreen';
+
+const t = translateIn('auth');
 
 /** The landing screen, the auth screens it opens a stand-in. */
 const openLanding = (options: Parameters<typeof renderOnDevice>[1] = {}) =>

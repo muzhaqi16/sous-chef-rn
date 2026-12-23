@@ -6,7 +6,7 @@ import { useUsesWithoutAccount } from '#store/useAppStore';
  * without an account it promises none.
  */
 export function useExpiryPlaceholder(): string | undefined {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const withoutAccount = useUsesWithoutAccount();
   return withoutAccount ? undefined : t('instructions.expiryOptional');
 }

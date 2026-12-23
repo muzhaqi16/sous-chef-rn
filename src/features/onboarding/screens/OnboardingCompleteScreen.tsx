@@ -17,7 +17,7 @@ import { useHouseholdAnswer } from '#features/onboarding/hooks/useHouseholdAnswe
 import { useOnboardingNavigation } from './useOnboardingNavigation';
 
 export const OnboardingCompleteScreen = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   useScreenTransition('OnboardingCompleteScreen');
   const user = useUser();
   const updateUser = useUpdateUser();

@@ -30,7 +30,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
   testID,
   unitTestID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <View style={styles.section}>
       <SectionHeader style={styles.sectionTitle}>

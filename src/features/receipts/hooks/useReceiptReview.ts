@@ -261,7 +261,6 @@ const stockedBy = (
  */
 export function useReceiptReview() {
   const { t } = useTranslation('receipts');
-  const { t: tPantry } = useTranslation('pantry');
   const draft = useReceiptDraft();
   const receiptCurrency = useReceiptCurrency();
   const preferredCurrency = usePreferredCurrency();
@@ -468,7 +467,7 @@ export function useReceiptReview() {
       }
     } else if (need) {
       return need === 'sizeUnit'
-        ? tPantry('packageSize.unitRequired')
+        ? t('packageSize.unitRequired')
         : t(NEED_COPY[need]);
     }
     const code = draft?.failed?.[index];

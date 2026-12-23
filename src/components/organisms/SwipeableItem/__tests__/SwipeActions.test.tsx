@@ -8,7 +8,7 @@ import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 const action = (over: Partial<SwipeAction> = {}): SwipeAction => ({
   key: 'consume',
   icon: 'create-outline',
-  labelKey: 'labels.edit',
+  label: 'Edit',
   onPress: jest.fn(),
   testID: 'action',
   ...over,

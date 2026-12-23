@@ -8,9 +8,11 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { t, translateIn } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import { Navigation } from '../RootNavigator';
+
+const tHome = translateIn('home');
 
 /** Opens the app signed in, from `url` as the OS hands it over. */
 const openFrom = async (url?: string, seed: readonly Seed[] = []) => {
@@ -38,7 +40,7 @@ describe('the links the app answers', () => {
   it('opens code entry from a join link that names no code', async () => {
     await openFrom('souschef://join-home');
 
-    expect(screen.getByText(t('joinHome.enterCodeTitle'))).toBeVisible();
+    expect(screen.getByText(tHome('joinHome.enterCodeTitle'))).toBeVisible();
   });
 
   it('opens the recipe an emailed link names', async () => {

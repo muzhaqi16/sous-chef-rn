@@ -20,8 +20,10 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { Button } from '#components/molecules/Button';
 import { AdjustPantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
+
+const t = translateIn('pantry');
 
 const PANTRY_ITEM_ID = 'pantry-1';
 

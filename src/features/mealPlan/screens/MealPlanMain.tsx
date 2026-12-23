@@ -56,7 +56,7 @@ const noop = () => {};
 /** The chrome a plan-less Meal Plan shows, before the DeferredScreen gate and
  *  again while the plan list is still arriving; only the second is the screen. */
 const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   // The loaded header and strip over the plan it opens on: the pick, else the
   // current plan (`useActiveMealPlan`).
   const selectedMealPlanId = useSelectedMealPlanId();
@@ -105,7 +105,7 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
 /** Gates the heavy work behind DeferredScreen: the skeleton paints instantly and
  *  MealPlanMainInner mounts on the deferred re-render. */
 export const MealPlanMain: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <HeldDataGate
       header={{ variant: 'tab', title: t('labels.mealPlan') }}
@@ -124,7 +124,7 @@ export const MealPlanMain: React.FC = () => {
  * Only mounts after isReady is true, so the skeleton paints instantly.
  */
 const MealPlanMainInner: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { toCreateMealPlan, toMealTemplateBuilder, toWeekPlanner } =
     useAppNavigation();
   const { setOverlayOpen } = useTabBarSetters();

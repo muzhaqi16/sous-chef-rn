@@ -3,7 +3,7 @@ import {
   UploadStoppedError,
   type UploadProgress,
 } from '#apollo/deviceUpload/uploadDeviceRows';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
   addPhoneData,
@@ -16,6 +16,8 @@ import { authService } from '#services/authService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { useAccountUser, useDeviceUpload } from '#store/useAppStore';
 import { logger } from '#utils/environment';
+
+const t = translateIn('auth');
 
 /** What wasn't added, by the kind of thing each is and its name. */
 export interface NotAddedRow {

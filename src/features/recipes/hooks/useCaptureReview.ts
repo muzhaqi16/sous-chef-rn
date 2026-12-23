@@ -19,7 +19,7 @@ export interface CaptureCandidate {
  * each line it did not link, found by the line as written.
  */
 export function useCaptureReview(recipeId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { capture } = useFinishedCapture(useHeldCaptureId(recipeId));
   if (!capture) return { review: null };
 

@@ -2,7 +2,7 @@ import type { DocumentNode } from 'graphql';
 import { act } from '@testing-library/react-native';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { alertService } from '#services/alertService';
 import { isRecord } from '#utils/isRecord';
@@ -13,6 +13,8 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useHomeMutations } from '../useHomeMutations';
+
+const t = translateIn('home');
 
 /** A server that creates what it is asked to, under the ids the device mints. */
 const creating = () =>

@@ -25,7 +25,7 @@ const outcomeOf = (
 
 /** The recipe an edit session loads, and the writes the form makes. */
 export function useRecipeFormWrites(recipeId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { editable, loading, error, refetch } = useEditableRecipe(recipeId);
   const recipeState = useDataState({
     loading,

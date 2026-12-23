@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { MealPlanType } from '#graphql/generated/schemaTypes';
 import {
   EMPTY_MEAL_PLAN_FILTERS,
   type MealPlanFilterState,
 } from '#features/mealPlan/utils/mealPlanFilters';
 import { MealPlanFilterBar } from '../MealPlanFilterBar';
+
+const t = translateIn('mealPlan');
 
 const seen: MealPlanFilterState[] = [];
 

@@ -4,11 +4,13 @@ import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { Telemetry } from '#services/telemetry';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { useCrudOperations } from '../useCrudOperations';
+
+const t = translateIn('home');
 
 const GENERIC = 'Something went wrong. Please try again.';
 const alerts = () => (alertService.alert as jest.Mock).mock.calls;

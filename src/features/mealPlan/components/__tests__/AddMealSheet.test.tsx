@@ -25,7 +25,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { Diet, ExternalSource } from '#graphql/generated/schemaTypes';
@@ -37,6 +37,8 @@ import {
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { AddMealSheet } from '../AddMealSheet';
+
+const t = translateIn('mealPlan');
 
 /** Two saves the device holds, the newest first. */
 const PASTA: SaveSeed = {

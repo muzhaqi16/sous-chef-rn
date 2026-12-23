@@ -13,7 +13,7 @@ const renderItem = ({ item }: ListRenderItemInfo<Submission>) => (
 );
 
 export const MyReportsScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { reports, state, hasMore, isLoadingMore, loadMore, retry } =
     useMyReports();
 

@@ -53,7 +53,7 @@ interface AddMealSheetProps {
   onAddCustomMeal: (name: string, mealType: MealType) => void;
 }
 
-const DIET_TAG_LABEL_KEYS: Record<PickerDietTag, TranslationKey> = {
+const DIET_TAG_LABEL_KEYS: Record<PickerDietTag, TranslationKey<'mealPlan'>> = {
   vegan: 'recipes.diet.VEGAN',
   vegetarian: 'recipes.diet.VEGETARIAN',
   glutenFree: 'recipes.diet.GLUTEN_FREE',
@@ -78,7 +78,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   onAddRecipe,
   onAddCustomMeal,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const unavailable = useUnavailableReason();
 
   // The meal asked for, else the one whose part of the day it is, until one
@@ -400,7 +400,7 @@ export const AddMealSheet: React.FC<AddMealSheetProps> = ({
   visible,
   ...content
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const opening = useOpening(visible);
 
   return (

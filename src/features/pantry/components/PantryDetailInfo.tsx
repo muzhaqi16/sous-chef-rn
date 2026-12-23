@@ -67,7 +67,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   onCorrectPackageSize,
   pricing,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
   const conditionLabel = formatCondition(item.condition, t);

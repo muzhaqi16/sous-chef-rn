@@ -38,7 +38,7 @@ export const QuantityBadge: React.FC<QuantityBadgeProps> = ({
   themeColors,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const formattedQuantity = formatQuantityForDisplay(quantity, {
     quantityInput,
     notation,

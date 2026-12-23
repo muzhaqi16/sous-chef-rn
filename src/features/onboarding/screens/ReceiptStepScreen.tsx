@@ -62,7 +62,7 @@ const SetupPending = ({
   onBack: () => void;
   onNext: () => void;
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const setupStatus = useOnboardingSetupStatus();
   const setup = useOnboardingSetup();
   const { refetch: refetchInvites } = useOnboardingInvites();
@@ -106,7 +106,7 @@ const KitchenChoices = ({
   onNext: () => void;
   onScan: () => void;
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const offline = useIsApiUnavailable();
   const receiptItems = useOnboardingReceiptItems();
   const staples = useStaplesSelection();
@@ -216,7 +216,7 @@ const SetupWait = ({
   readState: ReturnType<typeof useOnboardingSetup>['readState'];
   onRetryRead: () => void;
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   if (status.kind === 'failed') {
     return (
       <View style={styles.body} testID={onboardingTestIDs.receiptSetupFailed}>

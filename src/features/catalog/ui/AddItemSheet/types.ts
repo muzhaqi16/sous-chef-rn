@@ -9,7 +9,7 @@ export interface SuggestionGroupConfig<
   T extends BaseSuggestionItem = BaseSuggestionItem,
 > {
   key: string;
-  titleKey: TranslationKey;
+  titleKey: TranslationKey<'catalog'>;
   accessor: (grouped: Record<string, T[]>) => T[];
   /** Lower renders first. */
   priority: number;
@@ -22,7 +22,7 @@ export interface SuggestionGroupConfig<
 
 export interface QuickAddConfig {
   /** Interpolates `{{name}}`. */
-  toastMessageKey: TranslationKey;
+  toastMessageKey: TranslationKey<'common'>;
 }
 
 export interface AddDetailsConfig {
@@ -38,17 +38,17 @@ export interface AddItemSheetConfig<
    * `AddItemSheet` at render: these configs are module-level constants, so a
    * `t()` here would freeze the copy in the bootstrap language.
    */
-  titleKey: TranslationKey;
+  titleKey: TranslationKey<'catalog'>;
   testIDPrefix: string;
-  searchPlaceholderKey: TranslationKey;
+  searchPlaceholderKey: TranslationKey<'catalog'>;
   suggestionGroups: SuggestionGroupConfig<T>[];
   quickAdd: QuickAddConfig;
   addDetails: AddDetailsConfig;
   /** Defer the query past the sheet's open animation (a frame, then idle). */
   deferFetch: boolean;
   barcodeSource: 'pantry' | 'shoppingList';
-  emptyStateMessageKey: TranslationKey;
-  emptyStateSubtextKey: TranslationKey;
+  emptyStateMessageKey: TranslationKey<'catalog'>;
+  emptyStateSubtextKey: TranslationKey<'catalog'>;
 }
 
 export interface AddItemSheetProps {

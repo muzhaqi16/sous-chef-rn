@@ -40,7 +40,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   onAvatarPress,
   scrollY,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const animatedTheme = useAnimatedTheme();
 
   const avatarSurfaceStyle = useAnimatedStyle(() => {

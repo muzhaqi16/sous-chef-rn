@@ -1,4 +1,4 @@
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import type {
   CatalogRecipe,
   RecipeResult,
@@ -6,6 +6,8 @@ import type {
 } from '#features/recipes/domain/discovery';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 import { toDisplayItems } from '../recipeDisplayItems';
+
+const t = translateIn('recipes');
 
 const frittata = {
   id: 'r1',

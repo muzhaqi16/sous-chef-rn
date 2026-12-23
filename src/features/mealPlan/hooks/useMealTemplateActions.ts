@@ -18,7 +18,7 @@ export interface TemplateFromPlanInput extends TemplateCut {
 }
 
 export function useMealTemplateActions() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const {
     layTemplate,
     cutTemplate,

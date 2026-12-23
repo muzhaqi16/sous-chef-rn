@@ -26,7 +26,7 @@ export const RatingBreakdown: React.FC<RatingBreakdownProps> = ({
   rating4Count,
   rating5Count,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const counts = [
     rating5Count,
     rating4Count,

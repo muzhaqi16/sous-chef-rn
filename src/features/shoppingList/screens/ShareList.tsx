@@ -47,7 +47,7 @@ function invitableRoles(
 const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   route,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack, toHomeDetail } = useAppNavigation();
   const { listId } = route.params;
 
@@ -243,7 +243,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   );
 };
 export const ShareList: typeof ShareListContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   const withoutAccount = useUsesWithoutAccount();
   if (withoutAccount) {

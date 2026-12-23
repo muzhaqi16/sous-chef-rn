@@ -4,10 +4,12 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Report } from '#features/profile/domain/report';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { CreateUserReportDocument } from '../useReportContent.generated';
 import { useReportContent, type ReportOutcome } from '../useReportContent';
+
+const t = translateIn('profile');
 
 const REPORT: Report = {
   reportedUserId: 'user-2',

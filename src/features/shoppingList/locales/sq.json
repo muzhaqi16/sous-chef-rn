@@ -306,7 +306,6 @@
     "expired": "Kjo ftesë ka skaduar"
   },
   "shoppingListScreen": {
-    "label": "Lista e blerjeve",
     "searchPlaceholder": "Kërko në listën e blerjeve...",
     "tabShopping": "Për të blerë",
     "tabPurchased": "Të blera",
@@ -368,5 +367,69 @@
     "createAndAddIngredients": "Krijo dhe shto përbërësit",
     "newList": "Listë e re",
     "noLists": "Ende nuk ka lista blerjesh"
+  },
+  "invitationAcceptance": {
+    "shoppingListAccepted": "Ftesa për listën e blerjeve u pranua!",
+    "homeAccepted": "Ftesa për shtëpinë u pranua!",
+    "declineConfirm": "Vërtet dëshiron ta refuzosh këtë ftesë?",
+    "invitedHeading": "Ke marrë një ftesë!",
+    "homeInviteText": "{{inviter}} të ka ftuar të bashkohesh",
+    "listInviteText": "{{inviter}} të ka ftuar të bashkëpunosh në"
+  },
+  "collaboratorRoles": {
+    "permissions": {
+      "viewItems": "Shiko artikujt",
+      "addItems": "Shto artikuj",
+      "editItems": "Modifiko artikuj",
+      "removeItems": "Hiq artikuj",
+      "markPurchased": "Shëno si të blerë",
+      "inviteOthers": "Fto të tjerë"
+    },
+    "descriptions": {
+      "viewer": "Mund të shohë listën e blerjeve",
+      "shopper": "Mund t'i shënojë artikujt si të blerë",
+      "contributor": "Mund të shtojë dhe të modifikojë artikuj dhe t'i shënojë si të blerë",
+      "editor": "Mund të shtojë, të modifikojë dhe të heqë artikuj",
+      "admin": "Kontroll i plotë, përfshirë ftesën e të tjerëve",
+      "owner": "Kontroll i plotë mbi listën e blerjeve"
+    },
+    "permissionsTitle": "Lejet:"
+  },
+  "collaborators": {
+    "editPermissions": "Modifiko lejet"
+  },
+  "moveToPantry": {
+    "cannotAddTitle": "Nuk mund të shtoni në qilarin e kësaj shtëpie",
+    "selectPantryError": "Zgjidh një qilar",
+    "selectUnitError": "Zgjidh një njësi",
+    "title": "Zhvendos te qilari",
+    "purchasedAmount": "Blerë: {{amount}} {{unit}}",
+    "requestedAmount": "Sasia në listën e blerjeve: {{amount}} {{unit}}",
+    "requiredAsterisk": " *",
+    "defaultLabel": "I parazgjedhur",
+    "unitPlaceholder": "pcs, kg",
+    "storageType": "Lloji i ruajtjes",
+    "notesPlaceholder": "Shto shënime për këtë blerje...",
+    "removeFromShopping": "Hiq nga lista e blerjeve",
+    "removeFromShoppingDesc": "Çaktivizoje për ta mbajtur artikullin në listën tënde të blerjeve",
+    "noListSelected": "Asnjë listë blerjesh e zgjedhur",
+    "movedItems_one": "U zhvendos {{count}} artikull te qilari{{skipped}}",
+    "movedItems_other": "U zhvendosën {{count}} artikuj te qilari{{skipped}}",
+    "noItemsMoved": "Asnjë artikull nuk u zhvendos te qilari",
+    "noPantryTitle": "Asnjë qilar i disponueshëm",
+    "noPantryBody": "Krijo më parë një qilar në shtëpinë tënde.",
+    "queued": "Në radhë — artikujt do të zhvendosen te qilari kur të rikthehesh në linjë",
+    "alreadyThereSuffix_one": " ({{count}} ishte tashmë atje)",
+    "alreadyThereSuffix_other": " ({{count}} ishin tashmë atje)",
+    "allAlreadyThere_one": "Ai artikull është tashmë te qilari yt",
+    "allAlreadyThere_other": "Ata {{count}} artikuj janë tashmë te qilari yt",
+    "failedItems_one": "Nuk u zhvendos dot {{names}}",
+    "failedItems_other": "Nuk u zhvendosën dot {{count}} artikuj, përfshirë {{names}}",
+    "nothingLeftToMove": "Gjithçka e blerë është tashmë te qilari yt",
+    "packageSizeHint": "Vetëm nëse ky paketim ndryshon nga madhësia e zakonshme, si një kavanoz 22 oz. Lëreni bosh për të përdorur madhësinë e zakonshme.",
+    "packageSizeNeedsCount": "Madhësia e paketës shkon me një numër të plotë paketash në një njësi numërimi, si 2 kavanoza. Lëre bosh për një sasi si 500 g."
+  },
+  "dietary": {
+    "nutritionGoals": "Synimet ushqyese"
   }
 }

@@ -27,7 +27,7 @@ export function useMoveToPantry({
   currentListId,
   onSuccess,
 }: UseMoveToPantryOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   // A price paid off the list is in the list's currency, as the server records it.
   const listCurrency = useListCurrency(currentListId);
   const preferred = usePreferredCurrency();

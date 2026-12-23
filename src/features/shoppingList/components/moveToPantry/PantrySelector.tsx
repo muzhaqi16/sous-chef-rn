@@ -25,7 +25,7 @@ export const PantrySelector: React.FC<PantrySelectorProps> = ({
   onSelect,
   error,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   if (pantries.length === 0) return null;
 

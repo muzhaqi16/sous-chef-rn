@@ -25,7 +25,7 @@ const MatchServings: React.FC<MatchServingsProps> = ({
   onPick,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [own, setOwn] = useState(servings === null);
   const [people, setPeople] = useState(servings ?? FAMILY_DEFAULT);
   return (

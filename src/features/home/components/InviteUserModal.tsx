@@ -43,7 +43,7 @@ interface RoleChoice {
   warning?: boolean;
 }
 
-function buildRoleOptions(t: Translate): RoleChoice[] {
+function buildRoleOptions(t: Translate<'home'>): RoleChoice[] {
   return [
     {
       value: 'MEMBER',
@@ -146,7 +146,7 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
   cancelText,
   allowedRoles,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const resolvedTitle = title ?? t('labels.inviteMemberToHome');
   const resolvedSubmitText = submitText ?? t('inviteUser.submit');
   const resolvedCancelText = cancelText ?? t('labels.cancel');

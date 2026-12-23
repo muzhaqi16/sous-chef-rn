@@ -31,7 +31,7 @@ export const EditableField: React.FC<EditableFieldProps> = ({
   validation,
   readOnly,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
   const [saving, setSaving] = useState(false);

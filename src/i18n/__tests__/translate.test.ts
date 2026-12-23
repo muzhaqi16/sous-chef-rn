@@ -50,7 +50,9 @@ describe('translateIn', () => {
   it("reads the feature's copy, and the shared copy by its plain key", () => {
     const pantry = translateIn('pantry');
 
-    expect(pantry('moveToPantry.title')).toBe(t('moveToPantry.title'));
+    expect(pantry('pantryScreen.searchPlaceholder')).toBe(
+      t('pantryScreen.searchPlaceholder'),
+    );
     expect(pantry('labels.cancel')).toBe('Cancel');
   });
 
@@ -73,7 +75,9 @@ describe('translateIn', () => {
 
 describe('isTranslationKey', () => {
   it("accepts a namespace's own key and a shared one, no other feature's", () => {
-    expect(isTranslationKey('moveToPantry.title', 'pantry')).toBe(true);
+    expect(isTranslationKey('pantryScreen.searchPlaceholder', 'pantry')).toBe(
+      true,
+    );
     expect(isTranslationKey('labels.cancel', 'pantry')).toBe(true);
     expect(isTranslationKey('today.mealsTitle', 'pantry')).toBe(false);
   });

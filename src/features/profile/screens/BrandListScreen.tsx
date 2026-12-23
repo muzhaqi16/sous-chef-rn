@@ -26,7 +26,7 @@ type BrandListScreenProps = StaticScreenProps<{ listId: string }>;
 /** One of the user's brand lists: its switch, its brands, and its name. */
 const BrandListContent: React.FC<BrandListScreenProps> = ({ route }) => {
   const { listId } = route.params;
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack } = useAppNavigation();
   const {
     lists,
@@ -163,7 +163,7 @@ const BrandListContent: React.FC<BrandListScreenProps> = ({ route }) => {
 };
 
 export const BrandListScreen: React.FC<BrandListScreenProps> = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

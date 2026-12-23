@@ -34,7 +34,7 @@ export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
   reactivating,
   statusDisplay,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   if (!listId || !canEdit) return null;
 
   return (

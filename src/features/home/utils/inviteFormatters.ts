@@ -20,7 +20,10 @@ export function getInviteStatusKey(status: InviteStatus): InviteStatusKey {
   }
 }
 
-export function formatInviteStatus(status: InviteStatus, t: Translate): string {
+export function formatInviteStatus(
+  status: InviteStatus,
+  t: Translate<'home'>,
+): string {
   return t(`inviteStatus.${status}`);
 }
 
@@ -30,7 +33,7 @@ export function getInviteDisplayName(
     recipientName?: string | null;
     email?: string | null;
   },
-  t: Translate,
+  t: Translate<'home'>,
 ): string {
   return (
     firstNonBlank(

@@ -243,7 +243,7 @@ export interface PushTrayCopy {
  */
 export const getPushTrayCopy = (
   data: Record<string, string>,
-  t: Translate,
+  t: Translate<'notifications'>,
 ): PushTrayCopy | null => {
   const englishTitle = data.title ?? '';
   const englishBody = data.body ?? '';

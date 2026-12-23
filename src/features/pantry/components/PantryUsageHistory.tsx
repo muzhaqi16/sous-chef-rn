@@ -20,7 +20,7 @@ export const PantryUsageHistory: React.FC<PantryUsageHistoryProps> = ({
   totalCount,
   onViewAll,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   if (usageRecords.length === 0) return null;
 
   const latest = usageRecords[0]?.node;

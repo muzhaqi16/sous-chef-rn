@@ -25,7 +25,7 @@ import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
@@ -48,6 +48,9 @@ import { navigationRef } from '#services/NavigationService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('mealPlan');
+const tRecipes = translateIn('recipes');
 
 const ME = 'user-1';
 const TODAY = new Date();
@@ -165,12 +168,14 @@ const addMealSearch = () =>
 
 /** The cook sheet's confirm, shown while the sheet is open. */
 const cookConfirm = () =>
-  screen.queryByRole('button', { name: t('markCookedModal.markCooked') });
+  screen.queryByRole('button', {
+    name: tRecipes('markCookedModal.markCooked'),
+  });
 
 /** The cook sheet's servings field, which offers the meal's three. */
 const cookServings = () =>
   screen.getByPlaceholderText(
-    t('markCookedModal.servingsPlaceholderPrefix', { count: 3 }),
+    tRecipes('markCookedModal.servingsPlaceholderPrefix', { count: 3 }),
   );
 
 /** Opens the plan's settings from its header. */
@@ -752,7 +757,7 @@ describe('a meal', () => {
         .accessibilityLabel,
     ).toBe(t('a11y.markIncomplete'));
     expect(toastService.success).toHaveBeenCalledWith(
-      t('recipes.markedCookedNotDeducted'),
+      tRecipes('recipes.markedCookedNotDeducted'),
     );
   });
 });
@@ -803,7 +808,7 @@ describe('a planned meal, without an account', () => {
     await user.press(cookConfirm()!);
     expect(
       screen.queryByRole('button', {
-        name: t('ingredientMatching.skipReview'),
+        name: tRecipes('ingredientMatching.skipReview'),
       }),
     ).toBeNull();
     await user.press(screen.getByTestId(recipesTestIDs.cookReviewConfirm));
@@ -813,7 +818,7 @@ describe('a planned meal, without an account', () => {
         .accessibilityLabel,
     ).toBe(t('a11y.markIncomplete'));
     expect(toastService.success).toHaveBeenCalledWith(
-      t('recipes.deductedFromPantry', { count: 1 }),
+      tRecipes('recipes.deductedFromPantry', { count: 1 }),
     );
     expect(server.requestsFor(MarkRecipeAsCookedDocument)).toEqual([]);
 

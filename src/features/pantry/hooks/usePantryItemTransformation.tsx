@@ -36,13 +36,16 @@ export type PantryLocation = 'fridge' | 'freezer' | 'pantry';
 /** Where an item is kept, by the name every picker and filter gives it. */
 export const formatStorageState = (
   state: StorageState | null | undefined,
-  translate: Translate,
+  translate: Translate<'pantry'>,
 ): string => {
   if (!state) return '';
   // `string`: the wire can carry a member the generated enum predates; every
   // member the app knows has its copy.
-  const key: string = `storageState.${state}` satisfies TranslationKey;
-  return isTranslationKey(key) ? translate(key) : translate('labels.unknown');
+  const key: string =
+    `storageState.${state}` satisfies TranslationKey<'pantry'>;
+  return isTranslationKey(key, 'pantry')
+    ? translate(key)
+    : translate('labels.unknown');
 };
 
 type BreakdownMeasure = MeasureShape & { value: number; unitId: string };
@@ -93,7 +96,7 @@ export const formatAmountLeft = (
 
 export const formatPackageBreakdown = (
   breakdown: PackageBreakdown | null | undefined,
-  translate: Translate,
+  translate: Translate<'pantry'>,
   system?: ReadingSystem,
 ): string | null => {
   if (!breakdown) return null;
@@ -124,7 +127,7 @@ export const formatPackageBreakdown = (
 /** The package breakdown plus its total weight, for detail views. */
 export const formatPackageBreakdownFull = (
   breakdown: PackageBreakdown | null | undefined,
-  translate: Translate,
+  translate: Translate<'pantry'>,
   system?: ReadingSystem,
 ): string | null => {
   const short = formatPackageBreakdown(breakdown, translate, system);
@@ -157,7 +160,7 @@ export const formatDate = (dateString: string | null | undefined) => {
 
 export const formatDaysInPantry = (
   days: number | null,
-  t: Translate,
+  t: Translate<'pantry'>,
 ): string => {
   if (days === null) return '-';
   if (days === 0) return t('labels.today');
@@ -167,7 +170,7 @@ export const formatDaysInPantry = (
 /** Null for `GOOD`: the detail screen shows a condition only when it is a concern. */
 export const formatCondition = (
   condition: ItemCondition | null | undefined,
-  t: Translate,
+  t: Translate<'pantry'>,
 ): string | null => {
   if (!condition || condition === 'GOOD') return null;
   return t(conditionLabelKey(condition));
@@ -175,7 +178,7 @@ export const formatCondition = (
 
 export const formatAcquisitionMethod = (
   method: AcquisitionMethod | null | undefined,
-  t: Translate,
+  t: Translate<'pantry'>,
 ): string | null => (method ? t(acquisitionMethodLabelKey(method)) : null);
 
 // A cost, or null when none was recorded, so callers omit the row instead of an

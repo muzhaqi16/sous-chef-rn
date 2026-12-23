@@ -306,7 +306,6 @@
     "expired": "Esta invitación ha caducado"
   },
   "shoppingListScreen": {
-    "label": "Lista de compras",
     "searchPlaceholder": "Busca en la lista de compras...",
     "tabShopping": "Por comprar",
     "tabPurchased": "Comprados",
@@ -368,5 +367,69 @@
     "createAndAddIngredients": "Crear y añadir ingredientes",
     "newList": "Nueva lista",
     "noLists": "Aún no hay listas de la compra"
+  },
+  "invitationAcceptance": {
+    "shoppingListAccepted": "¡Invitación a la lista de la compra aceptada!",
+    "homeAccepted": "¡Invitación al hogar aceptada!",
+    "declineConfirm": "¿Seguro que quieres rechazar esta invitación?",
+    "invitedHeading": "¡Has recibido una invitación!",
+    "homeInviteText": "{{inviter}} te ha invitado a unirte",
+    "listInviteText": "{{inviter}} te ha invitado a colaborar en"
+  },
+  "collaboratorRoles": {
+    "permissions": {
+      "viewItems": "Ver artículos",
+      "addItems": "Añadir artículos",
+      "editItems": "Editar artículos",
+      "removeItems": "Quitar artículos",
+      "markPurchased": "Marcar como comprado",
+      "inviteOthers": "Invitar a otros"
+    },
+    "descriptions": {
+      "viewer": "Puede ver la lista de compras",
+      "shopper": "Puede marcar artículos como comprados",
+      "contributor": "Puede añadir y editar artículos y marcarlos como comprados",
+      "editor": "Puede añadir, editar y quitar artículos",
+      "admin": "Control total, incluida la invitación a otros",
+      "owner": "Control total sobre la lista de compras"
+    },
+    "permissionsTitle": "Permisos:"
+  },
+  "collaborators": {
+    "editPermissions": "Editar permisos"
+  },
+  "moveToPantry": {
+    "cannotAddTitle": "No puedes añadir a la despensa de este hogar",
+    "selectPantryError": "Selecciona una despensa",
+    "selectUnitError": "Selecciona una unidad",
+    "title": "Mover a la despensa",
+    "purchasedAmount": "Comprado: {{amount}} {{unit}}",
+    "requestedAmount": "Cantidad en la lista de la compra: {{amount}} {{unit}}",
+    "requiredAsterisk": " *",
+    "defaultLabel": "Predeterminada",
+    "unitPlaceholder": "pcs, kg",
+    "storageType": "Tipo de almacenamiento",
+    "notesPlaceholder": "Añade notas sobre esta compra...",
+    "removeFromShopping": "Quitar de la lista de la compra",
+    "removeFromShoppingDesc": "Desactívalo para mantener el artículo en tu lista de la compra",
+    "noListSelected": "No hay ninguna lista de la compra seleccionada",
+    "movedItems_one": "Se movió {{count}} artículo a la despensa{{skipped}}",
+    "movedItems_other": "Se movieron {{count}} artículos a la despensa{{skipped}}",
+    "noItemsMoved": "No se pudo mover ningún artículo a la despensa",
+    "noPantryTitle": "No hay despensa disponible",
+    "noPantryBody": "Primero crea una despensa en tu hogar.",
+    "queued": "En cola: los artículos se moverán a tu despensa cuando vuelvas a estar en línea",
+    "alreadyThereSuffix_one": " ({{count}} ya estaba)",
+    "alreadyThereSuffix_other": " ({{count}} ya estaban)",
+    "allAlreadyThere_one": "Ese artículo ya está en tu despensa",
+    "allAlreadyThere_other": "Esos {{count}} artículos ya están en tu despensa",
+    "failedItems_one": "No se pudo mover {{names}}",
+    "failedItems_other": "No se pudieron mover {{count}} artículos, incluidos {{names}}",
+    "nothingLeftToMove": "Todo lo comprado ya está en tu despensa",
+    "packageSizeHint": "Solo si este paquete difiere del tamaño habitual, como un frasco de 22 oz. Déjalo vacío para usar el tamaño habitual.",
+    "packageSizeNeedsCount": "El tamaño del paquete va con un número entero de paquetes en una unidad contable, como 2 frascos. Déjalo vacío para una cantidad como 500 g."
+  },
+  "dietary": {
+    "nutritionGoals": "Objetivos nutricionales"
   }
 }

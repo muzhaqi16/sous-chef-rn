@@ -43,7 +43,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
   useScreenTransition('HomeDetailScreen');
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack, toStorageLocations, toHomeDietaryNeeds, toUsualStores } =
     useAppNavigation();
   const { homeId } = route.params;
@@ -400,7 +400,7 @@ const styles = StyleSheet.create(theme => ({
 }));
 
 export const HomeDetailScreen: typeof HomeDetailScreenContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate header={{ title: t('homeDetail.title'), back: goBack }}>

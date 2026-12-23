@@ -18,16 +18,17 @@ import type {
   ListCollaborator,
 } from '#entities/shoppingList/domain/collaborator';
 
-const getFormatStatus = (t: Translate) => (status: CollaboratorStatus) => {
-  switch (status) {
-    case 'ACTIVE':
-      return t('shoppingListScreens.statusActive');
-    case 'PENDING':
-      return t('shoppingListScreens.statusInvited');
-    case 'REMOVED':
-      return t('shoppingListScreens.statusRemoved');
-  }
-};
+const getFormatStatus =
+  (t: Translate<'shoppingList'>) => (status: CollaboratorStatus) => {
+    switch (status) {
+      case 'ACTIVE':
+        return t('shoppingListScreens.statusActive');
+      case 'PENDING':
+        return t('shoppingListScreens.statusInvited');
+      case 'REMOVED':
+        return t('shoppingListScreens.statusRemoved');
+    }
+  };
 
 /** An invite waits on an answer; every other status is a plain fact. */
 const statusTone = (status: CollaboratorStatus): StatusTone =>
@@ -57,7 +58,7 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
   onPress,
   onRemove,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const formatStatus = getFormatStatus(t);
 
   const roleText = isOwner

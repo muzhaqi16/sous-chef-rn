@@ -17,7 +17,7 @@ interface UseConvertExpiredToWasteOptions {
 export function useConvertExpiredToWaste({
   onSuccess,
 }: UseConvertExpiredToWasteOptions = {}) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const convert = useLocalWrite(convertExpiredToWasteWrite, {
     fallback: t('errors.discardExpiredFailed'),
   });

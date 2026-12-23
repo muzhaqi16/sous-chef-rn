@@ -39,7 +39,7 @@ export const AddBrandSheet: React.FC<AddBrandSheetProps> = ({
   onDismiss,
   onPick,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const opening = useOpening(visible);
 
   return (
@@ -66,7 +66,7 @@ export const AddBrandSheet: React.FC<AddBrandSheetProps> = ({
 const AddBrandContent: React.FC<
   Pick<AddBrandSheetProps, 'heldBrandIds' | 'onDismiss' | 'onPick'>
 > = ({ heldBrandIds, onDismiss, onPick }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const autocomplete = useBrandAutocomplete();
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);

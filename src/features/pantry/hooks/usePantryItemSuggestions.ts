@@ -41,7 +41,7 @@ type SuggestionRow = Sections['popular'][number];
 const amountLeft = (
   row: Sections['lowStock'][number],
   units: UnitIndex,
-  t: Translate,
+  t: Translate<'pantry'>,
 ) => {
   const held = row.currentAmount;
   const unit = held && units.get(held.unitId);
@@ -64,7 +64,7 @@ export function usePantryItemSuggestions({
   skip = false,
 }: UsePantryItemSuggestionsOptions): SuggestionsHookResult<PantryItemSuggestion> &
   SuggestionActions {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const today = useToday();
   const units = useUnitIndex();
   const skipped = skip || !pantryId;

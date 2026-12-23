@@ -9,7 +9,9 @@ import {
   Priority,
 } from '#graphql/generated/schemaTypes';
 import type { Notification } from '#features/notifications/domain/notification';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('notifications');
 
 function makeNotification(overrides: Partial<Notification> = {}): Notification {
   return {

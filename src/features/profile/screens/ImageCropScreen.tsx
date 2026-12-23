@@ -38,7 +38,7 @@ const CROP_SIZE = Math.min(screenWidth * 0.8, 300);
 export const ImageCropScreen: React.FC<
   StaticScreenProps<{ imageFile: ImageFile }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack } = useAppNavigation();
   const setPendingCroppedImage = useSetPendingCroppedImage();
   const { imageFile } = route.params;

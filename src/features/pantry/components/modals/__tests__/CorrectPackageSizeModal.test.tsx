@@ -23,9 +23,11 @@ import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItem
 import { alertService } from '#services/alertService';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { CorrectPackageSizeModal } from '../CorrectPackageSizeModal';
+
+const t = translateIn('pantry');
 
 /** The stack's screen as far as a correction goes: its control, its sheet. */
 function Correcting() {

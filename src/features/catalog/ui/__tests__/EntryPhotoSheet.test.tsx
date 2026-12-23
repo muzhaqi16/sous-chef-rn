@@ -17,8 +17,10 @@ import { useEntryPhoto } from '#features/catalog/hooks/useEntryPhoto';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { alertService } from '#services/alertService';
 import { ErrorCode, ImageUploadPurpose } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { EntryPhotoSheet } from '../EntryPhotoSheet';
+
+const t = translateIn('catalog');
 
 const TAKEN = {
   uri: 'file:///taken.jpg',

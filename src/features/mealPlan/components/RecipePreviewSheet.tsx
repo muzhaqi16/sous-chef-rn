@@ -26,7 +26,7 @@ export const RecipePreviewSheet: React.FC<RecipePreviewSheetProps> = ({
   onClose,
   onAdd,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const opening = useOpening(recipe !== null, recipe);
   const shown = opening?.payload;
 

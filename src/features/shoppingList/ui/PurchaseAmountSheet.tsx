@@ -176,7 +176,7 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
   describePrice,
   askPrice = true,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const money = useFormatCurrency();
 
   // The seed is read back by the parsers, so it must carry the device's

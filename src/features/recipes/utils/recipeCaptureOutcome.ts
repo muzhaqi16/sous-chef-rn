@@ -9,10 +9,11 @@ import type {
   MeasurementBasis,
 } from '#features/recipes/domain/capture';
 
-const UNAVAILABLE: TranslationKey = 'recipes.captureFailedUnavailable';
+const UNAVAILABLE: TranslationKey<'recipes'> =
+  'recipes.captureFailedUnavailable';
 
 // Exhaustive, so a code the app adds fails to compile until it is placed.
-const FAILURE_KEY: Record<CaptureFailure, TranslationKey> = {
+const FAILURE_KEY: Record<CaptureFailure, TranslationKey<'recipes'>> = {
   UNREACHABLE_URL: 'recipes.captureFailedUnreachable',
   UNSUPPORTED_PAGE: 'recipes.captureFailedUnsupportedPage',
   NO_RECIPE: 'recipes.captureFailedNoRecipe',
@@ -37,13 +38,19 @@ const FAILURE_KEY: Record<CaptureFailure, TranslationKey> = {
   UNKNOWN: UNAVAILABLE,
 };
 
-export const CAPTURE_WARNING_KEY: Record<CaptureWarningCode, TranslationKey> = {
+export const CAPTURE_WARNING_KEY: Record<
+  CaptureWarningCode,
+  TranslationKey<'recipes'>
+> = {
   UNGROUNDED_LINE: 'recipes.captureWarningUngrounded',
   LOW_TEXT: 'recipes.captureWarningLowText',
   CONTENT_CLAMPED: 'recipes.captureWarningClamped',
 };
 
-export const MEASUREMENT_BASIS_KEY: Record<MeasurementBasis, TranslationKey> = {
+export const MEASUREMENT_BASIS_KEY: Record<
+  MeasurementBasis,
+  TranslationKey<'recipes'>
+> = {
   PAGE_LANGUAGE: 'recipes.unitsReadByPageLanguage',
   SITE_DOMAIN: 'recipes.unitsReadBySiteDomain',
   CALLER_LANGUAGE: 'recipes.unitsReadByCallerLocale',
@@ -65,7 +72,7 @@ export type CaptureOutcome =
       wasAlreadySaved: boolean;
     }
   | { kind: 'incomplete' }
-  | { kind: 'failed'; copy: TranslationKey };
+  | { kind: 'failed'; copy: TranslationKey<'recipes'> };
 
 /** A capture the server never answered for, or past its deadline. */
 export const UNANSWERED_CAPTURE: CaptureOutcome = {

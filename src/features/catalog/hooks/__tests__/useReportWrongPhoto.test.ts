@@ -9,7 +9,9 @@ import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import type { AlertButton } from '#platform/presenters';
-import { changeLanguage, t } from '#i18n';
+import { changeLanguage, translateIn } from '#i18n';
+
+const t = translateIn('catalog');
 
 const takesReports = () =>
   new EdgeServer().answers(CreateItemReportDocument, {

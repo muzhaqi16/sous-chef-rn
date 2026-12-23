@@ -5,8 +5,10 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { InlineFolderChooser } from '../InlineFolderChooser';
+
+const t = translateIn('recipes');
 
 const onSelect = jest.fn();
 const onCreateFolder = jest.fn();

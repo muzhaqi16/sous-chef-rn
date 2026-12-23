@@ -180,7 +180,6 @@
     "publishA11y": "Dërgo recetën për shqyrtim",
     "unpublishA11y": "Hiq publikimin e recetës",
     "withdrawA11y": "Tërhiq recetën nga shqyrtimi",
-    "dairyFree": "Pa bulmet",
     "about": "Rreth",
     "addAll": "Shto të gjitha",
     "addMissing_one": "Shto {{count}} që mungon",
@@ -339,7 +338,6 @@
     "difficultyLabel": {
       "VERY_EASY": "Shumë e lehtë",
       "EASY": "E lehtë",
-      "MEDIUM": "Mesatare",
       "HARD": "E vështirë",
       "EXPERT": "Ekspert"
     },
@@ -349,50 +347,17 @@
       "PENDING_REVIEW": "Në shqyrtim"
     },
     "diet": {
-      "GLUTEN_FREE": "Pa gluten",
-      "KETO": "Keto",
       "LACTO_VEGETARIAN": "Lakto-vegjetarian",
       "LOW_FODMAP": "FODMAP i ulët",
       "OVO_VEGETARIAN": "Ovo-vegjetarian",
-      "PALEO": "Paleo",
       "PESCETARIAN": "Peshkatar",
-      "PRIMAL": "Primal",
-      "VEGAN": "Vegan",
-      "VEGETARIAN": "Vegjetarian",
-      "WHOLE30": "Whole30"
-    },
-    "religiousDiet": {
-      "HALAL": "Hallall",
-      "KOSHER": "Kosher"
-    },
-    "healthGoal": {
-      "DIABETIC_FRIENDLY": "I përshtatshëm për diabetikët",
-      "HEART_HEALTHY": "I shëndetshëm për zemrën",
-      "HIGH_PROTEIN": "I lartë në proteina",
-      "LOW_CARB": "I ulët në karbohidrate",
-      "LOW_SODIUM": "I ulët në natrium",
-      "SUGAR_FREE": "Pa sheqer"
+      "PRIMAL": "Primal"
     },
     "intolerance": {
-      "DAIRY": "Bulmet",
       "EGG": "Vezë",
-      "FISH": "Peshk",
-      "GLUTEN": "Gluten",
-      "GRAIN": "Drithëra",
-      "PEANUT": "Kikirikë",
-      "SEAFOOD": "Fruta deti",
-      "SESAME": "Susam",
-      "SHELLFISH": "Guaskorë",
-      "SOY": "Soja",
-      "SULFITE": "Sulfit",
-      "TREE_NUT": "Arra",
-      "WHEAT": "Grurë"
+      "SULFITE": "Sulfit"
     },
-    "macroCarbohydrates": "Karbohidrate",
     "macroFat": "Yndyra",
-    "macroFiber": "Fibra",
-    "macroSugar": "Sheqer",
-    "macroSodium": "Natrium",
     "helpful": "I dobishëm",
     "helpfulWithCount": "I dobishëm ({{count}})",
     "reviewCount_one": "{{count}} recension",
@@ -452,30 +417,6 @@
       "ovoVegetarian": "Ovo-vegjetariane"
     }
   },
-  "nutritionSummary": {
-    "title": "Përmbledhje ushqyese",
-    "kcalPerDay": "{{count}} kcal/ditë",
-    "dailyAverages": "Mesataret ditore",
-    "planTotals": "Totalet e planit",
-    "totalMeals": "Vakte gjithsej",
-    "mealsWithNutritionData": "Vakte me të dhëna ushqyese",
-    "totalCalories": "Kalori gjithsej",
-    "goalProgress": "Përparimi i objektivit",
-    "macroFat": "Yndyrë",
-    "unitKcal": "kcal",
-    "unitGrams": "g",
-    "caloriesValue": "{{count}} kcal",
-    "coverage": "{{count}} ({{percent}}%)",
-    "perServing": "Për {{serving}}"
-  },
-  "nutritionGoal": {
-    "overallScore": "Pikë e përgjithshme",
-    "scoreFormat": "{{score}}/100",
-    "statusOnTarget": "Në objektiv",
-    "statusUnder": "Nën",
-    "statusOver": "Mbi",
-    "labelFatG": "Yndyrë (g)"
-  },
   "manageRecipe": {
     "title": "Menaxho recetën",
     "updating": "Po përditësohet...",
@@ -517,23 +458,6 @@
     "tagsPlaceholder": "Shto etiketa...",
     "notesOptional": "Shënime (opsionale)"
   },
-  "nutrition": {
-    "noData": "Nuk ka të dhëna ushqyese",
-    "servingSize": "Madhësia e racionit",
-    "nutrient": {
-      "totalFat": "Yndyrna gjithsej",
-      "saturatedFat": "Yndyrna të ngopura",
-      "transFat": "Yndyrna trans",
-      "addedSugars": "Sheqerna të shtuar",
-      "cholesterol": "Kolesterol",
-      "vitaminD": "Vitamina D"
-    },
-    "category": {
-      "macro": "Makronutrientë",
-      "vitamin": "Vitamina",
-      "mineral": "Minerale"
-    }
-  },
   "cuisineSelector": {
     "showAll": "Shfaq të gjitha kuzhinat",
     "showLess": "Shfaq më pak"
@@ -568,20 +492,43 @@
     "THAI": "Tajlandeze",
     "VIETNAMESE": "Vietnameze"
   },
-  "nutritionHighlights": {
-    "lowFat": "Pak yndyrë",
-    "goodFiber": "Burim fibrash",
-    "lowSugar": "Pak sheqer",
-    "highSodium": "Shumë natrium",
-    "iron": "Hekur",
-    "calcium": "Kalcium",
-    "potassium": "Kalium"
-  },
   "ingredientMatch": {
     "optional": "Opsional",
     "matchedPantryItem": "U përputh: {{name}} ({{amount}} në dispozicion)",
     "qtyLabel": "Sasia:",
     "useInstead": "Përdor në vend",
     "substitutePart": "{{part}}: nga {{name}} ({{amount}} në dispozicion)"
+  },
+  "folderPicker": {
+    "selectFolder": "Zgjidh dosjen",
+    "loading": "Po ngarkohen dosjet...",
+    "longPressHint": "Shtyp gjatë një dosje për ta modifikuar ose fshirë",
+    "searchPlaceholder": "Kërko dosje...",
+    "duplicate": "Një dosje me emrin \"{{name}}\" ekziston tashmë.",
+    "manageTitle": "Menaxho dosjen",
+    "deleteFolder": "Fshi dosjen",
+    "deleteHint": "Recetat do të zhvendosen te \"Pa dosje\"",
+    "renamePlaceholder": "Shkruaj emrin e ri të dosjes...",
+    "nameRequired": "Shkruaj një emër për dosjen.",
+    "noMatches": "Asnjë dosje nuk përputhet me \"{{query}}\"",
+    "deleteConfirmBody": "Recetat në këtë dosje do të zhvendosen te \"{{folder}}\"."
+  },
+  "tagPicker": {
+    "filterByTags": "Filtro sipas etiketave",
+    "searchPlaceholder": "Kërko etiketa...",
+    "noTags": "Asnjë etiketë e disponueshme",
+    "noMatches": "Asnjë etiketë nuk përputhet me \"{{query}}\"",
+    "noneSelected": "Asnjë etiketë e zgjedhur",
+    "selectedCount_one": "{{count}} etiketë e zgjedhur",
+    "selectedCount_other": "{{count}} etiketa të zgjedhura"
+  },
+  "tagInput": {
+    "maxTagsReached_one": "U arrit kufiri prej {{count}} etikete",
+    "maxTagsReached_other": "U arrit kufiri prej {{count}} etiketash",
+    "placeholder": "Shto një etiketë..."
+  },
+  "reports": {
+    "reportReview": "Raporto këtë vlerësim",
+    "reportRecipe": "Raporto këtë recetë"
   }
 }

@@ -49,7 +49,7 @@ export interface UploadContext {
 }
 
 /** The kind of thing a table's row is, as the person calls it. */
-export type UploadedKind = KeyUnder<'deviceUpload.kinds'>;
+export type UploadedKind = KeyUnder<'deviceUpload.kinds', 'common'>;
 
 /** Why a detail stays on the phone, by its column or its path inside a JSON one. */
 type LeavesOut<TRow> = Readonly<

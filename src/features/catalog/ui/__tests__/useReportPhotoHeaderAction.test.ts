@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react-native';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -11,6 +11,8 @@ import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useReportPhotoHeaderAction } from '../useReportPhotoHeaderAction';
+
+const t = translateIn('catalog');
 
 const PUBLIC_ITEM = {
   id: 'item-1',

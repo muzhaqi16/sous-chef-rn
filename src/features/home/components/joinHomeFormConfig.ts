@@ -1,10 +1,14 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+
+const t = translateIn('home');
 
 export interface JoinHomeFormValues {
   code: string;
 }
 
 export const joinHomeSchema: ObjectSchema<JoinHomeFormValues> = object({
-  code: string().trim().required(lazyMessage('labels.pleaseEnterAJoinCode')),
+  code: string()
+    .trim()
+    .required(() => t('labels.pleaseEnterAJoinCode')),
 });

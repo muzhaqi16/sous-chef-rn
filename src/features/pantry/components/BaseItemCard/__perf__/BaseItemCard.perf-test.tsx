@@ -4,11 +4,8 @@ import { View } from 'react-native';
 import { measureRenders } from 'reassure';
 import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemCard';
 import { Text } from '#components/atoms/Text';
-import {
-  deleteAction,
-  editAction,
-} from '#components/organisms/SwipeableItem/commonActions';
-import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
+import { translateIn } from '#i18n';
+import { pantrySwipeActions } from '../../pantrySwipeActions';
 
 /**
  * The pantry/shopping row shell, rendered as a list-sized batch.
@@ -37,26 +34,13 @@ const ROWS = Array.from({ length: 40 }, (_, index) => index);
 
 const noop = () => {};
 
-// A row's two edges publish ONE `accessibilityActions` list, so a key may
-// appear once per row, not once per edge — `SwipeableItem` throws on a
-// duplicate. Mirrors the pantry's real vocabulary (`pantrySwipeActions`):
-// domain verbs left, edit/delete right.
-const LEFT_ACTIONS: SwipeAction[] = [
-  {
-    key: 'consume',
-    labelKey: 'swipeActions.consume',
-    icon: 'restaurant-outline',
-    onPress: noop,
-  },
-  {
-    key: 'waste',
-    labelKey: 'swipeActions.recordWaste',
-    icon: 'warning-outline',
-    onPress: noop,
-  },
-];
-
-const RIGHT_ACTIONS: SwipeAction[] = [editAction(noop), deleteAction(noop)];
+const { left: LEFT_ACTIONS, right: RIGHT_ACTIONS } = pantrySwipeActions({
+  onConsume: noop,
+  onWaste: noop,
+  onEdit: noop,
+  onDelete: noop,
+  t: translateIn('pantry'),
+});
 
 test('BaseItemCard x40 swipeable rows', async () => {
   await measureRenders(

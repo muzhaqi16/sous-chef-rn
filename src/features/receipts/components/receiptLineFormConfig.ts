@@ -24,7 +24,6 @@ import {
 } from '../utils/receiptReviewLines';
 
 const t = translateIn('receipts');
-const tPantry = translateIn('pantry');
 
 /**
  * The line's amount, and what one package holds when it counts packages:
@@ -69,7 +68,7 @@ export const receiptLineSchema: ObjectSchema<ReceiptLineFormValues> = object({
   itemId: string().nullable().defined(),
   quantityInput: quantityRule(() => t('errors.invalidQuantity')).test(
     'whole-packages',
-    () => tPantry('packageSize.wholePackages'),
+    () => t('packageSize.wholePackages'),
     (value, context: { parent: ReceiptLineFormValues }) =>
       isWholeWhenSized(
         value,
@@ -86,7 +85,7 @@ export const receiptLineSchema: ObjectSchema<ReceiptLineFormValues> = object({
     .defined()
     .test(
       'size-unit-given',
-      () => tPantry('packageSize.unitRequired'),
+      () => t('packageSize.unitRequired'),
       (value, context: { parent: ReceiptLineFormValues }) =>
         !statesContents(context.parent) || !!value.trim(),
     ),

@@ -22,9 +22,11 @@ import {
 import type { StatedUse } from '#features/pantry/types';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { changeLanguage } from '#i18n/config';
 import { usePantryItemActions } from '../usePantryItemActions';
+
+const t = translateIn('pantry');
 
 const EACH = 'unit-ea';
 

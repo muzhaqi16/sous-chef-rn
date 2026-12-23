@@ -1,10 +1,12 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { DietaryCheckNote } from '../DietaryCheckNote';
+
+const t = translateIn('recipes');
 
 const retry = jest.fn();
 

@@ -1854,5 +1854,315 @@
       },
       "spellings": ""
     }
+  },
+  "auth": {
+    "biometricNeedsSetupAgain": "Hay que configurar de nuevo el inicio de sesión biométrico. Inicia sesión con tu contraseña para volver a activarlo.",
+    "biometricRetryIn_one": "Demasiados intentos. Vuelve a probar el inicio de sesión biométrico en {{count}} segundo.",
+    "biometricRetryIn_other": "Demasiados intentos. Vuelve a probar el inicio de sesión biométrico en {{count}} segundos.",
+    "biometricUnavailableOnDevice": "El inicio de sesión biométrico no está disponible en este dispositivo ahora mismo. Usa tu contraseña.",
+    "codeMustBeSixDigits": "El código debe tener 6 dígitos",
+    "codeRequired": "El código de verificación es obligatorio",
+    "confirmPasswordPlaceholder": "Confirma tu nueva contraseña",
+    "createPasswordPlaceholder": "Crea una contraseña",
+    "currentPasswordRequired": "La contraseña actual es obligatoria",
+    "emailPlaceholder": "p. ej., juan@ejemplo.com",
+    "fullNameMin": "El nombre completo debe tener al menos 2 caracteres",
+    "fullNameRequired": "El nombre completo es obligatorio",
+    "newPassword": "Nueva contraseña",
+    "newPasswordConfirmRequired": "Por favor confirma tu nueva contraseña",
+    "newPasswordMustDiffer": "La nueva contraseña debe ser diferente de la actual",
+    "newPasswordPlaceholder": "Introduce tu nueva contraseña",
+    "passwordPlaceholder": "Introduce tu contraseña",
+    "passwordsMustMatch": "Las contraseñas deben coincidir",
+    "tryAgain": "Reintentar",
+    "verifyNow": "Verificar ahora",
+    "verifyToCollaborateMessage": "Compartir listas, invitar a otras personas y unirte a un hogar requieren un correo verificado.",
+    "verifyToCollaborateTitle": "Verifica tu correo primero"
+  },
+  "deviceUpload": {
+    "kinds": {
+      "home": "Hogar",
+      "storage_location": "Ubicación de almacenamiento",
+      "store": "Tienda",
+      "usual_store": "Tienda habitual",
+      "pantry": "Despensa",
+      "pantry_item": "Artículo de despensa",
+      "pantry_item_batch": "Lote de la despensa",
+      "shopping_list": "Lista de la compra",
+      "shopping_list_item": "Artículo de la compra",
+      "recipe": "Receta",
+      "saved_recipe": "Receta guardada",
+      "meal_template": "Plantilla de comida",
+      "meal_template_item": "Comida de la plantilla",
+      "meal_plan": "Plan de comidas",
+      "meal_plan_item": "Comida planificada",
+      "account": "Tus ajustes",
+      "dietary_restriction": "Restricción alimentaria"
+    }
+  },
+  "storageLocationForm": {
+    "descriptionLabel": "Descripción (opcional)",
+    "typeCustom": "Personalizado",
+    "colorRed": "Rojo",
+    "colorPink": "Rosa",
+    "colorPurple": "Morado",
+    "colorBlue": "Azul",
+    "colorGreen": "Verde"
+  },
+  "addItemSheet": {
+    "sections": {
+      "addAgain": "Añadir de nuevo",
+      "favorites": "Tus favoritos",
+      "popular": "Popular"
+    },
+    "searchPlaceholder": "Buscar un artículo...",
+    "added": "Se añadió {{name}}",
+    "emptyTitle": "Aún no hay sugerencias",
+    "addToPantry": "Añadir a la despensa"
+  },
+  "suggestItemEdit": {
+    "readOnlyTitle": "Este artículo no se puede editar",
+    "readOnlyBody": "No forma parte del catálogo público, así que aquí no hay nada que corregir. Solo los artículos del catálogo público se pueden editar o proponer para revisión."
+  },
+  "itemType": {
+    "OTHER": "Otro"
+  },
+  "itemPhotos": {
+    "perspective": {
+      "front": "Frente",
+      "back": "Reverso",
+      "left": "Izquierda",
+      "right": "Derecha",
+      "top": "Arriba",
+      "nutrition_label": "Nutrición",
+      "ingredient_list": "Ingredientes"
+    }
+  },
+  "multiSelectChipSheet": {
+    "noItems": "No hay opciones disponibles",
+    "searchPlaceholder": "Buscar...",
+    "noMatches": "Ninguna opción coincide con \"{{query}}\""
+  },
+  "editableCounter": {
+    "decrease": "Reducir cantidad",
+    "increase": "Aumentar cantidad",
+    "hint": "Toca para editar manualmente o usa los botones para ajustar"
+  },
+  "itemSubtitle": {
+    "percentRemaining": "({{percent}}% restante)",
+    "contentUnitCount_one": "{{count}} {{unit}}",
+    "contentUnitCount_other": "{{count}} {{unit}}"
+  },
+  "fractionInput": {
+    "formatsHint": "Formatos: 1/4, 1 1/4, 0.75 o 2",
+    "formatsHintDecimal": "Formatos: 0.75 o 2"
+  },
+  "usagePurpose": {
+    "ADJUSTMENT": "Inventario ajustado",
+    "COOKING": "Cocinado",
+    "GENERAL": "Consumido",
+    "MEAL_PREP": "Preparación de comidas",
+    "RESTOCK": "Reabastecido",
+    "TRANSFER": "Transferencia",
+    "WASTE": "Desperdiciado",
+    "GIFT": "Regalo",
+    "SNACK": "Tentempié"
+  },
+  "multiSelect": {
+    "noneSelected": "Ningún elemento seleccionado",
+    "selectedCount_one": "{{count}} elemento seleccionado",
+    "selectedCount_other": "{{count}} elementos seleccionados"
+  },
+  "storeShelfPrices": {
+    "title": "Precios en tiendas"
+  },
+  "usualStores": {
+    "title": "Tus tiendas"
+  },
+  "invitationAcceptance": {
+    "notFound": "Invitación no encontrada o caducada",
+    "acceptFailed": "No se pudo aceptar la invitación. Inténtalo de nuevo.",
+    "declineFailed": "No se pudo rechazar la invitación. Inténtalo de nuevo.",
+    "wrongAccountTitle": "Has iniciado sesión con otra cuenta",
+    "wrongAccount": "Esta invitación se envió a otra persona. Inicia sesión con la cuenta invitada para aceptarla."
+  },
+  "homeDetail": {
+    "shareLinkMessage": "Únete a mi hogar",
+    "youLabel": "Tú"
+  },
+  "joinLink": {
+    "signInHome": "Inicia sesión para unirte a este hogar.",
+    "signInList": "Inicia sesión para unirte a esta lista.",
+    "signInLink": "Inicia sesión para abrir este enlace.",
+    "staleHome": "Este enlace de invitación al hogar ha caducado. Pide un nuevo enlace para unirte.",
+    "staleList": "Este enlace de invitación a la lista ha caducado. Pide un nuevo enlace para unirte.",
+    "staleLink": "Este enlace de invitación ha caducado. Pide uno nuevo para unirte.",
+    "title": "Abrir enlace",
+    "invalidTitle": "Enlace no encontrado",
+    "invalidDescription": "Este enlace no es válido o ha caducado."
+  },
+  "collaboratorRoles": {
+    "viewer": "Visor",
+    "shopper": "Comprador",
+    "contributor": "Colaborador",
+    "editor": "Editor"
+  },
+  "onBoarding": {
+    "defaultPantryName": "Despensa de cocina",
+    "defaultShoppingListName": "Compra semanal"
+  },
+  "filteredPantry": {
+    "lowStockTitle": "Artículos con poco stock",
+    "expiringTitle": "Artículos por caducar",
+    "expiredTitle": "Artículos caducados"
+  },
+  "moveToPantry": {
+    "cannotAddBody": "No tienes permiso para añadir artículos a las despensas de {{home}}. Pide acceso al propietario del hogar o cambia a un hogar al que puedas añadir."
+  },
+  "pantryScreen": {
+    "noHomeTitle": "Aún no hay hogar",
+    "noHomeDescription": "Crea o únete a un hogar para empezar a seguir tu comida"
+  },
+  "storageState": {
+    "AMBIENT": "Despensa",
+    "FROZEN": "Congelador",
+    "NONE": "Ninguno",
+    "REFRIGERATED": "Nevera"
+  },
+  "packageSize": {
+    "unitRequired": "Elige de la lista la unidad del tamaño.",
+    "wholePackages": "Los envases se cuentan enteros: 1, 2, 3…"
+  },
+  "biometricSetup": {
+    "authRequiredTitle": "Autenticación requerida",
+    "authRequiredMessage": "Se requiere autenticación biométrica para activar este ajuste.",
+    "setupFailedTitle": "Error de configuración",
+    "setupFailedGenericMessage": "Falló la configuración biométrica. Puedes activarla más tarde en Ajustes.",
+    "title": "Activar inicio de sesión con {{type}}",
+    "description": "Usa {{authType}} para iniciar sesión de forma rápida y segura sin tener que introducir tu contraseña cada vez.",
+    "setupLater": "Configurar más tarde",
+    "benefitQuickAccess": "Acceso rápido y seguro",
+    "benefitNoPassword": "Sin contraseña",
+    "benefitEnhancedSecurity": "Seguridad mejorada",
+    "footer": "Siempre puedes activarlo más tarde en Ajustes"
+  },
+  "postLoginBiometric": {
+    "title": "¿Configurar inicio de sesión con {{type}}?",
+    "description": "Usa {{authType}} para un inicio de sesión más rápido y seguro la próxima vez. Siempre puedes activarlo más tarde en Ajustes si cambias de opinión."
+  },
+  "appearance": {
+    "densityCompact": "Compacta",
+    "densityComfortable": "Cómoda",
+    "densitySpacious": "Espaciosa",
+    "fontSmall": "Más pequeño",
+    "fontDefault": "Igual",
+    "fontLarge": "Más grande",
+    "fontExtraLarge": "Máximo"
+  },
+  "dietaryProfile": {
+    "diets": {
+      "pescetarian": "Pescetariana",
+      "lactoVegetarian": "Lacto-vegetariana",
+      "ovoVegetarian": "Ovo-vegetariana",
+      "primal": "Primal"
+    },
+    "intolerances": {
+      "egg": "Huevo"
+    },
+    "avoidTitle": "Alimentos que evito",
+    "avoidSheetTitle": "Evitar un alimento",
+    "avoidSeverity": {
+      "preference": "Evitar",
+      "intolerance": "Intolerancia",
+      "allergy": "Alergia"
+    }
+  },
+  "biometricPrompt": {
+    "keychainTitle": "Desbloquear credenciales guardadas",
+    "saveTitle": "Guarda tu inicio de sesión en este dispositivo",
+    "useManualLogin": "Iniciar sesión manualmente"
+  },
+  "receipts": {
+    "saved": {
+      "scanAnother": "Escanear otro recibo"
+    }
+  },
+  "recipes": {
+    "dairyFree": "Sin lácteos",
+    "difficultyLabel": {
+      "MEDIUM": "Media"
+    },
+    "diet": {
+      "GLUTEN_FREE": "Sin gluten",
+      "KETO": "Keto",
+      "PALEO": "Paleo",
+      "VEGAN": "Vegano",
+      "VEGETARIAN": "Vegetariano",
+      "WHOLE30": "Whole30"
+    },
+    "religiousDiet": {
+      "HALAL": "Halal",
+      "KOSHER": "Kosher"
+    },
+    "healthGoal": {
+      "DIABETIC_FRIENDLY": "Apto para diabéticos",
+      "HEART_HEALTHY": "Saludable para el corazón",
+      "HIGH_PROTEIN": "Alto en proteínas",
+      "LOW_CARB": "Bajo en carbohidratos",
+      "LOW_SODIUM": "Bajo en sodio",
+      "SUGAR_FREE": "Sin azúcar"
+    },
+    "intolerance": {
+      "DAIRY": "Lácteos",
+      "FISH": "Pescado",
+      "GLUTEN": "Gluten",
+      "GRAIN": "Cereales",
+      "PEANUT": "Cacahuete",
+      "SEAFOOD": "Mariscos",
+      "SESAME": "Sésamo",
+      "SHELLFISH": "Crustáceos",
+      "SOY": "Soja",
+      "TREE_NUT": "Frutos secos",
+      "WHEAT": "Trigo"
+    },
+    "macroCarbohydrates": "Carbohidratos",
+    "macroFiber": "Fibra",
+    "macroSugar": "Azúcar",
+    "macroSodium": "Sodio"
+  },
+  "nutritionSummary": {
+    "macroFat": "Grasas"
+  },
+  "nutrition": {
+    "noData": "No hay datos nutricionales disponibles",
+    "servingSize": "Tamaño de la ración",
+    "nutrient": {
+      "totalFat": "Grasas totales",
+      "saturatedFat": "Grasas saturadas",
+      "transFat": "Grasas trans",
+      "addedSugars": "Azúcares añadidos",
+      "cholesterol": "Colesterol",
+      "vitaminD": "Vitamina D"
+    },
+    "category": {
+      "macro": "Macronutrientes",
+      "vitamin": "Vitaminas",
+      "mineral": "Minerales"
+    }
+  },
+  "nutritionHighlights": {
+    "lowFat": "Bajo en grasas",
+    "goodFiber": "Rico en fibra",
+    "lowSugar": "Bajo en azúcar",
+    "highSodium": "Alto en sodio",
+    "iron": "Hierro",
+    "calcium": "Calcio",
+    "potassium": "Potasio"
+  },
+  "addItemForm": {
+    "tabs": {
+      "basics": "Básicos",
+      "product": "Producto"
+    }
   }
 }

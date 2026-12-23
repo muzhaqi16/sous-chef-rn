@@ -69,7 +69,7 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
   onDuplicate,
   loading,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const {
     control,
     handleSubmit,

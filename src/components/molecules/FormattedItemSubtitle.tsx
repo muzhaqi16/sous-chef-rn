@@ -33,7 +33,7 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
   unit,
   additionalInfo,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
 
   // Check if this is a partially consumed single item
   // When initialQuantity is 1 and 0 < quantity < 1, display as "1" with remaining weight

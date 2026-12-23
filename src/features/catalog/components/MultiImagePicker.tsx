@@ -67,7 +67,7 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
   label,
   allowPrimarySelection = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   // Not a default parameter: the fallback is translated, and a default would have
   // to be an English literal.
   const resolvedLabel = label ?? t('imagePicker.productImages');

@@ -52,7 +52,7 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
   setAcquisitionMethod,
   insets,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const withoutAccount = useUsesWithoutAccount();
   const asksCost = useBudgetAndPricesEnabled();
   const formatMethodLabel = (value: OfferedAcquisitionMethod) =>

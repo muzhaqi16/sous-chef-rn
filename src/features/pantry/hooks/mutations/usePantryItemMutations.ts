@@ -16,7 +16,7 @@ interface UsePantryItemMutationsOptions {
 export function usePantryItemMutations({
   pantryId,
 }: UsePantryItemMutationsOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
 
   const deleteItem = useLocalWrite(deletePantryItemWrite, {
     fallback: t('errors.deleteItemFailed'),

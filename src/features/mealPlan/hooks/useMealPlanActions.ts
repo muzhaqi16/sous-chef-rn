@@ -5,7 +5,7 @@ import { useCreateMealPlan } from '#features/mealPlan/offline/mealPlanCreates';
 import { useUpdateMealPlan } from '#features/mealPlan/offline/mealPlanWrites';
 
 export function useMealPlanActions() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { createMealPlan, creating } = useCreateMealPlan();
   const { updatePlan } = useUpdateMealPlan();
 

@@ -5,8 +5,8 @@ const setup = () => {
   const onDelete = jest.fn();
   const onEdit = jest.fn();
   const factory: ItemSwipeActionsFactory = () => ({
-    left: [editAction(onEdit)],
-    right: [{ ...deleteAction(onDelete), removesRow: true }],
+    left: [editAction('Edit', onEdit)],
+    right: [{ ...deleteAction('Delete', onDelete), removesRow: true }],
   });
   return { factory, onDelete, onEdit };
 };

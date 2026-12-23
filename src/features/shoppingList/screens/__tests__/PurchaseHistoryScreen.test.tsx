@@ -1,6 +1,6 @@
 'use no memo';
 import { act, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
 import { anAccount } from '#/test-utils/builders/account';
@@ -12,6 +12,8 @@ import type { Money } from '#domain/money';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListDetailScreens } from '../registration';
+
+const t = translateIn('shoppingList');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });

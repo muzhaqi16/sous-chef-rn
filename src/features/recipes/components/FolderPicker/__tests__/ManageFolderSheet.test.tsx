@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ManageFolderSheet } from '../ManageFolderSheet';
+
+const t = translateIn('recipes');
 
 const renderSheet = (
   overrides: Partial<React.ComponentProps<typeof ManageFolderSheet>> = {},

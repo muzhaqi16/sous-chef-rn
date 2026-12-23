@@ -117,9 +117,7 @@ describe('editing a scanned item', () => {
   it('says the item is read-only when neither write is open', async () => {
     await openEdit(answering({ canEdit: false, canSuggest: false }));
 
-    expect(
-      screen.getByText(tCatalog('suggestItemEdit.readOnlyTitle')),
-    ).toBeTruthy();
+    expect(screen.getByText(t('suggestItemEdit.readOnlyTitle'))).toBeTruthy();
     expect(screen.queryByTestId(catalogTestIDs.addItemFormSubtitle)).toBeNull();
   });
 
@@ -131,9 +129,7 @@ describe('editing a scanned item', () => {
     );
     await openEdit(server);
 
-    expect(
-      screen.getByText(tCatalog('suggestItemEdit.loadFailedTitle')),
-    ).toBeTruthy();
+    expect(screen.getByText(t('suggestItemEdit.loadFailedTitle'))).toBeTruthy();
     expect(screen.queryByTestId(catalogTestIDs.addItemFormSubtitle)).toBeNull();
 
     fireEvent.press(screen.getByRole('button', { name: t('labels.tryAgain') }));

@@ -14,7 +14,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { readingOf, type ReadingSystem } from '#domain/measure';
 import { formatReading } from '#utils/formatQuantity';
 import { stillGoodMove, type StillGoodMove } from '#domain/expiry';
-import { useTranslation } from '#i18n';
+import { useTranslation, type TranslateFn } from '#i18n';
 import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type {
@@ -68,7 +68,7 @@ export interface StockCheckAnswered {
 const refusalOf = (
   kind: RefusalKind,
   code: string | null,
-  t: ReturnType<typeof useTranslation>['t'],
+  t: TranslateFn<'pantry'>,
 ): string => {
   if (kind === 'versionConflict') return t('pantryScreen.stockCheckStale');
   return errorService.messageForCode(
@@ -138,7 +138,7 @@ export type AnsweredRow = Pick<
  * one check per pantry the rows are in, as a check belongs to one pantry.
  */
 export function useStockCheckAnswer() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const record = useRecordStockCheck();
 
   const answerIn = async (

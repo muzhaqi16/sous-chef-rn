@@ -44,7 +44,7 @@ type StorageNode = Partial<FlatStorageLocationNode> &
 const StorageLocationsScreenContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   useScreenTransition('StorageLocationsScreen');
   const { homeId } = route.params;
   const { goBack } = useAppNavigation();
@@ -292,7 +292,7 @@ const styles = StyleSheet.create(theme => ({
 
 export const StorageLocationsScreen: typeof StorageLocationsScreenContent =
   props => {
-    const { t } = useTranslation();
+    const { t } = useTranslation('catalog');
     const { goBack } = useAppNavigation();
     return (
       <HeldDataGate

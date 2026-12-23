@@ -52,7 +52,7 @@ import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
 
 type RecipeSearchMode = 'name' | 'ingredients';
 const SEARCH_MODES: readonly RecipeSearchMode[] = ['name', 'ingredients'];
-const SEARCH_MODE_LABEL: Record<RecipeSearchMode, TranslationKey> = {
+const SEARCH_MODE_LABEL: Record<RecipeSearchMode, TranslationKey<'recipes'>> = {
   name: 'recipes.searchByName',
   ingredients: 'recipes.searchByIngredients',
 };
@@ -60,7 +60,7 @@ const SEARCH_MODE_LABEL: Record<RecipeSearchMode, TranslationKey> = {
 // ── Inner component (thin — delegates to useRecipeScreen facade) ──
 
 const RecipeMainInner: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   useCommitTracking('RecipeMain');
   const { toRecipeCreate, toRecipeDetail, toSavedRecipes, toMyRecipes } =
     useAppNavigation();
@@ -557,7 +557,7 @@ const noop = () => {};
 // The loaded screen's chrome, read from the same pantry, so nothing moves when
 // it mounts; discovery is assumed to answer, as it does online.
 const RecipeMainFallback: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { pantryItems } = useDiscoveryPantry();
   return (
     <Screen

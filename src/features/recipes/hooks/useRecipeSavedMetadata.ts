@@ -16,7 +16,7 @@ interface UseRecipeSavedMetadataOptions {
 export function useRecipeSavedMetadata({
   recipeId,
 }: UseRecipeSavedMetadataOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { unfavoriteRecipe } = useUnfavoriteRecipe();
   const [updatingFolderTags, setUpdatingFolderTags] = useState(false);
 

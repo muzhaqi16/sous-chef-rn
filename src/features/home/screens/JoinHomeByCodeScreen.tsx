@@ -35,7 +35,7 @@ export const JoinHomeByCodeScreen: React.FC<
   // `list`: a household list's join link names the list it invites to.
   StaticScreenProps<{ joinCode?: string; list?: string }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { toPantryMain, toShoppingListMain } = useAppNavigation();
   const setSelectedHomeId = useSetSelectedHomeId();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
@@ -154,7 +154,7 @@ export const JoinHomeByCodeScreen: React.FC<
             defaultCode={lastCode}
             placeholder={t('labels.enterJoinCode')}
             submitLabel={t('joinHome.findHome')}
-            requiredMessage="labels.pleaseEnterAJoinCode"
+            requiredMessage={() => t('labels.pleaseEnterAJoinCode')}
             onSubmit={setCode}
           />
         </View>

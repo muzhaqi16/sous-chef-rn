@@ -101,7 +101,7 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
   onSave,
   loading = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const [quantityInput, setQuantityInput] = useState(() => seedText(item));
   const [unitName, setUnitName] = useState(() => seedUnit(item).name);

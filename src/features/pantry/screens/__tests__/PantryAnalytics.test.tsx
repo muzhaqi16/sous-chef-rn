@@ -17,7 +17,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
@@ -32,6 +32,8 @@ import { kitTestIDs } from '#components/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { PantryAnalytics } from '../PantryAnalytics';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('pantry');
 
 type WasteAnswer = DeepPartial<GetPantryWasteAnalyticsQuery>;
 type LedgerAnswer = DeepPartial<GetPantryLedgerAnalyticsQuery>;

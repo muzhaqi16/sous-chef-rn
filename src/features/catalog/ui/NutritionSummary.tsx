@@ -96,7 +96,7 @@ interface HighlightBadgeProps {
 }
 
 const HighlightBadge: React.FC<HighlightBadgeProps> = ({ highlight }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const variant = toVariant(highlight.type);
   const badgeStylesWithVariants = badgeStyles.useVariants({ variant });
 
@@ -117,7 +117,7 @@ export const NutritionSummary: React.FC<NutritionSummaryProps> = ({
   style,
 }) => {
   const variantStyles = styles.useVariants({ compact });
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   const macros = extractMacroSummary(nutritionFacts);
 

@@ -5,10 +5,12 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { StorageType } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { AddStorageLocationSheet } from '../AddStorageLocationSheet';
+
+const t = translateIn('catalog');
 
 const onClose = jest.fn();
 const onCreateLocation = jest.fn(() => Promise.resolve());

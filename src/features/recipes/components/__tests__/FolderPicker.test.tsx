@@ -7,9 +7,11 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { FolderPicker } from '#features/recipes/components/FolderPicker';
+
+const t = translateIn('recipes');
 
 const defaultProps = {
   visible: true,

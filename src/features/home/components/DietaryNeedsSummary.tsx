@@ -12,7 +12,7 @@ import type {
   NeedGroup,
 } from '#features/home/hooks/useHomeDietaryNeeds';
 
-const GROUP_LABEL_KEYS: Record<NeedGroup, TranslationKey> = {
+const GROUP_LABEL_KEYS: Record<NeedGroup, TranslationKey<'home'>> = {
   allergicTo: 'homeDietaryNeeds.group.allergicTo',
   intolerantTo: 'homeDietaryNeeds.group.intolerantTo',
   avoids: 'homeDietaryNeeds.group.avoids',
@@ -34,7 +34,7 @@ const SEVERITY_BADGE: Record<RestrictionSeverity, BadgeVariant> = {
 export const DietaryNeedsSummary: React.FC<{
   groups: MemberDietaryNeeds['groups'];
 }> = ({ groups }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
 
   return (
     <View

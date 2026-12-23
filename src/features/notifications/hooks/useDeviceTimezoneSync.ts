@@ -7,11 +7,13 @@ import {
 } from '#entities/account/accountData';
 import { getDeviceTimezone } from '#utils/deviceLocale';
 import { logger } from '#utils/environment';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   useAccountNotificationSettings,
   useSaveNotificationSettings,
 } from '#features/notifications/offline/notificationSettingsData';
+
+const t = translateIn('notifications');
 
 /**
  * Writes the device's zone over `held` once per mount and zone: a refusal

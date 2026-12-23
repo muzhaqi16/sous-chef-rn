@@ -223,5 +223,8 @@
     "urgent": "🚨 Urgjente",
     "yesterday": "Dje",
     "older": "Më të vjetra"
+  },
+  "invitationAcceptance": {
+    "unavailableHere": "Hape këtë ftesë nga njoftimi i saj, ose nga email-i që të dërguam, për ta pranuar."
   }
 }

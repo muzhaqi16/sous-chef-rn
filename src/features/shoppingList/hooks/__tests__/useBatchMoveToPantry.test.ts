@@ -22,13 +22,15 @@ import {
 } from '#entities/pantryItem/pantryItemData';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
 import { onTutorialEvent } from '#domain/tutorialEvents';
 import { MovePurchasedItemsToPantryDocument } from '../useBatchMoveToPantry.generated';
 import { useBatchMoveToPantry } from '../useBatchMoveToPantry';
+
+const t = translateIn('shoppingList');
 
 type Line = {
   __typename: 'MovePurchasedLineOutcome';

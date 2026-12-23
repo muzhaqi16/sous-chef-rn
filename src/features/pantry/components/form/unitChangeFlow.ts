@@ -2,7 +2,7 @@ import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { errorService } from '#services/errorService';
 import type { Seen } from '#domain/seen';
-import { isTranslationKey, t } from '#i18n';
+import { isTranslationKey, translateIn } from '#i18n';
 import {
   formatAmountWithUnit,
   formatQuantityWithUnit,
@@ -17,6 +17,8 @@ import {
   type UnitChangePreview,
   type UnitChangeRequest,
 } from '#features/pantry/domain/unitChange';
+
+const t = translateIn('pantry');
 
 /** The form fields a unit change reports on. */
 export type UnitChangeField = 'unit' | 'quantityInput' | 'netWeight';
@@ -151,7 +153,7 @@ function refusalText(preview: UnitChangePreview): string {
   }
   const field = preview.refusal?.field;
   const fieldKey = `errors.field.${field ?? ''}`;
-  if (field && isTranslationKey(fieldKey)) return t(fieldKey);
+  if (field && isTranslationKey(fieldKey, 'pantry')) return t(fieldKey);
   return errorService.getUserFriendlyMessage(
     preview.refusal?.code ?? '',
     t('unitChange.failed'),

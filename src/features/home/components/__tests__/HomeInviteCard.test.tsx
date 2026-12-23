@@ -1,10 +1,12 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import type { HomeInvite, InviteStatus } from '#entities/home/domain/home';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { lightTheme } from '#theme/themes';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeInviteCard } from '../HomeInviteCard';
+
+const t = translateIn('home');
 
 const anInvite = (status: InviteStatus): HomeInvite => ({
   id: 'invite-1',

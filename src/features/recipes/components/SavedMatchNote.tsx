@@ -36,7 +36,7 @@ export const SavedMatchNote: React.FC<SavedMatchNoteProps> = ({
   unsureCount,
   onShowAll,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const context = () => {
     if (offline) {
       return t('recipes.matchingNeedsConnection', { pantry: pantryName });

@@ -96,7 +96,7 @@ const ItemPhotoViewerContent: React.FC<ItemPhotoViewerContentProps> = ({
   item,
   entryPhoto,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(initialIndex);
@@ -220,7 +220,7 @@ const ZoomablePhoto: React.FC<{
   onZoomChange: (zoomed: boolean) => void;
   onClose: () => void;
 }> = ({ photo, width, height, isActive, onZoomChange, onClose }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -402,7 +402,7 @@ const ZoomablePhoto: React.FC<{
  * one, so the affordance could only produce a ValidationError.
  */
 const SetPrimaryAction: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { markPrimary, loading } = useMarkPrimaryItemImage();
   if (photo.status !== 'APPROVED') return null;
 
@@ -446,7 +446,7 @@ const ReportPhotoAction: React.FC<{
   photo: ItemPhoto;
   itemId: string;
 }> = ({ photo, itemId }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { reportWrongPhoto, loading } = useReportWrongPhoto();
   if (photo.status !== 'APPROVED') return null;
 
@@ -476,7 +476,7 @@ const UsePhotoAction: React.FC<{
   currentPhotoId: string | null;
   onUse: (photoId: string) => void;
 }> = ({ photo, currentPhotoId, onUse }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   if (photo.status !== 'APPROVED') return null;
   if (photo.id === currentPhotoId) return null;
 
@@ -498,7 +498,7 @@ const UsePhotoAction: React.FC<{
 
 /** Perspective label + pending state for the photo currently on screen. */
 const PhotoCaption: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const label = photoCaption(photo.perspective, t);
 
   if (!label && photo.status !== 'PENDING') return null;

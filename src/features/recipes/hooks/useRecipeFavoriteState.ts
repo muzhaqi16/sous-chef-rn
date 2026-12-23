@@ -33,7 +33,7 @@ export function useRecipeFavoriteState({
   recipe,
   savedDetails,
 }: UseRecipeFavoriteStateParams): UseRecipeFavoriteStateResult {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [saving, setSaving] = useState(false);
   const { save } = useSaveRecipe();
 

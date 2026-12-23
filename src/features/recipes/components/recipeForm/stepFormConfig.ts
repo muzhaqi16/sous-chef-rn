@@ -1,5 +1,7 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+
+const t = translateIn('recipes');
 
 export interface StepFormValues {
   instruction: string;
@@ -8,5 +10,5 @@ export interface StepFormValues {
 export const stepSchema: ObjectSchema<StepFormValues> = object({
   instruction: string()
     .trim()
-    .required(lazyMessage('recipes.instructionRequired')),
+    .required(() => t('recipes.instructionRequired')),
 });

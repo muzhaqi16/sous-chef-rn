@@ -12,7 +12,7 @@ export type CaptureSheetName = CaptureSheetKind | 'photo';
 
 interface MenuEntry {
   sheet: CaptureSheetName;
-  label: TranslationKey;
+  label: TranslationKey<'recipes'>;
   icon: string;
   testID: string;
 }
@@ -43,7 +43,7 @@ const MENU: readonly MenuEntry[] = [
  * and the sheet the last one pressed keeps open.
  */
 export function useRecipeCaptureMenu() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const sources = useCaptureSources();
   const unavailable = useUnavailableReason();
   const [sheet, setSheet] = useState<CaptureSheetName | null>(null);

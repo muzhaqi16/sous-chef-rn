@@ -6,9 +6,11 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
+
+const t = translateIn('recipes');
 
 jest.mock('@react-native-vector-icons/ionicons', () => ({
   __esModule: true,

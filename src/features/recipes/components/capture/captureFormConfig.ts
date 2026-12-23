@@ -1,6 +1,8 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
 import { httpUrl } from '#features/recipes/screens/RecipeForm/recipeFormConfig';
+
+const t = translateIn('recipes');
 
 export type CaptureSheetKind = 'link' | 'text';
 
@@ -31,7 +33,7 @@ const shows = (
 export const captureFormSchema: ObjectSchema<CaptureFormValues> = object({
   url: httpUrl('recipes.captureLinkInvalid').test(
     'shownNeeded',
-    lazyMessage('recipes.captureLinkRequired'),
+    () => t('recipes.captureLinkRequired'),
     (value, { options }) => !shows(options, 'link') || value.trim() !== '',
   ),
   text: string()
@@ -39,7 +41,7 @@ export const captureFormSchema: ObjectSchema<CaptureFormValues> = object({
     .trim()
     .test(
       'shownNeeded',
-      lazyMessage('recipes.captureTextRequired'),
+      () => t('recipes.captureTextRequired'),
       (value, { options }) => !shows(options, 'text') || value !== '',
     ),
   sourceUrl: httpUrl('recipes.captureLinkInvalid'),

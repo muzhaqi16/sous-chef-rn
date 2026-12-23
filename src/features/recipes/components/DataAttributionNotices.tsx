@@ -22,7 +22,7 @@ export const DataAttributionNotices: React.FC<DataAttributionNoticesProps> = ({
   attributions,
   centered = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   if (attributions.length === 0) return null;
 
   // One paragraph per notice: the licence runs on after it, so a long notice

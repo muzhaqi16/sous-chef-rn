@@ -35,7 +35,7 @@ const MAX_NAME_LENGTH = 200;
  * queued: it needs the API, and a recipe with no id cannot be shown.
  */
 export function useOpenCatalogRecipe() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [open] = useMutation(OpenCatalogRecipeDocument);
 
   const openCatalogRecipe = async (

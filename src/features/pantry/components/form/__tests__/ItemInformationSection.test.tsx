@@ -4,9 +4,11 @@ import { useForm } from 'react-hook-form';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ItemInformationSection } from '../ItemInformationSection';
 import type { PantryItemFormValues } from '../pantryItemFormConfig';
+
+const t = translateIn('pantry');
 
 // Helper wrapper to provide react-hook-form control
 function Wrapper(

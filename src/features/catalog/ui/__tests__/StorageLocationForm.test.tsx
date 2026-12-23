@@ -5,11 +5,13 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationInitialData } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import { StorageType } from '#graphql/generated/schemaTypes';
 import { lightTheme } from '#theme/themes';
+
+const t = translateIn('catalog');
 
 const onSubmit = jest.fn(() => Promise.resolve(true));
 const onClose = jest.fn();

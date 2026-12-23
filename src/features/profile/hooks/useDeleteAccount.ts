@@ -10,7 +10,7 @@ import type { DeletionBlocker } from '#features/profile/domain/accountDeletion';
 
 /** Whether this account may be deleted, what blocks it, and the delete itself. */
 export function useDeleteAccount() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const {
     data,
     loading: checkingEligibility,

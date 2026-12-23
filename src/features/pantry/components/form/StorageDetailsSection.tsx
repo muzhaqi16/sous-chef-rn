@@ -28,7 +28,9 @@ import { SectionHeader } from '#components/atoms/SectionHeader';
 
 // A function, not a const: at import time these labels would freeze whichever
 // language loaded first.
-const getStorageStateOptions = (t: Translate): ChipOption<StorageState>[] =>
+const getStorageStateOptions = (
+  t: Translate<'pantry'>,
+): ChipOption<StorageState>[] =>
   STORAGE_STATES.map(state => ({
     key: state,
     label: t(`storageState.${state}`),
@@ -62,7 +64,7 @@ export const StorageDetailsSection: React.FC<StorageDetailsSectionProps> = ({
   storageLocations = [],
   onStorageLocationSelected,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const conditionOptions: ChipOption<ItemCondition>[] =
     ITEM_CONDITION_OPTIONS.map(c => ({
       key: c,

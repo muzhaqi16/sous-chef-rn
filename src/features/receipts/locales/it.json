@@ -19,7 +19,6 @@
       "body": "Viene conservato solo il testo dello scontrino, senza i numeri di carta e fedeltà.",
       "bodyText": "Il telefono non è riuscito a leggere da solo questo scontrino, quindi il suo testo viene inviato per essere letto, senza i numeri di carta e fedeltà.",
       "bodyDevice": "Letto sul telefono, quindi non è stato inviato nulla. I numeri di carta e fedeltà vengono rimossi da ciò che viene conservato.",
-      "scanAnother": "Scansiona un altro scontrino",
       "review_one": "Rivedi {{count}} articolo",
       "review_other": "Rivedi {{count}} articoli",
       "reading": "Individuo i prodotti…",
@@ -179,10 +178,6 @@
       "bodyUnmasked": "Le foto si leggono con più precisione del testo. Viene inviato lo scontrino intero, che viene eliminato appena letto. La tua risposta vale su tutti i dispositivi in cui hai effettuato l'accesso al tuo account, e puoi cambiarla nelle Impostazioni dell'app.",
       "send": "Invia le foto",
       "textOnly": "Solo testo"
-    },
-    "photoSetting": {
-      "title": "Invia le foto degli scontrini che il telefono non riesce a leggere",
-      "description": "Si leggono in modo più preciso dalle foto, che vengono eliminate dopo la lettura. Se disattivato, viene inviato solo il testo dello scontrino."
     }
   }
 }

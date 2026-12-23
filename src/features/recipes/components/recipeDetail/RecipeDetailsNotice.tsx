@@ -9,7 +9,11 @@ import type { RecipeDetails } from '#features/recipes/hooks/useRecipeData';
 const DETAILS_NOTICE: Readonly<
   Record<
     Exclude<RecipeDetails, 'complete' | 'opening'>,
-    { title: TranslationKey; subtitle: TranslationKey; icon: IconName }
+    {
+      title: TranslationKey<'recipes'>;
+      subtitle: TranslationKey<'recipes'>;
+      icon: IconName;
+    }
   >
 > = {
   pending: {
@@ -33,12 +37,12 @@ export const RecipeDetailsNotice: React.FC<{
   details: RecipeDetails;
   saved: boolean;
 }> = ({ details, saved }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   if (details === 'complete') return null;
   if (details === 'opening') return <RecipeDetailSkeleton />;
   const notice = DETAILS_NOTICE[details];
   // A saved recipe's fetch is already queued, so it is not asked to save.
-  const subtitle: TranslationKey =
+  const subtitle: TranslationKey<'recipes'> =
     details === 'pending' && saved
       ? 'recipes.catalogPendingSavedSubtitle'
       : notice.subtitle;

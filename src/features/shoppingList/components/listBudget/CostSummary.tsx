@@ -33,7 +33,7 @@ export const CostSummary: React.FC<CostSummaryProps> = ({
   costToGo,
   canEdit,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const format = useFormatCurrency();
   const money = useMoney();
   const price = costToGo ? formatCostToGo(costToGo, format) : null;

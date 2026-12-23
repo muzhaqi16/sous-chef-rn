@@ -15,7 +15,7 @@ import { RowGroup } from '#components/atoms/RowGroup';
 
 /** Captures still reading, and partial reads waiting to be finished. */
 export const CaptureRows: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const entries = useCaptureEntries();
   const { settle } = useRecipeCaptureActions();
   const { toRecipeCreate } = useAppNavigation();

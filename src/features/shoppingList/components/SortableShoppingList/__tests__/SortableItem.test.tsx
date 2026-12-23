@@ -19,7 +19,7 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { Text } from '#components/atoms/Text';
@@ -58,6 +58,8 @@ import {
   type SortableListPermissions,
 } from '../SortableListActionsContext';
 import { ShoppingListRowOptionsContext } from '../SortableListThemeContext';
+
+const t = translateIn('shoppingList');
 
 const USER_ID = 'user-1';
 const ID = 'item-1';
@@ -128,8 +130,8 @@ function RowUnderTest({
     >
       <ItemSwipeActionsProvider
         value={id => ({
-          left: [editAction(() => actions.onEdit(id))],
-          right: [deleteAction(() => onDelete(id))],
+          left: [editAction('Edit', () => actions.onEdit(id))],
+          right: [deleteAction('Delete', () => onDelete(id))],
         })}
       >
         <ShoppingListRowOptionsContext.Provider

@@ -83,7 +83,7 @@ export const PantryContent = ({
   onMomentumScrollEnd,
 }: PantryContentProps) => {
   useCommitTracking('PantryContent');
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { bottom: safeBottom } = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
   const flashListRef = useRef<FlashListRef<PantryListNode>>(null);

@@ -52,7 +52,7 @@ export function useAvoidFoodSearch({
   /** Item ids already avoided, left out of the suggestions. */
   avoided: ReadonlySet<string>;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const unavailable = useUnavailableReason();
   const offline = unavailable !== null;
   const categories = useCategoryIndex();

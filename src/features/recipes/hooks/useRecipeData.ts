@@ -163,7 +163,7 @@ export function useRecipeData({
   hint,
   openFailure,
 }: UseRecipeDataParams): UseRecipeDataResult {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const {
     recipe,
     listed,

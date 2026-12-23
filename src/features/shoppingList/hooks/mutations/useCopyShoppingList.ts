@@ -12,7 +12,9 @@ import type {
   CopyableList,
   DerivedList,
 } from '#features/shoppingList/utils/listFromTemplate';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('shoppingList');
 
 export function useCopyShoppingList(fallbackErrorMessage: string) {
   const { createShoppingList, loading } =

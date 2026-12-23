@@ -63,7 +63,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
   onAccept,
   onReject,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const today = useToday();
   const user = useAccountUser();

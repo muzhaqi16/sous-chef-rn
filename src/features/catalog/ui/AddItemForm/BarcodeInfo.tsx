@@ -22,7 +22,7 @@ export const BarcodeInfo: React.FC<BarcodeInfoProps> = ({
   barcode,
   format,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const shownValue = firstNonBlank(scannedValue, barcode);
   if (shownValue === undefined) return null;
 

@@ -17,12 +17,12 @@ import { barcodeTestIDs } from '#features/barcode/testIDs';
 export const StoreShelfPriceSection: React.FC<{
   prices: ReturnType<typeof useStoreShelfPrices>;
 }> = ({ prices }) => {
-  const { t: tCatalog } = useTranslation('catalog');
+  const { t } = useTranslation('barcode');
   if (!hasShelfPrices(prices)) return null;
 
   return (
     <Card style={styles.card} testID={barcodeTestIDs.storeShelfPrices}>
-      <Text role="bodyStrong">{tCatalog('storeShelfPrices.title')}</Text>
+      <Text role="bodyStrong">{t('storeShelfPrices.title')}</Text>
       <StoreShelfPriceList {...prices} />
     </Card>
   );

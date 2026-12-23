@@ -11,7 +11,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   getDeviceDecimalSeparator,
   type DecimalSeparator,
@@ -32,6 +32,8 @@ import {
   createItemSchema,
   type CreateItemFormData,
 } from '#features/catalog/utils/itemValidation';
+
+const t = translateIn('catalog');
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),

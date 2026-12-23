@@ -16,7 +16,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import type { MembershipRole } from '#entities/home/domain/home';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
@@ -32,6 +32,8 @@ import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { isRecord } from '#utils/isRecord';
 import { homeManagementScreens } from '../registration';
+
+const t = translateIn('home');
 
 /** The screen as the app opens it, a home's details a stand-in. */
 const openScreen = (options: Parameters<typeof renderScreenOnDevice>[2]) =>

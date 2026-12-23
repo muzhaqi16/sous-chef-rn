@@ -58,7 +58,7 @@ export const DetailsPage: React.FC<DetailsPageProps> = ({
   sizeUnitError,
   insets,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <BottomSheetFormScrollView
       key="details"

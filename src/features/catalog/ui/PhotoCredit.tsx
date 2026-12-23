@@ -22,7 +22,7 @@ export const PhotoCredit: React.FC<PhotoCreditProps> = ({
   credit,
   overPhoto = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const variantStyles = styles.useVariants({ overPhoto });
 
   return (

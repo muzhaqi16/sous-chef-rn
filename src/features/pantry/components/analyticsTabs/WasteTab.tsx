@@ -37,7 +37,7 @@ export const WasteTab: React.FC<
   refreshing,
   onRefresh,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const money = useFormatCurrency();
   const showsCost = useBudgetAndPricesEnabled();
 

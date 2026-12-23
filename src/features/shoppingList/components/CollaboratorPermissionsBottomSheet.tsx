@@ -37,7 +37,7 @@ interface CollaboratorPermissionsBottomSheetProps {
 
 const PERMISSION_ROWS: {
   key: keyof CollabPermissions;
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'shoppingList'>;
 }[] = [
   { key: 'canAddItems', labelKey: 'labels.canAddItems' },
   { key: 'canEditItems', labelKey: 'shoppingListScreens.permCanEditItems' },
@@ -117,7 +117,7 @@ const CollaboratorPermissions: React.FC<
   // `useTranslation` and not the module-level `t`: every label in this sheet is
   // read during render, so the module-level helper leaves them showing the old
   // language until something else happens to re-render the sheet.
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [selectedRole, setSelectedRole] = useState<CollaboratorRole | null>(
     collaborator.role,
   );

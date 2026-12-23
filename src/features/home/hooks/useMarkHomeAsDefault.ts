@@ -32,7 +32,7 @@ interface MarkHomeAsDefaultResult {
 }
 
 export const useMarkHomeAsDefault = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const userId = useUserId();
 
   const markDefault = useLocalWrite(markHomeAsDefaultWrite, {

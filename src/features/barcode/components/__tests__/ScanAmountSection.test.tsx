@@ -11,7 +11,7 @@ import {
   type ScanAmountFormValues,
 } from '../scanAmountFormConfig';
 
-const tPantry = translateIn('pantry');
+const t = translateIn('barcode');
 
 // How the section reads, adds and joins on the scan's card is tested there
 // (`SearchResults.test.tsx`); this holds what the card's adds cannot reach.
@@ -98,7 +98,7 @@ describe("a scan's amount", () => {
         checkOnMount
       />,
     );
-    const unitRequired = tPantry('packageSize.unitRequired');
+    const unitRequired = t('packageSize.unitRequired');
     // The resolver validates in a promise: act settles it.
     await act(async () => undefined);
     expect(screen.getByText(unitRequired)).toBeTruthy();

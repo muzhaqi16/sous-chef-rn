@@ -20,7 +20,7 @@ type ForgotPasswordValues = {
 };
 
 export function ForgotPasswordScreen() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const { navigateToLogin } = useAuthNavigation();
   const { requestPasswordReset } = useRequestPasswordReset();
   const { countdown, canResend, registerAttempt } = useResendBackoff();

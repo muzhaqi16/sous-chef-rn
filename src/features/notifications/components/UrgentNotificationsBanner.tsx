@@ -13,7 +13,7 @@ interface UrgentNotificationsBannerProps {
 export const UrgentNotificationsBanner: React.FC<
   UrgentNotificationsBannerProps
 > = ({ urgentNotifications }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const unreadUrgentCount = urgentNotifications.filter(n => !n.isRead).length;
 
   if (unreadUrgentCount === 0) {

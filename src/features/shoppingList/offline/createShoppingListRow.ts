@@ -15,7 +15,7 @@ import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { isRecord } from '#utils/isRecord';
 import { itemIdOf } from '#utils/refInput';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import type { AddRowsInputs } from '#entities/shoppingList/localWrites';
 import type {
   LineRequest,
@@ -26,6 +26,8 @@ import {
   type LocalShoppingListItem,
 } from '#entities/shoppingList/items';
 import { addedLineInput } from './lineInputs';
+
+const t = translateIn('shoppingList');
 
 interface ShoppingRowCreate<TData> {
   listId: string;

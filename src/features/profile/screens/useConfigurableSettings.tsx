@@ -34,7 +34,7 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
  * render UserProfile fields live in PersonalInformationScreen.
  */
 export const useConfigurableSettings = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const user = useAccountUser();
   const withoutAccount = useUsesWithoutAccount();
   const { getUserNavigationState } = useNavigationUtils();

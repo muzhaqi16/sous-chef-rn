@@ -16,7 +16,7 @@ export const NotificationHeader: React.FC<NotificationHeaderProps> = ({
   onClearRead,
   hasNotifications,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   if (!hasNotifications) return null;
 
   return (

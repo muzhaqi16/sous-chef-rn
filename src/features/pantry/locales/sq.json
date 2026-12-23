@@ -154,11 +154,8 @@
     "tutorialAddSubtitle": "Trokit për të shtuar këtë artikull në listën e blerjeve",
     "tutorialAddAllTitle": "Shto të gjitha menjëherë",
     "tutorialAddAllSubtitle": "Shto të gjithë artikujt me stok të ulët në listën e blerjeve menjëherë",
-    "lowStockTitle": "Artikuj me stok të ulët",
     "lowStockEmpty": "Të gjithë artikujt janë mbi nivelin minimal të stokut",
-    "expiringTitle": "Artikuj që po skadojnë",
     "expiringEmpty": "Asnjë artikull nuk po skadon së shpejti",
-    "expiredTitle": "Artikuj të skaduar",
     "expiredEmpty": "Asnjë artikull i skaduar",
     "addToShoppingFailed": "Shtimi në listën e blerjeve dështoi",
     "noListSelected": "Zgjidh më parë një listë blerjesh"
@@ -217,38 +214,6 @@
     "useAll": "Përdor të gjitha",
     "optionalDetails": "Hollësi opsionale"
   },
-  "moveToPantry": {
-    "cannotAddTitle": "Nuk mund të shtoni në qilarin e kësaj shtëpie",
-    "cannotAddBody": "Nuk keni leje të shtoni artikuj në qilarët e {{home}}. Kërkojini pronarit të shtëpisë t'ju japë qasje, ose kaloni në një shtëpi ku mund të shtoni.",
-    "selectPantryError": "Zgjidh një qilar",
-    "selectUnitError": "Zgjidh një njësi",
-    "title": "Zhvendos te qilari",
-    "purchasedAmount": "Blerë: {{amount}} {{unit}}",
-    "requestedAmount": "Sasia në listën e blerjeve: {{amount}} {{unit}}",
-    "requiredAsterisk": " *",
-    "defaultLabel": "I parazgjedhur",
-    "unitPlaceholder": "pcs, kg",
-    "storageType": "Lloji i ruajtjes",
-    "notesPlaceholder": "Shto shënime për këtë blerje...",
-    "removeFromShopping": "Hiq nga lista e blerjeve",
-    "removeFromShoppingDesc": "Çaktivizoje për ta mbajtur artikullin në listën tënde të blerjeve",
-    "noListSelected": "Asnjë listë blerjesh e zgjedhur",
-    "movedItems_one": "U zhvendos {{count}} artikull te qilari{{skipped}}",
-    "movedItems_other": "U zhvendosën {{count}} artikuj te qilari{{skipped}}",
-    "noItemsMoved": "Asnjë artikull nuk u zhvendos te qilari",
-    "noPantryTitle": "Asnjë qilar i disponueshëm",
-    "noPantryBody": "Krijo më parë një qilar në shtëpinë tënde.",
-    "queued": "Në radhë — artikujt do të zhvendosen te qilari kur të rikthehesh në linjë",
-    "alreadyThereSuffix_one": " ({{count}} ishte tashmë atje)",
-    "alreadyThereSuffix_other": " ({{count}} ishin tashmë atje)",
-    "allAlreadyThere_one": "Ai artikull është tashmë te qilari yt",
-    "allAlreadyThere_other": "Ata {{count}} artikuj janë tashmë te qilari yt",
-    "failedItems_one": "Nuk u zhvendos dot {{names}}",
-    "failedItems_other": "Nuk u zhvendosën dot {{count}} artikuj, përfshirë {{names}}",
-    "nothingLeftToMove": "Gjithçka e blerë është tashmë te qilari yt",
-    "packageSizeHint": "Vetëm nëse ky paketim ndryshon nga madhësia e zakonshme, si një kavanoz 22 oz. Lëreni bosh për të përdorur madhësinë e zakonshme.",
-    "packageSizeNeedsCount": "Madhësia e paketës shkon me një numër të plotë paketash në një njësi numërimi, si 2 kavanoza. Lëre bosh për një sasi si 500 g."
-  },
   "pantryAction": {
     "useByDefault": "Përdor deri më",
     "availableDefault": "I disponueshëm:",
@@ -301,12 +266,7 @@
     "tabAll": "Të gjitha",
     "tabUnassigned": "Pa caktuar",
     "locationInParent": "{{parent}} › {{name}}",
-    "expiringCount": "{{count}} po skadojnë",
-    "expiredCount": "{{count}} të skaduar",
-    "lowStockCount": "{{count}} pak gjendje",
     "emptySubtitle": "Fillo të ndjekësh ushqimin për të reduktuar mbeturinat",
-    "noHomeTitle": "Asnjë shtëpi ende",
-    "noHomeDescription": "Krijo ose bashkohu me një shtëpi për të ndjekur ushqimin",
     "noHomeSelectedDescription": "Zgjidh një shtëpi për të parë qilarin",
     "noHomeSelectedAction": "Shko te Shtëpitë e Mia",
     "noPantriesTitle": "Krijo një qilar",
@@ -349,25 +309,6 @@
     "stockDoubtRunOutSoon": "Zakonisht mbaron së shpejti",
     "stockLevelUnknown": "Nuk dihet",
     "stockLastConfirmed": "Konfirmimi i fundit: {{when}}"
-  },
-  "storageState": {
-    "AMBIENT": "Qilar",
-    "FROZEN": "Ngrirje",
-    "NONE": "Asnjë",
-    "REFRIGERATED": "Frigorifer"
-  },
-  "baseDimension": {
-    "none": "Asnjë",
-    "VOLUME": "Vëllim",
-    "MASS": "Masë",
-    "COUNT": "Numër"
-  },
-  "netWeightEntry": {
-    "sectionTitle": "Peshat neto",
-    "weightLabel": "Pesha",
-    "weightPlaceholder": "p.sh. 3,4",
-    "unitPlaceholder": "p.sh. oz, g",
-    "addButton": "Shto peshë neto"
   },
   "deduction": {
     "invalidWaste": "Shkruaj një sasi të vlefshme mbeturinash",
@@ -446,8 +387,33 @@
     "defaultHint": "Stoku i ri merr këtë madhësi kur nuk jepet tjetër. Për të korrigjuar një paketim që e keni tashmë, përdorni Korrigjo madhësinë e paketimit në faqen e artikullit.",
     "eachHolds": "Secili përmban",
     "unitPlaceholder": "lb, kanoçe",
-    "sizeInvalid": "Vendos një madhësi më të madhe se 0.",
-    "unitRequired": "Zgjidh nga lista njësinë e madhësisë.",
-    "wholePackages": "Paketat numërohen të plota: 1, 2, 3…"
+    "sizeInvalid": "Vendos një madhësi më të madhe se 0."
+  },
+  "itemForm": {
+    "itemInformation": "Informacioni i artikullit",
+    "storageDetails": "Detajet e ruajtjes",
+    "noPantrySelected": "Nuk është zgjedhur asnjë qilar. Zgjidh një qilar së pari.",
+    "updateFailed": "Përditësimi i artikullit dështoi. Provo përsëri.",
+    "brandOptional": "Marka (opsionale)",
+    "placeholderItemName": "p.sh., Oriz, Makarona",
+    "tagsPlaceholder": "Shkruaj etiketat të ndara me presje",
+    "location": "Vendndodhja",
+    "locationPlaceholder": "p.sh., Rafti i sipërm, Sirtari 2",
+    "storageNotes": "Shënime ruajtjeje",
+    "editTitle": "Ndrysho artikullin e qilarit",
+    "quantityStock": "Sasia dhe stoku",
+    "quantityCurrent": "Sasia aktuale",
+    "placeholderBrand": "p.sh., Kellogg’s"
+  },
+  "unitType": {
+    "AREA": "Sipërfaqe",
+    "COUNT": "Sasi",
+    "LENGTH": "Gjatësi",
+    "TIME": "Kohë",
+    "WEIGHT": "Peshë",
+    "VOLUME": "Vëllim"
+  },
+  "shoppingListScreen": {
+    "label": "Lista e blerjeve"
   }
 }

@@ -19,7 +19,7 @@ export function usePantryItemSubmission({
   pantryId: string | undefined;
   onSuccess: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { addItem, adding } = usePantryIntake(pantryId);
   const asksCost = useBudgetAndPricesEnabled();
   const preferredCurrency = usePreferredCurrency();

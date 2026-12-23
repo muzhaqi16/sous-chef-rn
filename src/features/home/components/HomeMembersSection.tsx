@@ -60,7 +60,7 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
   onUpdatePermission,
   onRevokeInvite,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const pendingInvites = invites.filter(inv => inv.status !== 'ACCEPTED');
 
   return (

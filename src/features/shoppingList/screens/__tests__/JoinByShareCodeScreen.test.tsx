@@ -10,10 +10,12 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { JoinByShareCodeScreen } from '../JoinByShareCodeScreen';
+
+const t = translateIn('shoppingList');
 
 const CODE = 'ABC123';
 

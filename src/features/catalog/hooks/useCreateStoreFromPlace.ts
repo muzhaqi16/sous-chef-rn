@@ -20,7 +20,7 @@ export type PlaceStore =
  * place from the search, so there is nothing to show or queue before it answers.
  */
 export function useCreateStoreFromPlace() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const [create] = useMutation(CreateStoreFromPlaceDocument);
 
   /**

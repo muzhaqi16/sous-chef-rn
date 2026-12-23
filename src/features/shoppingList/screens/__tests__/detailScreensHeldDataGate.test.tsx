@@ -1,10 +1,12 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
 import { deviceStore } from '#/test-utils/builders/deviceClient';
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { shoppingListDetailScreens } from '../registration';
+
+const t = translateIn('shoppingList');
 
 const params = { listId: 'sl1' };
 const lineParams = { ...params, itemId: 'l1' };

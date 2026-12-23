@@ -28,11 +28,13 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { RecordWastePantryItemModal } from '../RecordWastePantryItemModal';
+
+const t = translateIn('pantry');
 
 /** Five pounds of flour, used by the pound. */
 const FLOUR: PantryItemSeed = {

@@ -14,7 +14,7 @@ import { StoresOffer } from './StoresOffer';
 
 /** Invites the people the user shares meals with to their home, by its join link. */
 const InviteHousehold = ({ homeId }: { homeId: string }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const { inviteLink } = useHouseholdInvite(homeId);
   const [sharing, setSharing] = useState(false);

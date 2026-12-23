@@ -60,7 +60,6 @@ import { startTodayClock } from '#services/telemetry/todayReady';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('today');
-const tPantry = translateIn('pantry');
 const tRecipes = translateIn('recipes');
 
 /**
@@ -496,9 +495,9 @@ describe('status counts', () => {
     const held = screen.getAllByTestId(todayTestIDs.statCardSkeleton);
     expect(
       [
-        tPantry('filteredPantry.expiredTitle'),
-        tPantry('filteredPantry.expiringTitle'),
-        tPantry('filteredPantry.lowStockTitle'),
+        t('filteredPantry.expiredTitle'),
+        t('filteredPantry.expiringTitle'),
+        t('filteredPantry.lowStockTitle'),
       ].map((label, at) => within(held[at]!).getByText(label)),
     ).toHaveLength(held.length);
     expect(screen.getByText(t('today.mealsTitle'))).toBeVisible();
@@ -806,7 +805,7 @@ describe('first run', () => {
   it('starts by setting up a household when there is none', async () => {
     await openToday({ homes: 'none', lists: 'none' });
 
-    expect(screen.getByText(tPantry('pantryScreen.noHomeTitle'))).toBeTruthy();
+    expect(screen.getByText(t('pantryScreen.noHomeTitle'))).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.getStarted')));
 
     expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();

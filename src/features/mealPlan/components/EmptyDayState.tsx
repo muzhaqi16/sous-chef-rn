@@ -17,7 +17,7 @@ export const EmptyDayState: React.FC<EmptyDayStateProps> = ({
   selectedDate,
   canAdd,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { bottom: safeBottom } = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
   return (

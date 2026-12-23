@@ -38,7 +38,7 @@ export const StorageLocationAutocompleteField: React.FC<
   storageLocations = [],
   onStorageLocationSelected,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const [searchTerm, setSearchTerm] = useState('');
 
   const { displayItems, showAddNew } = useStorageLocationAutocomplete({

@@ -25,7 +25,7 @@ export const RecommendedRecipeCard: React.FC<RecommendedRecipeCardProps> = ({
   name,
   matchPercentage,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { toRecipeDetail } = useAppNavigation();
   const { title, subtitle, imageUrl } = recipe
     ? recipeCardBasics(recipe, t)

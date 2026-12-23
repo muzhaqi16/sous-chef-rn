@@ -3,7 +3,9 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { StorageLocationCard } from '#features/catalog/ui/StorageLocationCard';
 import { StorageType } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('catalog');
 
 describe('StorageLocationCard', () => {
   const defaultLocation = {

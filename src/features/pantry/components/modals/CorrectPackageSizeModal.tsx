@@ -89,7 +89,7 @@ const CorrectPackageSizeForm: React.FC<
     batchId: string;
   }
 > = ({ pantryItemId, batchId, onClose, onConfirm }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const pantryItem = usePantryItem(pantryItemId);
   const batch = usePantryItemBatch(batchId);
   const readingSystem = useReadingSystem();

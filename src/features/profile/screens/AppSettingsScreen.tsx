@@ -33,7 +33,7 @@ import { useUsageConsent } from '#features/profile/hooks/useUsageConsent';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
 export const AppSettingsScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const [updating, setUpdating] = useState<string | null>(null);
   const [unitPickerVisible, setUnitPickerVisible] = useState(false);
 

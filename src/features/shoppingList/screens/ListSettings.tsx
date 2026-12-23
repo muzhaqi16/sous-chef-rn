@@ -46,7 +46,7 @@ const ListSettingsContent: React.FC<
   >
 > = ({ route }) => {
   useScreenTransition('ListSettings');
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const withoutAccount = useUsesWithoutAccount();
   const { toShareList, toHomeDetail } = useAppNavigation();
   const {
@@ -529,7 +529,7 @@ const ListSettingsContent: React.FC<
 };
 
 export const ListSettings: typeof ListSettingsContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   const title = props.route.params?.listId
     ? t('shoppingListScreens.listSettings')

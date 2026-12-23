@@ -1,5 +1,7 @@
 import { boolean, object, string, type ObjectSchema } from 'yup';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+
+const t = translateIn('pantry');
 
 // The API's bounds (createPantrySchema, updatePantrySchema): a name of 1-255
 // characters and a description of at most 500, both trimmed.
@@ -16,10 +18,9 @@ export const pantrySettingsSchema: ObjectSchema<PantrySettingsFormValues> =
   object({
     name: string()
       .trim()
-      .required(lazyMessage('pantrySettings.nameEmptyError'))
-      .max(
-        MAX_PANTRY_NAME_LENGTH,
-        lazyMessage('errors.nameTooLong', { max: MAX_PANTRY_NAME_LENGTH }),
+      .required(() => t('pantrySettings.nameEmptyError'))
+      .max(MAX_PANTRY_NAME_LENGTH, () =>
+        t('errors.nameTooLong', { max: MAX_PANTRY_NAME_LENGTH }),
       ),
     description: string().trim().defined(),
     isDefault: boolean().defined(),

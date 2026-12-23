@@ -14,7 +14,7 @@ export const CalendarToggleBar: React.FC<CalendarToggleBarProps> = ({
   isExpanded,
   onToggle,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <Pressable
       onPress={onToggle}

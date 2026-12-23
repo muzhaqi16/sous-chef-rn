@@ -21,7 +21,7 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
   template,
   onPress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const homeName = useHeldHome(template.homeId)?.name;
   const usageCount = useMealTemplateUsage(template.id);
 

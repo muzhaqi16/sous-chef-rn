@@ -25,8 +25,10 @@ import {
   CreateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import type { MealRefInput } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { NEW_ROW_VERSION } from '#replica/rowDefaults';
+
+const t = translateIn('mealPlan');
 
 interface Meal {
   recipe: { id: string } | null;

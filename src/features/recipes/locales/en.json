@@ -180,7 +180,6 @@
     "publishA11y": "Submit recipe for review",
     "unpublishA11y": "Unpublish recipe",
     "withdrawA11y": "Withdraw recipe from review",
-    "dairyFree": "Dairy Free",
     "about": "About",
     "addAll": "Add All",
     "addMissing_one": "Add {{count}} missing",
@@ -339,7 +338,6 @@
     "difficultyLabel": {
       "VERY_EASY": "Very Easy",
       "EASY": "Easy",
-      "MEDIUM": "Medium",
       "HARD": "Hard",
       "EXPERT": "Expert"
     },
@@ -349,50 +347,17 @@
       "PENDING_REVIEW": "In review"
     },
     "diet": {
-      "GLUTEN_FREE": "Gluten Free",
-      "KETO": "Keto",
       "LACTO_VEGETARIAN": "Lacto Vegetarian",
       "LOW_FODMAP": "Low Fodmap",
       "OVO_VEGETARIAN": "Ovo Vegetarian",
-      "PALEO": "Paleo",
       "PESCETARIAN": "Pescetarian",
-      "PRIMAL": "Primal",
-      "VEGAN": "Vegan",
-      "VEGETARIAN": "Vegetarian",
-      "WHOLE30": "Whole30"
-    },
-    "religiousDiet": {
-      "HALAL": "Halal",
-      "KOSHER": "Kosher"
-    },
-    "healthGoal": {
-      "DIABETIC_FRIENDLY": "Diabetic Friendly",
-      "HEART_HEALTHY": "Heart Healthy",
-      "HIGH_PROTEIN": "High Protein",
-      "LOW_CARB": "Low Carb",
-      "LOW_SODIUM": "Low Sodium",
-      "SUGAR_FREE": "Sugar Free"
+      "PRIMAL": "Primal"
     },
     "intolerance": {
-      "DAIRY": "Dairy",
       "EGG": "Egg",
-      "FISH": "Fish",
-      "GLUTEN": "Gluten",
-      "GRAIN": "Grain",
-      "PEANUT": "Peanut",
-      "SEAFOOD": "Seafood",
-      "SESAME": "Sesame",
-      "SHELLFISH": "Shellfish",
-      "SOY": "Soy",
-      "SULFITE": "Sulfite",
-      "TREE_NUT": "Tree Nut",
-      "WHEAT": "Wheat"
+      "SULFITE": "Sulfite"
     },
-    "macroCarbohydrates": "Carbohydrates",
     "macroFat": "Fat",
-    "macroFiber": "Fiber",
-    "macroSugar": "Sugar",
-    "macroSodium": "Sodium",
     "helpful": "Helpful",
     "helpfulWithCount": "Helpful ({{count}})",
     "reviewCount_one": "{{count}} review",
@@ -452,30 +417,6 @@
       "ovoVegetarian": "Ovo-Vegetarian"
     }
   },
-  "nutritionSummary": {
-    "title": "Nutrition Summary",
-    "kcalPerDay": "{{count}} kcal/day",
-    "dailyAverages": "Daily Averages",
-    "planTotals": "Plan Totals",
-    "totalMeals": "Total Meals",
-    "mealsWithNutritionData": "Meals with Nutrition Data",
-    "totalCalories": "Total Calories",
-    "goalProgress": "Goal Progress",
-    "macroFat": "Fat",
-    "unitKcal": "kcal",
-    "unitGrams": "g",
-    "caloriesValue": "{{count}} kcal",
-    "coverage": "{{count}} ({{percent}}%)",
-    "perServing": "Per {{serving}}"
-  },
-  "nutritionGoal": {
-    "overallScore": "Overall Score",
-    "scoreFormat": "{{score}}/100",
-    "statusOnTarget": "On Target",
-    "statusUnder": "Under",
-    "statusOver": "Over",
-    "labelFatG": "Fat (g)"
-  },
   "manageRecipe": {
     "title": "Manage Recipe",
     "updating": "Updating...",
@@ -517,23 +458,6 @@
     "tagsPlaceholder": "Add tags...",
     "notesOptional": "Notes (optional)"
   },
-  "nutrition": {
-    "noData": "No nutrition data available",
-    "servingSize": "Serving Size",
-    "nutrient": {
-      "totalFat": "Total fat",
-      "saturatedFat": "Saturated fat",
-      "transFat": "Trans fat",
-      "addedSugars": "Added sugars",
-      "cholesterol": "Cholesterol",
-      "vitaminD": "Vitamin D"
-    },
-    "category": {
-      "macro": "Macronutrients",
-      "vitamin": "Vitamins",
-      "mineral": "Minerals"
-    }
-  },
   "cuisineSelector": {
     "showAll": "Show All Cuisines",
     "showLess": "Show Less"
@@ -568,20 +492,43 @@
     "THAI": "Thai",
     "VIETNAMESE": "Vietnamese"
   },
-  "nutritionHighlights": {
-    "lowFat": "Low Fat",
-    "goodFiber": "Good Fiber",
-    "lowSugar": "Low Sugar",
-    "highSodium": "High Sodium",
-    "iron": "Iron",
-    "calcium": "Calcium",
-    "potassium": "Potassium"
-  },
   "ingredientMatch": {
     "optional": "Optional",
     "matchedPantryItem": "Matched: {{name}} ({{amount}} available)",
     "qtyLabel": "Qty:",
     "useInstead": "Use instead",
     "substitutePart": "{{part}}: from {{name}} ({{amount}} available)"
+  },
+  "folderPicker": {
+    "selectFolder": "Select Folder",
+    "loading": "Loading folders...",
+    "longPressHint": "Long press a folder to edit or delete",
+    "searchPlaceholder": "Search folders...",
+    "duplicate": "A folder named \"{{name}}\" already exists.",
+    "manageTitle": "Manage Folder",
+    "deleteFolder": "Delete Folder",
+    "deleteHint": "Recipes will be moved to No Folder",
+    "renamePlaceholder": "Enter new folder name...",
+    "nameRequired": "Enter a folder name.",
+    "noMatches": "No folders match \"{{query}}\"",
+    "deleteConfirmBody": "Recipes in this folder will be moved to \"{{folder}}\"."
+  },
+  "tagPicker": {
+    "filterByTags": "Filter by Tags",
+    "searchPlaceholder": "Search tags...",
+    "noTags": "No tags available",
+    "noMatches": "No tags match \"{{query}}\"",
+    "noneSelected": "No tags selected",
+    "selectedCount_one": "{{count}} tag selected",
+    "selectedCount_other": "{{count}} tags selected"
+  },
+  "tagInput": {
+    "maxTagsReached_one": "Maximum {{count}} tag reached",
+    "maxTagsReached_other": "Maximum {{count}} tags reached",
+    "placeholder": "Add a tag..."
+  },
+  "reports": {
+    "reportReview": "Report this review",
+    "reportRecipe": "Report this recipe"
   }
 }

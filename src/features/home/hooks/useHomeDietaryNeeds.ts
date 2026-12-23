@@ -65,7 +65,7 @@ function groupOf(restriction: {
  * restates it when a member leaves or stops sharing.
  */
 export function useHomeDietaryNeeds(homeId: string) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { needs: shared, loading, refetch } = useHomeDietaryNeedsRead(homeId);
 
   // A member shows once their row lands, with the name it holds now.

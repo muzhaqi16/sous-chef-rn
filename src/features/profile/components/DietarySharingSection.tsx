@@ -16,7 +16,7 @@ export const DietarySharingSection: React.FC<DietarySharingSectionProps> = ({
   homes,
   onChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const sharesAny = homes.some(home => home.shared);
 
   return (

@@ -39,7 +39,7 @@ export const CategoryAutocompleteField: React.FC<
   onCategorySelected,
   categoryType = 'GENERAL',
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const category = useCategoryAutocomplete({ categoryType });
 
   return (

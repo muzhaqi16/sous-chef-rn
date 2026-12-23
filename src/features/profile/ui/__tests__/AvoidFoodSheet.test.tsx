@@ -6,12 +6,14 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
 import { SEARCH_QUIET_MS } from '../AvoidFoodSearch';
+
+const t = translateIn('profile');
 
 /** A server finding two bacons for any term. */
 const findingBacon = () =>

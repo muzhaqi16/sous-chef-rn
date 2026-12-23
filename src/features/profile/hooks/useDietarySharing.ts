@@ -16,7 +16,7 @@ export interface DietarySharingHome {
  * refusal says why and shows the server's state again.
  */
 export function useDietarySharing() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { homes: held } = useHomesRead();
   const updateSharing = useLocalWrite(updateDietarySharingWrite, {
     fallback: t('dietary.sharingFailed'),

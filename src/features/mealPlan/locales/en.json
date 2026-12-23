@@ -199,21 +199,6 @@
     "filterActive": "Active",
     "personalSubtitle": "Personal"
   },
-  "macroTargets": {
-    "caloriesRange": "Calories must be between {{min}} and {{max}}",
-    "proteinRange": "Protein must be between {{min}}g and {{max}}g",
-    "carbsRange": "Carbs must be between {{min}}g and {{max}}g",
-    "fatRange": "Fat must be between {{min}}g and {{max}}g",
-    "updateFailed": "Failed to update macro targets",
-    "title": "Macro Targets",
-    "subtitle": "Set your daily nutrition goals (optional)",
-    "dailyCalories": "Daily Calories (kcal)",
-    "caloriesPlaceholder": "e.g., 2000",
-    "proteinPlaceholder": "e.g., 150",
-    "carbsPlaceholder": "e.g., 200",
-    "fat": "Fat (g)",
-    "fatPlaceholder": "e.g., 70"
-  },
   "mealTemplateActions": {
     "planCreated": "Meal plan created from template!",
     "savedAsTemplate": "Meal plan saved as template!",
@@ -257,5 +242,27 @@
     "reasonWellRated": "Well rated",
     "reasonNew": "Something new to try",
     "notChecked": "Ingredients not checked"
+  },
+  "nutritionSummary": {
+    "title": "Nutrition Summary",
+    "kcalPerDay": "{{count}} kcal/day",
+    "dailyAverages": "Daily Averages",
+    "planTotals": "Plan Totals",
+    "totalMeals": "Total Meals",
+    "mealsWithNutritionData": "Meals with Nutrition Data",
+    "totalCalories": "Total Calories",
+    "goalProgress": "Goal Progress",
+    "unitKcal": "kcal",
+    "unitGrams": "g",
+    "caloriesValue": "{{count}} kcal",
+    "coverage": "{{count}} ({{percent}}%)"
+  },
+  "nutritionGoal": {
+    "overallScore": "Overall Score",
+    "scoreFormat": "{{score}}/100",
+    "statusOnTarget": "On Target",
+    "statusUnder": "Under",
+    "statusOver": "Over",
+    "labelFatG": "Fat (g)"
   }
 }

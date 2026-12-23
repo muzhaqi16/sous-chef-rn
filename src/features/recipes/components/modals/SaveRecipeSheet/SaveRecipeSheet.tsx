@@ -48,7 +48,7 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
   saving = false,
   recipeName,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const notesField = useLabelledField({ label: t('saveRecipe.notesOptional') });
 
   const { control, handleSubmit, setValue, formState } = useForm({

@@ -64,7 +64,6 @@
     "restrictions": "Dietary Restrictions",
     "removeRestrictionConfirm": "Are you sure you want to remove this dietary restriction?",
     "removeRestrictionFailed": "Failed to remove restriction",
-    "nutritionGoals": "Nutrition Goals",
     "minutes": "minutes",
     "macroTargets": "Macro Targets (Advanced)",
     "macroTargetsEmpty": "No targets set yet",
@@ -78,23 +77,6 @@
     "sharedWithNone": "Turn on a home to let its members see what you can't eat when they scan or cook.",
     "sharingFailed": "Couldn't change who sees your restrictions. Try again."
   },
-  "biometricSetup": {
-    "authRequiredTitle": "Authentication Required",
-    "authRequiredMessage": "Biometric authentication is required to enable this setting.",
-    "setupFailedTitle": "Setup Failed",
-    "setupFailedGenericMessage": "Biometric setup failed. You can enable it later in Settings.",
-    "title": "Enable {{type}} sign-in",
-    "description": "Use {{authType}} to sign in to your account quickly and securely, without entering your password each time.",
-    "setupLater": "Set up later",
-    "benefitQuickAccess": "Quick and secure access",
-    "benefitNoPassword": "No password required",
-    "benefitEnhancedSecurity": "Enhanced security",
-    "footer": "You can always enable this later in Settings"
-  },
-  "postLoginBiometric": {
-    "title": "Set up {{type}} sign-in?",
-    "description": "Use {{authType}} for faster, more secure sign-in next time. You can always enable this later in Settings if you change your mind."
-  },
   "appearance": {
     "themeSection": "Theme",
     "themeLight": "Light",
@@ -104,14 +86,7 @@
     "fontScale": "Text size",
     "fontScaleDesc": "Adjusts your phone's text size in this app",
     "highContrast": "High Contrast",
-    "highContrastDesc": "Increases text and border contrast for accessibility",
-    "densityCompact": "Compact",
-    "densityComfortable": "Comfortable",
-    "densitySpacious": "Spacious",
-    "fontSmall": "Smaller",
-    "fontDefault": "Same",
-    "fontLarge": "Larger",
-    "fontExtraLarge": "Largest"
+    "highContrastDesc": "Increases text and border contrast for accessibility"
   },
   "dietaryProfile": {
     "dietEmpty": "No diet selected yet",
@@ -128,18 +103,7 @@
     "goalsEmpty": "No health goals added yet",
     "goalsSheetTitle": "Select Health Goals",
     "addGoalsFailed": "Failed to add health goals",
-    "diets": {
-      "pescetarian": "Pescetarian",
-      "lactoVegetarian": "Lacto Vegetarian",
-      "ovoVegetarian": "Ovo Vegetarian",
-      "primal": "Primal"
-    },
-    "intolerances": {
-      "egg": "Egg"
-    },
-    "avoidTitle": "Foods I avoid",
     "avoidEmpty": "Pick foods from the catalog, such as bacon or mushrooms.",
-    "avoidSheetTitle": "Avoid a food",
     "avoidHint": "Every kind of it is flagged, for you and the homes you share with.",
     "avoidSearchPlaceholder": "Search foods",
     "avoidSearchNeedsConnection": "Searching foods needs a connection. Try again when you're back online.",
@@ -147,11 +111,6 @@
     "avoidSuggestionsTitle": "Often avoided",
     "avoidNamed": "Avoid {{name}}",
     "avoidSeverityLabel": "Reason",
-    "avoidSeverity": {
-      "preference": "Avoid",
-      "intolerance": "Intolerance",
-      "allergy": "Allergy"
-    },
     "avoidAllergy": "{{name}} (allergy)",
     "avoidIntolerance": "{{name}} (intolerance)",
     "addAvoidFailed": "Couldn't add that food. Try again.",
@@ -260,10 +219,7 @@
     "subtitleBiometric": "Use your biometric or device passcode",
     "subtitlePasscode": "Enter your device passcode",
     "description": "Authenticate to access your saved login information",
-    "checkCredentials": "Check credentials",
-    "keychainTitle": "Unlock saved credentials",
-    "saveTitle": "Save your sign-in on this device",
-    "useManualLogin": "Sign in manually"
+    "checkCredentials": "Check credentials"
   },
   "profileValidation": {
     "displayNameMin": "Display name must be at least {{count}} characters",
@@ -283,8 +239,6 @@
     "empty": "None added yet"
   },
   "reports": {
-    "reportReview": "Report this review",
-    "reportRecipe": "Report this recipe",
     "sheetTitle": "Report to moderators",
     "reason": {
       "spam": "Spam",
@@ -388,5 +342,30 @@
     "privacyLink": "Privacy Policy",
     "allow": "Allow",
     "dontAllow": "Don't allow"
+  },
+  "auth": {
+    "verifyEmailBannerSubtitle": "Sharing and collaborating stay locked until you do",
+    "verifyEmailBannerTitle": "Verify your email"
+  },
+  "macroTargets": {
+    "caloriesRange": "Calories must be between {{min}} and {{max}}",
+    "proteinRange": "Protein must be between {{min}}g and {{max}}g",
+    "carbsRange": "Carbs must be between {{min}}g and {{max}}g",
+    "fatRange": "Fat must be between {{min}}g and {{max}}g",
+    "updateFailed": "Failed to update macro targets",
+    "title": "Macro Targets",
+    "subtitle": "Set your daily nutrition goals (optional)",
+    "dailyCalories": "Daily Calories (kcal)",
+    "caloriesPlaceholder": "e.g., 2000",
+    "proteinPlaceholder": "e.g., 150",
+    "carbsPlaceholder": "e.g., 200",
+    "fat": "Fat (g)",
+    "fatPlaceholder": "e.g., 70"
+  },
+  "receipts": {
+    "photoSetting": {
+      "title": "Send photos of receipts your phone can't read",
+      "description": "They're read more accurately from their photos, and deleted once read. Off, only the receipt's text is sent."
+    }
   }
 }

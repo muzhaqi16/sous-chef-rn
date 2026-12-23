@@ -169,7 +169,7 @@ export interface RecordedCheck {
  * answered at. A check belongs to one pantry.
  */
 export function useRecordStockCheck() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const today = useToday();
   const settle: WriteSettle = { fallback: t('pantryScreen.stockCheckFailed') };
   const record = useLocalWrite(recordPantryStockCheckWrite, settle);

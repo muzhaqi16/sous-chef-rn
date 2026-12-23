@@ -27,7 +27,7 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
   onAddPress,
   emptyMessage,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   return (
     <View>
       {/* Header with title and add button */}

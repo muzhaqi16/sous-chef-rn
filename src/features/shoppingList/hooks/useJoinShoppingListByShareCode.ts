@@ -4,7 +4,9 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { readInShoppingList } from '#entities/shoppingList/shoppingListData';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('shoppingList');
 
 interface JoinOutcome {
   /**

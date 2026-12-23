@@ -95,13 +95,13 @@ describe('BaseItemCard', () => {
           {
             key: 'edit',
             icon: 'create-outline',
-            labelKey: 'labels.edit',
+            label: 'Edit',
             onPress: edit,
           },
           {
             key: 'delete',
             icon: 'trash-outline',
-            labelKey: 'labels.delete',
+            label: 'Delete',
             onPress: remove,
           },
         ]}

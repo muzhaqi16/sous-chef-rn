@@ -28,5 +28,10 @@
       "allDoneTitle": "That’s the basics covered",
       "allDoneBody": "Everything else is a tap away from here."
     }
+  },
+  "pantryScreen": {
+    "expiringCount": "{{count}} expiring",
+    "expiredCount": "{{count}} expired",
+    "lowStockCount": "{{count}} low stock"
   }
 }

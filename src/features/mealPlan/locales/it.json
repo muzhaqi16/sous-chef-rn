@@ -199,21 +199,6 @@
     "filterActive": "Attivi",
     "personalSubtitle": "Personale"
   },
-  "macroTargets": {
-    "caloriesRange": "Le calorie devono essere tra {{min}} e {{max}}",
-    "proteinRange": "Le proteine devono essere tra {{min}}g e {{max}}g",
-    "carbsRange": "I carboidrati devono essere tra {{min}}g e {{max}}g",
-    "fatRange": "I grassi devono essere tra {{min}}g e {{max}}g",
-    "updateFailed": "Impossibile aggiornare gli obiettivi nutrizionali",
-    "title": "Obiettivi nutrizionali",
-    "subtitle": "Imposta i tuoi obiettivi nutrizionali giornalieri (opzionale)",
-    "dailyCalories": "Calorie giornaliere (kcal)",
-    "caloriesPlaceholder": "es., 2000",
-    "proteinPlaceholder": "es., 150",
-    "carbsPlaceholder": "es., 200",
-    "fat": "Grassi (g)",
-    "fatPlaceholder": "es., 70"
-  },
   "mealTemplateActions": {
     "planCreated": "Piano dei pasti creato dal modello!",
     "savedAsTemplate": "Piano dei pasti salvato come modello!",
@@ -257,5 +242,27 @@
     "reasonWellRated": "Ben valutata",
     "reasonNew": "Qualcosa di nuovo da provare",
     "notChecked": "Ingredienti non controllati"
+  },
+  "nutritionSummary": {
+    "title": "Riepilogo nutrizionale",
+    "kcalPerDay": "{{count}} kcal/giorno",
+    "dailyAverages": "Medie giornaliere",
+    "planTotals": "Totali del piano",
+    "totalMeals": "Pasti totali",
+    "mealsWithNutritionData": "Pasti con dati nutrizionali",
+    "totalCalories": "Calorie totali",
+    "goalProgress": "Progresso obiettivo",
+    "unitKcal": "kcal",
+    "unitGrams": "g",
+    "caloriesValue": "{{count}} kcal",
+    "coverage": "{{count}} ({{percent}}%)"
+  },
+  "nutritionGoal": {
+    "overallScore": "Punteggio complessivo",
+    "scoreFormat": "{{score}}/100",
+    "statusOnTarget": "In linea",
+    "statusUnder": "Sotto",
+    "statusOver": "Sopra",
+    "labelFatG": "Grassi (g)"
   }
 }

@@ -26,7 +26,7 @@ export const CaptureReviewBanner: React.FC<CaptureReviewBannerProps> = ({
   ingredients,
   onReview,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { review } = useCaptureReview(recipeId);
   if (!review) return null;
 

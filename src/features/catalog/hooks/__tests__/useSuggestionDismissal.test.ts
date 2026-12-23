@@ -9,12 +9,14 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
+
+const t = translateIn('catalog');
 
 const DOCUMENT = UpdateSuggestionDismissalDocument;
 

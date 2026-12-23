@@ -49,7 +49,7 @@ export const Loading: React.FC<LoadingProps> = ({
   style,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const variantStyles = styles.useVariants({
     layout,
     captioned: Boolean(message) || Boolean(submessage),

@@ -42,19 +42,7 @@
     "emailPlaceholder": "Enter email address"
   },
   "invitationAcceptance": {
-    "shoppingListAccepted": "Shopping list invitation accepted!",
-    "homeAccepted": "Home invitation accepted!",
-    "unknownType": "Unknown invitation type",
-    "declineConfirm": "Are you sure you want to decline this invitation?",
-    "notFound": "Invitation not found or expired",
-    "invitedHeading": "You've been invited!",
-    "homeInviteText": "{{inviter}} has invited you to join",
-    "listInviteText": "{{inviter}} has invited you to collaborate on",
-    "acceptFailed": "Failed to accept invitation. Please try again.",
-    "declineFailed": "Failed to decline invitation. Please try again.",
-    "unavailableHere": "Open this invitation from its notification, or the email we sent you, to accept it.",
-    "wrongAccountTitle": "Signed in as a different account",
-    "wrongAccount": "This invitation was sent to someone else. Sign in with the invited account to accept it."
+    "unknownType": "Unknown invitation type"
   },
   "homeManagement": {
     "title": "My Homes",
@@ -72,7 +60,6 @@
     "cardDefault": "Default"
   },
   "homeDetail": {
-    "shareLinkMessage": "Join my home",
     "title": "Home Details",
     "sectionHomeInformation": "Home Information",
     "labelAllowJoinCode": "Allow Join Code",
@@ -91,7 +78,6 @@
     "permInviteOthers": "Can invite others",
     "permManageHome": "Can manage home",
     "sectionMembersInvites": "Members & Invites",
-    "youLabel": "You",
     "storageLocationsSubtitle": "Manage where items are stored",
     "storesSectionTitle": "Where you shop",
     "usualStoresRowSubtitle": "The stores this home's price comparisons use",
@@ -112,50 +98,12 @@
     "pantryCount_one": "{{count}} pantry",
     "pantryCount_other": "{{count}} pantries"
   },
-  "joinLink": {
-    "title": "Open link",
-    "invalidTitle": "Link not found",
-    "invalidDescription": "This link is invalid or has expired.",
-    "signInHome": "Sign in to join this home.",
-    "signInList": "Sign in to join this list.",
-    "signInLink": "Sign in to open this link.",
-    "staleHome": "This home invite link expired. Ask for a new link to join.",
-    "staleList": "This list invite link expired. Ask for a new link to join.",
-    "staleLink": "This invite link expired. Ask for a new link to join."
-  },
-  "collaboratorRoles": {
-    "viewer": "Viewer",
-    "shopper": "Shopper",
-    "contributor": "Contributor",
-    "editor": "Editor",
-    "permissions": {
-      "viewItems": "View items",
-      "addItems": "Add items",
-      "editItems": "Edit items",
-      "removeItems": "Remove items",
-      "markPurchased": "Mark purchased",
-      "inviteOthers": "Invite others"
-    },
-    "descriptions": {
-      "viewer": "Can view the shopping list",
-      "shopper": "Can mark items as purchased",
-      "contributor": "Can add and edit items and mark them purchased",
-      "editor": "Can add, edit, and remove items",
-      "admin": "Full control including inviting others",
-      "owner": "Full control over the shopping list"
-    },
-    "permissionsTitle": "Permissions:"
-  },
   "createHome": {
     "allowJoinCode": "Allow others to join with a code",
-    "pantryFailedTitle": "Notice",
-    "pantryFailedBody": "Pantry creation failed but you can create it later from settings."
+    "pantryFailedTitle": "Notice"
   },
   "homeMembers": {
     "noMembers": "No members"
-  },
-  "collaborators": {
-    "editPermissions": "Edit Permissions"
   },
   "home": {
     "joinSuccessBody": "You have successfully joined the home!",

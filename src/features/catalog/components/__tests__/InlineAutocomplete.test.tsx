@@ -4,9 +4,11 @@ import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { InlineAutocomplete } from '#features/catalog/components/InlineAutocomplete';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { sizes } from '#theme/foundations/sizes';
+
+const t = translateIn('catalog');
 
 interface Row {
   id: string;

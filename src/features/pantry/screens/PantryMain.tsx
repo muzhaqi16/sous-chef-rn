@@ -64,7 +64,7 @@ import { usePantrySort } from '#features/pantry/hooks/usePantrySort';
 
 // Switching pantries is taught once there are two to switch between.
 function buildPantryTutorialSteps(
-  t: Translate,
+  t: Translate<'pantry'>,
   pantryCount: number,
 ): TutorialStep[] {
   return [
@@ -264,7 +264,7 @@ function PantryMainContent({
   scrollEndDragHandler,
   momentumEndHandler,
 }: PantryMainContentProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { toReceiptScan } = useAppNavigation();
   const {
     handleConsumeItem,
@@ -537,7 +537,7 @@ function PantryMainContent({
 const noop = () => {};
 
 const PantryMainFallback: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { pantry } = useCurrentPantry();
   const { option: pantrySortOption } = usePantrySort();
   return (
@@ -598,7 +598,7 @@ const PantryMainFallback: React.FC = () => {
 
 // The screen-level boundary keeps a mutation failure from resetting the whole app.
 export const PantryMain: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <PantryErrorBoundary>
       <HeldDataGate

@@ -85,7 +85,7 @@ const AdjustQuantityForm: React.FC<
     pantryItemId: string;
   }
 > = ({ pantryItemId, onClose, onConfirm }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const pantryItem = withItsUnit(usePantryItem(pantryItemId));
   const readingSystem = useReadingSystem();
   // The count as the row reads it ("3 lb" for 1360.78 g) while the row reads

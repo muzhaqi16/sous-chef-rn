@@ -53,7 +53,7 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
   hasPantry = false,
   wholeServings = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
 
   const {

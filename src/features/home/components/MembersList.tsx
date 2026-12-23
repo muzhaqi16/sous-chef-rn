@@ -21,7 +21,7 @@ import type { HomeInvite, MembershipRole } from '#entities/home/domain/home';
 type ListInvite = Pick<HomeInvite, 'id' | 'email' | 'recipientName' | 'status'>;
 
 const InviteChip: React.FC<{ invite: ListInvite }> = ({ invite }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const statusKey = getInviteStatusKey(invite.status);
   const displayName = getInviteDisplayName(invite, t);
   const tone = INVITE_STATUS_TONE[invite.status];
@@ -43,7 +43,7 @@ const MemberChip: React.FC<{
   role: MembershipRole;
   isCurrentUser: boolean;
 }> = ({ displayName, role, isCurrentUser }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const variantStyles2 = styles.useVariants({ currentUser: isCurrentUser });
   return (
     <View style={variantStyles2.memberChip}>
@@ -69,7 +69,7 @@ export const MembersList: React.FC<MembersListProps> = ({
   invites = [],
   onInvite,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const currentUser = useUser();
 
   // The API returns only pending invites.

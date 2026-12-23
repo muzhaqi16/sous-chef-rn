@@ -1,10 +1,12 @@
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useToday } from '#hooks/app/useToday';
 import { alertService } from '#services/alertService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { stillGoodMove } from '#domain/expiry';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
 import { useStacksToCheck } from '#features/pantry/offline/stockCheckData';
+
+const t = translateIn('pantry');
 
 /**
  * Vouches for a stack whose date has come, answering it as a stock check reads

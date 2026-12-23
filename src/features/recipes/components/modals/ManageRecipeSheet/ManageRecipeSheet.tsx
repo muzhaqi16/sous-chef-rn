@@ -65,7 +65,7 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
   updating = false,
   recipeName,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
   const notesField = useLabelledField({ label: t('manageRecipe.notes') });
   const [notes, setNotes] = useState(currentNotes ?? '');

@@ -19,7 +19,6 @@
       "body": "Only the receipt's text is kept, with card and loyalty numbers removed.",
       "bodyText": "Your phone couldn't read this receipt on its own, so its text is sent to be read, without card and loyalty numbers.",
       "bodyDevice": "Read on your phone, so nothing was sent. Card and loyalty numbers are removed from what's kept.",
-      "scanAnother": "Scan another receipt",
       "review_one": "Review {{count}} item",
       "review_other": "Review {{count}} items",
       "reading": "Picking out the items…",
@@ -179,10 +178,6 @@
       "bodyUnmasked": "Photos are read more accurately than text. The whole receipt is sent, and deleted once read. Your answer applies on every device signed in to your account, and you can change it in App Settings.",
       "send": "Send photos",
       "textOnly": "Use text only"
-    },
-    "photoSetting": {
-      "title": "Send photos of receipts your phone can't read",
-      "description": "They're read more accurately from their photos, and deleted once read. Off, only the receipt's text is sent."
     }
   }
 }

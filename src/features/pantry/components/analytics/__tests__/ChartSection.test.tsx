@@ -1,8 +1,10 @@
 import React from 'react';
 import { Text } from '#components/atoms/Text';
 import { render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ChartSection } from '../ChartSection';
+
+const t = translateIn('pantry');
 
 describe('ChartSection', () => {
   it('keeps a drawn chart on screen while a refetch is in flight', () => {

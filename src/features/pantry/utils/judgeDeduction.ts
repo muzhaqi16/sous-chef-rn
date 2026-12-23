@@ -1,5 +1,5 @@
 import { string } from 'yup';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   formatQuantityForDisplay,
@@ -12,6 +12,8 @@ import type {
   PantryActionSharedState,
   ShownQuantity,
 } from '#features/pantry/types';
+
+const t = translateIn('pantry');
 
 /** A quantity as its stack shows it: its amount and unit, in its notation. */
 export const shownParts = ({

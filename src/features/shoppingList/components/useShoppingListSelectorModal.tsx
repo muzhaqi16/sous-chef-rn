@@ -46,7 +46,7 @@ export function useShoppingListSelectorModal({
   currentListId,
   setSelectedShoppingListId,
 }: UseShoppingListSelectorOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { toListSettings, toShareList } = useAppNavigation();
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const { setOverlayOpen } = useTabBarSetters();

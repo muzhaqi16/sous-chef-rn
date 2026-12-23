@@ -18,7 +18,10 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 /** The list's store; else not enough prices; else the saving, or none. */
-const statusOf = (store: SavingsStore, t: TranslateFn): string | null => {
+const statusOf = (
+  store: SavingsStore,
+  t: TranslateFn<'shoppingList'>,
+): string | null => {
   if (store.isTarget) return t('listSavings.listStore');
   if (store.total === null) return t('listSavings.notEnoughPrices');
   const { saving } = store;
@@ -43,7 +46,7 @@ export const ListSavingsSection: React.FC<{
   listId: string;
   homeId: string | null;
 }> = ({ listId, homeId }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const readingSystem = useReadingSystem();
   const { toUsualStores, toStoreSavingsItems } = useAppNavigation();
   const { offered, savings, loading, failed, retry } = useListSavings(listId);

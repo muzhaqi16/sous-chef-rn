@@ -19,12 +19,12 @@ describe('translation keys are typed', () => {
   });
 
   it("holds a namespace to its feature's copy and the shared one", () => {
-    const own: TranslationKey<'pantry'> = 'moveToPantry.title';
+    const own: TranslationKey<'pantry'> = 'pantryScreen.searchPlaceholder';
     const shared: TranslationKey<'pantry'> = 'labels.cancel';
-    const relative: KeyUnder<'moveToPantry', 'pantry'> = 'title';
+    const relative: KeyUnder<'pantryScreen', 'pantry'> = 'searchPlaceholder';
     const foreign = refusedBy<TranslationKey<'pantry'>>()('today.mealsTitle');
 
-    expect(own).toBe(`moveToPantry.${relative}`);
+    expect(own).toBe(`pantryScreen.${relative}`);
     expect(isTranslationKey(shared, 'pantry')).toBe(true);
     expect(isTranslationKey(foreign, 'pantry')).toBe(false);
   });

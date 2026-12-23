@@ -15,7 +15,7 @@ import type {
 
 const PERMISSION_ROWS: {
   key: MemberPermission;
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'home'>;
 }[] = [
   { key: 'canViewPantry', labelKey: 'homeDetail.permViewPantry' },
   { key: 'canAddItems', labelKey: 'labels.canAddItems' },
@@ -63,7 +63,7 @@ export const MemberSettingsSheet: React.FC<MemberSettingsSheetProps> = ({
   transferDisabled = false,
   onRemove,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
 
   return (
     <Sheet

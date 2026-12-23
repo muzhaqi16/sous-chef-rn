@@ -36,7 +36,7 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
   shareCode,
   shareLinkUrl,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const { setListPublic } = useShareShoppingList();
   const [togglingShareCode, setTogglingShareCode] = useState(false);

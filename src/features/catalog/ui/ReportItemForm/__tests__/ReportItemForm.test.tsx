@@ -7,9 +7,11 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { InFormSheet } from '#/test-utils/inFormSheet';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { ReportItemForm } from '../ReportItemForm';
+
+const t = translateIn('catalog');
 
 const REASON = 'The photo shows a completely different product.';
 

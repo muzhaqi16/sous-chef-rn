@@ -35,7 +35,7 @@ const DRAW_DURATION = motion.timing.SLOW;
  * once under Reduce Motion, so the check is shown complete.
  */
 export const CompletionHero = ({ subtitle }: { subtitle: string }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const firstName = useFirstName();
   const animatedTheme = useAnimatedTheme();
   const drawn = useSharedValue(0);

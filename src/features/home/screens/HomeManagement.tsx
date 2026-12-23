@@ -40,7 +40,7 @@ const HOME_FORM_MODES: readonly HomeFormMode[] = ['create', 'join'];
 
 const HomeManagementContent: React.FC = () => {
   useScreenTransition('HomeManagement');
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const selectedHomeId = useSelectedHomeId();
   const { toHomeDetail } = useAppNavigation();
 
@@ -270,7 +270,7 @@ const HomeManagementContent: React.FC = () => {
 };
 
 export const HomeManagement: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate header={{ title: t('homeManagement.title'), back: goBack }}>

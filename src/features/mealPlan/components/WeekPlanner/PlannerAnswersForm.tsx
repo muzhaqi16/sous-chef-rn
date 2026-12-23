@@ -35,7 +35,7 @@ export const PlannerAnswersForm: React.FC<PlannerAnswersFormProps> = ({
   daysPlanned,
   times,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <>
       <Controller

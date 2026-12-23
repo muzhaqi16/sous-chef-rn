@@ -35,7 +35,7 @@ export interface SharedTabProps {
 
 // The server can send a member newer than this build's codegen; with no copy
 // here it reads as unknown, never as the raw member.
-const PURPOSE_LABEL_KEYS: Record<UsagePurpose, TranslationKey> = {
+const PURPOSE_LABEL_KEYS: Record<UsagePurpose, TranslationKey<'pantry'>> = {
   ADJUSTMENT: 'pantryAnalytics.purposeAdjustment',
   COOKING: 'pantryAnalytics.purposeCooking',
   GENERAL: 'labels.general',
@@ -47,7 +47,7 @@ const PURPOSE_LABEL_KEYS: Record<UsagePurpose, TranslationKey> = {
   WASTE: 'pantryAnalytics.purposeWaste',
 };
 
-const SOURCE_LABEL_KEYS: Record<UsageSource, TranslationKey> = {
+const SOURCE_LABEL_KEYS: Record<UsageSource, TranslationKey<'pantry'>> = {
   MANUAL: 'pantryAnalytics.sourceManual',
   RECIPE_AUTO: 'pantryAnalytics.sourceRecipeAuto',
   RECIPE_MANUAL: 'pantryAnalytics.sourceRecipeManual',
@@ -55,7 +55,7 @@ const SOURCE_LABEL_KEYS: Record<UsageSource, TranslationKey> = {
   WASTE: 'pantryAnalytics.purposeWaste',
 };
 
-const REASON_LABEL_KEYS: Record<WasteReason, TranslationKey> = {
+const REASON_LABEL_KEYS: Record<WasteReason, TranslationKey<'pantry'>> = {
   BURNT: 'pantryAnalytics.reasonBurnt',
   COOKING_FAIL: 'labels.cookingFail',
   EXPIRED: 'pantryAnalytics.reasonExpired',
@@ -111,19 +111,28 @@ export function totalsByItem<T extends ItemTotal>(entries: readonly T[]): T[] {
   return [...merged.values()].sort((a, b) => b.count - a.count);
 }
 
-export function formatPurpose(purpose: UsagePurpose, t: Translate): string {
+export function formatPurpose(
+  purpose: UsagePurpose,
+  t: Translate<'pantry'>,
+): string {
   return isOwnKey(PURPOSE_LABEL_KEYS, purpose)
     ? t(PURPOSE_LABEL_KEYS[purpose])
     : t('labels.unknown');
 }
 
-export function formatSource(source: UsageSource, t: Translate): string {
+export function formatSource(
+  source: UsageSource,
+  t: Translate<'pantry'>,
+): string {
   return isOwnKey(SOURCE_LABEL_KEYS, source)
     ? t(SOURCE_LABEL_KEYS[source])
     : t('labels.unknown');
 }
 
-export function formatReason(reason: WasteReason, t: Translate): string {
+export function formatReason(
+  reason: WasteReason,
+  t: Translate<'pantry'>,
+): string {
   return isOwnKey(REASON_LABEL_KEYS, reason)
     ? t(REASON_LABEL_KEYS[reason])
     : t('labels.unknown');
@@ -165,7 +174,7 @@ export const OfflineTabState: React.FC<SharedTabProps> = ({
   refreshing,
   onRefresh,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const withoutAccount = useUsesWithoutAccount();
   return (
     <ScrollView

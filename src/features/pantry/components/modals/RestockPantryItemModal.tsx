@@ -110,7 +110,7 @@ export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <PantryActionModal
       visible={visible}
@@ -148,7 +148,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const asksCost = useBudgetAndPricesEnabled();
   const [askingSize, setAskingSize] = useState(false);
   const countsPackages = countedInOwnUnit(shared);
@@ -255,7 +255,7 @@ const RestockFields: React.FC<{
   askingSize,
   onAskSize,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const expiryPlaceholder = useExpiryPlaceholder();
   const {
     field: { ref: amountRef, ...amount },

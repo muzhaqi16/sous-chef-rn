@@ -27,7 +27,7 @@ export function useListMembershipSection({
   details: { shoppingList, isShared, collaborators, ownerships, refetch },
   leaveGoneList,
 }: ListMembershipOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const user = useUser();
   const { leaveList, leaving } = useRemoveCollaborator();
 

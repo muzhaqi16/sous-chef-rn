@@ -33,7 +33,7 @@ export const CreateHomeForm: React.FC<CreateHomeFormProps> = ({
   onCancel,
   isCreating,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { control, handleSubmit } = useForm<CreateHomeFormValues>({
     resolver: yupResolver(createHomeSchema),
     defaultValues: CREATE_HOME_DEFAULTS,

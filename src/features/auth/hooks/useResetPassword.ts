@@ -23,7 +23,7 @@ export type ResetPasswordOutcome =
  * server is not proof the link is good.
  */
 export function useResetPassword() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const [resetPassword] = useMutation(ResetPasswordDocument);
   const [validateToken] = useMutation(ValidatePasswordResetTokenDocument);
 

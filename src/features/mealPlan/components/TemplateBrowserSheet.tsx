@@ -27,7 +27,7 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 const CATEGORY_KEYS: {
   key: TemplateCategory | undefined;
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'mealPlan'>;
 }[] = [
   { key: undefined, labelKey: 'templateBrowser.categoryAll' },
   { key: 'WEEKLY', labelKey: 'labels.weekly' },
@@ -80,7 +80,7 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
   onClose,
   onSelectTemplate,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const categories: ChipOption<TemplateCategory | undefined>[] =
     CATEGORY_KEYS.map(o => ({ key: o.key, label: t(o.labelKey) }));
   const BottomSheetScrollable = useBottomSheetScrollableCreator();

@@ -8,17 +8,23 @@ import type {
  * (consume, restock, mark purchased) is built by the feature owning it. `testID`
  * is left unset so `SwipeableItem` can fill it from its `testIDPrefix`.
  */
-export const editAction = (onPress: () => void): SwipeAction => ({
+export const editAction = (
+  label: string,
+  onPress: () => void,
+): SwipeAction => ({
   key: 'edit',
   icon: 'create-outline',
-  labelKey: 'labels.edit',
+  label,
   onPress,
 });
 
-export const deleteAction = (onPress: () => void): SwipeAction => ({
+export const deleteAction = (
+  label: string,
+  onPress: () => void,
+): SwipeAction => ({
   key: 'delete',
   icon: 'trash-outline',
-  labelKey: 'labels.delete',
+  label,
   onPress,
 });
 

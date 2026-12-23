@@ -18,11 +18,13 @@ import {
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode, RecurringPattern } from '#graphql/generated/schemaTypes';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { toastService } from '#services/toastService';
 import { isRecord } from '#utils/isRecord';
 import { useShoppingListDetails } from '../../useShoppingListDetails';
 import { useRecurringShoppingList } from '../useRecurringShoppingList';
+
+const t = translateIn('shoppingList');
 
 const NEXT = '2099-03-10';
 
@@ -127,7 +129,7 @@ describe('the next list of a repeating one', () => {
     expect(result.current.next).toBe(movedTo);
   });
 
-  it.each<[string, readonly Seed[], TranslationKey]>([
+  it.each<[string, readonly Seed[], TranslationKey<'shoppingList'>]>([
     [
       'does not repeat',
       [aShoppingList({ ...WEEKLY, repeats: undefined })],

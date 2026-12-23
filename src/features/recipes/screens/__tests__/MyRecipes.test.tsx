@@ -8,9 +8,11 @@ import {
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { recipeDetailScreens } from '../registration';
+
+const t = translateIn('recipes');
 
 const openMine = (seed: Seed[]) =>
   renderScreenOnDevice(

@@ -98,7 +98,7 @@ export interface GenerateShoppingListOptions {
  * ingredients to the pantry first.
  */
 export function useGenerateShoppingList(ownPlanId: string | null) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const pantryId = useSelectedPantryId();
   const homeId = useSelectedHomeId();
   const today = useToday();
@@ -308,7 +308,7 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
  * how little of the pantry was looked in.
  */
 function summaryDetail(
-  t: TranslateFn,
+  t: TranslateFn<'mealPlan'>,
   toCheck: readonly string[],
   check: PantryCheck,
 ): string | undefined {

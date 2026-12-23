@@ -1,6 +1,6 @@
 import { boolean, date, mixed, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import {
-  lazyMessage,
   optionalMoneyRule,
   positiveDecimalRule,
   quantityRule,
@@ -12,6 +12,8 @@ import {
 import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+
+const t = translateIn('shoppingList');
 
 export interface MoveToPantryFormValues {
   pantryId: string | null;
@@ -63,8 +65,8 @@ export function statesPackagesAsSize({
 export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
   pantryId: string()
     .nullable()
-    .required(lazyMessage('moveToPantry.selectPantryError')),
-  quantityInput: quantityRule(lazyMessage('errors.invalidQuantity')),
+    .required(() => t('moveToPantry.selectPantryError')),
+  quantityInput: quantityRule(() => t('errors.invalidQuantity')),
   // A unit is chosen from the catalog OR typed; either satisfies the field, so
   // the rule lives on the one the person sees.
   unitValue: string()
@@ -74,11 +76,11 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
       then: schema =>
         schema
           .trim()
-          .required(lazyMessage('moveToPantry.selectUnitError'))
+          .required(() => t('moveToPantry.selectUnitError'))
           // A typed unit neither the device nor the API names: the API refuses it.
           .test(
             'unit-known',
-            lazyMessage('errors.unknownUnit'),
+            () => t('errors.unknownUnit'),
             value => !value,
           ),
     }),
@@ -87,17 +89,17 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
   storageState: mixed<StorageState>().oneOf(STORAGE_STATES).required(),
   expirationDate: date().optional(),
   shouldRemoveFromList: boolean().defined(),
-  actualPriceInput: optionalMoneyRule(lazyMessage('errors.invalidAmountPaid')),
+  actualPriceInput: optionalMoneyRule(() => t('errors.invalidAmountPaid')),
   notes: string().defined(),
   // Both or neither: a size needs the unit it is measured in.
-  packageSizeInput: positiveDecimalRule(lazyMessage('errors.field.netWeight'), {
+  packageSizeInput: positiveDecimalRule(() => t('errors.field.netWeight'), {
     optional: true,
   })
     // A size is one package's: it goes with a whole count in a counted unit
     // (2 jars), never with an amount, where 500 g would read as 500 packages.
     .test(
       'package-count',
-      lazyMessage('moveToPantry.packageSizeNeedsCount'),
+      () => t('moveToPantry.packageSizeNeedsCount'),
       (value, context: { parent: Partial<MoveToPantryFormValues> }) => {
         if (!value.trim()) return true;
         if (statesPackagesAsSize(context.parent)) return true;
@@ -113,7 +115,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
     .defined()
     .test(
       'package-size-unit',
-      lazyMessage('errors.field.netWeight'),
+      () => t('errors.field.netWeight'),
       (value, context: { parent: Partial<MoveToPantryFormValues> }) => {
         const size = (context.parent.packageSizeInput ?? '').trim();
         const unitId = context.parent.packageSizeUnitId;
@@ -125,7 +127,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
     // A typed unit the device and the API could not name.
     .test(
       'package-size-unit-known',
-      lazyMessage('errors.unknownUnit'),
+      () => t('errors.unknownUnit'),
       (value, context: { parent: Partial<MoveToPantryFormValues> }) =>
         !(context.parent.packageSizeInput ?? '').trim() ||
         !value.trim() ||

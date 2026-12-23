@@ -185,7 +185,7 @@ const tracked = (
  * the line back and says why. Each resolves whether the change stands.
  */
 export function usePurchaseListLine() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const preferred = usePreferredCurrency();
   // The server does not hold an update carrying only `purchaseTracking` to its
   // `version`, so a tick replays over a reorder.
@@ -246,7 +246,7 @@ export function usePurchaseListLine() {
  * version the device holds as it sends; a refusal puts it back and says why.
  */
 export function useEditListLine() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const sendQuantity = useLineUpdate({
     fallback: t('errors.adjustQuantityFailed'),
   });
@@ -319,7 +319,7 @@ export function useEditListLine() {
  * `onConflictRefresh`. Resolves whether the change stands.
  */
 export function useEditLineFields() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const send = useLineUpdate({
     fallback: t('shoppingListScreens.serverNotUpdated', {
       action: t('shoppingListScreens.updated'),
@@ -371,7 +371,7 @@ export function useEditLineFields() {
  * safe. Each resolves whether the removal stands.
  */
 export function useRemoveListLines() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const removeOne = useLocalWrite(removeItemFromShoppingListWrite, {
     fallback: t('errors.deleteItemFailed'),
     removal: true,
@@ -468,7 +468,7 @@ function useListUpdate(settle: WriteSettle) {
  * says nothing itself: its caller says it did not save.
  */
 export function useEditList() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const client = useApolloClient();
   const preferred = usePreferredCurrency();
   const send = useListUpdate({

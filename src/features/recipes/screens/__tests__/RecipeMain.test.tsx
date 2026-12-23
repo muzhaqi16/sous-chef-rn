@@ -23,7 +23,7 @@ import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import {
   Diet,
@@ -59,6 +59,8 @@ import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStor
 import { kitTestIDs } from '#components/testIDs';
 import { NeedsAccountError } from '#utils/errors/needsAccountError';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('recipes');
 
 const ME = 'user-1';
 

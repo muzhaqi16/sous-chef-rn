@@ -292,7 +292,7 @@ export function formatCalories(amount: number | null | undefined): string {
 // =============================================================================
 
 interface NutrientSpec {
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'common'>;
   /** The canonical unit the API stores the column in. */
   unit: 'kcal' | 'g' | 'mg' | 'mcg';
   category: NutrientCategory;
@@ -378,7 +378,7 @@ const CATEGORY_ORDER: Record<NutrientCategory, number> = {
 /** Every stored nutrient, macros first, then vitamins, then minerals. */
 export function getNutrientEntries(
   facts: NutritionFactsValues | null,
-  t: Translate,
+  t: Translate<'common'>,
 ): NutrientEntry[] {
   if (!facts) return [];
 
@@ -414,7 +414,10 @@ export function groupNutrientsByCategory(
   return groups;
 }
 
-const NUTRIENT_CATEGORY_LABEL_KEYS: Record<NutrientCategory, TranslationKey> = {
+const NUTRIENT_CATEGORY_LABEL_KEYS: Record<
+  NutrientCategory,
+  TranslationKey<'common'>
+> = {
   macro: 'nutrition.category.macro',
   vitamin: 'nutrition.category.vitamin',
   mineral: 'nutrition.category.mineral',
@@ -423,7 +426,7 @@ const NUTRIENT_CATEGORY_LABEL_KEYS: Record<NutrientCategory, TranslationKey> = {
 /** A nutrient category's section heading. */
 export function getCategoryLabel(
   category: NutrientCategory,
-  t: Translate,
+  t: Translate<'common'>,
 ): string {
   return t(NUTRIENT_CATEGORY_LABEL_KEYS[category]);
 }

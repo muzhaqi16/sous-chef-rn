@@ -51,7 +51,7 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   tutorialHint,
   renderDetails,
 }: AddItemSheetContentProps<T>) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const withoutAccount = useUsesWithoutAccount();
   const insets = useSafeAreaInsets();
   const searchBarRef = useRef<SearchBarRef>(null);

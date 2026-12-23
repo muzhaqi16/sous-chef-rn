@@ -14,7 +14,7 @@ import { formatDateRange } from '#utils/formatters/date';
 interface DateRangeOption {
   value: DateRange;
   /** i18n key path — the options array is module-level, so no hook. */
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'pantry'>;
 }
 
 const DATE_RANGE_OPTIONS: DateRangeOption[] = [
@@ -39,7 +39,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   days,
   onSelect,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const picked: RangeChip = typeof selected === 'string' ? selected : 'DAYS';
   const options: ChipOption<RangeChip>[] = DATE_RANGE_OPTIONS.map(option => ({
     key: option.value,

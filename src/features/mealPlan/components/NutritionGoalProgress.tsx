@@ -17,7 +17,7 @@ interface NutritionGoalProgressProps {
   fatProgress: GoalProgress | null | undefined;
 }
 
-const STATUS_LABEL_KEYS: Record<GoalStatus, TranslationKey> = {
+const STATUS_LABEL_KEYS: Record<GoalStatus, TranslationKey<'mealPlan'>> = {
   ON_TARGET: 'nutritionGoal.statusOnTarget',
   UNDER_TARGET: 'nutritionGoal.statusUnder',
   OVER_TARGET: 'nutritionGoal.statusOver',
@@ -42,7 +42,7 @@ function MacroProgressBar({
   label: string;
   progress: GoalProgress | null | undefined;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   if (!progress) return null;
 
   const percentage = Math.min(progress.percentage, 100);
@@ -79,7 +79,7 @@ export const NutritionGoalProgress: React.FC<NutritionGoalProgressProps> = ({
   carbsProgress,
   fatProgress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <View style={styles.container}>
       <View style={styles.scoreRow}>

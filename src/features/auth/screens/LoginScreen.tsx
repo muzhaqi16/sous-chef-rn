@@ -83,7 +83,7 @@ const BackReturnsToForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 export function LoginScreen(): React.JSX.Element {
   // The guard needs a navigator's route, which a test may render without.
   const inNavigator = !!React.use(NavigationContext);
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const { navigateToForgotPassword, navigateToSignUp } = useAuthNavigation();
   const authIsLoading = useAuthIsLoading();
   const isLoggingIn = authIsLoading;

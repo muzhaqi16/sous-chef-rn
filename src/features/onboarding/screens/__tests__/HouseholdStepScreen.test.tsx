@@ -1,5 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
@@ -19,6 +19,8 @@ import {
   useOnboardingProgressStore,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { onboardingScreens } from '../registration';
+
+const t = translateIn('onboarding');
 
 /** Offline, each answer is queued: the queue answers with no payload. */
 const queueing = () =>

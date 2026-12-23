@@ -1,7 +1,9 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { RecipeSearchInput } from '../RecipeSearchInput';
+
+const t = translateIn('recipes');
 
 const searchField = () =>
   screen.getByPlaceholderText(t('recipes.searchPlaceholder'));

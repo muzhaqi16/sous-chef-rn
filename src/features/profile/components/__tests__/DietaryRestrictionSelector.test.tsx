@@ -1,6 +1,6 @@
 'use no memo';
 import React from 'react';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   act,
   fireEvent,
@@ -23,6 +23,8 @@ import { SEARCH_QUIET_MS } from '#features/profile/ui/AvoidFoodSearch';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
 import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
+
+const t = translateIn('profile');
 
 const add = (section: string) =>
   screen.getByLabelText(t('labels.addNamed', { name: section }));

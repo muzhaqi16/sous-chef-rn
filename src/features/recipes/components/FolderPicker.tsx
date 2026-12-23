@@ -85,7 +85,7 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   protectedFolders,
   folderAction = null,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
   // One sheet at a time: a long-pressed folder hides the picker, the manage
   // sheet opens once the picker has closed, and the picker returns once the
@@ -229,7 +229,7 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
   allowCreate = true,
   folderAction = null,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');

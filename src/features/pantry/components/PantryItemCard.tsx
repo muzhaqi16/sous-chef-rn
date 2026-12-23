@@ -35,7 +35,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   pantryItemId,
   accessory,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const pantryItem = usePreservedPantryItem(pantryItemId);
 
   const { actions, swipeable } = usePantryActions();
@@ -114,6 +114,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     onRestock: itemActions.onRestock,
     onEdit: itemActions.onEdit,
     onDelete: onItemDelete ? () => onItemDelete(id) : undefined,
+    t,
   });
 
   return (

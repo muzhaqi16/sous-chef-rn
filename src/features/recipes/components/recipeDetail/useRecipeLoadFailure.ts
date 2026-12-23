@@ -24,7 +24,7 @@ export function useRecipeLoadFailure({
   hasRecipe,
   onRetry,
 }: RecipeLoadFailureInput): { value: DataState; empty: EmptyStateProps } {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const loadFailure = useOfflineAwareError(error ?? undefined, hasData);
   return {
     value: loadFailure.offline ? 'offline' : error ? 'error' : 'empty',

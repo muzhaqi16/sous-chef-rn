@@ -27,7 +27,7 @@ interface SelectorContentProps<T extends SelectableItem> {
 }
 
 const LoadingState = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   return (
     <Animated.View entering={FadeIn} style={styles.loadingContainer}>
       <ThemedActivityIndicator size="large" />
@@ -98,7 +98,7 @@ export const SelectorContent = <T extends SelectableItem>({
     listHeaderLeads = false,
     pagination,
   } = config;
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
 
   // This component renders only the scrollable list — the action buttons are
   // pinned by `ActionTray` via its `footer` prop. Scrolling is owned by the

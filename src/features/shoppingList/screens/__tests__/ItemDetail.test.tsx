@@ -21,13 +21,16 @@ import { shoppingListDetailScreens } from '../registration';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   AddedContext,
   ItemImageStatus,
   Priority,
 } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
+
+const t = translateIn('shoppingList');
+const tCatalog = translateIn('catalog');
 
 const ME = 'u1';
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
@@ -312,7 +315,9 @@ describe('ShoppingListItemDetail', () => {
         ),
       });
       await pricesShown(server);
-      expect(screen.getByText(t('storeShelfPrices.similarTitle'))).toBeTruthy();
+      expect(
+        screen.getByText(tCatalog('storeShelfPrices.similarTitle')),
+      ).toBeTruthy();
       expect(screen.getByText('Kroger Whole Milk')).toBeTruthy();
       expect(
         screen.getByTestId(catalogTestIDs.storeShelfSimilarPrice('s-kroger')),
@@ -491,12 +496,11 @@ describe('ShoppingListItemDetail', () => {
     openDetail(
       bread({ photo: { url: 'https://signed.example.com/our-bread.jpg' } }),
     );
-    expect(screen.getByLabelText(t('itemPhotos.householdPhoto'))).toHaveProp(
-      'source',
-      {
-        uri: 'https://signed.example.com/our-bread.jpg',
-      },
-    );
+    expect(
+      screen.getByLabelText(tCatalog('itemPhotos.householdPhoto')),
+    ).toHaveProp('source', {
+      uri: 'https://signed.example.com/our-bread.jpg',
+    });
   });
 
   it('omits the hero when the user has disabled images', () => {
@@ -566,12 +570,14 @@ describe('ShoppingListItemDetail', () => {
         },
       }),
     );
-    const flag = screen.getByLabelText(t('itemPhotos.pendingReviewAction'));
+    const flag = screen.getByLabelText(
+      tCatalog('itemPhotos.pendingReviewAction'),
+    );
 
     fireEvent.press(flag);
 
     expect(toastService.info).toHaveBeenCalledWith(
-      t('itemPhotos.pendingReviewBody'),
+      tCatalog('itemPhotos.pendingReviewBody'),
     );
   });
 

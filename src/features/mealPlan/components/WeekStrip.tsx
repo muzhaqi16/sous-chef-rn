@@ -43,7 +43,7 @@ export const WeekStrip: React.FC<WeekStripProps> = ({
   minDate,
   maxDate,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const textEnlarged = useTextEnlarged();
   const isDayDisabled = (day: Date) => {
     const dayStart = startOfDay(day);

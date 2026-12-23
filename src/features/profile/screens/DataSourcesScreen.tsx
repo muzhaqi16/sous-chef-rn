@@ -9,9 +9,9 @@ import { profileTestIDs } from '#features/profile/testIDs';
 
 interface DataSource {
   id: 'openFoodFacts' | 'usdaFoodDataCentral' | 'usdaFoodKeeper';
-  nameKey: TranslationKey;
-  providesKey: TranslationKey;
-  licenceKey: TranslationKey;
+  nameKey: TranslationKey<'profile'>;
+  providesKey: TranslationKey<'profile'>;
+  licenceKey: TranslationKey<'profile'>;
   url: string;
 }
 
@@ -42,7 +42,7 @@ const SOURCES: readonly DataSource[] = [
 ];
 
 export const DataSourcesScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
 
   return (
     <SubScreen

@@ -38,7 +38,7 @@ export function usePantryItemActions({
   removeItem,
   navigateTo,
 }: UsePantryItemActionsOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { restock } = usePantryRestock(pantryId);
   // Single state for all modals — only one can be open at a time
   const [activeModal, setActiveModal] = useState<ActiveModal>(CLOSED_MODAL);

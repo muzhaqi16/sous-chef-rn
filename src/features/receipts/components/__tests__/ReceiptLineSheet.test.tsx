@@ -520,9 +520,7 @@ describe('a receipt line that counts packages', () => {
     fireEvent.changeText(screen.getByTestId(SIZE_UNIT), '');
     await save();
 
-    expect(
-      screen.getByText(tPantry('packageSize.unitRequired')),
-    ).toBeOnTheScreen();
+    expect(screen.getByText(t('packageSize.unitRequired'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 

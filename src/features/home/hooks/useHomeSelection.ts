@@ -5,7 +5,7 @@
  */
 
 import { alertService } from '#services/alertService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { defaultPantryOf } from '#domain/homePantries';
 import { useMarkHomeAsDefault } from '#features/home/hooks/useMarkHomeAsDefault';
 import { isDefaultHomeSyncPending } from '#features/home/store/useDefaultHomeSyncStore';
@@ -22,6 +22,8 @@ import {
 } from '#store/accessors';
 import type { HomeListing } from '#entities/home/domain/home';
 import { heldDefaultPantryId } from '#entities/home/homeData';
+
+const t = translateIn('home');
 
 interface UseHomeSelectionOptions {
   homes: readonly HomeListing[];

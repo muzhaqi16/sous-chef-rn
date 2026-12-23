@@ -22,7 +22,7 @@ import { CodeEntryForm } from '#components/organisms/CodeEntryForm';
 export const JoinByShareCodeScreen: React.FC<
   StaticScreenProps<{ shareCode?: string } | undefined>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { toShoppingListMain } = useAppNavigation();
   const initialCode = route.params?.shareCode ?? '';
 
@@ -104,7 +104,7 @@ export const JoinByShareCodeScreen: React.FC<
           defaultCode={initialCode}
           placeholder={t('shoppingListScreens.joinCodePlaceholder')}
           submitLabel={t('shoppingListScreens.joinButton')}
-          requiredMessage="shoppingListScreens.joinEmptyCodeError"
+          requiredMessage={() => t('shoppingListScreens.joinEmptyCodeError')}
           onSubmit={handleJoin}
           submitting={joining}
         />

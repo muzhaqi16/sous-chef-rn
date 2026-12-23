@@ -30,7 +30,7 @@ import type { CatalogFetchStatus } from '#entities/recipe/domain/recipe';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { recordOpenedCatalogRecipe } from '#features/recipes/store/openedCatalogRecipes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import {
@@ -60,6 +60,9 @@ import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { kitTestIDs } from '#components/testIDs';
 import { recipeDetailScreens } from '../../registration';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('recipes');
+const tShoppingList = translateIn('shoppingList');
 
 const ME = 'user-1';
 
@@ -653,11 +656,13 @@ describe('its ingredients', () => {
     const user = userEvent.setup();
 
     await user.press(screen.getByText(t('recipes.addAll')));
-    await user.press(screen.getByText(t('shoppingListPicker.newList')));
+    await user.press(
+      screen.getByText(tShoppingList('shoppingListPicker.newList')),
+    );
 
     expect(
       screen.getByPlaceholderText(
-        t('shoppingListPicker.newListNamePlaceholder'),
+        tShoppingList('shoppingListPicker.newListNamePlaceholder'),
       ).props.value,
     ).toBe('Lasagna');
   });

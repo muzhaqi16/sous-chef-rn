@@ -3,7 +3,9 @@ import { useRemoveListLines } from '#features/shoppingList/offline/listWrites';
 import { requirePlatform } from '#platform/install';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('shoppingList');
 
 interface UseShoppingListActionsOptions {
   currentListId: string | undefined;

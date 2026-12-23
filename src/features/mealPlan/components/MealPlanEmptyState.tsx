@@ -22,7 +22,7 @@ export const MealPlanEmptyState: React.FC<MealPlanEmptyStateProps> = ({
   onPlanDinners,
   measureMain,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const withoutAccount = useUsesWithoutAccount();
   const create: EmptyStateAction = {
     label: t('mealPlanEmpty.createFirst'),

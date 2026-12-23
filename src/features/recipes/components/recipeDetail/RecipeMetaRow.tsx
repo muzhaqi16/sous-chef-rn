@@ -10,7 +10,7 @@ import { formatMonthDayYear } from '#utils/formatters/date';
 /** The cooking history in one line; null before a first cook. */
 function cookedSummary(
   { count, lastCookedAt }: RecipeCooked,
-  t: TranslateFn,
+  t: TranslateFn<'recipes'>,
 ): string | null {
   if (count === 0) return null;
   if (!lastCookedAt) return t('recipes.cookedCount', { count });
@@ -48,7 +48,7 @@ export const RecipeMetaRow: React.FC<RecipeMetaRowProps> = ({
   recipe,
   cooked,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const healthScore =
     recipe.healthScore != null && !isNaN(recipe.healthScore)
       ? recipe.healthScore

@@ -2,7 +2,9 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { RecipeEnrichment } from '../RecipeEnrichment';
 import { RecipeStatus } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('recipes');
 
 const NUTRITION = {
   calories: 420,

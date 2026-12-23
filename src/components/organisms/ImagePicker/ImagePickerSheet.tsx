@@ -25,7 +25,7 @@ export const ImagePickerSheet: React.FC<ImagePickerSheetProps> = ({
   onCamera,
   onLibrary,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const chosen = useRef<(() => void) | null>(null);
 
   const choose = (action: () => void) => {

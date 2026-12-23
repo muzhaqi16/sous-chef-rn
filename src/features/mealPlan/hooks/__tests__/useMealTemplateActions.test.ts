@@ -27,11 +27,13 @@ import {
   CreateMealTemplateDocument,
   DeleteMealTemplateDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { useMealTemplateActions } from '../useMealTemplateActions';
+
+const t = translateIn('mealPlan');
 
 const TEMPLATE_ID = 'template-1';
 

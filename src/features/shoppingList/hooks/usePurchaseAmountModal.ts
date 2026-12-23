@@ -45,7 +45,7 @@ export function usePurchaseAmountModal(
   options: UsePurchaseAmountModalOptions,
 ): UsePurchaseAmountModalResult {
   const { items, recordPurchase } = options;
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const [visible, setVisible] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);

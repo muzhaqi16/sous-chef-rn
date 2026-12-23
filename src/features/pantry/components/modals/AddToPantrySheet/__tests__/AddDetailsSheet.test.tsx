@@ -18,7 +18,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import {
   StorageState,
@@ -42,6 +42,8 @@ import {
   addPantryItemDefaults,
   addPantryItemSchema,
 } from '../addPantryItemFormConfig';
+
+const t = translateIn('pantry');
 
 type Props = React.ComponentProps<typeof AddDetailsSheet>;
 

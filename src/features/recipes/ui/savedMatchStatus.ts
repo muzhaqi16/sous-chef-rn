@@ -3,7 +3,10 @@ import type { Translate } from '#i18n/types';
 import { cappedNames } from '#utils/cappedNames';
 import type { MatchStatus } from './matchStatus';
 
-const listed = (names: readonly string[], translate: Translate): string => {
+const listed = (
+  names: readonly string[],
+  translate: Translate<'recipes'>,
+): string => {
   const { shown, remainder } = cappedNames(names);
   return remainder > 0
     ? translate('dietaryAlerts.andMore', { label: shown, count: remainder })
@@ -13,7 +16,7 @@ const listed = (names: readonly string[], translate: Translate): string => {
 /** Where a saved recipe stands for the pantry it was judged against. */
 export function savedMatchStatus(
   match: SavedVerdict,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): MatchStatus {
   if (match === 'leftOut') {
     return { lines: [translate('recipes.notCheckedYet')], tone: 'neutral' };

@@ -28,5 +28,10 @@
       "allDoneTitle": "Ya tienes lo básico",
       "allDoneBody": "Todo lo demás está a un toque de aquí."
     }
+  },
+  "pantryScreen": {
+    "expiringCount": "{{count}} por vencer",
+    "expiredCount": "{{count}} caducados",
+    "lowStockCount": "{{count}} poca existencia"
   }
 }

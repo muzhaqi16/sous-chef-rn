@@ -105,7 +105,7 @@ describe('expiryLabel', () => {
     ['it', 'Scade tra 3 giorni', 'Scaduto 1 giorno fa'],
     ['sq', 'Skadon për 3 ditë', 'Skaduar 1 ditë më parë'],
   ])('%s pluralises both counted states', (locale, inThree, oneAgo) => {
-    const translate: Translate = getI18n().getFixedT(locale);
+    const translate: Translate<'common'> = getI18n().getFixedT(locale);
     expect(expiryLabel(expiryFromDays(3, null), translate)).toBe(inThree);
     expect(expiryLabel(expiryFromDays(-1, null), translate)).toBe(oneAgo);
   });

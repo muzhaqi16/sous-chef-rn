@@ -27,7 +27,6 @@ import {
 } from '#features/pantry/ui/packageContentsRules';
 
 const t = translateIn('barcode');
-const tPantry = translateIn('pantry');
 
 export interface ScanAmountFormValues extends PackageContentsValues {
   quantityInput: string;
@@ -49,7 +48,7 @@ const AS_DECIMAL: QuantityDisplayOptions = { notation: 'decimal' };
 export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
   quantityInput: quantityRule(() => t('barcode.amount.quantityInvalid')).test(
     'whole-packages',
-    () => tPantry('packageSize.wholePackages'),
+    () => t('packageSize.wholePackages'),
     (value, context: { parent: ScanAmountFormValues }) =>
       isWholeWhenSized(
         value,
@@ -76,7 +75,7 @@ export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
     .defined()
     .test(
       'size-unit-picked',
-      () => tPantry('packageSize.unitRequired'),
+      () => t('packageSize.unitRequired'),
       (value, context: { parent: ScanAmountFormValues }) =>
         isPickedWhenSized(
           value,

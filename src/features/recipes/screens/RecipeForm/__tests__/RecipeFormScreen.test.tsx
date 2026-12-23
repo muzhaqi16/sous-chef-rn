@@ -21,7 +21,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { requirePlatform } from '#platform/install';
 import { isRecord } from '#utils/isRecord';
@@ -54,6 +54,8 @@ import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import type { RecipeFormState } from '#features/recipes/types';
 import { recipeDetailScreens } from '../../registration';
 import { recipeFormDefaults, recipeFormSchema } from '../recipeFormConfig';
+
+const t = translateIn('recipes');
 
 /** The screen the form was opened from, beneath it until it leaves. */
 const opener = () =>

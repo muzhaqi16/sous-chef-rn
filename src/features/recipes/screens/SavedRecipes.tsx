@@ -48,7 +48,7 @@ const getItemType = () => 'item';
 
 const SavedRecipesContent: React.FC = () => {
   useScreenTransition('SavedRecipes');
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
   const { toRecipeDetail } = useAppNavigation();
   const listInset = useScreenListInset({ belowControls: true });
@@ -356,7 +356,7 @@ const SavedRecipesContent: React.FC = () => {
 };
 
 export const SavedRecipes: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

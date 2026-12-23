@@ -1,8 +1,10 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { NotificationItem } from '../NotificationItem';
 import type { Notification } from '#features/notifications/domain/notification';
+
+const t = translateIn('notifications');
 
 // A day after the notification was sent.
 const NOW = new Date('2026-03-02T12:00:00Z');

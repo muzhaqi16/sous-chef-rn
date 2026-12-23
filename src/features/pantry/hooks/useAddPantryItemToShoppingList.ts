@@ -10,7 +10,7 @@ export type AddToListOutcome = 'kept' | 'reverted';
  * list and every row to a list picked in the moment.
  */
 export function useAddPantryItemToShoppingList() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { addRow } = useAddShoppingRows();
 
   const addToList = async (

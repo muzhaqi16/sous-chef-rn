@@ -2,6 +2,7 @@ import {
   deleteAction,
   editAction,
 } from '#components/organisms/SwipeableItem/commonActions';
+import type { TranslateFn } from '#i18n';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 
 /**
@@ -16,19 +17,21 @@ export const pantrySwipeActions = ({
   onRestock,
   onEdit,
   onDelete,
+  t,
 }: {
   onConsume?: () => void;
   onWaste?: () => void;
   onRestock?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  t: TranslateFn<'pantry'>;
 }): { left: SwipeAction[]; right: SwipeAction[] } => {
   const left: SwipeAction[] = [];
   if (onConsume)
     left.push({
       key: 'consume',
       icon: 'restaurant-outline',
-      labelKey: 'swipeActions.consume',
+      label: t('swipeActions.consume'),
       onPress: onConsume,
       haptic: false,
     });
@@ -36,7 +39,7 @@ export const pantrySwipeActions = ({
     left.push({
       key: 'waste',
       icon: 'warning-outline',
-      labelKey: 'swipeActions.recordWaste',
+      label: t('swipeActions.recordWaste'),
       onPress: onWaste,
       haptic: false,
     });
@@ -44,14 +47,14 @@ export const pantrySwipeActions = ({
     left.push({
       key: 'restock',
       icon: 'add-circle-outline',
-      labelKey: 'labels.restock',
+      label: t('labels.restock'),
       onPress: onRestock,
       haptic: false,
     });
 
   const right: SwipeAction[] = [];
-  if (onEdit) right.push(editAction(onEdit));
-  if (onDelete) right.push(deleteAction(onDelete));
+  if (onEdit) right.push(editAction(t('labels.edit'), onEdit));
+  if (onDelete) right.push(deleteAction(t('labels.delete'), onDelete));
 
   return { left, right };
 };

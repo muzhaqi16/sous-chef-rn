@@ -3,11 +3,13 @@
 import { useStore } from '#store';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheetAutocompleteInput } from '#features/catalog/components/BottomSheetAutocompleteInput';
+
+const t = translateIn('catalog');
 
 interface TestItem {
   id: string;

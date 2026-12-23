@@ -19,7 +19,6 @@
       "body": "Ruhet vetëm teksti i faturës, pa numrat e kartës e të besnikërisë.",
       "bodyText": "Telefoni yt nuk e lexoi dot vetë këtë faturë, ndaj teksti i saj dërgohet për t’u lexuar, pa numrat e kartës e të besnikërisë.",
       "bodyDevice": "U lexua në telefonin tënd, ndaj nuk u dërgua asgjë. Numrat e kartës dhe të besnikërisë hiqen nga ajo që ruhet.",
-      "scanAnother": "Skano një faturë tjetër",
       "review_one": "Shqyrto {{count}} artikull",
       "review_other": "Shqyrto {{count}} artikuj",
       "reading": "Po dallohen produktet…",
@@ -179,10 +178,6 @@
       "bodyUnmasked": "Fotot lexohen më saktë se teksti. Dërgohet e gjithë fatura, dhe fshihet sapo të lexohet. Përgjigjja jote vlen në çdo pajisje ku je identifikuar me llogarinë tënde, dhe mund ta ndryshosh te Cilësimet e aplikacionit.",
       "send": "Dërgo fotot",
       "textOnly": "Vetëm tekst"
-    },
-    "photoSetting": {
-      "title": "Dërgo fotot e faturave që telefoni yt nuk i lexon dot",
-      "description": "Ato lexohen më saktë nga fotot, të cilat fshihen pasi lexohen. Kur është çaktivizuar, dërgohet vetëm teksti i faturës."
     }
   }
 }

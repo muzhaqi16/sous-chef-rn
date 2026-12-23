@@ -20,7 +20,7 @@ import {
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
-import { changeLanguage, t } from '#i18n';
+import { changeLanguage, translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -31,6 +31,8 @@ import {
   type PantryItemActions,
 } from '../PantryActionsContext';
 import { PantryItemCard } from '../PantryItemCard';
+
+const t = translateIn('pantry');
 
 const defaultActions = {
   onItemPress: jest.fn(),

@@ -35,7 +35,7 @@ export const RecurringSection: React.FC<RecurringSectionProps> = ({
   recurringPattern,
   setShowPatternPicker,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   if (!listId || !canEdit) return null;
 
   return (

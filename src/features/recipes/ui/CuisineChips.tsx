@@ -22,7 +22,7 @@ export const CuisineChips: React.FC<CuisineChipsProps> = ({
   selected,
   onToggle,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [showAll, setShowAll] = useState(false);
   const cuisinesToShow = showAll ? getAllCuisineOptions() : POPULAR_CUISINES;
 

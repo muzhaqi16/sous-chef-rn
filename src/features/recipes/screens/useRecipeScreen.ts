@@ -7,7 +7,7 @@ import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { filterByTerm } from '#hooks/search/useLocalSearch';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { t as tGlobal } from '#i18n';
+import { translateIn } from '#i18n';
 import { useRecipeDiscovery } from '#features/recipes/hooks/useRecipeDiscovery';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useRecipeFilters } from '#features/recipes/hooks/useRecipeFilters';
@@ -25,6 +25,8 @@ import {
   acceptedIngredientNames,
 } from '#domain/catalogRecipes';
 import { toDisplayItems, type DisplayItem } from './recipeDisplayItems';
+
+const tGlobal = translateIn('recipes');
 
 /** Says why a search showed less than it could, in the screen's words. */
 function presentSearchOutcome(outcome: SearchOutcome): void {
@@ -63,7 +65,7 @@ function presentSearchOutcome(outcome: SearchOutcome): void {
 }
 
 export function useRecipeScreen() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const unavailable = useUnavailableReason();
   const needsAccount = unavailable === 'needsAccount';
 

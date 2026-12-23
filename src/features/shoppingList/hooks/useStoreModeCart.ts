@@ -21,7 +21,7 @@ export function useStoreModeCart(
   listId: string | undefined,
   scanned: ScannedProductRef & { variationId?: string },
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   // The lines the device holds, so a shelf with no signal still matches.
   const rows = useRowListLines(listId ?? null);
   const recordsIn = useListCurrency(listId);

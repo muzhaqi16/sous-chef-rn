@@ -7,10 +7,12 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { MultiImagePicker } from '#features/catalog/components/MultiImagePicker';
 import type { SelectedImage } from '#features/catalog/types';
+
+const t = translateIn('catalog');
 
 const defaultProps = {
   images: [] as SelectedImage[],

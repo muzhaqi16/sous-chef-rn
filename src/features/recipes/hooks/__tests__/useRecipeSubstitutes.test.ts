@@ -14,11 +14,13 @@ import {
   DietaryAlertState,
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { replaceSelectedHome } from '#store/accessors';
 import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
 import { useRecipeData } from '../useRecipeData';
 import { useRecipeSubstitutes } from '../useRecipeSubstitutes';
+
+const t = translateIn('recipes');
 
 const CUP = namedUnit('cup');
 const TBSP = namedUnit('tbsp');

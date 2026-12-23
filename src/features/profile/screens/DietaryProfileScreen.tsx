@@ -32,7 +32,7 @@ import { motion } from '#theme/motion';
 import { DataStateView } from '#components/organisms/DataStateView';
 
 export const DietaryProfileScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const {
     editableProfile: profile,
     loading,

@@ -47,7 +47,7 @@ export interface PantryUsage {
 
 /** A use or a waste of a stack, local-first: one usage write either way. */
 export function useRecordPantryUsage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const inTrackingUnit = useInTrackingUnit();
   // Replays as the canonical mutation, deduped by its write's id.
   // The sheet holds an amount to the stock it reads, so the server refuses one

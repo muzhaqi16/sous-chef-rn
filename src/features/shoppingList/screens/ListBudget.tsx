@@ -21,7 +21,7 @@ const ListBudgetContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
 }) => {
   useScreenTransition('ListBudget');
   const { listId } = route.params;
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const budget = useListBudget(listId);
   const { list } = budget;
 
@@ -57,7 +57,7 @@ const ListBudgetContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
 };
 
 export const ListBudget: typeof ListBudgetContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

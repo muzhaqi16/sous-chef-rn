@@ -11,12 +11,14 @@ import {
 import type { Seed } from '#/test-utils/builders/seed';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
 import { clockAt } from '#/test-utils/clockAt';
+
+const t = translateIn('mealPlan');
 
 const TODAY = new Date();
 

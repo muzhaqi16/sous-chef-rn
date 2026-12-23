@@ -304,7 +304,7 @@ describe('a scan in store mode', () => {
     expect(server.requestsFor(StoreShelfPricesDocument)).toEqual([
       { itemId: ITEM.id },
     ]);
-    expect(screen.getByText(tCatalog('storeShelfPrices.title'))).toBeTruthy();
+    expect(screen.getByText(t('storeShelfPrices.title'))).toBeTruthy();
     expect(
       screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
     ).toBeTruthy();

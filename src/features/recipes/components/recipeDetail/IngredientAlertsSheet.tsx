@@ -43,7 +43,7 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
   onAdd,
   onDismiss,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
   return (
     <Sheet

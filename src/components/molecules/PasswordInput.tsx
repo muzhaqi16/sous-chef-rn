@@ -24,7 +24,7 @@ const AUTOFILL: Record<
 };
 
 /** A caller's own `placeholder` replaces it. */
-const PLACEHOLDER: Record<PasswordPurpose, TranslationKey> = {
+const PLACEHOLDER: Record<PasswordPurpose, TranslationKey<'common'>> = {
   current: 'auth.passwordPlaceholder',
   new: 'auth.createPasswordPlaceholder',
 };
@@ -44,7 +44,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
   showToggle = true,
   ...props
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const [visible, setVisible] = useState(false);
   // if showToggle is false, always hide the password
   if (!showToggle) {

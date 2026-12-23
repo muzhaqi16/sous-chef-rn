@@ -53,7 +53,7 @@ type DietaryRestrictionSelectorProps = {
 export const DietaryRestrictionSelector: React.FC<
   DietaryRestrictionSelectorProps
 > = ({ existingRestrictions, onAdd, onRemove, onChangeDiets, sheets }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
 
   // Saving states
   const [isSavingDiets, setIsSavingDiets] = useState(false);

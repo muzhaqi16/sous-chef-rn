@@ -14,7 +14,8 @@ import { MAX_MONEY, MAX_QUANTITY, MAX_TAG_LENGTH } from '#domain/entryLimits';
  * yup calls this when the rule fails, after any language change.
  */
 export const lazyMessage =
-  (key: TranslationKey, options?: Record<string, unknown>) => (): string =>
+  (key: TranslationKey<'common'>, options?: Record<string, unknown>) =>
+  (): string =>
     t(key, options);
 
 // --- shared helpers ----------------------------------------------------------

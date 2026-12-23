@@ -23,7 +23,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 const badgeOf = (
   line: SavingsLine,
-  t: TranslateFn,
+  t: TranslateFn<'shoppingList'>,
 ): BadgeContent | undefined => {
   switch (line.kind) {
     case 'similar':
@@ -37,7 +37,10 @@ const badgeOf = (
 };
 
 /** The list store's price for the line, and the gap where both are on the shelf. */
-const comparisonOf = (line: SavingsLine, t: TranslateFn): string | null => {
+const comparisonOf = (
+  line: SavingsLine,
+  t: TranslateFn<'shoppingList'>,
+): string | null => {
   if (!line.atListStore) return null;
   const there = t('listSavings.atListStore', { price: line.atListStore });
   if (!line.difference) return there;
@@ -49,7 +52,7 @@ const comparisonOf = (line: SavingsLine, t: TranslateFn): string | null => {
 };
 
 /** A line's facts, one to a row line: the product, why it's estimated, the gap, its age. */
-const detailsOf = (line: SavingsLine, t: TranslateFn) => ({
+const detailsOf = (line: SavingsLine, t: TranslateFn<'shoppingList'>) => ({
   product: line.product,
   estimated: line.kind === 'estimated' ? t('listSavings.estimatedHint') : null,
   comparison: comparisonOf(line, t),
@@ -66,7 +69,7 @@ export const StoreSavingsItems: React.FC<
 > = ({ route }) => {
   useScreenTransition('StoreSavingsItems');
   const { listId, storeKey } = route.params;
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const readingSystem = useReadingSystem();
   const { toShoppingListItemDetail } = useAppNavigation();
   const { store, loading, retry } = useStoreSavingsLines(listId, storeKey);

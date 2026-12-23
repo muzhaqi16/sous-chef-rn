@@ -51,7 +51,7 @@ function ShoppingListAddContent({
   onItemAdded,
   guide,
 }: ShoppingListAddContentProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { addItem } = useAddToShoppingList({ shoppingListId });
   const showImages = useShowShoppingListImages();
 

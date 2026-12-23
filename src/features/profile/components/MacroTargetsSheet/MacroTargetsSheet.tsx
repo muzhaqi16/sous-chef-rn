@@ -79,7 +79,7 @@ const seedOf = (initial: MacroTargetsInitial): MacroTargetsFormValues => ({
 const MacroTargetsForm: React.FC<
   Pick<MacroTargetsSheetProps, 'onClose' | 'onSave' | 'initialValues'>
 > = ({ onClose, onSave, initialValues }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
 
   const {
     control,

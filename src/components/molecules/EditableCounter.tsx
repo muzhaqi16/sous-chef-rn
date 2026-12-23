@@ -59,7 +59,7 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   submitBehavior,
   onSubmitEditing,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const field = useLabelledField({
     label,
     required,

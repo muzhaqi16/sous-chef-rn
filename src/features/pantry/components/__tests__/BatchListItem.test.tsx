@@ -11,8 +11,10 @@ import {
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { ExpiryKind } from '#domain/expiry';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { BatchListItem } from '../BatchListItem';
+
+const t = translateIn('pantry');
 
 type RowProps = Omit<React.ComponentProps<typeof BatchListItem>, 'batch'>;
 

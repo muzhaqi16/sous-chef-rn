@@ -51,7 +51,7 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
   onCreateLocation,
   creating = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const {
     control,
     handleSubmit,

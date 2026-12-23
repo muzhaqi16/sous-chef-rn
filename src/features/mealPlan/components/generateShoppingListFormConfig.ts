@@ -1,5 +1,7 @@
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+
+const t = translateIn('mealPlan');
 
 type Destination = 'new' | 'existing';
 
@@ -30,6 +32,6 @@ export const generateShoppingListSchema: ObjectSchema<GenerateShoppingListFormVa
       .when('mode', {
         is: 'existing',
         then: schema =>
-          schema.required(lazyMessage('generateShoppingList.selectListLabel')),
+          schema.required(() => t('generateShoppingList.selectListLabel')),
       }),
   });

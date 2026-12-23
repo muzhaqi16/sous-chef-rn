@@ -160,7 +160,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   listHeaderComponent,
   showImages,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const permissions = useShoppingListItemPermissions();
   const layout = useWindowDimensions();
   const tour = useFirstShopTourContext();

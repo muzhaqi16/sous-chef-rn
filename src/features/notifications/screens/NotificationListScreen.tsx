@@ -30,7 +30,7 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 
 export const NotificationListScreen: React.FC = () => {
   useScreenTransition('NotificationListScreen');
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate header={{ title: t('labels.notifications'), back: goBack }}>
@@ -47,7 +47,7 @@ export const NotificationListScreen: React.FC = () => {
 const NotificationFeed: React.FC<{
   onAction: (notification: Notification) => void;
 }> = ({ onAction }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const listInset = useScreenListInset({ belowControls: true });
   const { toNotificationDestination, toNotificationSettings } =
     useAppNavigation();

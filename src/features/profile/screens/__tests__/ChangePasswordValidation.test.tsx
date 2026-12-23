@@ -2,8 +2,10 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
+
+const t = translateIn('profile');
 
 /**
  * react-hook-form writes back only the changed field's error, so a rule left

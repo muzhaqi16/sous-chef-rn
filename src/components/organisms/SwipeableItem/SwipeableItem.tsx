@@ -75,7 +75,7 @@ const SwipeableItemComponent: React.FC<SwipeableItemProps> = ({
   enabled = true,
   dragOffset = DEFAULT_DRAG_OFFSET,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   // Fewer actions = smaller threshold, for a more natural swipe.
   const computedLeftThreshold = leftActions.length <= 1 ? 60 : leftThreshold;
   const computedRightThreshold = rightActions.length <= 1 ? 60 : rightThreshold;
@@ -152,7 +152,7 @@ const SwipeableItemComponent: React.FC<SwipeableItemProps> = ({
   }
 
   const accessibilityActions: AccessibilityActionInfo[] = allActions.map(
-    action => ({ name: action.key, label: t(action.labelKey) }),
+    action => ({ name: action.key, label: action.label }),
   );
 
   const handleAccessibilityAction = (event: AccessibilityActionEvent) => {

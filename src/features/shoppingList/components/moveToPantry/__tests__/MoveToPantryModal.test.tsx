@@ -27,10 +27,13 @@ import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/compone
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { PIECE_REF } from '#entities/unit/domain/unit';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
 import { localizeNumericHint } from '#utils/formatters/number';
+
+const t = translateIn('shoppingList');
+const tPantry = translateIn('pantry');
 
 const LINE_ID = 'sli-1';
 const SIZE_UNIT = shoppingListTestIDs.moveToPantryPackageSizeUnit;
@@ -121,7 +124,7 @@ const totalPaidInput = () =>
     localizeNumericHint('0.00'),
   );
 const packageSizeInput = () =>
-  within(labelledField(t('packageSize.eachHolds'))).getByPlaceholderText(
+  within(labelledField(tPantry('packageSize.eachHolds'))).getByPlaceholderText(
     localizeNumericHint(t('labels.eG145')),
   );
 

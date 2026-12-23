@@ -59,7 +59,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   onDelete,
   deleting,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const withoutAccount = useUsesWithoutAccount();
   const money = useMoney();
   const apiUnavailable = useIsApiUnavailable();

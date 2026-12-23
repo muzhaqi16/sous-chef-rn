@@ -16,7 +16,7 @@ interface RecipeBasicFieldsProps {
 export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
   control,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   return (
     <>
       <Controller

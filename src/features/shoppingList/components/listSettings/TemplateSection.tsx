@@ -32,7 +32,7 @@ export const TemplateSection: React.FC<TemplateSectionProps> = ({
   name,
   templateName,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   if (!listId || !canEdit) return null;
 
   return (

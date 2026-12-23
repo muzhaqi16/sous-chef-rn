@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
 import { anAccount } from '#/test-utils/builders/account';
@@ -27,6 +27,8 @@ import {
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { navigationRef } from '#services/NavigationService';
 import { notificationScreens } from '../registration';
+
+const t = translateIn('notifications');
 
 type More = Omit<NotificationSeed, 'id'>;
 

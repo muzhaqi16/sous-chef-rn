@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { errorService } from '#services/errorService';
 import { typedItemRef } from '#utils/refInput';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
@@ -30,6 +30,8 @@ import type {
   RecountUnits,
   StatedUse,
 } from '#features/pantry/types';
+
+const t = translateIn('pantry');
 
 type PantryItemForActions =
   | {

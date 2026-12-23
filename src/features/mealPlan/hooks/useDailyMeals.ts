@@ -24,7 +24,7 @@ export function useDailyMeals(
   meals: readonly PlannedMeal[],
   selectedDate: Date,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   // A meal's day is a `LocalDate` key: compared as one, never through an
   // instant, which reads the key as UTC midnight.
   const selectedDay = toDateKey(selectedDate);

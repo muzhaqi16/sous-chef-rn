@@ -10,7 +10,9 @@ import {
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { QuantityEditSheet } from '../QuantityEditSheet';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('shoppingList');
 
 type QuantityEditSheetProps = React.ComponentProps<typeof QuantityEditSheet>;
 type QuantityEditSheetItem = NonNullable<QuantityEditSheetProps['item']>;

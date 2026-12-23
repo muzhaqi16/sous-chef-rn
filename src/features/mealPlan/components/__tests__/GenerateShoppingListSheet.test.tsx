@@ -10,9 +10,11 @@ import {
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { GenerateShoppingListSheet } from '../GenerateShoppingListSheet';
+
+const t = translateIn('mealPlan');
 
 type SheetProps = React.ComponentProps<typeof GenerateShoppingListSheet>;
 

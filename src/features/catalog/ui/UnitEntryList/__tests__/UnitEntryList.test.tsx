@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { UnitEntryList, type UnitEntry } from '../UnitEntryList';
+
+const t = translateIn('catalog');
 
 const reported = jest.fn<void, [UnitEntry[]]>();
 

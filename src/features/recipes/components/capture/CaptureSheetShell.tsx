@@ -65,7 +65,7 @@ export const CaptureFormFrame: React.FC<CaptureFormFrameProps> = ({
   onSend,
   children,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const unavailable = useIsApiUnavailable();
 
   return (

@@ -16,11 +16,13 @@ import {
 } from '#/test-utils/builders/shelfPrice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { formatMonthDay } from '#utils/formatters/date';
 import { formatCurrency } from '#utils/formatters/number';
 import { StoreShelfPricesDocument } from '../useStoreShelfPrices.generated';
 import { useStoreShelfPrices } from '../useStoreShelfPrices';
+
+const t = translateIn('catalog');
 
 const usd = (amount: number) => formatCurrency(amount, 'USD', 2);
 

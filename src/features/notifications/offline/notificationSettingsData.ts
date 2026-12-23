@@ -7,13 +7,15 @@ import type { AccountRow } from '#entities/account/accountRows.generated';
 import type { UpdateNotificationPreferencesInput } from '#graphql/generated/schemaTypes';
 import { useAccount } from '#entities/account/accountData';
 import { useAccountRow } from '#entities/account/accountRow';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { useAccountUser } from '#store/useAppStore';
 import {
   UNSTATED_SETTINGS,
   type NotificationSettings,
 } from '#features/notifications/domain/notificationSettings';
+
+const t = translateIn('notifications');
 
 type Preferences = NonNullable<AccountRow['notificationPreferences']>;
 

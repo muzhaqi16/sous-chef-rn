@@ -6,7 +6,7 @@ export const DEFAULT_WASTE_REASON: WasteReason = 'EXPIRED';
 
 /** Why food went to waste, as every waste picker offers it, the likeliest first. */
 export const WASTE_REASON_OPTIONS: ReadonlyArray<{
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'pantry'>;
   value: WasteReason;
 }> = [
   { labelKey: 'labels.expired', value: 'EXPIRED' },

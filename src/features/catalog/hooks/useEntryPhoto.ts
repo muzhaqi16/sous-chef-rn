@@ -19,7 +19,7 @@ export function useEntryPhoto(
   homeId: string | null | undefined,
   itemId: string | null | undefined,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { uploadOne } = useImageUpload();
   const [updatePhoto] = useMutation(UpdateHomeItemPhotoDocument);
   const [busy, setBusy] = useState(false);

@@ -25,7 +25,7 @@ interface EntryPhotoSheetProps {
 
 interface Choice {
   key: string;
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'catalog'>;
   icon: IconName;
   testID: string;
   onPress: () => void;
@@ -42,7 +42,7 @@ export const EntryPhotoSheet: React.FC<EntryPhotoSheetProps> = ({
   hasHouseholdPhoto,
   onPickItemPhoto,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { takePhoto, pickPhoto } = usePhotoCapture();
   const { setOwnPhoto, revertToCatalogPhoto, busy } = entryPhoto;
 

@@ -27,7 +27,7 @@ import { useToday } from '#hooks/app/useToday';
  */
 function expiryColumnOf(
   expiry: ExpiryReading | null,
-  t: TranslateFn,
+  t: TranslateFn<'pantry'>,
 ): { header: string; value: string } {
   if (!expiry) {
     return {
@@ -61,7 +61,7 @@ interface PantryItemQuantitySectionProps {
 export const PantryItemQuantitySection: React.FC<
   PantryItemQuantitySectionProps
 > = ({ item, quantityText }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const today = useToday();
   const reading = readExpiry(item.expiresOn, item.expiryKind, today);
   const expiry = expiryColumnOf(reading, t);

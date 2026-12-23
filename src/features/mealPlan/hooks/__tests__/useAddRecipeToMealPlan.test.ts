@@ -9,10 +9,12 @@ import {
 import type { Seed } from '#/test-utils/builders/seed';
 import { useHeldRecipe } from '#entities/recipe/heldRecipes';
 import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { toDateKey } from '#domain/dateKey';
 import { useAddRecipeToMealPlan } from '../useAddRecipeToMealPlan';
+
+const t = translateIn('mealPlan');
 
 /** The device's day `offset` days from today, at `hours:minutes`. */
 const dayFrom = (offset: number, hours = 12, minutes = 0): Date => {

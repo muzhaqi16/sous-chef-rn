@@ -47,7 +47,7 @@ interface TabItemProps {
   /** Icons for this tab, from the owning feature's manifest. */
   icon?: TabIconPair;
   /** The label's i18n key, from the owning feature's manifest. */
-  titleKey?: TranslationKey;
+  titleKey?: TranslationKey<'common'>;
   showLabel: boolean;
   /**
    * The share of its size every label is drawn at, so all five match: `null`
@@ -76,7 +76,7 @@ export const TabItem: React.FC<TabItemProps> = ({
   activeTabIndex,
   tabIndex,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const iconScale = useSharedValue(isFocused ? 1.2 : 1);
 
   useAnimatedReaction(

@@ -52,7 +52,7 @@ const SaveAsTemplateForm: React.FC<SaveAsTemplateFormProps> = ({
   onSave,
   saving,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const categoryOptions: ChipOption<TemplateCategory>[] =
     TEMPLATE_CATEGORIES.map(key => ({
       key,

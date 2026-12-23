@@ -39,7 +39,7 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
   onSwipeableWillOpen,
   onSwipeableClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>

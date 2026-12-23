@@ -49,7 +49,7 @@ const SuggestionRow = ({
   showImages,
   quickAddTestID,
 }: SuggestionRowProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   return (
     <RowCard>
@@ -74,7 +74,7 @@ const SuggestionRow = ({
 // Secondary tone throughout so it doesn't compete with the accent-toned
 // "Add manually" call to action.
 const ReportItemOption = ({ onPress }: { onPress: () => void }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   return (
     <AppPressable
@@ -105,7 +105,7 @@ export const ItemSuggestionsList = ({
   // With no results there is nothing to report.
   const showReportOption = !!onReportItem && hasResults;
   const noMatch = useNoMatchCopy(searchQuery);
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   return (
     <View>

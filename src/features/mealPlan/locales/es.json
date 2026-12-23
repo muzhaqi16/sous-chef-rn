@@ -199,21 +199,6 @@
     "filterActive": "Activos",
     "personalSubtitle": "Personal"
   },
-  "macroTargets": {
-    "caloriesRange": "Las calorías deben estar entre {{min}} y {{max}}",
-    "proteinRange": "Las proteínas deben estar entre {{min}}g y {{max}}g",
-    "carbsRange": "Los carbohidratos deben estar entre {{min}}g y {{max}}g",
-    "fatRange": "Las grasas deben estar entre {{min}}g y {{max}}g",
-    "updateFailed": "No se pudieron actualizar los objetivos de macros",
-    "title": "Objetivos de macros",
-    "subtitle": "Establece tus objetivos nutricionales diarios (opcional)",
-    "dailyCalories": "Calorías diarias (kcal)",
-    "caloriesPlaceholder": "p. ej., 2000",
-    "proteinPlaceholder": "p. ej., 150",
-    "carbsPlaceholder": "p. ej., 200",
-    "fat": "Grasas (g)",
-    "fatPlaceholder": "p. ej., 70"
-  },
   "mealTemplateActions": {
     "planCreated": "¡Plan de comidas creado a partir de la plantilla!",
     "savedAsTemplate": "¡Plan de comidas guardado como plantilla!",
@@ -257,5 +242,27 @@
     "reasonWellRated": "Bien valorada",
     "reasonNew": "Algo nuevo para probar",
     "notChecked": "Ingredientes sin comprobar"
+  },
+  "nutritionSummary": {
+    "title": "Resumen nutricional",
+    "kcalPerDay": "{{count}} kcal/día",
+    "dailyAverages": "Promedios diarios",
+    "planTotals": "Totales del plan",
+    "totalMeals": "Comidas totales",
+    "mealsWithNutritionData": "Comidas con datos nutricionales",
+    "totalCalories": "Calorías totales",
+    "goalProgress": "Progreso del objetivo",
+    "unitKcal": "kcal",
+    "unitGrams": "g",
+    "caloriesValue": "{{count}} kcal",
+    "coverage": "{{count}} ({{percent}}%)"
+  },
+  "nutritionGoal": {
+    "overallScore": "Puntuación general",
+    "scoreFormat": "{{score}}/100",
+    "statusOnTarget": "En el objetivo",
+    "statusUnder": "Por debajo",
+    "statusOver": "Por encima",
+    "labelFatG": "Grasas (g)"
   }
 }

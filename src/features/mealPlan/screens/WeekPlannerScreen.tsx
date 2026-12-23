@@ -40,7 +40,7 @@ type WeekPlannerProps = StaticScreenProps<{ weekOf?: string } | undefined>;
 
 /** A week of dinners in two steps: three answers, then the week to accept. */
 export const WeekPlannerScreen: React.FC<WeekPlannerProps> = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { navigation, toMealPlanMain, toRecipeDetail, toShoppingListMain } =
     useAppNavigation();
   const planner = useWeekPlanner(route.params?.weekOf);

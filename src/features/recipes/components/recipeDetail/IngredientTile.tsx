@@ -49,7 +49,10 @@ interface IngredientTileProps {
 }
 
 /** "Allergy", "Avoid +1": the most serious alert, by the word the profile picked. */
-function alertSummary(alerts: HouseholdAlert[], t: TranslateFn): string | null {
+function alertSummary(
+  alerts: HouseholdAlert[],
+  t: TranslateFn<'recipes'>,
+): string | null {
   const [lead] = alerts;
   if (!lead) return null;
   const severityKey = alertSeverityLabelKey(lead);
@@ -76,7 +79,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
   compact = false,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const money = useMoney();
   const name = ingredient.name || t('labels.unknown');
   // The server converts to the reader's own system; the stored pair is the
