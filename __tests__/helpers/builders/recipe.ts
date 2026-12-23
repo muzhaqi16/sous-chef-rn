@@ -92,6 +92,9 @@ export interface RecipeSeed {
   /** A catalog recipe, fetched from its provider this far. */
   catalog?: CatalogFetchStatus;
   source?: string | null;
+  /** The page it was read from. */
+  sourceUrl?: string | null;
+  tags?: readonly string[];
   originalAuthor?: string | null;
   /** The author's edit to it waits for review. */
   pendingEdit?: boolean;
@@ -190,6 +193,8 @@ const recipeFields = (
   | 'isExternal'
   | 'sourceMapping'
   | 'sourceName'
+  | 'sourceUrl'
+  | 'tags'
   | 'originalAuthor'
   | 'pendingRevision'
   | 'latestRevision'
@@ -225,6 +230,8 @@ const recipeFields = (
       }
     : null,
   sourceName: seed.source ?? null,
+  sourceUrl: seed.sourceUrl ?? null,
+  tags: [...(seed.tags ?? [])],
   originalAuthor: seed.originalAuthor ?? null,
   pendingRevision: seed.pendingEdit
     ? {

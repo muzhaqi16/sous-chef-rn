@@ -381,6 +381,37 @@ describe('useRecipeData', () => {
 
   describe('what the page shows of it', () => {
     it.each([
+      [
+        "an import's tags without the site's page data",
+        'https://www.delish.com/lava-cake',
+        ['Dessert', 'Gluten-free'],
+      ],
+      [
+        'every tag of a recipe its author typed',
+        null,
+        [
+          'content-type: Recipe',
+          'contentId: 0cc62187',
+          'Dessert',
+          'Gluten-free',
+        ],
+      ],
+    ])('shows %s', (_, sourceUrl, shown) => {
+      const { result } = renderHeld({
+        id: 'r1',
+        sourceUrl,
+        tags: [
+          'content-type: Recipe',
+          'contentId: 0cc62187',
+          'Dessert',
+          'Gluten-free',
+        ],
+      });
+
+      expect(result.current.displayData?.tags).toEqual(shown);
+    });
+
+    it.each([
       [{ pendingEdit: true, lastEdit: { status: 'PENDING' } }, true, undefined],
       [
         { lastEdit: { status: 'REJECTED', note: 'Keep the original photo.' } },

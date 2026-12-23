@@ -11,6 +11,7 @@ import type {
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { knownEntry } from '#utils/closedEnum';
+import { shownTags } from '#features/recipes/domain/recipeTags';
 import type { RecipeRowHint } from '#features/recipes/domain/recipeTarget';
 import { nameKey } from '#domain/nameKey';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
@@ -146,7 +147,7 @@ function buildDisplayData(
     ),
     tips: recipe.tips ?? undefined,
     videoUrl: recipe.videoUrl ?? undefined,
-    tags: recipe.tags,
+    tags: shownTags(recipe.tags, recipe.sourceUrl),
     // A status newer than this build shows what the recipe carries.
     details: recipe.catalogFetch
       ? knownEntry(DETAILS_BY_FETCH, recipe.catalogFetch) ?? 'complete'
