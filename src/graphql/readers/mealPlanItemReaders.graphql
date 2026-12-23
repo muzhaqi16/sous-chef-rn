@@ -9,6 +9,12 @@ fragment MealPlanItemReaders on MealPlanItem {
   mealPlanId
   mealType
   notes
+  nutrition {
+    calories
+    carbsGrams
+    fatGrams
+    proteinGrams
+  }
   plannedOn
   recipe {
     id

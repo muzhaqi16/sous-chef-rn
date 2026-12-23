@@ -119,6 +119,7 @@ async function openPlans(
       screens: {
         RecipeDetail: standIn,
         WeekPlanner: standIn,
+        DietaryProfile: standIn,
         CreateMealPlan: mealPlanDetailScreens.CreateMealPlan,
       },
       seed: [
@@ -342,6 +343,103 @@ describe('the meal plan tab', () => {
     expect(screen.getByText('Lasagna')).toBeTruthy();
     expect(screen.queryByText(t('mealPlanMain.nutritionNotHeld'))).toBeNull();
   });
+
+  it("sums one serving of each of the picked day's meals, and says when some are unknown", async () => {
+    const serving = (id: string, calories: number | null) => ({
+      node: {
+        id,
+        usedPantryItems: [],
+        nutrition: {
+          calories,
+          proteinGrams: null,
+          carbsGrams: null,
+          fatGrams: null,
+        },
+      },
+    });
+    const mealOn = (id: string, day: Date) =>
+      aPlannedMeal({ id, plannedOn: toDateKey(day), customMealName: id });
+    const server = await openPlans(
+      new EdgeServer().answers(MealPlanFiguresDocument, {
+        mealPlan: {
+          id: 'plan-1',
+          mealPlanItemsConnection: {
+            edges: [
+              serving('mpi-1', 500),
+              serving('soup', 120),
+              serving('salad', null),
+              serving('other-day', 900),
+            ],
+          },
+        },
+      }),
+      {
+        plans: planOf('own', [
+          LASAGNA,
+          mealOn('soup', TODAY),
+          mealOn('salad', TODAY),
+          mealOn('other-day', addDays(TODAY, 1)),
+        ]),
+      },
+    );
+    await server.answered(MealPlanFiguresDocument);
+
+    // Lasagna is planned for three; the day still counts one serving of it.
+    await userEvent
+      .setup()
+      .press(
+        screen.getByText(t('nutritionSummary.kcalPerServing', { count: 620 })),
+      );
+
+    expect(
+      screen.getByText(
+        t('nutritionSummary.dayCoverage', { known: 2, total: 3 }),
+      ),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['their own goals, and opens them', 'dp-1', true],
+    ["someone else's goals, with no way to set them", 'dp-2', false],
+  ])(
+    'gives no score with no goal set: %s',
+    async (_whose, dietaryProfileId, theirs) => {
+      const server = await openPlans(
+        new EdgeServer().answers(MealPlanFiguresDocument, {
+          mealPlan: {
+            id: 'plan-1',
+            nutritionGoalProgress: {
+              overallScore: 0,
+              caloriesProgress: null,
+              proteinProgress: null,
+              carbsProgress: null,
+              fatProgress: null,
+            },
+          },
+        }),
+        {
+          plans: aMealPlan({
+            id: 'plan-1',
+            ...WEEK,
+            dietaryProfileId,
+            meals: [LASAGNA],
+          }),
+          seed: [anAccount({ id: ME, dietaryProfile: { id: 'dp-1' } })],
+        },
+      );
+      await server.answered(MealPlanFiguresDocument);
+      const user = userEvent.setup();
+      await user.press(screen.getByText(t('nutritionSummary.title')));
+
+      expect(screen.getByText(t('nutritionGoal.noneSet'))).toBeTruthy();
+      expect(screen.queryByText(t('nutritionGoal.overallScore'))).toBeNull();
+      const setGoals = screen.queryByText(t('nutritionGoal.setGoals'));
+      expect(!!setGoals).toBe(theirs);
+      if (!setGoals) return;
+      await user.press(setGoals);
+      expect(screen.getByText(standInText('DietaryProfile'))).toBeTruthy();
+    },
+  );
 
   // The figures are the server's: offline they say so, never zeros.
   it('shows the meals offline, and says the nutrition shows once online', async () => {

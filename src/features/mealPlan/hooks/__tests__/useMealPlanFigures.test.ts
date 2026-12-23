@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
   EdgeServer,
@@ -49,9 +50,26 @@ describe('useMealPlanFigures', () => {
     expect(server.requestsFor(MealPlanFiguresDocument)).toHaveLength(2);
   });
 
+  it('asks again when the person sets a nutrition target', async () => {
+    const accountAiming = (calorieTarget: number | null) =>
+      anAccount({
+        id: 'user-1',
+        dietaryProfile: { id: 'dp-1', calorieTarget },
+      });
+    const server = answering();
+    figuresOf(server, [accountAiming(null), planWith('mpi-1')]);
+    await server.answered(MealPlanFiguresDocument);
+
+    act(() => {
+      seedDevice(accountAiming(2000));
+    });
+    await server.answered(MealPlanFiguresDocument, 2);
+
+    expect(server.requestsFor(MealPlanFiguresDocument)).toHaveLength(2);
+  });
+
   it("hands back the server's figures in the app's terms", async () => {
     const summary = {
-      totalCalories: 14000,
       avgDailyCalories: 2000,
       avgDailyProtein: 80,
       avgDailyCarbs: 250,
@@ -77,7 +95,6 @@ describe('useMealPlanFigures', () => {
         id: 'plan-1',
         actualCost: { amount: '42.5', currencyCode: 'EUR' },
         nutritionSummary: {
-          totalCalories: summary.totalCalories,
           avgDailyCalories: summary.avgDailyCalories,
           avgDailyProteinGrams: summary.avgDailyProtein,
           avgDailyCarbsGrams: summary.avgDailyCarbs,
@@ -109,6 +126,12 @@ describe('useMealPlanFigures', () => {
             {
               node: {
                 id: 'mpi-1',
+                nutrition: {
+                  calories: 520,
+                  proteinGrams: 20,
+                  carbsGrams: 60,
+                  fatGrams: null,
+                },
                 usedPantryItems: [
                   {
                     pantryItemId: 'pi-1',
@@ -140,5 +163,12 @@ describe('useMealPlanFigures', () => {
     expect(figures.current.generatedListIds).toEqual(['sl-1']);
     expect(figures.current.drewFromPantry('mpi-1')).toBe(true);
     expect(figures.current.drewFromPantry('mpi-2')).toBe(false);
+    expect(figures.current.servingNutrition('mpi-1')).toEqual({
+      calories: 520,
+      protein: 20,
+      carbs: 60,
+      fat: null,
+    });
+    expect(figures.current.servingNutrition('mpi-unheld')).toBeNull();
   });
 });

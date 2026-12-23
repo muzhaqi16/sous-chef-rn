@@ -5,9 +5,14 @@ import { Pressable } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
 import { NutritionGoalProgress } from './NutritionGoalProgress';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
+import { setsAnyGoal } from '#entities/mealPlan/domain/planFigures';
+import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import type {
+  DayNutrition,
   NutritionGoals,
   NutritionSummary,
+  ServingNutrition,
 } from '#entities/mealPlan/domain/planFigures';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
@@ -16,6 +21,10 @@ interface NutritionSummaryCardProps {
   /** Null offline before the server answered: the card says it shows once online. */
   nutritionSummary: NutritionSummary | null;
   nutritionGoalProgress?: NutritionGoals | null;
+  /** The day in view, which then leads the card; absent, the plan's average does. */
+  day?: { date: Date; nutrition: DayNutrition };
+  /** Opens the goals the plan tracks; absent where they are not the person's to set. */
+  onSetGoals?: () => void;
 }
 
 function MacroStat({
@@ -24,12 +33,13 @@ function MacroStat({
   unit,
 }: {
   label: string;
-  value: number;
+  /** Null when unknown. */
+  value: number | null;
   unit: string;
 }) {
   return (
     <View style={statStyles.container}>
-      <Text role="heading">{Math.round(value)}</Text>
+      <Text role="heading">{value === null ? '–' : Math.round(value)}</Text>
       <Text role="caption" tone="tertiary">
         {unit}
       </Text>
@@ -40,9 +50,39 @@ function MacroStat({
   );
 }
 
+function MacroRow({ calories, protein, carbs, fat }: ServingNutrition) {
+  const { t } = useTranslation('mealPlan');
+  return (
+    <View style={styles.macroRow}>
+      <MacroStat
+        label={t('labels.calories')}
+        value={calories}
+        unit={t('nutritionSummary.unitKcal')}
+      />
+      <MacroStat
+        label={t('labels.protein')}
+        value={protein}
+        unit={t('nutritionSummary.unitGrams')}
+      />
+      <MacroStat
+        label={t('labels.carbs')}
+        value={carbs}
+        unit={t('nutritionSummary.unitGrams')}
+      />
+      <MacroStat
+        label={t('nutritionSummary.macroFat')}
+        value={fat}
+        unit={t('nutritionSummary.unitGrams')}
+      />
+    </View>
+  );
+}
+
 export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   nutritionSummary,
   nutritionGoalProgress,
+  day,
+  onSetGoals,
 }) => {
   const { t } = useTranslation('mealPlan');
   const [expanded, setExpanded] = useState(false);
@@ -60,6 +100,17 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
     );
   }
 
+  const kcalPerDay = t('nutritionSummary.kcalPerDay', {
+    count: Math.round(nutritionSummary.avgDailyCalories),
+  });
+  const dayCalories = day?.nutrition.calories ?? null;
+  const dayFigure =
+    dayCalories === null
+      ? t('nutritionSummary.dayUnknown')
+      : t('nutritionSummary.kcalPerServing', {
+          count: Math.round(dayCalories),
+        });
+
   return (
     <View style={styles.container}>
       <Pressable onPress={toggle} style={styles.header}>
@@ -67,9 +118,7 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
         <View style={styles.headerRight}>
           {!expanded ? (
             <Text role="caption" tone="secondary">
-              {t('nutritionSummary.kcalPerDay', {
-                count: Math.round(nutritionSummary.avgDailyCalories),
-              })}
+              {day ? dayFigure : kcalPerDay}
             </Text>
           ) : null}
           <ExpandChevron expanded={expanded} tone="textTertiary" />
@@ -78,33 +127,40 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
 
       {expanded ? (
         <View style={styles.body}>
+          {day ? (
+            <View style={styles.section}>
+              <SectionHeader variant="overline">
+                {formatWeekdayMonthDay(day.date)}
+              </SectionHeader>
+              <MacroRow {...day.nutrition} />
+              <Text role="caption" tone="secondary">
+                {dayCalories === null
+                  ? t('nutritionSummary.dayUnknown')
+                  : t('nutritionSummary.dayBasis')}
+              </Text>
+              {dayCalories !== null &&
+              day.nutrition.mealsWithCalories < day.nutrition.meals ? (
+                <Text role="caption" tone="secondary">
+                  {t('nutritionSummary.dayCoverage', {
+                    known: day.nutrition.mealsWithCalories,
+                    total: day.nutrition.meals,
+                  })}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
           {/* Daily averages */}
           <View style={styles.section}>
             <SectionHeader variant="overline">
               {t('nutritionSummary.dailyAverages')}
             </SectionHeader>
-            <View style={styles.macroRow}>
-              <MacroStat
-                label={t('labels.calories')}
-                value={nutritionSummary.avgDailyCalories}
-                unit={t('nutritionSummary.unitKcal')}
-              />
-              <MacroStat
-                label={t('labels.protein')}
-                value={nutritionSummary.avgDailyProtein}
-                unit={t('nutritionSummary.unitGrams')}
-              />
-              <MacroStat
-                label={t('labels.carbs')}
-                value={nutritionSummary.avgDailyCarbs}
-                unit={t('nutritionSummary.unitGrams')}
-              />
-              <MacroStat
-                label={t('nutritionSummary.macroFat')}
-                value={nutritionSummary.avgDailyFat}
-                unit={t('nutritionSummary.unitGrams')}
-              />
-            </View>
+            <MacroRow
+              calories={nutritionSummary.avgDailyCalories}
+              protein={nutritionSummary.avgDailyProtein}
+              carbs={nutritionSummary.avgDailyCarbs}
+              fat={nutritionSummary.avgDailyFat}
+            />
           </View>
 
           {/* Plan totals */}
@@ -129,16 +185,6 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
                 })}
               </Text>
             </View>
-            <View style={styles.infoRow}>
-              <Text role="caption" tone="secondary">
-                {t('nutritionSummary.totalCalories')}
-              </Text>
-              <Text role="label">
-                {t('nutritionSummary.caloriesValue', {
-                  count: Math.round(nutritionSummary.totalCalories),
-                })}
-              </Text>
-            </View>
           </View>
 
           {/* Goal progress */}
@@ -147,13 +193,27 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
               <SectionHeader variant="overline">
                 {t('nutritionSummary.goalProgress')}
               </SectionHeader>
-              <NutritionGoalProgress
-                overallScore={nutritionGoalProgress.overallScore}
-                caloriesProgress={nutritionGoalProgress.caloriesProgress}
-                proteinProgress={nutritionGoalProgress.proteinProgress}
-                carbsProgress={nutritionGoalProgress.carbsProgress}
-                fatProgress={nutritionGoalProgress.fatProgress}
-              />
+              {setsAnyGoal(nutritionGoalProgress) ? (
+                <NutritionGoalProgress
+                  overallScore={nutritionGoalProgress.overallScore}
+                  caloriesProgress={nutritionGoalProgress.caloriesProgress}
+                  proteinProgress={nutritionGoalProgress.proteinProgress}
+                  carbsProgress={nutritionGoalProgress.carbsProgress}
+                  fatProgress={nutritionGoalProgress.fatProgress}
+                />
+              ) : (
+                <View style={styles.infoRow}>
+                  <Text role="caption" tone="secondary">
+                    {t('nutritionGoal.noneSet')}
+                  </Text>
+                  {onSetGoals ? (
+                    <TextLink
+                      label={t('nutritionGoal.setGoals')}
+                      onPress={onSetGoals}
+                    />
+                  ) : null}
+                </View>
+              )}
             </View>
           )}
         </View>
