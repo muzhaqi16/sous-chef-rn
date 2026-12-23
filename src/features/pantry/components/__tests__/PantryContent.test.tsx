@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   aPantry,
   aPantryItem,
@@ -237,6 +237,16 @@ describe('the chrome', () => {
     renderContent({ locationCounts: { all: 3, fridge: 2 } }, MILK);
 
     expect(screen.getByText('3')).toBeTruthy();
+  });
+
+  it.each([
+    ['fridge', 'Fridge'],
+    ['freezer', 'Freezer'],
+    ['pantry', 'Dry pantry'],
+  ])('names the %s tab as the pickers name it: %s', (id, name) => {
+    renderContent({}, MILK);
+
+    expect(within(tab(id)).getByText(name)).toBeTruthy();
   });
 
   // A failed read holds no rows: its zeros are unknown, not counts.

@@ -122,6 +122,9 @@ describe('useUnitAutocomplete', () => {
       ['tsp', 'teaspoon'],
       ['L', 'liter'],
       ['tbsp', 'tablespoon'],
+      // One spelling but for its case.
+      ['t', 'metric ton'],
+      ['T', 'big spoon'],
     ].map(([symbol = '', name = ''], sortOrder) => ({
       id: symbol,
       name,
@@ -140,8 +143,11 @@ describe('useUnitAutocomplete', () => {
       ['Liter', 'en', 'L'],
       ['tbsp.', 'it', 'tbsp'],
       ['gal', 'en', 'gal'],
+      ['T', 'en', 'T'],
+      // No unit is named this: a word of liter starts with it.
+      ['lit', 'en', 'L'],
     ] as const)(
-      'starts with the unit "%s" names, in %s, from the device',
+      'starts with the unit closest to "%s", in %s, from the device',
       async (term, language, first) => {
         await act(() => changeLanguage(language));
         useStore.setState({ isOnline: false, apiReachable: null });

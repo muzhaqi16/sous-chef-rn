@@ -754,6 +754,9 @@ describe('an empty list', () => {
     expect(
       screen.queryByText(t('shoppingListScreens.emptyTitle')),
     ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('shoppingListScreens.finishedTitle')),
+    ).not.toBeOnTheScreen();
   });
 
   // A home joined by its code lands on its list, which the feed reads next.
@@ -769,6 +772,9 @@ describe('an empty list', () => {
     expect(listCalledEmpty()).not.toBeOnTheScreen();
     expect(
       screen.queryByText(t('shoppingListScreens.emptyTitle')),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('shoppingListScreens.finishedTitle')),
     ).not.toBeOnTheScreen();
   });
 });

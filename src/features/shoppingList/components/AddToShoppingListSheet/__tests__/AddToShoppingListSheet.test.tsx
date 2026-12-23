@@ -204,6 +204,18 @@ describe('AddToShoppingListSheet quick add under fast taps', () => {
   });
 });
 
+describe('AddToShoppingListSheet close', () => {
+  it('closes from its bar, adding nothing', async () => {
+    const server = suggesting(SUGGESTED);
+    await openSheet(server);
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.close') }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+  });
+});
+
 describe('AddToShoppingListSheet details form', () => {
   it('closes the sheet when it opened there', () => {
     renderOnDevice(

@@ -293,6 +293,15 @@ describe('opening', () => {
     expect(shown('Bread')).toBe(true);
   });
 
+  it('closes from its bar, adding nothing', async () => {
+    const server = await openSheet();
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.close') }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+  });
+
   it('opens on the details form when asked to, which then closes the sheet', async () => {
     await openSheet({ props: { startStep: 'details' } });
 
