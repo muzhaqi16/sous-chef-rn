@@ -9,9 +9,9 @@ Two ways, differing only by whether you are in a component:
 
 ```ts
 import { useTranslation } from '#i18n'; // components and hooks
-const { t } = useTranslation();
+const { t } = useTranslation('pantry'); // the file's own feature
 
-import { t } from '#i18n'; // module scope: services, utilities,
+import { t } from '#i18n'; // module scope, shared copy: services, utilities,
 // mutation onError handlers
 ```
 
@@ -43,7 +43,7 @@ const t = translateIn('pantry'); // module scope
 `common`'s, never another feature's. `TranslationKey<'pantry'>`,
 `KeyUnder<'moveToPantry', 'pantry'>`, `TranslateFn<'pantry'>` and
 `isTranslationKey(key, 'pantry')` hold a stored key or a passed `t` the same way.
-A call that names no namespace reads `translation`, which holds all the copy.
+A call that names no namespace reads `common`.
 
 No feature declares a key `common` has: the feature's would be read in its place.
 `SharedCopy` (`src/i18n/localeTypes.ts`) refuses one at the core copy.

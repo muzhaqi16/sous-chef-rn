@@ -20,9 +20,8 @@ export const featureLocaleDirs = (): string[] =>
 /**
  * The whole translation tree for a locale: core copy plus every feature's.
  *
- * The app builds this from static imports (`src/i18n/featureLocales.ts`); this
- * builds the same thing from disk, because the gates that read it — key
- * existence, canonical-vocabulary, locale parity — must see what the app sees.
+ * The app loads each file as its own namespace; the gates that read this — key
+ * existence, canonical-vocabulary, locale parity — walk all of them at once.
  * Reading only `src/i18n/locales/<locale>.json` would silently check a third of
  * the copy and pass.
  */
@@ -36,10 +35,8 @@ export const mergedLocale = (locale: string): LocaleTree => {
 };
 
 /**
- * The same namespace-combining merge the app performs. `Object.assign` at the
- * top level made a feature's `labels` REPLACE core's — and because the checkers
- * repeated that mistake, parity still reported clean over a tree the app had
- * silently emptied.
+ * Combines key groups two files share. `Object.assign` at the top level would
+ * let a feature's `labels` REPLACE core's, and parity would pass over the rest.
  */
 const deepMerge = (base: LocaleTree, incoming: LocaleTree): LocaleTree => {
   const merged: LocaleTree = { ...base };

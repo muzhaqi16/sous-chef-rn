@@ -10,7 +10,7 @@ import {
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 
 import {
   PantrySortDirection,
@@ -27,6 +27,8 @@ import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('pantry');
 
 /** A sheet's claim on the backdrop, as every sheet makes it. */
 function Sheet({ open }: { open: boolean }) {

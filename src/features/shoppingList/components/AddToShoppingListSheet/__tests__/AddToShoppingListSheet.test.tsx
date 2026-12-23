@@ -17,10 +17,12 @@ import {
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { AddToShoppingListSheet } from '../AddToShoppingListSheet';
+
+const t = translateIn('shoppingList');
 
 const SUGGESTED = ['apples', 'bread', 'cheese'];
 

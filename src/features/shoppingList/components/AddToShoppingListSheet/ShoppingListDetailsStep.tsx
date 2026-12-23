@@ -58,7 +58,7 @@ export const ShoppingListDetailsStep: React.FC<
   onClose,
   onSuccess,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   // Off, the line is added with no price.
   const showPrices = useBudgetAndPricesEnabled();
   const insets = useSafeAreaInsets();

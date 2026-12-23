@@ -10,17 +10,17 @@ describe('t()', () => {
   describe('fallbackLng', () => {
     const i18n = getI18n();
     const originalLanguage = i18n.language;
-    const spanish = i18n.getResourceBundle('es', 'translation');
+    const spanish = i18n.getResourceBundle('es', 'common');
 
     afterEach(async () => {
-      i18n.addResourceBundle('es', 'translation', spanish, true, true);
+      i18n.addResourceBundle('es', 'common', spanish, true, true);
       await i18n.changeLanguage(originalLanguage);
     });
 
     it('falls back to English for a key missing in the active language', async () => {
       // Spanish copy holding one key, so the other is missing in `es`.
-      i18n.removeResourceBundle('es', 'translation');
-      i18n.addResourceBundle('es', 'translation', {
+      i18n.removeResourceBundle('es', 'common');
+      i18n.addResourceBundle('es', 'common', {
         labels: { cancel: 'Cancelar' },
       });
       await i18n.changeLanguage('es');
@@ -51,7 +51,7 @@ describe('translateIn', () => {
     const pantry = translateIn('pantry');
 
     expect(pantry('pantryScreen.searchPlaceholder')).toBe(
-      t('pantryScreen.searchPlaceholder'),
+      i18n.getResource('en', 'pantry', 'pantryScreen.searchPlaceholder'),
     );
     expect(pantry('labels.cancel')).toBe('Cancel');
   });

@@ -16,7 +16,7 @@ import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { inOneBatch } from '#/test-utils/inOneBatch';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import { ErrorCode, Priority, UnitType } from '#graphql/generated/schemaTypes';
@@ -41,6 +41,8 @@ import { SearchStoresDocument } from '#operations/store/store.generated';
 import { AddEditItem } from '../AddEditItem';
 import { isRecord } from '#utils/isRecord';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
+
+const t = translateIn('shoppingList');
 
 // The keypad's decimal separator is the device's.
 jest.mock('#utils/deviceLocale', () => ({

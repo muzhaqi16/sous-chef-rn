@@ -9,7 +9,7 @@ import {
 import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import { getI18n } from '#i18n/config';
+import { translateIn } from '#i18n';
 
 beforeEach(() => {
   useStore.setState({ isOnline: true, apiReachable: true });
@@ -151,7 +151,7 @@ describe('InviteUserModal', () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(
-      screen.getByText(getI18n().t('inviteUser.offlineError')),
+      screen.getByText(translateIn('home')('inviteUser.offlineError')),
     ).toBeTruthy();
   });
 

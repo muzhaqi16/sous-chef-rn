@@ -5,7 +5,9 @@ import { aMealTemplate, noMealTemplates } from '#/test-utils/builders/mealPlan';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('mealPlan');
 
 const openBrowser = (...seed: Seed[]) =>
   renderOnDevice(

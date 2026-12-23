@@ -17,7 +17,7 @@ import { withDeadline } from '#/test-utils/cacheWaits';
 import { hardwareBack } from '#/test-utils/hardwareBack';
 import { inOneBatch } from '#/test-utils/inOneBatch';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { ErrorCode, Priority, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -36,6 +36,8 @@ import { SearchStoresDocument } from '#operations/store/store.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
 import { isRecord } from '#utils/isRecord';
+
+const t = translateIn('shoppingList');
 
 const NAME = shoppingListTestIDs.addSheetNameInput;
 const QUANTITY = shoppingListTestIDs.addSheetQuantityInput;

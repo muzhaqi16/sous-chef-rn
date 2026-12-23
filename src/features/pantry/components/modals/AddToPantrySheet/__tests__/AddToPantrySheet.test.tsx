@@ -17,7 +17,7 @@ import {
   usePantryItems,
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import {
@@ -32,6 +32,8 @@ import {
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { AddToPantrySheet } from '../AddToPantrySheet';
+
+const t = translateIn('pantry');
 
 type Props = React.ComponentProps<typeof AddToPantrySheet>;
 type Source =

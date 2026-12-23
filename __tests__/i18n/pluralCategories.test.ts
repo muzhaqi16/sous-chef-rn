@@ -17,8 +17,12 @@ describe('plural categories', () => {
     expect(needed).toContain('many');
 
     // `completePluralCategories` filled it, so the Italian form is what renders.
-    const italian = i18n.t('recipes.reviewCount', { count: 1_000_000 });
+    const italian = i18n.t('recipes.reviewCount', {
+      ns: 'recipes',
+      count: 1_000_000,
+    });
     const english = i18n.t('recipes.reviewCount', {
+      ns: 'recipes',
       count: 1_000_000,
       lng: 'en',
     });

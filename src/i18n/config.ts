@@ -12,7 +12,7 @@ import en from './locales/en.json';
 import sq from './locales/sq.json';
 import it from './locales/it.json';
 import es from './locales/es.json';
-import { FEATURE_LOCALES, mergeFeatureLocales } from './featureLocales';
+import { FEATURE_LOCALES } from './featureLocales';
 import type { SharedCopy, Translations } from './localeTypes';
 
 const coreCopy = { en, sq, it, es };
@@ -70,12 +70,10 @@ function neededPluralCategories(locale: string): readonly string[] {
 }
 
 /**
- * One language's copy: the shared file as `common`, each feature's under its id,
- * and all of it as `translation`, which a call naming no namespace reads.
+ * One language's copy: the shared file as `common`, each feature's under its id.
  */
 const namespacesOf = (language: SupportedLanguage) => {
   const namespaces: Record<string, ResourceNode> = {
-    translation: mergeFeatureLocales(language, core[language]) as ResourceNode,
     common: core[language],
   };
   for (const [id, locales] of Object.entries(FEATURE_LOCALES)) {
@@ -94,7 +92,9 @@ const resources = completePluralCategories({
 if (!i18next.isInitialized) {
   void i18next.use(initReactI18next).init({
     resources,
-    // Shared copy is read from any feature's namespace by its plain key.
+    // Shared copy is what a call naming no namespace reads, and is read from any
+    // feature's namespace by its plain key.
+    defaultNS: 'common',
     fallbackNS: 'common',
     lng: 'en',
     fallbackLng: 'en',

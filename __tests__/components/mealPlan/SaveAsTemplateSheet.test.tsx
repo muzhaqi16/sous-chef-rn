@@ -6,8 +6,10 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { TemplateCategory } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { SaveAsTemplateSheet } from '#features/mealPlan/components/SaveAsTemplateSheet';
+
+const t = translateIn('mealPlan');
 
 type SheetProps = React.ComponentProps<typeof SaveAsTemplateSheet>;
 

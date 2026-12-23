@@ -1,12 +1,14 @@
 import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { theReference } from '#/test-utils/builders/reference';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/RecipeIngredientEditor';
+
+const t = translateIn('recipes');
 
 type EditorProps = React.ComponentProps<typeof RecipeIngredientEditor>;
 

@@ -11,8 +11,10 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { NotificationCopyData } from '#features/notifications/domain/notification';
 import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
-import type { Translate } from '#i18n/types';
+import { translateIn } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
+
+const t = translateIn('notifications');
 
 /**
  * A wire string is not an enum member, so a value this build predates has to
@@ -243,7 +245,6 @@ export interface PushTrayCopy {
  */
 export const getPushTrayCopy = (
   data: Record<string, string>,
-  t: Translate<'notifications'>,
 ): PushTrayCopy | null => {
   const englishTitle = data.title ?? '';
   const englishBody = data.body ?? '';

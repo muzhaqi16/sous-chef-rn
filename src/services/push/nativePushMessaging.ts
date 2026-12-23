@@ -16,7 +16,6 @@ import {
   getInitialNotification,
   type FirebaseMessagingTypes,
 } from '@react-native-firebase/messaging';
-import { t } from '#i18n';
 import { logger } from '#utils/environment';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { showLocalNotification } from '#services/notifications/localNotificationHelper';
@@ -58,7 +57,7 @@ const toDisplayableNotification = (
   // Built from `type` plus the payload names beside it, so the tray reads in
   // the user's language. Falls back to the push's own English only for a type
   // this build cannot word — the case the server keeps those fields for.
-  const copy = getPushTrayCopy(data, t);
+  const copy = getPushTrayCopy(data);
   if (!copy) return null;
 
   return {

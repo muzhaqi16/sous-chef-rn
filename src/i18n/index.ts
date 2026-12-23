@@ -1,7 +1,8 @@
 /**
  * The single entry point for translation: `useTranslation(ns)` inside a
- * component or hook, `translateIn(ns)` or the shared copy's `t` elsewhere. Everything is DEFINED here
- * rather than re-exported — `no-barrel-files` bans the re-export form.
+ * component or hook, `translateIn(ns)` or the shared copy's `t` elsewhere.
+ * Everything is DEFINED here rather than re-exported — `no-barrel-files` bans
+ * the re-export form.
  */
 import { useSyncExternalStore } from 'react';
 import { useTranslation as useI18nextTranslation } from 'react-i18next';
@@ -57,7 +58,7 @@ export interface TranslateFn<Ns extends CopyNamespace = DefaultNamespace> {
 }
 
 /**
- * Module-scope translation, for code that cannot run a hook. Does NOT subscribe
+ * Module-scope translation of the shared copy, for code that cannot run a hook. Does NOT subscribe
  * to language changes — in a component or hook use `useTranslation()`, which
  * `sous-chef/no-module-level-t` enforces for `.tsx`. Delegates straight to
  * i18next, so key echo and interpolation are native.

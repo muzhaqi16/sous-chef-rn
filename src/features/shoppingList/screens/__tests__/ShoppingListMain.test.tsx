@@ -33,7 +33,7 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { hintKey } from '#entities/account/domain/tutorialProgress';
@@ -63,6 +63,8 @@ import { useModalPresence } from '#components/providers/OverlayBackdropProvider'
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('shoppingList');
 
 const USER_ID = 'user-1';
 

@@ -51,7 +51,7 @@ type RouteParams = {
 const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   // Off, the line is added and edited with no price.
   const showPrices = useBudgetAndPricesEnabled();
   const navigation = useAppNavigation();
@@ -431,7 +431,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
 };
 
 export const AddEditItem: typeof AddEditItemContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   const isEdit = !!props.route.params.itemId;
   return (

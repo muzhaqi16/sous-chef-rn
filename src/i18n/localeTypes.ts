@@ -46,10 +46,6 @@ type Intersection<U> = (U extends unknown ? (of: U) => void : never) extends (
   ? I
   : never;
 
-/** All the copy as one namespace, for a call that names none. */
-export type TranslationResources = typeof core &
-  Intersection<FeatureNamespaces[keyof FeatureNamespaces]>;
-
 /** `Copy`'s keys, none of which another tree may declare. */
 type Unclaimed<Copy> = {
   [K in keyof Copy]?: Copy[K] extends string ? never : Unclaimed<Copy[K]>;

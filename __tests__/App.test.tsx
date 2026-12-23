@@ -20,12 +20,15 @@ import {
   settled,
 } from '#/test-utils/builders/renderOnDevice';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { t } from '#i18n';
+import { t, translateIn } from '#i18n';
 import NavigationService from '#services/NavigationService';
 import { useStore } from '../src/store';
 import { markClientUpgradeRequired } from '../src/store/networkAccessors';
 import { kitTestIDs } from '../src/components/testIDs';
 import App from '../App';
+
+const tPantry = translateIn('pantry');
+const tProfile = translateIn('profile');
 
 /** The core is ready: device storage has hydrated. */
 const ready = () => {
@@ -86,7 +89,7 @@ describe('the app', () => {
 
     expect(screen.queryByTestId(kitTestIDs.splashScreen)).not.toBeOnTheScreen();
     expect(
-      screen.getByPlaceholderText(t('itemForm.placeholderBrand')),
+      screen.getByPlaceholderText(tPantry('itemForm.placeholderBrand')),
     ).toBeVisible();
   });
 
@@ -98,7 +101,7 @@ describe('the app', () => {
     await settled();
 
     const question = () =>
-      screen.getByText(t('usageConsent.title'), {
+      screen.getByText(tProfile('usageConsent.title'), {
         includeHiddenElements: true,
       });
     expect(isHiddenFromAccessibility(question())).toBe(false);
