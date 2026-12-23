@@ -1,9 +1,11 @@
 import { skipToken, useQuery } from '@apollo/client/react';
+import { useNutritionTargetsChange } from '#entities/account/accountData';
 import { moneyOf } from '#entities/currency/moneyData';
 import type {
   GoalProgress,
   NutritionGoals,
   NutritionSummary,
+  ServingNutrition,
 } from '#entities/mealPlan/domain/planFigures';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/app/useDataState';
@@ -22,7 +24,6 @@ type Figures = NonNullable<MealPlanFiguresQuery['mealPlan']>;
 type GoalsRead = NonNullable<Figures['nutritionGoalProgress']>;
 
 const summaryOf = (summary: Figures['nutritionSummary']): NutritionSummary => ({
-  totalCalories: summary.totalCalories,
   avgDailyCalories: summary.avgDailyCalories,
   avgDailyProtein: summary.avgDailyProteinGrams,
   avgDailyCarbs: summary.avgDailyCarbsGrams,
@@ -64,7 +65,8 @@ const goalProgressOf = (goals: GoalsRead | null): NutritionGoals | null =>
 /**
  * What the server computes over a plan: its nutrition, goal progress, spend,
  * the lists it generated and which meals drew from the pantry. Asked again
- * each time the server changes the plan, and not before the server holds it.
+ * each time the server changes the plan or the person's nutrition targets, and
+ * not before the server holds the plan.
  */
 export function useMealPlanFigures(planId: string | null) {
   const held = useServerHoldsPlan(planId);
@@ -85,8 +87,15 @@ export function useMealPlanFigures(planId: string | null) {
   usePlanServerChange(planId, () => {
     void refetch();
   });
+  useNutritionTargetsChange(() => {
+    if (asked) void refetch();
+  });
 
   const figures = result.data?.mealPlan ?? null;
+  const mealFigures = (mealId: string) =>
+    figures?.mealPlanItemsConnection.edges.find(
+      ({ node }) => node.id === mealId,
+    )?.node;
   const state = useDataState({
     loading: result.loading && !result.data,
     error: result.error,
@@ -106,9 +115,19 @@ export function useMealPlanFigures(planId: string | null) {
         ({ node }) => node.id,
       ) ?? [],
     drewFromPantry: (mealId: string): boolean =>
-      !!figures?.mealPlanItemsConnection.edges.find(
-        ({ node }) => node.id === mealId,
-      )?.node.usedPantryItems.length,
+      !!mealFigures(mealId)?.usedPantryItems.length,
+    /** One serving of a meal; null when the server has not answered for it. */
+    servingNutrition: (mealId: string): ServingNutrition | null => {
+      const nutrition = mealFigures(mealId)?.nutrition;
+      return nutrition
+        ? {
+            calories: nutrition.calories,
+            protein: nutrition.proteinGrams,
+            carbs: nutrition.carbsGrams,
+            fat: nutrition.fatGrams,
+          }
+        : null;
+    },
     state,
     refetch: async (): Promise<RefreshOutcome | null> =>
       asked ? refetch() : null,

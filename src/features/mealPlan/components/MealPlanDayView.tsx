@@ -1,5 +1,6 @@
 import React from 'react';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
+import { dayNutritionOf } from '#entities/mealPlan/domain/planFigures';
 import { MonthCalendar } from '#components/molecules/MonthCalendar';
 import { CalendarToggleBar } from '#features/mealPlan/components/CalendarToggleBar';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';
@@ -25,6 +26,8 @@ interface MealPlanDayViewProps {
   onPlanDinners: (() => void) | undefined;
   refreshing: boolean;
   onRefresh: () => void;
+  /** Absent where the goals the plan tracks are not the person's to set. */
+  onSetGoals: (() => void) | undefined;
 }
 
 /**
@@ -40,11 +43,18 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
   onPlanDinners,
   refreshing,
   onRefresh,
+  onSetGoals,
 }) => {
   const canEdit = !!onAddMeal;
   const withoutAccount = useUsesWithoutAccount();
   const isShort = useShortWindow();
   const isMonth = calendar.viewMode === 'month';
+
+  const dayNutrition = dayNutritionOf(
+    day.dailyMeals.flatMap(group =>
+      group.items.map(meal => figures.servingNutrition(meal.id)),
+    ),
+  );
 
   const dayPicker = (
     <>
@@ -100,7 +110,12 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
             (figures.state === 'offline' && !withoutAccount) ? (
               <NutritionSummaryCard
                 nutritionSummary={figures.nutritionSummary}
+                day={{
+                  date: calendar.selectedDate,
+                  nutrition: dayNutrition,
+                }}
                 nutritionGoalProgress={figures.nutritionGoalProgress}
+                onSetGoals={onSetGoals}
               />
             ) : null}
           </>

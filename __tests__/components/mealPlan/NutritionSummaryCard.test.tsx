@@ -15,7 +15,6 @@ const makeSummary = (
   avgDailyProtein: 80,
   avgDailyCarbs: 250,
   avgDailyFat: 70,
-  totalCalories: 14000,
   totalMeals: 21,
   mealsWithNutrition: 18,
   coveragePercentage: 85.7,
@@ -44,7 +43,7 @@ describe('NutritionSummaryCard', () => {
     const user = userEvent.setup();
     render(<NutritionSummaryCard nutritionSummary={makeSummary()} />);
     await user.press(screen.getByText('Nutrition summary'));
-    expect(screen.getByText('Daily averages')).toBeTruthy();
+    expect(screen.getByText('Plan daily averages')).toBeTruthy();
     expect(screen.getByText('Plan totals')).toBeTruthy();
   });
 

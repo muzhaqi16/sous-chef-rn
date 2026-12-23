@@ -51,7 +51,7 @@ Screen  (title = active plan name, tap opens the plan selector;
 ├── CalendarToggleBar                 week ↔ month
 ├── DayMealList                       SwipeAwareScrollComponent + ThemedRefreshControl
 │   ├── PlanDinnersCard               opens the week planner; see Planning a week of dinners
-│   ├── NutritionSummaryCard          the plan's figures; offline, "shows once online"
+│   ├── NutritionSummaryCard          the day's nutrition per serving, then the plan's; offline, "shows once online"
 │   ├── EmptyDayState                 selected day has no meals
 │   └── MealTypeSection               one per MealType group, "+" adds to that type
 │       └── MealPlanItemCard          checkbox, swipe-to-delete, tap → RecipeDetail

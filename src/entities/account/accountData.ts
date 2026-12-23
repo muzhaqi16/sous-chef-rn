@@ -318,6 +318,32 @@ export function useScreeningChange(onChange: () => void): void {
   useServerChange(useScreening(), onChange);
 }
 
+/** The person's nutrition targets as the server holds them; null before the account is held. */
+function targetsOf(store: RowStore, userId: string | null): string | null {
+  const account = userId ? serverRowOf(store, ACCOUNT_TABLE, userId) : null;
+  if (!account) return null;
+  const profile = account.dietaryProfile;
+  return JSON.stringify([
+    profile?.calorieTarget ?? null,
+    profile?.proteinTargetGrams ?? null,
+    profile?.carbsTargetGrams ?? null,
+    profile?.fatTargetGrams ?? null,
+  ]);
+}
+
+/** Runs `onChange` once the server holds other nutrition targets for the person. */
+export function useNutritionTargetsChange(onChange: () => void): void {
+  const userId = useUserId() ?? null;
+  const targets = useTableRead(
+    heldReplica(),
+    ACCOUNT_TABLE.name,
+    `nutrition-targets:${userId ?? ''}`,
+    open => targetsOf(open, userId),
+    null,
+  );
+  useServerChange(targets, onChange);
+}
+
 const NO_LISTS: readonly BrandList[] = [];
 
 const byName = (a: { name: string }, b: { name: string }) =>

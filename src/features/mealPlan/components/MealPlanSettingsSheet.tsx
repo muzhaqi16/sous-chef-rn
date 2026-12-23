@@ -17,6 +17,7 @@ import {
   useUsesWithoutAccount,
 } from '#store/useAppStore';
 import type { ViewerMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
+import { useSetNutritionGoals } from '#features/mealPlan/screens/useSetNutritionGoals';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
 import { Text } from '#components/atoms/Text';
@@ -80,6 +81,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   const { profile: dietaryProfile } = useDietaryProfile();
   const { updateMealPlan } = useMealPlanActions();
   const isDietaryLinked = !!mealPlan?.dietaryProfileId;
+  const setGoals = useSetNutritionGoals(mealPlan?.dietaryProfileId ?? null);
 
   const handleToggleDietary = () => {
     if (!mealPlan || !dietaryProfile) return;
@@ -268,6 +270,14 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         <NutritionSummaryCard
           nutritionSummary={figures.nutritionSummary}
           nutritionGoalProgress={figures.nutritionGoalProgress}
+          onSetGoals={
+            setGoals
+              ? () => {
+                  onClose();
+                  setGoals();
+                }
+              : undefined
+          }
         />
       )}
 

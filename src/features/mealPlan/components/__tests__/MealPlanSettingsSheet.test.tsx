@@ -32,6 +32,7 @@ const figuresWith = (
   actualCost: null,
   generatedListIds: [],
   drewFromPantry: () => false,
+  servingNutrition: () => null,
   state: 'ready',
   refetch: async () => null,
   ...overrides,
