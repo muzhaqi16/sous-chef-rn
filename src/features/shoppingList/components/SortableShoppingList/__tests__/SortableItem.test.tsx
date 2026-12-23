@@ -20,6 +20,7 @@ import {
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
 import { translateIn } from '#i18n';
+import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { Text } from '#components/atoms/Text';
@@ -445,7 +446,7 @@ describe('a bought line', () => {
     expect(actions.onMoveToPantry).toHaveBeenCalledWith(ID);
   });
 
-  it('shows as stocked once it is in the pantry, with no move', () => {
+  it('shows as stocked once it is in the pantry, and offers to come off the list', () => {
     renderRow({
       line: milk({ stockedAt: '2026-11-01T10:00:00.000Z' }),
       isPurchased: true,
@@ -464,6 +465,30 @@ describe('a bought line', () => {
         )}`,
       ),
     ).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.itemStocked(ID)));
+    const [title, , buttons = []] =
+      jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
+    expect(title).toBe(t('shoppingList.alreadyInPantry'));
+    expect(actions.onDelete).not.toHaveBeenCalled();
+    buttons
+      .find(({ text }) => text === t('moveToPantry.removeFromShopping'))
+      ?.onPress?.();
+    expect(actions.onDelete).toHaveBeenCalledWith(ID);
+  });
+
+  it('offers a viewer no removal of a stocked line', () => {
+    renderRow({
+      line: milk({ stockedAt: '2026-11-01T10:00:00.000Z' }),
+      isPurchased: true,
+      permissions: VIEWER,
+    });
+
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.itemStocked(ID)));
+
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('shoppingList.alreadyInPantry'),
+    );
   });
 
   it('keeps its quantity, and opens on a long-press rather than recording', () => {

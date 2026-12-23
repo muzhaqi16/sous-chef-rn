@@ -355,7 +355,8 @@
     "loadingItems": "Loading your items"
   },
   "shoppingList": {
-    "alreadyInPantry": "Already in your pantry"
+    "alreadyInPantry": "Already in your pantry",
+    "removeStockedBody": "“{{name}}” stays in your pantry if you take it off this list."
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "New list name",

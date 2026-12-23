@@ -355,7 +355,8 @@
     "loadingItems": "Po ngarkohen artikujt e tu"
   },
   "shoppingList": {
-    "alreadyInPantry": "Tashmë te qilari yt"
+    "alreadyInPantry": "Tashmë te qilari yt",
+    "removeStockedBody": "Nëse e heq “{{name}}” nga kjo listë, mbetet në qilarin tënd."
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Emri i listës së re",

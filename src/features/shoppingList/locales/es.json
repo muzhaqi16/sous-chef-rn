@@ -355,7 +355,8 @@
     "loadingItems": "Cargando tus artículos"
   },
   "shoppingList": {
-    "alreadyInPantry": "Ya está en tu despensa"
+    "alreadyInPantry": "Ya está en tu despensa",
+    "removeStockedBody": "Si quitas «{{name}}» de esta lista, seguirá en tu despensa."
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Nombre de la nueva lista",
