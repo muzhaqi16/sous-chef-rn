@@ -147,7 +147,7 @@ const RecipeMainInner: React.FC = () => {
     steps: [
       {
         featureId: 'cook_guide_suggestions',
-        title: t('recipes.basedOnPantry'),
+        title: t('labels.basedOnPantry'),
         // Pantry suggestions are the server's to rank, expiring food first.
         subtitle: withoutAccount
           ? t('recipes.cookGuideNeedsAccount')

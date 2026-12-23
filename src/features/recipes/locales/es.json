@@ -41,7 +41,6 @@
     "rating": "Valoración",
     "none": "Ninguna",
     "searchPlaceholder": "Buscar recetas...",
-    "basedOnPantry": "Basado en tu despensa",
     "captureReviewTitle": "Receta importada",
     "captureUnlinked_one": "{{count}} ingrediente no está asociado a un artículo. Toca para revisar.",
     "captureUnlinked_other": "{{count}} ingredientes no están asociados a artículos. Toca para revisar.",

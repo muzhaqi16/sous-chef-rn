@@ -47,7 +47,8 @@ import { SUGGESTION_PREVIEW, useTodayOverview } from './useTodayOverview';
 
 /** The app's first tab: the household's overview and its app-wide controls. */
 export const TodayMain: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('today');
+  const { t: tPantry } = useTranslation('pantry');
   const {
     toHomeManagement,
     toNotifications,
@@ -161,8 +162,8 @@ export const TodayMain: React.FC = () => {
   const firstRun: EmptyStateProps = overview.needsHousehold
     ? {
         icon: 'home-outline',
-        title: t('pantryScreen.noHomeTitle'),
-        description: t('pantryScreen.noHomeDescription'),
+        title: tPantry('pantryScreen.noHomeTitle'),
+        description: tPantry('pantryScreen.noHomeDescription'),
         action: { label: t('labels.getStarted'), onPress: openHousehold },
         testID: todayTestIDs.firstRun,
       }
@@ -240,30 +241,30 @@ export const TodayMain: React.FC = () => {
         <View style={styles.stats}>
           <StatCard
             count={counts.expired}
-            label={t('filteredPantry.expiredTitle')}
+            label={tPantry('filteredPantry.expiredTitle')}
             tone="error"
             onPress={() => toFilteredPantryItems({ mode: 'expired' })}
-            accessibilityLabel={t('pantryScreen.expiredCount', {
+            accessibilityLabel={tPantry('pantryScreen.expiredCount', {
               count: counts.expired,
             })}
             testID={todayTestIDs.statCard('expired')}
           />
           <StatCard
             count={counts.expiring}
-            label={t('filteredPantry.expiringTitle')}
+            label={tPantry('filteredPantry.expiringTitle')}
             tone="warning"
             onPress={() => toFilteredPantryItems({ mode: 'expiring' })}
-            accessibilityLabel={t('pantryScreen.expiringCount', {
+            accessibilityLabel={tPantry('pantryScreen.expiringCount', {
               count: counts.expiring,
             })}
             testID={todayTestIDs.statCard('expiring')}
           />
           <StatCard
             count={counts.lowStock}
-            label={t('filteredPantry.lowStockTitle')}
+            label={tPantry('filteredPantry.lowStockTitle')}
             tone="info"
             onPress={() => toFilteredPantryItems({ mode: 'lowStock' })}
-            accessibilityLabel={t('pantryScreen.lowStockCount', {
+            accessibilityLabel={tPantry('pantryScreen.lowStockCount', {
               count: counts.lowStock,
             })}
             testID={todayTestIDs.statCard('lowStock')}
@@ -272,9 +273,9 @@ export const TodayMain: React.FC = () => {
       ) : overview.countsLoading ? (
         <View style={styles.stats}>
           {[
-            t('filteredPantry.expiredTitle'),
-            t('filteredPantry.expiringTitle'),
-            t('filteredPantry.lowStockTitle'),
+            tPantry('filteredPantry.expiredTitle'),
+            tPantry('filteredPantry.expiringTitle'),
+            tPantry('filteredPantry.lowStockTitle'),
           ].map(label => (
             <StatCardSkeleton
               key={label}
@@ -343,7 +344,7 @@ export const TodayMain: React.FC = () => {
           <SectionHeaderRow
             title={
               suggestions.fromPantry
-                ? t('recipes.basedOnPantry')
+                ? t('labels.basedOnPantry')
                 : t('labels.recipesToTry')
             }
             action={{

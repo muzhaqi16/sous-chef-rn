@@ -1,3 +1,4 @@
+import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { BadgeContent } from '#components/atoms/Badge';
 import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
@@ -192,3 +193,10 @@ export const toDisplayItems = (
     id: resultKey(row),
     ...cardContent(row, translate, saved),
   }));
+
+/** `toDisplayItems` over this feature's copy, for a screen of another feature. */
+export function useToDisplayItems() {
+  const { t } = useTranslation();
+  return (rows: readonly RecipeResult[], saved: ReadonlySet<string>) =>
+    toDisplayItems(rows, t, saved);
+}

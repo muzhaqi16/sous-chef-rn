@@ -455,6 +455,7 @@
     "quantity": "Quantity",
     "reason": "Reason",
     "recipes": "Recipes",
+    "basedOnPantry": "Based on your pantry",
     "recipesToTry": "Recipes to try",
     "recordWaste": "Record Waste",
     "refresh": "Refresh",

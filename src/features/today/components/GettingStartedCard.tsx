@@ -20,7 +20,7 @@ interface GettingStartedCardProps {
   onHide: () => void;
 }
 
-const LABEL_KEYS: Record<GettingStartedItem, TranslationKey> = {
+const LABEL_KEYS: Record<GettingStartedItem, TranslationKey<'today'>> = {
   stock: 'today.gettingStarted.stock',
   shop: 'today.gettingStarted.shop',
   cook: 'today.gettingStarted.cook',
@@ -38,7 +38,7 @@ export const GettingStartedCard = ({
   onStart,
   onHide,
 }: GettingStartedCardProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('today');
   const progress = t('today.gettingStarted.progress', {
     done: doneCount,
     total: items.length,

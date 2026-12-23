@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
 import { kitTestIDs } from '#components/testIDs';
@@ -58,6 +58,10 @@ import { catalogTestIDs } from '#features/catalog/testIDs';
 import { Telemetry } from '#services/telemetry';
 import { startTodayClock } from '#services/telemetry/todayReady';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('today');
+const tPantry = translateIn('pantry');
+const tRecipes = translateIn('recipes');
 
 /**
  * The routes Today opens beside the tabs. Its adds and "See all"s open the
@@ -492,9 +496,9 @@ describe('status counts', () => {
     const held = screen.getAllByTestId(todayTestIDs.statCardSkeleton);
     expect(
       [
-        t('filteredPantry.expiredTitle'),
-        t('filteredPantry.expiringTitle'),
-        t('filteredPantry.lowStockTitle'),
+        tPantry('filteredPantry.expiredTitle'),
+        tPantry('filteredPantry.expiringTitle'),
+        tPantry('filteredPantry.lowStockTitle'),
       ].map((label, at) => within(held[at]!).getByText(label)),
     ).toHaveLength(held.length);
     expect(screen.getByText(t('today.mealsTitle'))).toBeVisible();
@@ -681,7 +685,7 @@ describe('based on your pantry', () => {
     await openToday();
     await everything();
 
-    expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
+    expect(screen.getByText(t('labels.basedOnPantry'))).toBeTruthy();
     expect(screen.getByText('Recipe 3')).toBeTruthy();
     expect(screen.queryByText('Recipe 4')).not.toBeOnTheScreen();
     expect(screen.getAllByText('6 more to buy · Uses your Eggs')).toHaveLength(
@@ -718,16 +722,14 @@ describe('based on your pantry', () => {
     await openToday({ suggesting: { count: 0 } });
     await everything();
 
-    expect(
-      screen.queryByText(t('recipes.basedOnPantry')),
-    ).not.toBeOnTheScreen();
+    expect(screen.queryByText(t('labels.basedOnPantry'))).not.toBeOnTheScreen();
   });
 
   it('holds the rows’ place while they load', async () => {
     await openToday({ suggesting: { held: true } });
     await server.requested(RecipeSuggestionsDocument);
 
-    expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
+    expect(screen.getByText(t('labels.basedOnPantry'))).toBeTruthy();
     expect(screen.getAllByTestId(kitTestIDs.itemCardSkeleton)).toHaveLength(3);
   });
 
@@ -736,9 +738,7 @@ describe('based on your pantry', () => {
     await everything();
 
     expect(screen.getByText(t('labels.recipesToTry'))).toBeTruthy();
-    expect(
-      screen.queryByText(t('recipes.basedOnPantry')),
-    ).not.toBeOnTheScreen();
+    expect(screen.queryByText(t('labels.basedOnPantry'))).not.toBeOnTheScreen();
   });
 });
 
@@ -806,7 +806,7 @@ describe('first run', () => {
   it('starts by setting up a household when there is none', async () => {
     await openToday({ homes: 'none', lists: 'none' });
 
-    expect(screen.getByText(t('pantryScreen.noHomeTitle'))).toBeTruthy();
+    expect(screen.getByText(tPantry('pantryScreen.noHomeTitle'))).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.getStarted')));
 
     expect(screen.getByText(standInText('HomeManagement'))).toBeVisible();
@@ -859,7 +859,10 @@ describe("Today's +", () => {
     [
       t('labels.addRecipe'),
       'Recipe',
-      () => screen.getByRole('menuitem', { name: t('recipes.writeItMyself') }),
+      () =>
+        screen.getByRole('menuitem', {
+          name: tRecipes('recipes.writeItMyself'),
+        }),
     ],
   ] as const)('starts "%s" on the %s tab', async (entry, tab, started) => {
     await openToday();

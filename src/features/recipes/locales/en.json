@@ -41,7 +41,6 @@
     "rating": "Rating",
     "none": "None",
     "searchPlaceholder": "Search recipes...",
-    "basedOnPantry": "Based on your pantry",
     "captureReviewTitle": "Imported recipe",
     "captureUnlinked_one": "{{count}} ingredient isn't matched to an item. Tap to review.",
     "captureUnlinked_other": "{{count}} ingredients aren't matched to items. Tap to review.",

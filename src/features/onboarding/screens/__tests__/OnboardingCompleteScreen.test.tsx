@@ -346,7 +346,7 @@ describe('the summary', () => {
     ]);
     // The pantry's recipes are on Today, one tap away, so the offers stay
     // above the fold here.
-    expect(screen.queryByText(t('recipes.basedOnPantry'))).toBeNull();
+    expect(screen.queryByText(t('labels.basedOnPantry'))).toBeNull();
   });
 
   it('with nothing set up, says so and lists nothing', async () => {

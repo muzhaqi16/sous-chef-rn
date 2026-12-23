@@ -455,6 +455,7 @@
     "quantity": "Cantidad",
     "reason": "Motivo",
     "recipes": "Recetas",
+    "basedOnPantry": "Basado en tu despensa",
     "recipesToTry": "Recetas para probar",
     "recordWaste": "Registrar desperdicio",
     "refresh": "Actualizar",
