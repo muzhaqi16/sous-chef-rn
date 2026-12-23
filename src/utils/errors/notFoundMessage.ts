@@ -8,7 +8,7 @@ export function getNotFoundMessage(resource?: string | null): string {
 
   // The server names the resource; one the copy has no name for reads as itself.
   const resourceKey = `errors.resourceNames.${resource}`;
-  const displayName = isTranslationKey(resourceKey)
+  const displayName = isTranslationKey(resourceKey, 'common')
     ? t(resourceKey)
     : resource.toLowerCase();
 

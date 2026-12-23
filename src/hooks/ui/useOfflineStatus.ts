@@ -23,7 +23,7 @@ export interface OfflineStatus {
  * read "online", so re-deriving would rewrite the copy mid-display.
  */
 export const useOfflineStatus = (): OfflineStatus => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const cause = useOfflineBannerCause();
   const pendingCount = usePendingMutationCount();
 

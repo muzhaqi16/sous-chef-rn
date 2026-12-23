@@ -41,7 +41,7 @@ export const restockDefaults: RestockFormValues = {
 // A size is read only while the stack's own packages are counted: another
 // unit hides its fields, and what they hold is neither checked nor sent.
 export const restockSchema: ObjectSchema<RestockFormValues> = object({
-  quantityInput: quantityRule('errors.invalidQuantity').when(
+  quantityInput: quantityRule(lazyMessage('errors.invalidQuantity')).when(
     '$countsPackages',
     ([countsPackages], schema) =>
       countsPackages === true
@@ -54,8 +54,8 @@ export const restockSchema: ObjectSchema<RestockFormValues> = object({
         : schema,
   ),
   // Hidden with budget & prices off, so left blank: they never block.
-  costPerUnitInput: optionalMoneyRule('errors.invalidAmountPaid'),
-  totalCostInput: optionalMoneyRule('errors.invalidAmountPaid'),
+  costPerUnitInput: optionalMoneyRule(lazyMessage('errors.invalidAmountPaid')),
+  totalCostInput: optionalMoneyRule(lazyMessage('errors.invalidAmountPaid')),
   expiresAt: date().nullable().defined(),
   notes: string().defined(),
   ...packageContentsFields,

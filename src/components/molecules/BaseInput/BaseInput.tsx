@@ -67,7 +67,7 @@ export const BaseInput: React.FC<BaseInputProps> = ({
   required = false,
   ...textInputProps
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const fieldError = errorMessage ?? error;
   const field = useLabelledField({
     label,

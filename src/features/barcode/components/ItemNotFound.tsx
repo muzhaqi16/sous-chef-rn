@@ -15,7 +15,7 @@ export const ItemNotFound: React.FC<ItemNotFoundProps> = ({
   barcode,
   onAddItem,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   return (
     <View style={styles.container}>
       <Icon name="qr-code-outline" size="xl" tone="textSecondary" />

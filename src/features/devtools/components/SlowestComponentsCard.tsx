@@ -8,7 +8,7 @@ import { MetricTable, type MetricColumn } from './MetricTable';
 export const SlowestComponentsCard: React.FC<{
   metrics: RenderMetrics[];
 }> = ({ metrics }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   if (metrics.length === 0) return null;
 
   const columns: MetricColumn<RenderMetrics>[] = [

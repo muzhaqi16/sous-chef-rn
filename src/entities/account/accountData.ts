@@ -229,7 +229,7 @@ export function recordAppLanguage(client: ApolloClient, userId: string): void {
 
 /** The account-settings writer, for a component; its settle is the only alerter. */
 export function useUpdateSettings() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const client = useApolloClient();
 
   const updateSettings = (

@@ -27,7 +27,7 @@ export const NeedsAccountState: React.FC<NeedsAccountStateProps> = ({
   lead,
   testID = kitTestIDs.stateNeedsAccount,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const create = { label: t('withoutAccount.create'), onPress: goToAccount };
   return (
     <EmptyState

@@ -30,7 +30,7 @@ export const InlineTourHint = ({
   onEnd,
   testID,
 }: InlineTourHintProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const progress = t('tutorial.stepOf', {
     step: stepIndex + 1,
     total: totalSteps,

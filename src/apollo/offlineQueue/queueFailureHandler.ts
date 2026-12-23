@@ -154,7 +154,9 @@ function withdrawalMessage(
 ): string {
   // A persisted entry's typename; only the loaded copy knows which have a name.
   const resourceKey = `errors.resourceNames.${entityType ?? ''}`;
-  const resource = isTranslationKey(resourceKey) ? t(resourceKey) : null;
+  const resource = isTranslationKey(resourceKey, 'common')
+    ? t(resourceKey)
+    : null;
 
   if (code === QUEUE_FULL_CODE) return t('errors.queueFull');
   if (kept && name) {
@@ -189,7 +191,7 @@ function withdrawalMessage(
 function handleRemovalKept(entityType: string | null): void {
   const resourceKey = `errors.resourceNames.${entityType ?? ''}`;
   toastService.info(
-    isTranslationKey(resourceKey)
+    isTranslationKey(resourceKey, 'common')
       ? t('errors.queuedRemovalKeptResource', { resource: t(resourceKey) })
       : t('errors.queuedRemovalKept'),
   );

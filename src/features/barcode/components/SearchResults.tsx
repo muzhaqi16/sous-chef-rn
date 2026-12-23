@@ -108,7 +108,8 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
   onOpenBrandLists,
   onOpenNutrition,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
+  const { t: tCatalog } = useTranslation('catalog');
   const [isAdded, setIsAdded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isEditingAmount, setIsEditingAmount] = useState(false);
@@ -331,7 +332,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     }
 
     return source === 'pantry'
-      ? t('addItemSheet.addToPantry')
+      ? tCatalog('addItemSheet.addToPantry')
       : t('labels.addToShoppingList');
   };
 

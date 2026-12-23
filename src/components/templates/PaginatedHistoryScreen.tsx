@@ -76,7 +76,7 @@ export function PaginatedHistoryScreen<T>({
   componentName,
   renderScrollComponent,
 }: PaginatedHistoryScreenProps<T>) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const networkWithheld = useIsApiUnavailable();
   const listInset = useScreenListInset();
 

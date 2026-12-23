@@ -7,7 +7,7 @@ import {
   ReceiptMatchMethod,
 } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { TOUCH_TARGET_MIN } from '#theme/touchTarget';
 import { CreateStoreFromPlaceDocument } from '#features/catalog/hooks/useCreateStoreFromPlace.generated';
@@ -47,6 +47,8 @@ import {
   ReceiptFlowExitsProvider,
   type ReceiptFlowExits,
 } from '../receiptFlowExits';
+
+const t = translateIn('receipts');
 
 /** The pantry tab, where a finished review leaves to. */
 const PANTRY = standInText('Home', { screen: 'Pantry' });

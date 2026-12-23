@@ -24,7 +24,7 @@ interface StorePlace {
 /** Which branch of a chain a store is: its address, else its store number. */
 export const storeBranchLabel = (
   { address, storeNumber }: StorePlace,
-  t: Translate,
+  t: Translate<'common'>,
 ): string | undefined => {
   const where = firstNonBlank(address);
   if (where) return where;
@@ -123,7 +123,10 @@ export const chainOption = (
 };
 
 /** A choice's name: the store's, or the chain's as any of its stores. */
-export const storeChoiceName = (choice: StoreChoice, t: Translate): string =>
+export const storeChoiceName = (
+  choice: StoreChoice,
+  t: Translate<'common'>,
+): string =>
   choice.store
     ? choice.store.name
     : t('labels.anyStore', { chain: choice.chain.name });

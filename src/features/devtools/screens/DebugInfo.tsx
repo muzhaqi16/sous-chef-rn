@@ -27,7 +27,7 @@ const formatRows = (rows: readonly DebugRow[]) =>
   rows.map(({ label, value }) => `${label}: ${value}`).join('\n');
 
 export const DebugInfo: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   const canAccessDevTools = useCanAccessDevTools();
   const config = Environment.getConfig();
   const apiConfig = Environment.getApiConfig();

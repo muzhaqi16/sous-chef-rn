@@ -162,7 +162,7 @@ function ToastCard({
   topInset: number;
   animatedStyle: ReturnType<typeof useAnimatedStyle>;
 } & ViewProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const iconName = TOAST_ICONS[type];
   const variantStyles = styles.useVariants({
     type: type === 'default' ? undefined : type,

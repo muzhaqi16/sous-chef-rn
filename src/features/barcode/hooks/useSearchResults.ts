@@ -180,7 +180,7 @@ export const useSearchResults = (
   pantryId?: string,
   pricesListId?: string,
 ) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const upcFormat = mapVisionCameraFormatToUpcFormat(format);
   const { showBottomSheet, hideBottomSheet } = useBottomSheetState();
   const { uploadItemImages } = useImageUpload();

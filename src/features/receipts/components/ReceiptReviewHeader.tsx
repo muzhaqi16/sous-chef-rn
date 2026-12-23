@@ -40,7 +40,7 @@ export const ReceiptReviewHeader: React.FC<ReceiptReviewHeaderProps> = ({
   storeText,
   onStoreTextChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const money = useReceiptMoney();
   const today = useToday();
   const {

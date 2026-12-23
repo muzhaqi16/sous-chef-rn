@@ -124,7 +124,7 @@ export function useReceiptScan({
   deviceReading,
   deviceModel,
 }: UseReceiptScanOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const draft = useReceiptDraft();
   const { saveDraft, clearDraft, recordPhotoKeys } = useReceiptDraftActions();
   const { answer: answerConsent, readAgain: readConsentAgain } =

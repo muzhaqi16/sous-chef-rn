@@ -88,7 +88,7 @@ const readRecentHttpRequests = (): HttpRequestMetric[] =>
  * `react-native-performance` reads, recomputed on the refresh tick.
  */
 export const usePerformanceDashboard = (): PerformanceDashboardData => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   const { isEnabled, trackRenders, trackMemory, trackScreens } =
     usePerformanceTracking();
   const { componentMetrics, screenMetrics, memorySnapshots } =

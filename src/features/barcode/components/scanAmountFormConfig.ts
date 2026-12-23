@@ -1,5 +1,6 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { lazyMessage, quantityRule } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+import { quantityRule } from '#utils/validation/common';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   formatQuantityForInput,
@@ -25,6 +26,9 @@ import {
   packageContentsFields,
 } from '#features/pantry/ui/packageContentsRules';
 
+const t = translateIn('barcode');
+const tPantry = translateIn('pantry');
+
 export interface ScanAmountFormValues extends PackageContentsValues {
   quantityInput: string;
   /** The unit as its field shows it; `unitId` is the unit it names. */
@@ -43,9 +47,9 @@ interface UnitChoice {
 const AS_DECIMAL: QuantityDisplayOptions = { notation: 'decimal' };
 
 export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
-  quantityInput: quantityRule('barcode.amount.quantityInvalid').test(
+  quantityInput: quantityRule(() => t('barcode.amount.quantityInvalid')).test(
     'whole-packages',
-    lazyMessage('packageSize.wholePackages'),
+    () => tPantry('packageSize.wholePackages'),
     (value, context: { parent: ScanAmountFormValues }) =>
       isWholeWhenSized(
         value,
@@ -61,7 +65,7 @@ export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
     .defined()
     .test(
       'unit-picked',
-      lazyMessage('barcode.amount.unitRequired'),
+      () => t('barcode.amount.unitRequired'),
       value => !!value,
     ),
   // Any unit type, as the size's unit takes.
@@ -72,7 +76,7 @@ export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
     .defined()
     .test(
       'size-unit-picked',
-      lazyMessage('packageSize.unitRequired'),
+      () => tPantry('packageSize.unitRequired'),
       (value, context: { parent: ScanAmountFormValues }) =>
         isPickedWhenSized(
           value,

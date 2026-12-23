@@ -11,7 +11,9 @@ export interface AdjustQuantityFormValues {
 
 export const adjustQuantitySchema: ObjectSchema<AdjustQuantityFormValues> =
   object({
-    quantityInput: quantityRule('errors.invalidQuantity', { allowZero: true }),
+    quantityInput: quantityRule(lazyMessage('errors.invalidQuantity'), {
+      allowZero: true,
+    }),
     reason: string()
       .trim()
       .required(lazyMessage('adjustQuantity.reasonRequired')),

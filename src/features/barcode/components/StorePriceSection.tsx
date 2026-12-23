@@ -53,7 +53,7 @@ export const StorePriceSection: React.FC<StorePriceSectionProps> = ({
   usual,
   typical,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   if (!lastPaid && !usual && !typical) return null;
 
   return (

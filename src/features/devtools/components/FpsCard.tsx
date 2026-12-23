@@ -9,7 +9,7 @@ import { MetricCard, MetricPanel, MetricRow } from './MetricCard';
  * card alone, not the dashboard with its table sorts and metric derivations.
  */
 export const FpsCard: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   const { fps, isLowFPS, stats } = useFPSMonitor();
 
   return (

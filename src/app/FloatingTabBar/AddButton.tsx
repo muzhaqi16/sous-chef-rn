@@ -16,7 +16,7 @@ export const AddButton: React.FC<AddButtonProps> = ({
   menuOpen,
   menuProgress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const disabled = !!disabledReason;
   const variantStyles = styles.useVariants({ disabled });
 

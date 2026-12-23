@@ -69,7 +69,7 @@ export type FormatCurrency = (
  * predates, which the caller shows without one rather than as a blank label.
  */
 export function pricePerBasis(
-  t: Translate,
+  t: Translate<'common'>,
   basis: PriceBasis,
   price: string,
 ): string | null {

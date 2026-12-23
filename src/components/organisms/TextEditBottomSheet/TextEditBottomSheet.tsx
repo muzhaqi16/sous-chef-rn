@@ -75,7 +75,7 @@ const TextEditForm: React.FC<Omit<TextEditBottomSheetProps, 'visible'>> = ({
   maxLength,
   keyboardType = 'default',
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
 
   const schema = validationSchema ?? object({ [fieldKey]: string() });
 

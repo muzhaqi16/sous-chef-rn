@@ -80,7 +80,7 @@ const ListItemComponent: React.FC<ListItemProps> = ({
   isPurchased = false,
   themeColors,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const overrideIconColor = themeColors?.textSecondary;
   // On a card that lights up, the card's fill shows through the row.
   const onCardFill = useRowsOnCardFill();

@@ -68,7 +68,7 @@ export const SpotlightTooltip: React.FC<SpotlightTooltipProps> = ({
   onClose,
   onNext,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const several = totalSteps != null && totalSteps > 1;
   const isLast =
     totalSteps == null || stepIndex == null || stepIndex >= totalSteps - 1;

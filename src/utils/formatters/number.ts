@@ -218,7 +218,7 @@ const KM_PER_MILE = 1.609344;
 export function formatDistance(
   km: number,
   readingSystem: ReadingSystem,
-  t: Translate,
+  t: Translate<'common'>,
 ): string {
   const imperial = readingSystem === 'IMPERIAL';
   // A tenth is the least shown: one decimal would round a closer store to 0.

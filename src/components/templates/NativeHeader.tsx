@@ -53,7 +53,7 @@ export const NativeHeader: React.FC<{
 }> = ({ header, background }) => {
   const { setHeaderOptions, navigation } = useAppNavigation();
   const { key } = useRoute();
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const { offline } = useOfflineStatus();
   const actions = useHeaderOverflow(header.actions ?? []);
   const { close, back, switchable } = header;

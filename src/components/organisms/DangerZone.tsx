@@ -37,7 +37,7 @@ export const DangerZone: React.FC<DangerZoneProps> = ({
   disabledReason,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   return (
     <View style={styles.section}>
       {heading ? (

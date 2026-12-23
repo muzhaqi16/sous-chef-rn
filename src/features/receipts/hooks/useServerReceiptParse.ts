@@ -83,7 +83,7 @@ export type ServerReadingStatus =
  * few times while open, then next visit (same parse); offline, nothing is sent.
  */
 export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const isOffline = useIsApiUnavailable();
   const draft = useReceiptDraft();
   const { askServerParse, settleServerParse } = useReceiptDraftActions();

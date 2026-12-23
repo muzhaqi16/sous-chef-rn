@@ -104,7 +104,7 @@ export type ReceiptCheckInOutcome =
  * its ids once, so nothing records twice.
  */
 export function useReceiptCheckIn(listId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const client = useApolloClient();
   const { setCheckInState, remintCheckInId, markAdded, markUnsent } =
     useReceiptDraftActions();

@@ -80,11 +80,17 @@ export const expiryAlert = (
   return state === 'today' || state === 'soon' ? 'warning' : null;
 };
 
-const estimated = (reading: ExpiryReading, text: string, t: Translate) =>
-  reading.estimate ? t('labels.expiryEstimate', { text }) : text;
+const estimated = (
+  reading: ExpiryReading,
+  text: string,
+  t: Translate<'common'>,
+) => (reading.estimate ? t('labels.expiryEstimate', { text }) : text);
 
 /** The one phrase for a date, an estimate marked as one. */
-export const expiryLabel = (reading: ExpiryReading, t: Translate): string => {
+export const expiryLabel = (
+  reading: ExpiryReading,
+  t: Translate<'common'>,
+): string => {
   const { days } = reading;
   if (reading.state === 'check') return t('labels.expiryDueCheck');
   const text =
@@ -99,7 +105,10 @@ export const expiryLabel = (reading: ExpiryReading, t: Translate): string => {
 };
 
 /** When the date falls, for a heading that names the state; an estimate marked. */
-export const expiryWhen = (reading: ExpiryReading, t: Translate): string => {
+export const expiryWhen = (
+  reading: ExpiryReading,
+  t: Translate<'common'>,
+): string => {
   const { days } = reading;
   const text =
     days < 0

@@ -15,7 +15,9 @@ export interface CorrectWeightFormValues {
 
 export const correctWeightSchema: ObjectSchema<CorrectWeightFormValues> =
   object({
-    weightInput: positiveDecimalRule('correctWeight.invalidWeight'),
+    weightInput: positiveDecimalRule(
+      lazyMessage('correctWeight.invalidWeight'),
+    ),
     unitDisplay: string().defined(),
     selectedUnitId: string().nullable().defined(),
     selectedUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),

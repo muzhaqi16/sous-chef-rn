@@ -2,7 +2,7 @@ import { mixed, string } from 'yup';
 import { takesContents } from '#domain/stockAmount';
 import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import { positiveDecimalRule } from '#utils/validation/common';
+import { lazyMessage, positiveDecimalRule } from '#utils/validation/common';
 
 const statesSize = (unitType: UnitType | null, sizeInput: string) =>
   takesContents(unitType) && !!sizeInput.trim();
@@ -25,7 +25,9 @@ export const isPickedWhenSized = (
 
 /** The fields of a form's yup object that read no sibling. */
 export const packageContentsFields = {
-  sizeInput: positiveDecimalRule('packageSize.sizeInvalid', { optional: true }),
+  sizeInput: positiveDecimalRule(lazyMessage('packageSize.sizeInvalid'), {
+    optional: true,
+  }),
   sizeUnitDisplay: string().defined(),
   sizeUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
 };

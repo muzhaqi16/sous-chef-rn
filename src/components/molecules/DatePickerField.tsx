@@ -51,7 +51,7 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
   presentation = 'field',
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
 
   const calendar = (

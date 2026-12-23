@@ -105,7 +105,7 @@ export const shoppingItemSchema = object({
   ),
   category: string(),
   estimatedPrice: optionalMoneyRule(
-    'shoppingListScreens.invalidEstimatedPrice',
+    lazyMessage('shoppingListScreens.invalidEstimatedPrice'),
   ),
   priority: number(),
   storeId: string().nullable(),

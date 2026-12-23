@@ -529,7 +529,7 @@ export function usePantryItemBatches(
  * answers; a refusal puts it back and says so. Resolves whether it stands.
  */
 export function useOpenPantryItemBatch() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const settle: WriteSettle = { fallback: t('errors.openBatchFailed') };
   const markOpened = useLocalWrite(openPantryItemBatchWrite, settle);
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { ReceiptMatchMethod } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import type { UnitType } from '#domain/measure';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -25,6 +25,9 @@ import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
 import { checkInLineToSend } from '../../offline/checkInLine';
 import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
 import { seedChoice } from '../../utils/receiptReviewLines';
+
+const t = translateIn('receipts');
+const tPantry = translateIn('pantry');
 
 // The units the device holds: "lb", "fl oz" and "carton" resolve; anything
 // else is asked of the API, which knows none.
@@ -461,7 +464,7 @@ describe('the unit of a receipt line', () => {
 });
 
 describe('a receipt line that counts packages', () => {
-  const EACH_HOLDS = t('packageSize.eachHolds');
+  const EACH_HOLDS = tPantry('packageSize.eachHolds');
   const sizeInput = () =>
     within(labelledField(EACH_HOLDS)).getByPlaceholderText(
       localizeNumericHint(t('labels.eG145')),
@@ -517,7 +520,9 @@ describe('a receipt line that counts packages', () => {
     fireEvent.changeText(screen.getByTestId(SIZE_UNIT), '');
     await save();
 
-    expect(screen.getByText(t('packageSize.unitRequired'))).toBeOnTheScreen();
+    expect(
+      screen.getByText(tPantry('packageSize.unitRequired')),
+    ).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 

@@ -36,7 +36,7 @@ const usageLine = (snapshot: MemorySnapshot) =>
 export const MemoryCard: React.FC<{ snapshots: MemorySnapshot[] }> = ({
   snapshots,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   const latest = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null;
 
   return (

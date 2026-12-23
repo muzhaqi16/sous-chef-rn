@@ -21,7 +21,10 @@ interface OriginFact {
   source: ExternalSource;
 }
 
-function sourceName(source: ExternalSource, t: Translate): string | null {
+function sourceName(
+  source: ExternalSource,
+  t: Translate<'barcode'>,
+): string | null {
   switch (source) {
     case ExternalSource.Openfoodfacts:
       return t('labels.sources.openFoodFacts');
@@ -55,7 +58,7 @@ export function useProductOrigin(
   itemId: string,
   brandParentName: string | undefined,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   // The scan's lookup stores these with the item, so this asks only for an
   // item that came another way.
   const { error } = useQuery(ProductOriginDocument, {
@@ -74,7 +77,10 @@ export function useProductOrigin(
     const names = facts.flatMap(fact => sourceName(fact.source, t) ?? []);
     return names.length > 0 ? [...new Set(names)].join(', ') : null;
   };
-  const place = (key: TranslationKey, facts: OriginFact[]): OriginLine[] =>
+  const place = (
+    key: TranslationKey<'barcode'>,
+    facts: OriginFact[],
+  ): OriginLine[] =>
     facts.length === 0
       ? []
       : [

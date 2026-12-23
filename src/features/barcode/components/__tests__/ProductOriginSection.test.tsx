@@ -1,8 +1,10 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { ProductOriginSection } from '../ProductOriginSection';
+
+const t = translateIn('barcode');
 
 describe('ProductOriginSection', () => {
   it('shows each fact with its source, and none for a fact without one', () => {

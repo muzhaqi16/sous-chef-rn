@@ -10,7 +10,7 @@ import { formatDistance } from '#utils/formatters/number';
 /** What a store's row reads: its name, then its branch and distance. */
 export const describeStoreOption = (
   option: FoundOption,
-  t: Translate,
+  t: Translate<'common'>,
   readingSystem: ReadingSystem,
 ): { title: string; subtitle: string | undefined } => {
   const parts = [

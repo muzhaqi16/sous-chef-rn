@@ -30,7 +30,7 @@ export const ScanNutritionSection: React.FC<ScanNutritionSectionProps> = ({
   nutrition,
   onOpenDetails,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const facts = nutrition?.facts ?? null;
   if (!hasNutritionData(facts)) return null;
   const typicalOf = nutrition?.typicalOf;

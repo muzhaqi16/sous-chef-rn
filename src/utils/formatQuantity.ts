@@ -169,7 +169,7 @@ function copiedForms(
 ): { one: string; other: string } | null {
   const one = `units.${symbol}.${form}.one`;
   const other = `units.${symbol}.${form}.other`;
-  return isTranslationKey(one) && isTranslationKey(other)
+  return isTranslationKey(one, 'common') && isTranslationKey(other, 'common')
     ? { one: t(one, { lng }), other: t(other, { lng }) }
     : null;
 }
@@ -183,7 +183,9 @@ export function unitWords(unit: { symbol: string; name: string }): string[] {
   const words = [getResolvedLanguage(), 'en'].flatMap(lng => [
     ...Object.values(copiedForms(unit.symbol, 'symbol', lng) ?? {}),
     ...Object.values(copiedForms(unit.symbol, 'name', lng) ?? {}),
-    ...(isTranslationKey(spellings) ? t(spellings, { lng }).split(',') : []),
+    ...(isTranslationKey(spellings, 'common')
+      ? t(spellings, { lng }).split(',')
+      : []),
   ]);
   return [
     ...new Set([unit.symbol, unit.name, ...words].map(word => word.trim())),

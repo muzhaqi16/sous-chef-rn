@@ -25,7 +25,7 @@ export function useFieldAccessibility({
   accessibilityLabel,
   accessibilityHint,
 }: FieldAccessibilityInput) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const name = accessibilityLabel ?? label;
   const fullName =
     required && name ? t('a11y.requiredField', { label: name }) : name;

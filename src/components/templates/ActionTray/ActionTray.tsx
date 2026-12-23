@@ -77,7 +77,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
   enableBackdrop = true,
   stackBehavior,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const bottomSheetRef = useRef<BottomSheetModalRef>(null);
   const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
   const [mounted, setMounted] = useState(false);

@@ -40,7 +40,8 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
   scan,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
+  const { t: tCatalog } = useTranslation('catalog');
   const { snapshot, loading, error, refetch } = useItemForEdit(itemId);
   const { submitEdit, loading: submitting } = useSuggestItemEdit();
   // The item as the form opened on it. The snapshot is live, so a write that
@@ -95,8 +96,8 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
       <>
         {bar}
         <ErrorState
-          title={t('suggestItemEdit.loadFailedTitle')}
-          message={t('suggestItemEdit.loadFailedBody')}
+          title={tCatalog('suggestItemEdit.loadFailedTitle')}
+          message={tCatalog('suggestItemEdit.loadFailedBody')}
           onRetry={refetch}
           retryLabel={t('labels.tryAgain')}
           secondaryAction={{ label: t('labels.cancel'), onPress: onClose }}
@@ -125,8 +126,8 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
       <>
         {bar}
         <ErrorState
-          title={t('suggestItemEdit.readOnlyTitle')}
-          message={t('suggestItemEdit.readOnlyBody')}
+          title={tCatalog('suggestItemEdit.readOnlyTitle')}
+          message={tCatalog('suggestItemEdit.readOnlyBody')}
           secondaryAction={{ label: t('labels.close'), onPress: onClose }}
           style={styles.error}
         />

@@ -66,7 +66,7 @@ export const addPantryItemDefaults = (
 
 export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   itemName: itemNameText(lazyMessage('errors.itemNameRequired')),
-  quantityInput: quantityRule('errors.invalidQuantity')
+  quantityInput: quantityRule(lazyMessage('errors.invalidQuantity'))
     .trim()
     .test(
       'whole-packages',

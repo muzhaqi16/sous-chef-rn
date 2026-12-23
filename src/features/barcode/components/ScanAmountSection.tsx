@@ -56,7 +56,7 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
   joins,
   action,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const { control, getValues, setValue, trigger } = form;
   const { pickedOrHeld } = useHeldUnitResolver();
   const [

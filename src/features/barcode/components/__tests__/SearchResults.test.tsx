@@ -21,13 +21,17 @@ import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
 import { SearchResults, type SearchResultsProps } from '../SearchResults';
+
+const t = translateIn('barcode');
+const tCatalog = translateIn('catalog');
+const tPantry = translateIn('pantry');
 
 /** The counting units the device holds: a scan is counted in a piece. */
 const COUNT: UnitType = 'COUNT';
@@ -111,7 +115,7 @@ function openResults({
 }
 
 const addLabel = {
-  pantry: () => t('addItemSheet.addToPantry'),
+  pantry: () => tCatalog('addItemSheet.addToPantry'),
   shoppingList: () => t('labels.addToShoppingList'),
 };
 
@@ -317,7 +321,7 @@ describe('a pantry add', () => {
     typeInto(barcodeTestIDs.scanAmountSize, '5');
     await pressAdd();
 
-    expect(screen.getByText(t('packageSize.wholePackages'))).toBeTruthy();
+    expect(screen.getByText(tPantry('packageSize.wholePackages'))).toBeTruthy();
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
@@ -417,7 +421,7 @@ describe('a pantry add with a unit typed, not picked', () => {
     await pressAdd();
     await server.answered(GetUnitBySymbolDocument);
 
-    expect(screen.getByText(t('packageSize.unitRequired'))).toBeTruthy();
+    expect(screen.getByText(tPantry('packageSize.unitRequired'))).toBeTruthy();
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 });

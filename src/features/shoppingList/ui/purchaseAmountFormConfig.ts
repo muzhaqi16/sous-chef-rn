@@ -1,5 +1,6 @@
 import { object, type ObjectSchema } from 'yup';
 import {
+  lazyMessage,
   optionalMoneyRule,
   positiveDecimalRule,
   quantityCapMessage,
@@ -16,10 +17,8 @@ export const purchaseAmountSchema: ObjectSchema<PurchaseAmountFormValues> =
   object({
     // An empty or unreadable field is refused, never read as zero: a purchase
     // at quantity 0 would record the total undivided.
-    quantity: positiveDecimalRule('purchaseAmountSheet.quantityRequired').test(
-      'quantity-cap',
-      quantityCapMessage,
-      withinQuantityCap,
-    ),
-    totalPaid: optionalMoneyRule('errors.invalidAmountPaid'),
+    quantity: positiveDecimalRule(
+      lazyMessage('purchaseAmountSheet.quantityRequired'),
+    ).test('quantity-cap', quantityCapMessage, withinQuantityCap),
+    totalPaid: optionalMoneyRule(lazyMessage('errors.invalidAmountPaid')),
   });

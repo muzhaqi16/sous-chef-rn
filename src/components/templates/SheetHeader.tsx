@@ -43,7 +43,7 @@ export const SheetHeader: React.FC<SheetHeaderProps> = ({
   leadingTestID,
   titleTestID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   // Leaving the sheet asks first while its content holds unsaved input; a
   // step back inside it does not leave.
   const closeGuard = useEnclosingSheetCloseGuard();

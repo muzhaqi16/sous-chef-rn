@@ -31,7 +31,7 @@ const stayOpen = () => undefined;
 export const UpdateRequiredGate: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const required = useIsClientUpgradeRequired();
   const [storeFailed, setStoreFailed] = useState(false);
   const titleRef = useRef<ViewInstance>(null);

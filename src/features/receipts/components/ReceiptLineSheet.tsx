@@ -87,7 +87,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
   onSave,
   onRemove,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const money = useReceiptMoney();
   const { resolveUnitId, heldUnitFor } = useResolveUnit();
   const unitTypeOf = (unitText: string) => heldUnitFor(unitText)?.type ?? null;

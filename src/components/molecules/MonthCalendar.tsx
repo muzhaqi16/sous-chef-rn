@@ -115,7 +115,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   maxDate,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const selectedKey = selectedDate ? toDateKey(selectedDate) : undefined;
   const minKey = minDate ? toDateKey(minDate) : undefined;
   const maxKey = maxDate ? toDateKey(maxDate) : undefined;

@@ -43,7 +43,7 @@ export const FormScreen: React.FC<FormScreenProps> = ({
   testID,
   submitButtonTestID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const { navigation } = useAppNavigation();
   usePreventRemove(unsavedChanges.hasInput, ({ data }) => {
     unsavedChanges.confirm(() => navigation.dispatch(data.action));

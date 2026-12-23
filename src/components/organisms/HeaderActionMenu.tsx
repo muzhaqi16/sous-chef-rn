@@ -56,7 +56,7 @@ const menuItemOf = (action: PressAction): MenuItem => ({
 export function useHeaderOverflow<A extends BarAction>(
   actions: readonly A[],
 ): (A | HeaderAction)[] {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const { shown, overflow } = splitBarActions(actions);
   if (overflow.length === 0) return shown;
   const more: HeaderAction = {

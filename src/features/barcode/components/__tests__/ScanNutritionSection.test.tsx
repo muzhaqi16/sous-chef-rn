@@ -1,9 +1,11 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import type { NutritionFactsValues } from '#domain/nutrition';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { ScanNutritionSection } from '../ScanNutritionSection';
+
+const t = translateIn('barcode');
 
 const NONE: NutritionFactsValues = {
   calories: null,

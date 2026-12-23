@@ -1,4 +1,4 @@
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -6,6 +6,8 @@ import {
 import { formatCountryName } from '#utils/formatters/region';
 import { ProductOriginDocument } from '../useProductOrigin.generated';
 import { useProductOrigin } from '../useProductOrigin';
+
+const t = translateIn('barcode');
 
 const country = (code: string) => formatCountryName(code, t);
 

@@ -64,7 +64,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
   pantryId: string()
     .nullable()
     .required(lazyMessage('moveToPantry.selectPantryError')),
-  quantityInput: quantityRule('errors.invalidQuantity'),
+  quantityInput: quantityRule(lazyMessage('errors.invalidQuantity')),
   // A unit is chosen from the catalog OR typed; either satisfies the field, so
   // the rule lives on the one the person sees.
   unitValue: string()
@@ -87,10 +87,10 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
   storageState: mixed<StorageState>().oneOf(STORAGE_STATES).required(),
   expirationDate: date().optional(),
   shouldRemoveFromList: boolean().defined(),
-  actualPriceInput: optionalMoneyRule('errors.invalidAmountPaid'),
+  actualPriceInput: optionalMoneyRule(lazyMessage('errors.invalidAmountPaid')),
   notes: string().defined(),
   // Both or neither: a size needs the unit it is measured in.
-  packageSizeInput: positiveDecimalRule('errors.field.netWeight', {
+  packageSizeInput: positiveDecimalRule(lazyMessage('errors.field.netWeight'), {
     optional: true,
   })
     // A size is one package's: it goes with a whole count in a counted unit
