@@ -7,8 +7,21 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { Text } from '#components/atoms/Text';
+import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
+import { kitTestIDs } from '#components/testIDs';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import { t } from '#i18n';
+import { spacing } from '#theme/foundations/spacing';
+
+type Rendered = ReturnType<typeof screen.getByTestId>;
+
+/** The nearest drawn view around `element`. */
+const viewAround = (element: Rendered): Rendered => {
+  for (let node = element.parent; node; node = node.parent) {
+    if (typeof node.type === 'string') return node;
+  }
+  throw new Error('nothing is drawn around it');
+};
 
 /** Opens `Detail` as its stack's only screen, so there is nothing to pop to. */
 const openAlone = (Detail: React.FC) => renderOnDevice(<Detail />);
@@ -40,6 +53,31 @@ describe("a scaffold's header on the platform's bar", () => {
     await userEvent.setup().press(screen.getByRole('button', { name: 'Edit' }));
 
     expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a title clear of the chips over a photo', () => {
+    openAlone(() => (
+      <CollapsingHeroDetail
+        title="Nutella"
+        onBack={jest.fn()}
+        actions={[
+          {
+            icon: 'cart-outline',
+            accessibilityLabel: 'Buy',
+            onPress: jest.fn(),
+          },
+        ]}
+        renderHero={() => null}
+      >
+        <Text>Body</Text>
+      </CollapsingHeroDetail>
+    ));
+
+    const [before, after] = screen
+      .getAllByTestId(kitTestIDs.barActions)
+      .map(viewAround);
+    expect(before).toHaveStyle({ paddingEnd: spacing.sm });
+    expect(after).toHaveStyle({ paddingStart: spacing.sm });
   });
 
   it('gives a screen opened alone the back the platform leaves out', async () => {

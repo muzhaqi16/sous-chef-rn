@@ -1,5 +1,5 @@
 import React, { useLayoutEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
@@ -98,16 +98,22 @@ export const NativeHeader: React.FC<{
       headerRight:
         offline || actions.length > 0
           ? () => (
-              <BarActions
-                leading={<OfflineStatusPill />}
-                actions={actions}
-                chips={chips}
-              />
+              <View style={chips ? styles.afterTitle : undefined}>
+                <BarActions
+                  leading={<OfflineStatusPill />}
+                  actions={actions}
+                  chips={chips}
+                />
+              </View>
             )
           : undefined,
       headerBackVisible: !leading,
       headerLeft: leading
-        ? () => <BarActions actions={[leading]} chips={chips} />
+        ? () => (
+            <View style={chips ? styles.beforeTitle : undefined}>
+              <BarActions actions={[leading]} chips={chips} />
+            </View>
+          )
         : undefined,
       headerTransparent: !!background,
       headerBackground: background,
@@ -141,6 +147,14 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
+  },
+  // A chip fills its target, and Android's bar sets a title against the button
+  // beside it; a bare glyph's own slack keeps the two apart.
+  beforeTitle: {
+    paddingEnd: theme.spacing.sm,
+  },
+  afterTitle: {
+    paddingStart: theme.spacing.sm,
   },
   // Shrinks before the chevron, so a long title ellipsizes beside it.
   switchableText: {

@@ -61,7 +61,8 @@ const styles = StyleSheet.create(theme => ({
         true: {
           paddingHorizontal: theme.spacing.sm,
           paddingVertical: theme.spacing['2xs'],
-          borderRadius: theme.radii.full,
+          // Round ends on one line, and clear of the text on two.
+          borderRadius: theme.radii.lg,
           borderCurve: 'continuous',
           backgroundColor: theme.colors.overlays.medium,
         },

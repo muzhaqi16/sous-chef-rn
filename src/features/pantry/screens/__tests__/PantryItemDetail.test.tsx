@@ -196,6 +196,14 @@ describe('what the stack is', () => {
     expect(shown('organic')).toBe(true);
   });
 
+  it('wraps a long category and place inside the page', async () => {
+    await openDetail({ stack: { ...MILK, category: 'Nut & Seed Butters' } });
+
+    expect(screen.getByText('Nut & Seed Butters in Fridge')).toHaveStyle({
+      flexShrink: 1,
+    });
+  });
+
   it.each<
     [
       string,

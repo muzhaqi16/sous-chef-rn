@@ -142,6 +142,7 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.xs,
   },
   categoryText: {
+    flexShrink: 1,
     color: theme.colors.primaryText,
   },
   columns: {
@@ -155,6 +156,7 @@ const styles = StyleSheet.create(theme => ({
   columnLabel: {
     color: theme.colors.textSecondary,
     marginBottom: theme.spacing.xs,
+    textAlign: 'center',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
