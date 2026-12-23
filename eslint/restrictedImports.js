@@ -57,7 +57,7 @@ const RESTRICTED_IMPORT_PATHS = [
   {
     name: 'react-i18next',
     message:
-      "Import from '#i18n' instead — it is the single entry point for translation, and it pins the namespace so call sites cannot drift onto a second one. `const { t } = useTranslation()` in components and hooks; `import { t }` at module scope. Only src/i18n's own entry files may reach for react-i18next directly (exempted in this config).",
+      "Import from '#i18n' instead — it is the single entry point for translation, and it types each key by its namespace: your feature's copy, plus the shared copy. `const { t } = useTranslation('<feature>')` in components and hooks; `translateIn('<feature>')` at module scope, or `import { t }` for shared copy. Only src/i18n's own entry files may reach for react-i18next directly (exempted in this config).",
   },
   {
     name: 'react-native-permissions',

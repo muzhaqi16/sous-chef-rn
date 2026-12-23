@@ -1,5 +1,6 @@
-import { isTranslationKey, t } from '../index';
+import { isTranslationKey, t, translateIn } from '../index';
 import { getI18n } from '../config';
+import { STATIC_FEATURE_REGISTRY } from '#features/registry.static';
 
 describe('t()', () => {
   /**
@@ -38,7 +39,45 @@ describe('t()', () => {
   });
 });
 
+describe('translateIn', () => {
+  const i18n = getI18n();
+  const originalLanguage = i18n.language;
+
+  afterEach(async () => {
+    await i18n.changeLanguage(originalLanguage);
+  });
+
+  it("reads the feature's copy, and the shared copy by its plain key", () => {
+    const pantry = translateIn('pantry');
+
+    expect(pantry('moveToPantry.title')).toBe(t('moveToPantry.title'));
+    expect(pantry('labels.cancel')).toBe('Cancel');
+  });
+
+  it('follows the language of each call', async () => {
+    const pantry = translateIn('pantry');
+    await i18n.changeLanguage('es');
+
+    expect(pantry('labels.cancel')).toBe('Cancelar');
+  });
+
+  it.each(STATIC_FEATURE_REGISTRY.filter(({ locales }) => locales))(
+    'has the copy of $id loaded in every language',
+    ({ id, locales }) => {
+      for (const language of Object.keys(locales ?? {})) {
+        expect(i18n.hasResourceBundle(language, id)).toBe(true);
+      }
+    },
+  );
+});
+
 describe('isTranslationKey', () => {
+  it("accepts a namespace's own key and a shared one, no other feature's", () => {
+    expect(isTranslationKey('moveToPantry.title', 'pantry')).toBe(true);
+    expect(isTranslationKey('labels.cancel', 'pantry')).toBe(true);
+    expect(isTranslationKey('today.mealsTitle', 'pantry')).toBe(false);
+  });
+
   it('accepts a key the loaded copy declares', () => {
     expect(isTranslationKey('errors.addItemFailed')).toBe(true);
   });

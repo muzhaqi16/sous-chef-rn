@@ -12,11 +12,11 @@ import en from './locales/en.json';
 import sq from './locales/sq.json';
 import it from './locales/it.json';
 import es from './locales/es.json';
-import { mergeFeatureLocales } from './featureLocales';
-import type { Translations } from './localeTypes';
+import { FEATURE_LOCALES, mergeFeatureLocales } from './featureLocales';
+import type { SharedCopy, Translations } from './localeTypes';
 
 const coreCopy = { en, sq, it, es };
-const core = coreCopy satisfies Translations<typeof coreCopy>;
+const core = coreCopy satisfies Translations<typeof coreCopy> & SharedCopy;
 
 type ResourceNode = { [key: string]: string | ResourceNode };
 
@@ -69,24 +69,33 @@ function neededPluralCategories(locale: string): readonly string[] {
   return rules.resolvedOptions().pluralCategories;
 }
 
-// Core copy plus each feature's own, so a feature's strings live with the
-// feature and travel with it. `mergeFeatureLocales` is the only place the two
-// halves meet; `scripts/check-i18n.mjs` checks parity across the merged trees.
+/**
+ * One language's copy: the shared file as `common`, each feature's under its id,
+ * and all of it as `translation`, which a call naming no namespace reads.
+ */
+const namespacesOf = (language: SupportedLanguage) => {
+  const namespaces: Record<string, ResourceNode> = {
+    translation: mergeFeatureLocales(language, core[language]) as ResourceNode,
+    common: core[language],
+  };
+  for (const [id, locales] of Object.entries(FEATURE_LOCALES)) {
+    namespaces[id] = locales[language] as ResourceNode;
+  }
+  return namespaces;
+};
+
 const resources = completePluralCategories({
-  en: mergeFeatureLocales('en', core.en) as ResourceNode,
-  sq: mergeFeatureLocales('sq', core.sq) as ResourceNode,
-  it: mergeFeatureLocales('it', core.it) as ResourceNode,
-  es: mergeFeatureLocales('es', core.es) as ResourceNode,
+  en: namespacesOf('en'),
+  sq: namespacesOf('sq'),
+  it: namespacesOf('it'),
+  es: namespacesOf('es'),
 });
 
 if (!i18next.isInitialized) {
   void i18next.use(initReactI18next).init({
-    resources: {
-      en: { translation: resources.en },
-      sq: { translation: resources.sq },
-      it: { translation: resources.it },
-      es: { translation: resources.es },
-    },
+    resources,
+    // Shared copy is read from any feature's namespace by its plain key.
+    fallbackNS: 'common',
     lng: 'en',
     fallbackLng: 'en',
     // Explicit even though v4 is the default in i18next 23+ — keeps intent

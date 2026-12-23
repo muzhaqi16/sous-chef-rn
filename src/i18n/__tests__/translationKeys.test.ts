@@ -18,6 +18,17 @@ describe('translation keys are typed', () => {
     expect(t(absolute)).toBe(t(`labels.${relative}`));
   });
 
+  it("holds a namespace to its feature's copy and the shared one", () => {
+    const own: TranslationKey<'pantry'> = 'moveToPantry.title';
+    const shared: TranslationKey<'pantry'> = 'labels.cancel';
+    const relative: KeyUnder<'moveToPantry', 'pantry'> = 'title';
+    const foreign = refusedBy<TranslationKey<'pantry'>>()('today.mealsTitle');
+
+    expect(own).toBe(`moveToPantry.${relative}`);
+    expect(isTranslationKey(shared, 'pantry')).toBe(true);
+    expect(isTranslationKey(foreign, 'pantry')).toBe(false);
+  });
+
   it('rejects an undeclared key at compile time', () => {
     const misspelled = refusedBy<TranslationKey>()('labels.cancle');
     const outside = refusedBy<KeyUnder<'labels'>>()('nope');

@@ -28,11 +28,31 @@ boundary. Both take i18next's interpolation and plural options —
 English fallback, as a second argument or as `defaultValue`: the key resolves in
 every locale (`sous-chef/no-t-default-value`).
 
+### Namespaces
+
+Each feature's copy is an i18next namespace named for its folder, and the shared
+copy is `common`:
+
+```ts
+const { t } = useTranslation('pantry'); // a component or hook
+const t = translateIn('pantry'); // module scope
+```
+
+`fallbackNS: 'common'` finds shared copy by its plain key from any namespace
+(`t('labels.cancel')`), and the types follow: a pantry `t` takes pantry's keys and
+`common`'s, never another feature's. `TranslationKey<'pantry'>`,
+`KeyUnder<'moveToPantry', 'pantry'>`, `TranslateFn<'pantry'>` and
+`isTranslationKey(key, 'pantry')` hold a stored key or a passed `t` the same way.
+A call that names no namespace reads `translation`, which holds all the copy.
+
+No feature declares a key `common` has: the feature's would be read in its place.
+`SharedCopy` (`src/i18n/localeTypes.ts`) refuses one at the core copy.
+
 ### Where copy lives
 
 A feature owns its copy: `src/features/<name>/locales/{en,es,it,sq}.json` holds
 its namespaces, and `src/i18n/locales/` holds only what is shared (`errors`,
-`labels`, `empty`, `navigation`, …). `src/i18n/featureLocales.ts` merges
+`labels`, `empty`, `navigation`, …). `src/i18n/config.ts` registers
 them at init, reading each feature's `locales` from its `manifest.static.ts`
 through `STATIC_FEATURE_REGISTRY` — never the screen-bearing `FEATURE_REGISTRY`,
 which would pull every screen onto the launch path, since `i18n/config` is
@@ -52,8 +72,8 @@ on a `{{appName}}` that renders raw.
 ## Keys are typed
 
 `t` takes a `TranslationKey`: i18next's `ParseKeys` over the English copy,
-declared in `src/i18n/i18next.d.ts` from `src/i18n/localeTypes.ts` (core
-`en.json` intersected with every feature's). A misspelled or removed key does not
+declared in `src/i18n/i18next.d.ts` from `src/i18n/localeTypes.ts` (one
+namespace per file). A misspelled or removed key does not
 compile; a plural key is named without its `_one`/`_other` suffix.
 
 - A field that stores a key for later (`labelKey`, `titleKey`, a
