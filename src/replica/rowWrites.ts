@@ -90,6 +90,11 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
    */
   removes?: (write: PendingWrite<TInputs>) => readonly RowKey[];
   /**
+   * The rows an answer refused to take away, such as a batch's failed lines:
+   * the write took them from view, and the server still holds them.
+   */
+  keeps?: (write: PendingWrite<TInputs>, data: unknown) => readonly RowKey[];
+  /**
    * The held rows an answer stating a whole list leaves out: the server holds
    * none of them, as a response that states the list settles it. A row a
    * pending write still holds is left to that write.
@@ -126,6 +131,7 @@ export interface RegisteredRowMutator {
   ): LocalInputs;
   apply(edit: RowEdit, write: PendingWrite): void;
   removes?(write: PendingWrite): readonly RowKey[];
+  keeps?(write: PendingWrite, data: unknown): readonly RowKey[];
   leftOut?(
     read: RowRead,
     write: PendingWrite,
@@ -325,6 +331,11 @@ export class RowWrites implements LocalEffects {
       ...named,
       ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),
     ];
+    const kept = new Set(
+      (answered ? mutator?.keeps?.(answered, data) ?? [] : []).map(
+        ({ table, id: rowId }) => keyOf(table, rowId),
+      ),
+    );
     const next = this.writes.filter(write => write.id !== id);
     this.store.transaction(tx => {
       const left = answered
@@ -332,9 +343,10 @@ export class RowWrites implements LocalEffects {
             key => !this.written(key.table, key.id),
           )
         : [];
-      const removed = uniqueKeys([...taken, ...left]).filter(
-        key => !stated.has(keyOf(key.table, key.id)),
-      );
+      const removed = uniqueKeys([...taken, ...left]).filter(key => {
+        const rowKey = keyOf(key.table, key.id);
+        return !stated.has(rowKey) && !kept.has(rowKey);
+      });
       this.landRows(tx, landed, [], sentAt);
       this.landRows(tx, [], removed);
       const settled = answered

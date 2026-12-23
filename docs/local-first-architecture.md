@@ -1028,6 +1028,8 @@ Worth knowing beyond the pattern:
   stack: a pantry already stocking the item is restocked, and the answer names that stack, which the
   writes queued on the minted one move to. The batch move hints every line it moves, so a resend
   whose first answer was lost is answered again.
+  A moved line leaves the list, though the answer states it: `removes` names it gone. `keeps` names the
+  lines a batch answer failed, which come back.
 - **Home create** writes the home and a placeholder owner membership as rows, until the server's
   answer lands (`createHomeRows`).
 - **Usual stores:** an owner's writes replay in the order they were made (`orderedBy` names the

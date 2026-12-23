@@ -1,12 +1,13 @@
 import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { heldRow } from '#replica/useRow';
 
-/** The lines among `ids` the phone holds as moved to the pantry. */
+/** The lines among `ids` moved to the pantry: stamped, or gone from the list. */
 const movedAmong = (ids: readonly string[]): ReadonlySet<string> =>
   new Set(
-    ids.filter(
-      id => heldRow(SHOPPING_LIST_ITEM_TABLE, id)?.purchaseInfo.movedToPantryAt,
-    ),
+    ids.filter(id => {
+      const line = heldRow(SHOPPING_LIST_ITEM_TABLE, id);
+      return !line || line.purchaseInfo.movedToPantryAt;
+    }),
   );
 
 /**

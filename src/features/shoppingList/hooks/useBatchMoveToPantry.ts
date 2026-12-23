@@ -74,7 +74,14 @@ export function useBatchMoveToPantry({
         chunk.map(line => line.shoppingListItemId),
       );
       const settled = await move.send(
-        { input: { shoppingListId: currentListId, lines: chunk, today } },
+        {
+          input: {
+            shoppingListId: currentListId,
+            lines: chunk,
+            today,
+            shouldRemoveFromList: true,
+          },
+        },
         { now },
       );
       if (settled.status === 'failed') {

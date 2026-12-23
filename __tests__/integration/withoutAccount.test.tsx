@@ -93,8 +93,8 @@ async function setUp() {
 const openTab = (name: string) =>
   userEvent.setup().press(screen.getByTestId(kitTestIDs.tab(name)));
 
-/** Adds an item to the list by hand, and ticks it off. */
-async function buy(name: string) {
+/** Adds an item to the list by hand. */
+async function addToList(name: string) {
   const user = userEvent.setup();
   await openTab('ShoppingList');
   await pressAdd();
@@ -106,7 +106,12 @@ async function buy(name: string) {
   await user.press(
     screen.getByTestId(shoppingListTestIDs.addSheetSubmitButton),
   );
-  await user.press(screen.getByRole('checkbox', { name }));
+}
+
+/** Adds an item to the list by hand, and ticks it off. */
+async function buy(name: string) {
+  await addToList(name);
+  await userEvent.setup().press(screen.getByRole('checkbox', { name }));
 }
 
 /** Puts all that was bought in the pantry. */
@@ -205,14 +210,20 @@ describe('using the app without an account', () => {
 
     await buy('Milk');
     await putAway();
+    await addToList('Bread');
     await writeRecipe('Rice pudding');
     await plan('Rice pudding');
     await view.relaunch();
 
     await shows(todayTestIDs.screen, 'Rice pudding');
     await openTab('ShoppingList');
+    await shows(shoppingListTestIDs.screen, 'Bread');
     await userEvent.setup().press(purchasedTab());
-    await shows(shoppingListTestIDs.screen, 'Milk');
+    expect(
+      within(screen.getByTestId(shoppingListTestIDs.screen)).queryByText(
+        'Milk',
+      ),
+    ).not.toBeOnTheScreen();
     await openTab('Pantry');
     await shows(pantryTestIDs.screen, 'Milk');
     await openTab('MealPlan');

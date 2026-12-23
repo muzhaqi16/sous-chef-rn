@@ -153,6 +153,7 @@ describe('moving every bought line to the pantry', () => {
       input: {
         shoppingListId: 'list-1',
         today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        shouldRemoveFromList: true,
         lines: [
           expect.objectContaining({ shoppingListItemId: 'line-1' }),
           expect.objectContaining({ shoppingListItemId: 'line-2' }),
@@ -341,7 +342,11 @@ describe('the lines and the pantry, as the move shows them', () => {
   };
 
   /** The server moves Milk onto `stackId`, or onto the stack it minted. */
-  const movesMilk = (server: EdgeServer, stackId?: string) =>
+  const movesMilk = (
+    server: EdgeServer,
+    stackId?: string,
+    failedToo: Line[] = [],
+  ) =>
     server.answersFrom(MovePurchasedItemsToPantryDocument, variables => {
       const input: unknown = variables.input;
       const minted = (isMoveInput(input) ? input.lines : []).find(
@@ -375,8 +380,14 @@ describe('the lines and the pantry, as the move shows them', () => {
                 },
               },
             },
+            ...failedToo,
           ],
-          summary: { total: 1, succeeded: 1, skipped: 0, failed: 0 },
+          summary: {
+            total: 1 + failedToo.length,
+            succeeded: 1,
+            skipped: 0,
+            failed: failedToo.length,
+          },
         },
       };
     });
@@ -405,17 +416,11 @@ describe('the lines and the pantry, as the move shows them', () => {
     return result;
   }
 
-  const movedAt = (
+  const listed = (
     lines: ReturnType<typeof usePaginatedShoppingItems>['state'],
-  ) =>
-    Object.fromEntries(
-      lines.purchased.items.map(line => [
-        line.id,
-        line.purchaseInfo.movedToPantryAt,
-      ]),
-    );
+  ) => lines.purchased.items.map(({ id }) => id);
 
-  it('puts the bought lines away at once, offline, and sends the move once the server answers', async () => {
+  it('takes the bought lines off the list at once, offline, and sends the move once the server answers', async () => {
     const server = movesMilk(new EdgeServer());
     const result = await moveOffline(server);
 
@@ -427,10 +432,7 @@ describe('the lines and the pantry, as the move shows them', () => {
         quantity: 3,
       }),
     ]);
-    expect(movedAt(result.current.lines)).toEqual({
-      'line-1': expect.any(String),
-      'line-2': '2026-12-01T10:00:00.000Z',
-    });
+    expect(listed(result.current.lines)).toEqual(['line-2']);
 
     await queueDrained();
 
@@ -440,9 +442,49 @@ describe('the lines and the pantry, as the move shows them', () => {
     expect(result.current.stacks?.map(({ id }) => id)).toEqual([
       mintedFor(server, 'line-1'),
     ]);
-    expect(movedAt(result.current.lines)['line-1']).toBe(
-      '2026-12-10T10:00:00.000Z',
+    // The answer states the line it removed, which stays off the list.
+    expect(listed(result.current.lines)).toEqual(['line-2']);
+  });
+
+  it('keeps on the list a line the server failed to move', async () => {
+    const server = movesMilk(new EdgeServer(), undefined, [
+      {
+        ...failedLine('Bread', ErrorCode.ValidationFailed),
+        shoppingListItemId: 'line-3',
+      },
+    ]);
+    const { result } = renderHookOnDevice(
+      () => ({
+        mover: useBatchMoveToPantry({
+          currentListId: 'list-1',
+          purchasedItems: [{ id: 'line-1' }, { id: 'line-3' }],
+        }),
+        stacks: usePantryItemsIn('pantry-1'),
+        lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
+      }),
+      {
+        seed: [
+          ...seed.slice(0, 2),
+          aShoppingList({
+            id: 'list-1',
+            home: HOME,
+            lines: [
+              aListLine({ id: 'line-1', name: 'Milk', bought: true }),
+              aListLine({ id: 'line-3', name: 'Bread', bought: true }),
+            ],
+          }),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
     );
+
+    await act(async () => {
+      await result.current.mover.batchMoveToPantry();
+    });
+
+    expect(listed(result.current.lines)).toEqual(['line-3']);
+    expect(result.current.stacks?.map(({ name }) => name)).toEqual(['Milk']);
   });
 
   it('moves them on the phone without an account, and counts them', async () => {
@@ -454,6 +496,7 @@ describe('the lines and the pantry, as the move shows them', () => {
           purchasedItems: [{ id: 'line-1' }, { id: 'line-2' }],
         }),
         stacks: usePantryItemsIn('pantry-1'),
+        lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
       }),
       {
         seed: [aDeviceProfile({ id: 'user-1' }), ...seed.slice(1)],
@@ -475,6 +518,7 @@ describe('the lines and the pantry, as the move shows them', () => {
     expect(result.current.stacks).toEqual([
       expect.objectContaining({ name: 'Milk', quantity: 3 }),
     ]);
+    expect(listed(result.current.lines)).toEqual(['line-2']);
     expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toEqual([]);
   });
 

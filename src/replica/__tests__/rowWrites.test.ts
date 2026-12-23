@@ -1,6 +1,7 @@
 import { Kind } from 'graphql';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { errorService } from '#services/errorService';
+import { isRecord } from '#utils/isRecord';
 import { replicaNow } from '../replicaClock';
 import { RowStore } from '../rowStore';
 import { decodeRow, schemaOf, type RowTable } from '../rowTables';
@@ -34,6 +35,9 @@ const LINE: RowTable<LineRow> = {
   lifted: [],
   indexes: [],
 };
+
+const idsIn = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map(String) : [];
 
 const MUTATORS: RowMutatorTable = {
   Rename: {
@@ -69,6 +73,18 @@ const MUTATORS: RowMutatorTable = {
   RemoveLine: {
     apply: (edit, { variables }) => edit.remove(LINE, String(variables.id)),
     removes: ({ variables }) => [{ table: 'line', id: String(variables.id) }],
+  },
+  // A batch: the answer names the rows it refused to take away.
+  RemoveLines: {
+    apply: (edit, { variables }) =>
+      idsIn(variables.ids).forEach(id => edit.remove(LINE, id)),
+    removes: ({ variables }) =>
+      idsIn(variables.ids).map(id => ({ table: 'line', id })),
+    keeps: (_write, data) =>
+      idsIn(isRecord(data) ? data.refused : []).map(id => ({
+        table: 'line',
+        id,
+      })),
   },
   // Takes the row from view, and leaves what becomes of it to the answer.
   HideLine: {
@@ -476,6 +492,19 @@ describe('a write that took a row away', () => {
     rows.confirm(remove.id, answeredWhole);
 
     expect(shown('a')).toBeNull();
+  });
+
+  it('shows again only the rows of a batch the answer refused to take', () => {
+    rows.applyServer({ rows: [server({ id: 'b', name: 'Eggs' })] });
+    const remove = write('RemoveLines', { ids: ['a', 'b'] });
+    rows.begin(remove);
+    expect([shown('a'), shown('b')]).toEqual([null, null]);
+
+    rows.confirm(remove.id, { refused: ['b'] });
+
+    expect(shown('a')).toBeNull();
+    expect(shown('b')).toMatchObject({ name: 'Eggs' });
+    expect(shadows()).toEqual([]);
   });
 
   it('lets it go when the answer names only its key', () => {
