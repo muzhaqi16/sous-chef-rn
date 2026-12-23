@@ -13,11 +13,9 @@ export interface GesturePressableProps extends Omit<PressableProps, 'onPress'> {
 const ACTIVATE: AccessibilityActionInfo = { name: 'activate' };
 
 /**
- * RNGH's `Pressable`, for a control inside its gestures or a gorhom sheet.
- * TalkBack's double tap is a click with no touch, which RNGH reports at (0, 0)
- * and drops as outside the control until a finger has pressed it; the
- * `activate` action takes it instead. (react-native-gesture-handler 3.5.1;
- * seen on a device)
+ * RNGH's `Pressable`, for a control inside its gestures or a gorhom sheet. It
+ * drops TalkBack's double tap until a finger has pressed it, so `activate`
+ * takes the tap. (react-native-gesture-handler 3.5.1; seen on a device)
  */
 export const GesturePressable: React.FC<GesturePressableProps> = ({
   onPress,

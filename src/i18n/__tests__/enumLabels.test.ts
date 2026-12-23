@@ -3,10 +3,6 @@ import {
   ItemType,
   StorageState,
 } from '#graphql/generated/schemaTypes';
-// These enum namespaces are split across the two features that own the
-// entities: `itemType` is the catalog's, `storageState` / `baseDimension` are
-// the pantry's. Imported and spread rather than read from the merged tree so a
-// missing namespace is a compile error here, not a runtime one.
 // Suffixed because a bare `it` import shadows Jest's `it()`.
 import catalogEn from '#features/catalog/locales/en.json';
 import catalogEs from '#features/catalog/locales/es.json';
@@ -16,11 +12,10 @@ import pantryEn from '#features/pantry/locales/en.json';
 import pantryEs from '#features/pantry/locales/es.json';
 import pantryIt from '#features/pantry/locales/it.json';
 import pantrySq from '#features/pantry/locales/sq.json';
-
-const enLocale = { ...catalogEn, ...pantryEn };
-const esLocale = { ...catalogEs, ...pantryEs };
-const itLocale = { ...catalogIt, ...pantryIt };
-const sqLocale = { ...catalogSq, ...pantrySq };
+import sharedEn from '../locales/en.json';
+import sharedEs from '../locales/es.json';
+import sharedIt from '../locales/it.json';
+import sharedSq from '../locales/sq.json';
 
 /**
  * Each locale's label for a schema enum value is copy, not its own key.
@@ -29,12 +24,14 @@ const sqLocale = { ...catalogSq, ...pantrySq };
  * generated enum to the app's union, a picker composes `t(`itemType.${v}`)`
  * over that union, and `Translations` holds es/it/sq to English's keys. A label
  * that is empty or equal to its key passes all three and renders as the key.
+ *
+ * One enum's labels can sit in a feature's file and the shared one.
  */
-const LOCALES: Record<string, unknown> = {
-  en: enLocale,
-  es: esLocale,
-  it: itLocale,
-  sq: sqLocale,
+const LOCALES: Record<string, readonly unknown[]> = {
+  en: [catalogEn, pantryEn, sharedEn],
+  es: [catalogEs, pantryEs, sharedEs],
+  it: [catalogIt, pantryIt, sharedIt],
+  sq: [catalogSq, pantrySq, sharedSq],
 };
 
 const NAMESPACES = [
@@ -60,11 +57,19 @@ describe('schema enum labels', () => {
   // rendering, so catch it here rather than on screen.
   it('never uses the key itself as a label', () => {
     for (const { namespace, values } of NAMESPACES) {
-      for (const lang of Object.keys(LOCALES)) {
+      for (const [lang, bundles] of Object.entries(LOCALES)) {
         for (const value of values) {
-          const label = readLabel(LOCALES[lang], namespace, value);
-          expect(label).not.toBe(`${namespace}.${value}`);
-          expect(String(label).trim()).not.toBe('');
+          const key = `${namespace}.${value}`;
+          const labels = bundles
+            .map(bundle => readLabel(bundle, namespace, value))
+            .filter(label => label !== undefined);
+          // Named, so a failure says which label is missing.
+          expect({ lang, key, labels }).toEqual({
+            lang,
+            key,
+            labels: [expect.stringMatching(/\S/)],
+          });
+          expect(labels).not.toContain(key);
         }
       }
     }
