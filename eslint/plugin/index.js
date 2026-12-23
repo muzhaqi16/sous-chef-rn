@@ -9,6 +9,7 @@ module.exports = {
   rules: {
     'no-schema-enum-cast': require('./rules/no-schema-enum-cast'),
     'no-module-level-t': require('./rules/no-module-level-t'),
+    'copy-from-own-namespace': require('./rules/copy-from-own-namespace'),
     'no-dated-comment': require('./rules/no-dated-comment'),
     'no-operation-name-literal': require('./rules/no-operation-name-literal'),
     'no-unchecked-domain-literal': require('./rules/no-unchecked-domain-literal'),

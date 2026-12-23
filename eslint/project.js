@@ -853,6 +853,12 @@ const overrides = [
     },
   },
   {
+    // A test may name the feature whose copy the screen it renders shows.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [...TEST_FILES, '**/__mocks__/**', '**/__perf__/**'],
+    rules: { 'sous-chef/copy-from-own-namespace': 'error' },
+  },
+  {
     // Production `.tsx` only: JSX cannot exist in `.ts`, and test strings are
     // fixtures. Carve-outs belong in eslint/i18n.js, never inline.
     files: ['src/**/*.tsx'],

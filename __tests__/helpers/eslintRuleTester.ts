@@ -13,12 +13,18 @@ const tester = new RuleTester({
 type RuleOptions = unknown[];
 
 interface RuleCases {
-  /** A bare string runs with the rule's default options. */
-  valid: Array<string | { code: string; options: RuleOptions }>;
+  /**
+   * A bare string runs with the rule's default options. `filename` is for a
+   * rule that reads the file's path.
+   */
+  valid: Array<
+    string | { code: string; options?: RuleOptions; filename?: string }
+  >;
   invalid: Array<{
     code: string;
     errors: string[];
     options?: RuleOptions;
+    filename?: string;
     /** What the rule's fix leaves; null when it offers none. */
     output?: string | null;
   }>;
@@ -28,11 +34,11 @@ const casesFor = (cases: RuleCases, filename: string) => ({
   valid: cases.valid.map(entry =>
     typeof entry === 'string'
       ? { code: entry, filename }
-      : { code: entry.code, options: entry.options, filename },
+      : { filename, ...entry },
   ),
-  invalid: cases.invalid.map(({ code, errors, options, output }) => ({
-    code,
+  invalid: cases.invalid.map(({ errors, options, output, ...entry }) => ({
     filename,
+    ...entry,
     ...(options ? { options } : {}),
     ...(output === undefined ? {} : { output }),
     errors: errors.map(messageId => ({ messageId })),
