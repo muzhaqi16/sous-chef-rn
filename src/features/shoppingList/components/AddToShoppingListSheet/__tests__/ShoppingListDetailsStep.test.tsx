@@ -15,6 +15,7 @@ import {
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { hardwareBack } from '#/test-utils/hardwareBack';
+import { inOneBatch } from '#/test-utils/inOneBatch';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -252,6 +253,24 @@ describe('the details step', () => {
       categoryName: 'Dairy',
     });
     expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds what is in the fields when Save follows the typing at once', async () => {
+    const server = renderStep({ server: addTaken() });
+
+    await inOneBatch(() => {
+      fireEvent.changeText(screen.getByTestId(NAME), 'Oat milk');
+      fireEvent.changeText(screen.getByTestId(QUANTITY), '2');
+      fireEvent.press(
+        screen.getByTestId(shoppingListTestIDs.addSheetSubmitButton),
+      );
+    });
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(sentLine(server)).toMatchObject({
+      item: { inline: { name: 'Oat milk' } },
+      quantity: { value: '2' },
+    });
   });
 
   it('sends a unit typed as the unit it names, by id', async () => {

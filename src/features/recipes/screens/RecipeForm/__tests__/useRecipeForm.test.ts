@@ -337,6 +337,18 @@ describe('useRecipeForm', () => {
     expect(recipe.steps).toEqual(['Mix ingredients']);
   });
 
+  it('the builders read what was typed since the last render', () => {
+    const { result } = renderHook(() => useRecipeForm());
+    const { buildNewRecipe, buildRecipeEdit } = result.current;
+
+    act(() => {
+      result.current.updateField('name', 'Test Recipe');
+    });
+
+    expect(buildNewRecipe().name).toBe('Test Recipe');
+    expect(buildRecipeEdit().content.name).toBe('Test Recipe');
+  });
+
   it('buildNewRecipe serves four when the servings are left blank', () => {
     const { result } = renderHook(() => useRecipeForm());
 

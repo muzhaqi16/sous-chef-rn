@@ -70,20 +70,7 @@ export const ShoppingListDetailsStep: React.FC<
     handleSubmit,
     setFocus,
     errors,
-    values: {
-      itemName,
-      quantityInput,
-      unit,
-      notes,
-      category,
-      estimatedPrice,
-      brand,
-      brandId,
-      netWeightUnitId,
-      priority,
-      storeId,
-      storeName,
-    },
+    values: { unit, category, brand, priority, storeName },
     setFieldValue,
     buildUnitInput,
     parseNetWeightInput,
@@ -116,29 +103,30 @@ export const ShoppingListDetailsStep: React.FC<
   };
 
   // `handleSubmit` runs the schema first and only calls this on a valid form;
-  // an invalid one renders its message on the offending field instead.
-  const handleSave = handleSubmit(() => {
+  // an invalid one renders its message on the offending field instead. The
+  // values it hands over are the form's; `values` is the last render's.
+  const handleSave = handleSubmit(submitted => {
     const netWeightValue = parseNetWeightInput();
     void executeWithLoadingState(
       async () => {
         const unitData = await buildUnitInput();
         const added = await addItem({
-          itemName,
-          quantityInput,
-          unitName: unit || undefined,
+          itemName: submitted.itemName,
+          quantityInput: submitted.quantityInput,
+          unitName: submitted.unit || undefined,
           unitId: unitData.unit?.id ?? undefined,
-          notes: notes || undefined,
-          category: category || undefined,
-          estimatedPrice: (showPrices && estimatedPrice) || undefined,
-          brandName: brand.trim() || undefined,
-          brandId: brandId ?? undefined,
+          notes: submitted.notes || undefined,
+          category: submitted.category || undefined,
+          estimatedPrice: (showPrices && submitted.estimatedPrice) || undefined,
+          brandName: submitted.brand.trim() || undefined,
+          brandId: submitted.brandId ?? undefined,
           // The add sends a weight only with its unit, and the schema
           // refuses either without the other.
           netWeight: netWeightValue,
-          netWeightUnitId: netWeightUnitId ?? undefined,
-          priority,
-          preferredStoreId: storeId ?? undefined,
-          preferredStoreName: storeName || undefined,
+          netWeightUnitId: submitted.netWeightUnitId ?? undefined,
+          priority: submitted.priority,
+          preferredStoreId: submitted.storeId ?? undefined,
+          preferredStoreName: submitted.storeName || undefined,
         });
         // A refusal was alerted by the hook; the form stays open with its input.
         if (added) onSuccess();

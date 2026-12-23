@@ -14,6 +14,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { inOneBatch } from '#/test-utils/inOneBatch';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -230,6 +231,23 @@ describe('an edit', () => {
           itemName: 'Oat milk',
         },
       },
+    ]);
+  });
+
+  it('saves what is in the fields when Save follows the typing at once', async () => {
+    const server = renderForm({
+      server: catalog().holds(UpdateShoppingListItemDocument),
+      line: MILK,
+    });
+
+    await inOneBatch(() => {
+      fireEvent.changeText(screen.getByTestId(EDIT.nameInput), 'Oat milk');
+      fireEvent.press(screen.getByTestId(EDIT.submitButton));
+    });
+    await server.requested(UpdateShoppingListItemDocument);
+
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([
+      { input: { id: 'item1', version: 4, itemName: 'Oat milk' } },
     ]);
   });
 
