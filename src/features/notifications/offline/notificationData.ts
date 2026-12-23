@@ -180,6 +180,7 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
       return {
         kind: 'sharedListChanged',
         actorNames: data.actorNames,
+        changeCount: data.changeCount,
         listName: data.listName,
       };
     case 'TestNotificationData':

@@ -464,7 +464,30 @@ describe('notificationHelpers', () => {
           listName: 'Groceries',
           actorNames: ['Ana', 'Ben', 'Cleo', 'Dan', 'Eve'],
         }),
-      ).toBe('Ana, Ben, Cleo and 2 others made changes to Groceries');
+      ).toBe('Ana, Ben, Cleo and 2 others made changes to "Groceries"');
+    });
+
+    it('says who changed a shared list and how much', () => {
+      const messageFor = (changeCount: number) =>
+        messageOf(NotificationType.SharedListChanged, {
+          kind: 'sharedListChanged',
+          listName: 'Weekly Groceries',
+          actorNames: ['Ana'],
+          changeCount,
+        });
+      expect(messageFor(4)).toBe('Ana made 4 changes to "Weekly Groceries"');
+      expect(messageFor(1)).toBe('Ana made 1 change to "Weekly Groceries"');
+      expect(
+        getPushTrayCopy({
+          type: NotificationType.SharedListChanged,
+          listName: 'Weekly Groceries',
+          actorNames: JSON.stringify(['Ana']),
+          changeCount: '4',
+        }),
+      ).toEqual({
+        title: 'Shopping list updated',
+        body: 'Ana made 4 changes to "Weekly Groceries"',
+      });
     });
 
     it("says how much a list's reminder has left to buy", () => {

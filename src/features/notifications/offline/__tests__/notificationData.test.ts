@@ -55,6 +55,18 @@ describe('notification data', () => {
     });
   });
 
+  it('reads who changed a shared list and how much', () => {
+    const data = {
+      kind: 'sharedListChanged',
+      listName: 'Weekly Groceries',
+      actorNames: ['Ana'],
+      changeCount: 4,
+    } as const;
+    seedDevice(aNotification({ id: 'n1', type: 'SHARED_LIST_CHANGED', data }));
+
+    expect(heldNotificationNow('n1')?.data).toEqual(data);
+  });
+
   // A null stack leaves the action nothing to act on.
   it('offers no action on a reminder that names no stack', () => {
     seedDevice(

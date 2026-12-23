@@ -446,13 +446,32 @@ const buildSharedListChangedMessage = (
   if (!listName) return t('notifications.copy.message.listUpdatedGeneric');
   const actorNames = shownNames(change?.actorNames);
   const names = joinNames(actorNames, actorNames.length, t);
-  return names
-    ? t('notifications.copy.message.sharedListChanged', {
+  if (!names) {
+    return t('notifications.copy.message.sharedListChangedNoActor', {
+      listName,
+    });
+  }
+  const count = actorNames.length;
+  const changeCount = change?.changeCount ?? 0;
+  if (changeCount > 1) {
+    return t('notifications.copy.message.sharedListChangedMany', {
+      names,
+      count,
+      changeCount,
+      listName,
+    });
+  }
+  return changeCount === 1
+    ? t('notifications.copy.message.sharedListChangedOnce', {
         names,
-        count: actorNames.length,
+        count,
         listName,
       })
-    : t('notifications.copy.message.sharedListChangedNoActor', { listName });
+    : t('notifications.copy.message.sharedListChanged', {
+        names,
+        count,
+        listName,
+      });
 };
 
 const buildMealPlanReminderMessage = (

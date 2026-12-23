@@ -141,6 +141,7 @@ const readCopyData = (
         kind: 'sharedListChanged',
         listName: data.listName,
         actorNames: readNames(data.actorNames),
+        changeCount: readCount(data.changeCount),
       };
     case NotificationType.LowStock:
       return {

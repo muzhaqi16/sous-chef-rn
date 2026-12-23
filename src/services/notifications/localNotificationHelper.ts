@@ -69,6 +69,8 @@ export const showLocalNotification = async ({
       android: {
         channelId: 'default',
         importance: AndroidImportance.HIGH,
+        // An update reuses its notification's id: it replaces the entry silently.
+        onlyAlertOnce: true,
         pressAction: {
           id: 'default',
           launchActivity: 'default',
