@@ -197,6 +197,11 @@ const OpenNight: React.FC<{ day: string; onPick: (day: string) => void }> = ({
       subtitle={t('weekPlanner.noneFits')}
       leftIcon="add"
       onPress={() => onPick(day)}
+      accessibilityLabel={accessibilityLabelOf(
+        t('weekPlanner.pickDinner'),
+        formatWeekdayMonthDay(fromDateKey(day)),
+        t('weekPlanner.noneFits'),
+      )}
       accessibilityHint=""
     />
   );

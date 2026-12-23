@@ -20,6 +20,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 import {
   ErrorCode,
@@ -508,7 +509,15 @@ describe('the proposed week', () => {
       screen.getByText(t('weekPlanner.nightsOpen', { count: 1 })),
     ).toBeOnTheScreen();
     const open = shownOn(1)[0] ? 2 : 1;
-    await user.press(night(open).getByText(t('weekPlanner.pickDinner')));
+    await user.press(
+      night(open).getByRole('button', {
+        name: [
+          t('weekPlanner.pickDinner'),
+          formatWeekdayMonthDay(fromDateKey(inDays(open))),
+          t('weekPlanner.noneFits'),
+        ].join(', '),
+      }),
+    );
     await user.type(
       screen.getByTestId(mealPlanTestIDs.addMealSearchInput),
       'Takeaway',
