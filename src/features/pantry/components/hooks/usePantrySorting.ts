@@ -83,6 +83,7 @@ interface UsePantrySortingResult<T extends SortableItem> {
   openSortModal: () => void;
   closeSortModal: () => void;
   handleSortSelect: (option: SortOption) => void;
+  handleDirectionSelect: (direction: SortDirection) => void;
   sortItems: (items: readonly T[]) => T[];
 }
 
@@ -101,22 +102,20 @@ export function usePantrySorting<T extends SortableItem>(
     setSortModalVisible(false);
   };
 
+  // Each field starts at its usual direction: the newest first, else ascending.
   const handleSortSelect = (option: SortOption) => {
-    let newDirection: SortDirection;
-    if (sortOption === option) {
-      newDirection =
-        sortDirection === PantrySortDirection.ASC
-          ? PantrySortDirection.DESC
-          : PantrySortDirection.ASC;
-    } else {
-      newDirection =
-        option === PantrySortOption.RECENT
-          ? PantrySortDirection.DESC
-          : PantrySortDirection.ASC;
-    }
+    if (option === sortOption) return;
+    onSortChange?.(
+      option,
+      option === PantrySortOption.RECENT
+        ? PantrySortDirection.DESC
+        : PantrySortDirection.ASC,
+    );
+  };
 
-    onSortChange?.(option, newDirection);
-    setSortModalVisible(false);
+  const handleDirectionSelect = (direction: SortDirection) => {
+    if (direction === sortDirection) return;
+    onSortChange?.(sortOption, direction);
   };
 
   const sortItems = (items: readonly T[]): T[] =>
@@ -127,6 +126,7 @@ export function usePantrySorting<T extends SortableItem>(
     openSortModal,
     closeSortModal,
     handleSortSelect,
+    handleDirectionSelect,
     sortItems,
   };
 }

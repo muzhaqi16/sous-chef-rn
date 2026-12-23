@@ -274,6 +274,14 @@ describe('a restriction', () => {
   });
 });
 
+describe('before the profile is read', () => {
+  it('says it is loading', async () => {
+    await openDietary({ accountHeld: false });
+
+    expect(screen.getByText(t('dietary.loadingProfile'))).toBeVisible();
+  });
+});
+
 describe('a diet change', () => {
   it('keeps the old diet when the new one cannot be added, and says so', async () => {
     const server = await openDietary({

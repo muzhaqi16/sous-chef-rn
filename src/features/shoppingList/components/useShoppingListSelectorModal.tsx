@@ -307,7 +307,6 @@ export function useShoppingListSelectorModal({
         closeSelector();
         toListSettings();
       },
-      iconLibrary: 'Ionicons',
     },
     ...(currentListId
       ? [
@@ -319,7 +318,6 @@ export function useShoppingListSelectorModal({
               closeSelector();
               toShareList({ listId: currentListId });
             },
-            iconLibrary: 'Ionicons',
           },
           {
             icon: 'settings-outline',
@@ -329,7 +327,6 @@ export function useShoppingListSelectorModal({
               closeSelector();
               toListSettings({ listId: currentListId });
             },
-            iconLibrary: 'Ionicons',
           },
         ]
       : []),

@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { Loading } from '#components/molecules/Loading';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 
@@ -12,6 +12,8 @@ interface ChartSectionProps {
   loading?: boolean;
   emptyMessage?: string;
   isEmpty?: boolean;
+  /** The chart's height, held while it loads so the page does not move. */
+  chartHeight?: number;
 }
 
 export const ChartSection: React.FC<ChartSectionProps> = ({
@@ -20,6 +22,7 @@ export const ChartSection: React.FC<ChartSectionProps> = ({
   loading = false,
   emptyMessage,
   isEmpty = false,
+  chartHeight,
 }) => {
   const { t } = useTranslation();
   const renderContent = () => {
@@ -27,8 +30,8 @@ export const ChartSection: React.FC<ChartSectionProps> = ({
     // that already has something to draw. A failed read is the tab's to say.
     if (loading && isEmpty) {
       return (
-        <View style={styles.stateContainer}>
-          <PrimaryActivityIndicator size="large" />
+        <View style={[styles.stateContainer, { minHeight: chartHeight }]}>
+          <Loading layout="inline" />
         </View>
       );
     }

@@ -102,6 +102,7 @@ export const PantryContent = ({
     openSortModal,
     closeSortModal,
     handleSortSelect,
+    handleDirectionSelect,
     sortItems,
   } = usePantrySorting<PantryListNode>({
     sortOption,
@@ -355,6 +356,7 @@ export const PantryContent = ({
           sortOption={sortOption}
           sortDirection={sortDirection}
           onSelect={handleSortSelect}
+          onSelectDirection={handleDirectionSelect}
           onClose={closeSortModal}
         />
       </View>

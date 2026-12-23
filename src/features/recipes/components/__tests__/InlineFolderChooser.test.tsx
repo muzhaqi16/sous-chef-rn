@@ -35,9 +35,9 @@ describe('InlineFolderChooser', () => {
   it('tells a screen reader which folder is chosen', () => {
     renderChooser();
     expect(
-      screen.getByRole('button', { name: t('labels.noFolder') }),
-    ).toBeSelected();
-    expect(screen.getByRole('button', { name: 'Dinner' })).not.toBeSelected();
+      screen.getByRole('radio', { name: t('labels.noFolder') }),
+    ).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Dinner' })).not.toBeChecked();
   });
 
   it('creates a folder under the trimmed name and closes the row', async () => {

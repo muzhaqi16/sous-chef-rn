@@ -66,7 +66,7 @@ describe('usePantrySorting', () => {
     expect(result.current.sortModalVisible).toBe(false);
   });
 
-  it('toggles direction when selecting the same sort option', () => {
+  it('keeps the order when the current field is chosen again', () => {
     const { result } = renderSorting({
       option: PantrySortOption.NAME,
       direction: PantrySortDirection.ASC,
@@ -75,9 +75,25 @@ describe('usePantrySorting', () => {
     act(() => {
       result.current.handleSortSelect(PantrySortOption.NAME);
     });
-    expect(result.current.direction).toBe('desc');
+    expect(result.current.direction).toBe('asc');
+    expect(onSortChange).not.toHaveBeenCalled();
+  });
+
+  it('reverses the current field, leaving the sheet open for both choices', () => {
+    const { result } = renderSorting({
+      option: PantrySortOption.NAME,
+      direction: PantrySortDirection.ASC,
+    });
+
+    act(() => {
+      result.current.openSortModal();
+    });
+    act(() => {
+      result.current.handleDirectionSelect(PantrySortDirection.DESC);
+    });
     expect(onSortChange).toHaveBeenCalledWith('name', 'desc');
-    expect(result.current.sortModalVisible).toBe(false);
+    expect(result.current.direction).toBe('desc');
+    expect(result.current.sortModalVisible).toBe(true);
   });
 
   it('resets direction to asc when selecting a different sort option', () => {
@@ -174,7 +190,7 @@ describe('usePantrySorting', () => {
     expect(sorted.map(i => i.id)).toEqual(['1', '3', '2']);
   });
 
-  it('starts Recently Added newest first when picked, and reverses it when picked again', () => {
+  it('starts Recently Added newest first when picked, and reverses it on request', () => {
     const { result } = renderSorting({
       option: PantrySortOption.NAME,
       direction: PantrySortDirection.ASC,
@@ -187,7 +203,7 @@ describe('usePantrySorting', () => {
     expect(onSortChange).toHaveBeenLastCalledWith('recent', 'desc');
 
     act(() => {
-      result.current.handleSortSelect(PantrySortOption.RECENT);
+      result.current.handleDirectionSelect(PantrySortDirection.ASC);
     });
     expect(result.current.direction).toBe(PantrySortDirection.ASC);
     expect(onSortChange).toHaveBeenLastCalledWith('recent', 'asc');

@@ -1,4 +1,3 @@
-import type { IconLibrary } from '#components/atoms/Icon';
 import type { BarAction } from '#components/molecules/BarActions';
 
 export interface SelectableItem {
@@ -9,10 +8,8 @@ export interface ActionButtonConfig {
   icon: string;
   label: string;
   onPress: () => void;
-  iconLibrary?: IconLibrary;
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
-  color?: string;
 }
 
 export interface SelectorPagination {

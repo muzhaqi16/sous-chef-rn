@@ -3,7 +3,8 @@ import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useTranslation } from '#i18n';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { getPerspectiveLabel, CAPTURE_PERSPECTIVES } from '#utils/imageUtils';
@@ -197,22 +198,18 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
                 />
               )}
             </View>
-            <AppPressable
-              style={styles.perspectiveButton}
+            <Button
+              variant="secondary"
+              size="small"
+              icon="chevron-down"
+              title={getPerspectiveLabel(image.perspective, t)}
               onPress={() => setPickerIndex(index)}
               disabled={disabled}
-              accessibilityRole="button"
-              accessibilityLabel={t('imagePicker.changePerspective')}
-            >
-              <Text
-                role="label"
-                style={styles.perspectiveText}
-                numberOfLines={1}
-              >
-                {getPerspectiveLabel(image.perspective, t)}
-              </Text>
-              <Icon name="chevron-down" size="2xsPlus" tone="textSecondary" />
-            </AppPressable>
+              accessibilityLabel={accessibilityLabelOf(
+                getPerspectiveLabel(image.perspective, t),
+                t('imagePicker.changePerspective'),
+              )}
+            />
           </View>
         ))}
 
@@ -305,21 +302,6 @@ const styles = StyleSheet.create(theme => ({
     position: 'absolute',
     bottom: 2 - (theme.sizes.touchTarget.min - theme.sizes.iconFill.xs) / 2,
     left: 2 - (theme.sizes.touchTarget.min - theme.sizes.iconFill.xs) / 2,
-  },
-  perspectiveButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.xs,
-    marginTop: theme.spacing.xs,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.full,
-    paddingVertical: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
-    maxWidth: 120,
-  },
-  perspectiveText: {
-    flexShrink: 1,
   },
   addMoreButton: {
     width: 80,

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -129,15 +130,12 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
                 tone={copied ? 'success' : 'primary'}
               />
             </AppPressable>
-            <AppPressable
-              style={styles.shareLinkButton}
+            <Button
+              variant="secondary"
+              icon="share-outline"
+              title={t('labels.shareLink')}
               onPress={handleShareLink}
-            >
-              <Icon name="share-outline" size="xsPlus" tone="primary" />
-              <Text role="bodyStrong" style={styles.shareLinkText}>
-                {t('labels.shareLink')}
-              </Text>
-            </AppPressable>
+            />
           </View>
         ) : null}
       </Reveal>
@@ -175,21 +173,6 @@ const styles = StyleSheet.create(theme => ({
     flexShrink: 1,
     color: theme.colors.textPrimary,
     letterSpacing: 2,
-  },
-  shareLinkButton: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.xs,
-    paddingVertical: theme.spacing.base,
-    paddingHorizontal: theme.spacing.md,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-  },
-  shareLinkText: {
-    color: theme.colors.primaryText,
   },
   sectionTitleSpacing: {
     marginBottom: theme.spacing.base,

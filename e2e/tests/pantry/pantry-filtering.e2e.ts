@@ -147,7 +147,6 @@ describe('Pantry Filtering', () => {
   });
 
   describe('Sort', () => {
-    // A sort option's id is built from its key in `PantrySortModal`.
     const openSortModal = async () => {
       await element(by.id(pantryTestIDs.sortButton)).tap();
       await waitFor(element(by.id(pantryTestIDs.sortModal)))
@@ -155,26 +154,20 @@ describe('Pantry Filtering', () => {
         .withTimeout(TIMEOUTS.DEFAULT);
     };
 
-    it('opens the sort modal and applies sort by name', async () => {
-      await openSortModal();
-      await element(by.id(pantryTestIDs.sortOption('name'))).tap();
-
-      // Applying a sort dismisses the modal — that is the observable effect,
-      // and it fails if the tap missed.
+    // The sheet stays open after a choice: it holds two, the field and its order.
+    const closeSortModal = async () => {
+      await element(by.id(pantryTestIDs.sortModal)).swipe('down', 'fast', 0.9);
       await waitFor(element(by.id(pantryTestIDs.sortModal)))
         .not.toBeVisible()
         .withTimeout(TIMEOUTS.DEFAULT);
       await pantryScreen.waitForListToLoad();
-    });
+    };
 
-    it('applies sort by expiry', async () => {
+    // A sort option's id is built from its key in `PantrySortModal`.
+    it.each(['name', 'expiry'])('sorts by %s', async option => {
       await openSortModal();
-      await element(by.id(pantryTestIDs.sortOption('expiry'))).tap();
-
-      await waitFor(element(by.id(pantryTestIDs.sortModal)))
-        .not.toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
-      await pantryScreen.waitForListToLoad();
+      await element(by.id(pantryTestIDs.sortOption(option))).tap();
+      await closeSortModal();
     });
   });
 

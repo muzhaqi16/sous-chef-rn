@@ -13,7 +13,6 @@ import type {
   RestrictionKind,
   RestrictionSeverity,
 } from '#entities/account/domain/dietaryRestriction';
-import { commonStyles } from '#styles/commonStyles';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { dietGroup } from '#domain/dietary';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
@@ -27,6 +26,7 @@ import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
 import { Text } from '#components/atoms/Text';
+import { Loading } from '#components/molecules/Loading';
 import { errorService } from '#services/errorService';
 import { motion } from '#theme/motion';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -153,11 +153,7 @@ export const DietaryProfileScreen: React.FC = () => {
   if (loading && !profile) {
     return (
       <SubScreen title={t('dietary.title')} scroll="none">
-        <View style={commonStyles.loadingContainer}>
-          <Text role="body" style={commonStyles.loadingText}>
-            {t('dietary.loadingProfile')}
-          </Text>
-        </View>
+        <Loading message={t('dietary.loadingProfile')} />
       </SubScreen>
     );
   }

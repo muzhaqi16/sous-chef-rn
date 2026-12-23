@@ -141,9 +141,9 @@ const styles = StyleSheet.create(theme => ({
     paddingTop: theme.spacing.md,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.border,
+    gap: theme.spacing.sm,
   },
   invitesSectionTitle: {
-    marginBottom: theme.spacing.sm,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },

@@ -72,39 +72,43 @@ export const OnboardingCompleteScreen = () => {
       testID={onboardingTestIDs.completeScreen}
     >
       <View style={styles.container}>
-        <CompletionHero
-          subtitle={
-            summary.homeAndPantry
-              ? t('onBoarding.completeSubtitle')
-              : t('onBoarding.readyToStart')
-          }
-        />
-        <SetupSummary
-          summary={summary}
-          onChangeCooksFor={count => {
-            void household.answer(count);
-          }}
-          onChangeDietary={() => changeAnswer('Dietary')}
-        />
+        <View style={styles.summary}>
+          <CompletionHero
+            subtitle={
+              summary.homeAndPantry
+                ? t('onBoarding.completeSubtitle')
+                : t('onBoarding.readyToStart')
+            }
+          />
+          <SetupSummary
+            summary={summary}
+            onChangeCooksFor={count => {
+              void household.answer(count);
+            }}
+            onChangeDietary={() => changeAnswer('Dietary')}
+          />
+        </View>
 
         <OnboardingOffers homeId={homeId} cooksFor={summary.cooksFor} />
 
-        <Text
-          role="caption"
-          tone="secondary"
-          align="center"
-          style={styles.infoText}
-        >
-          {t('onBoarding.completeInfo')}
-        </Text>
+        <View style={styles.closing}>
+          <Text
+            role="caption"
+            tone="secondary"
+            align="center"
+            style={styles.infoText}
+          >
+            {t('onBoarding.completeInfo')}
+          </Text>
 
-        {!!error && (
-          <View style={styles.errorContainer}>
-            <Text role="error" tone="error" align="center">
-              {error}
-            </Text>
-          </View>
-        )}
+          {!!error && (
+            <View style={styles.errorContainer}>
+              <Text role="error" tone="error" align="center">
+                {error}
+              </Text>
+            </View>
+          )}
+        </View>
       </View>
     </OnboardingStepScaffold>
   );
@@ -115,13 +119,20 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
     alignItems: 'center',
     paddingVertical: theme.spacing.xl,
+    gap: theme.spacing.xl,
+  },
+  summary: {
+    alignSelf: 'stretch',
+  },
+  // The note under the offers, and why finishing failed.
+  closing: {
+    alignSelf: 'stretch',
+    gap: theme.spacing.md,
   },
   infoText: {
-    marginTop: theme.spacing.xl,
     paddingHorizontal: theme.spacing.xl,
   },
   errorContainer: {
-    marginTop: theme.spacing.md,
     paddingHorizontal: theme.spacing.lg,
   },
 }));

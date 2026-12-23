@@ -117,7 +117,8 @@ function answerAlert(label: string) {
   act(() => onPress());
 }
 
-const roleChip = (role: TranslationKey) => screen.queryByText(t(role));
+const roleChip = (role: TranslationKey) =>
+  screen.queryByRole('button', { name: t(role) });
 
 beforeEach(() => {
   jest.clearAllMocks();

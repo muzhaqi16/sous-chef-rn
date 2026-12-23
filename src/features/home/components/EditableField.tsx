@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { OnPrimaryActivityIndicator } from '#components/atoms/themedComponents';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormInput } from '#components/atoms/FormInput';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
@@ -90,28 +89,19 @@ export const EditableField: React.FC<EditableFieldProps> = ({
           error={error ?? undefined}
         />
         <View style={styles.editActions}>
-          <AppPressable
-            style={styles.cancelButton}
+          <Button
+            variant="secondary"
+            title={t('labels.cancel')}
             onPress={handleCancel}
             disabled={saving}
-          >
-            <Text role="bodyStrong" tone="secondary">
-              {t('labels.cancel')}
-            </Text>
-          </AppPressable>
-          <AppPressable
-            style={styles.saveButton}
+            fullWidth
+          />
+          <Button
+            title={t('labels.save')}
             onPress={handleSave}
-            disabled={saving}
-          >
-            {saving ? (
-              <OnPrimaryActivityIndicator size="small" />
-            ) : (
-              <Text role="bodyStrong" style={styles.saveButtonText}>
-                {t('labels.save')}
-              </Text>
-            )}
-          </AppPressable>
+            loading={saving}
+            fullWidth
+          />
         </View>
       </View>
     );
@@ -158,30 +148,5 @@ const styles = StyleSheet.create(theme => ({
   editActions: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
-  },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    backgroundColor: theme.colors.surface,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
-  },
-  saveButton: {
-    flex: 1,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    backgroundColor: theme.colors.primary,
-  },
-  saveButtonText: {
-    color: theme.colors.neutral[0],
   },
 }));

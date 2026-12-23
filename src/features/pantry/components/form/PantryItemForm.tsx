@@ -6,7 +6,7 @@ import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { Text } from '#components/atoms/Text';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { Loading } from '#components/molecules/Loading';
 import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
 
@@ -226,7 +226,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
   if (!existingPantryItem && isUnconfirmed) {
     return shell(
       <View style={styles.state}>
-        <PrimaryActivityIndicator size="large" />
+        <Loading layout="inline" />
       </View>,
       false,
     );

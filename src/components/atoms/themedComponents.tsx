@@ -196,14 +196,6 @@ export const MutedActivityIndicator = withUnistyles(
   }),
 );
 
-/** Spinner colored by `error` — for a failure state's own spinner. */
-export const ErrorActivityIndicator = withUnistyles(
-  ActivityIndicator,
-  theme => ({
-    color: theme.colors.error,
-  }),
-);
-
 // Android draws the arc on a disc that defaults to white in every theme. No
 // `progressViewOffset`: the hidden circle rests at `offset - diameter`, and RN's
 // touch targeting takes a GONE view, so any offset parks a dead square on the

@@ -252,6 +252,14 @@ describe('MoveToPantryModal', () => {
     for (const text of texts) expect(screen.getByText(text)).toBeTruthy();
   });
 
+  it('offers the pantries as one choice, the chosen one checked', () => {
+    renderSheet();
+    const choice = within(screen.getByLabelText(t('labels.selectPantry')));
+
+    expect(choice.getByRole('radio', { name: /Kitchen Pantry/ })).toBeChecked();
+    expect(choice.getByRole('radio', { name: 'Garage' })).not.toBeChecked();
+  });
+
   it('promises no estimated date without an account, since the server makes it', () => {
     renderSheet();
     act(() => seedDevice(aDeviceProfile()));

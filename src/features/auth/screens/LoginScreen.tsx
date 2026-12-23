@@ -3,12 +3,11 @@ import { NavigationContext, usePreventRemove } from '@react-navigation/native';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import { AccessibilityInfo, Platform, View } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { Icon } from '#components/atoms/Icon';
 
 import { AuthFormTemplate } from '#features/auth/components/AuthFormTemplate';
 import { AuthWrapper } from '#features/auth/components/AuthWrapper';
@@ -25,7 +24,6 @@ import { biometricService } from '#services/biometric/deviceCredential';
 import { CodeVerificationScreen } from '#features/auth/screens/CodeVerificationScreen';
 import { Telemetry } from '#services/telemetry';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import { Text } from '#components/atoms/Text';
 import { authoritativeBiometryName } from '#components/organisms/biometric/biometryLabel';
 import { authTestIDs } from '#features/auth/testIDs';
 
@@ -305,65 +303,24 @@ export function LoginScreen(): React.JSX.Element {
       {!!shouldShowBiometricButton && (
         <View style={styles.biometricContainer}>
           {/* Main Biometric Login Button */}
-          <AppPressable
-            style={styles.biometricButton}
+          <Button
+            variant="secondary"
+            size="large"
+            icon={getBiometricIcon()}
+            title={getBiometricButtonText()}
             onPress={() => handleBiometricLogin()}
-            disabled={
-              isBiometricLoading || isLoggingIn || !biometricBackoff.canAttempt
-            }
-            accessibilityRole="button"
-            accessibilityLabel={getBiometricButtonText()}
+            loading={isBiometricLoading}
+            disabled={isLoggingIn || !biometricBackoff.canAttempt}
             accessibilityHint={t('auth.biometricLoginHint')}
-            accessibilityState={{
-              disabled:
-                isBiometricLoading ||
-                isLoggingIn ||
-                !biometricBackoff.canAttempt,
-              busy: isBiometricLoading,
-            }}
-          >
-            <Icon
-              name={getBiometricIcon()}
-              size="md"
-              tone={isBiometricLoading ? 'textTertiary' : 'primary'}
-            />
-            <Text
-              role="bodyStrong"
-              style={[
-                styles.biometricText,
-                (isBiometricLoading || isLoggingIn) &&
-                  styles.biometricTextDisabled,
-              ]}
-            >
-              {getBiometricButtonText()}
-            </Text>
-          </AppPressable>
+          />
         </View>
       )}
     </AuthWrapper>
   );
 }
 
-const styles = StyleSheet.create(theme => ({
+const styles = StyleSheet.create({
   biometricContainer: {
     alignItems: 'center',
   },
-  biometricButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
-    gap: theme.spacing.sm,
-  },
-  biometricText: {
-    color: theme.colors.primaryText,
-  },
-  biometricTextDisabled: {
-    color: theme.colors.textSecondary,
-  },
-}));
+});

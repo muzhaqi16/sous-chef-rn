@@ -4,13 +4,16 @@ import { t } from '#i18n';
 import { Loading, LoadingBranded } from '../Loading';
 
 describe('Loading', () => {
-  it('says it is loading when it has no message', () => {
-    render(<Loading />);
+  it.each(['fill', 'inline'] as const)(
+    'says it is loading when it has no message, laid out %s',
+    layout => {
+      render(<Loading layout={layout} />);
 
-    expect(
-      screen.getByRole('progressbar', { name: t('labels.loading') }),
-    ).toBeTruthy();
-  });
+      expect(
+        screen.getByRole('progressbar', { name: t('labels.loading') }),
+      ).toBeTruthy();
+    },
+  );
 
   it('lets its message speak, with no second name for the spinner', () => {
     render(<Loading message="Loading items..." />);

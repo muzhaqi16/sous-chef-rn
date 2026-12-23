@@ -7,12 +7,11 @@ import {
   MEAL_TYPE_LABEL_KEYS,
   TEMPLATE_CATEGORY_LABEL_KEYS,
 } from '#features/mealPlan/utils/mealPlanEnumLabels';
-import { Pressable } from '#components/atoms/themedComponents';
+import { Button } from '#components/molecules/Button';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
 import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { EditableCounter } from '#components/molecules/EditableCounter';
@@ -329,57 +328,37 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
         )}
       </View>
 
-      {/* One block of actions, adjacent as a menu's rows are. */}
       {onEdit || onDuplicate || onDelete ? (
-        <View>
+        <View style={styles.actions}>
           {!!onEdit && (
-            <Pressable
+            <Button
+              variant="secondary"
+              icon="create-outline"
+              title={t('labels.editTemplate')}
               onPress={() => onEdit(template.id)}
-              style={({ pressed }) => [
-                styles.editButton,
-                pressed && styles.buttonPressed,
-              ]}
               testID={mealPlanTestIDs.templatePreviewEditButton}
-            >
-              <Icon name="create-outline" size="xsPlus" tone="primary" />
-              <Text role="bodyStrong" tone="primary" style={styles.editText}>
-                {t('labels.editTemplate')}
-              </Text>
-            </Pressable>
+            />
           )}
 
           {!!onDuplicate && !copyFormOpen && (
-            <Pressable
+            <Button
+              variant="secondary"
+              icon="copy-outline"
+              title={t('templatePreview.duplicateTemplate')}
               onPress={() => setCopyFormOpen(true)}
               disabled={!itemsLoaded}
-              style={({ pressed }) => [
-                styles.editButton,
-                pressed && styles.buttonPressed,
-                !itemsLoaded && styles.buttonDisabled,
-              ]}
               testID={mealPlanTestIDs.templatePreviewDuplicateButton}
-            >
-              <Icon name="copy-outline" size="xsPlus" tone="primary" />
-              <Text role="bodyStrong" tone="primary" style={styles.editText}>
-                {t('templatePreview.duplicateTemplate')}
-              </Text>
-            </Pressable>
+            />
           )}
 
           {!!onDelete && (
-            <Pressable
+            <Button
+              variant="danger"
+              icon="trash-outline"
+              title={t('templatePreview.deleteTemplate')}
               onPress={() => handleDelete(onDelete)}
-              style={({ pressed }) => [
-                styles.editButton,
-                pressed && styles.buttonPressed,
-              ]}
               testID={mealPlanTestIDs.templatePreviewDeleteButton}
-            >
-              <Icon name="trash-outline" size="xsPlus" tone="error" />
-              <Text role="bodyStrong" tone="danger" style={styles.editText}>
-                {t('templatePreview.deleteTemplate')}
-              </Text>
-            </Pressable>
+            />
           )}
         </View>
       ) : null}
@@ -467,20 +446,7 @@ const styles = StyleSheet.create(theme => ({
   mealName: {
     flex: 1,
   },
-  editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+  actions: {
     gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.md,
-  },
-  editText: {
-    marginLeft: theme.spacing.xs,
-  },
-  buttonPressed: {
-    opacity: theme.opacity.pressed,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
   },
 }));

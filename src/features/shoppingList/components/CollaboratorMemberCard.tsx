@@ -2,6 +2,11 @@ import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
+import { RowCard } from '#components/atoms/RowCard';
+import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
+import { ROLE_PERMISSIONS } from '#features/shoppingList/components/collaboratorRoles';
+import { commonStyles } from '#styles/commonStyles';
+import { rowType } from '#theme/foundations/type';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
@@ -12,19 +17,6 @@ import type {
   CollaboratorStatus,
   ListCollaborator,
 } from '#entities/shoppingList/domain/collaborator';
-
-type StatusVariant = 'active' | 'pending' | 'removed' | 'owner';
-
-const getStatusVariant = (status: CollaboratorStatus): StatusVariant => {
-  switch (status) {
-    case 'ACTIVE':
-      return 'active';
-    case 'PENDING':
-      return 'pending';
-    case 'REMOVED':
-      return 'removed';
-  }
-};
 
 const getFormatStatus = (t: Translate) => (status: CollaboratorStatus) => {
   switch (status) {
@@ -37,22 +29,9 @@ const getFormatStatus = (t: Translate) => (status: CollaboratorStatus) => {
   }
 };
 
-function StatusBadge({
-  variant,
-  text,
-}: {
-  variant: StatusVariant;
-  text: string;
-}) {
-  const variantStyles = styles.useVariants({ status: variant });
-  return (
-    <View style={variantStyles.statusBadge}>
-      <Text role="bodyStrong" style={variantStyles.statusText}>
-        {text}
-      </Text>
-    </View>
-  );
-}
+/** An invite waits on an answer; every other status is a plain fact. */
+const statusTone = (status: CollaboratorStatus): StatusTone =>
+  status === 'PENDING' ? 'pending' : 'neutral';
 
 interface CollaboratorMemberCardProps {
   member: ListCollaborator;
@@ -81,8 +60,19 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
   const { t } = useTranslation();
   const formatStatus = getFormatStatus(t);
 
-  const statusVariant = getStatusVariant(member.status);
-  const statusText = formatStatus(member.status);
+  const roleText = isOwner
+    ? t('shoppingListScreens.owner')
+    : t(ROLE_PERMISSIONS[member.role].labelKey);
+  const statusText = [
+    formatStatus(member.status),
+    member.sentAt
+      ? t('shoppingListScreens.invitedOn', {
+          date: formatShortDate(new Date(member.sentAt)),
+        })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const displayName = getCollaboratorDisplayName(member, t, currentUserId);
   const memberEmail = member.collaborator?.email ?? member.email ?? '';
   const showEmailRow = !!memberEmail && memberEmail !== displayName;
@@ -96,74 +86,57 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
   return (
     // The remove control sits beside the card's press: inside it, the press
     // would take its tap and a screen reader would never reach it.
-    <View style={styles.memberCard}>
-      <AppPressable
-        style={styles.memberInfo}
-        onPress={canManage ? onPress : undefined}
-      >
-        <View style={styles.avatar}>
-          <Text role="bodyStrong" style={styles.avatarText}>
-            {displayName[0]?.toUpperCase() ?? '?'}
-          </Text>
-        </View>
-        <View style={styles.memberDetails}>
-          <Text role="bodyStrong" style={styles.memberName}>
-            {displayName}
-          </Text>
-          {showEmailRow ? (
-            <Text role="caption" style={styles.memberEmail}>
-              {memberEmail}
+    <RowCard>
+      <View style={[commonStyles.rowSurface, styles.row]}>
+        <AppPressable
+          style={[commonStyles.rowContent, styles.member]}
+          onPress={canManage ? onPress : undefined}
+        >
+          <View style={styles.avatar}>
+            <Text role="bodyStrong" style={styles.avatarText}>
+              {displayName[0]?.toUpperCase() ?? '?'}
             </Text>
-          ) : null}
-          <View style={styles.statusContainer}>
-            <StatusBadge variant={statusVariant} text={statusText} />
-            {!!isOwner && (
-              <StatusBadge
-                variant="owner"
-                text={t('shoppingListScreens.owner')}
-              />
-            )}
-            {!!member.sentAt && (
-              <Text role="caption" style={styles.invitedText}>
-                {t('shoppingListScreens.invitedOn', {
-                  date: formatShortDate(new Date(member.sentAt)),
-                })}
-              </Text>
-            )}
           </View>
-        </View>
-      </AppPressable>
-      {!!canRemove && (
-        <IconButton
-          name="close"
-          size="sm"
-          tone="error"
-          pulled
-          onPress={onRemove}
-          accessibilityLabel={t('shoppingListScreens.removeMemberA11y')}
-        />
-      )}
-    </View>
+          <View style={styles.memberDetails}>
+            <Text role={rowType.title}>{displayName}</Text>
+            {showEmailRow ? (
+              <Text role={rowType.subtitle} tone="secondary">
+                {memberEmail}
+              </Text>
+            ) : null}
+            <Text role={rowType.subtitle} tone="secondary">
+              {roleText}
+            </Text>
+            <StatusLine tone={statusTone(member.status)}>
+              {statusText}
+            </StatusLine>
+          </View>
+        </AppPressable>
+        {!!canRemove && (
+          <IconButton
+            name="close"
+            size="sm"
+            tone="error"
+            onPress={onRemove}
+            accessibilityLabel={t('shoppingListScreens.removeMemberA11y')}
+          />
+        )}
+      </View>
+    </RowCard>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  memberCard: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: theme.spacing.base,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
   },
-  memberInfo: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+  member: {
     flex: 1,
   },
   memberDetails: {
     flex: 1,
+    gap: theme.layout.rowTextGap,
   },
   avatar: {
     width: 40,
@@ -172,64 +145,8 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: theme.spacing.base,
   },
   avatarText: {
     color: theme.colors.onPrimary,
-  },
-  memberName: {
-    color: theme.colors.textPrimary,
-  },
-  memberEmail: {
-    color: theme.colors.textSecondary,
-    marginTop: theme.spacing['2xs'],
-  },
-  statusContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: theme.spacing.sm,
-    flexWrap: 'wrap',
-    gap: theme.spacing.sm,
-  },
-  statusBadge: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radii.pill,
-    borderCurve: 'continuous',
-    borderWidth: theme.borderWidth.hairline,
-    variants: {
-      status: {
-        active: {
-          backgroundColor: theme.colors.successLight,
-          borderColor: theme.colors.success,
-        },
-        pending: {
-          backgroundColor: theme.colors.warningLight,
-          borderColor: theme.colors.warning,
-        },
-        removed: {
-          backgroundColor: theme.colors.surfaceVariant,
-          borderColor: theme.colors.textTertiary,
-        },
-        owner: {
-          backgroundColor: theme.colors.primaryLight,
-          borderColor: theme.colors.primary,
-        },
-      },
-    },
-  },
-  statusText: {
-    variants: {
-      status: {
-        active: { color: theme.colors.success },
-        pending: { color: theme.colors.warning },
-        removed: { color: theme.colors.textSecondary },
-        owner: { color: theme.colors.onPrimaryLight },
-      },
-    },
-  },
-  invitedText: {
-    color: theme.colors.textSecondary,
-    fontStyle: 'italic',
   },
 }));

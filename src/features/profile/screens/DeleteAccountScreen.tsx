@@ -2,7 +2,7 @@ import { knownEntry } from '#utils/closedEnum';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '#components/atoms/Text';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { alertService } from '#services/alertService';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
@@ -138,14 +138,11 @@ export const DeleteAccountScreen: React.FC = () => {
       <Text role="body" style={styles.errorText}>
         {eligibilityErrorMessage}
       </Text>
-      <AppPressable
-        style={styles.retryButton}
+      <Button
+        title={t('labels.retry')}
         onPress={() => refetchEligibility()}
-      >
-        <Text role="bodyStrong" style={styles.retryButtonText}>
-          {t('labels.retry')}
-        </Text>
-      </AppPressable>
+        style={styles.retryButton}
+      />
     </View>
   );
 
@@ -210,11 +207,7 @@ export const DeleteAccountScreen: React.FC = () => {
         })}
       </View>
 
-      <AppPressable style={styles.goBackButton} onPress={goBack}>
-        <Text role="bodyStrong" style={styles.goBackButtonText}>
-          {t('labels.goBack')}
-        </Text>
-      </AppPressable>
+      <Button title={t('labels.goBack')} onPress={goBack} />
     </>
   );
 
@@ -287,31 +280,22 @@ export const DeleteAccountScreen: React.FC = () => {
       </View>
 
       <View style={styles.actions}>
-        <AppPressable
-          style={[
-            styles.deleteButton,
-            (confirmText.trim().toUpperCase() !== 'DELETE' || isDeleting) &&
-              styles.deleteButtonDisabled,
-          ]}
+        <Button
+          variant="danger"
+          title={
+            isDeleting
+              ? t('account.deleteInProgress')
+              : t('account.deleteForever')
+          }
           onPress={handleDeleteAccount}
           disabled={confirmText.trim().toUpperCase() !== 'DELETE' || isDeleting}
-        >
-          <Text role="bodyStrong" style={styles.deleteButtonText}>
-            {isDeleting
-              ? t('account.deleteInProgress')
-              : t('account.deleteForever')}
-          </Text>
-        </AppPressable>
-
-        <AppPressable
-          style={styles.cancelButton}
+        />
+        <Button
+          variant="secondary"
+          title={t('labels.cancel')}
           onPress={goBack}
           disabled={isDeleting}
-        >
-          <Text role="bodyStrong" style={styles.cancelButtonText}>
-            {t('labels.cancel')}
-          </Text>
-        </AppPressable>
+        />
       </View>
     </>
   );
@@ -357,14 +341,6 @@ const styles = StyleSheet.create(theme => ({
   },
   retryButton: {
     marginTop: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.xl,
-    paddingVertical: theme.spacing.md,
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-  },
-  retryButtonText: {
-    color: theme.colors.onPrimary,
   },
   // Blocked state styles
   blockedWarningContainer: {
@@ -420,16 +396,6 @@ const styles = StyleSheet.create(theme => ({
     marginLeft: theme.spacing.sm,
     marginBottom: theme.spacing.xs,
   },
-  goBackButton: {
-    padding: theme.spacing.md,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-  },
-  goBackButtonText: {
-    color: theme.colors.onPrimary,
-  },
   // Delete form styles (existing)
   warningContainer: {
     alignItems: 'center',
@@ -460,33 +426,8 @@ const styles = StyleSheet.create(theme => ({
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing.base,
   },
-  deleteButton: {
-    backgroundColor: theme.colors.error,
-    padding: theme.spacing.md,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-  },
-  deleteButtonDisabled: {
-    backgroundColor: theme.colors.border,
-    opacity: theme.opacity.disabled,
-  },
-  deleteButtonText: {
-    color: theme.colors.onError,
-  },
   actions: {
     gap: theme.layout.stackGap,
-  },
-  cancelButton: {
-    padding: theme.spacing.md,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
-  },
-  cancelButtonText: {
-    color: theme.colors.textPrimary,
   },
   sectionTitleSpacing: {
     marginBottom: theme.spacing.base,

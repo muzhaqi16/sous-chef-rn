@@ -139,7 +139,16 @@
     "title": "Ordina per",
     "sortName": "Nome",
     "sortExpiryDate": "Data di scadenza",
-    "sortRecentlyAdded": "Aggiunti di recente"
+    "sortRecentlyAdded": "Aggiunti di recente",
+    "direction": "Ordine",
+    "nameAsc": "Dalla A alla Z",
+    "nameDesc": "Dalla Z alla A",
+    "expiryAsc": "Prima i più vicini",
+    "expiryDesc": "Prima i più lontani",
+    "quantityAsc": "Prima i minori",
+    "quantityDesc": "Prima i maggiori",
+    "recentAsc": "Prima i meno recenti",
+    "recentDesc": "Prima i più recenti"
   },
   "filteredPantry": {
     "tutorialAddSubtitle": "Tocca per aggiungere questo articolo alla tua lista della spesa",

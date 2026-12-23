@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text } from '#components/atoms/Text';
 import { render, screen } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { ChartSection } from '../ChartSection';
 
 describe('ChartSection', () => {
@@ -22,5 +23,8 @@ describe('ChartSection', () => {
     );
 
     expect(screen.queryByText('chart')).toBeNull();
+    expect(
+      screen.getByRole('progressbar', { name: t('labels.loading') }),
+    ).toBeOnTheScreen();
   });
 });

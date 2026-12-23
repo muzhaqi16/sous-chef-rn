@@ -139,7 +139,16 @@
     "title": "Rendit sipas",
     "sortName": "Emrit",
     "sortExpiryDate": "Datës së skadimit",
-    "sortRecentlyAdded": "Të shtuara së fundi"
+    "sortRecentlyAdded": "Të shtuara së fundi",
+    "direction": "Renditja",
+    "nameAsc": "Nga A te Z",
+    "nameDesc": "Nga Z te A",
+    "expiryAsc": "Më të afërtat së pari",
+    "expiryDesc": "Më të largëtat së pari",
+    "quantityAsc": "Më pak së pari",
+    "quantityDesc": "Më shumë së pari",
+    "recentAsc": "Më të vjetrat së pari",
+    "recentDesc": "Më të rejat së pari"
   },
   "filteredPantry": {
     "tutorialAddSubtitle": "Trokit për të shtuar këtë artikull në listën e blerjeve",

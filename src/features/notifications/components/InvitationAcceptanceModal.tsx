@@ -3,12 +3,8 @@ import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useTranslation } from '#i18n';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { StyleSheet } from 'react-native-unistyles';
-import {
-  ErrorActivityIndicator,
-  OnPrimaryActivityIndicator,
-} from '#components/atoms/themedComponents';
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
 import { alertService } from '#services/alertService';
 import { Icon } from '#components/atoms/Icon';
@@ -243,39 +239,23 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
           </Text>
         ) : (
           <View style={styles.actions}>
-            <AppPressable
-              style={styles.rejectButton}
+            <Button
+              variant="secondary"
+              icon="close"
+              title={t('labels.reject')}
               onPress={handleReject}
-              disabled={accepting || rejecting}
-            >
-              {rejecting ? (
-                <ErrorActivityIndicator />
-              ) : (
-                <>
-                  <Icon name="close" size="sm" tone="error" />
-                  <Text role="bodyStrong" tone="danger">
-                    {t('labels.reject')}
-                  </Text>
-                </>
-              )}
-            </AppPressable>
-
-            <AppPressable
-              style={styles.acceptButton}
+              loading={rejecting}
+              disabled={accepting}
+              fullWidth
+            />
+            <Button
+              icon="checkmark"
+              title={t('labels.accept')}
               onPress={handleAccept}
-              disabled={accepting || rejecting}
-            >
-              {accepting ? (
-                <OnPrimaryActivityIndicator />
-              ) : (
-                <>
-                  <Icon name="checkmark" size="sm" tone="onPrimary" />
-                  <Text role="bodyStrong" style={styles.acceptText}>
-                    {t('labels.accept')}
-                  </Text>
-                </>
-              )}
-            </AppPressable>
+              loading={accepting}
+              disabled={rejecting}
+              fullWidth
+            />
           </View>
         )}
       </DialogFooter>
@@ -323,34 +303,5 @@ const styles = StyleSheet.create(theme => ({
   actions: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
-  },
-  rejectButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    gap: theme.spacing.xs,
-    backgroundColor: theme.colors.errorLight,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.error,
-  },
-  acceptButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    gap: theme.spacing.xs,
-    backgroundColor: theme.colors.primary,
-  },
-  acceptText: {
-    color: theme.colors.onPrimary,
   },
 }));

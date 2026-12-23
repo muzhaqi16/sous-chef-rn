@@ -139,7 +139,16 @@
     "title": "Sort by",
     "sortName": "Name",
     "sortExpiryDate": "Expiry Date",
-    "sortRecentlyAdded": "Recently Added"
+    "sortRecentlyAdded": "Recently Added",
+    "direction": "Order",
+    "nameAsc": "A to Z",
+    "nameDesc": "Z to A",
+    "expiryAsc": "Soonest first",
+    "expiryDesc": "Latest first",
+    "quantityAsc": "Least first",
+    "quantityDesc": "Most first",
+    "recentAsc": "Oldest first",
+    "recentDesc": "Newest first"
   },
   "filteredPantry": {
     "tutorialAddSubtitle": "Tap to add this item to your shopping list",

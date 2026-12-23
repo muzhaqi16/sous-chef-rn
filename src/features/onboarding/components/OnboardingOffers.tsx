@@ -84,7 +84,6 @@ export const OnboardingOffers = ({
 const styles = StyleSheet.create(theme => ({
   invite: {
     alignSelf: 'stretch',
-    marginTop: theme.spacing.xl,
     gap: theme.spacing.sm,
   },
 }));

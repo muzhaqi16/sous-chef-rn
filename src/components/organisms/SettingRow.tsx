@@ -219,10 +219,10 @@ export const SettingRow: React.FC<SettingRowProps> = ({
           {item.type === 'info' && <ValueText>{textValue}</ValueText>}
 
           {item.type === 'text' && (
-            <>
+            <View style={styles.valueWithIcon}>
               <ValueText>{textValue}</ValueText>
               <Icon name="pencil" size="xs" tone="textSecondary" />
-            </>
+            </View>
           )}
 
           {item.type === 'switch' && (
@@ -336,6 +336,11 @@ const styles = StyleSheet.create(theme => ({
     marginTop: theme.spacing.xs,
   },
   rowSpacer: { width: theme.spacing.sm },
+  valueWithIcon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
   modalValueContainer: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -6,6 +6,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
 import { SectionHeader } from '#components/atoms/SectionHeader';
+import { RadioRow } from '#components/molecules/RadioRow';
 import { FolderNameForm } from '#features/recipes/components/FolderPicker/FolderNameForm';
 
 interface InlineFolderChooserProps {
@@ -46,39 +47,28 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
     <View style={styles.container}>
       <SectionHeader variant="overline">{t('labels.folder')}</SectionHeader>
 
-      <View>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('labels.folder')}
+        style={styles.folders}
+      >
         {[null, ...folders].map(folder => {
           const isSelected =
             folder === null ? !selectedFolder : selectedFolder === folder;
-          const isNoFolder = folder === null;
           return (
-            <AppPressable
+            <RadioRow
               key={folder ?? 'no-folder'}
+              selected={isSelected}
+              onPress={() => handleSelect(folder)}
               style={[
                 styles.folderOption,
                 isSelected && styles.folderOptionSelected,
               ]}
-              onPress={() => handleSelect(folder)}
-              accessibilityState={{ selected: isSelected }}
             >
-              <Icon
-                name={isNoFolder ? 'folder-outline' : 'folder'}
-                size="xsPlus"
-                tone={isSelected ? 'primary' : 'textSecondary'}
-              />
-              <Text
-                role="body"
-                style={[
-                  styles.folderOptionText,
-                  isSelected && styles.folderOptionTextSelected,
-                ]}
-              >
-                {isNoFolder ? t('labels.noFolder') : folder}
+              <Text role="body" style={styles.folderOptionText}>
+                {folder ?? t('labels.noFolder')}
               </Text>
-              {!!isSelected && (
-                <Icon name="checkmark" size="xsPlus" tone="primary" />
-              )}
-            </AppPressable>
+            </RadioRow>
           );
         })}
       </View>
@@ -109,25 +99,21 @@ const styles = StyleSheet.create(theme => ({
   container: {
     gap: theme.spacing.sm,
   },
+  folders: {
+    gap: theme.spacing.xs,
+  },
   folderOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
   },
   folderOptionSelected: {
     backgroundColor: theme.colors.primaryLight,
   },
   folderOptionText: {
     flex: 1,
-    color: theme.colors.textPrimary,
-  },
-  folderOptionTextSelected: {
-    color: theme.colors.primaryText,
   },
   newFolderButton: {
     flexDirection: 'row',

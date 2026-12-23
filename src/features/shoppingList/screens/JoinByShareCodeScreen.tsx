@@ -5,7 +5,7 @@ import { useTranslation } from '#i18n';
 
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Icon } from '#components/atoms/Icon';
-import { SousChefLoader } from '#components/atoms/SousChefLoader';
+import { LoadingBranded } from '#components/molecules/Loading';
 import { useJoinShoppingListByShareCode } from '#features/shoppingList/hooks/useJoinShoppingListByShareCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
@@ -74,9 +74,7 @@ export const JoinByShareCodeScreen: React.FC<
   if (gate === 'signingIn') {
     return (
       <SubScreen title={t('shoppingListScreens.joinTitle')} scroll="none">
-        <View style={styles.loader}>
-          <SousChefLoader size="small" showBrand={false} />
-        </View>
+        <LoadingBranded />
       </SubScreen>
     );
   }
@@ -116,11 +114,6 @@ export const JoinByShareCodeScreen: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
-  loader: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     flex: 1,
     paddingVertical: theme.spacing.xl,

@@ -125,7 +125,6 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
           </View>
         )}
         <Button
-          variant={isAdded ? 'outline' : 'primary'}
           icon={isAdded ? 'checkmark' : 'add'}
           onPress={onAdd}
           disabled={isAdded}

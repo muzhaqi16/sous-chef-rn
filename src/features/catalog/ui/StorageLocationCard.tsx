@@ -3,9 +3,8 @@ import { knownEntry } from '#utils/closedEnum';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { View } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
+import { Button } from '#components/molecules/Button';
 import { StorageLocationIcon } from '#features/catalog/ui/StorageLocationIcon';
 import { commonStyles } from '#styles/commonStyles';
 import { Badge } from '#components/atoms/Badge';
@@ -169,55 +168,31 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
 
           <View style={[commonStyles.row, styles.actions]}>
             {!isDefault && (
-              <AppPressable
-                style={[commonStyles.row, styles.actionButton]}
+              <Button
+                variant="secondary"
+                size="small"
+                icon="star-outline"
+                title={t('labels.setDefault')}
                 onPress={onSetDefault}
                 disabled={actionsDisabled}
-              >
-                <Icon
-                  name="star-outline"
-                  size="xsPlus"
-                  tone={actionsDisabled ? 'textSecondary' : undefined}
-                />
-                <Text
-                  role="label"
-                  tone={actionsDisabled ? 'tertiary' : undefined}
-                >
-                  {t('labels.setDefault')}
-                </Text>
-              </AppPressable>
+              />
             )}
-            <AppPressable
-              style={[commonStyles.row, styles.actionButton]}
+            <Button
+              variant="secondary"
+              size="small"
+              icon="create-outline"
+              title={t('labels.edit')}
               onPress={onEdit}
               disabled={actionsDisabled}
-            >
-              <Icon
-                name="create-outline"
-                size="xsPlus"
-                tone={actionsDisabled ? 'textSecondary' : undefined}
-              />
-              <Text
-                role="label"
-                tone={actionsDisabled ? 'tertiary' : undefined}
-              >
-                {t('labels.edit')}
-              </Text>
-            </AppPressable>
-            <AppPressable
-              style={[commonStyles.row, styles.deleteActionButton]}
+            />
+            <Button
+              variant="secondary"
+              size="small"
+              icon="trash-outline"
+              title={t('labels.delete')}
               onPress={onDelete}
               disabled={actionsDisabled}
-            >
-              <Icon
-                name="trash-outline"
-                size="xsPlus"
-                tone={actionsDisabled ? 'textSecondary' : 'error'}
-              />
-              <Text role="label" tone={actionsDisabled ? 'tertiary' : 'danger'}>
-                {t('labels.delete')}
-              </Text>
-            </AppPressable>
+            />
           </View>
         </View>
       </View>
@@ -268,30 +243,11 @@ const styles = StyleSheet.create(theme => ({
     fontStyle: 'italic',
   },
   actions: {
+    flexWrap: 'wrap',
     gap: theme.spacing.sm,
     paddingTop: theme.spacing.sm,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.border,
-  },
-  actionButton: {
-    flex: 1,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.xs,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    gap: theme.spacing.xs,
-  },
-  deleteActionButton: {
-    flex: 1,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.xs,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    backgroundColor: 'transparent',
-    justifyContent: 'center',
-    gap: theme.spacing.xs,
   },
   pressed: {
     opacity: theme.opacity.pressed,

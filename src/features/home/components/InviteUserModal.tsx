@@ -2,12 +2,10 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
-import {
-  ThemedTextInput,
-  OnPrimaryActivityIndicator as ThemedActivityIndicator,
-} from '#components/atoms/themedComponents';
+import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
 import type { MembershipRole } from '#entities/home/domain/home';
 import { Icon } from '#components/atoms/Icon';
@@ -290,32 +288,19 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
       </DialogBody>
       <DialogFooter>
         <View style={variantStyles2.buttonContainer}>
-          <AppPressable
-            style={variantStyles2.cancelButton}
+          <Button
+            variant="secondary"
+            title={resolvedCancelText}
             onPress={onClose}
             disabled={isSubmitting}
-          >
-            <Text role="bodyStrong" style={variantStyles2.cancelButtonText}>
-              {resolvedCancelText}
-            </Text>
-          </AppPressable>
-
-          <AppPressable
-            style={[
-              variantStyles2.submitButton,
-              isSubmitting && variantStyles2.disabledButton,
-            ]}
+            fullWidth
+          />
+          <Button
+            title={resolvedSubmitText}
             onPress={() => handleSubmit()}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <ThemedActivityIndicator size="small" />
-            ) : (
-              <Text role="bodyStrong" style={variantStyles2.submitButtonText}>
-                {resolvedSubmitText}
-              </Text>
-            )}
-          </AppPressable>
+            loading={isSubmitting}
+            fullWidth
+          />
         </View>
       </DialogFooter>
     </>
@@ -418,37 +403,6 @@ const styles = StyleSheet.create(theme => ({
   },
   buttonContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  cancelButton: {
-    flex: 1,
-    padding: theme.spacing.basePlus,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: theme.sizes.input.md,
-    backgroundColor: theme.colors.surfaceVariant,
-    marginRight: theme.spacing.sm,
-  },
-  submitButton: {
-    flex: 1,
-    padding: theme.spacing.basePlus,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: theme.sizes.input.md,
-    marginLeft: theme.spacing.sm,
-    backgroundColor: theme.colors.primary,
-  },
-  disabledButton: {
-    opacity: theme.opacity.disabled,
-  },
-  cancelButtonText: {
-    color: theme.colors.textPrimary,
-  },
-  submitButtonText: {
-    color: theme.colors.onPrimary,
+    gap: theme.spacing.md,
   },
 }));

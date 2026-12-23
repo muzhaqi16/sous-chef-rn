@@ -103,6 +103,7 @@ export const UsageTab: React.FC<
             title={t('pantryAnalytics.usageTrend')}
             loading={usageLoading}
             isEmpty={!usageData?.usageTrend.length}
+            chartHeight={200}
           >
             <TrendLineChart
               data={usageData?.usageTrend ?? []}
@@ -117,6 +118,7 @@ export const UsageTab: React.FC<
             title={t('pantryAnalytics.usageByPurpose')}
             loading={usageLoading}
             isEmpty={!usagePurposeData.length}
+            chartHeight={150}
           >
             <BreakdownPieChart data={usagePurposeData} height={150} />
           </ChartSection>
@@ -126,6 +128,7 @@ export const UsageTab: React.FC<
             title={t('pantryAnalytics.usageBySource')}
             loading={usageLoading}
             isEmpty={!usageSourceData.length}
+            chartHeight={150}
           >
             <BreakdownPieChart data={usageSourceData} height={150} />
           </ChartSection>

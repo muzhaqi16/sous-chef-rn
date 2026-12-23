@@ -30,6 +30,7 @@ export const pantryTestIDs = {
   emptyState: 'pantry-empty-state',
   sortButton: 'pantry-sort-button',
   sortModal: 'pantry-sort-modal',
+  sortDirection: 'pantry-sort-direction',
   /** The prefix of the storage-location chips. */
   locationTabPrefix: 'pantry-location-tab',
   addAllLowStockButton: 'add-all-low-stock',

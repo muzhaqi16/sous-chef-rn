@@ -34,6 +34,7 @@ describe('JoinByLinkScreen', () => {
   it("routes a home's join code to the JoinHomeByCode screen", async () => {
     const server = opens('HOME_JOIN');
     open('HOME9', server);
+    expect(screen.getByLabelText(t('labels.pleaseWait'))).toBeVisible();
     await server.answered(ShareLinkPreviewDocument);
 
     expect(

@@ -98,7 +98,6 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.md,
-    marginVertical: theme.spacing.xs,
     borderWidth: theme.borderWidth.hairline,
     borderStyle: 'dashed',
     backgroundColor: theme.colors.surface,

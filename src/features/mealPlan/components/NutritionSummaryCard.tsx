@@ -187,6 +187,7 @@ const styles = StyleSheet.create(theme => ({
   macroRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: theme.spacing.xs,
   },
   infoRow: {
     flexDirection: 'row',
@@ -204,7 +205,6 @@ const statStyles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginHorizontal: theme.spacing['2xs'],
   },
   label: {
     marginTop: theme.spacing['2xs'],

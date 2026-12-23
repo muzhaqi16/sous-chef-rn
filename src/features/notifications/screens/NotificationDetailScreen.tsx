@@ -2,7 +2,7 @@ import React from 'react';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
@@ -86,14 +86,10 @@ export const NotificationDetailScreen: React.FC<
           )}
 
           {!!notification.action && (
-            <AppPressable
-              style={styles.actionButton}
+            <Button
+              title={t(ACTION_LABEL[notification.action])}
               onPress={() => handleNotificationAction(notification)}
-            >
-              <Text role="bodyStrong" style={styles.actionButtonText}>
-                {t(ACTION_LABEL[notification.action])}
-              </Text>
-            </AppPressable>
+            />
           )}
         </SubScreen>
       )}
@@ -129,15 +125,5 @@ const styles = StyleSheet.create(theme => ({
   },
   detailsTitle: {
     marginBottom: theme.spacing.sm,
-  },
-  actionButton: {
-    backgroundColor: theme.colors.primary,
-    padding: theme.spacing.md,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-  },
-  actionButtonText: {
-    color: theme.colors.onPrimary,
   },
 }));

@@ -7,6 +7,7 @@ import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { useItemPurchaseHistory } from '#features/shoppingList/hooks/useItemPurchaseHistory';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
+import { RowCard } from '#components/atoms/RowCard';
 import { commonStyles } from '#styles/commonStyles';
 
 import { Text } from '#components/atoms/Text';
@@ -105,75 +106,82 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
     purchase.quantity !== 1 ? formatPrice(purchase.unitPrice, money) : null;
 
   return (
-    <View style={[styles.purchaseCard, commonStyles.shadow]}>
-      <View style={styles.purchaseHeader}>
-        <View style={styles.purchaseNumber}>
-          <Text role="label" style={styles.purchaseNumberText}>
-            #{totalCount - index}
-          </Text>
-        </View>
-        <Text role="label" style={styles.purchaseDate}>
-          {formatDate(purchase.purchasedAt)}
-        </Text>
-      </View>
-
-      <View style={styles.purchaseDetails}>
-        <View style={styles.purchaseSummaryRow}>
-          <View style={styles.purchaseInlineGroup}>
-            <Icon name="cube-outline" size="xsPlus" tone="iconSecondary" />
-            <Text
-              role="caption"
-              tone="secondary"
-              style={styles.purchaseDetailLabel}
-            >
-              {t('purchaseHistory.quantityLabel')}
-            </Text>
-            <Text role="label">
-              {formatQuantityWithUnit(purchase.quantity, {
-                symbol: purchase.unitLabel,
-              })}
+    <RowCard>
+      <View style={[commonStyles.rowSurface, commonStyles.rowContent]}>
+        <View style={styles.purchase}>
+          <View style={styles.purchaseHeader}>
+            <View style={styles.purchaseNumber}>
+              <Text role="label" style={styles.purchaseNumberText}>
+                #{totalCount - index}
+              </Text>
+            </View>
+            <Text role="label" style={styles.purchaseDate}>
+              {formatDate(purchase.purchasedAt)}
             </Text>
           </View>
 
-          {!!priceText && (
-            <View style={styles.purchaseInlineGroup}>
-              <Icon
-                name="pricetag-outline"
-                size="xsPlus"
-                tone="iconSecondary"
-              />
+          <View style={styles.purchaseDetails}>
+            <View style={styles.purchaseSummaryRow}>
+              <View style={styles.purchaseInlineGroup}>
+                <Icon name="cube-outline" size="xsPlus" tone="iconSecondary" />
+                <Text
+                  role="caption"
+                  tone="secondary"
+                  style={styles.purchaseDetailLabel}
+                >
+                  {t('purchaseHistory.quantityLabel')}
+                </Text>
+                <Text role="label">
+                  {formatQuantityWithUnit(purchase.quantity, {
+                    symbol: purchase.unitLabel,
+                  })}
+                </Text>
+              </View>
+
+              {!!priceText && (
+                <View style={styles.purchaseInlineGroup}>
+                  <Icon
+                    name="pricetag-outline"
+                    size="xsPlus"
+                    tone="iconSecondary"
+                  />
+                  <Text
+                    role="caption"
+                    tone="secondary"
+                    style={styles.purchaseDetailLabel}
+                  >
+                    {t('purchaseHistory.priceLabel')}
+                  </Text>
+                  <View style={styles.purchasePriceCell}>
+                    <Text role="label">{priceText}</Text>
+                    {!!perUnitText && (
+                      <PerUnitHint
+                        price={perUnitText}
+                        unit={purchase.unitLabel}
+                      />
+                    )}
+                  </View>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.purchaseDetailRow}>
+              <Icon name="person-outline" size="xsPlus" tone="iconSecondary" />
               <Text
                 role="caption"
                 tone="secondary"
                 style={styles.purchaseDetailLabel}
               >
-                {t('purchaseHistory.priceLabel')}
+                {t('purchaseHistory.purchasedBy')}
               </Text>
-              <View style={styles.purchasePriceCell}>
-                <Text role="label">{priceText}</Text>
-                {!!perUnitText && (
-                  <PerUnitHint price={perUnitText} unit={purchase.unitLabel} />
-                )}
-              </View>
+              <Text role="label" style={styles.purchaseDetailValue}>
+                {personName(purchase.purchasedBy) ?? t('labels.someone')}
+              </Text>
             </View>
-          )}
-        </View>
-
-        <View style={styles.purchaseDetailRow}>
-          <Icon name="person-outline" size="xsPlus" tone="iconSecondary" />
-          <Text
-            role="caption"
-            tone="secondary"
-            style={styles.purchaseDetailLabel}
-          >
-            {t('purchaseHistory.purchasedBy')}
-          </Text>
-          <Text role="label" style={styles.purchaseDetailValue}>
-            {personName(purchase.purchasedBy) ?? t('labels.someone')}
-          </Text>
+          </View>
         </View>
       </View>
-    </View>
+    </RowCard>
   );
 };
 
@@ -292,13 +300,8 @@ const styles = StyleSheet.create(theme => ({
   statsRow: {
     marginTop: theme.spacing.xs,
   },
-  purchaseCard: {
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    padding: theme.spacing.md,
-    borderWidth: theme.borderWidth.hairline,
-    marginVertical: theme.spacing.sm,
-    borderColor: theme.colors.border,
+  purchase: {
+    flex: 1,
   },
   purchaseHeader: {
     flexDirection: 'row',

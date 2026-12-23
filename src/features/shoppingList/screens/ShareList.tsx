@@ -20,6 +20,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { CollaboratorMemberCard } from '#features/shoppingList/components/CollaboratorMemberCard';
 import { ShareCodeSection } from '#features/shoppingList/components/ShareCodeSection';
 import { ShareInviteSection } from '#features/shoppingList/components/ShareInviteSection';
+import { RowGroup } from '#components/atoms/RowGroup';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { DangerZone } from '#components/organisms/DangerZone';
 import { SubScreen } from '#components/templates/SubScreen';
@@ -197,7 +198,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
               <SectionHeader style={styles.sectionTitleSpacing}>
                 {t('shoppingListScreens.currentMembers')}
               </SectionHeader>
-              <View style={styles.members}>
+              <RowGroup>
                 {activeCollaborators.map(member => (
                   <CollaboratorMemberCard
                     key={member.id}
@@ -213,7 +214,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
                     onRemove={() => handleRemoveMember(member.id)}
                   />
                 ))}
-              </View>
+              </RowGroup>
             </View>
           )}
 
@@ -270,9 +271,6 @@ const styles = StyleSheet.create(theme => ({
   },
   homeLinkedSection: {
     gap: theme.layout.stackGap,
-  },
-  members: {
-    gap: theme.layout.rowGap,
   },
   // Held to the foot of a short page.
   leaveSection: {

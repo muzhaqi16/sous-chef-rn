@@ -106,9 +106,13 @@ const openForm = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.press(screen.getByTestId(homeTestIDs.managementAddButton));
 };
 
+/** The tab that switches the open form. */
+const formTab = (mode: 'modeCreate' | 'modeJoin') =>
+  screen.getByRole('tab', { name: t(`homeManagement.${mode}`) });
+
 const joinMode = async (user: ReturnType<typeof userEvent.setup>) => {
   await openForm(user);
-  await user.press(screen.getByText(t('homeManagement.modeJoin')));
+  await user.press(formTab('modeJoin'));
   return screen.getByPlaceholderText(t('labels.enterJoinCode'));
 };
 
@@ -316,6 +320,21 @@ describe('a new home', () => {
 });
 
 describe('joining by code', () => {
+  it('has a tab of its own, selected while its form is shown', async () => {
+    openHomes();
+    const user = userEvent.setup();
+
+    await openForm(user);
+    expect(formTab('modeCreate')).toBeSelected();
+    expect(formTab('modeJoin')).not.toBeSelected();
+
+    await user.press(formTab('modeJoin'));
+    expect(formTab('modeJoin')).toBeSelected();
+    expect(
+      screen.getByPlaceholderText(t('labels.enterJoinCode')),
+    ).toBeOnTheScreen();
+  });
+
   it('previews a code once it is long enough, joins it, and closes the form', async () => {
     const server = new EdgeServer()
       .answers(ShareLinkPreviewDocument, {

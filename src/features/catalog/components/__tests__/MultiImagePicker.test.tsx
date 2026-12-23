@@ -134,7 +134,7 @@ describe('MultiImagePicker', () => {
     );
     const user = userEvent.setup();
     await user.press(
-      screen.getByRole('button', { name: 'Change image perspective' }),
+      screen.getByRole('button', { name: /Change image perspective/ }),
     );
     expect(screen.getByText(t('imagePicker.selectPerspective'))).toBeVisible();
 

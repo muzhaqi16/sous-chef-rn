@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { Sheet } from '#components/templates/Sheet';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
@@ -60,11 +61,7 @@ export const ImagePickerSheet: React.FC<ImagePickerSheetProps> = ({
           <Text role="bodyStrong">{t('imagePicker.chooseFromLibrary')}</Text>
         </AppPressable>
       </View>
-      <AppPressable style={styles.cancelButton} onPress={onDismiss}>
-        <Text role="bodyStrong" tone="secondary">
-          {t('labels.cancel')}
-        </Text>
-      </AppPressable>
+      <Button variant="ghost" title={t('labels.cancel')} onPress={onDismiss} />
     </Sheet>
   );
 };
@@ -87,9 +84,5 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  cancelButton: {
-    paddingVertical: theme.spacing.md,
-    alignItems: 'center',
   },
 }));

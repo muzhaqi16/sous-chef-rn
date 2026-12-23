@@ -5,6 +5,7 @@ import {
   fireEvent,
   screen,
   userEvent,
+  within,
 } from '@testing-library/react-native';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
@@ -57,11 +58,21 @@ describe('GenerateShoppingListSheet', () => {
     ).toBeTruthy();
   });
 
-  it('renders the destination mode selector', () => {
+  it('asks for a new or an existing list, a new one chosen', () => {
     renderSheet();
-    expect(screen.getByText('Destination')).toBeTruthy();
-    expect(screen.getByText('New List')).toBeTruthy();
-    expect(screen.getByText('Existing List')).toBeTruthy();
+    const destination = within(
+      screen.getByLabelText(t('generateShoppingList.destination')),
+    );
+    expect(
+      destination.getByRole('radio', {
+        name: t('generateShoppingList.newList'),
+      }),
+    ).toBeChecked();
+    expect(
+      destination.getByRole('radio', {
+        name: t('generateShoppingList.existingList'),
+      }),
+    ).not.toBeChecked();
   });
 
   it('names the sheet', () => {

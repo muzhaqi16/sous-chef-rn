@@ -8,7 +8,7 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
-import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
+import { Loading } from '#components/molecules/Loading';
 import { Icon } from '#components/atoms/Icon';
 import { toastService } from '#services/toastService';
 import { Text } from '#components/atoms/Text';
@@ -293,11 +293,7 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
           onRetry={unavailable.onRetry}
         />
       ) : loading ? (
-        <View style={styles.centeredSpinner}>
-          <Text role="body" tone="secondary">
-            {t('folderPicker.loading')}
-          </Text>
-        </View>
+        <Loading layout="inline" message={t('folderPicker.loading')} />
       ) : filteredFolders.length > 0 ? (
         <FlashList
           renderScrollComponent={BottomSheetScrollable}
@@ -329,7 +325,7 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
 
       {!!folderAction && (
         <View style={styles.loadingOverlay}>
-          <ThemedActivityIndicator size="large" />
+          <Loading layout="inline" />
         </View>
       )}
     </View>
@@ -352,10 +348,6 @@ const styles = StyleSheet.create(theme => ({
   folderListContent: {
     paddingHorizontal: theme.layout.pageGutter,
     paddingBottom: theme.spacing.sm,
-  },
-  centeredSpinner: {
-    paddingVertical: theme.spacing.lg,
-    alignItems: 'center',
   },
   emptyInset: {
     paddingHorizontal: theme.layout.pageGutter,

@@ -129,6 +129,7 @@ export const WasteTab: React.FC<
             title={t('pantryAnalytics.wasteTrend')}
             loading={wasteLoading}
             isEmpty={!wasteData?.wasteTrend.length}
+            chartHeight={200}
           >
             <TrendLineChart
               data={wasteData?.wasteTrend ?? []}
@@ -143,6 +144,7 @@ export const WasteTab: React.FC<
             title={t('pantryAnalytics.wasteByReason')}
             loading={wasteLoading}
             isEmpty={!wasteReasonData.length}
+            chartHeight={150}
           >
             <BreakdownPieChart data={wasteReasonData} height={150} />
           </ChartSection>

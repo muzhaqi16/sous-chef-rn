@@ -1,8 +1,7 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
-import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
+import { Button } from '#components/molecules/Button';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { StyleSheet } from 'react-native-unistyles';
@@ -100,20 +99,14 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
       {/* Delete Section */}
       {!!canDelete && (
         <View style={styles.deleteSection}>
-          <AppPressable
-            style={styles.deleteButton}
+          <Button
+            variant="danger"
+            icon="trash-outline"
+            title={t('folderPicker.deleteFolder')}
             onPress={askToDelete}
+            loading={folderAction === 'delete'}
             disabled={folderAction !== null}
-          >
-            {folderAction === 'delete' ? (
-              <ThemedActivityIndicator size="small" />
-            ) : (
-              <Icon name="trash-outline" size="xsPlus" tone="error" />
-            )}
-            <Text role="bodyStrong" tone="danger">
-              {t('folderPicker.deleteFolder')}
-            </Text>
-          </AppPressable>
+          />
           <Text
             role="caption"
             tone="secondary"
@@ -146,13 +139,6 @@ const styles = StyleSheet.create(theme => ({
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.divider,
     paddingTop: theme.spacing.md,
-  },
-  deleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.md,
   },
   deleteDescription: {
     marginTop: theme.spacing.xs,
