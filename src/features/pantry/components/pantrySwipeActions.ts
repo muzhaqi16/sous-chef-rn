@@ -6,12 +6,14 @@ import type { TranslateFn } from '#i18n';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 
 /**
- * The pantry's swipe vocabulary — left: consume / waste / restock, right:
+ * The pantry's swipe vocabulary — left: freeze (a row that
+ * suggests it) / consume / waste / restock, right:
  * edit / delete. Domain verbs belong to the feature, not the kit's swipe
  * components. `haptic: false` on the left three: each opens its own sheet,
  * which buzzes on its outcome, so only edit and delete buzz on the swipe.
  */
 export const pantrySwipeActions = ({
+  onFreeze,
   onConsume,
   onWaste,
   onRestock,
@@ -19,6 +21,7 @@ export const pantrySwipeActions = ({
   onDelete,
   t,
 }: {
+  onFreeze?: () => void;
   onConsume?: () => void;
   onWaste?: () => void;
   onRestock?: () => void;
@@ -27,6 +30,13 @@ export const pantrySwipeActions = ({
   t: TranslateFn<'pantry'>;
 }): { left: SwipeAction[]; right: SwipeAction[] } => {
   const left: SwipeAction[] = [];
+  if (onFreeze)
+    left.push({
+      key: 'freeze',
+      icon: 'snow-outline',
+      label: t('freeze.action'),
+      onPress: onFreeze,
+    });
   if (onConsume)
     left.push({
       key: 'consume',

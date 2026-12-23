@@ -373,6 +373,36 @@ describe('PantryItemCard', () => {
       },
     );
 
+    const freezable = (days: number): Stack => ({
+      expiresOn: inDays(days),
+      expiryKind: 'PERISHABLE_ESTIMATE',
+      ifFrozenExpiresOn: inDays(90),
+      ifFrozenExpiryKind: 'PERISHABLE_ESTIMATE',
+    });
+
+    it.each([
+      { food: 'beef with 2 days left', stack: freezable(2), suggested: true },
+      { food: 'beef with 4 days left', stack: freezable(4), suggested: false },
+      {
+        food: 'cucumbers, which freeze badly',
+        stack: { ...freezable(2), ifFrozenExpiresOn: null },
+        suggested: false,
+      },
+    ])(
+      'suggests and offers freezing $food: $suggested',
+      ({ stack, suggested }) => {
+        const onItemFreeze = jest.fn();
+        renderCard(stack, { actions: { ...defaultActions, onItemFreeze } });
+
+        const tip = t('freeze.suggestion', { duration: '3 months' });
+        expect(screen.queryByText(tip) !== null).toBe(suggested);
+        expect(screen.queryByLabelText(new RegExp(tip)) !== null).toBe(
+          suggested,
+        );
+        expect(rowActions().includes('freeze')).toBe(suggested);
+      },
+    );
+
     it('marks no item expiring past the badge window', () => {
       renderCard({ expiresOn: inDays(8) });
       expect(statusLine()).not.toBeOnTheScreen();

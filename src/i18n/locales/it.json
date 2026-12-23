@@ -479,6 +479,8 @@
     "yes": "Sì",
     "durationDays_one": "{{count}} giorno",
     "durationDays_other": "{{count}} giorni",
+    "durationMonths_one": "{{count}} mese",
+    "durationMonths_other": "{{count}} mesi",
     "currency": "Valuta",
     "today": "Oggi",
     "tomorrow": "Domani",

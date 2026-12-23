@@ -1,7 +1,10 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { makeMutable, useAnimatedStyle } from 'react-native-reanimated';
-import { SwipeActions } from '#components/organisms/SwipeableItem/SwipeActions';
+import {
+  SwipeActions,
+  swipeTrayWidth,
+} from '#components/organisms/SwipeableItem/SwipeActions';
 import { trigger as buzz } from 'react-native-haptic-feedback';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 
@@ -67,5 +70,14 @@ describe('SwipeActions reveal', () => {
 
   it('paints as soon as its side starts to open', () => {
     expect(trayOpacity(0.05)).toBe(1);
+  });
+});
+
+describe('SwipeActions width', () => {
+  // A 40 circle and its 4 margin a side.
+  const DRAWN = 48;
+
+  it.each([1, 2, 3, 4])('holds %i buttons whole', count => {
+    expect(swipeTrayWidth(count)).toBeGreaterThanOrEqual(count * DRAWN);
   });
 });

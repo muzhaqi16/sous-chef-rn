@@ -36,6 +36,7 @@ import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushA
 import { Telemetry } from '#services/telemetry';
 import { takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
+import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -278,6 +279,10 @@ function PantryMainContent({
   } = usePantryModals();
 
   const permissions = usePantryPermissions();
+  const freezeStack = useFreezeStack();
+  const handleFreezeItem = (id: string) => {
+    void freezeStack(id);
+  };
   const { currentHome } = useCurrentHome();
 
   // Element positions for the tutorial spotlight coach-marks.
@@ -477,6 +482,7 @@ function PantryMainContent({
         onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
         onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
+        onItemFreeze={permissions.canEditItems ? handleFreezeItem : undefined}
         noHomeSelected={screen.noHomeSelected}
         noHomes={screen.noHomes}
         noPantries={screen.noPantries}

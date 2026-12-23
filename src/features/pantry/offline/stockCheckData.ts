@@ -65,6 +65,10 @@ const checkOf = (
       }
     : null,
   expiresOn: stack.expiresOn,
+  expiryKind: stack.expiryKind,
+  heldQuantity: stack.heldQuantity.value,
+  ifFrozenExpiresOn: stack.ifFrozenExpiresOn,
+  ifFrozenExpiryKind: stack.ifFrozenExpiryKind,
   stillGoodStepDays: stack.stillGoodStepDays,
   stillGoodKind: stack.stillGoodKind,
   seen: see(stack),

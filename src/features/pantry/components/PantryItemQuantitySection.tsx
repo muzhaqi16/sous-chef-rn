@@ -5,10 +5,13 @@ import { useTranslation, type TranslateFn } from '#i18n';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
+import { Button } from '#components/molecules/Button';
 import { DetailSection } from '#components/molecules/DetailSection';
 import {
   expiryAlert,
   expiryWhen,
+  freezeMove,
+  frozenDuration,
   readExpiry,
   type ExpiryReading,
 } from '#domain/expiry';
@@ -51,20 +54,26 @@ interface PantryItemQuantitySectionProps {
     | 'storageState'
     | 'expiresOn'
     | 'expiryKind'
+    | 'ifFrozenExpiresOn'
+    | 'ifFrozenExpiryKind'
+    | 'heldQuantity'
     | 'createdAt'
     | 'catalogItem'
   >;
   quantityText: string | null;
+  /** Moves the stack to the freezer; absent for someone who may not edit it. */
+  onFreeze?: () => void;
 }
 
 /** The item's name and amount, where it is kept, and how long it has left. */
 export const PantryItemQuantitySection: React.FC<
   PantryItemQuantitySectionProps
-> = ({ item, quantityText }) => {
+> = ({ item, quantityText, onFreeze }) => {
   const { t } = useTranslation('pantry');
   const today = useToday();
   const reading = readExpiry(item.expiresOn, item.expiryKind, today);
   const expiry = expiryColumnOf(reading, t);
+  const freeze = freezeMove(item, today);
   const storageState = formatStorageState(item.storageState, t);
   const { categoryName } = item.catalogItem;
 
@@ -122,6 +131,17 @@ export const PantryItemQuantitySection: React.FC<
           </View>
         </View>
       </DetailSection>
+      {freeze && onFreeze ? (
+        <Button
+          title={t('freeze.suggestion', {
+            duration: frozenDuration(freeze, today, t),
+          })}
+          icon="snow-outline"
+          variant="outline"
+          onPress={onFreeze}
+          testID={pantryTestIDs.itemFreezeButton}
+        />
+      ) : null}
     </View>
   );
 };

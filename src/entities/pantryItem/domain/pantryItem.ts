@@ -78,6 +78,9 @@ export interface PantryItem {
   readonly isLowStock: boolean;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
+  /** The date a move to the freezer sets; null where freezing does not help. */
+  readonly ifFrozenExpiresOn: string | null;
+  readonly ifFrozenExpiryKind: ExpiryKind | null;
   /** The location it is kept in, when it has one, and its name. */
   readonly storageLocationId: string | null;
   readonly storageLocationName: string | null;

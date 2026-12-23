@@ -1,4 +1,9 @@
 {
+  "freeze": {
+    "action": "Ngrije",
+    "suggestion": "Ngrije që të ruhet rreth {{duration}}",
+    "done": "{{name}} kaloi në ngrirje"
+  },
   "pantryItemDetail": {
     "inLocation": " në {{location}}",
     "inThePantry": "Në qilar",

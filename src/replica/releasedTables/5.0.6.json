@@ -346,6 +346,8 @@
       { "name": "expiresOn", "kind": "text" },
       { "name": "expiryKind", "kind": "text" },
       { "name": "heldQuantity", "kind": "json", "nested": ["unitId", "value"] },
+      { "name": "ifFrozenExpiresOn", "kind": "text" },
+      { "name": "ifFrozenExpiryKind", "kind": "text" },
       {
         "name": "image",
         "kind": "json",
@@ -576,6 +578,8 @@
       { "name": "depletedAt", "kind": "text" },
       { "name": "expiresOn", "kind": "text" },
       { "name": "expiryKind", "kind": "text" },
+      { "name": "ifFrozenExpiresOn", "kind": "text" },
+      { "name": "ifFrozenExpiryKind", "kind": "text" },
       { "name": "isExpiryManual", "kind": "boolean" },
       { "name": "isOpened", "kind": "boolean" },
       { "name": "notes", "kind": "text" },

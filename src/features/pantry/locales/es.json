@@ -1,4 +1,9 @@
 {
+  "freeze": {
+    "action": "Congelar",
+    "suggestion": "Congela para conservar unos {{duration}}",
+    "done": "{{name}} está en el congelador"
+  },
   "pantryItemDetail": {
     "inLocation": " en {{location}}",
     "inThePantry": "En la despensa",

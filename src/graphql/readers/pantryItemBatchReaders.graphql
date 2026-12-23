@@ -6,6 +6,8 @@ fragment PantryItemBatchReaders on PantryItemBatch {
   depletedAt
   expiresOn
   expiryKind
+  ifFrozenExpiresOn
+  ifFrozenExpiryKind
   isExpiryManual
   isOpened
   notes

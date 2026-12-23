@@ -6,6 +6,7 @@
  * unpriced, undated and bought nowhere in particular. Every other field is
  * the server's, completed from the SDL.
  */
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { ExpiryKind } from '#domain/expiry';
@@ -70,6 +71,9 @@ export interface PantryItemBatchSeed {
   isOpened?: boolean;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
+  /** The date a move to the freezer sets; none unless said. */
+  ifFrozenExpiresOn?: string | null;
+  ifFrozenExpiryKind?: ExpiryKind | null;
   isExpiryManual?: boolean;
   netWeight?: number | null;
   packageSize?: MeasureSeed | null;
@@ -132,6 +136,9 @@ export interface PantryItemSeed {
   isLowStock?: boolean;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
+  /** The date a move to the freezer sets; none unless said. */
+  ifFrozenExpiresOn?: string | null;
+  ifFrozenExpiryKind?: ExpiryKind | null;
   /** How far Still good moves a passed date, and the kind of date it makes. */
   stillGoodStepDays?: number | null;
   stillGoodKind?: ExpiryKind | null;
@@ -187,6 +194,8 @@ export interface PantrySeed {
     id: string;
     name: string;
     temperature?: StorageState;
+    /** A pantry shelf unless said. */
+    type?: StorageType;
   }[];
   items?: readonly PantryItemSeed[];
   /** The pantry the app has selected; the selection goes after the test. */
@@ -532,6 +541,8 @@ const stackFields = (item: PantryItemSeed) => {
     isLowStock: item.isLowStock ?? false,
     expiresOn: item.expiresOn ?? null,
     expiryKind: item.expiryKind ?? null,
+    ifFrozenExpiresOn: item.ifFrozenExpiresOn ?? null,
+    ifFrozenExpiryKind: item.ifFrozenExpiryKind ?? null,
     stillGoodStepDays: item.stillGoodStepDays ?? null,
     stillGoodKind: item.stillGoodKind ?? null,
     ...itemFields(item),
@@ -571,6 +582,8 @@ const batchRow = (
   isOpened: false,
   expiresOn: null,
   expiryKind: null,
+  ifFrozenExpiresOn: null,
+  ifFrozenExpiryKind: null,
   portionsPerTrackingUnit: null,
   depletedAt: null,
   notes: null,

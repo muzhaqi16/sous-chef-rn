@@ -1,4 +1,9 @@
 {
+  "freeze": {
+    "action": "Freeze",
+    "suggestion": "Freeze to keep about {{duration}}",
+    "done": "{{name}} moved to the freezer"
+  },
   "pantryItemDetail": {
     "inLocation": " in {{location}}",
     "inThePantry": "In the pantry",

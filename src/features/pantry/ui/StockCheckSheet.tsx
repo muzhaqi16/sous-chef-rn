@@ -19,6 +19,8 @@ import type {
   StockCheckAnswer,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
+import { frozenDuration } from '#domain/expiry';
+import { useToday } from '#hooks/app/useToday';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
@@ -31,6 +33,8 @@ import {
   useStockCheckOf,
   type StockCheckRow,
 } from '../hooks/useStockCheck';
+import { useFreezeStack } from '../hooks/useFreezeStack';
+import { usePantryPermissions } from '../hooks/usePantryPermissions';
 import { pantryTestIDs } from '../testIDs';
 import {
   stockCheckChoice,
@@ -224,6 +228,9 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
   const answers = useWatch({ control, name: 'rows' });
+  const today = useToday();
+  const freezeStack = useFreezeStack();
+  const { canEditItems } = usePantryPermissions();
 
   const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
@@ -361,6 +368,20 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                       ? pantryTestIDs.stockCheckAnswer(row.id, refinement.to)
                       : undefined
                   }
+                />
+              </View>
+            ) : null}
+            {/* Where the food goes, not how much is left: saved at once, no answer. */}
+            {row.freeze && canEditItems && picked === null ? (
+              <View style={styles.linkRow}>
+                <TextLink
+                  label={t('freeze.suggestion', {
+                    duration: frozenDuration(row.freeze, today, t),
+                  })}
+                  onPress={() => {
+                    void freezeStack(row.id);
+                  }}
+                  testID={pantryTestIDs.stockCheckFreeze(row.id)}
                 />
               </View>
             ) : null}

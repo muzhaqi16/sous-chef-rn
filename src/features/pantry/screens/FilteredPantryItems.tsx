@@ -20,6 +20,8 @@ import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
+import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
+import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -377,12 +379,19 @@ const FilteredPantryItemsContent: React.FC<
   const listRefusesAdds =
     listPermissions.resolved && !listPermissions.canAddItems;
   const showCart = !listRefusesAdds;
+  const freezeStack = useFreezeStack();
+  const { canEditItems } = usePantryPermissions();
 
   const actions = {
     ...(showCart && { handleAddToList }),
   };
   const rowActions = {
     onItemPress: (id: string) => toPantryItemDetail({ itemId: id }),
+    ...(canEditItems && {
+      onItemFreeze: (id: string) => {
+        void freezeStack(id);
+      },
+    }),
   };
 
   const headerRightActions: HeaderAction[] | undefined = showCart

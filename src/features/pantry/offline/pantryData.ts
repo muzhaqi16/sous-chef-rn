@@ -73,6 +73,7 @@ import {
   type WasteBatchInputs,
   updatePantryItemWrite,
   updatePantryWrite,
+  type DatesBeforeFreeze,
   type SetStockInputs,
 } from './localWrites';
 import type { Typename } from '#apollo/utils/entityKey';
@@ -421,10 +422,14 @@ export function useUpdatePantryItem() {
   };
   const update = useLocalWrite(updatePantryItemWrite, settle);
 
-  /** Resolves whether the edit stands or waits to be sent. */
+  /**
+   * Resolves whether the edit stands or waits to be sent. `datesBefore` is what
+   * undoing a freeze shows until the server restores the same dates.
+   */
   const updatePantryItem = async (
     id: string,
     changes: PantryItemChanges,
+    datesBefore?: DatesBeforeFreeze,
   ): Promise<boolean> => {
     const sizeChanged =
       changes.netWeight !== undefined || changes.netWeightUnitId === null;
@@ -466,6 +471,7 @@ export function useUpdatePantryItem() {
       {
         entity: { __typename: 'PantryItem', id },
         fields: shownFields(changes, size, stack, client.cache),
+        ...(datesBefore && { datesBefore }),
       },
     );
     return settled.status !== 'failed';

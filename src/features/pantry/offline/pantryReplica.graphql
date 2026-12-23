@@ -283,6 +283,9 @@ fragment pantryReplica_pantryItem on PantryItem {
     value
     unitId
   }
+  # The date a move to the freezer sets; null where freezing does not help.
+  ifFrozenExpiresOn
+  ifFrozenExpiryKind
   # Where Still good moves the date once it has come.
   stillGoodKind
   stillGoodStepDays
@@ -329,6 +332,8 @@ fragment pantryReplica_batch on PantryItemBatch {
   isExpiryManual
   # A stated date or a shelf-life estimate; null with no date.
   expiryKind
+  ifFrozenExpiresOn
+  ifFrozenExpiryKind
   unitPrice {
     money {
       amount

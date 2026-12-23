@@ -326,6 +326,8 @@ export const PANTRY_DEVICE_UPLOADS = {
       totalCost: 'The server works it out',
       trackingUnit: 'The amount held names it',
       expiryKind: 'No create says how a date was judged',
+      ifFrozenExpiresOn: 'The server works it out',
+      ifFrozenExpiryKind: 'The server works it out',
       image: 'A photo needs an account',
       isLowStockAlertEnabled: 'Notifications need an account',
       purchase:
@@ -366,6 +368,8 @@ export const PANTRY_DEVICE_UPLOADS = {
       depletedAt: 'A package used up is not sent',
       wasteReason: 'A package used up is not sent',
       expiryKind: 'No create says how a date was judged',
+      ifFrozenExpiresOn: 'The server works it out',
+      ifFrozenExpiryKind: 'The server works it out',
       isExpiryManual: 'No create says how a date was judged',
       isOpened: 'No create or restock states it',
       openedAt: 'No create or restock states it',

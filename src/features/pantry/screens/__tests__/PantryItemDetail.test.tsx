@@ -628,6 +628,46 @@ describe('stopping tracking the date', () => {
   });
 });
 
+describe('freezing the stack', () => {
+  const BEEF: Stack = {
+    ...MILK,
+    expiresOn: day(6),
+    expiryKind: 'PERISHABLE_ESTIMATE',
+    ifFrozenExpiresOn: day(90),
+    ifFrozenExpiryKind: 'PERISHABLE_ESTIMATE',
+  };
+
+  it.each<{ why: string; open: Open; offered: boolean }>([
+    { why: 'freezing keeps it longer', open: { stack: BEEF }, offered: true },
+    { why: 'it freezes badly', open: { stack: MILK }, offered: false },
+    {
+      why: 'its date has passed',
+      open: { stack: { ...BEEF, expiresOn: day(-1) } },
+      offered: false,
+    },
+    {
+      why: 'the person may only view',
+      open: { stack: BEEF, membership: VIEWER },
+      offered: false,
+    },
+  ])('is offered when $why: $offered', async ({ open, offered }) => {
+    await openDetail(open);
+
+    expect(screen.queryByTestId(pantryTestIDs.itemFreezeButton) !== null).toBe(
+      offered,
+    );
+  });
+
+  it('sends the move and is offered no more', async () => {
+    const server = await openDetail({ stack: BEEF });
+
+    fireEvent.press(screen.getByTestId(pantryTestIDs.itemFreezeButton));
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(screen.queryByTestId(pantryTestIDs.itemFreezeButton)).toBeNull();
+  });
+});
+
 // Still good vouches for a stack whose date has come: it moves on by the
 // server's step, through the stock check's write.
 describe('vouching for a stack past its date', () => {

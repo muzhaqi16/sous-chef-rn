@@ -101,6 +101,8 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   isLowStock: row.isLowStock,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
+  ifFrozenExpiresOn: row.ifFrozenExpiresOn,
+  ifFrozenExpiryKind: row.ifFrozenExpiryKind,
   storageLocationId: row.storageLocation?.id ?? null,
   storageLocationName: row.storageLocation?.name ?? null,
   fullPackages: row.stockBreakdown.fullPackages,

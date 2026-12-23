@@ -33,6 +33,10 @@ export interface StackToCheck {
     readonly unitSymbol: string;
   } | null;
   readonly expiresOn: string | null;
+  readonly expiryKind: ExpiryKind | null;
+  readonly heldQuantity: number;
+  readonly ifFrozenExpiresOn: string | null;
+  readonly ifFrozenExpiryKind: ExpiryKind | null;
   readonly stillGoodStepDays: number | null;
   readonly stillGoodKind: ExpiryKind | null;
   readonly seen: Seen;

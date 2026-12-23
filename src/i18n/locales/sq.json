@@ -479,6 +479,8 @@
     "yes": "Po",
     "durationDays_one": "{{count}} ditë",
     "durationDays_other": "{{count}} ditë",
+    "durationMonths_one": "{{count}} muaj",
+    "durationMonths_other": "{{count}} muaj",
     "currency": "Monedha",
     "today": "Sot",
     "tomorrow": "Nesër",

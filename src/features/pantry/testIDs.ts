@@ -43,6 +43,9 @@ export const pantryTestIDs = {
   itemDiscardButton: 'pantry-item-discard-button',
   itemStopTrackingDateButton: 'pantry-item-stop-tracking-date-button',
   itemStillGoodButton: 'pantry-item-still-good-button',
+  itemFreezeButton: 'pantry-item-freeze-button',
+  stockCheckFreeze: (pantryItemId: string) =>
+    `pantry-stock-check-${pantryItemId}-freeze`,
   itemAddToListButton: 'pantry-item-add-to-list-button',
   itemAdjustButton: 'pantry-item-adjust-button',
   itemEditButton: 'pantry-item-edit-button',

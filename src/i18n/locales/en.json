@@ -479,6 +479,8 @@
     "yes": "Yes",
     "durationDays_one": "{{count}} day",
     "durationDays_other": "{{count}} days",
+    "durationMonths_one": "{{count}} month",
+    "durationMonths_other": "{{count}} months",
     "currency": "Currency",
     "today": "Today",
     "tomorrow": "Tomorrow",

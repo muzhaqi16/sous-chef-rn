@@ -66,6 +66,7 @@ export const PantryContent = ({
   onItemConsume,
   onItemWaste,
   onItemRestock,
+  onItemFreeze,
   onAddItem,
   onRefresh,
   refreshing = false,
@@ -162,6 +163,7 @@ export const PantryContent = ({
     onItemConsume,
     onItemWaste,
     onItemRestock,
+    onItemFreeze,
   };
 
   // `hasRealContent` latches `app_fully_drawn_ms` and reads raw

@@ -1,9 +1,10 @@
-import { asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import {
   storageLocationRows,
   type StorageLocationRow,
 } from '#entities/home/homeRows.generated';
 import { pantryItemRows } from '#entities/pantryItem/pantryRows.generated';
+import { StorageType } from '#graphql/generated/schemaTypes';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import type { StorageLocation } from './domain/storageLocation';
@@ -75,4 +76,23 @@ export function readHeldLocations(
         : null,
     ),
   );
+}
+
+/** The home's freezer, when it has exactly one. */
+export function onlyFreezerOf(
+  store: RowStore,
+  homeId: string,
+): Pick<StorageLocation, 'id' | 'name'> | null {
+  const [freezer, another] = rowDb(store)
+    .select({ id: storageLocationRows.id, name: storageLocationRows.name })
+    .from(storageLocationRows)
+    .where(
+      and(
+        eq(storageLocationRows.homeId, homeId),
+        eq(storageLocationRows.type, StorageType.Freezer),
+      ),
+    )
+    .limit(2)
+    .all();
+  return freezer && !another ? freezer : null;
 }
