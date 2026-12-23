@@ -331,7 +331,8 @@
     "moveAll": "Mover todo",
     "clearShoppingTitle": "Borrar todos los artículos de la lista",
     "clearShoppingBody_one": "¿Seguro que quieres quitar {{count}} artículo de tu lista de compras?",
-    "clearShoppingBody_other": "¿Seguro que quieres quitar los {{count}} artículos de tu lista de compras?"
+    "clearShoppingBody_other": "¿Seguro que quieres quitar los {{count}} artículos de tu lista de compras?",
+    "clearWhileSearching": "Primero borra la búsqueda"
   },
   "shoppingListTutorial": {
     "addButton": {

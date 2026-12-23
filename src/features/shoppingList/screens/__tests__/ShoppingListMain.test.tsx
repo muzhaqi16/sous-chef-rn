@@ -480,32 +480,84 @@ describe('the tabs', () => {
   it.each([
     [
       'shopping',
+      [MILK, EGGS, BOUGHT_OATS],
       'clearShoppingTitle',
       'clearShoppingBody',
-      2,
       ['line-1', 'line-2'],
     ],
-    ['bought', 'clearPurchasedTitle', 'clearPurchasedBody', 1, ['line-9']],
+    [
+      'bought',
+      [BREAD, BOUGHT_MILK, BOUGHT_OATS],
+      'clearPurchasedTitle',
+      'clearPurchasedBody',
+      ['line-1', 'line-9'],
+    ],
   ] as const)(
-    'clear the %s lines from their own tab once asked',
-    async (shown, title, body, count, ids) => {
+    'clear every %s line, and no other, once asked and with no search on',
+    async (shown, lines, title, body, ids) => {
       server.holds(BulkRemoveItemsFromShoppingListDocument);
-      await openListTab({ lines: [MILK, EGGS, BOUGHT_OATS] });
+      await openListTab({ lines });
+      const user = userEvent.setup();
       if (shown === 'bought') fireEvent.press(purchasedTab());
+      const search = screen.getByTestId(shoppingListTestIDs.searchInput);
+
+      // A finger already down on Clear when the search starts, lifted after.
+      const touch = {
+        persist: () => {},
+        currentTarget: 1,
+        nativeEvent: { timestamp: 0, pageX: 0, pageY: 0 },
+      };
+      act(() => {
+        clearButton()!.props.onResponderGrant(touch);
+      });
+      fireEvent.changeText(search, 'Milk');
+      act(() => {
+        clearButton()!.props.onResponderRelease(touch);
+      });
+      expect(alertService.alert).not.toHaveBeenCalled();
+
+      for (const query of ['Milk', 'Zucchini']) {
+        await user.clear(search);
+        await user.type(search, query);
+        expect(clearButton()).toBeDisabled();
+        expect(clearButton()).toHaveAccessibleName(
+          `${t('labels.clear')}, ${t('shoppingListTabs.clearWhileSearching')}`,
+        );
+        await user.press(
+          screen.getByTestId(shoppingListTestIDs.clearAllButton),
+        );
+      }
+      expect(alertService.alert).not.toHaveBeenCalled();
+      await user.clear(search);
 
       fireEvent.press(screen.getByTestId(shoppingListTestIDs.clearAllButton));
       expect(alertService.alert).toHaveBeenLastCalledWith(
         t(`shoppingListTabs.${title}`),
-        t(`shoppingListTabs.${body}`, { count }),
+        t(`shoppingListTabs.${body}`, { count: ids.length }),
         expect.any(Array),
+      );
+      await answerAlert(t('labels.cancel'));
+      expect(
+        server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+      ).toEqual([]);
+
+      fireEvent.press(screen.getByTestId(shoppingListTestIDs.clearAllButton));
+      // Another member's line, landing while the question is open.
+      const late = aListLine({
+        id: 'line-20',
+        name: 'Jam',
+        bought: shown === 'bought',
+      });
+      act(() =>
+        seedDevice(aShoppingList({ ...GROCERIES, lines: [...lines, late] })),
       );
       await answerAlert(t('shoppingListTabs.clearAll'));
       await server.requested(BulkRemoveItemsFromShoppingListDocument);
 
-      const [sent] = server.requestsFor(
-        BulkRemoveItemsFromShoppingListDocument,
-      );
-      expect(sent).toMatchObject({ input: { ids } });
+      expect(
+        server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+      ).toMatchObject([{ input: { ids } }]);
+      expect(await screen.findByText('Jam')).toBeTruthy();
     },
   );
 

@@ -331,7 +331,8 @@
     "moveAll": "Sposta tutto",
     "clearShoppingTitle": "Cancella tutti gli articoli della spesa",
     "clearShoppingBody_one": "Vuoi davvero rimuovere {{count}} articolo dalla tua lista della spesa?",
-    "clearShoppingBody_other": "Vuoi davvero rimuovere tutti i {{count}} articoli dalla tua lista della spesa?"
+    "clearShoppingBody_other": "Vuoi davvero rimuovere tutti i {{count}} articoli dalla tua lista della spesa?",
+    "clearWhileSearching": "Prima cancella la ricerca"
   },
   "shoppingListTutorial": {
     "addButton": {

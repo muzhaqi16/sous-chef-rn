@@ -189,18 +189,12 @@ export const ShoppingListMainContent: React.FC<
   const user = useUser();
 
   // --- Actions Hook ---
-  const {
-    handleTogglePurchase,
-    handleDeleteItem,
-    handleClearAllPurchased,
-    handleClearAllShopping,
-  } = useShoppingListActions({
-    currentListId,
-    unpurchasedItems: rawUnpurchasedItems,
-    purchasedItems: rawPurchasedItems,
-    toggleItem,
-    removeItem,
-  });
+  const { handleTogglePurchase, handleDeleteItem, handleClearLines } =
+    useShoppingListActions({
+      currentListId,
+      toggleItem,
+      removeItem,
+    });
 
   // A tap toggles purchased with default values, no sheet; a long-press
   // (`withDetails`) on an unpurchased item opens the pre-filled amount sheet,
@@ -370,8 +364,7 @@ export const ShoppingListMainContent: React.FC<
     onMoveToPantry: openMoveToPantry,
     onQuantityPress: openQuantityEdit,
     // The refresh is NOT here: the template injects it from its own props.
-    onClearAllPurchased: handleClearAllPurchased,
-    onClearAllShopping: handleClearAllShopping,
+    onClearLines: handleClearLines,
     onSwipeableWillOpen: handleSwipeableWillOpen,
     onSwipeableClose: handleSwipeableClose,
     onCloseAllSwipeables: closeAll,

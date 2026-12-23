@@ -9,7 +9,6 @@ import { t } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
-import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useShoppingListActions } from '../useShoppingListActions';
 
 /** Milk to buy and oats bought. */
@@ -26,27 +25,22 @@ interface Writes {
   removeItem?: (itemId: string) => Promise<boolean>;
 }
 
-/** The list's actions over the lines its tabs show. */
+/** The list's actions. */
 function onList(
   server: EdgeServer,
   {
     toggleItem = jest.fn().mockResolvedValue(true),
     removeItem = jest.fn().mockResolvedValue(true),
   }: Writes = {},
-  seed = [groceries],
 ) {
   return renderHookOnDevice(
-    () => {
-      const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
-      return useShoppingListActions({
+    () =>
+      useShoppingListActions({
         currentListId: 'list-1',
-        unpurchasedItems: state.unpurchased.items,
-        purchasedItems: state.purchased.items,
         toggleItem,
         removeItem,
-      });
-    },
-    { seed, link: server.link },
+      }),
+    { seed: [groceries], link: server.link },
   ).result;
 }
 
@@ -120,30 +114,29 @@ describe('feedback', () => {
 });
 
 describe('a clear', () => {
-  it.each(['handleClearAllShopping', 'handleClearAllPurchased'] as const)(
-    '%s sends the clear with a warning',
-    async handler => {
-      const server = new EdgeServer();
-      const actions = onList(server);
+  it('sends the lines it is given, with a warning', async () => {
+    const server = new EdgeServer().holds(
+      BulkRemoveItemsFromShoppingListDocument,
+    );
+    const actions = onList(server);
 
-      act(() => {
-        void actions.current[handler]();
-      });
-      await server.receives(BulkRemoveItemsFromShoppingListDocument);
+    act(() => {
+      void actions.current.handleClearLines(['line-9']);
+    });
+    await server.requested(BulkRemoveItemsFromShoppingListDocument);
 
-      expect(warning).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(
+      server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+    ).toMatchObject([{ input: { shoppingListId: 'list-1', ids: ['line-9'] } }]);
+    expect(warning).toHaveBeenCalledTimes(1);
+  });
 
-  it('of tabs with nothing on them sends nothing and gives no feedback', async () => {
+  it('of no lines sends nothing and gives no feedback', async () => {
     const server = new EdgeServer();
-    const actions = onList(server, {}, [
-      aShoppingList({ id: 'list-1', lines: [] }),
-    ]);
+    const actions = onList(server);
 
     await act(async () => {
-      await actions.current.handleClearAllShopping();
-      await actions.current.handleClearAllPurchased();
+      await actions.current.handleClearLines([]);
     });
 
     expect(server.received).toEqual([]);
@@ -163,7 +156,7 @@ describe('a clear', () => {
     );
     const actions = onList(server);
 
-    const clear = actions.current.handleClearAllPurchased;
+    const clear = () => actions.current.handleClearLines(['line-9']);
     await act(async () => {
       await Promise.all([clear(), clear()]);
     });

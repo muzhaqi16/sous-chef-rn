@@ -1,17 +1,12 @@
 import { useRef } from 'react';
-import type { ShoppingListLine } from '#entities/shoppingList/domain/listLine';
 import { useRemoveListLines } from '#features/shoppingList/offline/listWrites';
 import { requirePlatform } from '#platform/install';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
 
-type Lines = readonly Pick<ShoppingListLine, 'id'>[];
-
 interface UseShoppingListActionsOptions {
   currentListId: string | undefined;
-  unpurchasedItems: Lines;
-  purchasedItems: Lines;
   toggleItem: (itemId: string) => Promise<unknown>;
   removeItem: (itemId: string) => Promise<boolean>;
 }
@@ -68,8 +63,6 @@ async function executeClearItems(clear: () => Promise<boolean>): Promise<void> {
  */
 export function useShoppingListActions({
   currentListId,
-  unpurchasedItems,
-  purchasedItems,
   toggleItem,
   removeItem,
 }: UseShoppingListActionsOptions) {
@@ -86,25 +79,16 @@ export function useShoppingListActions({
   const { removeLines } = useRemoveListLines();
   // A second tap before the first clear renders would send it again.
   const clearing = useRef(false);
-  const clear = async (lines: Lines) => {
-    if (!currentListId || lines.length === 0 || clearing.current) return;
+  const handleClearLines = async (lineIds: readonly string[]) => {
+    if (!currentListId || lineIds.length === 0 || clearing.current) return;
     clearing.current = true;
-    await executeClearItems(() =>
-      removeLines(
-        currentListId,
-        lines.map(line => line.id),
-      ),
-    );
+    await executeClearItems(() => removeLines(currentListId, lineIds));
     clearing.current = false;
   };
-
-  const handleClearAllPurchased = () => clear(purchasedItems);
-  const handleClearAllShopping = () => clear(unpurchasedItems);
 
   return {
     handleTogglePurchase,
     handleDeleteItem,
-    handleClearAllPurchased,
-    handleClearAllShopping,
+    handleClearLines,
   };
 }

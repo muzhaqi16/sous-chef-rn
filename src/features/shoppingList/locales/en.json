@@ -331,7 +331,8 @@
     "moveAll": "Move All",
     "clearShoppingTitle": "Clear All Shopping Items",
     "clearShoppingBody_one": "Are you sure you want to remove {{count}} item from your shopping list?",
-    "clearShoppingBody_other": "Are you sure you want to remove all {{count}} items from your shopping list?"
+    "clearShoppingBody_other": "Are you sure you want to remove all {{count}} items from your shopping list?",
+    "clearWhileSearching": "Clear your search first"
   },
   "shoppingListTutorial": {
     "addButton": {

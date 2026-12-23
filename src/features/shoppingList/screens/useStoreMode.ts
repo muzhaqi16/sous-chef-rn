@@ -105,8 +105,6 @@ export function useStoreMode(listId: string) {
   const permissions = useShoppingListPermissions(shoppingList, user?.id);
   const { handleTogglePurchase } = useShoppingListActions({
     currentListId: listId,
-    unpurchasedItems: rawUnpurchasedItems,
-    purchasedItems: rawPurchasedItems,
     toggleItem,
     removeItem,
   });

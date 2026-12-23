@@ -331,7 +331,8 @@
     "moveAll": "Zhvendos të gjitha",
     "clearShoppingTitle": "Pastro të gjithë artikujt e listës",
     "clearShoppingBody_one": "Vërtet dëshiron të heqësh {{count}} artikull nga lista jote e blerjeve?",
-    "clearShoppingBody_other": "Vërtet dëshiron t'i heqësh të gjithë {{count}} artikujt nga lista jote e blerjeve?"
+    "clearShoppingBody_other": "Vërtet dëshiron t'i heqësh të gjithë {{count}} artikujt nga lista jote e blerjeve?",
+    "clearWhileSearching": "Pastro kërkimin më parë"
   },
   "shoppingListTutorial": {
     "addButton": {
