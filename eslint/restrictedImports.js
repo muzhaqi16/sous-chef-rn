@@ -115,7 +115,7 @@ const RESTRICTED_IMPORT_PATHS = [
     name: '#i18n/config',
     importNames: ['getI18n'],
     message:
-      "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), or `useTranslation()` in a component. The module-scope `t` IS `getI18n().t` with the fallback and options overloads in front of it, so reaching the instance loses the fallback form and bypasses the entry point that pins the namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n, which is exempt.",
+      "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), `translateIn('<feature>')` outside one, or `useTranslation('<feature>')` in a component. Reaching the instance bypasses the entry point that types each key to its namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n, which is exempt.",
   },
   {
     name: 'zustand/middleware',
