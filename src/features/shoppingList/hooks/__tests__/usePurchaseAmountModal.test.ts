@@ -84,6 +84,21 @@ describe('usePurchaseAmountModal', () => {
     expect(sheet.current.isLoading).toBe(false);
   });
 
+  it('stays open on the line when the purchase is refused', async () => {
+    const sheet = onList([milk], jest.fn().mockResolvedValue(false));
+
+    act(() => {
+      sheet.current.openForItem('line-1');
+    });
+    await act(async () => {
+      await sheet.current.confirm(3, 7.5);
+    });
+
+    expect(sheet.current.selectedItem?.id).toBe('line-1');
+    expect(sheet.current.visible).toBe(true);
+    expect(sheet.current.isLoading).toBe(false);
+  });
+
   it('closes without recording when skipped', () => {
     const recordPurchase = jest.fn();
     const sheet = onList([milk], recordPurchase);

@@ -6,7 +6,7 @@ interface FinishedAnnouncement {
   listId: string | undefined;
   /** Lines left to buy; undefined until read. */
   remaining: number | undefined;
-  /** The Shopping tab is showing its finished state. */
+  /** The Shopping tab is on screen, showing its finished state. */
   showsFinished: boolean;
 }
 

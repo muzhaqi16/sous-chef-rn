@@ -5,6 +5,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { InFormSheet } from '#/test-utils/inFormSheet';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { ReportItemForm } from '../ReportItemForm';
 
@@ -21,7 +22,9 @@ const renderForm = (
 ) => {
   const onClose = jest.fn();
   renderOnDevice(
-    <ReportItemForm candidates={CANDIDATES} onClose={onClose} {...props} />,
+    <InFormSheet>
+      <ReportItemForm candidates={CANDIDATES} onClose={onClose} {...props} />
+    </InFormSheet>,
     { link: server.link },
   );
   return { onClose };

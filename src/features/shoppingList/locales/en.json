@@ -35,6 +35,7 @@
     "leaveDescription": "Leaving this list will remove your access to all shared items.",
     "deleteDescription": "Permanently removes this list and everything on it.",
     "readOnlyNote": "You can view this list but not change it. Ask its owner for edit access.",
+    "homeReadOnlyNote": "You can view this list but not change it. Ask the home's owner or an admin for edit access.",
     "cantLeaveHomeLinkedMessage": "This list is linked to the home \"{{name}}\". To leave this list, you must leave the home first.",
     "failedToLeave": "Failed to leave list",
     "listStatusSection": "List Status",

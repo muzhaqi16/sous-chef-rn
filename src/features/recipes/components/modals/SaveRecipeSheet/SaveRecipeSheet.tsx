@@ -13,7 +13,9 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
+import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#domain/entryLimits';
 import { reportValidationErrors } from '#utils/validation/common';
 import { defaultFolderFirst } from '#features/recipes/utils/folders';
 import { tagToAdd } from '#features/recipes/utils/tags';
@@ -24,11 +26,13 @@ export interface SaveRecipeSheetProps {
   onClose: () => void;
   folders: string[];
   availableTags: string[];
+  /** Resolves true once the save stands; a refusal keeps the sheet open. */
   onSave: (options: {
-    folder?: string;
+    /** Null files the recipe in no folder. */
+    folder: string | null;
     tags?: string[];
     notes?: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   saving?: boolean;
   recipeName?: string;
 }
@@ -45,6 +49,7 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
   recipeName,
 }) => {
   const { t } = useTranslation();
+  const notesField = useLabelledField({ label: t('saveRecipe.notesOptional') });
 
   const { control, handleSubmit, setValue, formState } = useForm({
     resolver: yupResolver(saveRecipeSchema),
@@ -66,13 +71,13 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
     const typedTag = tagToAdd(values.tags, values.tagDraft);
     const allTags = typedTag ? [...values.tags, typedTag] : values.tags;
 
-    await onSave({
-      folder: values.folder ?? undefined,
+    const saved = await onSave({
+      folder: values.folder,
       tags: allTags.length > 0 ? allTags : undefined,
       notes: values.notes.trim() || undefined,
     });
 
-    onClose();
+    if (saved) onClose();
   }, reportValidationErrors);
 
   const handleCreateFolder = (name: string) => {
@@ -111,27 +116,21 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
       />
 
       {/* Tags */}
-      <View style={styles.field}>
-        <SectionHeader variant="overline">
-          {t('saveRecipe.tagsOptional')}
-        </SectionHeader>
-        <TagInput
-          tags={tags}
-          onTagsChange={picked =>
-            setValue('tags', picked, { shouldDirty: true })
-          }
-          draft={tagDraft}
-          onDraftChange={typed =>
-            setValue('tagDraft', typed, { shouldDirty: true })
-          }
-          suggestions={availableTags}
-          placeholder={t('saveRecipe.tagsPlaceholder')}
-        />
-      </View>
+      <TagInput
+        label={t('saveRecipe.tagsOptional')}
+        tags={tags}
+        onTagsChange={picked => setValue('tags', picked, { shouldDirty: true })}
+        draft={tagDraft}
+        onDraftChange={typed =>
+          setValue('tagDraft', typed, { shouldDirty: true })
+        }
+        suggestions={availableTags}
+        placeholder={t('saveRecipe.tagsPlaceholder')}
+      />
 
       {/* Notes */}
       <View style={styles.field}>
-        <SectionHeader variant="overline">
+        <SectionHeader variant="overline" {...notesField.labelProps}>
           {t('saveRecipe.notesOptional')}
         </SectionHeader>
         <Controller
@@ -142,7 +141,8 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
               ref={field.ref}
               style={styles.notesInput}
               placeholder={t('labels.addAnyNotesAboutThisRecipe')}
-              accessibilityLabel={t('manageRecipe.notes')}
+              maxLength={MAX_SAVED_RECIPE_NOTE_LENGTH}
+              {...notesField.inputProps}
               defaultValue={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}

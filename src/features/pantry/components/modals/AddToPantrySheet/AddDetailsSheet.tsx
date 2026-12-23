@@ -26,6 +26,7 @@ import { DetailsPage } from './DetailsPage';
 import { StoragePage } from './StoragePage';
 import { StockSettingsPage } from './StockSettingsPage';
 import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { PageIndicator } from '#components/molecules/PageIndicator/PageIndicator';
 import { takesContents } from '#domain/stockAmount';
 import type { UnitType } from '#domain/measure';
@@ -241,35 +242,40 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
 
   return (
     <View style={styles.container} testID={pantryTestIDs.addDetailsModal}>
-      <SheetHeader
-        title={t('addToPantry.addItemDetails')}
-        onClose={onClose}
-        leadingTestID={pantryTestIDs.addDetailsCancelButton}
-        titleTestID={pantryTestIDs.addDetailsTitle}
-        confirm={{
-          // `handleSubmit` validates first: an invalid form shows its message
-          // on the field and jumps to that field's page. Only a valid form
-          // reaches `handleConfirm`.
-          onPress: () => {
-            const validate = handleSubmit(confirm, formErrors => {
-              reportValidationErrors(formErrors);
-              const [firstField] = Object.keys(formErrors);
-              if (firstField === undefined || !isOwnKey(FIELD_PAGE, firstField))
-                return;
-              const page = FIELD_PAGE[firstField];
-              // react-hook-form then focuses the first field in error it holds.
-              if (page !== undefined) handlePageChange(page);
-            });
-            void executeWithLoadingState(
-              adoptTypedUnits,
-              setResolvingUnits,
-            ).then(() => validate());
-          },
-          accessibilityLabel: t('labels.add'),
-          loading: loading || resolvingUnits,
-          testID: pantryTestIDs.addDetailsSubmitButton,
-        }}
-      />
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t('addToPantry.addItemDetails')}
+          onClose={onClose}
+          leadingTestID={pantryTestIDs.addDetailsCancelButton}
+          titleTestID={pantryTestIDs.addDetailsTitle}
+          confirm={{
+            // `handleSubmit` validates first: an invalid form shows its message
+            // on the field and jumps to that field's page. Only a valid form
+            // reaches `handleConfirm`.
+            onPress: () => {
+              const validate = handleSubmit(confirm, formErrors => {
+                reportValidationErrors(formErrors);
+                const [firstField] = Object.keys(formErrors);
+                if (
+                  firstField === undefined ||
+                  !isOwnKey(FIELD_PAGE, firstField)
+                )
+                  return;
+                const page = FIELD_PAGE[firstField];
+                // react-hook-form then focuses the first field in error it holds.
+                if (page !== undefined) handlePageChange(page);
+              });
+              void executeWithLoadingState(
+                adoptTypedUnits,
+                setResolvingUnits,
+              ).then(() => validate());
+            },
+            accessibilityLabel: t('labels.add'),
+            loading: loading || resolvingUnits,
+            testID: pantryTestIDs.addDetailsSubmitButton,
+          }}
+        />
+      </SheetHeaderSlot>
 
       {/* Page Indicators */}
       <PageIndicator

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { Controller } from 'react-hook-form';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
@@ -141,20 +142,22 @@ export const ShoppingListDetailsStep: React.FC<
 
   return (
     <View style={styles.container} testID={shoppingListTestIDs.addSheetDetails}>
-      <SheetHeader
-        title={t('labels.addItem')}
-        onClose={onClose}
-        leadingTestID={shoppingListTestIDs.addSheetCancelButton}
-        titleTestID={shoppingListTestIDs.addSheetTitle}
-        confirm={{
-          onPress: () => {
-            void handleSave();
-          },
-          accessibilityLabel: t('labels.add'),
-          loading: saving,
-          testID: shoppingListTestIDs.addSheetSubmitButton,
-        }}
-      />
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t('labels.addItem')}
+          onClose={onClose}
+          leadingTestID={shoppingListTestIDs.addSheetCancelButton}
+          titleTestID={shoppingListTestIDs.addSheetTitle}
+          confirm={{
+            onPress: () => {
+              void handleSave();
+            },
+            accessibilityLabel: t('labels.add'),
+            loading: saving,
+            testID: shoppingListTestIDs.addSheetSubmitButton,
+          }}
+        />
+      </SheetHeaderSlot>
 
       <BottomSheetFormScrollView
         // Named so a test can scroll a field into view. The unit picker sits in

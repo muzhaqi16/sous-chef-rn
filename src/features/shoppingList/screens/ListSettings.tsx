@@ -241,7 +241,11 @@ const ListSettingsContent: React.FC<
           )}
 
           <Text role="caption" tone="secondary" style={styles.fieldNote}>
-            {t('shoppingListScreens.readOnlyNote')}
+            {t(
+              linkedHomeId
+                ? 'shoppingListScreens.homeReadOnlyNote'
+                : 'shoppingListScreens.readOnlyNote',
+            )}
           </Text>
         </View>
       ) : (

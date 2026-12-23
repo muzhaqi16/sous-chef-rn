@@ -72,7 +72,8 @@
     "defaultPantryDesc": "Imposta questa come dispensa predefinita per questa casa",
     "itemsInPantry": "Articoli nella dispensa",
     "deleteWarning": "Eliminare questa dispensa rimuoverà permanentemente tutti gli articoli al suo interno. Questa azione non può essere annullata.",
-    "readOnlyNote": "Puoi vedere questa dispensa, ma non modificarla. Possono farlo solo il proprietario, gli amministratori e i membri della casa.",
+    "deleteNeedsOwner": "Solo il proprietario della casa può eliminare una dispensa.",
+    "readOnlyNote": "Puoi vedere questa dispensa, ma non modificarla. Chiedi al proprietario o a un amministratore della casa il permesso di modificarla.",
     "deleteConfirmMessage": "Vuoi davvero eliminare questa dispensa? Questa azione non può essere annullata e rimuoverà tutti gli articoli.",
     "nameEmptyError": "Il nome della dispensa non può essere vuoto",
     "userCreatedDescription": "Dispensa creata dall'utente"

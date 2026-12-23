@@ -18,9 +18,9 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 /** Key paths, not resolved strings — `t` is only available inside the
  *  component, and resolving at module load would freeze the language. */
 const TEMPERATURE_LABEL_KEYS: Record<StorageState, TranslationKey | null> = {
-  REFRIGERATED: 'storageState.REFRIGERATED',
-  FROZEN: 'storageState.FROZEN',
-  AMBIENT: 'storageState.AMBIENT',
+  REFRIGERATED: 'storageLocationForm.temperatures.REFRIGERATED',
+  FROZEN: 'storageLocationForm.temperatures.FROZEN',
+  AMBIENT: 'storageLocationForm.temperatures.AMBIENT',
   NONE: null,
 };
 

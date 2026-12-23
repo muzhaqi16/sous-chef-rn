@@ -11,7 +11,11 @@ import { Icon } from '#components/atoms/Icon';
 import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
+import {
+  useIsApiUnavailable,
+  useUser,
+  useUsesWithoutAccount,
+} from '#store/useAppStore';
 import type { ViewerMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
@@ -58,6 +62,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   const { t } = useTranslation();
   const withoutAccount = useUsesWithoutAccount();
   const money = useMoney();
+  const apiUnavailable = useIsApiUnavailable();
   const { plan: mealPlan } = useHeldMealPlan(mealPlanId);
 
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
@@ -136,8 +141,11 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   }
 
   /** Why an action can't run: the role it needs, once the role is known. */
+  const unknownRole = apiUnavailable
+    ? t('errors.codes.needsConnection')
+    : t('labels.loading');
   const reasonWithout = (allowed: boolean, needsRole: string) =>
-    allowed ? undefined : permissions.known ? needsRole : t('labels.loading');
+    allowed ? undefined : permissions.known ? needsRole : unknownRole;
 
   return (
     <Sheet
@@ -246,6 +254,10 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
                 : t('labels.trackNutritionGoals')
             }
             description={t('mealPlanSettings.trackNutritionDesc')}
+            disabledReason={reasonWithout(
+              permissions.canEdit,
+              t('mealPlanSettings.editNeedsRole'),
+            )}
             onPress={handleToggleDietary}
           />
         )}

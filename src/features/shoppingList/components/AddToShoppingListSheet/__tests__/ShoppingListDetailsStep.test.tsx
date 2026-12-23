@@ -100,7 +100,12 @@ function renderStep({
 }: Step = {}) {
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
   renderOnDevice(
-    <Sheet visible onDismiss={() => undefined} snapPoints={['90%']}>
+    <Sheet
+      visible
+      headerFromContent
+      onDismiss={() => undefined}
+      snapPoints={['90%']}
+    >
       <ShoppingListDetailsStep
         shoppingListId="list-1"
         prefilledItemName={prefilledItemName}

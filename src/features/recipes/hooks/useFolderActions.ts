@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from '#i18n';
 import type { MoveFolderInputs } from '#features/recipes/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import type { FolderAction } from '#features/recipes/utils/folders';
 import { toastService } from '#services/toastService';
 import { deleteRecipeFolderWrite } from '#features/recipes/offline/localWrites';
 
@@ -11,7 +12,7 @@ import { deleteRecipeFolderWrite } from '#features/recipes/offline/localWrites';
  */
 export function useFolderActions() {
   const { t } = useTranslation();
-  const [moving, setMoving] = useState(false);
+  const [running, setRunning] = useState<FolderAction | null>(null);
 
   const moveFolder = useLocalWrite(deleteRecipeFolderWrite, {
     fallback: t('recipes.deleteFolderFailed'),
@@ -21,7 +22,7 @@ export function useFolderActions() {
   // Busy from the tap: a move waits behind an earlier save's write before it
   // sends, and `moveFolder.sending` is false while it waits.
   const sendMove = async (inputs: MoveFolderInputs, fallback: string) => {
-    setMoving(true);
+    setRunning(inputs.moveTo === null ? 'delete' : 'rename');
     const settled = await moveFolder.send(
       {
         input: inputs.moveTo
@@ -31,7 +32,7 @@ export function useFolderActions() {
       inputs,
       { settle: { fallback } },
     );
-    setMoving(false);
+    setRunning(null);
     return settled;
   };
 
@@ -71,7 +72,8 @@ export function useFolderActions() {
   };
 
   return {
-    loading: moving,
+    /** The action under way, if any. */
+    running,
     renameFolder,
     deleteFolder,
   };

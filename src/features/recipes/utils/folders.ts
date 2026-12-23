@@ -18,3 +18,6 @@ export const sortedLabels = (labels: Iterable<string>): string[] =>
 export const defaultFolderFirst = (folders: readonly string[]): string[] => [
   ...new Set([DEFAULT_RECIPE_FOLDER, ...folders]),
 ];
+
+/** What a person can do to a folder. */
+export type FolderAction = 'rename' | 'delete';

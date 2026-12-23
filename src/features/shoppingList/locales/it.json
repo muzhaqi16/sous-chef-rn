@@ -35,6 +35,7 @@
     "leaveDescription": "Abbandonando questa lista perderai accesso agli articoli condivisi.",
     "deleteDescription": "Rimuove definitivamente questa lista e tutto ciò che contiene.",
     "readOnlyNote": "Puoi vedere questa lista, ma non modificarla. Chiedi al proprietario l'accesso in modifica.",
+    "homeReadOnlyNote": "Puoi vedere questa lista, ma non modificarla. Chiedi l'accesso in modifica al proprietario o a un amministratore della casa.",
     "cantLeaveHomeLinkedMessage": "Questa lista è collegata alla casa \"{{name}}\". Per abbandonarla, devi prima abbandonare la casa.",
     "failedToLeave": "Impossibile abbandonare la lista",
     "listStatusSection": "Stato della lista",

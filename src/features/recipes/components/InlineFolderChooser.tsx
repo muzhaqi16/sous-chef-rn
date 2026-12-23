@@ -85,6 +85,7 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
 
       {showNewFolder ? (
         <FolderNameForm
+          label={t('labels.createNewFolder')}
           onSubmit={handleCreate}
           actionLabel={t('labels.create')}
           autoFocus

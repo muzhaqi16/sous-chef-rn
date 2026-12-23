@@ -23,6 +23,12 @@
     "descriptionLabel": "Përshkrim (opsional)",
     "descriptionPlaceholder": "Shënime për këtë vendndodhje...",
     "temperature": "Temperatura",
+    "temperatures": {
+      "AMBIENT": "Temperaturë ambienti",
+      "REFRIGERATED": "Në frigorifer",
+      "FROZEN": "I ngrirë",
+      "NONE": "Asnjë"
+    },
     "colorLabel": "Ngjyra (opsionale)",
     "advancedSettings": "Cilësime të avancuara",
     "climateControlled": "Me kontroll klime",

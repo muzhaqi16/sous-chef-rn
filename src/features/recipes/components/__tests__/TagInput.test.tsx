@@ -19,7 +19,14 @@ function Tags(props: Omit<TagInputProps, 'draft' | 'onDraftChange'>) {
 /** The tags held by their owner too. */
 function HeldTags() {
   const [tags, setTags] = useState<string[]>([]);
-  return <Tags tags={tags} onTagsChange={setTags} placeholder="Add a tag..." />;
+  return (
+    <Tags
+      label="Tags"
+      tags={tags}
+      onTagsChange={setTags}
+      placeholder="Add a tag..."
+    />
+  );
 }
 
 describe('TagInput', () => {
@@ -33,20 +40,20 @@ describe('TagInput', () => {
   });
 
   it('renders existing tags', () => {
-    render(<Tags {...defaultProps} />);
+    render(<Tags label="Tags" {...defaultProps} />);
     expect(screen.getByText('vegetarian')).toBeTruthy();
     expect(screen.getByText('gluten-free')).toBeTruthy();
   });
 
   it('renders remove button for each tag', () => {
-    render(<Tags {...defaultProps} />);
+    render(<Tags label="Tags" {...defaultProps} />);
     // Each tag chip has a close icon pressable
     const tags = screen.getAllByText(/vegetarian|gluten-free/);
     expect(tags).toHaveLength(2);
   });
 
   it('removes tag when close is pressed', () => {
-    render(<Tags {...defaultProps} />);
+    render(<Tags label="Tags" {...defaultProps} />);
     // Find all close icon pressables - they're the Icon components with name="close"
     // We can't easily press individual close buttons by tag name, but we can test that
     // onTagsChange is called with the correct filtered array
@@ -59,6 +66,7 @@ describe('TagInput', () => {
   it('does not show input when at max tags', () => {
     render(
       <Tags
+        label="Tags"
         {...defaultProps}
         tags={['a', 'b']}
         onTagsChange={jest.fn()}
@@ -70,15 +78,28 @@ describe('TagInput', () => {
 
   it('renders placeholder when tags are empty', () => {
     render(
-      <Tags tags={[]} onTagsChange={jest.fn()} placeholder="Add a tag..." />,
+      <Tags
+        label="Tags"
+        tags={[]}
+        onTagsChange={jest.fn()}
+        placeholder="Add a tag..."
+      />,
     );
-    expect(screen.getByPlaceholderText('Add a tag...')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Add a tag...')).toHaveProp(
+      'accessibilityLabel',
+      'Tags',
+    );
   });
 
   it('adds what was typed when the field loses focus', () => {
     const onTagsChange = jest.fn();
     render(
-      <Tags tags={[]} onTagsChange={onTagsChange} placeholder="Add a tag..." />,
+      <Tags
+        label="Tags"
+        tags={[]}
+        onTagsChange={onTagsChange}
+        placeholder="Add a tag..."
+      />,
     );
     const input = screen.getByPlaceholderText('Add a tag...');
 
@@ -106,6 +127,7 @@ describe('TagInput', () => {
     const onTagsChange = jest.fn();
     render(
       <Tags
+        label="Tags"
         tags={[]}
         onTagsChange={onTagsChange}
         suggestions={['pasta']}
@@ -123,7 +145,7 @@ describe('TagInput', () => {
   });
 
   it('does not show placeholder when tags exist', () => {
-    render(<Tags {...defaultProps} placeholder="Add a tag..." />);
+    render(<Tags label="Tags" {...defaultProps} placeholder="Add a tag..." />);
     // When tags exist, placeholder should be empty string
     expect(screen.queryByPlaceholderText('Add a tag...')).toBeNull();
   });

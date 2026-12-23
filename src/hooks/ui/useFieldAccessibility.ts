@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { Platform } from 'react-native';
 import { useTranslation } from '#i18n';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
@@ -40,8 +41,8 @@ export function useFieldAccessibility({
 /**
  * `useFieldAccessibility` for a field with a visible label. TalkBack speaks an
  * edit field's text or placeholder in place of its name, and names it only
- * through the view that labels it, so that view speaks "required" and the
- * error too.
+ * through the view that labels it, so on Android that view speaks "required"
+ * and the error too. VoiceOver reads them on the field, and the label beside it.
  */
 export function useLabelledField(input: FieldAccessibilityInput) {
   const { label, required, error } = input;
@@ -55,7 +56,10 @@ export function useLabelledField(input: FieldAccessibilityInput) {
   return {
     labelProps: {
       nativeID: labelId,
-      accessibilityLabel: required || error ? accessibilityLabel : undefined,
+      accessibilityLabel:
+        Platform.OS === 'android' && (required || error)
+          ? accessibilityLabel
+          : undefined,
     },
     inputProps: {
       ...useFieldAccessibility(input),

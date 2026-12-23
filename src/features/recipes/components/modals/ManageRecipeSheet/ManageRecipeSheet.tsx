@@ -16,7 +16,9 @@ import { SettingsSection } from '#components/organisms/SettingsSection';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
+import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#domain/entryLimits';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { defaultFolderFirst } from '#features/recipes/utils/folders';
@@ -65,6 +67,7 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
 }) => {
   const { t } = useTranslation();
 
+  const notesField = useLabelledField({ label: t('manageRecipe.notes') });
   const [notes, setNotes] = useState(currentNotes ?? '');
   const [tagDraft, setTagDraft] = useState('');
   // Folders made here, listed before the write that creates them lands.
@@ -159,23 +162,21 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       />
 
       {/* Tags */}
-      <View style={styles.field}>
-        <SectionHeader variant="overline">{t('labels.tags')}</SectionHeader>
-        <TagInput
-          tags={currentTags}
-          onTagsChange={newTags => {
-            void onUpdateTags(newTags);
-          }}
-          draft={tagDraft}
-          onDraftChange={setTagDraft}
-          suggestions={availableTags}
-          placeholder={t('manageRecipe.tagsPlaceholder')}
-        />
-      </View>
+      <TagInput
+        label={t('labels.tags')}
+        tags={currentTags}
+        onTagsChange={newTags => {
+          void onUpdateTags(newTags);
+        }}
+        draft={tagDraft}
+        onDraftChange={setTagDraft}
+        suggestions={availableTags}
+        placeholder={t('manageRecipe.tagsPlaceholder')}
+      />
 
       {/* Notes */}
       <View style={styles.field}>
-        <SectionHeader variant="overline">
+        <SectionHeader variant="overline" {...notesField.labelProps}>
           {t('manageRecipe.notes')}
         </SectionHeader>
         <ThemedTextInput
@@ -187,7 +188,8 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
           multiline
           numberOfLines={3}
           textAlignVertical="top"
-          accessibilityLabel={t('manageRecipe.notes')}
+          maxLength={MAX_SAVED_RECIPE_NOTE_LENGTH}
+          {...notesField.inputProps}
         />
       </View>
 

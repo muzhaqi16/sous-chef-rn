@@ -4,6 +4,7 @@ import { usePreservedListedLine } from '#entities/shoppingList/shoppingListData'
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import { useUnitIndex } from '#entities/unit/unitData';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { heldEntry } from '#utils/heldEntry';
 
 /** The unit a purchase was recorded in. */
@@ -39,6 +40,7 @@ export function useMoveToPantryItem({
   );
   useApolloErrorLogger(MoveToPantryPurchaseInfoDocument, purchaseError);
   const units = useUnitIndex();
+  const withoutAccount = useUsesWithoutAccount();
 
   const purchaseInfo = line?.purchaseInfo ?? null;
   const purchase =
@@ -52,6 +54,13 @@ export function useMoveToPantryItem({
           symbol: purchase.unitLabel,
         }
       : null;
+
+  // Until the server answers for a bought line, its unit is unknown, not none.
+  // Without an account no server recorded one.
+  const purchaseUnitSettled =
+    !purchaseInfo?.isPurchased ||
+    withoutAccount ||
+    (purchase ? purchasedUnit !== null : !!purchaseData && !purchaseError);
 
   return {
     shoppingListItem: line,
@@ -67,5 +76,7 @@ export function useMoveToPantryItem({
     // unit of its own — the two agree otherwise, since the server derives one
     // from the other.
     purchasedUnit,
+    /** Whether `purchasedUnit` is the answer, null included. */
+    purchaseUnitSettled,
   };
 }

@@ -68,7 +68,7 @@ const SavedRecipesContent: React.FC = () => {
   const {
     renameFolder,
     deleteFolder,
-    loading: folderActionLoading,
+    running: folderAction,
   } = useFolderActions();
 
   // Folder, tags AND search filter here, never in the cell: a cell returning
@@ -333,7 +333,7 @@ const SavedRecipesContent: React.FC = () => {
         onDeleteFolder={deleteFolder}
         // The filter follows a folder renamed or deleted, picker left open.
         onSelectedFolderMoved={setSelectedFolder}
-        folderActionLoading={folderActionLoading}
+        folderAction={folderAction}
       />
 
       <MatchServingsSheet

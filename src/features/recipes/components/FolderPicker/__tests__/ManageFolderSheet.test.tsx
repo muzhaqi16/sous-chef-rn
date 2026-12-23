@@ -15,7 +15,7 @@ const renderSheet = (
       onRenameConfirm={jest.fn()}
       onDeleteConfirm={jest.fn()}
       onClose={jest.fn()}
-      folderActionLoading={false}
+      folderAction={null}
       canRename
       canDelete
       {...overrides}
@@ -41,6 +41,14 @@ describe('ManageFolderSheet rename', () => {
     await renameTo('   ');
 
     expect(screen.getByText(t('folderPicker.nameRequired'))).toBeTruthy();
+    expect(
+      screen.getByPlaceholderText(t('folderPicker.renamePlaceholder')),
+    ).toHaveProp(
+      'accessibilityLabel',
+      `${t('labels.rename')}, ${t('a11y.fieldError', {
+        error: t('folderPicker.nameRequired'),
+      })}`,
+    );
     expect(onRenameConfirm).not.toHaveBeenCalled();
   });
 
@@ -64,4 +72,23 @@ describe('ManageFolderSheet rename', () => {
 
     expect(onRenameConfirm).toHaveBeenCalledWith('Weeknight');
   });
+
+  // The running control shows a spinner in place of its word.
+  it.each([
+    ['rename', 1],
+    ['delete', 2],
+  ] as const)(
+    'waits on the control of a %s running, and holds the other',
+    (folderAction, renameWords) => {
+      renderSheet({ folderAction });
+
+      expect(screen.getAllByText(t('labels.rename'))).toHaveLength(renameWords);
+      expect(
+        screen.getByRole('button', { name: t('folderPicker.deleteFolder') }),
+      ).toBeDisabled();
+      expect(
+        screen.getByPlaceholderText(t('folderPicker.renamePlaceholder')),
+      ).toBeDisabled();
+    },
+  );
 });

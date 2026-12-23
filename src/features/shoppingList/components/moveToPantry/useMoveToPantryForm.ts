@@ -64,6 +64,7 @@ export function useMoveToPantryForm({
     purchasedQuantity,
     purchasedUnitPrice,
     purchasedUnit,
+    purchaseUnitSettled,
   } = moveItem;
 
   const units = useUnitIndex();
@@ -75,7 +76,8 @@ export function useMoveToPantryForm({
 
   // ONE source decides both halves. Separate fallback chains let a line with
   // free-text `unitLabel` show "bag" while submitting the purchase's unit id.
-  // With none of them it is pieces, as moving every bought line lands it.
+  // With none of them it is pieces, as moving every bought line lands it; while
+  // the purchase's unit is unknown it stays blank, which the confirm asks for.
   const piece = pieceUnitIn(units.values());
   const resolvedUnit = shoppingListItem.unit
     ? {
@@ -91,7 +93,7 @@ export function useMoveToPantryForm({
         id: purchasedUnit.id,
         type: purchasedUnit.type,
       }
-    : piece
+    : piece && purchaseUnitSettled
     ? { label: unitLabel(piece), id: piece.id, type: piece.type }
     : { label: '', id: null, type: null };
 
@@ -151,27 +153,26 @@ export function useMoveToPantryForm({
 
   // A cold start has no cached purchase, so the amounts can land a beat after
   // the sheet opens. Seed them then too — but never over something typed.
+  // A line naming no unit takes the purchase's, or pieces, once that is known.
+  const lineNamesUnit = !!shoppingListItem.unit || !!shoppingListItem.unitLabel;
+  const lateUnitId = lineNamesUnit ? null : resolvedUnit.id;
   const seedKey = `${purchasedQuantity ?? ''}|${purchasedUnitPrice ?? ''}|${
-    purchasedUnit?.id ?? ''
+    lateUnitId ?? ''
   }`;
   // The amounts the form opened on are already in its defaults.
   const [prevSeed, setPrevSeed] = useState(seedKey);
   if (seedKey !== prevSeed) {
     setPrevSeed(seedKey);
-    // A line with no unit of its own takes the purchase's, which arrives with
-    // the amounts rather than with the fragment, over the pieces it opened in.
-    const lineNamesUnit =
-      !!shoppingListItem.unit || !!shoppingListItem.unitLabel;
-    if (!lineNamesUnit && !unitTouched && purchasedUnit) {
-      seedThisPass = {
-        unitValue: purchasedUnit.symbol,
-        unitId: purchasedUnit.id,
-        unitType: purchasedUnit.type,
-      };
-      setSeededUnit({
-        id: purchasedUnit.id,
-        label: purchasedUnit.symbol,
-      });
+    if (lateUnitId !== null) {
+      // What the price is per, whatever unit the shopper has typed since.
+      setSeededUnit({ id: lateUnitId, label: resolvedUnit.label });
+      if (!unitTouched) {
+        seedThisPass = {
+          unitValue: resolvedUnit.label,
+          unitId: lateUnitId,
+          unitType: resolvedUnit.type,
+        };
+      }
     }
     if (!amountsTouched && purchasedQuantity != null) {
       seedThisPass = {

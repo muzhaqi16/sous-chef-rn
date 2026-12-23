@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -60,21 +61,23 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
 
   return (
     <View style={styles.container}>
-      <SheetHeader
-        title={t('reportItem.title')}
-        leading="back"
-        leadingTestID={catalogTestIDs.reportItemCancelButton}
-        onClose={onClose}
-        confirm={{
-          onPress: () => {
-            void handleSubmit();
-          },
-          accessibilityLabel: t('reportItem.submit'),
-          loading,
-          disabled: !target || reasonTooShort,
-          testID: catalogTestIDs.reportItemSubmitButton,
-        }}
-      />
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t('reportItem.title')}
+          leading="back"
+          leadingTestID={catalogTestIDs.reportItemCancelButton}
+          onClose={onClose}
+          confirm={{
+            onPress: () => {
+              void handleSubmit();
+            },
+            accessibilityLabel: t('reportItem.submit'),
+            loading,
+            disabled: !target || reasonTooShort,
+            testID: catalogTestIDs.reportItemSubmitButton,
+          }}
+        />
+      </SheetHeaderSlot>
       <BottomSheetFormScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}

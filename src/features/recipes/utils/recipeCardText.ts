@@ -1,4 +1,5 @@
 import type { Translate } from '#i18n/types';
+import { formatRating } from '#utils/formatters/number';
 
 /** "25 min", "4 servings": the time only when it is known. */
 export function timeAndServings(
@@ -49,4 +50,6 @@ export const ratingText = ({
   averageRating: number | null;
   likes: number | null;
 }): string | null =>
-  averageRating === null ? likesText(likes) : `⭐ ${averageRating.toFixed(1)}`;
+  averageRating === null
+    ? likesText(likes)
+    : `⭐ ${formatRating(averageRating)}`;

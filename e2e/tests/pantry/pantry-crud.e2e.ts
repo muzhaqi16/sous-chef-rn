@@ -64,8 +64,6 @@ describe('Pantry CRUD', () => {
 
     it('refuses to submit without a name', async () => {
       await pantryScreen.openAddDetailsForm();
-      // "Add manually" carries the search term into the name field; empty it.
-      await element(by.id(pantryTestIDs.addDetailsNameInput)).replaceText('');
 
       await element(by.id(pantryTestIDs.addDetailsSubmitButton)).tap();
 
@@ -84,14 +82,12 @@ describe('Pantry CRUD', () => {
       await pantryScreen.openAddDetailsForm();
       await element(by.id(pantryTestIDs.addDetailsCancelButton)).tap();
 
-      // Dismissal is the sheet's own Cancel button — the header back button
-      // belongs to `Header`, which these sheets never render. Deliberately NOT
-      // asserting the pantry list is back: cancel drops to the picker sheet that
-      // opened this one, and how far the stack unwinds depends on how the two
-      // dismiss animations overlap.
+      // Opened from the +'s menu, the form has no search step behind it: cancel
+      // closes the sheet.
       await waitFor(element(by.id(pantryTestIDs.addDetailsNameInput)))
         .not.toBeVisible()
         .withTimeout(TIMEOUTS.DEFAULT);
+      await pantryScreen.waitForScreen();
     });
   });
 

@@ -12,6 +12,10 @@ const ADD_ITEM_SHEET_MODAL = catalogTestIDs.addItemSheetModal(
   shoppingListTestIDs.addSheetPrefix,
 );
 
+const ADD_MANUALLY_BUTTON = catalogTestIDs.addManuallyButton(
+  shoppingListTestIDs.addSheetPrefix,
+);
+
 export class ShoppingListScreen extends BaseScreen {
   protected screenID = shoppingListTestIDs.screen;
 
@@ -180,8 +184,8 @@ export class ShoppingListScreen extends BaseScreen {
   }
 
   /**
-   * Close the picker sheet (`AddItemSheet`) by swipe: it renders no close button,
-   * and `device.pressBack()` is Android-only and throws outright on iOS.
+   * Close the add sheet (`AddItemSheet`) by swipe, which leaves it from any step;
+   * `device.pressBack()` is Android-only and throws outright on iOS.
    */
   async dismissAddItemSheet() {
     // A details step stacked over the picker closes through its own Cancel.
@@ -255,17 +259,30 @@ export class ShoppingListScreen extends BaseScreen {
     }
   }
 
-  /** Open the details form: the tab bar's add button, then its "Add manually". */
-  async openAddDetailsForm() {
-    const addManually = kitTestIDs.tabBarAddAction('manual');
+  /** The tab bar's add button, then an entry of the menu it opens. */
+  private async openFromAddMenu(key: 'search' | 'manual') {
+    const entry = kitTestIDs.tabBarAddAction(key);
     // A tap landing while a sheet's backdrop fades is swallowed with no error.
     await retry(async () => {
       await this.tapAddButton();
-      await waitFor(element(by.id(addManually)))
+      await waitFor(element(by.id(entry)))
         .toBeVisible()
         .withTimeout(3000);
     });
-    await element(by.id(addManually)).tap();
+    await element(by.id(entry)).tap();
+  }
+
+  /** Open the add sheet on its search, where a suggestion adds in one tap. */
+  async openAddSearch() {
+    await this.openFromAddMenu('search');
+    await waitFor(element(by.id(ADD_MANUALLY_BUTTON)))
+      .toBeVisible()
+      .withTimeout(5000);
+  }
+
+  /** Open the add sheet on its details form. */
+  async openAddDetailsForm() {
+    await this.openFromAddMenu('manual');
     await waitFor(element(by.id(shoppingListTestIDs.addSheetNameInput)))
       .toBeVisible()
       .withTimeout(5000);

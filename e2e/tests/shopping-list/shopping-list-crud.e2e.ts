@@ -11,13 +11,9 @@ import { TIMEOUTS } from '../../helpers/waitFor';
 import { tapByID } from '../../helpers/actions';
 import { expectDisappearsAfter } from '../../helpers/assertions';
 import { shoppingListTestIDs } from '../../../src/features/shoppingList/testIDs';
-import { catalogTestIDs } from '../../../src/features/catalog/testIDs';
 import { kitTestIDs } from '../../../src/components/testIDs';
 
 const editForm = shoppingListTestIDs.editItemForm;
-const ADD_MANUALLY_BUTTON = catalogTestIDs.addManuallyButton(
-  shoppingListTestIDs.addSheetPrefix,
-);
 
 describe('Shopping List CRUD', () => {
   const shoppingListScreen = new ShoppingListScreen();
@@ -69,15 +65,7 @@ describe('Shopping List CRUD', () => {
     });
 
     it('should add item via quick add modal', async () => {
-      // Through the screen object, which dismisses the feature-hint overlay
-      // first and retries the tap. A bare `tapByID(kitTestIDs.tabBarAddButton)` lands
-      // on the overlay whenever it is up and the sheet never opens.
-      await shoppingListScreen.tapAddButton();
-
-      // The "Add Manually" button appearing is how the modal announces itself.
-      await waitFor(element(by.id(ADD_MANUALLY_BUTTON)))
-        .toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
+      await shoppingListScreen.openAddSearch();
 
       await shoppingListScreen.dismissAddItemSheet();
       await shoppingListScreen.waitForScreen();

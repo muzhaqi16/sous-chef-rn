@@ -242,6 +242,7 @@ async function openListTab({
 const MILK = aListLine({ id: 'line-1', name: 'Milk' });
 const EGGS = aListLine({ id: 'line-2', name: 'Eggs' });
 const BREAD = aListLine({ id: 'line-3', name: 'Bread' });
+const BOUGHT_MILK = aListLine({ id: 'line-1', name: 'Milk', bought: true });
 const BOUGHT_OATS = aListLine({ id: 'line-9', name: 'Oats', bought: true });
 const BOUGHT_RICE = aListLine({ id: 'line-10', name: 'Rice', bought: true });
 const STOCKED_BEANS = aListLine({
@@ -641,6 +642,26 @@ describe('an empty list', () => {
     );
     expect(purchasedTab()).toBeSelected();
     expect(screen.getByLabelText('Milk')).toBeTruthy();
+  });
+
+  it('says nothing aloud when finished behind another screen', async () => {
+    const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
+    await openListTab({ lines: [MILK], storeMode: true });
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeButton));
+    expect(
+      screen.getByText(standInText('StoreMode', { listId: 'list-1' })),
+    ).toBeVisible();
+
+    act(() =>
+      seedDevice(aShoppingList({ ...GROCERIES, lines: [BOUGHT_MILK] })),
+    );
+
+    expect(
+      await screen.findByText(t('shoppingListScreens.finishedTitle'), {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it('is finished when opened with every line bought, and says nothing aloud', async () => {

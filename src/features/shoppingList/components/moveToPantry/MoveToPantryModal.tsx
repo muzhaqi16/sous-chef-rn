@@ -248,7 +248,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
             {form.perUnitPrice != null ? (
               <PerUnitHint
                 price={money(form.perUnitPrice)}
-                unit={lineUnitLabel}
+                unit={form.unitValue.trim()}
                 style={styles.perUnitHint}
               />
             ) : null}

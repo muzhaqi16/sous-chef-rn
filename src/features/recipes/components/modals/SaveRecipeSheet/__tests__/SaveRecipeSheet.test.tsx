@@ -16,7 +16,7 @@ const defaultProps = {
   onClose: jest.fn(),
   folders: ['Dinner', 'Lunch'],
   availableTags: ['quick', 'easy', 'healthy'],
-  onSave: jest.fn().mockResolvedValue(undefined),
+  onSave: jest.fn().mockResolvedValue(true),
   saving: false,
   recipeName: 'Pasta Carbonara',
 };
@@ -76,17 +76,37 @@ describe('SaveRecipeSheet', () => {
     ).toBeTruthy();
   });
 
-  it('saves into the folder pressed', async () => {
+  it.each([
+    ['the folder pressed', 'Dinner', 'Dinner'],
+    ['no folder', 'No Folder', null],
+  ])('saves into %s', async (_, pressed, folder) => {
     const user = userEvent.setup();
     render(<SaveRecipeSheet {...defaultProps} />);
-    await user.press(screen.getByText('Dinner'));
+    await user.press(screen.getByText(pressed));
     await user.press(screen.getByRole('button', { name: t('labels.save') }));
 
     expect(defaultProps.onSave).toHaveBeenCalledWith({
-      folder: 'Dinner',
+      folder,
       tags: undefined,
       notes: undefined,
     });
+  });
+
+  it('stays open with what was typed when the save is refused', async () => {
+    defaultProps.onSave.mockResolvedValueOnce(false);
+    render(<SaveRecipeSheet {...defaultProps} />);
+    const notes = screen.getByLabelText(t('saveRecipe.notesOptional'), {
+      exact: true,
+    });
+    // As long as the server takes.
+    expect(notes).toHaveProp('maxLength', 1000);
+
+    fireEvent.changeText(notes, 'Less salt');
+    await save();
+
+    expect(defaultProps.onSave).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+    expect(notes).toHaveDisplayValue('Less salt');
   });
 
   it('shows the notes input placeholder', () => {

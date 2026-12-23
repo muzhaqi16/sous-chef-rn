@@ -382,6 +382,7 @@ export const ShoppingListMainContent: React.FC<
       : undefined,
     // State
     listId: currentListId,
+    isScreenFocused,
     loading: isLoadingInitial,
     disabled: !!searchQuery.trim(),
     isTransitioning,

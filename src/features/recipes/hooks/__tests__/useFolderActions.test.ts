@@ -73,7 +73,7 @@ describe('useFolderActions', () => {
   it('is not busy until asked', () => {
     const { result } = renderFolders();
 
-    expect(result.current.loading).toBe(false);
+    expect(result.current.running).toBeNull();
   });
 
   it('is busy from the tap until the move settles', async () => {
@@ -97,19 +97,19 @@ describe('useFolderActions', () => {
 
     // The move waits behind the save's edit.
     expect(server.requestsFor(DeleteRecipeFolderDocument)).toEqual([]);
-    expect(result.current.loading).toBe(true);
+    expect(result.current.running).toBe('rename');
 
     await server.release(UpdateFavoriteRecipeDocument);
     await server.receives(DeleteRecipeFolderDocument);
 
-    expect(result.current.loading).toBe(true);
+    expect(result.current.running).toBe('rename');
 
     await server.release(DeleteRecipeFolderDocument);
     await act(async () => {
       await renaming;
     });
 
-    expect(result.current.loading).toBe(false);
+    expect(result.current.running).toBeNull();
   });
 
   describe('renameFolder', () => {

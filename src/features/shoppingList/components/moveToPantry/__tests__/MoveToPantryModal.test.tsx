@@ -331,7 +331,11 @@ describe('MoveToPantryModal', () => {
     const LB = { symbol: 'lb', type: UnitType.Weight };
 
     /** The unit a purchase was recorded in, which only the server holds. */
-    const purchaseOf = (unit: { symbol: string; type: UnitType }) => ({
+    const purchaseOf = (unit: {
+      id?: string;
+      symbol: string;
+      type: UnitType;
+    }) => ({
       shoppingListItem: {
         id: LINE_ID,
         version: 1,
@@ -343,7 +347,9 @@ describe('MoveToPantryModal', () => {
                 id: 'pu1',
                 version: 1,
                 unitLabel: unit.symbol,
-                quantity: { unit: { id: 'u-purchase', type: unit.type } },
+                quantity: {
+                  unit: { id: unit.id ?? 'u-purchase', type: unit.type },
+                },
               },
             },
           ],
@@ -890,6 +896,81 @@ describe('MoveToPantryModal', () => {
       await confirm();
 
       expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe('unit-l');
+    });
+
+    it('keeps the price of one in the unit bought, whatever unit was typed first', async () => {
+      server.answers(
+        MoveToPantryPurchaseInfoDocument,
+        purchaseOf({ id: 'unit-gal', symbol: 'gal', type: UnitType.Volume }),
+      );
+      renderSheet(
+        {},
+        milk({
+          ...NO_UNIT_LINE,
+          purchase: {
+            quantity: 5,
+            price: { amount: 0.59, currencyCode: 'USD' },
+          },
+        }),
+      );
+      fireEvent.changeText(lineUnitField(), 'liter');
+      await server.answered(MoveToPantryPurchaseInfoDocument);
+
+      // In another unit the purchase cost what it cost.
+      typeQuantity('3');
+      expect(totalPaidInput()).toHaveDisplayValue('2.95');
+      fireEvent.changeText(lineUnitField(), 'gal');
+      expect(totalPaidInput()).toHaveDisplayValue('1.77');
+      await finished();
+    });
+
+    it('asks for the unit of a bought line while the one it was bought in is unknown', async () => {
+      server.fails(MoveToPantryPurchaseInfoDocument, new Error('down'));
+      const onConfirm = jest.fn();
+      renderSheet(
+        { onConfirm },
+        milk({ ...NO_UNIT_LINE, purchase: { quantity: 5 } }),
+      );
+      expect(lineUnitField()).toHaveDisplayValue('');
+      await server.answered(MoveToPantryPurchaseInfoDocument);
+
+      await confirm();
+
+      expect(screen.getByText(t('moveToPantry.selectUnitError'))).toBeTruthy();
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it('counts a bought line in pieces once the server holds no purchase of it', async () => {
+      server.answers(MoveToPantryPurchaseInfoDocument, {
+        shoppingListItem: {
+          id: LINE_ID,
+          version: 1,
+          purchasesConnection: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            edges: [],
+          },
+        },
+      });
+      renderSheet({}, milk({ ...NO_UNIT_LINE, purchase: { quantity: 5 } }));
+
+      await server.answered(MoveToPantryPurchaseInfoDocument);
+
+      expect(lineUnitField()).toHaveDisplayValue('pc');
+    });
+
+    it('prices one in the unit the field shows', async () => {
+      await openWithPurchase();
+      const priceOfOne = (unit: string) =>
+        screen.queryByText(
+          t('purchaseAmountSheet.perUnitOfHint', { price: '$0.59', unit }),
+        );
+      expect(priceOfOne('gal')).toBeTruthy();
+
+      fireEvent.changeText(lineUnitField(), 'liter');
+      await finished();
+
+      expect(priceOfOne('liter')).toBeTruthy();
+      expect(priceOfOne('gal')).toBeNull();
     });
 
     it("keeps the line's own unit when a purchase names a different one", async () => {

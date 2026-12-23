@@ -78,7 +78,7 @@ export function useRecipeHeaderActions(
   const handleHeartPress = () => {
     if (busy) return;
     if (isInFavorites) openSheet({ type: 'manage' });
-    else handleSaveRecipe(DEFAULT_RECIPE_FOLDER);
+    else void handleSaveRecipe(DEFAULT_RECIPE_FOLDER);
   };
 
   // Saved: manage it. Otherwise save it with a folder, tags and notes.

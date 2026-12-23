@@ -23,6 +23,12 @@
     "descriptionLabel": "Descrizione (opzionale)",
     "descriptionPlaceholder": "Note su questa posizione...",
     "temperature": "Temperatura",
+    "temperatures": {
+      "AMBIENT": "Temperatura ambiente",
+      "REFRIGERATED": "Refrigerato",
+      "FROZEN": "Congelato",
+      "NONE": "Nessuna"
+    },
     "colorLabel": "Colore (facoltativo)",
     "advancedSettings": "Impostazioni avanzate",
     "climateControlled": "Climatizzato",

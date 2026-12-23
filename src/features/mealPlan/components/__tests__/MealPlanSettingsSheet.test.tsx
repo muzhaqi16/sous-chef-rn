@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, type MealPlanSeed } from '#/test-utils/builders/mealPlan';
@@ -121,6 +122,7 @@ function SharedPlanSettings({ spies }: { spies: Record<Gated, jest.Mock> }) {
 }
 
 type Gated = 'template' | 'duplicate' | 'delete';
+const CONNECT = t('errors.codes.needsConnection');
 
 const GATED: Record<Gated, string> = {
   template: t('labels.saveAsTemplate'),
@@ -145,7 +147,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  useStore.setState({ user: null });
+  useStore.setState({ user: null, isOnline: true });
 });
 
 describe('MealPlanSettingsSheet', () => {
@@ -222,16 +224,27 @@ describe('MealPlanSettingsSheet', () => {
       [],
       { template: LOADING, duplicate: LOADING, delete: LOADING },
     ],
+    [
+      'someone whose role is not held and cannot be read offline',
+      [],
+      { template: CONNECT, duplicate: CONNECT, delete: CONNECT },
+      false,
+    ],
   ])(
     'lists what it cannot run, disabled and why, for %s',
-    (_, home, reasons) => {
+    (_, home, reasons, isOnline = true) => {
+      useStore.setState({ isOnline });
       const spies = {
         template: jest.fn(),
         duplicate: jest.fn(),
         delete: jest.fn(),
       };
       renderOnDevice(<SharedPlanSettings spies={spies} />, {
-        seed: [...home, plan({ homeId: 'home-1', ownerId: 'user-2' })],
+        seed: [
+          anAccount({ id: 'user-1', dietaryProfile: { id: 'diet-1' } }),
+          ...home,
+          plan({ homeId: 'home-1', ownerId: 'user-2' }),
+        ],
       });
 
       for (const key of ['template', 'duplicate', 'delete'] as const) {
@@ -252,6 +265,11 @@ describe('MealPlanSettingsSheet', () => {
         fireEvent.press(action);
         expect(spies[key]).not.toHaveBeenCalled();
       }
+      const goals = screen.getByRole('button', {
+        name: new RegExp(`^${t('labels.trackNutritionGoals')}`),
+      });
+      if (reasons.template === null) expect(goals).toBeEnabled();
+      else expect(goals).toBeDisabled();
       if (home.length === 0) {
         expect(screen.queryByText(NEEDS_EDIT)).toBeNull();
         expect(screen.queryByText(NEEDS_DELETE)).toBeNull();

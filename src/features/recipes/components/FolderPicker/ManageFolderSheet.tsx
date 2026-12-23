@@ -8,9 +8,9 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
-import { SectionHeader } from '#components/atoms/SectionHeader';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import type { FolderAction } from '#features/recipes/utils/folders';
 import { FolderNameForm } from './FolderNameForm';
 
 export interface ManageFolderSheetProps {
@@ -26,7 +26,8 @@ export interface ManageFolderSheetProps {
   /** Called once the person has agreed to the delete. */
   onDeleteConfirm: () => void;
   onClose: () => void;
-  folderActionLoading: boolean;
+  /** The action running now: its control waits, the other is only disabled. */
+  folderAction: FolderAction | null;
   /** Whether rename is available (parent supplied an onRenameFolder). */
   canRename: boolean;
   /** Whether delete is available (parent supplied an onDeleteFolder). */
@@ -47,7 +48,7 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
   onRenameConfirm,
   onDeleteConfirm,
   onClose,
-  folderActionLoading,
+  folderAction,
   canRename,
   canDelete,
 }) => {
@@ -83,20 +84,17 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
 
       {/* Rename Section */}
       {!!canRename && (
-        <View>
-          <SectionHeader variant="overline" style={styles.sectionLabel}>
-            {t('labels.rename')}
-          </SectionHeader>
-          <FolderNameForm
-            key={managingFolder ?? ''}
-            initialName={managingFolder ?? ''}
-            actionLabel={t('labels.rename')}
-            placeholder={t('folderPicker.renamePlaceholder')}
-            takenNames={otherFolders}
-            busy={folderActionLoading}
-            onSubmit={onRenameConfirm}
-          />
-        </View>
+        <FolderNameForm
+          key={managingFolder ?? ''}
+          label={t('labels.rename')}
+          initialName={managingFolder ?? ''}
+          actionLabel={t('labels.rename')}
+          placeholder={t('folderPicker.renamePlaceholder')}
+          takenNames={otherFolders}
+          busy={folderAction === 'rename'}
+          disabled={folderAction !== null}
+          onSubmit={onRenameConfirm}
+        />
       )}
 
       {/* Delete Section */}
@@ -105,9 +103,9 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
           <AppPressable
             style={styles.deleteButton}
             onPress={askToDelete}
-            disabled={folderActionLoading}
+            disabled={folderAction !== null}
           >
-            {folderActionLoading ? (
+            {folderAction === 'delete' ? (
               <ThemedActivityIndicator size="small" />
             ) : (
               <Icon name="trash-outline" size="xsPlus" tone="error" />
@@ -143,9 +141,6 @@ const styles = StyleSheet.create(theme => ({
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-  },
-  sectionLabel: {
-    marginBottom: theme.spacing.sm,
   },
   deleteSection: {
     borderTopWidth: theme.borderWidth.hairline,

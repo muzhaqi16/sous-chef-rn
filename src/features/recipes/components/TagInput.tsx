@@ -6,11 +6,15 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { filterByTerm, identity } from '#hooks/search/useLocalSearch';
 import { MAX_TAG_LENGTH, MAX_TAGS } from '#domain/entryLimits';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
+import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Chip } from '#components/molecules/Chip';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { tagToAdd } from '#features/recipes/utils/tags';
 
 export interface TagInputProps {
+  /** The heading above the field, which names it. */
+  label: string;
   tags: readonly string[];
   onTagsChange: (tags: string[]) => void;
   /** What is typed and not added yet, held by the owner so a save includes it. */
@@ -22,6 +26,7 @@ export interface TagInputProps {
 }
 
 export const TagInput: React.FC<TagInputProps> = ({
+  label,
   tags,
   onTagsChange,
   draft,
@@ -31,6 +36,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   maxTags = MAX_TAGS,
 }) => {
   const { t } = useTranslation();
+  const field = useLabelledField({ label });
   const [isFocused, setIsFocused] = useState(false);
 
   // An empty input shows nothing here, unlike a list filter: these are
@@ -66,6 +72,9 @@ export const TagInput: React.FC<TagInputProps> = ({
 
   return (
     <View style={styles.container}>
+      <SectionHeader variant="overline" {...field.labelProps}>
+        {label}
+      </SectionHeader>
       {/* Tags display */}
       <View style={styles.tagsContainer}>
         {tags.map((tag, index) => (
@@ -81,6 +90,7 @@ export const TagInput: React.FC<TagInputProps> = ({
         {/* Input field */}
         {tags.length < maxTags && (
           <ThemedTextInput
+            {...field.inputProps}
             style={styles.input}
             value={draft}
             onChangeText={onDraftChange}

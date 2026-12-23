@@ -147,11 +147,16 @@ describe('editing a pantry', () => {
     expect(screen.getByText('Save')).toBeTruthy();
   });
 
-  it('hides the danger zone from someone who cannot delete it', () => {
+  it('says who can delete it to someone who cannot', () => {
     openSettings({ role: MembershipRole.Admin });
 
     expect(screen.getByText('Save')).toBeTruthy();
-    expect(screen.queryByText('Danger Zone')).toBeNull();
+    expect(screen.getByText(t('pantrySettings.deleteNeedsOwner'))).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: new RegExp(`^${t('labels.deletePantry')}`),
+      }),
+    ).toBeDisabled();
   });
 
   it('reads as text to a guest, saying why', () => {

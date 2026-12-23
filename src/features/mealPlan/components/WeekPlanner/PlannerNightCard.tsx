@@ -23,6 +23,7 @@ import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
+import { formatRating } from '#utils/formatters/number';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { formatWeekdayMonthDay } from '#utils/formatters/date';
 
@@ -87,7 +88,7 @@ const ProposedDinner: React.FC<
   const time = recipe.totalTimeMinutes
     ? t('labels.min', { count: recipe.totalTimeMinutes })
     : null;
-  const rating = averageRating?.toFixed(1);
+  const rating = averageRating === null ? null : formatRating(averageRating);
   const reason = reasonText(dinnerReason(dinner), t);
   return (
     <ListItem

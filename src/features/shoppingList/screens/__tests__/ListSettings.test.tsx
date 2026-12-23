@@ -571,6 +571,21 @@ describe('a list someone else owns', () => {
     ).not.toBeOnTheScreen();
   });
 
+  // A home decides who edits its lists; the list's owner cannot share it.
+  it("sends a home's guest to its owner or an admin", () => {
+    openSettings(
+      { home: FAMILY, owner: ALEX },
+      { also: [inFamilyAs(MembershipRole.Guest)] },
+    );
+
+    expect(
+      screen.getByText(t('shoppingListScreens.homeReadOnlyNote')),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(t('shoppingListScreens.readOnlyNote')),
+    ).not.toBeOnTheScreen();
+  });
+
   it('lets a collaborator who may edit change it, but not its default', () => {
     openSettings({
       owner: ALEX,

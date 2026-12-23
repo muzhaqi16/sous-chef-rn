@@ -99,8 +99,8 @@ describe('FolderPicker', () => {
     ).toBeNull();
   });
 
-  it('shows loading overlay when folderActionLoading is true', () => {
-    render(<FolderPicker {...defaultProps} folderActionLoading={true} />);
+  it('shows loading overlay while a folder action runs', () => {
+    render(<FolderPicker {...defaultProps} folderAction="rename" />);
     // The ActivityIndicator is rendered
     expect(screen.getByText('Select Folder')).toBeTruthy();
   });
@@ -221,8 +221,8 @@ describe('FolderPicker', () => {
     ).toBeNull();
   });
 
-  it('shows loading overlay when folderActionLoading is true and sheet is visible', () => {
-    render(<FolderPicker {...defaultProps} folderActionLoading={true} />);
+  it('shows loading overlay while a folder action runs and sheet is visible', () => {
+    render(<FolderPicker {...defaultProps} folderAction="rename" />);
     expect(screen.getByText('Select Folder')).toBeTruthy();
   });
 
@@ -441,8 +441,8 @@ describe('FolderPicker', () => {
     ).toBeNull();
   });
 
-  it('does not show loading overlay when folderActionLoading is false', () => {
-    render(<FolderPicker {...defaultProps} folderActionLoading={false} />);
+  it('does not show loading overlay with no folder action running', () => {
+    render(<FolderPicker {...defaultProps} folderAction={null} />);
     // No ActivityIndicator should appear in the overlay position
     expect(screen.getByText('Select Folder')).toBeTruthy();
   });

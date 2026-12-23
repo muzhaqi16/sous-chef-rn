@@ -289,12 +289,16 @@ const PantrySettingsContent: React.FC<
         </View>
       )}
 
-      {/* Only show danger zone if editing existing pantry and user can delete */}
-      {!!pantryId && permissions.canDeletePantry ? (
+      {pantryId ? (
         <DangerZone
           heading="overline"
           description={t('pantrySettings.deleteWarning')}
           actionLabel={t('labels.deletePantry')}
+          disabledReason={
+            permissions.canDeletePantry
+              ? undefined
+              : t('pantrySettings.deleteNeedsOwner')
+          }
           onPress={handleDelete}
         />
       ) : null}

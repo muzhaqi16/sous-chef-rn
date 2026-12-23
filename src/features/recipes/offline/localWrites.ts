@@ -733,7 +733,8 @@ const recipeRowConflict: ConflictRead<UpdateRecipeInputs> = {
 
 /** What a save files the recipe under; all optional. */
 export interface SaveToFavoritesOptions {
-  folder?: string;
+  /** Null files it in no folder; left out, the server files it in Favorites. */
+  folder?: string | null;
   tags?: string[];
   notes?: string;
 }
@@ -778,7 +779,10 @@ const addFavoriteRows: RowMutator<AddFavoriteInputs> = {
     edit.put(SAVED_RECIPE_TABLE, {
       id,
       recipeId,
-      folder: firstNonBlank(options.folder)?.trim() ?? DEFAULT_RECIPE_FOLDER,
+      folder:
+        options.folder === null
+          ? null
+          : firstNonBlank(options.folder)?.trim() ?? DEFAULT_RECIPE_FOLDER,
       tags: options.tags ?? [],
       notes: options.notes ?? null,
       personalRating: null,

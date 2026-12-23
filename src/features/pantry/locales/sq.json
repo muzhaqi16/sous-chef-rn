@@ -72,7 +72,8 @@
     "defaultPantryDesc": "Vendose këtë si qilarin e parazgjedhur për këtë shtëpi",
     "itemsInPantry": "Artikuj në qilar",
     "deleteWarning": "Fshirja e këtij qilari do të heqë përgjithmonë të gjithë artikujt brenda tij. Ky veprim nuk mund të zhbëhet.",
-    "readOnlyNote": "Mund ta shohësh këtë qilar, por jo ta ndryshosh. Këtë mund ta bëjnë vetëm pronari, administratorët dhe anëtarët e shtëpisë.",
+    "deleteNeedsOwner": "Vetëm pronari i shtëpisë mund të fshijë një qilar.",
+    "readOnlyNote": "Mund ta shohësh këtë qilar, por jo ta ndryshosh. Kërkoji pronarit ose një administratori të shtëpisë leje për ta ndryshuar.",
     "deleteConfirmMessage": "Vërtet dëshiron ta fshish këtë qilar? Ky veprim nuk mund të zhbëhet dhe do të heqë të gjithë artikujt.",
     "nameEmptyError": "Emri i qilarit nuk mund të jetë bosh",
     "userCreatedDescription": "Qilar i krijuar nga përdoruesi"

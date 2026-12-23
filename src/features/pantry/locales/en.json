@@ -72,7 +72,8 @@
     "defaultPantryDesc": "Make this your default pantry for this home",
     "itemsInPantry": "Items in pantry",
     "deleteWarning": "Deleting this pantry will permanently remove all items stored in it. This action cannot be undone.",
-    "readOnlyNote": "You can view this pantry but not change it. Only the home's owner, admins and members can.",
+    "deleteNeedsOwner": "Only the home's owner can delete a pantry.",
+    "readOnlyNote": "You can view this pantry but not change it. Ask the home's owner or an admin for permission to edit the pantry.",
     "deleteConfirmMessage": "Are you sure you want to delete this pantry? This action cannot be undone and will remove all items in this pantry.",
     "nameEmptyError": "Pantry name cannot be empty",
     "userCreatedDescription": "User created pantry"

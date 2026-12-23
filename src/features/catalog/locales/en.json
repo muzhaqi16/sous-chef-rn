@@ -23,6 +23,12 @@
     "descriptionLabel": "Description (Optional)",
     "descriptionPlaceholder": "Notes about this location...",
     "temperature": "Temperature",
+    "temperatures": {
+      "AMBIENT": "Room temperature",
+      "REFRIGERATED": "Refrigerated",
+      "FROZEN": "Frozen",
+      "NONE": "None"
+    },
     "colorLabel": "Color (Optional)",
     "advancedSettings": "Advanced Settings",
     "climateControlled": "Climate Controlled",

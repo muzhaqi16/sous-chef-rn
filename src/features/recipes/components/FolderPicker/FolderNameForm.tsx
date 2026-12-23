@@ -5,12 +5,14 @@ import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
+import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Text } from '#components/atoms/Text';
 import {
   OnPrimaryActivityIndicator,
   ThemedTextInput,
 } from '#components/atoms/themedComponents';
 import { reportValidationErrors } from '#utils/validation/common';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 import {
@@ -20,6 +22,8 @@ import {
 } from './folderNameFormConfig';
 
 interface FolderNameFormProps {
+  /** The heading above the field, which names it. */
+  label: string;
   /** Called with the trimmed name. */
   onSubmit: (name: string) => void;
   /** Its action's label: Create, or Rename. */
@@ -30,17 +34,21 @@ interface FolderNameFormProps {
   takenNames?: readonly string[];
   /** While the action runs, its button waits. */
   busy?: boolean;
+  /** While another action on the folder runs. */
+  disabled?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
 }
 
 /** A folder's name, new or renamed, mounted fresh each time it opens. */
 export const FolderNameForm: React.FC<FolderNameFormProps> = ({
+  label,
   onSubmit,
   actionLabel,
   initialName = '',
   takenNames = [],
   busy = false,
+  disabled = false,
   placeholder,
   autoFocus = false,
 }) => {
@@ -48,13 +56,15 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
   const {
     control,
     handleSubmit,
-    formState: { isDirty },
+    formState: { isDirty, errors },
   } = useForm<FolderNameFormValues, FolderNameFormContext>({
     resolver: yupResolver(folderNameSchema),
     defaultValues: { name: initialName },
     context: { takenNames },
   });
   useSheetUnsavedInput(isDirty);
+  const labelled = useLabelledField({ label, error: errors.name?.message });
+  const inert = busy || disabled;
   const submit = handleSubmit(({ name }) => {
     onSubmit(name);
   }, reportValidationErrors);
@@ -64,10 +74,14 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
       control={control}
       name="name"
       render={({ field, fieldState }) => (
-        <View>
+        <View style={styles.form}>
+          <SectionHeader variant="overline" {...labelled.labelProps}>
+            {label}
+          </SectionHeader>
           <View style={styles.row}>
             <ThemedTextInput
               ref={field.ref}
+              {...labelled.inputProps}
               style={styles.input}
               placeholder={placeholder ?? t('labels.enterFolderName')}
               defaultValue={field.value}
@@ -75,7 +89,7 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
               onBlur={field.onBlur}
               autoFocus={autoFocus}
               autoCapitalize="words"
-              editable={!busy}
+              editable={!inert}
               onSubmitEditing={() => {
                 void submit();
               }}
@@ -85,7 +99,7 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
               onPress={() => {
                 void submit();
               }}
-              disabled={busy}
+              disabled={inert}
             >
               {busy ? (
                 <OnPrimaryActivityIndicator size="small" />
@@ -97,7 +111,7 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
             </AppPressable>
           </View>
           {fieldState.error ? (
-            <Text role="error" tone="error" style={styles.errorText}>
+            <Text role="error" tone="error">
               {fieldState.error.message}
             </Text>
           ) : null}
@@ -108,6 +122,9 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  form: {
+    gap: theme.spacing.sm,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -134,8 +151,5 @@ const styles = StyleSheet.create(theme => ({
   },
   actionButtonText: {
     color: theme.colors.onPrimary,
-  },
-  errorText: {
-    marginTop: theme.spacing.xs,
   },
 }));

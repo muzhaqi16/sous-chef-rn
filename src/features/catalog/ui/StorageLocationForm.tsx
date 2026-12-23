@@ -342,7 +342,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
                       : styles.parentLabel
                   }
                 >
-                  {t(`storageState.${option}`)}
+                  {t(`storageLocationForm.temperatures.${option}`)}
                 </Text>
               </AppPressable>
             ))}

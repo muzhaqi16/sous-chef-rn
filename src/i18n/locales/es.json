@@ -807,7 +807,6 @@
     "quantityValue": "Valor de cantidad",
     "swipeForActions": "Desliza a la izquierda o derecha para más acciones",
     "currentQuantity": "La cantidad actual es {{value}}",
-    "navigateTo": "Ir a {{title}}",
     "profilePreview": "Vista previa del perfil",
     "previousWeek": "Semana anterior",
     "nextWeek": "Semana siguiente",

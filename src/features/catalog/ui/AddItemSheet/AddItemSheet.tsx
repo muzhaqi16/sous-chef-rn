@@ -16,6 +16,7 @@ import type { AddItemSheetContentProps, AddItemSheetProps } from './types';
 import { SuggestionDrilldown } from './SuggestionDrilldown';
 import { SuggestionList, type SuggestionEntry } from './SuggestionList';
 import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { Text } from '#components/atoms/Text';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -242,7 +243,9 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
         />
       ) : (
         <>
-          <SheetHeader title={t(config.titleKey)} onClose={onClose} />
+          <SheetHeaderSlot>
+            <SheetHeader title={t(config.titleKey)} onClose={onClose} />
+          </SheetHeaderSlot>
           <ListWithControls
             controls={
               <>
@@ -321,6 +324,8 @@ export function AddItemSheet({
   return (
     <Sheet
       mode="list"
+      // Each step sets its own bar.
+      headerFromContent
       visible={open}
       onDismiss={onClose}
       snapPoints={['95%']}

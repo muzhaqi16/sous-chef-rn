@@ -1,5 +1,6 @@
 'use no memo';
 import React from 'react';
+import { Platform } from 'react-native';
 import { Text } from '#components/atoms/Text';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { FractionInput } from '../FractionInput';
@@ -42,11 +43,33 @@ describe('FractionInput', () => {
     const input = screen.getByTestId('fraction-input');
     const spoken = 'Amount, required, Error: Enter an amount';
     expect(input).toHaveProp('accessibilityLabel', spoken);
-    // TalkBack names a field through its label, so the label says it too.
-    const label = screen.getByText(/^Amount/);
-    expect(label).toHaveProp('nativeID', input.props.accessibilityLabelledBy);
-    expect(label).toHaveProp('accessibilityLabel', spoken);
+    expect(screen.getByText(/^Amount/)).toHaveProp(
+      'nativeID',
+      input.props.accessibilityLabelledBy,
+    );
   });
+
+  // TalkBack names a field through its label; VoiceOver reads both views.
+  it.each([
+    ['android', 'Amount, required, Error: Enter an amount'],
+    ['ios', undefined],
+  ] as const)(
+    'has its label speak for it only on Android: %s',
+    (os, spoken) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os);
+      render(
+        <FractionInput
+          {...defaultProps}
+          label="Amount"
+          required
+          error="Enter an amount"
+        />,
+      );
+
+      expect(screen.getByText(/^Amount/).props.accessibilityLabel).toBe(spoken);
+      platform.restore();
+    },
+  );
 
   it('displays placeholder text', () => {
     render(<FractionInput {...defaultProps} placeholder="e.g., 1/2" />);

@@ -90,7 +90,12 @@ function renderSheet(over: Partial<Props> = {}, seed: Seed[] = []) {
   }));
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
   return renderOnDevice(
-    <Sheet visible onDismiss={() => undefined} snapPoints={['90%']}>
+    <Sheet
+      visible
+      headerFromContent
+      onDismiss={() => undefined}
+      snapPoints={['90%']}
+    >
       <AddDetailsSheet
         pantryId="pantry-1"
         storageLocations={LOCATIONS}

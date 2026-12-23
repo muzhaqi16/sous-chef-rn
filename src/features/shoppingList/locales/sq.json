@@ -35,6 +35,7 @@
     "leaveDescription": "Duke u larguar nga kjo listë, do humbasësh aksesin te artikujt e ndarë.",
     "deleteDescription": "Heq përgjithmonë këtë listë dhe gjithçka në të.",
     "readOnlyNote": "Mund ta shohësh këtë listë, por jo ta ndryshosh. Kërkoji pronarit leje për ta ndryshuar.",
+    "homeReadOnlyNote": "Mund ta shohësh këtë listë, por jo ta ndryshosh. Kërkoji pronarit ose një administratori të shtëpisë leje për ta ndryshuar.",
     "cantLeaveHomeLinkedMessage": "Kjo listë është e lidhur me shtëpinë \"{{name}}\". Për t'u larguar, duhet të largohesh më parë nga shtëpia.",
     "failedToLeave": "Nuk u largove dot nga lista",
     "listStatusSection": "Statusi i listës",

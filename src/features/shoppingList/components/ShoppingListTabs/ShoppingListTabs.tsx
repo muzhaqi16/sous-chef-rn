@@ -48,6 +48,8 @@ interface TabRoute extends Route {
 
 interface ShoppingListTabsProps {
   listId?: string;
+  /** False while another screen covers this one, which stays mounted. */
+  isScreenFocused?: boolean;
   /** Controls above the tabs, such as the list's search; fixed with them. */
   leadingControls?: React.ReactNode;
   items?: ShoppingListRowItem[];
@@ -118,6 +120,7 @@ const noTabBar = () => null;
 
 const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   listId,
+  isScreenFocused = true,
   leadingControls,
   items,
   unpurchasedItems: preFilteredUnpurchased,
@@ -290,6 +293,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     remaining: counts?.shopping,
     showsFinished:
       isFinished &&
+      isScreenFocused &&
       shoppingTabActive &&
       !isTransitioning &&
       !searchQuery?.trim(),
