@@ -12,15 +12,21 @@ import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Icon } from '#components/atoms/Icon';
+import { IconButton } from '#components/atoms/IconButton';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { galleryPhotos, photoDisplayUrl } from '#utils/imageUtils';
 import type { ItemPhoto } from '#domain/image';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
 import { photoCaption } from '#features/catalog/ui/photoCaption';
 import { catalogTestIDs } from '#features/catalog/testIDs';
+import { useTextScale } from '#hooks/ui/useTextEnlarged';
 
 // The current page's dot; the credit clears the pill it sets the height of.
 const ACTIVE_DOT_SIZE = 10;
+
+// The largest text scale at which a credit fits one line across a phone; past
+// it the written credit would cover the photo.
+const CREDIT_LINE_MAX_SCALE = 1.3;
 
 interface ItemPhotoCarouselProps {
   /** `Item.photos`, in the server's gallery order. Capped at 6 for display. */
@@ -226,6 +232,9 @@ const PhotoPage: React.FC<{
 }) => {
   const { t } = useTranslation('catalog');
   const label = photoCaption(photo.perspective, t) ?? undefined;
+  const credit = photo.imageCredit;
+  // The viewer writes the credit out in full, with its links.
+  const creditOpensViewer = useTextScale() > CREDIT_LINE_MAX_SCALE && !!onPress;
 
   const frame = (
     <PhotoFrame
@@ -260,12 +269,26 @@ const PhotoPage: React.FC<{
       )}
 
       {/* box-none: a tap beside the credit still opens the viewer. */}
-      {photo.imageCredit ? (
+      {credit ? (
         <View
           style={styles.credit(creditDotsOffset, showDots)}
           pointerEvents="box-none"
         >
-          <PhotoCredit credit={photo.imageCredit} overPhoto />
+          {creditOpensViewer ? (
+            <IconButton
+              name="information-circle-outline"
+              tone="onScrim"
+              filled={{ size: 'md', tone: 'scrim' }}
+              pulled
+              onPress={onPress}
+              accessibilityLabel={`${t('itemPhotos.credit', {
+                source: credit.text,
+              })} · ${credit.license}`}
+              testID={catalogTestIDs.photoCreditButton}
+            />
+          ) : (
+            <PhotoCredit credit={credit} overPhoto />
+          )}
         </View>
       ) : null}
     </View>

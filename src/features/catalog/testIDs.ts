@@ -28,6 +28,7 @@ export const catalogTestIDs = {
   /** `ItemPhotoCarousel`'s pages, which a swipe pages through. */
   photoCarouselPages: 'photo-carousel-pages',
   /** `PhotoCredit`: a licensed photo's credit and licence links. */
+  photoCreditButton: 'photo-credit-button',
   photoCreditSource: 'photo-credit-source',
   photoCreditLicense: 'photo-credit-license',
   /** `StoreShelfPriceList`: one store's row, and the control showing the rest. */
