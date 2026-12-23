@@ -228,11 +228,25 @@ export function writePosition(
       full?.language ?? null,
     ],
   );
+  forgetLapsed(tx, scopeId);
+}
+
+const forgetLapsed = (tx: RowWriter, scopeId: string) =>
+  tx.read('DELETE FROM lapsed_cursor WHERE scope_id = ?', [scopeId]);
+
+/** Where a scope's read reached, one from before its rows changed shape included. */
+export function lastCursorOf(store: RowStore, scopeId: string): string | null {
+  const [last] = store.read(
+    'SELECT cursor FROM sync_cursor WHERE scope_id = ? UNION ALL SELECT cursor FROM lapsed_cursor WHERE scope_id = ? LIMIT 1',
+    [scopeId, scopeId],
+  );
+  return typeof last?.cursor === 'string' ? last.cursor : null;
 }
 
 /** Forgets where a scope's read reached, in the transaction that drops its rows. */
 export function deletePosition(tx: RowWriter, scopeId: string): void {
   tx.read('DELETE FROM sync_cursor WHERE scope_id = ?', [scopeId]);
+  forgetLapsed(tx, scopeId);
 }
 
 /**

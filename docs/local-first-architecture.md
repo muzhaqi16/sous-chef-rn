@@ -90,9 +90,12 @@ server lists and pokes only a kind it is asked for.
   land in one transaction (`RowWrites.applyServer`), under the pending writes, which run again over
   them (§2). A row the page's `applied` says a waiting write reached already shows it, so that write
   leaves that row alone (`row_reached`, kept with the rows through a restart until the write settles):
-  a use is taken off once. A page asking for a full read hands its `applied` to that read.
+  a use is taken off once, and a line someone put back after a removal stays.
 - **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
-  holds, and dates the position.
+  holds, and dates the position. It names no `applied`, so while writes wait it asks a pull from the
+  scope's last cursor which of them its rows hold, before the rows land; one named at a newer version
+  than the row read is not in it. An update that changes a table's shape drops the positions and keeps
+  their cursors for this (`lapsed_cursor`). A scope never read has no cursor to ask from.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
   template names. A session's first `syncScopesConnection` read leaves out the kinds that have it, so a person
   with many recipes still gets the first screen's scopes in one page; their reach is read once the

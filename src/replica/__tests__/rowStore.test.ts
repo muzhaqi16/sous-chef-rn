@@ -182,6 +182,10 @@ describe('RowStore', () => {
     // The queue's restore applies its writes again, over the server's rows.
     expect(next.read('SELECT id FROM row_shadow')).toEqual([]);
     expect(next.read('SELECT * FROM sync_cursor')).toEqual([]);
+    // Where it had been read to still tells which waiting writes landed since.
+    expect(next.read('SELECT scope_id, cursor FROM lapsed_cursor')).toEqual([
+      { scope_id: 'list-1', cursor: 'c1' },
+    ]);
     expect(next.migrated).toBe(true);
     expect(queueStore.getMutation('queued-1')).toBeDefined();
     queueStore.clearQueueForUser('user-1');
