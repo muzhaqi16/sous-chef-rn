@@ -132,7 +132,7 @@ describe('Pantry CRUD', () => {
       // `parseFloat('1 1/4')` is 1, so a row existing proves nothing about the
       // parse — this asserts the value that reached the card.
       // A cup displays as a cooking fraction (`formatQuantityForDisplay`).
-      await pantryScreen.expectQuantityRendered('1 1/4 cup');
+      await pantryScreen.expectQuantityRendered('1 1/4 cups');
     });
 
     it('accepts a decimal quantity', async () => {
@@ -142,8 +142,8 @@ describe('Pantry CRUD', () => {
       await pantryScreen.addItem(itemName, '0.25', 'kg');
 
       await pantryScreen.expectItemInPantry(itemName);
-      // Only a unit with `isDisplayedAsFraction: false` opts out of fractions.
-      await pantryScreen.expectQuantityRendered('1/4 kg');
+      // A weight is a decimal: its unit has `isDisplayedAsFraction: false`.
+      await pantryScreen.expectQuantityRendered('0.25 kg');
     });
 
     it('accepts a long item name', async () => {

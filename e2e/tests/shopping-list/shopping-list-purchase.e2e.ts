@@ -7,10 +7,12 @@ import { element, by, waitFor } from 'detox';
 import { ShoppingListScreen } from '../../screens/ShoppingListScreen';
 import { bootstrapAuthenticatedSession } from '../../helpers/auth';
 import { relaunchToHomeTab } from '../../helpers/flows';
-import { asTestUser, payloadOf } from '../../helpers/api';
 import { generateItemName } from '../../helpers/data';
 import { TIMEOUTS } from '../../helpers/waitFor';
-import { generateEntityId } from '../../../src/utils/generateEntityId';
+import {
+  createOwnShoppingList,
+  deleteOwnShoppingList,
+} from '../../helpers/ownShoppingList';
 import { shoppingListTestIDs } from '../../../src/features/shoppingList/testIDs';
 
 describe('Shopping List Purchase', () => {
@@ -18,27 +20,15 @@ describe('Shopping List Purchase', () => {
 
   // A list of its own: the cases tick its first line, or every one.
   const listName = generateItemName('Purchases');
-  const id = generateEntityId();
+  let listId = '';
 
   beforeAll(async () => {
     await bootstrapAuthenticatedSession();
-    const { createShoppingList } = await asTestUser<{
-      createShoppingList: { __typename: string };
-    }>(
-      'mutation ($input: CreateShoppingListInput!) { createShoppingList(input: $input) { __typename ... on Error { code message } } }',
-      { input: { id, name: listName } },
-    );
-    payloadOf(createShoppingList, 'CreateShoppingListPayload');
+    listId = await createOwnShoppingList(listName);
   });
 
   afterAll(async () => {
-    const { deleteShoppingList } = await asTestUser<{
-      deleteShoppingList: { __typename: string };
-    }>(
-      'mutation ($input: DeleteShoppingListInput!) { deleteShoppingList(input: $input) { __typename ... on Error { code message } } }',
-      { input: { id } },
-    );
-    payloadOf(deleteShoppingList, 'DeleteShoppingListPayload');
+    await deleteOwnShoppingList(listId);
   });
 
   beforeEach(async () => {

@@ -77,10 +77,9 @@ export class PantryScreen extends BaseScreen {
       const deleteButton = element(
         by.id(pantryTestIDs.anyItemSwipeAction('delete')),
       ).atIndex(0);
-      await waitFor(deleteButton).toBeVisible().withTimeout(5000);
-      await deleteButton.tap();
-
       try {
+        await waitFor(deleteButton).toBeVisible().withTimeout(5000);
+        await deleteButton.tap();
         await waitFor(element(by.text(name)))
           .not.toBeVisible()
           .withTimeout(10000);
@@ -217,12 +216,13 @@ export class PantryScreen extends BaseScreen {
 
     await this.tapByID(pantryTestIDs.addDetailsSubmitButton);
 
-    // An alert after submit is the form refusing the save (an invalid quantity).
+    // An alert after submit: the server refused the save, or could not be reached.
     if (await isOnScreen(kitTestIDs.alertModal, 2000)) {
       await element(by.id(kitTestIDs.alertButton(0))).tap();
       throw new Error(
-        `Failed to add pantry item: the form refused quantity "${quantity}". ` +
-          `Expected formats: "1", "1.5", "1/4", or "1 1/4"`,
+        `Failed to add pantry item "${name}" (quantity ${
+          quantity ?? 'unset'
+        }): the app showed an alert`,
       );
     }
 
