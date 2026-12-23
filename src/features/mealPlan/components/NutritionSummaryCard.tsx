@@ -16,6 +16,7 @@ import type {
 } from '#entities/mealPlan/domain/planFigures';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
+import { useFiguresTwoByTwo } from '#hooks/ui/useTextEnlarged';
 
 interface NutritionSummaryCardProps {
   /** Null offline before the server answered: the card says it shows once online. */
@@ -37,13 +38,16 @@ function MacroStat({
   value: number | null;
   unit: string;
 }) {
+  const variantStyles = statStyles.useVariants({
+    twoByTwo: useFiguresTwoByTwo(),
+  });
   return (
-    <View style={statStyles.container}>
+    <View style={variantStyles.container}>
       <Text role="heading">{value === null ? '–' : Math.round(value)}</Text>
       <Text role="caption" tone="tertiary">
         {unit}
       </Text>
-      <Text role="caption" tone="secondary" style={statStyles.label}>
+      <Text role="caption" tone="secondary" style={variantStyles.label}>
         {label}
       </Text>
     </View>
@@ -92,10 +96,12 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   if (!nutritionSummary) {
     return (
       <View style={styles.header}>
-        <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
-        <Text role="caption" tone="secondary">
-          {t('mealPlanMain.nutritionNotHeld')}
-        </Text>
+        <View style={styles.headerText}>
+          <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
+          <Text role="caption" tone="secondary">
+            {t('mealPlanMain.nutritionNotHeld')}
+          </Text>
+        </View>
       </View>
     );
   }
@@ -114,15 +120,15 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   return (
     <View style={styles.container}>
       <Pressable onPress={toggle} style={styles.header}>
-        <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
-        <View style={styles.headerRight}>
+        <View style={styles.headerText}>
+          <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
           {!expanded ? (
             <Text role="caption" tone="secondary">
               {day ? dayFigure : kcalPerDay}
             </Text>
           ) : null}
-          <ExpandChevron expanded={expanded} tone="textTertiary" />
         </View>
+        <ExpandChevron expanded={expanded} tone="textTertiary" />
       </Pressable>
 
       {expanded ? (
@@ -229,13 +235,17 @@ const styles = StyleSheet.create(theme => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: theme.spacing.xs,
     paddingVertical: theme.spacing.sm,
   },
-  headerRight: {
+  // The figure takes a line of its own when the two don't fit on one.
+  headerText: {
+    flex: 1,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: theme.spacing.xs,
+    justifyContent: 'space-between',
+    columnGap: theme.spacing.sm,
   },
   body: {
     gap: theme.spacing.lg,
@@ -246,11 +256,14 @@ const styles = StyleSheet.create(theme => ({
   },
   macroRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: theme.spacing.xs,
   },
   infoRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: theme.spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.xs,
@@ -261,6 +274,11 @@ const statStyles = StyleSheet.create(theme => ({
   container: {
     alignItems: 'center',
     flex: 1,
+    variants: {
+      twoByTwo: {
+        true: { flexBasis: '40%' },
+      },
+    },
     paddingVertical: theme.spacing.sm,
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,
