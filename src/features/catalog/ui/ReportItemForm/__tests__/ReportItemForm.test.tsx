@@ -157,6 +157,13 @@ describe('ReportItemForm', () => {
       jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
     expect(title).toBe(t('confirmations.discardChangesTitle'));
     act(() => {
+      buttons?.find(button => button.text === t('labels.cancel'))?.onPress?.();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('report-item-reason-input')).toHaveDisplayValue(
+      REASON,
+    );
+    act(() => {
       buttons?.find(button => button.text === t('labels.discard'))?.onPress?.();
     });
     expect(onClose).toHaveBeenCalledTimes(1);
