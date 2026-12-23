@@ -224,11 +224,12 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
         onAddManually={handleAddManually}
         startStep={startStep}
         initialSearchQuery={initialSearchQuery}
-        renderDetails={({ goBack, itemName }) => (
+        renderDetails={({ goBack, leading, itemName }) => (
           <AddDetailsSheet
             pantryId={pantryId}
             prefilledItemName={itemName}
             storageLocations={storageLocations}
+            leading={leading}
             onClose={goBack}
             onSuccess={handleAddSuccess}
           />

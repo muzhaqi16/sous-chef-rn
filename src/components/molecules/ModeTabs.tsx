@@ -191,6 +191,8 @@ const styles = StyleSheet.create(theme => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    // Keeps a label cut by the scroller's edge clear of the trailing controls.
+    gap: theme.spacing.sm,
   },
   // Yields to the trailing controls, scrolling its tabs once they overflow.
   tabsScroller: {

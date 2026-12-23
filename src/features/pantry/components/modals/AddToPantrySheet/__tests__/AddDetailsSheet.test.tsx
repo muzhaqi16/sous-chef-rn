@@ -99,6 +99,7 @@ function renderSheet(over: Partial<Props> = {}, seed: Seed[] = []) {
       <AddDetailsSheet
         pantryId="pantry-1"
         storageLocations={LOCATIONS}
+        leading="close"
         onClose={onClose}
         onSuccess={onSuccess}
         {...over}

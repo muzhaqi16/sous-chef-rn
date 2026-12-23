@@ -46,7 +46,9 @@ interface AddDetailsSheetProps {
   pantryId: string | undefined;
   prefilledItemName?: string;
   storageLocations?: readonly StorageLocationOption[];
-  /** Return to the search step of the parent sheet (the "Back"/"Cancel" action). */
+  /** `back` when it opened from the search, `close` when the sheet opened here. */
+  leading: 'back' | 'close';
+  /** What the leading button does. */
   onClose: () => void;
   /** Item was created — the parent closes the whole sheet. */
   onSuccess: () => void;
@@ -56,6 +58,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   pantryId,
   prefilledItemName = '',
   storageLocations = [],
+  leading,
   onClose,
   onSuccess,
 }) => {
@@ -245,6 +248,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
       <SheetHeaderSlot>
         <SheetHeader
           title={t('addToPantry.addItemDetails')}
+          leading={leading}
           onClose={onClose}
           leadingTestID={pantryTestIDs.addDetailsCancelButton}
           titleTestID={pantryTestIDs.addDetailsTitle}

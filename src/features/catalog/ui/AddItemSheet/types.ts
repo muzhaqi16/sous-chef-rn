@@ -93,7 +93,10 @@ export interface AddItemSheetContentProps<
    * has already read its defaults.
    */
   renderDetails?: (step: {
+    /** Leaves the step: back to the search, or closed if it opened here. */
     goBack: () => void;
+    /** The header's leading button, which `goBack` answers. */
+    leading: 'back' | 'close';
     itemName: string;
   }) => React.ReactNode;
 }

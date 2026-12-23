@@ -36,7 +36,9 @@ interface ShoppingListDetailsStepProps {
   shoppingListId: string | undefined;
   prefilledItemName?: string;
   /** Refetch used by the add hook's cache-update fallback (suggestions list). */
-  /** Return to the search step of the parent sheet. */
+  /** `back` when it opened from the search, `close` when the sheet opened here. */
+  leading: 'back' | 'close';
+  /** What the leading button does. */
   onClose: () => void;
   /** Item was created — the parent closes the whole sheet. */
   onSuccess: () => void;
@@ -49,7 +51,13 @@ interface ShoppingListDetailsStepProps {
  */
 export const ShoppingListDetailsStep: React.FC<
   ShoppingListDetailsStepProps
-> = ({ shoppingListId, prefilledItemName = '', onClose, onSuccess }) => {
+> = ({
+  shoppingListId,
+  prefilledItemName = '',
+  leading,
+  onClose,
+  onSuccess,
+}) => {
   const { t } = useTranslation();
   // Off, the line is added with no price.
   const showPrices = useBudgetAndPricesEnabled();
@@ -145,6 +153,7 @@ export const ShoppingListDetailsStep: React.FC<
       <SheetHeaderSlot>
         <SheetHeader
           title={t('labels.addItem')}
+          leading={leading}
           onClose={onClose}
           leadingTestID={shoppingListTestIDs.addSheetCancelButton}
           titleTestID={shoppingListTestIDs.addSheetTitle}

@@ -21,6 +21,7 @@
       "hide": "Ocultar Primeros pasos",
       "start": "Empezar",
       "startStep": "Empezar: {{step}}",
+      "stepDone": "{{step}}, hecho",
       "stock": "Llena tu despensa",
       "shop": "Guarda la compra en la despensa",
       "cook": "Cocina con tu despensa",

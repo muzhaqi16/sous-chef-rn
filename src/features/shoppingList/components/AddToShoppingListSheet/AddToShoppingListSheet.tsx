@@ -157,10 +157,11 @@ function ShoppingListAddContent({
       initialSearchQuery={initialSearchQuery}
       showImages={showImages}
       tutorialHint={tutorialHintElement}
-      renderDetails={({ goBack, itemName }) => (
+      renderDetails={({ goBack, leading, itemName }) => (
         <ShoppingListDetailsStep
           shoppingListId={shoppingListId}
           prefilledItemName={itemName}
+          leading={leading}
           onClose={goBack}
           onSuccess={handleAddDetailsSuccess}
         />

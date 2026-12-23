@@ -21,6 +21,7 @@
       "hide": "Fshih Hapat e parë",
       "start": "Fillo",
       "startStep": "Fillo: {{step}}",
+      "stepDone": "{{step}}, e bërë",
       "stock": "Mbush qilarin",
       "shop": "Vendos blerjet në qilar",
       "cook": "Gatuaj me çka ke në qilar",

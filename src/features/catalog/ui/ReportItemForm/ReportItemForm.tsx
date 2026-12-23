@@ -1,4 +1,8 @@
 import React, { useState } from 'react';
+import {
+  useEnclosingSheetCloseGuard,
+  useSheetUnsavedInput,
+} from '#components/templates/SheetCloseGuard';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { View } from 'react-native';
@@ -45,6 +49,13 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
   const [reason, setReason] = useState('');
 
   const trimmedReason = reason.trim();
+  useSheetUnsavedInput(!!trimmedReason);
+  const closeGuard = useEnclosingSheetCloseGuard();
+  // A header's Back does not ask by itself, and this one drops the reason.
+  const goBack = () => {
+    if (closeGuard) closeGuard.requestClose(onClose);
+    else onClose();
+  };
   const reasonTooShort = trimmedReason.length < MIN_EDIT_REASON_LENGTH;
 
   const onlyCandidateId =
@@ -66,7 +77,7 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
           title={t('reportItem.title')}
           leading="back"
           leadingTestID={catalogTestIDs.reportItemCancelButton}
-          onClose={onClose}
+          onClose={goBack}
           confirm={{
             onPress: () => {
               void handleSubmit();

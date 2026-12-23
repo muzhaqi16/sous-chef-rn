@@ -7,6 +7,8 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { InFormSheet } from '#/test-utils/inFormSheet';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
+import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { ReportItemForm } from '../ReportItemForm';
 
 const REASON = 'The photo shows a completely different product.';
@@ -78,6 +80,7 @@ describe('ReportItemForm', () => {
     await send(server);
 
     expect(onClose).toHaveBeenCalled();
+    expect(alertService.alert).not.toHaveBeenCalled();
     expect(server.requestsFor(CreateItemReportDocument)).toEqual([
       { input: { itemId: 'item-1', reason: REASON } },
     ]);
@@ -135,5 +138,25 @@ describe('ReportItemForm', () => {
     await userEvent.press(screen.getByTestId('report-item-cancel-button'));
 
     expect(onClose).toHaveBeenCalled();
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('asks before going back drops a typed reason', async () => {
+    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] });
+    await userEvent.type(
+      screen.getByTestId('report-item-reason-input'),
+      REASON,
+    );
+
+    await userEvent.press(screen.getByTestId('report-item-cancel-button'));
+
+    expect(onClose).not.toHaveBeenCalled();
+    const [title, , buttons] =
+      jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
+    expect(title).toBe(t('confirmations.discardChangesTitle'));
+    act(() => {
+      buttons?.find(button => button.text === t('labels.discard'))?.onPress?.();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

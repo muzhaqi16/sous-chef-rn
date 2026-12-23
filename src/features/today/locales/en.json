@@ -21,6 +21,7 @@
       "hide": "Hide Getting started",
       "start": "Start",
       "startStep": "Start: {{step}}",
+      "stepDone": "{{step}}, done",
       "stock": "Stock your pantry",
       "shop": "Put your shopping in the pantry",
       "cook": "Cook from your pantry",

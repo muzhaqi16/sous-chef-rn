@@ -109,6 +109,7 @@ function renderStep({
       <ShoppingListDetailsStep
         shoppingListId="list-1"
         prefilledItemName={prefilledItemName}
+        leading="close"
         onClose={onClose}
         onSuccess={onSuccess}
       />

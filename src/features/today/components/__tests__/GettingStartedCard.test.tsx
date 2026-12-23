@@ -32,12 +32,14 @@ describe('GettingStartedCard', () => {
     expect(screen.getAllByText('1 of 4 done').length).toBeGreaterThan(0);
     expect(
       [
-        'Stock your pantry',
         'Start: Put your shopping in the pantry',
         'Cook from your pantry',
         'Plan a meal',
       ].map(label => screen.getByRole('button', { name: label })),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
+    // A finished step says so, and is no control.
+    expect(screen.getByLabelText('Stock your pantry, done')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Stock/ })).toBeNull();
   });
 
   it('Arriving from onboarding with staples: "Put your shopping in the pantry" is offered first', () => {

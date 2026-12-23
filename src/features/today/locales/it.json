@@ -21,6 +21,7 @@
       "hide": "Nascondi Per iniziare",
       "start": "Inizia",
       "startStep": "Inizia: {{step}}",
+      "stepDone": "{{step}}, fatto",
       "stock": "Riempi la dispensa",
       "shop": "Metti la spesa in dispensa",
       "cook": "Cucina con la dispensa",

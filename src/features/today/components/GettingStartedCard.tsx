@@ -128,14 +128,27 @@ export const GettingStartedCard = ({
               </View>
             );
           }
+          if (done) {
+            return (
+              <View
+                key={id}
+                accessible
+                accessibilityLabel={t('today.gettingStarted.stepDone', {
+                  step: label,
+                })}
+                style={styles.item}
+                testID={todayTestIDs.gettingStartedItem(id)}
+              >
+                {content}
+              </View>
+            );
+          }
           return (
             <AppPressable
               key={id}
-              onPress={done ? undefined : () => onStart(id)}
-              disabled={done}
+              onPress={() => onStart(id)}
               accessibilityRole="button"
               accessibilityLabel={label}
-              accessibilityState={{ checked: done, disabled: done }}
               style={styles.item}
               testID={todayTestIDs.gettingStartedItem(id)}
             >

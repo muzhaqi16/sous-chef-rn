@@ -15,6 +15,7 @@ import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete
 import type { AddItemSheetContentProps, AddItemSheetProps } from './types';
 import { SuggestionDrilldown } from './SuggestionDrilldown';
 import { SuggestionList, type SuggestionEntry } from './SuggestionList';
+import { useEnclosingSheetCloseGuard } from '#components/templates/SheetCloseGuard';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { ListWithControls } from '#components/templates/ListWithControls';
@@ -65,6 +66,12 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   );
   const goBackToSearch = () => {
     setStep('search');
+  };
+  const closeGuard = useEnclosingSheetCloseGuard();
+  // A header's Back does not ask by itself, and this one drops the form.
+  const leaveDetailsToSearch = () => {
+    if (closeGuard) closeGuard.requestClose(goBackToSearch);
+    else goBackToSearch();
   };
   const [manualName, setManualName] = useState('');
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
@@ -219,9 +226,11 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
           onClose={goBackToSearch}
         />
       ) : step === 'details' && renderDetails ? (
-        // Opened on the form, there is no search to go back to: back closes.
+        // Opened on the form, there is no search to go back to: it closes.
         renderDetails({
-          goBack: openingStep === 'details' ? onClose : goBackToSearch,
+          ...(openingStep === 'details'
+            ? { leading: 'close', goBack: onClose }
+            : { leading: 'back', goBack: leaveDetailsToSearch }),
           itemName: manualName,
         })
       ) : inDrilldown ? (
