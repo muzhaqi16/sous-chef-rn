@@ -1,5 +1,10 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import {
   EdgeServer,
   renderOnDevice,
@@ -9,8 +14,11 @@ import {
   AddItemToShoppingListDocument,
   GetShoppingListSuggestionsDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { catalogTestIDs } from '#features/catalog/testIDs';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { AddToShoppingListSheet } from '../AddToShoppingListSheet';
 
@@ -125,6 +133,14 @@ const pressOf = (element: Rendered): (() => void) => {
   throw new Error('nothing above it answers a press');
 };
 
+/** Presses `label` on the alert last raised, as the person answers it. */
+const answerAlert = (label: string) => {
+  const [, , buttons] = jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
+  const pressed = buttons?.find(button => button.text === label);
+  if (!pressed) throw new Error(`no ${label} on the last alert`);
+  act(() => pressed.onPress?.());
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -183,6 +199,62 @@ describe('AddToShoppingListSheet quick add under fast taps', () => {
     await server.answered(AddItemToShoppingListDocument);
     expect(shown()).toEqual(['apples', 'bread']);
     expect(toastService.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AddToShoppingListSheet details form', () => {
+  it('closes the sheet when it opened there', () => {
+    renderOnDevice(
+      <AddToShoppingListSheet
+        visible
+        shoppingListId="list-1"
+        onClose={onClose}
+        startStep="details"
+      />,
+      { seed: [aShoppingList({ id: 'list-1' })] },
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.close') }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back from a changed form to the search, once it is let go', async () => {
+    const server = suggesting(SUGGESTED);
+    await openSheet(server);
+    fireEvent.changeText(
+      screen.getByTestId(
+        catalogTestIDs.addItemSheetSearchInput(
+          shoppingListTestIDs.addSheetPrefix,
+        ),
+      ),
+      'Oat',
+    );
+
+    fireEvent.press(
+      screen.getByTestId(
+        catalogTestIDs.addManuallyButton(shoppingListTestIDs.addSheetPrefix),
+      ),
+    );
+    const name = () =>
+      screen.getByTestId(shoppingListTestIDs.addSheetNameInput);
+    await userEvent.setup().type(name(), ' milk');
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.goBack') }));
+    answerAlert(t('labels.cancel'));
+    expect(name()).toHaveDisplayValue('Oat milk');
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.goBack') }));
+    answerAlert(t('labels.discard'));
+    expect(
+      screen.getByTestId(
+        catalogTestIDs.addItemSheetSearchInput(
+          shoppingListTestIDs.addSheetPrefix,
+        ),
+      ),
+    ).toHaveDisplayValue('Oat');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
   });
 });
 

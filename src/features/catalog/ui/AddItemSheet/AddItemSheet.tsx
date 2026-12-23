@@ -140,6 +140,8 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
     const searchValue = searchBarRef.current?.getValue() ?? '';
     onAddManually?.(searchValue);
     if (renderDetails) {
+      // The bar unmounts with its debounce, taking text it has yet to report.
+      if (searchValue !== searchQuery) handleSearchChange(searchValue);
       setManualName(searchValue);
       setStep('details');
     }
