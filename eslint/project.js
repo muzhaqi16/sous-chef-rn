@@ -162,8 +162,8 @@ const GUTTER_AUTHORS = [
 /** `ChipScrollRow` hosts inside a container that already supplies the inset. */
 const HOSTS_INHERITING_A_GUTTER = [
   // A form Sheet, whose content takes the page gutter.
-  'src/features/mealPlan/components/AddToMealPlanSheet/AddToMealPlanSheet.tsx',
   'src/features/mealPlan/components/SaveAsTemplateSheet.tsx',
+  'src/features/mealPlan/ui/AddToMealPlanSheet/AddToMealPlanSheet.tsx',
   'src/features/pantry/ui/StockCheckSheet.tsx',
   'src/features/receipts/components/ReceiptLineSheet.tsx',
   // SaveRecipeSheet and ManageRecipeSheet, both form Sheets.
@@ -1220,9 +1220,8 @@ const overrides = [
   {
     // Hero screens: the detail header draws edge-to-edge under the status bar.
     files: [
-      'src/features/pantry/screens/registration.ts',
-      'src/features/recipes/screens/registration.ts',
       'src/features/shoppingList/screens/registration.ts',
+      'src/navigation/composedScreens.tsx',
     ],
     rules: {
       'no-restricted-syntax': restrictedSyntax({

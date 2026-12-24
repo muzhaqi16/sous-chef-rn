@@ -5,7 +5,7 @@ import {
   EdgeServer,
   renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
+import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { HomeTabs } from '#navigation/stacks/HomeTabs';
 import { navigationRef } from '#services/NavigationService';

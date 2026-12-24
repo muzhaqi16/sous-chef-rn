@@ -9,7 +9,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { todayTestIDs } from '#features/today/testIDs';
-import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
+import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { navigationRef } from '#services/NavigationService';
 import { kitTestIDs } from '#components/testIDs';

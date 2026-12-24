@@ -27,7 +27,7 @@ import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
 import { seedChoice } from '../../utils/receiptReviewLines';
 
 const t = translateIn('receipts');
-const tPantry = translateIn('pantry');
+const tCatalog = translateIn('catalog');
 
 // The units the device holds: "lb", "fl oz" and "carton" resolve; anything
 // else is asked of the API, which knows none.
@@ -464,7 +464,7 @@ describe('the unit of a receipt line', () => {
 });
 
 describe('a receipt line that counts packages', () => {
-  const EACH_HOLDS = tPantry('packageSize.eachHolds');
+  const EACH_HOLDS = tCatalog('packageSize.eachHolds');
   const sizeInput = () =>
     within(labelledField(EACH_HOLDS)).getByPlaceholderText(
       localizeNumericHint(t('labels.eG145')),

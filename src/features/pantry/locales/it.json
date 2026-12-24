@@ -24,7 +24,6 @@
     "noShoppingListSelectedTitle": "Nessuna lista della spesa selezionata",
     "noShoppingListSelectedMessage": "Seleziona prima una lista della spesa.",
     "goToShoppingLists": "Vai alle liste della spesa",
-    "noRecipeSuggestions": "Nessun suggerimento di ricetta disponibile",
     "usageHistory": "Cronologia d'uso",
     "fields": {
       "shelfLife": "Conservazione",
@@ -391,10 +390,7 @@
   },
   "packageSize": {
     "defaultTitle": "Dimensione predefinita della confezione",
-    "defaultHint": "Le nuove scorte prendono questa dimensione se non ne viene indicata un'altra. Per correggere una confezione che hai già, usa Correggi dimensione della confezione nella pagina dell'articolo.",
-    "eachHolds": "Ognuno contiene",
-    "unitPlaceholder": "lb, lattina",
-    "sizeInvalid": "Inserisci una dimensione maggiore di 0."
+    "defaultHint": "Le nuove scorte prendono questa dimensione se non ne viene indicata un'altra. Per correggere una confezione che hai già, usa Correggi dimensione della confezione nella pagina dell'articolo."
   },
   "itemForm": {
     "itemInformation": "Informazioni articolo",

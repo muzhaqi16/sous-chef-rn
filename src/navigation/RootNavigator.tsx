@@ -42,6 +42,7 @@ import { recipeDetailScreens } from '#features/recipes/screens/registration';
 import { shoppingListDetailScreens } from '#features/shoppingList/screens/registration';
 import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
 import { profileScreens } from '#features/profile/screens/registration';
+import { notificationSettingsScreens } from '#features/notifications/screens/registration';
 import { homeManagementScreens } from '#features/home/screens/registration';
 import { catalogScreens } from '#features/catalog/screens/registration';
 
@@ -73,6 +74,7 @@ import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { motion } from '#theme/motion';
 import { rootLinking } from './linking';
 import { startTodayClock } from '#services/telemetry/todayReady';
+import { composedScreens } from './composedScreens';
 import { stackScreenOptions } from './stackScreenOptions';
 
 function RootLayout({ children }: { children: React.ReactNode }) {
@@ -177,11 +179,13 @@ const RootStack = createNativeStackNavigator({
         // Siblings of `Home`, so a pushed detail screen covers the floating tab
         // bar. The object spread keeps `StaticParamList` inference, so `navigate`
         // stays type-checked. One registration per screen, however many tabs reach it.
+        ...composedScreens,
         ...pantryDetailScreens,
         ...shoppingListDetailScreens,
         ...recipeDetailScreens,
         ...mealPlanDetailScreens,
         ...profileScreens,
+        ...notificationSettingsScreens,
         ...homeManagementScreens,
         ...catalogScreens,
       },

@@ -1,26 +1,15 @@
 import { createNativeStackScreen } from '@react-navigation/native-stack';
-import { edgeToEdgeScreenLayout } from '#navigation/layouts/TopInsetLayout';
 import { detailScreenOptions } from '#navigation/detailScreenOptions';
-import { RecipeDetail } from './RecipeDetail';
 import { RecipeLinkScreen } from './RecipeLinkScreen';
 import { RecipeFormScreen } from './RecipeForm';
 import { SavedRecipes } from './SavedRecipes';
 import { MyRecipes } from './MyRecipes';
 
 /**
- * Recipe's detail/sub screens, siblings of `Home` (see RootNavigator). ONE
- * `RecipeDetail` serves all three tabs that open it; being root-level rather
- * than per-tab is what keeps its own navigation actions from jumping the user
- * to a fixed tab.
+ * Recipe's sub screens, siblings of `Home` (see RootNavigator). `RecipeDetail`
+ * is in `#navigation/composedScreens`: it shows the meal plan's sheet.
  */
 export const recipeDetailScreens = {
-  RecipeDetail: createNativeStackScreen({
-    screen: RecipeDetail,
-    // Hero screen: it draws under the status bar itself.
-    layout: edgeToEdgeScreenLayout,
-    options: detailScreenOptions,
-    linking: null,
-  }),
   // The recipe link target, forwarding to `RecipeDetail`: a path param is a
   // REQUIRED param, and an external recipe opens RecipeDetail without an id.
   RecipeLink: createNativeStackScreen({

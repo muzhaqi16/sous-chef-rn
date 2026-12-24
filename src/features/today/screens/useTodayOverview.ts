@@ -15,7 +15,7 @@ import { useSavedRecipeIds } from '#entities/recipe/recipeData';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
-import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
+import { useMealIsOver } from '#features/mealPlan/hooks/useMealIsOver';
 import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
 
 /** How many of Recipes' pantry suggestions Today previews. */

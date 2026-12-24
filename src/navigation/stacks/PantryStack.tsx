@@ -1,11 +1,17 @@
+import React from 'react';
 import type { StaticParamList } from '@react-navigation/native';
 import {
   createNativeStackNavigator,
   createNativeStackScreen,
 } from '@react-navigation/native-stack';
 import { stackScreenOptions } from '#navigation/stackScreenOptions';
+import { ExpiryPushAsk } from '#features/notifications/ui/ExpiryPushAsk';
 import { PantryMain } from '#features/pantry/screens/PantryMain';
 import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
+
+const PantryMainScreen: React.FC = () => (
+  <PantryMain ExpiryPushAsk={ExpiryPushAsk} />
+);
 
 // Single-screen stack: the Pantry tab's main screen. Its detail/sub screens
 // are registered as siblings of `Home` (see features/pantry/screens/
@@ -18,7 +24,7 @@ export const PantryStack = createNativeStackNavigator({
   screenLayout: topInsetScreenLayout,
   screens: {
     PantryMain: createNativeStackScreen({
-      screen: PantryMain,
+      screen: PantryMainScreen,
       linking: 'pantry',
     }),
   },

@@ -14,7 +14,7 @@ import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.
 import { translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
-import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
+import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
 import { clockAt } from '#/test-utils/clockAt';
 

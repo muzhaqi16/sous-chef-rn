@@ -29,8 +29,8 @@ import { storageOf } from '#entities/pantryItem/stockRows';
 import { lineOfPackage } from '#entities/shoppingList/movedLines';
 import { isTypedLocation } from '#entities/storageLocation/localStorageLocation';
 import { PIECE_REF } from '#entities/unit/domain/unit';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
-  CreatePantryDocument,
   CreatePantryItemDocument,
   RestockPantryItemDocument,
   UpdatePantryItemDocument,

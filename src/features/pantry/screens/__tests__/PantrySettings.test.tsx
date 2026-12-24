@@ -14,8 +14,8 @@ import {
 import { settledInAct } from '#/test-utils/settledInAct';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
-  CreatePantryDocument,
   DeletePantryDocument,
   MarkPantryAsDefaultDocument,
   UpdatePantryDocument,

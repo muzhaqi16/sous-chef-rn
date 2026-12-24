@@ -72,7 +72,7 @@ testRule('test-mocks-only-edges', {
       errors: ['appModule'],
     },
     {
-      code: "jest.mock('#features/pantry/ui/PackageContentsFields', () => ({}));",
+      code: "jest.mock('#features/catalog/ui/PackageContentsFields', () => ({}));",
       errors: ['appModule'],
     },
     {

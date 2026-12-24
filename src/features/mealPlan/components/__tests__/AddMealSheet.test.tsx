@@ -34,7 +34,7 @@ import {
   SearchRecipesConnectionDocument,
   type SearchRecipesConnectionQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
-import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
+import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { AddMealSheet } from '../AddMealSheet';
 

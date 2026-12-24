@@ -24,7 +24,6 @@
     "noShoppingListSelectedTitle": "Ninguna lista de compras seleccionada",
     "noShoppingListSelectedMessage": "Por favor, selecciona primero una lista de compras.",
     "goToShoppingLists": "Ir a las listas de compras",
-    "noRecipeSuggestions": "No hay sugerencias de recetas disponibles",
     "usageHistory": "Historial de uso",
     "fields": {
       "shelfLife": "Vida útil",
@@ -391,10 +390,7 @@
   },
   "packageSize": {
     "defaultTitle": "Tamaño de paquete predeterminado",
-    "defaultHint": "Las nuevas existencias toman este tamaño si no se indica otro. Para corregir un paquete que ya tienes, usa Corregir tamaño del paquete en la página del artículo.",
-    "eachHolds": "Cada uno contiene",
-    "unitPlaceholder": "lb, lata",
-    "sizeInvalid": "Introduce un tamaño mayor que 0."
+    "defaultHint": "Las nuevas existencias toman este tamaño si no se indica otro. Para corregir un paquete que ya tienes, usa Corregir tamaño del paquete en la página del artículo."
   },
   "itemForm": {
     "itemInformation": "Información del artículo",

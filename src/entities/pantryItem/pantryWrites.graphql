@@ -1,0 +1,28 @@
+mutation CreatePantry($input: CreatePantryInput!) {
+  createPantry(input: $input) {
+    __typename
+    ... on CreatePantryPayload {
+      converged
+      pantry {
+        id
+        ...PantryReaders
+        createdAt
+        updatedAt
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}

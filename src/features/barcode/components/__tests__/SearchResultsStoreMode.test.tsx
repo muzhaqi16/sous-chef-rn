@@ -4,6 +4,7 @@ import {
   fireEvent,
   screen,
   userEvent,
+  within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { theReference } from '#/test-utils/builders/reference';
@@ -221,6 +222,8 @@ interface Trip {
   server?: EdgeServer;
   tracksPrices?: boolean;
   pricesOn?: boolean;
+  /** The store the list is for; unstated, it names none. */
+  listStore?: { id: string; name: string };
   props?: Partial<SearchResultsProps>;
 }
 
@@ -230,13 +233,20 @@ function openStore({
   server = shop(),
   tracksPrices = true,
   pricesOn = true,
+  listStore,
   props = {},
 }: Trip = {}) {
   const view = renderOnDevice(<SearchResults {...PROPS} {...props} />, {
     seed: [
       anAccount({ pricesOn }),
       aHome({ id: 'home-1' }),
-      aShoppingList({ id: 'list-1', currency: 'USD', tracksPrices, lines }),
+      aShoppingList({
+        id: 'list-1',
+        currency: 'USD',
+        tracksPrices,
+        lines,
+        store: listStore,
+      }),
       theReference({ units: [JAR] }),
     ],
     link: server.link,
@@ -295,8 +305,9 @@ describe('a scan in store mode', () => {
     expect(screen.getByText(t('barcode.price.usual'))).toBeTruthy();
   });
 
-  it('shows the shelf price at each store, and similar products beside it', async () => {
+  it("shows the shelf price at each store, the list's store tagged, and similar products beside it", async () => {
     const { server } = openStore({
+      listStore: { id: 's-aldi', name: 'ALDI' },
       server: shelfPrices(shop(), { similar: true }),
     });
     await server.answered(StoreShelfPricesDocument);
@@ -306,7 +317,9 @@ describe('a scan in store mode', () => {
     ]);
     expect(screen.getByText(t('storeShelfPrices.title'))).toBeTruthy();
     expect(
-      screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
+      within(
+        screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
+      ).getByText(tCatalog('storeShelfPrices.listStore')),
     ).toBeTruthy();
     expect(
       screen.getByText(tCatalog('storeShelfPrices.similarTitle')),

@@ -20,7 +20,6 @@ import {
   type UseStoreShelfPrices_ItemFragment,
 } from './useStoreShelfPrices.generated';
 import { formatPackageSize, unitLabel } from '#utils/formatQuantity';
-import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import {
   type UnitIndex,
   unitOfAmount,
@@ -275,12 +274,13 @@ export const hasShelfPrices = (prices: {
  * order: current prices cheapest first, then the stale; then another product
  * of its kind at each of the household's stores, where it lacks the item or
  * costs less per unit. Nothing is asked or shown without a list, with Budget
- * & prices off, or with the build's `storeShelfPrices` off. The list's store
- * is tagged when the list names one.
+ * & prices off, or with the build's `storeShelfPrices` off. The list's store,
+ * `listStoreId`, is tagged when the list names one.
  */
 export function useStoreShelfPrices(
   itemId: string | undefined,
   listId: string | null | undefined,
+  listStoreId: string | undefined,
 ) {
   const { t } = useTranslation('catalog');
   const decimalsOf = useCurrencyDecimals();
@@ -303,10 +303,8 @@ export function useStoreShelfPrices(
     fragmentName: 'useStoreShelfPrices_item',
     from: subject ? { __typename: 'Item', id: subject.itemId } : null,
   });
-  const { shoppingList: list } = useShoppingListDetails(subject?.listId);
 
   const prices = item.complete ? item.data.storePrices : [];
-  const listStoreId = list?.targetStore?.id;
   return {
     similarRows: item.complete
       ? similarRowsOf(

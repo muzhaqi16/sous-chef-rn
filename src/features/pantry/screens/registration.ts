@@ -1,8 +1,6 @@
 import React from 'react';
 import { createNativeStackScreen } from '@react-navigation/native-stack';
-import { edgeToEdgeScreenLayout } from '#navigation/layouts/TopInsetLayout';
 import { PantryItemScreen } from './PantryItemScreen';
-import { PantryItemDetail } from './PantryItemDetail';
 import { FilteredPantryItems } from './FilteredPantryItems';
 import { PantrySettings } from './PantrySettings';
 import { NutritionScreen } from './NutritionScreen';
@@ -24,18 +22,12 @@ const detailScreenOptions = {
  * Spread into RootNavigator's `MainApp` group as siblings of `Home`, not nested in
  * the Pantry tab: the pushed screen covers the tab navigator, so the tab bar is
  * structurally absent. Keep it a plain object literal — that preserves
- * `StaticParamList` inference.
+ * `StaticParamList` inference. `PantryItemDetail` is in
+ * `#navigation/composedScreens`: it shows recipes.
  */
 export const pantryDetailScreens = {
   PantryItem: createNativeStackScreen({
     screen: PantryItemScreen,
-    options: detailScreenOptions,
-    linking: null,
-  }),
-  PantryItemDetail: createNativeStackScreen({
-    screen: PantryItemDetail,
-    // Hero screen: it draws under the status bar itself.
-    layout: edgeToEdgeScreenLayout,
     options: detailScreenOptions,
     linking: null,
   }),

@@ -2,9 +2,8 @@ import { name, displayName } from '../../app.json';
 import type { FeatureFlag } from './featureFlags';
 
 /**
- * The first file to edit when forking, with `src/assets/appAssets.ts` for the
- * images. `app.json` and the native project names still drive bundle ids and OS
- * display names.
+ * This app's identity. What else another app changes: `docs/architecture.md`
+ * § Starting another app from this code.
  */
 export interface AppConfig {
   identity: {

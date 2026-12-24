@@ -70,7 +70,7 @@ async function withPendingInvites(server: EdgeServer) {
   const { result } = renderHookOnDevice(
     () => ({
       pending: useOnboardingInvites().invites.map(invite => invite.id),
-      actions: useInvitationActions(invitation, USER_ID),
+      actions: useInvitationActions(invitation),
     }),
     { seed: [anAccount({ id: USER_ID })], link: server.link },
   );
@@ -133,30 +133,5 @@ describe('useInvitationActions: a home invite the server refuses', () => {
       }),
     });
     expect(result.current.pending).toEqual(['inv-1', 'inv-2']);
-  });
-});
-
-// The accept-invite screen answers a link this way: no notification, only the
-// token, and the home it joins must still reach the homes list.
-describe('useInvitationActions: a home invite answered by link alone', () => {
-  it('answers the home it joined', async () => {
-    const server = new EdgeServer().answers(AcceptHomeInviteDocument, {
-      acceptHomeInvite: {
-        __typename: 'AcceptHomeInvitePayload',
-        membership: {
-          __typename: 'Membership',
-          home: { __typename: 'Home', id: 'home-9' },
-        },
-        landingShoppingList: null,
-      },
-    });
-    const { result } = renderHookOnDevice(
-      () => useInvitationActions(null, USER_ID),
-      { seed: [anAccount({ id: USER_ID })], link: server.link },
-    );
-
-    const outcome = await act(() => result.current.acceptHome(TOKEN));
-
-    expect(outcome).toEqual({ status: 'done', acceptedHomeId: 'home-9' });
   });
 });

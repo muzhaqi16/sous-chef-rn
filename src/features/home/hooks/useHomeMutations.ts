@@ -2,7 +2,7 @@
 
 import { translateIn } from '#i18n';
 import { useCreateHome } from '#features/home/hooks/useCreateHome';
-import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
+import { useCreatePantry } from '#entities/pantryItem/pantryData';
 import { heldDefaultPantryId, isOnlyHeldHome } from '#entities/home/homeData';
 import { alertService } from '#services/alertService';
 import { useHomeState, useHasUnverifiedEmail } from '#store/useAppStore';

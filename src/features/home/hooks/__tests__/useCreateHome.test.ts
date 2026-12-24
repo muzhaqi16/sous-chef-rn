@@ -5,8 +5,8 @@ import {
   useMembersOf,
   usePantriesOf,
 } from '#entities/home/homeData';
-import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
+import { useCreatePantry } from '#entities/pantryItem/pantryData';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';

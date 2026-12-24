@@ -8,7 +8,6 @@ import { openWebUrl } from '#native/externalUrl';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
 import { StyleSheet } from 'react-native-unistyles';
 import { RecipeDetailErrorBoundary } from '#components/providers/ScreenErrorBoundary';
-import { useAddToMealPlanSheet } from '#features/mealPlan/ui/useAddToMealPlanSheet';
 import { useRecipeReviews } from '#features/recipes/hooks/useRecipeReviews';
 import { ReviewSection } from '#features/recipes/components/ReviewSection';
 import { useRecipeDetail } from './useRecipeDetail';
@@ -24,6 +23,7 @@ import { RecipeEnrichment } from '#features/recipes/components/recipeDetail/Reci
 import { RecipeDetailsNotice } from '#features/recipes/components/recipeDetail/RecipeDetailsNotice';
 import {
   RecipeDetailSheets,
+  type MealPlanSheet,
   type RecipeSheet,
 } from '#features/recipes/components/recipeDetail/RecipeDetailSheets';
 import { RecipeIngredientsSection } from '#features/recipes/components/recipeDetail/RecipeIngredientsSection';
@@ -45,7 +45,9 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
-const RecipeDetailScreen: React.FC = () => {
+const RecipeDetailScreen: React.FC<{ AddToMealPlanSheet: MealPlanSheet }> = ({
+  AddToMealPlanSheet,
+}) => {
   const { t } = useTranslation('recipes');
   useScreenTransition('RecipeDetail');
 
@@ -93,13 +95,8 @@ const RecipeDetailScreen: React.FC = () => {
   }, [recipeId, noteActivationStep]);
 
   const sheets = useActiveSheet<RecipeSheet>();
-  const addToMealPlan = useAddToMealPlanSheet({ recipeId: recipeId ?? '' });
   const household = useRecipeDietaryAlerts(recipeId);
-  const headerActions = useRecipeHeaderActions(
-    detail,
-    sheets.open,
-    addToMealPlan.open,
-  );
+  const headerActions = useRecipeHeaderActions(detail, sheets.open);
 
   // The full-screen loader only on a cold load: on a refetch `loading` is true
   // while `displayData` is already drawn from cache.
@@ -255,7 +252,7 @@ const RecipeDetailScreen: React.FC = () => {
         sheets={sheets}
         household={household}
         title={displayData.title}
-        mealPlanSheet={addToMealPlan.element}
+        AddToMealPlanSheet={AddToMealPlanSheet}
       />
     </>
   );
@@ -268,8 +265,8 @@ export const RecipeDetail: React.FC<
     row?: RecipeRowHint;
     /** A catalog recipe the screen opens itself, shown as the row was. */
     catalog?: CatalogRecipeHint;
-  }>
-> = () => {
+  }> & { AddToMealPlanSheet: MealPlanSheet }
+> = ({ AddToMealPlanSheet }) => {
   const { t } = useTranslation('recipes');
   const { goBack } = useAppNavigation();
   return (
@@ -278,7 +275,7 @@ export const RecipeDetail: React.FC<
       testID={recipesTestIDs.recipeDetail}
     >
       <RecipeDetailErrorBoundary>
-        <RecipeDetailScreen />
+        <RecipeDetailScreen AddToMealPlanSheet={AddToMealPlanSheet} />
       </RecipeDetailErrorBoundary>
     </HeldDataGate>
   );

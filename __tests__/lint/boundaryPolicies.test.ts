@@ -20,6 +20,8 @@ type Case = {
 const VALUE_USE = 'export const y: unknown = x;\n';
 
 const RECIPES_HOOK = 'src/features/recipes/hooks/useDeferredSearch.ts';
+const PANTRY_HOOK = 'src/features/pantry/hooks/usePantryIntake.ts';
+const TODAY_SCREEN = 'src/features/today/screens/TodayMain.tsx';
 
 const CASES: Case[] = [
   {
@@ -263,16 +265,85 @@ const CASES: Case[] = [
     code: `import { x } from './TelemetryService';\n${VALUE_USE}`,
     blocked: false,
   },
+  {
+    label: 'a later feature, imported for a value',
+    filePath: PANTRY_HOOK,
+    code: `import { x } from '#features/recipes/hooks/useRecipeFolders';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a later feature, imported as a TYPE',
+    filePath: PANTRY_HOOK,
+    code: "import type { X } from '#features/recipes/domain/discovery';\nexport type Y = X;\n",
+    blocked: true,
+  },
+  {
+    label: 'a later feature, imported when it is needed',
+    filePath: PANTRY_HOOK,
+    code: "export const y = () => import('#features/recipes/hooks/useRecipeFolders');\n",
+    blocked: true,
+  },
+  {
+    label: 'the last feature, imported by the one before it',
+    filePath: TODAY_SCREEN,
+    code: `import { x } from '#features/onboarding/manifest';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a later feature, set up by a test',
+    filePath: 'src/features/pantry/screens/__tests__/PantryMain.test.tsx',
+    code: `import { x } from '#features/recipes/hooks/useRecipeFolders';\n${VALUE_USE}`,
+    blocked: false,
+  },
+];
+
+/** Linted as if `today` had no place in the order. */
+const UNLISTED_CASES: Case[] = [
+  {
+    label: 'a feature the order does not name, importing one it does',
+    filePath: TODAY_SCREEN,
+    code: `import { x } from '#features/pantry/manifest';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a feature the order does not name, imported by one it does',
+    filePath: 'src/features/onboarding/hooks/useCompleteOnboarding.ts',
+    code: `import { x } from '#features/today/manifest';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a feature the order does not name, importing its own files',
+    filePath: TODAY_SCREEN,
+    code: `import { x } from '#features/today/manifest';\n${VALUE_USE}`,
+    blocked: false,
+  },
 ];
 
 /**
  * The composed config loads ESM-only graphql-eslint dependencies Jest cannot
- * transform, so it runs in a plain Node process.
+ * transform, so it runs in a plain Node process. With `unlisted`, the feature
+ * order alone is checked, without that feature in it.
  */
-const lint = (cases: Case[]) => {
+const lint = (cases: Case[], unlisted?: string) => {
   const script = `
     const { ESLint } = require('eslint');
-    const eslint = new ESLint();
+    const { FEATURE_ORDER, featureOrderPolicies } = require('./eslint/boundaries');
+    const unlisted = ${JSON.stringify(unlisted ?? null)};
+    const policies = featureOrderPolicies(
+      FEATURE_ORDER.filter(feature => feature !== unlisted),
+    );
+    const eslint = new ESLint(
+      unlisted
+        ? {
+            overrideConfig: {
+              files: ['src/**/*.{ts,tsx}'],
+              rules: {
+                'boundaries/dependencies': ['error', { default: 'allow', policies }],
+              },
+            },
+          }
+        : {},
+    );
     const cases = ${JSON.stringify(cases)};
     (async () => {
       const out = [];
@@ -300,17 +371,20 @@ const lint = (cases: Case[]) => {
   >(script);
 };
 
-describe('feature API boundary', () => {
-  const results = lint(CASES);
+describe.each([
+  ['the boundary as it ships', CASES, undefined],
+  ['a feature missing from the order', UNLISTED_CASES, 'today'],
+] as const)('feature API boundary: %s', (_, cases, unlisted) => {
+  const results = lint([...cases], unlisted);
 
   it('parses every case, so none passes vacuously', () => {
     expect(results.filter(r => r.parseError).map(r => r.label)).toEqual([]);
-    expect(results).toHaveLength(CASES.length);
+    expect(results).toHaveLength(cases.length);
   });
 
   it('blocks and allows exactly what the boundary says', () => {
     expect(results.map(r => ({ label: r.label, blocked: r.blocked }))).toEqual(
-      CASES.map(c => ({ label: c.label, blocked: c.blocked })),
+      cases.map(c => ({ label: c.label, blocked: c.blocked })),
     );
   });
 });

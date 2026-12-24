@@ -1,4 +1,6 @@
 import {
+  AcceptHomeInviteDocument,
+  DeclineHomeInviteDocument,
   DeleteHomeDocument,
   DeleteHomeInviteDocument,
   DisableHomeJoinLinkDocument,
@@ -17,6 +19,8 @@ import {
 } from '#apollo/pendingWrites/defineOnlineWrite';
 
 export const HOME_ONLINE_WRITES: readonly OnlineWrite[] = [
+  defineOnlineWrite(AcceptHomeInviteDocument, { needs: 'membership' }),
+  defineOnlineWrite(DeclineHomeInviteDocument, { needs: 'membership' }),
   defineOnlineWrite(DeleteHomeDocument, { needs: 'membership' }),
   defineOnlineWrite(DeleteHomeInviteDocument, { needs: 'membership' }),
   defineOnlineWrite(DisableHomeJoinLinkDocument, { needs: 'membership' }),

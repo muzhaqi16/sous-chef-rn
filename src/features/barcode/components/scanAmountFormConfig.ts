@@ -24,7 +24,7 @@ import {
   isPickedWhenSized,
   isWholeWhenSized,
   packageContentsFields,
-} from '#features/pantry/ui/packageContentsRules';
+} from '#features/catalog/ui/packageContentsRules';
 
 const t = translateIn('barcode');
 

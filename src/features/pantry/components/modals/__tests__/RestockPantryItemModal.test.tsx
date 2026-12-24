@@ -31,6 +31,7 @@ import { RestockPantryItemModal } from '../RestockPantryItemModal';
 import { labelledField } from '#/test-utils/labelledField';
 
 const t = translateIn('pantry');
+const tCatalog = translateIn('catalog');
 
 /** Five pounds of flour, restocked by the pound. */
 const FLOUR: PantryItemSeed = {
@@ -111,7 +112,7 @@ function openRestock(
 const QUANTITY = () => t('restockItem.quantityToAdd');
 const COST_PER_UNIT = () => t('restockItem.costPerUnit');
 const TOTAL_PAID = () => t('labels.totalPaid');
-const EACH_HOLDS = () => t('packageSize.eachHolds');
+const EACH_HOLDS = () => tCatalog('packageSize.eachHolds');
 const AMOUNT_HINT = () => localizeNumericHint(t('labels.eG1114Or15'));
 const MONEY_HINT = () => localizeNumericHint('0.00');
 const SIZE_HINT = () => localizeNumericHint(t('labels.eG145'));
@@ -330,7 +331,7 @@ describe('a package of a different size', () => {
     name: string,
   ) => {
     fireEvent.changeText(
-      screen.getByPlaceholderText(t('packageSize.unitPlaceholder')),
+      screen.getByPlaceholderText(tCatalog('packageSize.unitPlaceholder')),
       typed,
     );
     // The search term is debounced: its update renders before the request.
@@ -457,7 +458,7 @@ describe('a package of a different size', () => {
     askSize();
     typeSize('12');
     fireEvent.changeText(
-      screen.getByPlaceholderText(t('packageSize.unitPlaceholder')),
+      screen.getByPlaceholderText(tCatalog('packageSize.unitPlaceholder')),
       'cans',
     );
 

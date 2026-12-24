@@ -5,7 +5,7 @@ import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { positiveDecimalRule } from '#utils/validation/common';
 
-const t = translateIn('pantry');
+const t = translateIn('catalog');
 
 const statesSize = (unitType: UnitType | null, sizeInput: string) =>
   takesContents(unitType) && !!sizeInput.trim();

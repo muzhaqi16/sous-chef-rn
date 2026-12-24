@@ -16,8 +16,8 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { useStore } from '#store';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
-  CreatePantryDocument,
   CreatePantryItemDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';

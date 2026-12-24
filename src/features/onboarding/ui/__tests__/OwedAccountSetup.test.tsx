@@ -10,7 +10,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { useStore } from '#store';
-import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
 import { OwedAccountSetup } from '../OwedAccountSetup';

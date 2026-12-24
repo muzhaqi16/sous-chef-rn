@@ -376,5 +376,10 @@
   },
   "nutritionSummary": {
     "perServing": "Por {{serving}}"
+  },
+  "packageSize": {
+    "eachHolds": "Cada uno contiene",
+    "unitPlaceholder": "lb, lata",
+    "sizeInvalid": "Introduce un tamaño mayor que 0."
   }
 }

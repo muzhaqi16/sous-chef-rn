@@ -5,7 +5,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { FormInput } from '#components/atoms/FormInput';
-import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
+import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import {
   useHeldUnitResolver,
   useResolveUnit,

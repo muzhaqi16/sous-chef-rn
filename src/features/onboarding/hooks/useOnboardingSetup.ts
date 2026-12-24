@@ -12,7 +12,7 @@ import {
 import {
   useCreatePantry,
   type CreatePantryFn,
-} from '#features/pantry/hooks/useCreatePantry';
+} from '#entities/pantryItem/pantryData';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { recordOnboardingSetupStatus } from '#features/onboarding/store/onboardingProgressStore';

@@ -32,7 +32,6 @@ import {
   useNoteActivationStep,
 } from '#hooks/settings/useFeatureHint';
 import { GUIDE_TOURS } from '#domain/guides';
-import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
 import { takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
@@ -60,6 +59,7 @@ import { Screen } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { sortOptionLabelKey } from '#features/pantry/components/PantrySortModal';
 import { IconButton } from '#components/atoms/IconButton';
 import { usePantrySort } from '#features/pantry/hooks/usePantrySort';
@@ -306,12 +306,8 @@ function PantryMainContent({
   // Dated food is the other half of a new account's activation.
   const activationReached = useActivationReached();
   const noteActivationStep = useNoteActivationStep();
-  // The first dated food here, onboarding's staples or a receipt's, brings the
-  // one ask to turn notifications on.
-  const datedItemName = useExpiryPushAsk({
-    pantryId: screen.pantry?.id,
-    isFocused: isPantryFocused,
-    nameWanted: !activationReached,
+  const datedItemName = useSoonestDatedItem(screen.pantry?.id, {
+    skip: !isPantryFocused || activationReached,
   });
   useEffect(() => {
     if (datedItemName) noteActivationStep('datedFood');
@@ -606,7 +602,14 @@ const PantryMainFallback: React.FC = () => {
 };
 
 // The screen-level boundary keeps a mutation failure from resetting the whole app.
-export const PantryMain: React.FC = () => {
+export const PantryMain: React.FC<{
+  /**
+   * The ask to turn notifications on: a later feature's, filled in by
+   * navigation. Before the content, so it takes the session's one unprompted
+   * slot ahead of the tab's tour.
+   */
+  ExpiryPushAsk: React.ComponentType;
+}> = ({ ExpiryPushAsk }) => {
   const { t } = useTranslation('pantry');
   return (
     <PantryErrorBoundary>
@@ -614,6 +617,7 @@ export const PantryMain: React.FC = () => {
         header={{ variant: 'tab', title: t('labels.pantry') }}
         testID={pantryTestIDs.screen}
       >
+        <ExpiryPushAsk />
         <DeferredScreen
           fallback={<PantryMainFallback />}
           component={PantryMainInner}

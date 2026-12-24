@@ -58,7 +58,7 @@ import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRec
 import { isRecord } from '#utils/isRecord';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { kitTestIDs } from '#components/testIDs';
-import { recipeDetailScreens } from '../../registration';
+import { composedScreens } from '#navigation/composedScreens';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
 
 const t = translateIn('recipes');
@@ -123,7 +123,7 @@ async function openRecipe(
     .answers(GetRecipeDocument, { recipe })
     .answers(MyFeatureFlagsDocument, { me: { id: ME, featureFlags: [] } });
   renderScreenOnDevice(
-    recipeDetailScreens.RecipeDetail,
+    composedScreens.RecipeDetail,
     {
       name: 'RecipeDetail',
       params,

@@ -23,7 +23,6 @@ import { BARCODE_ONLINE_WRITES } from './barcode/offline/onlineWrites';
 import { CATALOG_ONLINE_WRITES } from './catalog/offline/onlineWrites';
 import { HOME_ONLINE_WRITES } from './home/offline/onlineWrites';
 import { HOME_ROW_WRITES } from './home/offline/localWrites';
-import { NOTIFICATION_ONLINE_WRITES } from './notifications/offline/onlineWrites';
 import { PROFILE_ONLINE_WRITES } from './profile/offline/onlineWrites';
 import { RECEIPT_ONLINE_WRITES } from './receipts/offline/onlineWrites';
 import { RECIPE_ONLINE_WRITES } from './recipes/offline/onlineWrites';
@@ -79,7 +78,6 @@ export const FEATURE_ONLINE_WRITES: readonly OnlineWrite[] = [
   ...BARCODE_ONLINE_WRITES,
   ...CATALOG_ONLINE_WRITES,
   ...HOME_ONLINE_WRITES,
-  ...NOTIFICATION_ONLINE_WRITES,
   ...PROFILE_ONLINE_WRITES,
   ...RECEIPT_ONLINE_WRITES,
   ...RECIPE_ONLINE_WRITES,

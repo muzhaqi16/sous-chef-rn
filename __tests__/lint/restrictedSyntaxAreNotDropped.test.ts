@@ -55,7 +55,7 @@ const ALLOWED_DROPS: Record<string, string[]> = {
   'src/hooks/ui/useStandardBottomSheet.tsx': ['imperativeSheet'],
   '**/*.{js,mjs,cjs}': ['moduleLevelProse', 'fetchMore', 'handRolledSafeArea'],
   'e2e/**/*.ts': ['moduleLevelProse'],
-  'src/features/pantry/screens/registration.ts': ['edgeToEdgeLayoutUse'],
+  'src/navigation/composedScreens.tsx': ['edgeToEdgeLayoutUse'],
   'src/navigation/RootNavigator.tsx': ['navigatorLayoutUse'],
   'src/navigation/layouts/TopInsetLayout.tsx': [
     'edgeToEdgeLayoutUse',

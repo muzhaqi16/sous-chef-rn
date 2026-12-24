@@ -1,9 +1,12 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import {
-  useInvitationActions,
-  type InvitationWriteResult,
-} from '#features/notifications/hooks/useInvitationActions';
-import { useAccountUser } from '#store/useAppStore';
+  useAnswerHomeInvite,
+  type HomeInviteAnswer,
+} from '#features/home/hooks/useAnswerHomeInvite';
+import {
+  useAnswerListInvite,
+  type ListInviteAnswer,
+} from '#features/shoppingList/hooks/useAnswerListInvite';
 import { presentFailure } from '#utils/errors/presentFailure';
 import { useDataState } from '#hooks/app/useDataState';
 import {
@@ -25,7 +28,7 @@ import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 export type InvitationType = 'shopping_list' | 'home' | 'unknown';
 
 /** False when the write failed, after alerting why. */
-const answered = (result: InvitationWriteResult): boolean => {
+const answered = (result: HomeInviteAnswer | ListInviteAnswer): boolean => {
   if (result.status === 'done') return true;
   presentFailure(result.failure);
   return false;
@@ -39,8 +42,8 @@ const answered = (result: InvitationWriteResult): boolean => {
 export function useInviteByToken(token: string | undefined) {
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   // No notification behind a link: the invite is named by its token alone.
-  const { acceptHome, acceptList, declineHome, declineList } =
-    useInvitationActions(null, useAccountUser()?.id ?? null);
+  const { acceptHomeInvite, declineHomeInvite } = useAnswerHomeInvite();
+  const { acceptListInvite, declineListInvite } = useAnswerListInvite();
   const homeQuery = useQuery(
     GetHomeInviteByTokenDocument,
     token ? { variables: { token } } : skipToken,
@@ -87,8 +90,8 @@ export function useInviteByToken(token: string | undefined) {
     if (!requireVerifiedEmail()) return false;
     return answered(
       invitationType === 'home'
-        ? await acceptHome(inviteToken)
-        : await acceptList(inviteToken),
+        ? await acceptHomeInvite(inviteToken)
+        : await acceptListInvite({ token: inviteToken }),
     );
   };
 
@@ -96,8 +99,8 @@ export function useInviteByToken(token: string | undefined) {
     if (invitationType === 'unknown') return false;
     return answered(
       invitationType === 'home'
-        ? await declineHome(inviteToken)
-        : await declineList(inviteToken),
+        ? await declineHomeInvite(inviteToken)
+        : await declineListInvite({ token: inviteToken }),
     );
   };
 

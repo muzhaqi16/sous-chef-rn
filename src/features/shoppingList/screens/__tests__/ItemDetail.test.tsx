@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { theReference } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
@@ -77,7 +77,12 @@ describe('ShoppingListItemDetail', () => {
    */
   function openDetail(
     line: ShoppingListLineSeed,
-    { server = new EdgeServer(), pricesOn = true, imagesOn = true } = {},
+    {
+      server = new EdgeServer(),
+      pricesOn = true,
+      imagesOn = true,
+      listStore = undefined as { id: string; name: string } | undefined,
+    } = {},
   ) {
     renderDetail({
       seed: [
@@ -93,7 +98,7 @@ describe('ShoppingListItemDetail', () => {
             { id: 'u-gal', symbol: 'gal' },
           ],
         }),
-        aShoppingList({ id: 'sl1', lines: [line] }),
+        aShoppingList({ id: 'sl1', lines: [line], store: listStore }),
       ],
       link: server.link,
     });
@@ -278,12 +283,13 @@ describe('ShoppingListItemDetail', () => {
       await server.answered(StoreShelfPricesDocument);
     };
 
-    it("lists each store's shelf price under its heading", async () => {
+    it("lists each store's shelf price under its heading, tagging the list's store", async () => {
       const server = openDetail(onTheShelf, {
         server: shelf([
           priceAt('s-aldi', 'ALDI', 1.99),
           priceAt('s-ge', 'Giant Eagle', 2.49),
         ]),
+        listStore: { id: 's-ge', name: 'Giant Eagle' },
       });
       await pricesShown(server);
       expect(screen.getByText(t('storeShelfPrices.title'))).toBeTruthy();
@@ -291,7 +297,9 @@ describe('ShoppingListItemDetail', () => {
         screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
       ).toBeTruthy();
       expect(
-        screen.getByTestId(catalogTestIDs.storeShelfPrice('s-ge')),
+        within(
+          screen.getByTestId(catalogTestIDs.storeShelfPrice('s-ge')),
+        ).getByText(tCatalog('storeShelfPrices.listStore')),
       ).toBeTruthy();
       expect(server.requestsFor(StoreShelfPricesDocument)).toEqual([
         { itemId: 'cat-1' },

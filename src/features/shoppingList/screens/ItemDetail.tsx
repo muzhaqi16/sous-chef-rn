@@ -19,6 +19,7 @@ import { resolveImageUrl } from '#utils/imageUtils';
 import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
+import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
 import { CachedImage } from '#components/atoms/CachedImage';
 import {
@@ -123,7 +124,12 @@ const ShoppingListItemDetailContent: React.FC<
     itemId,
     listId,
   );
-  const shelfPrices = useStoreShelfPrices(item?.item?.id, listId);
+  const { shoppingList } = useShoppingListDetails(listId);
+  const shelfPrices = useStoreShelfPrices(
+    item?.item?.id,
+    listId,
+    shoppingList?.targetStore?.id,
+  );
 
   const handleEdit = () => {
     toEditItem({ listId, itemId });
