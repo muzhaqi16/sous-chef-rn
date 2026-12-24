@@ -405,6 +405,22 @@ describe("someone else's recipe", () => {
     expect(headerOffers(recipesTestIDs.forkButton)).toBe(false);
     expect(headerOffers(recipesTestIDs.reportButton)).toBe(false);
   });
+
+  it.each([
+    { status: 'PUBLISHED', saved: null, offered: true },
+    { status: 'DRAFT', saved: null, offered: false },
+    { status: 'PENDING_REVIEW', saved: null, offered: false },
+    { status: 'DRAFT', saved: { folder: null }, offered: true },
+  ] as const)(
+    'offers saving when $status and saved as $saved: $offered',
+    async ({ status, saved, offered }) => {
+      await openRecipe({ recipe: answerOf({ status }), saved });
+
+      expect(headerOffers(recipesTestIDs.heartButton)).toBe(offered);
+      expect(headerOffers(recipesTestIDs.folderButton)).toBe(offered);
+      expect(headerOffers(recipesTestIDs.forkButton)).toBe(true);
+    },
+  );
 });
 
 describe('saving it', () => {
@@ -434,7 +450,7 @@ describe('saving it', () => {
     );
     await openRecipe(
       {
-        seed: [anAccount(), aRecipe({ id: 'recipe-1', name: 'Lasagna' })],
+        seed: [anAccount(), aRecipe(LASAGNA)],
         awaitRead: false,
         realLinks: true,
       },

@@ -172,8 +172,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
         </View>
       )}
 
-      {/* Only the author sees a recipe that is not published; with no account
-          none ever is. */}
+      {/* With no account no recipe is ever published, so none is marked a draft. */}
       {status === 'DRAFT' && !withoutAccount && (
         <View style={styles.status}>
           <View style={styles.metaLine}>

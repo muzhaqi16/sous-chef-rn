@@ -5,7 +5,10 @@ import type { Unit } from '#entities/unit/domain/unit';
 import type { DataAttributionValue } from '#types/attribution';
 import type { RecipeCategory } from './recipeCategories';
 
-/** Who can see a recipe: its author alone, a moderator too, or everyone. */
+/**
+ * Who can see a recipe: until it is published, its author, a moderator and the
+ * members of a home whose meal plan or template names it; then everyone.
+ */
 export type RecipeStatus = 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED';
 
 /** Where the author's last edit to a published recipe stands. */

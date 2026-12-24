@@ -34,6 +34,8 @@ interface ReviewSectionProps {
   userReview: RecipeReview | null;
   hasReviewed: boolean;
   isOwnRecipe: boolean;
+  /** Whether a first review is taken: the API refuses one until it is published. */
+  canReview: boolean;
   createReview: (rating: number, comment?: string) => Promise<void>;
   updateReview: (reviewId: string, changes: ReviewChanges) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
@@ -56,6 +58,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   userReview,
   hasReviewed,
   isOwnRecipe,
+  canReview,
   createReview,
   updateReview,
   deleteReview,
@@ -92,7 +95,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
     );
   };
 
-  if (isOwnRecipe) return null;
+  if (isOwnRecipe || (!canReview && reviews.length === 0)) return null;
 
   return (
     <View>
@@ -126,7 +129,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
             onDelete={handleDelete}
           />
         </View>
-      ) : (
+      ) : canReview ? (
         <Button
           variant="outline"
           icon="create-outline"
@@ -134,7 +137,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
           onPress={() => setSheetVisible(true)}
           style={styles.writeButton}
         />
-      )}
+      ) : null}
       {/* Other reviews */}
       {otherReviews.length > 0 && (
         <View style={styles.reviewsList}>
