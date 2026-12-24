@@ -568,7 +568,8 @@ one by deleting features, in this order:
 4. **Edit the wiring** that names them: `FEATURE_ORDER` and the file lists in
    `eslint/`, the registries in `src/features/`, `src/navigation/`,
    `src/i18n/localeTypes.ts`, `src/store/sessionScopedStores.ts`, `App.tsx`,
-   `src/bootstrap/`, and `src/services/` for sign-in and push.
+   `src/bootstrap/`, `src/graphql/operations/` (`item` uses `catalog`'s
+   fragments), and `src/services/` for sign-in and push.
 5. **Remove the links.** Delete each gone route's method in
    `src/hooks/navigation/`, and the compiler lists its callers. It cannot list a
    button that opens a part navigation fills in: a recipe's calendar button

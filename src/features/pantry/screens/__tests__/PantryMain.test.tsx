@@ -1,6 +1,7 @@
 import {
   act,
   fireEvent,
+  renderHook,
   screen,
   userEvent,
   within,
@@ -36,7 +37,11 @@ import { todayKey } from '#utils/dateUtils';
 import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import {
+  startTutorialSession,
+  tutorialSession,
+  useTutorialSession,
+} from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
@@ -495,7 +500,8 @@ describe('the list', () => {
 });
 
 describe('arriving on the tab', () => {
-  it('asks to turn notifications on where the pantry holds dated food', async () => {
+  it('asks to turn notifications on where the pantry holds dated food, which holds back the tour', async () => {
+    startTutorialSession();
     osNotificationPermission({ allowed: false });
     const alert = jest
       .spyOn(alertService, 'alert')
@@ -509,6 +515,10 @@ describe('arriving on the tab', () => {
       tNotifications('notifications.expiryAsk.message', { item: 'Milk' }),
       expect.anything(),
     );
+    // The session's one unasked slot, which a tour shows only while it is free.
+    expect(
+      renderHook(() => useTutorialSession()).result.current.unprompted,
+    ).not.toBeNull();
     alert.mockRestore();
   });
 

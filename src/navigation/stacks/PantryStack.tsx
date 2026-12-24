@@ -14,9 +14,9 @@ const PantryMainScreen: React.FC = () => (
 );
 
 // Single-screen stack: the Pantry tab's main screen. Its detail/sub screens
-// are registered as siblings of `Home` (see features/pantry/screens/
-// registration.ts) so a pushed detail screen covers the tab navigator and the
-// floating tab bar is structurally absent on it.
+// are registered as siblings of `Home` (features/pantry/screens/registration.ts
+// and navigation/composedScreens.tsx) so a pushed detail screen covers the tab
+// navigator and the floating tab bar is structurally absent on it.
 export const PantryStack = createNativeStackNavigator({
   screenOptions: ({ theme }) => stackScreenOptions(theme),
   // Top safe-area inset for the main screen (Home opts out of the inset and
