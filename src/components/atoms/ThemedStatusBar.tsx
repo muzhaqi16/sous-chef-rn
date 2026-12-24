@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { StatusBar } from 'react-native';
 import { UnistylesRuntime, useUnistyles } from 'react-native-unistyles';
-import { useIsHydrated, useTheme } from '#store/useAppStore';
+import { useTheme } from '#store/displaySettings';
+import { useIsHydrated } from '#store/useAppStore';
 import { Telemetry } from '#services/telemetry';
 import { WindowBackground } from '#native/WindowBackground';
 import { ThemePreference } from '#store/slices/preferenceTypes';

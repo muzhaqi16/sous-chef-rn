@@ -4,7 +4,7 @@ import {
   UnistyleDependency,
   UnistylesRuntime,
 } from 'react-native-unistyles';
-import { watchDisplaySettings } from '#store/preferenceAccessors';
+import { watchDisplaySettings } from '#store/displaySettings';
 
 // A display setting changes the runtime's theme at once, but Unistyles tells
 // React in a later JS task (react-native-unistyles 3.9.1; native, no probe). The

@@ -22,7 +22,7 @@ module.exports = importBanRule({
       messageId: 'zustand',
       target: /^zustand(?:\/|$)/,
       message:
-        'Zustand is imported only in a store folder: read state through a named hook from `#store/useAppStore`, so replacing the store library stops at the store.',
+        'Zustand is imported only in a store folder: read state through a named hook from `#store/useAppStore` or `#store/displaySettings`, so replacing the store library stops at the store.',
     },
     IMPORTED_STORE,
   ],

@@ -4,14 +4,14 @@ State is read through a named store hook or accessor; Zustand, `useAppStore` and
 
 ## Reports
 
-- Zustand is imported only in a store folder: read state through a named hook from `#store/useAppStore`, so replacing the store library stops at the store.
+- Zustand is imported only in a store folder: read state through a named hook from `#store/useAppStore` or `#store/displaySettings`, so replacing the store library stops at the store.
 - Call a named hook from `#store/useAppStore`, not `useAppStore(selector)` or `useStore(selector)`: the store's shape stays inside `src/store/`. Add the named hook there if none fits.
 - Outside React, read or change state through a named reader or action exported by `#store`, not a store's `getState()`, `setState()` or `subscribe()`: those are Zustand's API, so a store swap would reach this file. Add one there if none fits.
 - With `importedStore`: A store itself (`useAppStore`, a feature's `use…Store`) is imported only in a store folder: import the named hook or accessor that reads what you need, and add it to the store if none fits.
 
 ## Use instead
 
-In React, a named hook exported by `#store/useAppStore`. Outside React, a named reader or action exported by `#store` (`isOnline()`, `setUser(user)`), which reads `getState()` inside the store. Add one there if none fits.
+In React, a named hook exported by `#store/useAppStore`, or by `#store/displaySettings` for how the app looks. Outside React, a named reader or action exported by `#store` (`isOnline()`, `setUser(user)`), which reads `getState()` inside the store. Add one there if none fits.
 
 ## Why
 

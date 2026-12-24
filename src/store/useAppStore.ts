@@ -13,11 +13,6 @@ import {
 } from './slices/networkSlice';
 import { hasUploadUnderWay } from './deviceProfile';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
-import {
-  useDisplayStore,
-  type DisplayActions,
-  type DisplaySettings,
-} from './displayStore';
 
 /** What the named hooks below are built on: a selection without one gets one here. */
 export function useAppStore<T>(
@@ -126,19 +121,6 @@ const selectNavigationUtils = (state: RootState) => ({
   setOnboarded: state.setOnboarded,
 });
 
-const selectThemePreferences = (state: DisplaySettings & DisplayActions) => ({
-  theme: state.theme,
-  setTheme: state.setTheme,
-  primaryColorOverride: state.primaryColorOverride,
-  densityPreference: state.densityPreference,
-  fontScalePreference: state.fontScalePreference,
-  highContrast: state.highContrast,
-  setPrimaryColorOverride: state.setPrimaryColorOverride,
-  setDensityPreference: state.setDensityPreference,
-  setFontScalePreference: state.setFontScalePreference,
-  setHighContrast: state.setHighContrast,
-});
-
 /** The person using the app, who owns its rows: an account, or no account. */
 export const useUser = () => useAppStore(selectUser);
 export const useUserId = () => useAppStore(selectUserId);
@@ -198,11 +180,6 @@ export const useVerificationSkipped = () =>
   useAppStore(selectVerificationSkipped);
 export const useHasUnverifiedEmail = () =>
   useAppStore(selectHasUnverifiedEmail);
-export const useTheme = () => useDisplayStore(state => state.theme);
-export const useFontScalePreference = () =>
-  useDisplayStore(state => state.fontScalePreference);
-export const useShowNavigationLabels = () =>
-  useDisplayStore(state => state.showNavigationLabels);
 export const useShowTutorials = () => useAppStore(selectShowTutorials);
 /** The account's currency as mirrored; empty until the account says. */
 export const useStoredCurrency = () => useAppStore(selectPreferredCurrency);
@@ -221,8 +198,6 @@ export const useShoppingListState = () =>
 export const useHomeState = () => useAppStore(useShallow(selectHomeState));
 export const useNavigationUtils = () =>
   useAppStore(useShallow(selectNavigationUtils));
-export const useThemePreferences = () =>
-  useDisplayStore(useShallow(selectThemePreferences));
 
 /** The device holds a session's tokens, whether or not its user is known yet. */
 export const useHoldsSessionTokens = () => useAppStore(holdsSessionTokens);
@@ -293,14 +268,6 @@ export const usePendingDeepLinkAction = () =>
 export const useClearPendingDeepLinkAction = () =>
   useAppStore(state => state.clearPendingDeepLinkAction);
 
-/** The person keeps haptic feedback on. */
-export const useHapticFeedbackOn = () =>
-  useDisplayStore(state => state.hapticFeedbackEnabled);
-
-/** Records whether the phone asks for higher contrast. */
-export const useSetPhoneAsksHighContrast = () =>
-  useDisplayStore(state => state.setPhoneAsksHighContrast);
-
 /** Whether usage data may name this device: the answer given, or its default. */
 export const useUsageDataConsent = () => useAppStore(effectiveUsageConsent);
 
@@ -312,6 +279,3 @@ export const useUsageDataUnanswered = () =>
       state.usageOptInRequired &&
       state.userConsent === null,
   );
-
-/** Core data has loaded app-wide, so reference data may warm. */
-/** When the held brands were fetched; null when they are due again. */

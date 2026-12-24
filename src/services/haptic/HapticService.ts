@@ -7,7 +7,7 @@ import {
   isHapticFeedbackOn,
   setHapticFeedbackOn,
   watchHapticFeedback,
-} from '#store/preferenceAccessors';
+} from '#store/displaySettings';
 import { logger } from '#utils/environment';
 
 /**

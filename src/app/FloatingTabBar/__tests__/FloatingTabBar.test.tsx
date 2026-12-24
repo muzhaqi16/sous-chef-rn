@@ -25,7 +25,7 @@ import { navigationRef } from '#services/NavigationService';
 import { renderScreenOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { FloatingTabBar } from '../FloatingTabBar';
 import type { TabAppearance } from '#features/types';
-import { setNavigationLabelsShown } from '#store/accessors';
+import { setNavigationLabelsShown } from '#store/displaySettings';
 import { TAB_BAR_HEIGHT, getTabBarBottomOffset } from '#constants/layout';
 import { withTiming } from 'react-native-reanimated';
 import { SHEET } from '#constants/animations';

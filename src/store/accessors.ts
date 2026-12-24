@@ -1,5 +1,4 @@
 import type { MirroredSettings } from '#domain/serverSettings';
-import { useDisplayStore } from './displayStore';
 import { useStore } from './index';
 import { viewerOf } from './slices/authSlice';
 import { effectiveUsageConsent } from './slices/telemetrySlice';
@@ -97,11 +96,6 @@ export const takePantryScrollToTop = (): boolean => {
   if (!store.pendingPantryScrollToTop) return false;
   store.setPendingPantryScrollToTop(false);
   return true;
-};
-
-/** Shows or hides the tab bar's labels. */
-export const setNavigationLabelsShown = (shown: boolean): void => {
-  useDisplayStore.getState().setShowNavigationLabels(shown);
 };
 
 /** Records the person's answer: usage data names this device, or does not. */

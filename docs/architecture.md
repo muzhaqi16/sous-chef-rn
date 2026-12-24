@@ -579,6 +579,10 @@ Grouped hooks (`usePantryState`, `useHomeState`, `useNavigationUtils`, …) use
 `useShallow` internally, so destructuring several related values costs one
 subscription.
 
+How the app looks (theme, text size, haptics) is read from
+`#store/displaySettings`, in React and outside it. It is its own module so that
+showing text does not load the session's store.
+
 A selection with no named hook gets one, added to `#store/useAppStore`; outside
 React, a named reader or action goes in the store's accessor files. Nothing
 outside the store folders imports a store itself (`useAppStore`, `useStore`,

@@ -1106,13 +1106,11 @@ const overrides = [
     ],
     rules: {
       'no-restricted-imports': restrictedImports({
-        add: [
-          {
-            name: '#store/useAppStore',
-            message:
-              'An atom or molecule takes state as props; it does not read the store. If it genuinely needs application state it is an organism — move it to src/components/organisms/.',
-          },
-        ],
+        add: ['#store/useAppStore', '#store/displaySettings'].map(name => ({
+          name,
+          message:
+            'An atom or molecule takes state as props; it does not read the store. If it genuinely needs application state it is an organism — move it to src/components/organisms/.',
+        })),
       }),
     },
   },

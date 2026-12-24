@@ -160,8 +160,9 @@ old code moves when a change touches it. Map, folder roles and reasoning:
   a hook that returns it or null; one that changes a single condition is read
   where that condition is.
 - **Server owns it → the replica's rows for a scope it holds, Apollo for the
-  rest; else Zustand** via `#store/useAppStore`'s named hooks, never a
-  whole-store subscription. A context only for what a subtree passes down.
+  rest; else Zustand** via the named hooks of `#store/useAppStore`, or
+  `#store/displaySettings` for how the app looks, never a whole-store
+  subscription. A context only for what a subtree passes down.
 
 ## TypeScript & comments
 
