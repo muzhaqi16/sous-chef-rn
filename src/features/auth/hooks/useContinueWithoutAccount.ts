@@ -23,7 +23,7 @@ export function useContinueWithoutAccount(): {
   isUploadUnderWay: boolean;
   onContinue: () => void;
 } | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const offered = useFeatureFlag('useWithoutAccount');
   const started = useUsesWithoutAccount();
   const isUploadUnderWay = useUploadUnderWay();

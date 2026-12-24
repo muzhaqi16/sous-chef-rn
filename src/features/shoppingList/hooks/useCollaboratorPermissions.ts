@@ -20,7 +20,7 @@ export interface CollabPermissions {
  * the change took, `false` when refused — the refusal already alerted.
  */
 export function useCollaboratorPermissions(shoppingListId: string) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [updateRoleMutation] = useMutation(UpdateCollaboratorRoleDocument);
   const [updatePermissionsMutation] = useMutation(
     UpdateCollaboratorPermissionsDocument,

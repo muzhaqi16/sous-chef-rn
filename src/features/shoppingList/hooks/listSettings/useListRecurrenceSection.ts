@@ -21,7 +21,7 @@ export function useListRecurrenceSection({
   runSaving,
   openList,
 }: ListRecurrenceOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [showPatternPicker, setShowPatternPicker] = useState(false);
   const {
     setRecurring,

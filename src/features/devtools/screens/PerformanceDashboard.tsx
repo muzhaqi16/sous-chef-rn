@@ -20,7 +20,7 @@ import { MemoryCard } from '#features/devtools/components/MemoryCard';
 import { EmptyState } from '#components/molecules/EmptyState';
 
 export const PerformanceDashboard: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   const canAccessDevTools = useCanAccessDevTools();
   const {
     refreshing,

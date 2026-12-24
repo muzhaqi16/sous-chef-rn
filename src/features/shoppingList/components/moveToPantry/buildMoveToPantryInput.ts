@@ -19,13 +19,13 @@ type AmountField = 'unitValue' | 'quantityInput' | 'packageSizeInput';
 /** The move to send, or the field stating a fact the amount still lacks. */
 export type MoveToPantryBuild =
   | { input: MoveToPantryInput }
-  | { missing: { field: AmountField; key: TranslationKey } };
+  | { missing: { field: AmountField; key: TranslationKey<'shoppingList'> } };
 
 /** The field stating a fact the amount still lacks, and what it says. */
 function missingFactField(
   missing: IntakeField,
   statedTheOtherWay: boolean,
-): { field: AmountField; key: TranslationKey } {
+): { field: AmountField; key: TranslationKey<'shoppingList'> } {
   switch (missing) {
     case 'unit':
       return { field: 'unitValue', key: 'moveToPantry.selectUnitError' };

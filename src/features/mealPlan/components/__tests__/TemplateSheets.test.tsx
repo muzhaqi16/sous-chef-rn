@@ -64,7 +64,7 @@ describe('TemplateSheets', () => {
   it('opens a picked template in place of the browser, offering its owner every action', async () => {
     await pick();
 
-    expect(screen.queryByText('Browse Templates')).toBeNull();
+    expect(screen.queryByText('Browse templates')).toBeNull();
     expect(shown(mealPlanTestIDs.templatePreviewEditButton)).toBe(true);
     expect(shown(mealPlanTestIDs.templatePreviewDuplicateButton)).toBe(true);
     expect(shown(mealPlanTestIDs.templatePreviewDeleteButton)).toBe(true);
@@ -115,7 +115,7 @@ describe('TemplateSheets', () => {
     );
     const [title, message, buttons] =
       jest.mocked(alertService.alert).mock.lastCall ?? [];
-    expect(title).toBe('Delete Template');
+    expect(title).toBe('Delete template');
     expect(message).toContain('Weekly Healthy');
 
     act(() => buttons?.find(b => b.style === 'cancel')?.onPress?.());
@@ -141,7 +141,7 @@ describe('TemplateSheets', () => {
       screen.getByTestId(mealPlanTestIDs.templatePreviewDuplicateButton),
     );
     const name = screen.getByTestId(mealPlanTestIDs.templateDuplicateNameInput);
-    expect(name.props.value).toBe('Weekly Healthy (Copy)');
+    expect(name.props.value).toBe('Weekly Healthy (copy)');
     await user.clear(name);
     await user.type(name, '  Spring Week ');
     await user.press(

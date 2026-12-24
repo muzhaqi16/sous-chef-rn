@@ -8,7 +8,7 @@ import { MetricCard, MetricPanel, MetricRow } from './MetricCard';
 export const StartupCard: React.FC<{ metrics: StartupMetrics }> = ({
   metrics,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   if (metrics.nativeLaunch === null && metrics.bundleLoad === null) return null;
 
   return (

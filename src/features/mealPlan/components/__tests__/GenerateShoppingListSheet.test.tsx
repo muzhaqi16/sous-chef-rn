@@ -5,13 +5,16 @@ import {
   fireEvent,
   screen,
   userEvent,
+  within,
 } from '@testing-library/react-native';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { GenerateShoppingListSheet } from '../GenerateShoppingListSheet';
+
+const t = translateIn('mealPlan');
 
 type SheetProps = React.ComponentProps<typeof GenerateShoppingListSheet>;
 
@@ -57,11 +60,21 @@ describe('GenerateShoppingListSheet', () => {
     ).toBeTruthy();
   });
 
-  it('renders the destination mode selector', () => {
+  it('asks for a new or an existing list, a new one chosen', () => {
     renderSheet();
-    expect(screen.getByText('Destination')).toBeTruthy();
-    expect(screen.getByText('New List')).toBeTruthy();
-    expect(screen.getByText('Existing List')).toBeTruthy();
+    const destination = within(
+      screen.getByLabelText(t('generateShoppingList.destination')),
+    );
+    expect(
+      destination.getByRole('radio', {
+        name: t('generateShoppingList.newList'),
+      }),
+    ).toBeChecked();
+    expect(
+      destination.getByRole('radio', {
+        name: t('generateShoppingList.existingList'),
+      }),
+    ).not.toBeChecked();
   });
 
   it('names the sheet', () => {
@@ -105,13 +118,13 @@ describe('GenerateShoppingListSheet', () => {
 
   it('shows custom name input in "new" mode', () => {
     renderSheet();
-    expect(screen.getByText('List Name (optional)')).toBeTruthy();
+    expect(screen.getByText('List name (optional)')).toBeTruthy();
   });
 
   it('shows existing lists when switching to "existing" mode', async () => {
     const user = userEvent.setup();
     renderSheet();
-    await user.press(screen.getByText('Existing List'));
+    await user.press(screen.getByText('Existing list'));
     expect(screen.getByText('Select a list')).toBeTruthy();
     expect(screen.getByText('Weekly Groceries')).toBeTruthy();
     expect(screen.getByText('Party Supplies')).toBeTruthy();
@@ -121,7 +134,7 @@ describe('GenerateShoppingListSheet', () => {
     useStore.setState({ apiReachable: false, isOnline: false });
     const user = userEvent.setup();
     renderOnDevice(sheet());
-    await user.press(screen.getByText('Existing List'));
+    await user.press(screen.getByText('Existing list'));
     expect(screen.queryByText(t('generateShoppingList.noLists'))).toBeNull();
 
     act(() => {
@@ -169,7 +182,7 @@ describe('GenerateShoppingListSheet', () => {
   it('generates into the list picked', async () => {
     const user = userEvent.setup();
     renderSheet();
-    await user.press(screen.getByText('Existing List'));
+    await user.press(screen.getByText('Existing list'));
     await user.press(screen.getByText('Party Supplies'));
     await user.press(generateButton());
     expect(defaultProps.onGenerate).toHaveBeenCalledWith({
@@ -182,7 +195,7 @@ describe('GenerateShoppingListSheet', () => {
   it('asks for a list on the field when generating into one with none picked', async () => {
     const user = userEvent.setup();
     renderSheet();
-    await user.press(screen.getByText('Existing List'));
+    await user.press(screen.getByText('Existing list'));
     const pickAList = t('generateShoppingList.selectListLabel');
     expect(screen.getAllByText(pickAList)).toHaveLength(1);
 
@@ -206,7 +219,7 @@ describe('GenerateShoppingListSheet', () => {
       ),
       'Party',
     );
-    await user.press(screen.getByText('Existing List'));
+    await user.press(screen.getByText('Existing list'));
 
     view.rerender(sheet({ visible: false }));
     view.rerender(sheet());

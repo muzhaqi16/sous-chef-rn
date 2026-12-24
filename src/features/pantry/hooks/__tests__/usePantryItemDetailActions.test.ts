@@ -9,7 +9,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
@@ -21,6 +21,8 @@ import {
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { usePantryItemDetailActions } from '../usePantryItemDetailActions';
+
+const t = translateIn('pantry');
 
 type Params = Parameters<typeof usePantryItemDetailActions>[0];
 

@@ -42,7 +42,7 @@ function dietTagsOf(diets: RecipeDiets): PickerDietTag[] {
 
 function pickerRecipeOf(
   result: FoundResult,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): PickerRecipe {
   const found = result.source === 'recipe' ? result.recipe : result.hit;
   return {
@@ -62,7 +62,7 @@ function pickerRecipeOf(
  * supersedes the one in flight.
  */
 export const useRecipeTextSearch = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { textPage, notePicked } = useRecipeSearchPages();
   const generationRef = useRef(0);
   // Kept as the API returned them: the copy is written below, while rendering,

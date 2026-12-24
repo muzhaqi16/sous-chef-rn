@@ -169,7 +169,7 @@ describe('ListTemplate', () => {
             {
               key: `edit-${id}`,
               icon: 'pencil-outline',
-              labelKey: 'labels.edit',
+              label: 'Edit',
               onPress: () => undefined,
             },
           ],

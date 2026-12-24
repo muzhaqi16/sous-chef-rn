@@ -7,6 +7,7 @@ import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import { filterByTerm, type Accessor } from '#hooks/search/useLocalSearch';
 import { unitWords } from '#utils/formatQuantity';
+import { rankUnits } from '#features/catalog/utils/unitSpelling';
 
 /** A unit as a picker lists it, from the device's units or the server's search. */
 export type UnitItem = Pick<Unit, 'id' | 'name' | 'symbol' | 'type'>;
@@ -45,9 +46,10 @@ export function useUnitAutocomplete() {
 
   const getResults = (): UnitItem[] => {
     if (debouncedSearchTerm && debouncedSearchTerm.length >= 2) {
-      return (searchData?.searchUnits ?? []).flatMap(
+      const found = (searchData?.searchUnits ?? []).flatMap(
         ({ id }) => unitIndex.get(id) ?? [],
       );
+      return rankUnits(found, debouncedSearchTerm);
     }
     return [];
   };
@@ -57,7 +59,7 @@ export function useUnitAutocomplete() {
   const fallbackItems: UnitItem[] = units ? [...units] : [];
 
   const filterFallback = (term: string, items: UnitItem[]): UnitItem[] => {
-    return [...filterByTerm(items, term, UNIT_SEARCH_KEYS)];
+    return rankUnits(filterByTerm(items, term, UNIT_SEARCH_KEYS), term);
   };
 
   const autocomplete = useAutocompleteSearch<UnitItem>({

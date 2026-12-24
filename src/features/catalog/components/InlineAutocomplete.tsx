@@ -20,7 +20,7 @@ import { Text } from '#components/atoms/Text';
 import { Divider } from '#components/atoms/Divider';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { useFieldAccessibility } from '#hooks/ui/useFieldAccessibility';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
 /** Tallest the suggestion list is allowed to get; mirrored in `suggestionsContainer`. */
 const DROPDOWN_MAX_HEIGHT = 220;
@@ -193,7 +193,7 @@ export function InlineAutocomplete<T>({
   };
 
   const variantStyles = styles.useVariants({ error: !!error });
-  const fieldAccessibility = useFieldAccessibility({ label, required, error });
+  const field = useLabelledField({ label, required, error });
 
   return (
     <>
@@ -201,7 +201,11 @@ export function InlineAutocomplete<T>({
           Android view flattening pruned it, the overlay would lose its stacking. */}
       <View style={variantStyles.container} collapsable={false}>
         <View style={variantStyles.labelled}>
-          {label ? <Label required={required}>{label}</Label> : null}
+          {label ? (
+            <Label required={required} {...field.labelProps}>
+              {label}
+            </Label>
+          ) : null}
           <View style={variantStyles.inputContainer}>
             <ThemedTextInput
               style={variantStyles.input}
@@ -213,7 +217,7 @@ export function InlineAutocomplete<T>({
               onFocus={handleFocus}
               autoCapitalize={autoCapitalize}
               testID={testID}
-              {...fieldAccessibility}
+              {...field.inputProps}
               ref={node => assignRef(chaining?.inputRef, node)}
               returnKeyType={chaining?.returnKeyType}
               onSubmitEditing={chaining?.onSubmitEditing}
@@ -360,7 +364,10 @@ const styles = StyleSheet.create(theme => ({
   scrollView: {
     flex: 1,
   },
-  suggestion: {},
+  suggestion: {
+    minHeight: theme.sizes.touchTarget.min,
+    justifyContent: 'center',
+  },
   note: {
     padding: theme.spacing.md,
   },

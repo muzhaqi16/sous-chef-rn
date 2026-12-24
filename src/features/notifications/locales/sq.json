@@ -94,7 +94,7 @@
         "RECIPE_COOKED": "Receta u gatua",
         "RECIPE_SAVED": "Receta u ruajt",
         "LIST_REMINDER": "Kujtesë blerjesh",
-        "SHARED_LIST_CHANGED": "Ndryshime në një listë të ndarë",
+        "SHARED_LIST_CHANGED": "Lista e blerjeve u përditësua",
         "MEAL_PLAN_REMINDER": "Vaktet e sotme",
         "COOKING_REMINDER": "Koha për të filluar gatimin",
         "RECIPE_RECOMMENDATIONS": "Receta për qilarin tënd",
@@ -171,9 +171,13 @@
         "listReminder_other": "{{listName}} ka {{count}} artikuj për të blerë",
         "listReminderEmpty": "Kujtesa jote për {{listName}}",
         "listReminderGeneric": "Ke një kujtesë për listën e blerjeve",
-        "sharedListChanged_one": "{{names}} bëri ndryshime në {{listName}}",
-        "sharedListChanged_other": "{{names}} bënë ndryshime në {{listName}}",
-        "sharedListChangedNoActor": "{{listName}} ka ndryshime të reja",
+        "sharedListChanged_one": "{{names}} bëri ndryshime në \"{{listName}}\"",
+        "sharedListChanged_other": "{{names}} bënë ndryshime në \"{{listName}}\"",
+        "sharedListChangedOnce_one": "{{names}} bëri 1 ndryshim në \"{{listName}}\"",
+        "sharedListChangedOnce_other": "{{names}} bënë 1 ndryshim në \"{{listName}}\"",
+        "sharedListChangedMany_one": "{{names}} bëri {{changeCount}} ndryshime në \"{{listName}}\"",
+        "sharedListChangedMany_other": "{{names}} bënë {{changeCount}} ndryshime në \"{{listName}}\"",
+        "sharedListChangedNoActor": "\"{{listName}}\" ka ndryshime të reja",
         "mealPlanReminder": "Planifikuar për sot: {{names}}",
         "mealPlanReminderCount_one": "{{count}} vakt i planifikuar për sot",
         "mealPlanReminderCount_other": "{{count}} vakte të planifikuara për sot",
@@ -223,5 +227,8 @@
     "urgent": "🚨 Urgjente",
     "yesterday": "Dje",
     "older": "Më të vjetra"
+  },
+  "invitationAcceptance": {
+    "unavailableHere": "Hape këtë ftesë nga njoftimi i saj, ose nga email-i që të dërguam, për ta pranuar."
   }
 }

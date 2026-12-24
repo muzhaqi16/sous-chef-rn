@@ -21,6 +21,7 @@ import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useWeekPlannerOffer } from '#features/mealPlan/hooks/useWeekPlannerOffer';
 import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
+import { useSetNutritionGoals } from '#features/mealPlan/screens/useSetNutritionGoals';
 import { useActiveMealPlan } from './useActiveMealPlan';
 import { useMealPlanItemHandlers } from './useMealPlanItemHandlers';
 import { useMealPlanGuide } from './useMealPlanGuide';
@@ -56,7 +57,7 @@ const noop = () => {};
 /** The chrome a plan-less Meal Plan shows, before the DeferredScreen gate and
  *  again while the plan list is still arriving; only the second is the screen. */
 const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   // The loaded header and strip over the plan it opens on: the pick, else the
   // current plan (`useActiveMealPlan`).
   const selectedMealPlanId = useSelectedMealPlanId();
@@ -105,7 +106,7 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
 /** Gates the heavy work behind DeferredScreen: the skeleton paints instantly and
  *  MealPlanMainInner mounts on the deferred re-render. */
 export const MealPlanMain: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <HeldDataGate
       header={{ variant: 'tab', title: t('labels.mealPlan') }}
@@ -124,7 +125,7 @@ export const MealPlanMain: React.FC = () => {
  * Only mounts after isReady is true, so the skeleton paints instantly.
  */
 const MealPlanMainInner: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { toCreateMealPlan, toMealTemplateBuilder, toWeekPlanner } =
     useAppNavigation();
   const { setOverlayOpen } = useTabBarSetters();
@@ -161,6 +162,9 @@ const MealPlanMainInner: React.FC = () => {
   });
   const { activePlanId, mealPlan: activeMealPlan, meals, refetch } = plan;
   const figures = useMealPlanFigures(activePlanId);
+  const setGoals = useSetNutritionGoals(
+    activeMealPlan?.dietaryProfileId ?? null,
+  );
 
   // Lifecycle: perf tracking
   useTabScreenLifecycle({
@@ -221,13 +225,14 @@ const MealPlanMainInner: React.FC = () => {
     sheets,
   });
 
+  const createPlan = () => toCreateMealPlan();
+
   // Always registered, so the `+` says why it cannot add rather than doing
-  // nothing. Until the plan is known the add waits, as one Today handed over does.
+  // nothing. Until the plan is known the add waits, as one Today handed over
+  // does; with no plan it starts one, whose form hands the add back.
+  const mealNeedsPlan = plansState === 'empty';
   const mealAdd = (() => {
-    if (permissions.canEdit) return { pending: false };
-    if (plansState === 'empty') {
-      return { disabledReason: t('mealPlan.addNeedsPlan'), pending: false };
-    }
+    if (permissions.canEdit || mealNeedsPlan) return { pending: false };
     if (activeMealPlan) {
       return { disabledReason: t('mealPlan.noAddPermission'), pending: false };
     }
@@ -241,7 +246,10 @@ const MealPlanMainInner: React.FC = () => {
       key: 'meal',
       label: t('mealTemplateBuilder.addMeal'),
       icon: 'add',
-      onPress: () => openAddMeal(),
+      onPress: () => {
+        if (mealNeedsPlan) toCreateMealPlan({ thenAddMeal: true });
+        else openAddMeal();
+      },
       ...mealAdd,
     },
   ]);
@@ -259,7 +267,7 @@ const MealPlanMainInner: React.FC = () => {
     loading: plansLoading,
     setSelectedMealPlanId: (id: string) => setSelectedMealPlanId(id),
     closeSelector,
-    toCreateMealPlan,
+    toCreateMealPlan: createPlan,
     onCreateFromTemplate: () => sheets.open({ type: 'templates' }),
     onCreateTemplate: () => toMealTemplateBuilder(),
     listHeader:
@@ -277,7 +285,7 @@ const MealPlanMainInner: React.FC = () => {
     noPlans: mealPlans.length === 0 && plansState === 'empty',
     canEdit: permissions.canEdit,
     paused: sheets.active?.type === 'addMeal',
-    onCreatePlan: offersPlanner ? planWeekInView : toCreateMealPlan,
+    onCreatePlan: offersPlanner ? planWeekInView : createPlan,
     onAddMeal: () => openAddMeal(),
   });
 
@@ -313,7 +321,7 @@ const MealPlanMainInner: React.FC = () => {
           <DataStateView state={plansState} onRetry={handleRetryPlans} />
         ) : (
           <MealPlanEmptyState
-            onCreatePlan={toCreateMealPlan}
+            onCreatePlan={createPlan}
             onCreateFromTemplate={() => sheets.open({ type: 'templates' })}
             onPlanDinners={offersPlanner ? planWeekInView : undefined}
             measureMain={{
@@ -369,6 +377,7 @@ const MealPlanMainInner: React.FC = () => {
           onPlanDinners={offersPlannerHere ? planWeekInView : undefined}
           refreshing={refreshing}
           onRefresh={handleRefresh}
+          onSetGoals={setGoals}
         />
       )}
 

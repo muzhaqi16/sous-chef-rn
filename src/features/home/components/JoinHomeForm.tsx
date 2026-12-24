@@ -33,7 +33,7 @@ export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({
   loadingPreview,
   preview,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { control, handleSubmit } = useForm<JoinHomeFormValues>({
     resolver: yupResolver(joinHomeSchema),
     defaultValues: { code: '' },

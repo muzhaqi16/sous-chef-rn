@@ -25,7 +25,7 @@ const Step: React.FC<{ num: number; text: string }> = ({ num, text }) => (
 export const RecipeInstructions: React.FC<RecipeInstructionsProps> = ({
   instructions,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   if (!instructions || instructions.length === 0) return null;
 
   return (

@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ManageFolderSheet } from '../ManageFolderSheet';
+
+const t = translateIn('recipes');
 
 const renderSheet = (
   overrides: Partial<React.ComponentProps<typeof ManageFolderSheet>> = {},
@@ -12,12 +14,10 @@ const renderSheet = (
       onDismiss={jest.fn()}
       managingFolder="Dinner"
       otherFolders={['Breakfast']}
-      showDeleteConfirm={false}
-      onShowDeleteConfirm={jest.fn()}
       onRenameConfirm={jest.fn()}
       onDeleteConfirm={jest.fn()}
       onClose={jest.fn()}
-      folderActionLoading={false}
+      folderAction={null}
       canRename
       canDelete
       {...overrides}
@@ -35,13 +35,6 @@ const renameTo = async (name: string) => {
   await act(async () => undefined);
 };
 
-describe('ManageFolderSheet delete confirmation', () => {
-  it('names the folder it is about to delete', () => {
-    renderSheet({ showDeleteConfirm: true });
-    expect(screen.getByText('Delete Dinner?')).toBeTruthy();
-  });
-});
-
 describe('ManageFolderSheet rename', () => {
   it('says on the field that a name is needed, and renames nothing', async () => {
     const onRenameConfirm = jest.fn();
@@ -50,6 +43,14 @@ describe('ManageFolderSheet rename', () => {
     await renameTo('   ');
 
     expect(screen.getByText(t('folderPicker.nameRequired'))).toBeTruthy();
+    expect(
+      screen.getByPlaceholderText(t('folderPicker.renamePlaceholder')),
+    ).toHaveProp(
+      'accessibilityLabel',
+      `${t('labels.rename')}, ${t('a11y.fieldError', {
+        error: t('folderPicker.nameRequired'),
+      })}`,
+    );
     expect(onRenameConfirm).not.toHaveBeenCalled();
   });
 
@@ -73,4 +74,23 @@ describe('ManageFolderSheet rename', () => {
 
     expect(onRenameConfirm).toHaveBeenCalledWith('Weeknight');
   });
+
+  // The running control shows a spinner in place of its word.
+  it.each([
+    ['rename', 1],
+    ['delete', 2],
+  ] as const)(
+    'waits on the control of a %s running, and holds the other',
+    (folderAction, renameWords) => {
+      renderSheet({ folderAction });
+
+      expect(screen.getAllByText(t('labels.rename'))).toHaveLength(renameWords);
+      expect(
+        screen.getByRole('button', { name: t('folderPicker.deleteFolder') }),
+      ).toBeDisabled();
+      expect(
+        screen.getByPlaceholderText(t('folderPicker.renamePlaceholder')),
+      ).toBeDisabled();
+    },
+  );
 });

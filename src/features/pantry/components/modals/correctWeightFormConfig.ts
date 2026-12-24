@@ -1,7 +1,10 @@
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import { UNIT_TYPES, type UnitType } from '#domain/measure';
-import { lazyMessage, positiveDecimalRule } from '#utils/validation/common';
+import { positiveDecimalRule } from '#utils/validation/common';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+
+const t = translateIn('pantry');
 
 export interface CorrectWeightFormValues {
   weightInput: string;
@@ -15,7 +18,7 @@ export interface CorrectWeightFormValues {
 
 export const correctWeightSchema: ObjectSchema<CorrectWeightFormValues> =
   object({
-    weightInput: positiveDecimalRule('correctWeight.invalidWeight'),
+    weightInput: positiveDecimalRule(() => t('correctWeight.invalidWeight')),
     unitDisplay: string().defined(),
     selectedUnitId: string().nullable().defined(),
     selectedUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
@@ -26,7 +29,7 @@ export const correctWeightSchema: ObjectSchema<CorrectWeightFormValues> =
       .defined()
       .test(
         'reason-given',
-        lazyMessage('correctWeight.reasonRequired'),
+        () => t('correctWeight.reasonRequired'),
         (value, context: { parent: CorrectWeightFormValues }) =>
           context.parent.definesCount || !!value,
       ),

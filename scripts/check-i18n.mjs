@@ -34,10 +34,9 @@ const isNamespace = value =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * The same DEEP merge `src/i18n/featureLocales.ts` and `#/test-utils/mergedLocales`
- * perform. `Object.assign` is shallow, so a feature contributing `errors.*`
- * REPLACES the core `errors` namespace outright, leaving this gate comparing a
- * tree the app never builds, keyed on whichever file declared it last.
+ * The same DEEP merge `#/test-utils/mergedLocales` performs. `Object.assign` is
+ * shallow, so a feature sharing a key group with core would REPLACE core's
+ * outright, and this gate would never compare the rest of it.
  */
 function deepMergeLocale(base, incoming) {
   const merged = { ...base };

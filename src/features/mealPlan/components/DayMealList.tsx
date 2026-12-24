@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
@@ -25,6 +26,8 @@ interface DayMealListProps {
   onItemPress?: (id: string) => void;
   onDeleteItem?: (id: string) => void;
   onAddMeal?: (mealType?: MealType) => void;
+  /** The calendar, where it scrolls with the meals. */
+  dayPicker?: React.ReactNode;
   listHeader?: React.ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -39,6 +42,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   onItemPress,
   onDeleteItem,
   onAddMeal,
+  dayPicker,
   listHeader,
   refreshing = false,
   onRefresh,
@@ -62,6 +66,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
         ) : undefined
       }
     >
+      {dayPicker ? <View style={styles.dayPicker}>{dayPicker}</View> : null}
       {!!listHeader && listHeader}
       {isEmpty ? (
         <EmptyDayState selectedDate={selectedDate} canAdd={!!onAddMeal} />
@@ -104,6 +109,10 @@ const styles = StyleSheet.create((theme, rt) => ({
     paddingBottom: getScrollClearancePadding(rt.insets.bottom, tabBarHeight),
     gap: theme.layout.stackGap,
   }),
+  // The calendar brings its own gutter, so it steps out of the list's.
+  dayPicker: {
+    marginHorizontal: -theme.layout.pageGutter,
+  },
   contentEmpty: {
     flexGrow: 1,
   },

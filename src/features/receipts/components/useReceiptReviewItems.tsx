@@ -23,7 +23,7 @@ import {
 interface StatusLook {
   icon: IconName;
   tone: IconTone;
-  badge?: { text: TranslationKey; variant: BadgeVariant };
+  badge?: { text: TranslationKey<'receipts'>; variant: BadgeVariant };
 }
 
 const STATUS_LOOK: Readonly<Record<ReceiptRowStatus, StatusLook>> = {
@@ -57,7 +57,7 @@ export function useReceiptReviewItems(
   rows: ReceiptReviewRow[],
   matchFailed: boolean,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const money = useReceiptMoney();
   const { unitNamedBy } = useHeldUnitResolver();
 

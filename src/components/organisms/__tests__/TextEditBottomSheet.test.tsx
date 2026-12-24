@@ -44,14 +44,25 @@ describe('TextEditBottomSheet', () => {
     expect(defaultProps.onClose).toHaveBeenCalled();
   });
 
-  it('renders label when provided', () => {
+  it('shows its label, which names the field', () => {
     render(<TextEditBottomSheet {...defaultProps} label="Your Name" />);
-    expect(screen.getByText('Your Name')).toBeTruthy();
+    expect(screen.getByText('Your Name')).toHaveProp(
+      'nativeID',
+      screen.getByDisplayValue('Test Value').props.accessibilityLabelledBy,
+    );
+    expect(screen.getByDisplayValue('Test Value')).toHaveProp(
+      'accessibilityLabel',
+      'Your Name',
+    );
   });
 
-  it('does not render label when not provided', () => {
+  it('names the field by its title without a label', () => {
     render(<TextEditBottomSheet {...defaultProps} />);
     expect(screen.queryByText('Your Name')).toBeNull();
+    expect(screen.getByDisplayValue('Test Value')).toHaveProp(
+      'accessibilityLabel',
+      'Edit Name',
+    );
   });
 
   it('renders with placeholder text', () => {

@@ -63,7 +63,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
   confirmDisabled = false,
   askPrice = true,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const expiryPlaceholder = useExpiryPlaceholder();
   const money = useMoney();
   const { shoppingListItem, purchasedQuantity } = moveItem;
@@ -149,6 +149,33 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           </View>
         </View>
 
+        {/* Remove from List Toggle */}
+        <View style={styles.toggleSection}>
+          <View style={styles.toggleInfo}>
+            <Text role="bodyStrong">
+              {t('moveToPantry.removeFromShopping')}
+            </Text>
+            <Text
+              role="caption"
+              tone="secondary"
+              style={styles.toggleDescription}
+            >
+              {t('moveToPantry.removeFromShoppingDesc')}
+            </Text>
+          </View>
+          <Controller
+            control={control}
+            name="shouldRemoveFromList"
+            render={({ field }) => (
+              <BaseSwitch
+                accessibilityLabel={t('moveToPantry.removeFromShopping')}
+                value={field.value}
+                onValueChange={field.onChange}
+              />
+            )}
+          />
+        </View>
+
         {/* Package size (Optional) */}
         <View>
           <Controller
@@ -221,7 +248,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
             {form.perUnitPrice != null ? (
               <PerUnitHint
                 price={money(form.perUnitPrice)}
-                unit={lineUnitLabel}
+                unit={form.unitValue.trim()}
                 style={styles.perUnitHint}
               />
             ) : null}
@@ -244,33 +271,6 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
             />
           )}
         />
-
-        {/* Remove from List Toggle */}
-        <View style={styles.toggleSection}>
-          <View style={styles.toggleInfo}>
-            <Text role="bodyStrong">
-              {t('moveToPantry.removeFromShopping')}
-            </Text>
-            <Text
-              role="caption"
-              tone="secondary"
-              style={styles.toggleDescription}
-            >
-              {t('moveToPantry.removeFromShoppingDesc')}
-            </Text>
-          </View>
-          <Controller
-            control={control}
-            name="shouldRemoveFromList"
-            render={({ field }) => (
-              <BaseSwitch
-                accessibilityLabel={t('moveToPantry.removeFromShopping')}
-                value={field.value}
-                onValueChange={field.onChange}
-              />
-            )}
-          />
-        </View>
       </DropdownStack>
     </>
   );

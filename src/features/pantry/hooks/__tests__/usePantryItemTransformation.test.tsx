@@ -6,8 +6,7 @@ import {
   formatPackageBreakdown,
   formatPackageBreakdownFull,
 } from '../usePantryItemTransformation';
-import { changeLanguage } from '#i18n';
-import { getI18n } from '#i18n/config';
+import { changeLanguage, translateIn } from '#i18n';
 import {
   StorageState,
   UnitSystem,
@@ -16,7 +15,7 @@ import {
 
 // The real instance (jest.setup.js initializes it), so these assertions still
 // verify the copy in en.json rather than a stub's echo.
-const t = getI18n().t;
+const t = translateIn('pantry');
 
 describe('formatStorageState', () => {
   it('formats REFRIGERATED as Fridge', () => {

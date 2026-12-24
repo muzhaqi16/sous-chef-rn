@@ -10,7 +10,7 @@ jest.mock('#native/mailApp', () => ({
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { settledInAct } from '#/test-utils/settledInAct';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
@@ -30,6 +30,8 @@ import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { authTestIDs } from '#features/auth/testIDs';
 import { lightTheme } from '#theme/themes';
 import { SignUpScreen } from '../SignUpScreen';
+
+const t = translateIn('auth');
 
 registerMobileSessionHost();
 

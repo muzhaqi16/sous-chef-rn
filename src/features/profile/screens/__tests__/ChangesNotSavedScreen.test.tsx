@@ -10,10 +10,12 @@ import {
   aRefusedWrite,
   type RefusedChange,
 } from '#/test-utils/builders/waitingWrites';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import ChangesNotSavedScreen from '../ChangesNotSavedScreen';
+
+const t = translateIn('profile');
 
 /** The list of changes not saved, once the server refused one to `Boycott`. */
 async function openRefused(refusal: Omit<RefusedChange, 'listId'>) {

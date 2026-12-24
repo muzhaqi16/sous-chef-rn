@@ -3,16 +3,14 @@ import { View } from 'react-native';
 import { Controller, useController, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import {
-  Pressable,
-  PrimaryActivityIndicator,
-} from '#components/atoms/themedComponents';
+import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { RadioRow } from '#components/molecules/RadioRow';
+import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { FormInput } from '#components/atoms/FormInput';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
@@ -27,6 +25,9 @@ import {
   type GenerateShoppingListFormValues,
 } from './generateShoppingListFormConfig';
 import { useGeneratedListNames } from './useGeneratedListNames';
+
+/** Where the items go: a list made for them, or one the person has. */
+const DESTINATIONS: readonly ('new' | 'existing')[] = ['new', 'existing'];
 
 interface GenerateShoppingListSheetProps {
   visible: boolean;
@@ -54,7 +55,7 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
   homeName,
   generatedListIds,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const madeBefore = useGeneratedListNames(generatedListIds);
   const {
     control,
@@ -157,58 +158,17 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
         />
       </View>
 
-      {/* Mode selector */}
-      <View style={styles.section}>
-        <Text role="label" tone="secondary">
-          {t('generateShoppingList.destination')}
-        </Text>
-        <View style={styles.modeRow}>
-          <Pressable
-            onPress={() => mode.onChange('new')}
-            style={[
-              styles.modeOption,
-              mode.value === 'new' && styles.modeOptionActive,
-            ]}
-          >
-            <Icon
-              name="add-circle-outline"
-              size="sm"
-              tone={mode.value === 'new' ? 'onPrimary' : 'textSecondary'}
-            />
-            <Text
-              role="label"
-              style={[
-                styles.modeText,
-                mode.value === 'new' && styles.modeTextActive,
-              ]}
-            >
-              {t('generateShoppingList.newList')}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => mode.onChange('existing')}
-            style={[
-              styles.modeOption,
-              mode.value === 'existing' && styles.modeOptionActive,
-            ]}
-          >
-            <Icon
-              name="list-outline"
-              size="sm"
-              tone={mode.value === 'existing' ? 'onPrimary' : 'textSecondary'}
-            />
-            <Text
-              role="label"
-              style={[
-                styles.modeText,
-                mode.value === 'existing' && styles.modeTextActive,
-              ]}
-            >
-              {t('generateShoppingList.existingList')}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+      <SegmentedControl
+        label={t('generateShoppingList.destination')}
+        options={DESTINATIONS}
+        value={mode.value}
+        onChange={mode.onChange}
+        formatLabel={option =>
+          option === 'new'
+            ? t('generateShoppingList.newList')
+            : t('generateShoppingList.existingList')
+        }
+      />
 
       {/* Custom name for new list */}
       {mode.value === 'new' && (
@@ -352,33 +312,6 @@ const styles = StyleSheet.create(theme => ({
   },
   section: {
     gap: theme.spacing.sm,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-  },
-  modeOption: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.xs,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    backgroundColor: theme.colors.surface,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
-  },
-  modeOptionActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  modeText: {
-    color: theme.colors.textSecondary,
-  },
-  modeTextActive: {
-    color: theme.colors.onPrimary,
   },
   // A card only once chosen: the border is there at rest, so choosing one
   // recolours it rather than moving the row.

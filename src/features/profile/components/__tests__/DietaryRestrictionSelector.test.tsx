@@ -1,6 +1,6 @@
 'use no memo';
 import React from 'react';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   act,
   fireEvent,
@@ -21,6 +21,10 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import { SEARCH_QUIET_MS } from '#features/profile/ui/AvoidFoodSearch';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
+import type { DietaryProfileSheet } from '#features/profile/components/dietaryProfileSheet';
+import { useActiveSheet } from '#hooks/ui/useActiveSheet';
+
+const t = translateIn('profile');
 
 const add = (section: string) =>
   screen.getByLabelText(t('labels.addNamed', { name: section }));
@@ -32,6 +36,17 @@ const defaultProps = {
   onChangeDiets: jest.fn().mockResolvedValue(true),
 };
 
+/** The selector over the one open sheet its screen holds. */
+function Selector(
+  props: Omit<
+    React.ComponentProps<typeof DietaryRestrictionSelector>,
+    'sheets'
+  >,
+) {
+  const sheets = useActiveSheet<DietaryProfileSheet>();
+  return <DietaryRestrictionSelector {...props} sheets={sheets} />;
+}
+
 describe('DietaryRestrictionSelector', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -42,15 +57,15 @@ describe('DietaryRestrictionSelector', () => {
   });
 
   it('renders all restriction sections', () => {
-    renderOnDevice(<DietaryRestrictionSelector {...defaultProps} />);
+    renderOnDevice(<Selector {...defaultProps} />);
     expect(screen.getByText('Diet')).toBeTruthy();
-    expect(screen.getByText('Dietary Constraints')).toBeTruthy();
-    expect(screen.getByText('Allergies & Intolerances')).toBeTruthy();
-    expect(screen.getByText('Health Goals')).toBeTruthy();
+    expect(screen.getByText('Dietary constraints')).toBeTruthy();
+    expect(screen.getByText('Allergies & intolerances')).toBeTruthy();
+    expect(screen.getByText('Health goals')).toBeTruthy();
   });
 
   it('shows empty messages when no restrictions exist', () => {
-    renderOnDevice(<DietaryRestrictionSelector {...defaultProps} />);
+    renderOnDevice(<Selector {...defaultProps} />);
     expect(screen.getByText('No diet selected yet')).toBeTruthy();
     expect(screen.getByText('No constraints added yet')).toBeTruthy();
     expect(screen.getByText('No allergies added yet')).toBeTruthy();
@@ -77,20 +92,17 @@ describe('DietaryRestrictionSelector', () => {
       },
     ];
     renderOnDevice(
-      <DietaryRestrictionSelector
-        {...defaultProps}
-        existingRestrictions={restrictions}
-      />,
+      <Selector {...defaultProps} existingRestrictions={restrictions} />,
     );
     // Lifestyle diet shows (Diet section); constraint shows (Constraints section)
     expect(screen.getByText('Vegan')).toBeTruthy();
-    expect(screen.getByText('Gluten Free')).toBeTruthy();
+    expect(screen.getByText('Gluten free')).toBeTruthy();
   });
 
   it('keeps one animal-food diet and one eating style', async () => {
     const user = userEvent.setup();
     renderOnDevice(
-      <DietaryRestrictionSelector
+      <Selector
         {...defaultProps}
         existingRestrictions={[
           {
@@ -129,10 +141,7 @@ describe('DietaryRestrictionSelector', () => {
       },
     ];
     renderOnDevice(
-      <DietaryRestrictionSelector
-        {...defaultProps}
-        existingRestrictions={restrictions}
-      />,
+      <Selector {...defaultProps} existingRestrictions={restrictions} />,
     );
     expect(screen.getByText('Dairy')).toBeTruthy();
   });
@@ -157,10 +166,7 @@ describe('DietaryRestrictionSelector', () => {
       },
     ];
     renderOnDevice(
-      <DietaryRestrictionSelector
-        {...defaultProps}
-        existingRestrictions={restrictions}
-      />,
+      <Selector {...defaultProps} existingRestrictions={restrictions} />,
     );
     expect(screen.getByText('Peanut (allergy)')).toBeTruthy();
     expect(screen.getByText('Dairy (intolerance)')).toBeTruthy();
@@ -178,12 +184,9 @@ describe('DietaryRestrictionSelector', () => {
       },
     ];
     renderOnDevice(
-      <DietaryRestrictionSelector
-        {...defaultProps}
-        existingRestrictions={restrictions}
-      />,
+      <Selector {...defaultProps} existingRestrictions={restrictions} />,
     );
-    expect(screen.getByText('Low Carb')).toBeTruthy();
+    expect(screen.getByText('Low carb')).toBeTruthy();
   });
 
   it('calls onRemove when remove button is pressed', async () => {
@@ -199,10 +202,7 @@ describe('DietaryRestrictionSelector', () => {
       },
     ];
     renderOnDevice(
-      <DietaryRestrictionSelector
-        {...defaultProps}
-        existingRestrictions={restrictions}
-      />,
+      <Selector {...defaultProps} existingRestrictions={restrictions} />,
     );
     await user.press(
       screen.getByLabelText(t('a11y.removeNamed', { name: 'Vegetarian' })),
@@ -216,7 +216,7 @@ describe('DietaryRestrictionSelector', () => {
 
   it('lists avoided foods by name, saying how strict a stricter one is', () => {
     renderOnDevice(
-      <DietaryRestrictionSelector
+      <Selector
         {...defaultProps}
         existingRestrictions={[
           {
@@ -253,10 +253,9 @@ describe('DietaryRestrictionSelector', () => {
         edges: [{ node: { id: 'bacon', name: 'Bacon' } }],
       },
     });
-    renderOnDevice(
-      <DietaryRestrictionSelector {...defaultProps} onAdd={onAdd} />,
-      { link: server.link },
-    );
+    renderOnDevice(<Selector {...defaultProps} onAdd={onAdd} />, {
+      link: server.link,
+    });
 
     fireEvent.press(add(t('dietaryProfile.avoidTitle')));
     fireEvent.press(

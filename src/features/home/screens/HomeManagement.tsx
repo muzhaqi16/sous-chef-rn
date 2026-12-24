@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
-import { AppPressable } from '#components/atoms/AppPressable';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Reveal } from '#components/atoms/Reveal';
 import { RowGroup } from '#components/atoms/RowGroup';
+import { ModeTabs } from '#components/molecules/ModeTabs';
 
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { StyleSheet } from 'react-native-unistyles';
@@ -35,14 +34,18 @@ import { useSelectedHomeId } from '#store/useAppStore';
 /** How long a home just made the default stays highlighted. */
 const HIGHLIGHT_MS = 2000;
 
+/** What the form does: make a home, or join one by its code. */
+type HomeFormMode = 'create' | 'join';
+const HOME_FORM_MODES: readonly HomeFormMode[] = ['create', 'join'];
+
 const HomeManagementContent: React.FC = () => {
   useScreenTransition('HomeManagement');
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const selectedHomeId = useSelectedHomeId();
   const { toHomeDetail } = useAppNavigation();
 
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [mode, setMode] = useState<HomeFormMode>('create');
   const [highlightedHomeId, setHighlightedHomeId] = useState<string | null>(
     null,
   );
@@ -192,43 +195,16 @@ const HomeManagementContent: React.FC = () => {
           <Reveal open={showCreateForm}>
             <View style={styles.formSection}>
               <View style={[commonStyles.cardWithShadow, styles.formContainer]}>
-                {/* Mode Switcher */}
-                <View style={styles.modeSwitcher}>
-                  <AppPressable
-                    style={[
-                      styles.modeButton,
-                      mode === 'create' && styles.modeButtonActive,
-                    ]}
-                    onPress={() => setMode('create')}
-                  >
-                    <Text
-                      role="label"
-                      style={[
-                        styles.modeButtonText,
-                        mode === 'create' && styles.modeButtonTextActive,
-                      ]}
-                    >
-                      {t('homeManagement.modeCreate')}
-                    </Text>
-                  </AppPressable>
-                  <AppPressable
-                    style={[
-                      styles.modeButton,
-                      mode === 'join' && styles.modeButtonActive,
-                    ]}
-                    onPress={() => setMode('join')}
-                  >
-                    <Text
-                      role="label"
-                      style={[
-                        styles.modeButtonText,
-                        mode === 'join' && styles.modeButtonTextActive,
-                      ]}
-                    >
-                      {t('homeManagement.modeJoin')}
-                    </Text>
-                  </AppPressable>
-                </View>
+                <ModeTabs
+                  options={HOME_FORM_MODES}
+                  value={mode}
+                  onChange={setMode}
+                  formatLabel={option =>
+                    option === 'create'
+                      ? t('homeManagement.modeCreate')
+                      : t('homeManagement.modeJoin')
+                  }
+                />
 
                 {mode === 'create' ? (
                   <CreateHomeForm
@@ -294,7 +270,7 @@ const HomeManagementContent: React.FC = () => {
 };
 
 export const HomeManagement: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate header={{ title: t('homeManagement.title'), back: goBack }}>
@@ -310,29 +286,5 @@ const styles = StyleSheet.create(theme => ({
   // The mode switch over the form it switches.
   formContainer: {
     gap: theme.layout.stackGap,
-  },
-  modeSwitcher: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.surfaceVariant,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    padding: theme.spacing.xs,
-  },
-  modeButton: {
-    flex: 1,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-  },
-  modeButtonActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  modeButtonText: {
-    color: theme.colors.textSecondary,
-  },
-  modeButtonTextActive: {
-    color: theme.colors.onPrimary,
   },
 }));

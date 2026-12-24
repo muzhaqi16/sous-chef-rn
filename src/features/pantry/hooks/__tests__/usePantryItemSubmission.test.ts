@@ -14,10 +14,12 @@ import {
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { addPantryItemDefaults } from '#features/pantry/components/modals/AddToPantrySheet/addPantryItemFormConfig';
 import type { AddPantryItemFormData } from '#features/pantry/types';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import { usePantryItemSubmission } from '../usePantryItemSubmission';
+
+const t = translateIn('pantry');
 
 const PANTRY_ID = 'pantry-1';
 

@@ -30,7 +30,7 @@ const ThemedCalendar = withUnistyles(Calendar, theme => ({
     calendarBackground: theme.colors.background,
     selectedDayBackgroundColor: theme.colors.primary,
     selectedDayTextColor: theme.colors.onPrimary,
-    todayTextColor: theme.colors.primary,
+    todayTextColor: theme.colors.primaryText,
     dayTextColor: theme.colors.textPrimary,
     textDisabledColor: theme.colors.textTertiary,
     dotColor: theme.colors.primary,
@@ -115,7 +115,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   maxDate,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const selectedKey = selectedDate ? toDateKey(selectedDate) : undefined;
   const minKey = minDate ? toDateKey(minDate) : undefined;
   const maxKey = maxDate ? toDateKey(maxDate) : undefined;

@@ -230,7 +230,8 @@ export function useAppNavigation() {
     toMyRecipes: () => navigation.navigate('MyRecipes'),
 
     // ─── Meal-plan detail/sub screens ─────────────────────────────────────
-    toCreateMealPlan: () => navigation.navigate('CreateMealPlan'),
+    toCreateMealPlan: (params?: RootStackParamList['CreateMealPlan']) =>
+      navigation.navigate('CreateMealPlan', params),
     toWeekPlanner: (params?: RootStackParamList['WeekPlanner']) =>
       navigation.navigate('WeekPlanner', params),
     toMealTemplateBuilder: (

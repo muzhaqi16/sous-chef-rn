@@ -56,7 +56,7 @@ const DIETARY_PROFILE_DEFAULTS: Omit<DietaryProfileWithRestrictions, 'id'> = {
  * it failed. A failure is alerted here, except a removal: its screen names it.
  */
 export const useDietaryProfile = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const user = useUser();
   const client = useApolloClient();
   const part = useAccount().account?.dietaryProfile ?? null;

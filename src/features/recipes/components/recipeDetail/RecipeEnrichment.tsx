@@ -12,18 +12,21 @@ import { useUsesWithoutAccount } from '#store/useAppStore';
 type MacroField = Exclude<keyof RecipeNutritionFacts, 'calories'>;
 
 // The macros under the calories, in order, with the unit each is stated in.
-const MACROS: { field: MacroField; labelKey: TranslationKey; unit: string }[] =
-  [
-    { field: 'protein', labelKey: 'labels.protein', unit: 'g' },
-    { field: 'totalCarbs', labelKey: 'recipes.macroCarbohydrates', unit: 'g' },
-    { field: 'totalFat', labelKey: 'recipes.macroFat', unit: 'g' },
-    { field: 'dietaryFiber', labelKey: 'recipes.macroFiber', unit: 'g' },
-    { field: 'totalSugars', labelKey: 'recipes.macroSugar', unit: 'g' },
-    { field: 'sodium', labelKey: 'recipes.macroSodium', unit: 'mg' },
-  ];
+const MACROS: {
+  field: MacroField;
+  labelKey: TranslationKey<'recipes'>;
+  unit: string;
+}[] = [
+  { field: 'protein', labelKey: 'labels.protein', unit: 'g' },
+  { field: 'totalCarbs', labelKey: 'recipes.macroCarbohydrates', unit: 'g' },
+  { field: 'totalFat', labelKey: 'recipes.macroFat', unit: 'g' },
+  { field: 'dietaryFiber', labelKey: 'recipes.macroFiber', unit: 'g' },
+  { field: 'totalSugars', labelKey: 'recipes.macroSugar', unit: 'g' },
+  { field: 'sodium', labelKey: 'recipes.macroSodium', unit: 'mg' },
+];
 
 interface NutrientRow {
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'recipes'>;
   value: string;
 }
 
@@ -41,7 +44,7 @@ function macroRows(
 
 // One item to a screen reader, label first, though the value shows above it.
 function NutrientCell({ label, value }: { label: string; value: string }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   return (
     <View
       accessible
@@ -81,7 +84,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
   hasPendingRevision,
   revisionRejectionNote,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
   const calories = caloriesPerServing ?? nutrition?.calories ?? null;
   const nutrients = macroRows(nutrition);

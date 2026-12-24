@@ -40,7 +40,7 @@ describe('Screen', () => {
         scroll="scroll"
         scrollTestID={PAGE}
       >
-        <Text>Shopping List</Text>
+        <Text>Shopping list</Text>
       </Screen>,
     );
 
@@ -58,7 +58,7 @@ describe('Screen', () => {
           scroll="scroll"
           scrollTestID={PAGE}
         >
-          <Text>Shopping List</Text>
+          <Text>Shopping list</Text>
         </Screen>
       </TabBarActionsProvider>,
     );

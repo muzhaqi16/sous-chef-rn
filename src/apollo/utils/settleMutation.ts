@@ -213,11 +213,12 @@ function failureFromPayload(payload: object): Failure {
   };
 }
 
-const UNIT_DENIAL_COPY: Readonly<Record<UnitDenial, TranslationKey>> = {
-  [UnitDenial.NoRoute]: 'errors.unitDenied.noRoute',
-  [UnitDenial.MissingFact]: 'errors.unitDenied.missingFact',
-  [UnitDenial.Inexpressible]: 'errors.unitDenied.inexpressible',
-};
+const UNIT_DENIAL_COPY: Readonly<Record<UnitDenial, TranslationKey<'common'>>> =
+  {
+    [UnitDenial.NoRoute]: 'errors.unitDenied.noRoute',
+    [UnitDenial.MissingFact]: 'errors.unitDenied.missingFact',
+    [UnitDenial.Inexpressible]: 'errors.unitDenied.inexpressible',
+  };
 
 const isUnitDenial = (value: string | null): value is UnitDenial =>
   value !== null && value in UNIT_DENIAL_COPY;
@@ -361,7 +362,7 @@ function describe(
     // the whole path's first, then its last segment's.
     const fieldKey = [fieldPath, field]
       .map(name => (name ? `errors.field.${name}` : null))
-      .find(key => key !== null && isTranslationKey(key));
+      .find(key => key !== null && isTranslationKey(key, 'common'));
     return {
       ...named,
       title,

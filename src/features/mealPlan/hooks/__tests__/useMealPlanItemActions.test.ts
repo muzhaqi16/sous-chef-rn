@@ -16,10 +16,12 @@ import {
   DeleteMealPlanItemDocument,
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { isRecord } from '#utils/isRecord';
 import { useMealPlanItemActions } from '../useMealPlanItemActions';
+
+const t = translateIn('mealPlan');
 
 const MINTED = /^[a-z][0-9a-z]{23,31}$/;
 

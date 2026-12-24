@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
+import { formatRating } from '#utils/formatters/number';
 import { ProgressBar } from '#components/atoms/ProgressBar';
 
 interface RatingBreakdownProps {
@@ -25,7 +26,7 @@ export const RatingBreakdown: React.FC<RatingBreakdownProps> = ({
   rating4Count,
   rating5Count,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const counts = [
     rating5Count,
     rating4Count,
@@ -40,7 +41,7 @@ export const RatingBreakdown: React.FC<RatingBreakdownProps> = ({
       {/* Left: Average rating */}
       <View style={styles.averageSection}>
         <Text role="display">
-          {totalReviews > 0 ? averageRating.toFixed(1) : '—'}
+          {totalReviews > 0 ? formatRating(averageRating) : '—'}
         </Text>
         <View style={styles.starsRow}>
           {[1, 2, 3, 4, 5].map(star => (

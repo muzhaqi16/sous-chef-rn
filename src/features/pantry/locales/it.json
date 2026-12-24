@@ -1,4 +1,9 @@
 {
+  "freeze": {
+    "action": "Congela",
+    "suggestion": "Congela per conservare circa {{duration}}",
+    "done": "{{name}} è nel congelatore"
+  },
   "pantryItemDetail": {
     "inLocation": " in {{location}}",
     "inThePantry": "Nella dispensa",
@@ -7,7 +12,6 @@
     "stopTrackingDate": "Smetti di seguire la data",
     "stopTrackingDateTitle": "Smettere di seguire la data?",
     "stopTrackingDateBody": "Niente più promemoria di scadenza per questo articolo, e anche le sue confezioni perdono la data.",
-    "amount": "Quantità",
     "nutrition": "Nutrizione",
     "noShoppingListSelectedTitle": "Nessuna lista della spesa selezionata",
     "noShoppingListSelectedMessage": "Seleziona prima una lista della spesa.",
@@ -73,6 +77,8 @@
     "defaultPantryDesc": "Imposta questa come dispensa predefinita per questa casa",
     "itemsInPantry": "Articoli nella dispensa",
     "deleteWarning": "Eliminare questa dispensa rimuoverà permanentemente tutti gli articoli al suo interno. Questa azione non può essere annullata.",
+    "deleteNeedsOwner": "Solo il proprietario della casa può eliminare una dispensa.",
+    "readOnlyNote": "Puoi vedere questa dispensa, ma non modificarla. Chiedi al proprietario o a un amministratore della casa il permesso di modificarla.",
     "deleteConfirmMessage": "Vuoi davvero eliminare questa dispensa? Questa azione non può essere annullata e rimuoverà tutti gli articoli.",
     "nameEmptyError": "Il nome della dispensa non può essere vuoto",
     "userCreatedDescription": "Dispensa creata dall'utente"
@@ -138,20 +144,25 @@
     "title": "Ordina per",
     "sortName": "Nome",
     "sortExpiryDate": "Data di scadenza",
-    "sortRecentlyAdded": "Aggiunti di recente"
+    "sortRecentlyAdded": "Aggiunti di recente",
+    "direction": "Ordine",
+    "nameAsc": "Dalla A alla Z",
+    "nameDesc": "Dalla Z alla A",
+    "expiryAsc": "Prima i più vicini",
+    "expiryDesc": "Prima i più lontani",
+    "quantityAsc": "Prima i minori",
+    "quantityDesc": "Prima i maggiori",
+    "recentAsc": "Prima i meno recenti",
+    "recentDesc": "Prima i più recenti"
   },
   "filteredPantry": {
     "tutorialAddSubtitle": "Tocca per aggiungere questo articolo alla tua lista della spesa",
     "tutorialAddAllTitle": "Aggiungi tutto in una volta",
     "tutorialAddAllSubtitle": "Aggiungi tutti gli articoli con poche scorte alla lista della spesa in una volta",
-    "lowStockTitle": "Articoli con poche scorte",
     "lowStockEmpty": "Tutti gli articoli sono sopra il livello minimo di scorta",
-    "expiringTitle": "Articoli in scadenza",
     "expiringEmpty": "Nessun articolo in scadenza a breve",
-    "expiredTitle": "Articoli scaduti",
     "expiredEmpty": "Nessun articolo scaduto",
-    "addToShoppingFailed": "Impossibile aggiungere alla lista della spesa",
-    "noListSelected": "Seleziona prima una lista della spesa"
+    "addToShoppingFailed": "Impossibile aggiungere alla lista della spesa"
   },
   "pantrySelector": {
     "emptyMessage": "Nessuna dispensa disponibile",
@@ -207,38 +218,6 @@
     "useAll": "Usa tutto",
     "optionalDetails": "Dettagli facoltativi"
   },
-  "moveToPantry": {
-    "cannotAddTitle": "Non puoi aggiungere alla dispensa di questa casa",
-    "cannotAddBody": "Non hai il permesso di aggiungere articoli alle dispense di {{home}}. Chiedi l'accesso al proprietario della casa o passa a una casa in cui puoi aggiungere.",
-    "selectPantryError": "Seleziona una dispensa",
-    "selectUnitError": "Seleziona un'unità",
-    "title": "Sposta in dispensa",
-    "purchasedAmount": "Acquistato: {{amount}} {{unit}}",
-    "requestedAmount": "Quantità lista della spesa: {{amount}} {{unit}}",
-    "requiredAsterisk": " *",
-    "defaultLabel": "Predefinita",
-    "unitPlaceholder": "pcs, kg",
-    "storageType": "Tipo di conservazione",
-    "notesPlaceholder": "Aggiungi note su questo acquisto...",
-    "removeFromShopping": "Rimuovi dalla lista della spesa",
-    "removeFromShoppingDesc": "Disattiva per mantenere l'articolo nella lista della spesa",
-    "noListSelected": "Nessuna lista della spesa selezionata",
-    "movedItems_one": "Spostato {{count}} articolo in dispensa{{skipped}}",
-    "movedItems_other": "Spostati {{count}} articoli in dispensa{{skipped}}",
-    "noItemsMoved": "Nessun articolo è stato spostato in dispensa",
-    "noPantryTitle": "Nessuna dispensa disponibile",
-    "noPantryBody": "Crea prima una dispensa nella tua casa.",
-    "queued": "In coda: gli articoli verranno spostati in dispensa quando tornerai online",
-    "alreadyThereSuffix_one": " ({{count}} era già presente)",
-    "alreadyThereSuffix_other": " ({{count}} erano già presenti)",
-    "allAlreadyThere_one": "Quell’articolo è già in dispensa",
-    "allAlreadyThere_other": "Quei {{count}} articoli sono già in dispensa",
-    "failedItems_one": "Impossibile spostare {{names}}",
-    "failedItems_other": "Impossibile spostare {{count}} articoli, tra cui {{names}}",
-    "nothingLeftToMove": "Tutto ciò che hai comprato è già in dispensa",
-    "packageSizeHint": "Solo se questa confezione è diversa dalla dimensione abituale, come un barattolo da 22 oz. Lascia vuoto per usare la dimensione abituale.",
-    "packageSizeNeedsCount": "La dimensione della confezione va con un numero intero di confezioni in un'unità contabile, come 2 barattoli. Lasciala vuota per una quantità come 500 g."
-  },
   "pantryAction": {
     "useByDefault": "Da consumare entro",
     "availableDefault": "Disponibile:",
@@ -285,23 +264,17 @@
     "methodBarcodeScan": "Scansione codice a barre"
   },
   "pantryScreen": {
-    "greetingFallback": "Buongiorno",
     "searchPlaceholder": "Cerca nella tua dispensa...",
     "sortedBy": "Ordina, ora per {{field}}",
     "tabAll": "Tutti",
     "tabUnassigned": "Non assegnati",
     "locationInParent": "{{parent}} › {{name}}",
-    "expiringCount": "{{count}} in scadenza",
-    "expiredCount": "{{count}} scaduti",
-    "lowStockCount": "{{count}} scorta bassa",
     "emptySubtitle": "Inizia a tenere traccia del cibo per ridurre gli sprechi",
-    "noHomeTitle": "Nessuna casa ancora",
-    "noHomeDescription": "Crea o unisciti a una casa per iniziare a tracciare il cibo",
     "noHomeSelectedDescription": "Seleziona una casa per vedere la tua dispensa",
-    "noHomeSelectedAction": "Vai alle Mie Case",
+    "noHomeSelectedAction": "Vai alle mie case",
     "noPantriesTitle": "Crea una dispensa",
     "noPantriesDescription": "Configura una dispensa per iniziare a tracciare il cibo",
-    "noPantriesAction": "Crea Dispensa",
+    "noPantriesAction": "Crea dispensa",
     "pantriesHiddenTitle": "Le dispense non ti vengono mostrate",
     "pantriesHiddenDescription": "Chi gestisce questa casa può permetterti di vedere le sue dispense.",
     "searchNoResultsDescription": "Vuoi aggiungerlo alla dispensa?",
@@ -340,25 +313,6 @@
     "stockLevelUnknown": "Non si sa",
     "stockLastConfirmed": "Ultima conferma: {{when}}"
   },
-  "storageState": {
-    "AMBIENT": "Temperatura ambiente",
-    "FROZEN": "Congelato",
-    "NONE": "Nessuno",
-    "REFRIGERATED": "Refrigerato"
-  },
-  "baseDimension": {
-    "none": "Nessuna",
-    "VOLUME": "Volume",
-    "MASS": "Massa",
-    "COUNT": "Conteggio"
-  },
-  "netWeightEntry": {
-    "sectionTitle": "Pesi netti",
-    "weightLabel": "Peso",
-    "weightPlaceholder": "es. 3,4",
-    "unitPlaceholder": "es. oz, g",
-    "addButton": "Aggiungi peso netto"
-  },
   "deduction": {
     "invalidWaste": "Inserisci una quantità di spreco valida",
     "exceedsAvailableConsume": "Non puoi consumare più della quantità disponibile ({{amount}} {{unit}})",
@@ -385,24 +339,14 @@
     "failedTitle": "Impossibile spostare questa voce",
     "failedBody": "È rimasta com'era. Controlla la connessione e riprova."
   },
-  "expiration": {
-    "noExpiryDate": "Nessuna data di scadenza"
-  },
   "conversionPreview": {
     "approximate": "(circa)"
-  },
-  "storageStateShort": {
-    "AMBIENT": "Dispensa",
-    "FROZEN": "Congelatore",
-    "NONE": "Nessuno",
-    "REFRIGERATED": "Frigo"
   },
   "batchSection": {
     "viewAll_one": "Vedi il lotto",
     "viewAll_other": "Vedi tutti i {{count}} lotti"
   },
   "pantryItemCard": {
-    "remainingAmount": "{{amount}} rimanenti",
     "packageContents_one": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageContents_other": "{{count}} x {{weight}} {{weightUnit}} {{unit}}",
     "packageWithTotal": "{{breakdown}} ({{total}} {{weightUnit}} in totale)"
@@ -442,8 +386,33 @@
     "defaultHint": "Le nuove scorte prendono questa dimensione se non ne viene indicata un'altra. Per correggere una confezione che hai già, usa Correggi dimensione della confezione nella pagina dell'articolo.",
     "eachHolds": "Ognuno contiene",
     "unitPlaceholder": "lb, lattina",
-    "sizeInvalid": "Inserisci una dimensione maggiore di 0.",
-    "unitRequired": "Scegli dall’elenco l’unità della dimensione.",
-    "wholePackages": "Le confezioni si contano intere: 1, 2, 3…"
+    "sizeInvalid": "Inserisci una dimensione maggiore di 0."
+  },
+  "itemForm": {
+    "itemInformation": "Informazioni articolo",
+    "storageDetails": "Dettagli di conservazione",
+    "noPantrySelected": "Nessuna dispensa selezionata. Seleziona prima una dispensa.",
+    "updateFailed": "Impossibile aggiornare l'articolo. Riprova.",
+    "brandOptional": "Marca (opzionale)",
+    "placeholderItemName": "es. riso, pasta",
+    "tagsPlaceholder": "Inserisci i tag separati da virgola",
+    "location": "Posizione",
+    "locationPlaceholder": "es. ripiano alto, cassetto 2",
+    "storageNotes": "Note di conservazione",
+    "editTitle": "Modifica articolo della dispensa",
+    "quantityStock": "Quantità e scorte",
+    "quantityCurrent": "Quantità attuale",
+    "placeholderBrand": "es., Kellogg’s"
+  },
+  "unitType": {
+    "AREA": "Area",
+    "COUNT": "Quantità",
+    "LENGTH": "Lunghezza",
+    "TIME": "Tempo",
+    "WEIGHT": "Peso",
+    "VOLUME": "Volume"
+  },
+  "shoppingListScreen": {
+    "label": "Lista della spesa"
   }
 }

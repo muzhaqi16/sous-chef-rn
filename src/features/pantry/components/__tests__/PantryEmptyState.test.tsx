@@ -1,9 +1,11 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { PantryEmptyState } from '../PantryEmptyState';
+
+const t = translateIn('pantry');
 
 const renderEmpty = (state: { noPantries: boolean; pantriesHidden: boolean }) =>
   renderOnDevice(

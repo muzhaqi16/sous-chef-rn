@@ -16,7 +16,7 @@ import { todayKey } from '#utils/dateUtils';
  */
 export function useDrawArrivalsWhileAway(signedIn: boolean): void {
   const { settings, isQuietTime } = useNotificationSettings();
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
 
   useEffect(() => {
     if (!signedIn || Platform.OS !== 'android') return undefined;

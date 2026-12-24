@@ -404,7 +404,7 @@ export function useRecipeRead(recipeId: string | undefined) {
  * takes it back and says so. Resolves whether it stands.
  */
 export function useSaveRecipe() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { cache } = useApolloClient();
   const favorite = useLocalWrite(addRecipeToFavoritesWrite, {
     fallback: t('recipes.saveRecipeFailed'),

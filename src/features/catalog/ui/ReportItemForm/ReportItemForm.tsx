@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
+import {
+  useEnclosingSheetCloseGuard,
+  useSheetUnsavedInput,
+} from '#components/templates/SheetCloseGuard';
 import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -9,6 +14,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
 import { CachedImage } from '#components/atoms/CachedImage';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useReportItem } from '#features/catalog/hooks/useReportItem';
 import { MIN_EDIT_REASON_LENGTH } from '#features/catalog/utils/itemValidation';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -37,13 +43,23 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
   candidates,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { reportItem, loading } = useReportItem();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
 
   const trimmedReason = reason.trim();
+  useSheetUnsavedInput(!!trimmedReason);
+  const closeGuard = useEnclosingSheetCloseGuard();
+  // A header's Back does not ask by itself, and this one drops the reason.
+  const goBack = () => {
+    if (closeGuard) closeGuard.requestClose(onClose);
+    else onClose();
+  };
+  const { labelProps, inputProps } = useLabelledField({
+    label: t('reportItem.reasonLabel'),
+  });
   const reasonTooShort = trimmedReason.length < MIN_EDIT_REASON_LENGTH;
 
   const onlyCandidateId =
@@ -60,21 +76,23 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
 
   return (
     <View style={styles.container}>
-      <SheetHeader
-        title={t('reportItem.title')}
-        leading="back"
-        leadingTestID={catalogTestIDs.reportItemCancelButton}
-        onClose={onClose}
-        confirm={{
-          onPress: () => {
-            void handleSubmit();
-          },
-          accessibilityLabel: t('reportItem.submit'),
-          loading,
-          disabled: !target || reasonTooShort,
-          testID: catalogTestIDs.reportItemSubmitButton,
-        }}
-      />
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t('reportItem.title')}
+          leading="back"
+          leadingTestID={catalogTestIDs.reportItemCancelButton}
+          onClose={goBack}
+          confirm={{
+            onPress: () => {
+              void handleSubmit();
+            },
+            accessibilityLabel: t('reportItem.submit'),
+            loading,
+            disabled: !target || reasonTooShort,
+            testID: catalogTestIDs.reportItemSubmitButton,
+          }}
+        />
+      </SheetHeaderSlot>
       <BottomSheetFormScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -132,13 +150,15 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
               )}
             </View>
             <View style={styles.field}>
-              <Text role="label">{t('reportItem.reasonLabel')}</Text>
+              <Text role="label" {...labelProps}>
+                {t('reportItem.reasonLabel')}
+              </Text>
               <ThemedTextInput
+                {...inputProps}
                 style={styles.reasonInput}
                 value={reason}
                 onChangeText={setReason}
                 placeholder={t('reportItem.reasonPlaceholder')}
-                accessibilityLabel={t('reportItem.reasonLabel')}
                 multiline
                 numberOfLines={3}
                 editable={!loading}

@@ -43,7 +43,7 @@ export const WeekStrip: React.FC<WeekStripProps> = ({
   minDate,
   maxDate,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const textEnlarged = useTextEnlarged();
   const isDayDisabled = (day: Date) => {
     const dayStart = startOfDay(day);
@@ -229,12 +229,14 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.sm,
-    borderRadius: theme.radii.lg,
-    borderCurve: 'continuous',
     minWidth: 40,
   },
+  // The radius comes with the fill: on Android, a fill added later to a view
+  // that already had the radius is drawn square.
   dayItemSelected: {
     backgroundColor: theme.colors.primary,
+    borderRadius: theme.radii.lg,
+    borderCurve: 'continuous',
   },
   dayItemDisabled: {
     opacity: 0.35,

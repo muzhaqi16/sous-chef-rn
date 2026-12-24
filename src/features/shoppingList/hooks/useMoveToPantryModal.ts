@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import type { DataState } from '#hooks/app/useDataState';
@@ -12,6 +12,8 @@ import {
 } from '#features/shoppingList/utils/moveTargets';
 import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantry } from './useMoveToPantry';
+
+const t = translateIn('shoppingList');
 
 export interface UseMoveToPantryModalOptions {
   currentListId: string | undefined;
@@ -43,7 +45,8 @@ export function useMoveToPantryModal(
   const { currentListId, items } = options;
 
   const [visible, setVisible] = useState(false);
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  // Kept when the sheet closes, which shows it until it has slid out.
+  const [selectedItem, setSelectedItem] = useState<SheetLine | null>(null);
 
   const {
     homes,
@@ -59,13 +62,9 @@ export function useMoveToPantryModal(
   const pantries = targets.status === 'ready' ? targets.pantries : [];
   const selectedPantryId = initialMoveTarget(pantries, globalPantryId ?? null);
 
-  const { moveToPantry } = useMoveToPantry({
-    currentListId,
-    onSuccess: () => {
-      setVisible(false);
-      setSelectedItemId(null);
-    },
-  });
+  const close = () => setVisible(false);
+
+  const { moveToPantry } = useMoveToPantry({ currentListId, onSuccess: close });
 
   const openForItem = (itemId: string) => {
     if (!homeDataLoaded) {
@@ -93,28 +92,22 @@ export function useMoveToPantryModal(
 
     const item = items.find(i => i.id === itemId);
     if (item) {
-      setSelectedItemId(item.id);
+      setSelectedItem(item);
       setVisible(true);
     }
   };
 
-  const close = () => {
-    setVisible(false);
-    setSelectedItemId(null);
-  };
-
   const confirm = async (input: MoveToPantryInput) => {
-    if (!selectedItemId) return false;
+    if (!selectedItem) return false;
     // The pantry row shown until the server answers is built from the line's
-    // item and unit.
-    const item = items.find(i => i.id === selectedItemId);
-    if (!item) return false;
+    // item and unit. A line gone since is the server's to refuse, and say so.
+    const item = items.find(i => i.id === selectedItem.id) ?? selectedItem;
     return moveToPantry(item, input);
   };
 
   return {
     visible,
-    selectedItemId,
+    selectedItemId: selectedItem?.id ?? null,
     pantries,
     pantriesState: targets.status === 'ready' ? 'ready' : pantriesState,
     retryPantries: () => {

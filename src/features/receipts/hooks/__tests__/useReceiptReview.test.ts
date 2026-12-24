@@ -11,7 +11,7 @@ import {
   ReceiptParser,
 } from '#graphql/generated/schemaTypes';
 import { toDateKey } from '#domain/dateKey';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
@@ -64,6 +64,8 @@ import {
 import { useReceiptReview } from '../useReceiptReview';
 import { ReceiptResolutionDocument } from '../useReceiptMatches.generated';
 import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
+
+const t = translateIn('receipts');
 
 type Review = ReturnType<typeof useReceiptReview>;
 type Added = Awaited<ReturnType<Review['addChosen']>>;

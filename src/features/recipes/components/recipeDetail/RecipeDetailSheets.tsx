@@ -64,14 +64,9 @@ export const RecipeDetailSheets: React.FC<RecipeDetailSheetsProps> = ({
         onClose={() => close('save')}
         folders={folders}
         availableTags={availableTags}
-        onSave={async options => {
-          detail.handleSaveRecipe(
-            options.folder ?? null,
-            options.tags,
-            options.notes,
-          );
-          close('save');
-        }}
+        onSave={({ folder, tags, notes }) =>
+          detail.handleSaveRecipe(folder, tags, notes)
+        }
         saving={detail.saving}
         recipeName={title}
       />

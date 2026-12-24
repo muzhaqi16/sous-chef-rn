@@ -12,8 +12,8 @@ export interface AddButtonProps {
   isActive?: boolean;
   icon?: string;
   iconLibrary?: IconLibrary;
-  /** Dims the button; a press still runs, so a disabled action can say why. */
-  disabled?: boolean;
+  /** Why it cannot add: dims it and is read with its name; a press still runs. */
+  disabledReason?: string;
   /** Set when the `+` opens a menu: whether it is open. */
   menuOpen?: boolean;
   /** The menu's 0…1 progress, which turns the `+` into a close glyph. */

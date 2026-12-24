@@ -16,7 +16,7 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { controlNear } from '#/test-utils/controlNear';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { kitTestIDs } from '#components/testIDs';
@@ -31,6 +31,8 @@ import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { shoppingListDetailScreens } from '../registration';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('shoppingList');
 
 // Keeping the screen awake is the device's.
 jest.mock('@sayem314/react-native-keep-awake', () => ({

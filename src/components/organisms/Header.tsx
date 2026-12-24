@@ -48,7 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
   leadingTestID,
   titleTestID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const variantStyles = styles.useVariants({ borderless });
   const barActions = useHeaderOverflow(rightActions);
 

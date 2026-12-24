@@ -56,7 +56,7 @@ export const StorePickerScreen: React.FC<
   StaticScreenProps<{ homeId: string | null; several?: boolean }>
 > = ({ route }) => {
   useScreenTransition('StorePickerScreen');
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { homeId, several = false } = route.params;
   const { goBack } = useAppNavigation();
   const readingSystem = useReadingSystem();

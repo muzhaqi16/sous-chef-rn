@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
 import { AUTOCOMPLETE_QUIET_MS } from '#features/catalog/hooks/useAutocompleteSearch';
@@ -9,6 +9,8 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { AddBrandSheet, BRAND_FIELD_QUIET_MS } from '../AddBrandSheet';
+
+const t = translateIn('profile');
 
 /** A catalog whose every brand search finds ChipCo and SodaCo. */
 const catalog = () =>

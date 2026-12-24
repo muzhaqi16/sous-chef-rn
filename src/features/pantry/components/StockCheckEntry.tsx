@@ -18,7 +18,7 @@ export const StockCheckEntry: React.FC<{
   onPress: () => void;
   onNotNow: () => void;
 }> = ({ count, onPress, onNotNow }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <RowGroup>
       <ItemCard
@@ -33,7 +33,7 @@ export const StockCheckEntry: React.FC<{
           {
             key: 'notNow',
             icon: 'eye-off-outline',
-            labelKey: 'labels.notNow',
+            label: t('labels.notNow'),
             onPress: onNotNow,
             testID: pantryTestIDs.stockCheckNotNow,
           },

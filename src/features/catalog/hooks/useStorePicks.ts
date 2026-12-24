@@ -40,7 +40,7 @@ export function useStorePicks({
   several: boolean;
   onAdded: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const writes = useUsualStoreWrites(homeId);
   const { createStore } = useCreateStore();
   const { createStoreFromPlace } = useCreateStoreFromPlace();

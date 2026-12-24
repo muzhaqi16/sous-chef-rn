@@ -21,7 +21,7 @@ import { useItemForEdit } from '#features/catalog/hooks/useItemForEdit';
 import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
 import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
@@ -29,6 +29,8 @@ import { TimeoutError } from '#utils/errors/timeoutError';
 import { isRecord } from '#utils/isRecord';
 import { ItemByLookupDocument } from '../useSearchResults.generated';
 import { useSearchResults } from '../useSearchResults';
+
+const t = translateIn('barcode');
 
 const CODE = '0001112223334';
 
@@ -321,7 +323,7 @@ describe("the scanned barcode's own pack", () => {
 });
 
 describe('a failed lookup', () => {
-  it.each<[string, Error, TranslationKey]>([
+  it.each<[string, Error, TranslationKey<'barcode'>]>([
     [
       'shows the connection copy for a failed fetch',
       new NetworkRequestError('Network request failed'),

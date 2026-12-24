@@ -9,7 +9,7 @@ import { useOfflineStatus } from '#hooks/ui/useOfflineStatus';
  * so a transition is read once however many headers are mounted.
  */
 export const OfflineTransitionAnnouncer: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const { offline, message } = useOfflineStatus();
 
   // The guard requires `offline` to have flipped, so a `message` change (the

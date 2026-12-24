@@ -42,7 +42,7 @@ export const HouseholdAlertsSection: React.FC<HouseholdAlertsSectionProps> = ({
   onOpenAlternative,
   onRetry,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
 
   if (check === 'unchecked' || check === 'failed') {
     return (

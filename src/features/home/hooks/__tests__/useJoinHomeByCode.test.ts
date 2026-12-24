@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { JoinHomeByCodeDocument } from '#operations/home/home.generated';
 import { aHome } from '#/test-utils/builders/home';
 import {
@@ -8,6 +8,8 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useJoinHomeByCode } from '../useJoinHomeByCode';
+
+const t = translateIn('home');
 
 /** Joining by code, with the server at the network's edge; home-2 is held. */
 function joining(server: EdgeServer) {

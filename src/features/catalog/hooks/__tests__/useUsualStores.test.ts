@@ -10,8 +10,10 @@ import {
   type UsualStoreSeed,
 } from '#/test-utils/builders/store';
 import { storeChoiceName } from '#domain/stores';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useUsualStores } from '../useUsualStores';
+
+const t = translateIn('catalog');
 
 /** An instant `days` before now: the 90-day window reads the real clock. */
 const daysAgo = (days: number) =>

@@ -18,11 +18,15 @@ export const priorityValueOf = (option: PriorityOption): number =>
 export const priorityOptionOf = (value: number): PriorityOption | undefined =>
   PRIORITY_OPTIONS[value];
 
-const PRIORITY_LABEL_KEYS: Record<PriorityOption, TranslationKey> = {
+const PRIORITY_LABEL_KEYS: Record<
+  PriorityOption,
+  TranslationKey<'shoppingList'>
+> = {
   low: 'shoppingListScreens.priorityLow',
   medium: 'recipes.difficultyLabel.MEDIUM',
   high: 'shoppingListScreens.priorityHigh',
 };
 
-export const priorityLabelKey = (option: PriorityOption): TranslationKey =>
-  PRIORITY_LABEL_KEYS[option];
+export const priorityLabelKey = (
+  option: PriorityOption,
+): TranslationKey<'shoppingList'> => PRIORITY_LABEL_KEYS[option];

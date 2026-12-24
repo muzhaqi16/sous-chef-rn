@@ -17,11 +17,12 @@ export interface UseRecipeFavoriteStateParams {
 export interface UseRecipeFavoriteStateResult {
   isSaved: boolean;
   saving: boolean;
+  /** Resolves whether the save stands. */
   handleSaveRecipe: (
     folder?: string | null,
     tags?: string[],
     notes?: string,
-  ) => void;
+  ) => Promise<boolean>;
 }
 
 /**
@@ -32,34 +33,39 @@ export function useRecipeFavoriteState({
   recipe,
   savedDetails,
 }: UseRecipeFavoriteStateParams): UseRecipeFavoriteStateResult {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [saving, setSaving] = useState(false);
   const { save } = useSaveRecipe();
 
   const favorite = async (
     recipeId: string,
     saveOptions: SaveToFavoritesOptions,
-  ): Promise<void> => {
-    if (!(await save(recipeId, saveOptions))) return;
+  ): Promise<boolean> => {
+    if (!(await save(recipeId, saveOptions))) return false;
     toastService.success(t('recipes.recipeSavedToCollection'));
+    return true;
   };
 
-  const handleSaveRecipe = (
+  const handleSaveRecipe = async (
     folder?: string | null,
     tags?: string[],
     notes?: string,
-  ) => {
-    if (!recipe) return;
+  ): Promise<boolean> => {
+    if (!recipe) return false;
     const options: SaveToFavoritesOptions = {
-      folder: folder ?? undefined,
+      folder,
       tags: tags && tags.length > 0 ? tags : undefined,
       notes: firstNonBlank(notes),
     };
-    void executeWithLoadingState(
-      () => favorite(recipe.id, options),
+    let stands = false;
+    await executeWithLoadingState(
+      async () => {
+        stands = await favorite(recipe.id, options);
+      },
       setSaving,
       err => errorService.reportError(err, { operation: 'saveRecipe' }),
     );
+    return stands;
   };
 
   return {

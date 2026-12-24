@@ -60,7 +60,7 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
   onUpdatePermission,
   onRevokeInvite,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const pendingInvites = invites.filter(inv => inv.status !== 'ACCEPTED');
 
   return (
@@ -141,9 +141,9 @@ const styles = StyleSheet.create(theme => ({
     paddingTop: theme.spacing.md,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.border,
+    gap: theme.spacing.sm,
   },
   invitesSectionTitle: {
-    marginBottom: theme.spacing.sm,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },

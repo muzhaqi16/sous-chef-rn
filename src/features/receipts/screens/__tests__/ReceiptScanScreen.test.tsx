@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
   ErrorCode,
@@ -25,6 +25,8 @@ import {
 import { receiptsTestIDs } from '../../testIDs';
 import { ReceiptScanScreen } from '../ReceiptScanScreen';
 import { ReceiptFlowExitsProvider } from '../receiptFlowExits';
+
+const t = translateIn('receipts');
 
 const ME = 'user-1';
 const SCANNED_AT = '2026-10-07T10:00:00.000Z';

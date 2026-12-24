@@ -1,7 +1,7 @@
 import React from 'react';
 import type { AccessibilityRole, ViewStyle } from 'react-native';
 import { View } from 'react-native';
-import { Pressable as GesturePressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { Pressable } from '#components/atoms/themedComponents';

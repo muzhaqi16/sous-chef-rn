@@ -27,7 +27,7 @@ export const OfflineGate: React.FC<OfflineGateProps> = ({
   compact = false,
   style,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const isOffline = useIsApiUnavailable();
 
   if (!isOffline) {

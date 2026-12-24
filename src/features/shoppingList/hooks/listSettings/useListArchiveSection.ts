@@ -20,7 +20,7 @@ export function useListArchiveSection({
   shoppingList,
   leaveGoneList,
 }: ListArchiveOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { setArchived } = useEditList();
   const { completeList, reactivateList, completing, reactivating } =
     useCompleteShoppingList();

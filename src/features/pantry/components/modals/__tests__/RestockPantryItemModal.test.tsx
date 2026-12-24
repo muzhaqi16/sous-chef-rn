@@ -21,7 +21,7 @@ import {
 } from '#features/pantry/context/PantryModalsContext';
 import { RestockPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
@@ -29,6 +29,8 @@ import { todayKey } from '#utils/dateUtils';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { RestockPantryItemModal } from '../RestockPantryItemModal';
 import { labelledField } from '#/test-utils/labelledField';
+
+const t = translateIn('pantry');
 
 /** Five pounds of flour, restocked by the pound. */
 const FLOUR: PantryItemSeed = {

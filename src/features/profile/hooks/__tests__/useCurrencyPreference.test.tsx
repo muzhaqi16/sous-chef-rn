@@ -8,13 +8,15 @@ import { theReference } from '#/test-utils/builders/reference';
 import { useSettingsMirror } from '#bootstrap/useSettingsMirror';
 import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 import { useAccount } from '#entities/account/accountData';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import type { AlertButton } from '#platform/presenters';
 import { alertService } from '#services/alertService';
 import { handleStoreRehydration, useStore, type RootState } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useCurrencyPreference } from '../useCurrencyPreference';
+
+const t = translateIn('profile');
 
 beforeEach(() => {
   jest.clearAllMocks();

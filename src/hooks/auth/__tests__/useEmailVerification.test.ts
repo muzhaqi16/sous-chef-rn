@@ -102,7 +102,7 @@ describe('useVerifiedEmailGate', () => {
       text: string;
       onPress?: () => void;
     }[];
-    act(() => buttons.find(b => b.text === 'Verify Now')?.onPress?.());
+    act(() => buttons.find(b => b.text === 'Verify now')?.onPress?.());
 
     // A PUSH over the app, never the root navigator's `verification` group:
     // swapping groups here would strand the user on Home after verifying and

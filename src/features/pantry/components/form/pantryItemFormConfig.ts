@@ -1,6 +1,6 @@
 import type { FieldNamesMarkedBoolean } from 'react-hook-form';
+import { translateIn } from '#i18n';
 import { object, string } from 'yup';
-import type { UnitType } from '#domain/measure';
 import { editedAmount } from '#entities/pantryItem/domain/editedAmount';
 import {
   STORAGE_STATES,
@@ -17,7 +17,6 @@ import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
-  lazyMessage,
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
@@ -26,6 +25,8 @@ import {
 // through `PAGE_LABEL_KEYS`. Only `TAB_FIELDS` below is this form's own.
 import type { PageName } from '#features/catalog/ui/AddItemForm/fields';
 import { parseFractionalInput } from '#utils/fractionUtils';
+
+const t = translateIn('pantry');
 
 /** The edit form's fields as typed: amounts as text, a pick by its id. */
 export interface PantryItemFormValues {
@@ -36,6 +37,8 @@ export interface PantryItemFormValues {
 
   quantityInput?: string;
   unit: string; // Tracking unit (for counting items)
+  /** The unit picked, or the stack's own; blank for a typed one. */
+  unitId?: string;
 
   tags?: string[];
 
@@ -59,21 +62,6 @@ export interface PantryItemFormValues {
 export type PantryItemFormDirty = Partial<
   Readonly<FieldNamesMarkedBoolean<PantryItemFormValues>>
 >;
-
-/** The unit the amount is counted in, as picked or as the stack holds it. */
-export interface UnitSelection {
-  id: string | null;
-  name: string | null;
-  symbol: string | null;
-  type: UnitType | null;
-}
-
-export const emptyUnitSelection: UnitSelection = {
-  id: null,
-  name: null,
-  symbol: null,
-  type: null,
-};
 
 type FieldName = keyof PantryItemFormValues;
 
@@ -100,25 +88,30 @@ export const editItemSchema = object({
   itemName: string(),
   // The submit parses it with the same reader, so text it cannot read never gets there.
   quantityInput: string()
-    .required(lazyMessage('errors.invalidQuantity'))
+    .required(() => t('errors.invalidQuantity'))
     .test(
       'parseable',
-      lazyMessage('errors.invalidQuantity'),
+      () => t('errors.invalidQuantity'),
       value => !value || parseFractionalInput(value) !== null,
     )
     // Only an amount being sent is judged: an empty stack seeded "0" stays
     // editable, but an amount changed to nothing left is refused.
-    .test('positive', lazyMessage('errors.invalidQuantity'), (value, test) => {
-      const seed: unknown = test.options.context?.quantitySeed;
-      if (!value || value === seed) return true;
-      const parsed = parseFractionalInput(value);
-      return parsed === null || parsed > 0;
-    })
+    .test(
+      'positive',
+      () => t('errors.invalidQuantity'),
+      (value, test) => {
+        const seed: unknown = test.options.context?.quantitySeed;
+        if (!value || value === seed) return true;
+        const parsed = parseFractionalInput(value);
+        return parsed === null || parsed > 0;
+      },
+    )
     .test('quantity-cap', quantityCapMessage, (value, test) => {
       const seed: unknown = test.options.context?.quantitySeed;
       return value === seed || withinQuantityCap(value);
     }),
   unit: string(), // Tracking unit
+  unitId: string(),
   minQuantity: string(),
   restockQuantity: string(),
   // All-or-nothing: `usePantryItemSubmission` drops the weight unless BOTH a
@@ -126,7 +119,7 @@ export const editItemSchema = object({
   // pair discards what the user typed with nothing reported.
   netWeight: string().test(
     'net-weight-needs-value',
-    lazyMessage('errors.field.netWeight'),
+    () => t('errors.field.netWeight'),
     (value, context: { parent: NetWeightSiblings }) => {
       if ((value ?? '').trim()) return true;
       return !context.parent.netWeightUnitId;
@@ -136,7 +129,7 @@ export const editItemSchema = object({
   // field when it can't.
   netWeightUnit: string().test(
     'net-weight-needs-unit',
-    lazyMessage('labels.pleaseSelectAUnitForTheNetWeight'),
+    () => t('labels.pleaseSelectAUnitForTheNetWeight'),
     (value, context: { parent: NetWeightSiblings }) => {
       const weight = (context.parent.netWeight ?? '').trim();
       if (!weight) return true;
@@ -189,6 +182,7 @@ export function pantryItemFormValues(item: FilledFrom): PantryItemFormValues {
     itemName: item.name,
     quantityInput: formatQuantityForInput(edited.quantity) || '1',
     unit: unitLabel(edited.unit),
+    unitId: edited.unit.id,
     minQuantity: decimalQuantityInput(item.minQuantity),
     restockQuantity: decimalQuantityInput(item.restockQuantity),
     brand: item.brandName ?? '',

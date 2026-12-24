@@ -101,6 +101,8 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   isLowStock: row.isLowStock,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
+  ifFrozenExpiresOn: row.ifFrozenExpiresOn,
+  ifFrozenExpiryKind: row.ifFrozenExpiryKind,
   storageLocationId: row.storageLocation?.id ?? null,
   storageLocationName: row.storageLocation?.name ?? null,
   fullPackages: row.stockBreakdown.fullPackages,
@@ -529,7 +531,7 @@ export function usePantryItemBatches(
  * answers; a refusal puts it back and says so. Resolves whether it stands.
  */
 export function useOpenPantryItemBatch() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const settle: WriteSettle = { fallback: t('errors.openBatchFailed') };
   const markOpened = useLocalWrite(openPantryItemBatchWrite, settle);
 

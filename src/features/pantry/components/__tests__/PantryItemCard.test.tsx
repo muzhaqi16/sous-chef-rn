@@ -20,7 +20,7 @@ import {
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
-import { changeLanguage, t } from '#i18n';
+import { changeLanguage, translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -31,6 +31,8 @@ import {
   type PantryItemActions,
 } from '../PantryActionsContext';
 import { PantryItemCard } from '../PantryItemCard';
+
+const t = translateIn('pantry');
 
 const defaultActions = {
   onItemPress: jest.fn(),
@@ -368,6 +370,36 @@ describe('PantryItemCard', () => {
       (days, tone) => {
         renderCard({ expiresOn: inDays(days) });
         readsIn(tone);
+      },
+    );
+
+    const freezable = (days: number): Stack => ({
+      expiresOn: inDays(days),
+      expiryKind: 'PERISHABLE_ESTIMATE',
+      ifFrozenExpiresOn: inDays(90),
+      ifFrozenExpiryKind: 'PERISHABLE_ESTIMATE',
+    });
+
+    it.each([
+      { food: 'beef with 2 days left', stack: freezable(2), suggested: true },
+      { food: 'beef with 4 days left', stack: freezable(4), suggested: false },
+      {
+        food: 'cucumbers, which freeze badly',
+        stack: { ...freezable(2), ifFrozenExpiresOn: null },
+        suggested: false,
+      },
+    ])(
+      'suggests and offers freezing $food: $suggested',
+      ({ stack, suggested }) => {
+        const onItemFreeze = jest.fn();
+        renderCard(stack, { actions: { ...defaultActions, onItemFreeze } });
+
+        const tip = t('freeze.suggestion', { duration: '3 months' });
+        expect(screen.queryByText(tip) !== null).toBe(suggested);
+        expect(screen.queryByLabelText(new RegExp(tip)) !== null).toBe(
+          suggested,
+        );
+        expect(rowActions().includes('freeze')).toBe(suggested);
       },
     );
 

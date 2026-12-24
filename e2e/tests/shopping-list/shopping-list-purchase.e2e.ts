@@ -9,19 +9,33 @@ import { bootstrapAuthenticatedSession } from '../../helpers/auth';
 import { relaunchToHomeTab } from '../../helpers/flows';
 import { generateItemName } from '../../helpers/data';
 import { TIMEOUTS } from '../../helpers/waitFor';
+import {
+  createOwnShoppingList,
+  deleteOwnShoppingList,
+} from '../../helpers/ownShoppingList';
 import { shoppingListTestIDs } from '../../../src/features/shoppingList/testIDs';
 
 describe('Shopping List Purchase', () => {
   const shoppingListScreen = new ShoppingListScreen();
 
+  // A list of its own: the cases tick its first line, or every one.
+  const listName = generateItemName('Purchases');
+  let listId = '';
+
   beforeAll(async () => {
     await bootstrapAuthenticatedSession();
+    listId = await createOwnShoppingList(listName);
+  });
+
+  afterAll(async () => {
+    await deleteOwnShoppingList(listId);
   });
 
   beforeEach(async () => {
     await relaunchToHomeTab();
     await shoppingListScreen.navigateToTab();
     // navigateToTab already calls waitForScreen internally
+    await shoppingListScreen.selectList(listName);
   });
 
   describe('Mark as Purchased', () => {
@@ -49,6 +63,20 @@ describe('Shopping List Purchase', () => {
 
       await shoppingListScreen.openFilterTab('shopping');
       await shoppingListScreen.waitForScreen();
+    });
+  });
+
+  describe('Finished list', () => {
+    it('says everything is checked off, and leads to what was bought', async () => {
+      const itemName = generateItemName('Finish');
+      await shoppingListScreen.addItem(itemName);
+      await shoppingListScreen.checkOffEveryItem(listName);
+
+      await shoppingListScreen.viewPurchased();
+
+      await waitFor(element(by.text(itemName)))
+        .toBeVisible()
+        .withTimeout(TIMEOUTS.DEFAULT);
     });
   });
 

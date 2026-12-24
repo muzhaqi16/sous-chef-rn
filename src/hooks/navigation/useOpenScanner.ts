@@ -11,7 +11,7 @@ type OpenScanner = ReturnType<typeof useAppNavigation>['toBarcode'];
  * `addManually` instead.
  */
 export function useOpenScanner(addManually: () => void): OpenScanner {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const { toBarcode } = useAppNavigation();
   const withoutAccount = useUsesWithoutAccount();
   return params => {

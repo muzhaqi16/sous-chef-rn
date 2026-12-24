@@ -1,8 +1,10 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import type { IngredientFormState } from '#features/recipes/types';
 import { RecipeIngredientList } from '../RecipeIngredientList';
+
+const t = translateIn('recipes');
 
 const ingredient = (
   overrides: Partial<IngredientFormState>,

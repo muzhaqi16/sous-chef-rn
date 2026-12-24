@@ -23,11 +23,11 @@ const REASON_KEYS = {
   forbidden: 'changesNotSaved.reasonForbidden',
   gone: 'changesNotSaved.reasonGone',
   refused: 'changesNotSaved.reasonRefused',
-} satisfies Record<NotSavedReason, TranslationKey>;
+} satisfies Record<NotSavedReason, TranslationKey<'profile'>>;
 
 /** What the server would not take, each to retry or discard. */
 const ChangesNotSavedScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { changes, retry, discard } = useChangesNotSaved();
 
   const confirmDiscard = (change: ChangeNotSaved) => {

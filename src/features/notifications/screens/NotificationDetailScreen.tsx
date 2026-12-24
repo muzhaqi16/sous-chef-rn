@@ -2,7 +2,7 @@ import React from 'react';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
@@ -18,7 +18,10 @@ import { formatDateTimeLong } from '#utils/formatters/date';
 import type { NotificationAction } from '#features/notifications/domain/notification';
 import type { TranslationKey } from '#i18n';
 
-const ACTION_LABEL: Record<NotificationAction, TranslationKey> = {
+const ACTION_LABEL: Record<
+  NotificationAction,
+  TranslationKey<'notifications'>
+> = {
   ACCEPT_HOME_INVITE: 'notifications.acceptHomeInvitation',
   ACCEPT_SHOPPING_LIST_INVITE: 'notifications.acceptInvitation',
   VIEW_EXPIRING_ITEMS: 'notifications.takeAction',
@@ -28,7 +31,7 @@ export const NotificationDetailScreen: React.FC<
   // A push, the list and `notifications/:id` all open it with the id alone.
   StaticScreenProps<{ id: string }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const today = useToday();
   const { notification, state, retry } = useNotificationDetail(route.params.id);
 
@@ -86,14 +89,10 @@ export const NotificationDetailScreen: React.FC<
           )}
 
           {!!notification.action && (
-            <AppPressable
-              style={styles.actionButton}
+            <Button
+              title={t(ACTION_LABEL[notification.action])}
               onPress={() => handleNotificationAction(notification)}
-            >
-              <Text role="bodyStrong" style={styles.actionButtonText}>
-                {t(ACTION_LABEL[notification.action])}
-              </Text>
-            </AppPressable>
+            />
           )}
         </SubScreen>
       )}
@@ -129,15 +128,5 @@ const styles = StyleSheet.create(theme => ({
   },
   detailsTitle: {
     marginBottom: theme.spacing.sm,
-  },
-  actionButton: {
-    backgroundColor: theme.colors.primary,
-    padding: theme.spacing.md,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-  },
-  actionButtonText: {
-    color: theme.colors.onPrimary,
   },
 }));

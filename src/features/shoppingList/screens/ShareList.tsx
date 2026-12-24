@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Text } from '#components/atoms/Text';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 
@@ -21,7 +20,9 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { CollaboratorMemberCard } from '#features/shoppingList/components/CollaboratorMemberCard';
 import { ShareCodeSection } from '#features/shoppingList/components/ShareCodeSection';
 import { ShareInviteSection } from '#features/shoppingList/components/ShareInviteSection';
+import { RowGroup } from '#components/atoms/RowGroup';
 import { SectionHeader } from '#components/atoms/SectionHeader';
+import { DangerZone } from '#components/organisms/DangerZone';
 import { SubScreen } from '#components/templates/SubScreen';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import type {
@@ -46,7 +47,7 @@ function invitableRoles(
 const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   route,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack, toHomeDetail } = useAppNavigation();
   const { listId } = route.params;
 
@@ -197,7 +198,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
               <SectionHeader style={styles.sectionTitleSpacing}>
                 {t('shoppingListScreens.currentMembers')}
               </SectionHeader>
-              <View style={styles.members}>
+              <RowGroup>
                 {activeCollaborators.map(member => (
                   <CollaboratorMemberCard
                     key={member.id}
@@ -213,22 +214,19 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
                     onRemove={() => handleRemoveMember(member.id)}
                   />
                 ))}
-              </View>
+              </RowGroup>
             </View>
           )}
 
           {/* Leave List section - only show for non-owners who are collaborators on non-home-linked lists */}
           {!!currentUserCollaborator && !isOwner && !isHomeLinked && (
             <View style={styles.leaveSection}>
-              <SectionHeader>{t('labels.dangerZone')}</SectionHeader>
-              <Text role="caption" style={styles.leaveDescription}>
-                {t('shoppingListScreens.leaveDescription')}
-              </Text>
-              <Button
-                title={t('labels.leaveList')}
-                onPress={handleLeaveList}
-                variant="danger"
+              <DangerZone
+                heading="title"
+                description={t('shoppingListScreens.leaveDescription')}
+                actionLabel={t('labels.leaveList')}
                 loading={leaving}
+                onPress={handleLeaveList}
               />
             </View>
           )}
@@ -245,7 +243,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   );
 };
 export const ShareList: typeof ShareListContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   const withoutAccount = useUsesWithoutAccount();
   if (withoutAccount) {
@@ -274,16 +272,9 @@ const styles = StyleSheet.create(theme => ({
   homeLinkedSection: {
     gap: theme.layout.stackGap,
   },
-  members: {
-    gap: theme.layout.rowGap,
-  },
   // Held to the foot of a short page.
   leaveSection: {
     marginTop: 'auto',
-    gap: theme.layout.stackGap,
-  },
-  leaveDescription: {
-    color: theme.colors.textSecondary,
   },
   sectionTitleSpacing: {
     marginBottom: theme.spacing.base,

@@ -486,7 +486,9 @@ The rules are in `ui.md` § Gestures; the mechanisms:
   ShadowTree, so function-style styles and theme switches work with no
   wrapper. RN's Pressable does not take part in RNGH's gesture system, which is
   why a control inside a `Swipeable`, a `GestureDetector` chain or
-  `RectButton`-style coordination takes RNGH's.
+  `RectButton`-style coordination takes `GesturePressable`, RNGH's with one
+  addition: RNGH reports TalkBack's double tap at (0, 0) and drops it until a
+  finger has pressed the control, so on Android the `activate` action takes it.
 - **A swipeable row in an RNGH scrollable host.** RNGH cancels a row's pending
   v3 gesture when a native scrollable takes the touch, so a drifting scroll
   does not open rows and a fling-stopping tap does not press one, over either
@@ -510,7 +512,9 @@ The rules are in `ui.md` § Gestures; the mechanisms:
   spinner drops from the scroll view's top edge and everything inside moves
   with the pull, so a header, search or filter tabs inside
   `ListHeaderComponent` would move with it; on every tab the spinner appears
-  below still chrome.
+  below still chrome. The exception is Plan in a window under 480 dp tall
+  (`useShortWindow`), a phone on its side: its calendar scrolls with the meals,
+  which it would otherwise leave no room.
 - **`SwipeAwareScrollComponent`** serves a standalone RNGH scroller offering
   pull-to-refresh as well as a FlashList, because of the host, not the list:
 
@@ -788,15 +792,15 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
 - **`QuantityTextInput`** is the field a quantity is typed in (`FractionInput`,
   `EditableCounter`, the list's quantity sheet). It opens iOS's
   numbers-and-punctuation pad, which has `/` and a space, and Android's decimal
-  pad, since Android has no keypad with `/` (React Native maps
+  pad, since Android has no number pad with `/` (React Native maps
   `numbers-and-punctuation` on iOS only; Android would open the full
-  keyboard). A keystroke no quantity starts with is dropped, and
-  `FractionInput`'s placeholder and hint name only what the keypad types.
+  keyboard). While focused on Android it draws a `/` key beside itself, so its
+  host is a row, or above that row's end with `slashKey="above"`; `takesFractions={false}` leaves the key out. A keystroke no
+  quantity starts with is dropped.
 - **`formatQuantityForInput`** writes a cooking fraction only where the
   fraction equals the value to three places (`0.33333334` → `1/3`, but `0.33`
-  stays `0.33`), so a badge and its edit sheet cannot disagree, and only where
-  the device's quantity keypad can type one (`quantityKeypadTypesFractions`):
-  Android seeds decimals. A `decimal-pad` field passes `notation: 'decimal'`
+  stays `0.33`), so a badge and its edit sheet cannot disagree. A
+  field on a plain `decimal-pad` passes `notation: 'decimal'`
   (`PurchaseAmountSheet`).
 - **`snapDeductionToCap`.** A waste field seeded with 2.4566 shows `2.457`,
   which parses above the stock; it matches the stock in the seed's decimal or
@@ -845,7 +849,8 @@ tab's query are explained in [`architecture.md`](architecture.md) § Navigation:
 its add actions. With two or more the `+` opens `AddMenu`
 (`src/app/FloatingTabBar/`): labelled entries above the `+`, which turns into
 the close control. One action runs on press; one that cannot run dims the `+`,
-and the press shows its `disabledReason`, as an entry shows it under its label.
+is read with its `disabledReason`, and shows it on the press, as an entry shows
+it under its label.
 
 - **Per tab, not per focus.** A menu is keyed by the tab the hook finds at
   focus: the focused route of the nearest tab navigator. It is removed on

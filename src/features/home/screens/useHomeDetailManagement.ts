@@ -4,10 +4,12 @@ import type {
   MemberPermission,
   MembershipRole,
 } from '#entities/home/domain/home';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { cleanName } from '#utils/validation/common';
 import { useHomeDetailRead } from './useHomeDetailRead';
+
+const t = translateIn('home');
 
 /**
  * Custom hook for HomeDetailScreen business logic

@@ -8,13 +8,15 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { TextRecognition } from '#native/TextRecognition';
 import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCapture } from '#features/recipes/hooks/useRecipeCapture';
 import { CreateRecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { PhotoCaptureSheet } from '../PhotoCaptureSheet';
+
+const t = translateIn('recipes');
 
 jest.mock('#native/TextRecognition', () => ({
   TextRecognition: {

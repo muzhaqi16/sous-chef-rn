@@ -1,5 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { anAccount } from '#/test-utils/builders/account';
 import { noHomes } from '#/test-utils/builders/home';
 import {
@@ -20,6 +20,8 @@ import {
 import { routesToResume } from '../useOnboardingNavigation';
 import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
+
+const t = translateIn('onboarding');
 
 /** A server holding one invitation, queueing every create setup sends. */
 const invited = () =>

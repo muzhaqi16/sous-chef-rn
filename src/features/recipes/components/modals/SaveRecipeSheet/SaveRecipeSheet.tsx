@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
@@ -10,25 +12,34 @@ import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
+import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#features/recipes/domain/savedNoteLimit';
+import { reportValidationErrors } from '#utils/validation/common';
+import { defaultFolderFirst } from '#features/recipes/utils/folders';
+import { tagToAdd } from '#features/recipes/utils/tags';
+import { saveRecipeDefaults, saveRecipeSchema } from './saveRecipeFormConfig';
 
 export interface SaveRecipeSheetProps {
   visible: boolean;
   onClose: () => void;
   folders: string[];
   availableTags: string[];
+  /** Resolves true once the save stands; a refusal keeps the sheet open. */
   onSave: (options: {
-    folder?: string;
+    /** Null files the recipe in no folder. */
+    folder: string | null;
     tags?: string[];
     notes?: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   saving?: boolean;
   recipeName?: string;
 }
 
 type SaveRecipeFormProps = Omit<SaveRecipeSheetProps, 'visible'>;
 
-/** One opening: Favorites picked, no tags, no notes. */
+/** One opening: the default folder picked, no tags, no notes. */
 const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
   onClose,
   folders,
@@ -37,40 +48,45 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
   saving = false,
   recipeName,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
+  const notesField = useLabelledField({ label: t('saveRecipe.notesOptional') });
 
-  const [selectedFolder, setSelectedFolder] = useState<string | null>(
-    'Favorites',
-  );
-  const [tags, setTags] = useState<string[]>([]);
-  const [notes, setNotes] = useState('');
+  const { control, handleSubmit, setValue, formState } = useForm({
+    resolver: yupResolver(saveRecipeSchema),
+    defaultValues: saveRecipeDefaults,
+  });
+  useSheetUnsavedInput(formState.isDirty);
+  const [folder, tags, tagDraft] = useWatch({
+    control,
+    name: ['folder', 'tags', 'tagDraft'],
+  });
   // Folders made here, shown before the save creates them.
   const [localFolders, setLocalFolders] = useState<string[]>([]);
 
-  const handleSave = async () => {
-    if (saving) return;
+  const pickFolder = (picked: string | null) =>
+    setValue('folder', picked, { shouldDirty: true });
 
-    await onSave({
-      folder: selectedFolder ?? undefined,
-      tags: tags.length > 0 ? tags : undefined,
-      notes: notes.trim() || undefined,
+  const save = handleSubmit(async values => {
+    // A press on the header leaves the tag field focused, its draft not added.
+    const typedTag = tagToAdd(values.tags, values.tagDraft);
+    const allTags = typedTag ? [...values.tags, typedTag] : values.tags;
+
+    const saved = await onSave({
+      // The folder row's own Create may not have been pressed either.
+      folder: values.folderDraft || values.folder,
+      tags: allTags.length > 0 ? allTags : undefined,
+      notes: values.notes.trim() || undefined,
     });
 
-    onClose();
-  };
+    if (saved) onClose();
+  }, reportValidationErrors);
 
   const handleCreateFolder = (name: string) => {
     // Held locally so the new folder appears in the list before the save that
     // will actually create it server-side.
     setLocalFolders(prev => (prev.includes(name) ? prev : [...prev, name]));
-    setSelectedFolder(name);
+    pickFolder(name);
   };
-
-  // Dedupe folders with "Favorites" first, then existing folders, then locally created folders
-  const displayFolders = (() => {
-    const allFolders = [...new Set([...folders, ...localFolders])];
-    return ['Favorites', ...allFolders.filter(f => f !== 'Favorites')];
-  })();
 
   return (
     <>
@@ -80,7 +96,7 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
           onClose={onClose}
           confirm={{
             onPress: () => {
-              void handleSave();
+              void save();
             },
             loading: saving,
           }}
@@ -94,38 +110,51 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
       )}
 
       <InlineFolderChooser
-        folders={displayFolders}
-        selectedFolder={selectedFolder}
-        onSelect={setSelectedFolder}
+        folders={defaultFolderFirst([...folders, ...localFolders])}
+        selectedFolder={folder}
+        onSelect={pickFolder}
         onCreateFolder={handleCreateFolder}
+        onDraftChange={typed =>
+          setValue('folderDraft', typed, { shouldDirty: true })
+        }
       />
 
       {/* Tags */}
-      <View style={styles.field}>
-        <SectionHeader variant="overline">
-          {t('saveRecipe.tagsOptional')}
-        </SectionHeader>
-        <TagInput
-          tags={tags}
-          onTagsChange={setTags}
-          suggestions={availableTags}
-          placeholder={t('saveRecipe.tagsPlaceholder')}
-        />
-      </View>
+      <TagInput
+        label={t('saveRecipe.tagsOptional')}
+        tags={tags}
+        onTagsChange={picked => setValue('tags', picked, { shouldDirty: true })}
+        draft={tagDraft}
+        onDraftChange={typed =>
+          setValue('tagDraft', typed, { shouldDirty: true })
+        }
+        suggestions={availableTags}
+        placeholder={t('saveRecipe.tagsPlaceholder')}
+      />
 
       {/* Notes */}
       <View style={styles.field}>
-        <SectionHeader variant="overline">
+        <SectionHeader variant="overline" {...notesField.labelProps}>
           {t('saveRecipe.notesOptional')}
         </SectionHeader>
-        <ThemedTextInput
-          style={styles.notesInput}
-          placeholder={t('labels.addAnyNotesAboutThisRecipe')}
-          defaultValue={notes}
-          onChangeText={setNotes}
-          multiline
-          numberOfLines={3}
-          textAlignVertical="top"
+        <Controller
+          control={control}
+          name="notes"
+          render={({ field }) => (
+            <ThemedTextInput
+              ref={field.ref}
+              style={styles.notesInput}
+              placeholder={t('labels.addAnyNotesAboutThisRecipe')}
+              maxLength={MAX_SAVED_RECIPE_NOTE_LENGTH}
+              {...notesField.inputProps}
+              defaultValue={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+          )}
         />
       </View>
     </>

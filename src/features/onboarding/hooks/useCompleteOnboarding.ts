@@ -5,7 +5,7 @@ import { trackFunnelStep } from '#services/telemetry/growthEvents';
 
 /** An absolute set, so a replay lands the same state; onboarding finishes offline. */
 export function useCompleteOnboarding(userId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const onboard = useLocalWrite(completeOnboardingWrite, {
     fallback: t('onBoarding.completeOnboardingError'),
   });

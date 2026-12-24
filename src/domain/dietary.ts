@@ -77,7 +77,7 @@ export const DIETARY_LIMITS = {
 
 /** A restriction value and the copy key that names it, in the pickers' order. */
 export interface DietaryOption<T extends string> {
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'common'>;
   value: T;
 }
 
@@ -187,7 +187,7 @@ export function restrictionLabelKey(restriction: {
   intolerance?: Intolerance | null;
   healthGoal?: HealthGoal | null;
   religiousDiet?: ReligiousDiet | null;
-}): TranslationKey {
+}): TranslationKey<'common'> {
   const { diet, intolerance, healthGoal, religiousDiet } = restriction;
   const match = diet
     ? DIET_OPTIONS.find(option => option.value === diet)
@@ -206,7 +206,7 @@ export function restrictionLabel(
   restriction: Parameters<typeof restrictionLabelKey>[0] & {
     item?: { name: string } | null;
   },
-  t: (key: TranslationKey) => string,
+  t: (key: TranslationKey<'common'>) => string,
 ): string {
   return restriction.item?.name ?? t(restrictionLabelKey(restriction));
 }
@@ -254,7 +254,7 @@ export interface AlertMember {
 export function toHouseholdAlert(
   { state, membership, restriction }: AlertFromServer,
   members: ReadonlyMap<string, AlertMember>,
-  t: Translate,
+  t: Translate<'common'>,
   currentUserId: string | undefined,
 ): HouseholdAlert {
   const member = members.get(membership.id);
@@ -296,7 +296,9 @@ export const isStrictSeverity = (severity: RestrictionSeverity): boolean =>
   severity === 'ALLERGY' || severity === 'INTOLERANCE';
 
 /** Why an alert applies, "contains peanut" or for a diet "not vegan", under the member's name. */
-export function householdAlertReasonKey(alert: HouseholdAlert): TranslationKey {
+export function householdAlertReasonKey(
+  alert: HouseholdAlert,
+): TranslationKey<'common'> {
   const contains = alert.state === 'CONTAINS';
   if (alert.isDiet) {
     return contains
@@ -310,7 +312,7 @@ export function householdAlertReasonKey(alert: HouseholdAlert): TranslationKey {
 
 /** The word a severity goes by, as the profile's avoid picker offers it; a goal has none. */
 export const SEVERITY_LABEL_KEYS: Partial<
-  Record<RestrictionSeverity, TranslationKey>
+  Record<RestrictionSeverity, TranslationKey<'common'>>
 > = {
   PREFERENCE: 'dietaryProfile.avoidSeverity.preference',
   INTOLERANCE: 'dietaryProfile.avoidSeverity.intolerance',
@@ -320,7 +322,7 @@ export const SEVERITY_LABEL_KEYS: Partial<
 /** The severity word an alert shows; a diet's reason ("not vegan") says it alone. */
 export const alertSeverityLabelKey = (
   alert: HouseholdAlert,
-): TranslationKey | undefined =>
+): TranslationKey<'common'> | undefined =>
   alert.isDiet ? undefined : SEVERITY_LABEL_KEYS[alert.severity];
 
 // Partial: the wire can carry a severity this build's enum predates.

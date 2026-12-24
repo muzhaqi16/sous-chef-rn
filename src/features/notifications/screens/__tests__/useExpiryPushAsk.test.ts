@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { act, render } from '@testing-library/react-native';
 import notifee from 'react-native-notify-kit';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { useStore } from '#store';
@@ -20,6 +20,8 @@ import { osNotificationPermission } from '#/test-utils/osNotificationPermission'
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useExpiryPushAsk } from '../useExpiryPushAsk';
+
+const t = translateIn('notifications');
 
 const DAY = 86_400_000;
 const inDays = (days: number) =>

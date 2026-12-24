@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
@@ -36,6 +36,8 @@ import { isRecord } from '#utils/isRecord';
 import { useRecipeCookingActions } from '../useRecipeCookingActions';
 import type { CookContext } from '../useRecipeIngredientMatching';
 import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
+
+const t = translateIn('recipes');
 
 const MINTED = /^[a-z][0-9a-z]{23,31}$/;
 

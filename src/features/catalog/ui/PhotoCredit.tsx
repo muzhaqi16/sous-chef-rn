@@ -22,7 +22,7 @@ export const PhotoCredit: React.FC<PhotoCreditProps> = ({
   credit,
   overPhoto = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const variantStyles = styles.useVariants({ overPhoto });
 
   return (
@@ -61,7 +61,8 @@ const styles = StyleSheet.create(theme => ({
         true: {
           paddingHorizontal: theme.spacing.sm,
           paddingVertical: theme.spacing['2xs'],
-          borderRadius: theme.radii.full,
+          // Round ends on one line, and clear of the text on two.
+          borderRadius: theme.radii.lg,
           borderCurve: 'continuous',
           backgroundColor: theme.colors.overlays.medium,
         },

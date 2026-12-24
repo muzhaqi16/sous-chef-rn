@@ -19,7 +19,7 @@ export const SavedRecipeRow: React.FC<SavedRecipeRowProps> = ({
   onOpen,
   onAdd,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   // As a recipe card's line, so saved rows and search results read alike.
   const meta = [
     recipe.totalTimeMinutes

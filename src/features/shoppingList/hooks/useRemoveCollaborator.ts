@@ -15,7 +15,7 @@ interface LeaveCallbacks {
  * The feed takes the collaborator's row away.
  */
 export function useRemoveCollaborator() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [removeMember] = useMutation(RemoveCollaboratorDocument);
   const [leaving, setLeaving] = useState(false);
 

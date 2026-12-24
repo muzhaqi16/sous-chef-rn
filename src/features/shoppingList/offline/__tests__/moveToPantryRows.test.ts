@@ -206,12 +206,28 @@ it('dates the package it opens a stack with, or adds to one, as it dates the lin
   expect(packageMoments()).toEqual([NOW, LATER]);
 });
 
-it('takes a line that leaves the list off it at once', () => {
-  rows.begin(move(true));
+it('takes a line that leaves the list off it at once, and for good', () => {
+  const write = move(true);
+  rows.begin(write);
 
   expect(stacks()).toEqual([{ id: 's-new', pantryId: 'pantry-1' }]);
   expect(line()).toBeNull();
   expect(list()).toMatchObject({ totalItems: 0 });
+
+  // The server answers the line as it stood when the move removed it.
+  const [stack, movedLine] = serverMoved();
+  rows.confirm(write.id, {
+    moveShoppingItemToPantry: {
+      pantryItem: stack?.row,
+      shoppingListItem: movedLine?.row,
+      shoppingList: serverList({ version: 2, totalItems: 0 }).row,
+    },
+  });
+
+  expect(stacks()).toEqual([{ id: 's-new', pantryId: 'pantry-1' }]);
+  expect(line()).toBeNull();
+  expect(list()).toMatchObject({ totalItems: 0 });
+  expect(shadowCount()).toBe(0);
 });
 
 it('restores both the line and the pantry when refused', () => {

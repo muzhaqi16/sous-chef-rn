@@ -6,7 +6,7 @@ import type { ImageFile } from '#types/media';
 
 /** A picked photo, uploaded as a recipe's: the save sends its key. */
 export function useRecipePhotoUpload() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { uploadOne, uploading } = useImageUpload();
 
   /** The recipe's new photo; null when it did not go up, which the person was told. */

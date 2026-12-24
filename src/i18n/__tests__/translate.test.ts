@@ -1,5 +1,6 @@
-import { isTranslationKey, t } from '../index';
+import { isTranslationKey, t, translateIn } from '../index';
 import { getI18n } from '../config';
+import { STATIC_FEATURE_REGISTRY } from '#features/registry.static';
 
 describe('t()', () => {
   /**
@@ -9,22 +10,22 @@ describe('t()', () => {
   describe('fallbackLng', () => {
     const i18n = getI18n();
     const originalLanguage = i18n.language;
-    const spanish = i18n.getResourceBundle('es', 'translation');
+    const spanish = i18n.getResourceBundle('es', 'common');
 
     afterEach(async () => {
-      i18n.addResourceBundle('es', 'translation', spanish, true, true);
+      i18n.addResourceBundle('es', 'common', spanish, true, true);
       await i18n.changeLanguage(originalLanguage);
     });
 
     it('falls back to English for a key missing in the active language', async () => {
       // Spanish copy holding one key, so the other is missing in `es`.
-      i18n.removeResourceBundle('es', 'translation');
-      i18n.addResourceBundle('es', 'translation', {
-        success: { itemAdded: 'Artículo añadido' },
+      i18n.removeResourceBundle('es', 'common');
+      i18n.addResourceBundle('es', 'common', {
+        labels: { cancel: 'Cancelar' },
       });
       await i18n.changeLanguage('es');
 
-      expect(t('success.itemAdded')).toBe('Artículo añadido');
+      expect(t('labels.cancel')).toBe('Cancelar');
       expect(t('errors.addItemFailed')).toBe('Failed to add item');
     });
   });
@@ -34,11 +35,53 @@ describe('t()', () => {
   });
 
   it('resolves nested keys', () => {
-    expect(t('success.itemAdded')).toBe('Item added successfully');
+    expect(t('labels.cancel')).toBe('Cancel');
   });
 });
 
+describe('translateIn', () => {
+  const i18n = getI18n();
+  const originalLanguage = i18n.language;
+
+  afterEach(async () => {
+    await i18n.changeLanguage(originalLanguage);
+  });
+
+  it("reads the feature's copy, and the shared copy by its plain key", () => {
+    const pantry = translateIn('pantry');
+
+    expect(pantry('pantryScreen.searchPlaceholder')).toBe(
+      i18n.getResource('en', 'pantry', 'pantryScreen.searchPlaceholder'),
+    );
+    expect(pantry('labels.cancel')).toBe('Cancel');
+  });
+
+  it('follows the language of each call', async () => {
+    const pantry = translateIn('pantry');
+    await i18n.changeLanguage('es');
+
+    expect(pantry('labels.cancel')).toBe('Cancelar');
+  });
+
+  it.each(STATIC_FEATURE_REGISTRY.filter(({ locales }) => locales))(
+    'has the copy of $id loaded in every language',
+    ({ id, locales }) => {
+      for (const language of Object.keys(locales ?? {})) {
+        expect(i18n.hasResourceBundle(language, id)).toBe(true);
+      }
+    },
+  );
+});
+
 describe('isTranslationKey', () => {
+  it("accepts a namespace's own key and a shared one, no other feature's", () => {
+    expect(isTranslationKey('pantryScreen.searchPlaceholder', 'pantry')).toBe(
+      true,
+    );
+    expect(isTranslationKey('labels.cancel', 'pantry')).toBe(true);
+    expect(isTranslationKey('today.mealsTitle', 'pantry')).toBe(false);
+  });
+
   it('accepts a key the loaded copy declares', () => {
     expect(isTranslationKey('errors.addItemFailed')).toBe(true);
   });

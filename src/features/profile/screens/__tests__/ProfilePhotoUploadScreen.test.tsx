@@ -10,7 +10,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
   ConfirmProfileImageUploadDocument,
@@ -22,6 +22,8 @@ import { navigationRef } from '#services/NavigationService';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { ProfilePhotoUploadScreen } from '../ProfilePhotoUploadScreen';
 import { ProfileScreen } from '../ProfileScreen';
+
+const t = translateIn('profile');
 
 const PICKED = {
   uri: 'file:///picked.jpg',

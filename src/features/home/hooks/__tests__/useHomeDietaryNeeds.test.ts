@@ -1,7 +1,9 @@
 import { aHome } from '#/test-utils/builders/home';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useHomeDietaryNeeds } from '../useHomeDietaryNeeds';
+
+const t = translateIn('home');
 
 describe("a home's dietary needs", () => {
   it("group each sharing member's needs strictest first, an avoided food by its name", () => {

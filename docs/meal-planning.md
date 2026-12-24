@@ -33,6 +33,12 @@ template's usage) is read online beside the rows and never held.
 mounts `MealPlanMainInner` on the deferred render. The skeleton also stays up while the
 feed is still bringing the person's plans.
 
+Adding a meal with no plan, from this tab's `+` or handed over by Today, opens
+`CreateMealPlan` with `thenAddMeal`: the form says a meal needs a plan, and a
+landed save, from the form or a template, sets the pending add (`pendingTabAdd`)
+that opens the meal picker on the new plan. Closing the form asks for nothing,
+and plans that could not be read start none.
+
 With no plans, the screen shows `MealPlanEmptyState` ("plan my dinners", "create"
 and "create from template"), or `DataStateView` when the device is offline before the feed brought them;
 its retry catches the feed up. With plans (pull-to-refresh catches the feed up and
@@ -45,7 +51,7 @@ Screen  (title = active plan name, tap opens the plan selector;
 ├── CalendarToggleBar                 week ↔ month
 ├── DayMealList                       SwipeAwareScrollComponent + ThemedRefreshControl
 │   ├── PlanDinnersCard               opens the week planner; see Planning a week of dinners
-│   ├── NutritionSummaryCard          the plan's figures; offline, "shows once online"
+│   ├── NutritionSummaryCard          the day's nutrition per serving, then the plan's; offline, "shows once online"
 │   ├── EmptyDayState                 selected day has no meals
 │   └── MealTypeSection               one per MealType group, "+" adds to that type
 │       └── MealPlanItemCard          checkbox, swipe-to-delete, tap → RecipeDetail

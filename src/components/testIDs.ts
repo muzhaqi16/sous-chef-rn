@@ -33,6 +33,7 @@ export const kitTestIDs = {
   tabBar: 'tab-bar',
   tabBarAddButton: 'tab-bar-add-button',
   tabBarAddMenuScrim: 'tab-bar-add-menu-scrim',
+  tabBarAddMenu: 'tab-bar-add-menu',
   /** An add menu entry that names no id of its own, by its key. */
   tabBarAddAction: (key: string) => `tab-bar-add-action-${key}`,
   toastMessage: 'toast-message',
@@ -44,6 +45,8 @@ export const kitTestIDs = {
   stateNeedsAccount: 'state-needs-account',
   stateError: 'state-error',
   stateUnavailable: 'state-unavailable',
+  /** `ActionTray`'s scroll view: a picker's rows. */
+  actionTrayScroll: 'action-tray-scroll',
   /** `PaginatedHistoryScreen`'s list. */
   historyList: 'history-list',
   /** `ItemList`'s scroll view, its rows or its empty state, and a row's photo. */

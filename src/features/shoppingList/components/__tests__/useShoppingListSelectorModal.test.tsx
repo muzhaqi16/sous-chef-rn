@@ -10,7 +10,7 @@ import { aHome } from '#/test-utils/builders/home';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { CollaboratorRole, ErrorCode } from '#graphql/generated/schemaTypes';
@@ -23,6 +23,8 @@ import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/useP
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
+
+const t = translateIn('shoppingList');
 
 const ME = 'user-1';
 const ALEX = 'user-2';

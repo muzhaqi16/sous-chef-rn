@@ -11,10 +11,12 @@ import type { CreateShoppingListMutationVariables } from '#features/shoppingList
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
 import type { LineRequest } from '#entities/shoppingList/domain/lineAdd';
 import { AddedContext } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
 import { currencyAmountInputOf } from '#entities/currency/moneyInput';
 import { addedLineInput } from './lineInputs';
+
+const t = translateIn('shoppingList');
 
 /** A line as a write asks for it, under the id the device minted for it. */
 type SentLine = LineRequest & { readonly id: string };

@@ -1,7 +1,7 @@
 'use no memo';
 import React, { useState } from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   aPantry,
   aPantryItem,
@@ -15,6 +15,8 @@ import type {
   MatchUpdate,
 } from '#features/recipes/domain/cookReview';
 import { IngredientMatchRow } from '../IngredientMatchRow';
+
+const t = translateIn('recipes');
 
 /** A stack holding `amount` of `symbol`, read the same in both systems. */
 const aStack = (

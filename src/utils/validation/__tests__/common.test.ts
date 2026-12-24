@@ -135,7 +135,7 @@ describe('lazyMessage', () => {
 });
 
 describe('quantityRule', () => {
-  const rule = quantityRule('errors.invalidQuantity');
+  const rule = quantityRule(lazyMessage('errors.invalidQuantity'));
 
   it.each(['2', '0.5', '1 1/4'])('accepts %p', async value => {
     await expect(rule.validate(value)).resolves.toBe(value);
@@ -148,7 +148,7 @@ describe('quantityRule', () => {
   });
 
   it('takes zero only where it is allowed', async () => {
-    const withZero = quantityRule('errors.invalidQuantity', {
+    const withZero = quantityRule(lazyMessage('errors.invalidQuantity'), {
       allowZero: true,
     });
     await expect(withZero.validate('0')).resolves.toBe('0');
@@ -181,7 +181,7 @@ describe('commaTagsRule', () => {
 });
 
 describe('positiveDecimalRule', () => {
-  const rule = positiveDecimalRule('errors.invalidQuantity');
+  const rule = positiveDecimalRule(lazyMessage('errors.invalidQuantity'));
 
   it('accepts a decimal above zero', async () => {
     await expect(rule.validate('1.5')).resolves.toBe('1.5');
@@ -196,9 +196,12 @@ describe('positiveDecimalRule', () => {
   });
 
   it('leaves an optional one blank', async () => {
-    const optional = positiveDecimalRule('errors.invalidQuantity', {
-      optional: true,
-    });
+    const optional = positiveDecimalRule(
+      lazyMessage('errors.invalidQuantity'),
+      {
+        optional: true,
+      },
+    );
     await expect(optional.validate(' ')).resolves.toBe(' ');
     await expect(optional.validate('0')).rejects.toThrow();
   });
@@ -228,7 +231,7 @@ describe('parseMoneyInput', () => {
 });
 
 describe('optionalMoneyRule', () => {
-  const rule = optionalMoneyRule('errors.invalidAmountPaid');
+  const rule = optionalMoneyRule(lazyMessage('errors.invalidAmountPaid'));
 
   it.each(['', '3.49', '0'])('accepts %p', async value => {
     await expect(rule.validate(value)).resolves.toBe(value);

@@ -1,5 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
 import { kitTestIDs } from '#components/testIDs';
@@ -46,7 +51,7 @@ describe('AddMenu', () => {
     jest.restoreAllMocks();
   });
 
-  it('lists every action by its label', () => {
+  it('lists every action by its label, all of them in its scroller', () => {
     render(
       <Menu
         actions={[action('Link'), action('Photo'), action('Write it myself')]}
@@ -57,7 +62,11 @@ describe('AddMenu', () => {
     expect(screen.getByText('Link')).toBeTruthy();
     expect(screen.getByText('Photo')).toBeTruthy();
     expect(screen.getByText('Write it myself')).toBeTruthy();
-    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+    expect(
+      within(screen.getByTestId(kitTestIDs.tabBarAddMenu)).getAllByRole(
+        'menuitem',
+      ),
+    ).toHaveLength(3);
   });
 
   it('closes before running the picked action', () => {

@@ -29,7 +29,7 @@ export const ImagePicker: React.FC<ImagePickerProps> = ({
   isProfile = false,
   children,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const [sheetVisible, setSheetVisible] = useState(false);
   const { takePhoto, pickPhoto } = usePhotoCapture({
     forProfile: isProfile,

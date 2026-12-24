@@ -11,7 +11,9 @@ import {
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('home');
 
 /** What the builder reads off a mutate call: `data`, and a resolved `error`. */
 type MutateResultLike<TResult> = {

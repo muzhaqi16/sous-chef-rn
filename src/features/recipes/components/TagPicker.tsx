@@ -36,7 +36,7 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
   onSelect,
 }) => {
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredTags = useLocalSearch(tags, searchQuery, [identity]);
@@ -143,7 +143,7 @@ export const TagPicker: React.FC<TagPickerProps> = ({
   onCancel,
   ...content
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const opening = useOpening(visible);
 
   return (

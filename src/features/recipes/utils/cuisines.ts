@@ -6,7 +6,7 @@ import type { TranslationKey } from '#i18n';
 
 export interface PopularCuisine {
   /** i18n key path — resolved by the consumer, which has the hook. */
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'recipes'>;
   value: Cuisine;
 }
 

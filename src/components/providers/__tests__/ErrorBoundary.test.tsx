@@ -53,7 +53,7 @@ describe('ErrorBoundary', () => {
         <ThrowingComponent />
       </ErrorBoundary>,
     );
-    expect(screen.getByText('Try Again')).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
   });
 
   it('renders custom fallback when provided', () => {
@@ -97,7 +97,7 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('Something went wrong')).toBeTruthy();
 
     shouldThrow = false;
-    await user.press(screen.getByText('Try Again'));
+    await user.press(screen.getByText('Try again'));
 
     expect(screen.getByText('Recovered')).toBeTruthy();
   });

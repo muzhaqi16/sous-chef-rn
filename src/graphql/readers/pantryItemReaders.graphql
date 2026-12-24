@@ -55,6 +55,8 @@ fragment PantryItemReaders on PantryItem {
     unitId
     value
   }
+  ifFrozenExpiresOn
+  ifFrozenExpiryKind
   image {
     catalogImageId
     source

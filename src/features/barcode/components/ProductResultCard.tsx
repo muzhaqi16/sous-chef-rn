@@ -77,7 +77,7 @@ export const ProductResultCard: React.FC<ItemCardProps> = ({
   editActionLabel,
   brandLists,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const money = useMoney();
   const showActions = !!onEditItem || !!onCreateVariant;
   const { image, packageSize } = item;

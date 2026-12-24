@@ -25,7 +25,7 @@ const logoEntering = ZoomIn.springify()
   .mass(mass);
 
 export function LandingAuthScreen() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const { toLogin, toSignUp } = useAppNavigation();
   const withoutAccount = useContinueWithoutAccount();
 

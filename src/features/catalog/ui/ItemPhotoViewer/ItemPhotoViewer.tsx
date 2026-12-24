@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
 import { IconButton } from '#components/atoms/IconButton';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import {
   Modal,
   View,
@@ -14,7 +15,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   GestureDetector,
   GestureHandlerRootView,
-  Pressable,
   usePanGesture,
   usePinchGesture,
   useTapGesture,
@@ -96,7 +96,7 @@ const ItemPhotoViewerContent: React.FC<ItemPhotoViewerContentProps> = ({
   item,
   entryPhoto,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(initialIndex);
@@ -220,7 +220,7 @@ const ZoomablePhoto: React.FC<{
   onZoomChange: (zoomed: boolean) => void;
   onClose: () => void;
 }> = ({ photo, width, height, isActive, onZoomChange, onClose }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -402,7 +402,7 @@ const ZoomablePhoto: React.FC<{
  * one, so the affordance could only produce a ValidationError.
  */
 const SetPrimaryAction: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { markPrimary, loading } = useMarkPrimaryItemImage();
   if (photo.status !== 'APPROVED') return null;
 
@@ -418,7 +418,7 @@ const SetPrimaryAction: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
   }
 
   return (
-    <Pressable
+    <GesturePressable
       style={styles.captionAction}
       onPress={() => {
         void markPrimary(photo.id);
@@ -434,7 +434,7 @@ const SetPrimaryAction: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
       <Text role="label" style={styles.captionText}>
         {t('itemPhotos.setAsMain')}
       </Text>
-    </Pressable>
+    </GesturePressable>
   );
 };
 
@@ -446,12 +446,12 @@ const ReportPhotoAction: React.FC<{
   photo: ItemPhoto;
   itemId: string;
 }> = ({ photo, itemId }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { reportWrongPhoto, loading } = useReportWrongPhoto();
   if (photo.status !== 'APPROVED') return null;
 
   return (
-    <Pressable
+    <GesturePressable
       style={styles.captionAction}
       onPress={() => reportWrongPhoto(itemId, photo.id)}
       accessibilityRole="button"
@@ -463,7 +463,7 @@ const ReportPhotoAction: React.FC<{
       <Text role="label" style={styles.captionText}>
         {t('reportItem.wrongPhotoAction')}
       </Text>
-    </Pressable>
+    </GesturePressable>
   );
 };
 
@@ -476,12 +476,12 @@ const UsePhotoAction: React.FC<{
   currentPhotoId: string | null;
   onUse: (photoId: string) => void;
 }> = ({ photo, currentPhotoId, onUse }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   if (photo.status !== 'APPROVED') return null;
   if (photo.id === currentPhotoId) return null;
 
   return (
-    <Pressable
+    <GesturePressable
       style={styles.captionAction}
       onPress={() => onUse(photo.id)}
       accessibilityRole="button"
@@ -492,13 +492,13 @@ const UsePhotoAction: React.FC<{
       <Text role="label" style={styles.captionText}>
         {t('entryPhoto.useThisPhoto')}
       </Text>
-    </Pressable>
+    </GesturePressable>
   );
 };
 
 /** Perspective label + pending state for the photo currently on screen. */
 const PhotoCaption: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const label = photoCaption(photo.perspective, t);
 
   if (!label && photo.status !== 'PENDING') return null;
@@ -547,7 +547,7 @@ const styles = StyleSheet.create(theme => ({
     left: 0,
     right: 0,
     alignItems: 'center',
-    gap: theme.spacing.xs,
+    gap: theme.spacing.sm,
   },
   captionStack: {
     alignItems: 'center',
@@ -559,7 +559,6 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.onScrimSubtle,
@@ -570,7 +569,6 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.overlays.medium,

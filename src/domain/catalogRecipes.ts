@@ -11,8 +11,10 @@ export type CatalogSource =
   | 'RECEIPT'
   | 'SPOONACULAR'
   | 'TASTY'
+  | 'TRADER_JOES'
   | 'USDA'
-  | 'USER_CREATED';
+  | 'USER_CREATED'
+  | 'WHOLE_FOODS';
 
 /** `catalogRecipesByIngredients` refuses a request naming more. */
 export const MAX_CATALOG_INGREDIENTS = 20;

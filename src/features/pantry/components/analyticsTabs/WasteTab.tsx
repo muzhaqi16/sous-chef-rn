@@ -37,7 +37,7 @@ export const WasteTab: React.FC<
   refreshing,
   onRefresh,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const money = useFormatCurrency();
   const showsCost = useBudgetAndPricesEnabled();
 
@@ -127,14 +127,15 @@ export const WasteTab: React.FC<
           {/* Waste Trend */}
           <ChartSection
             title={t('pantryAnalytics.wasteTrend')}
+            subtitle={t('pantryAnalytics.wasteTrendSubtitle')}
             loading={wasteLoading}
             isEmpty={!wasteData?.wasteTrend.length}
+            chartHeight={200}
           >
             <TrendLineChart
               data={wasteData?.wasteTrend ?? []}
               height={200}
               uniProps={theme => ({ color: theme.colors.error })}
-              subtitle={t('pantryAnalytics.wasteTrendSubtitle')}
             />
           </ChartSection>
 
@@ -143,6 +144,7 @@ export const WasteTab: React.FC<
             title={t('pantryAnalytics.wasteByReason')}
             loading={wasteLoading}
             isEmpty={!wasteReasonData.length}
+            chartHeight={150}
           >
             <BreakdownPieChart data={wasteReasonData} height={150} />
           </ChartSection>

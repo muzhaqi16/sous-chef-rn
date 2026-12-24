@@ -88,7 +88,7 @@ function SuggestionHeading({
   hasMore,
   afterSection,
 }: SuggestionHeadingProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { onMore } = SuggestionActions.useActions();
   return (
     <PresenceRow rowKey={rowKey}>

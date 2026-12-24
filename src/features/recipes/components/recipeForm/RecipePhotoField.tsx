@@ -28,7 +28,7 @@ export const RecipePhotoField: React.FC<RecipePhotoFieldProps> = ({
   value,
   onChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const unavailable = useUnavailableReason();
   const { upload, uploading } = useRecipePhotoUpload();
 

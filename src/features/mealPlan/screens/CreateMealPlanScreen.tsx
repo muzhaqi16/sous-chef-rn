@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
+import type { StaticScreenProps } from '@react-navigation/native';
 
 import { Pressable } from '#components/atoms/themedComponents';
 import { alertService } from '#services/alertService';
@@ -25,7 +26,11 @@ import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions'
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useHomeQuery } from '#features/home/hooks/useHomeQuery';
-import { useSelectedHomeId, useUsesWithoutAccount } from '#store/useAppStore';
+import {
+  useSelectedHomeId,
+  useSetPendingTabAdd,
+  useUsesWithoutAccount,
+} from '#store/useAppStore';
 import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
 import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { Text } from '#components/atoms/Text';
@@ -49,12 +54,17 @@ const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof CreateMealPlanFormValues> = [
   'startsOn',
 ];
 
-function getPlanTypeFormatter(t: Translate) {
+function getPlanTypeFormatter(t: Translate<'mealPlan'>) {
   return (value: MealPlanType): string => t(MEAL_PLAN_TYPE_LABEL_KEYS[value]);
 }
 
-export const CreateMealPlanScreen: React.FC = () => {
-  const { t } = useTranslation();
+/** Opened from "add a meal" with no plan: a landed save asks Plan for the meal. */
+type CreateMealPlanParams = { thenAddMeal?: boolean } | undefined;
+
+export const CreateMealPlanScreen: React.FC<
+  Partial<StaticScreenProps<CreateMealPlanParams>>
+> = ({ route }) => {
+  const { t } = useTranslation('mealPlan');
   const withoutAccount = useUsesWithoutAccount();
   const { goBack } = useAppNavigation();
   const { createMealPlan, creating } = useMealPlanActions();
@@ -80,6 +90,12 @@ export const CreateMealPlanScreen: React.FC = () => {
     mode: 'onTouched',
   });
   const { unsavedChanges, leave } = useFormScreenExit(isDirty);
+  const thenAddMeal = route?.params?.thenAddMeal === true;
+  const setPendingTabAdd = useSetPendingTabAdd();
+  const leaveForPlan = () => {
+    if (thenAddMeal) setPendingTabAdd({ tab: 'MealPlan', actionKey: 'meal' });
+    leave();
+  };
   // The profile can answer after the form mounted: it fills servings only
   // while the user has not changed them.
   useEffect(() => {
@@ -122,7 +138,7 @@ export const CreateMealPlanScreen: React.FC = () => {
     if (result) {
       setTemplatePreviewVisible(false);
       setSelectedTemplateId(null);
-      leave();
+      leaveForPlan();
     }
   };
 
@@ -145,7 +161,7 @@ export const CreateMealPlanScreen: React.FC = () => {
     }
 
     if (outcome.status !== 'failed') {
-      leave();
+      leaveForPlan();
       return;
     }
     // A refusal naming a field the form shows a message for lands on it.
@@ -167,6 +183,12 @@ export const CreateMealPlanScreen: React.FC = () => {
       unsavedChanges={unsavedChanges}
       testID={mealPlanTestIDs.createScreen}
     >
+      {thenAddMeal ? (
+        <Text role="body" tone="secondary">
+          {t('mealPlan.addNeedsPlan')}
+        </Text>
+      ) : null}
+
       <Controller
         control={control}
         name="name"
@@ -241,6 +263,7 @@ export const CreateMealPlanScreen: React.FC = () => {
             onChangeText={field.onChange}
             min={1}
             step={1}
+            notation="decimal"
           />
         )}
       />

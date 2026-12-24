@@ -23,7 +23,7 @@ export interface CurrencyOption {
  * currency the account does not hold.
  */
 export function useCurrencyPreference() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const preferredCurrency = usePreferredCurrency();
   const currencies = useCurrencies();
   const offline = useIsApiUnavailable();

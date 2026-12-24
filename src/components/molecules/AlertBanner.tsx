@@ -37,7 +37,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
   onDismiss,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const variantStyles = styles.useVariants({ variant });
 
   const shouldShowChevron = showChevron ?? !!onPress;

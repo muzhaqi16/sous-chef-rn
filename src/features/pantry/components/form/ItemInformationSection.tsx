@@ -27,7 +27,7 @@ export const ItemInformationSection: React.FC<ItemInformationSectionProps> = ({
   suggestedBrands,
   onBrandSelected,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const getFields = (): FieldDef<PantryItemFormValues>[] => {
     return [
       {

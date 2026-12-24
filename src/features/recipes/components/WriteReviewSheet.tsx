@@ -10,6 +10,7 @@ import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
@@ -39,7 +40,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
   onClose,
   submitting,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
   const {
     control,
@@ -56,6 +57,10 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
   const { field: rating, fieldState: ratingState } = useController({
     control,
     name: 'rating',
+  });
+
+  const { labelProps, inputProps } = useLabelledField({
+    label: t('recipes.commentOptional'),
   });
 
   const submit = handleSubmit(async ({ rating: stars, comment }) => {
@@ -103,7 +108,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
 
       {/* Comment */}
       <View style={styles.commentSection}>
-        <Text role="label" tone="secondary">
+        <Text role="label" tone="secondary" {...labelProps}>
           {t('recipes.commentOptional')}
         </Text>
         <Controller
@@ -111,6 +116,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
           name="comment"
           render={({ field }) => (
             <ThemedTextInput
+              {...inputProps}
               ref={field.ref}
               defaultValue={field.value}
               onChangeText={field.onChange}

@@ -29,7 +29,7 @@ type MealPlanChanges = Pick<MealPlan, 'dietaryProfileId'>;
 
 /** A plan's settings. A save made elsewhere since is refused, not overwritten. */
 export function useUpdateMealPlan() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const settle: WriteSettle = { fallback: t('errors.saveFailed') };
   const update = useLocalWrite(updateMealPlanWrite, settle);
 
@@ -89,7 +89,7 @@ interface Completion {
  * other is a VERSION_CONFLICT, so the pantry is drawn once.
  */
 export function usePlannedMealCompletion() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const settle: WriteSettle = {
     fallback: t('toasts.mealUpdateFailed'),
     present: 'toast',

@@ -22,7 +22,7 @@ import { colors } from '#theme/foundations/colors';
 import { profileTestIDs } from '#features/profile/testIDs';
 
 const APP_COLORS: {
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'profile'>;
   value: string | null;
 }[] = [
   { labelKey: 'labels.default', value: null },
@@ -55,7 +55,7 @@ const DENSITY_OPTIONS = Object.values(DensityPreference);
 const FONT_SCALE_OPTIONS = Object.values(FontScalePreference);
 
 export default function AppearanceScreen() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const {
     theme,
     setTheme,

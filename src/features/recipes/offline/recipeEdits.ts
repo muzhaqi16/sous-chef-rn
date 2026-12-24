@@ -257,7 +257,7 @@ function updateInputOf(
 
 /** A recipe's create and its edit; each resolves the failure it settled with. */
 export function useRecipeContentWrites() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const creatorId = useUserId();
   const create = useLocalWrite(createRecipeWrite, {
     fallback: t('recipes.createRecipeFailed'),
@@ -326,7 +326,7 @@ export function useRecipeContentWrites() {
 
 /** A recipe's submission for review and its return to a draft. */
 export function usePublishRecipe() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const client = useApolloClient();
   const settle: WriteSettle = { fallback: t('labels.failedToUpdateRecipe') };
   const publish = useLocalWrite(updateRecipeWrite, settle);
@@ -383,7 +383,7 @@ export const heldForkSource = (recipeId: string): ForkSource | null => {
  * device does not hold is copied by the server alone.
  */
 export function useForkRecipeWrite() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const userId = useUserId();
   const fork = useLocalWrite(forkRecipeWrite, {
     fallback: t('recipes.forkFailed'),

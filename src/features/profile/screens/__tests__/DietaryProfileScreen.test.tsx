@@ -11,7 +11,8 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+import { kitTestIDs } from '#components/testIDs';
 import { alertService } from '#services/alertService';
 import {
   AddDietaryRestrictionDocument,
@@ -19,6 +20,8 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { DietaryProfileScreen } from '../DietaryProfileScreen';
+
+const t = translateIn('profile');
 
 const PROFILE: DietaryProfileSeed = { id: 'profile-1', cooksFor: 2 };
 
@@ -116,7 +119,51 @@ afterEach(() => {
   useStore.setState({ user: null });
 });
 
+/** The label each section's add or edit button carries, and its sheet's title. */
+const SHEETS = [
+  [
+    t('labels.addNamed', { name: t('labels.diet') }),
+    'dietaryProfile.dietSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dietaryProfile.constraintsTitle') }),
+    'dietaryProfile.constraintsSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('labels.allergiesIntolerances') }),
+    'dietaryProfile.intolerancesSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dietaryProfile.goalsTitle') }),
+    'dietaryProfile.goalsSheetTitle',
+  ],
+  [
+    t('labels.addNamed', { name: t('dietaryProfile.avoidTitle') }),
+    'dietaryProfile.avoidSheetTitle',
+  ],
+  [
+    t('a11y.editNamed', { name: t('labels.cookingPreferences') }),
+    'labels.cookingPreferences',
+  ],
+  [
+    t('a11y.editNamed', { name: t('macroTargets.title') }),
+    'macroTargets.title',
+  ],
+] as const;
+
 describe('the dietary profile', () => {
+  it('holds one sheet open at a time', async () => {
+    await openDietary();
+
+    for (const [button, title] of SHEETS) {
+      await press(button);
+
+      const bars = screen.getAllByTestId(kitTestIDs.sheetBar);
+      expect(bars).toHaveLength(1);
+      expect(bars[0]).toHaveTextContent(t(title));
+    }
+  });
+
   it('says it is loading while it has nothing to show', async () => {
     await openDietary({ accountHeld: false });
 
@@ -226,6 +273,14 @@ describe('a restriction', () => {
     expect(
       screen.getByRole('button', { name: t('labels.done') }),
     ).toBeVisible();
+  });
+});
+
+describe('before the profile is read', () => {
+  it('says it is loading', async () => {
+    await openDietary({ accountHeld: false });
+
+    expect(screen.getByText(t('dietary.loadingProfile'))).toBeVisible();
   });
 });
 

@@ -15,7 +15,13 @@ import { imageUrl } from '#domain/image';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
 import { usePendingUses } from '#features/pantry/hooks/usePendingUses';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
-import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
+import {
+  expiryAlert,
+  expiryLabel,
+  frozenDuration,
+  readExpiry,
+  suggestedFreeze,
+} from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { usePreservedPantryItem } from '#entities/pantryItem/pantryItemData';
@@ -35,7 +41,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   pantryItemId,
   accessory,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const pantryItem = usePreservedPantryItem(pantryItemId);
 
   const { actions, swipeable } = usePantryActions();
@@ -107,13 +113,24 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     ? { tone: 'info', text: stockText }
     : expiryStatus;
 
-  const { onItemDelete } = actions;
+  // Beside the expiry it answers, never beside another status.
+  const freeze =
+    status && status === expiryStatus
+      ? suggestedFreeze(pantryItem, today)
+      : null;
+  const freezeTip = freeze
+    ? t('freeze.suggestion', { duration: frozenDuration(freeze, today, t) })
+    : null;
+
+  const { onItemDelete, onItemFreeze } = actions;
   const swipe = pantrySwipeActions({
+    onFreeze: freeze && onItemFreeze ? () => onItemFreeze(id) : undefined,
     onConsume: itemActions.onConsume,
     onWaste: itemActions.onWaste,
     onRestock: itemActions.onRestock,
     onEdit: itemActions.onEdit,
     onDelete: onItemDelete ? () => onItemDelete(id) : undefined,
+    t,
   });
 
   return (
@@ -122,6 +139,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
       accessibilityLabel={accessibilityLabelOf(
         name,
         status?.text,
+        freezeTip,
         quantity,
         rightSecondary,
       )}
@@ -148,12 +166,17 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
         title={name}
         subtitle={
           status ? (
-            <StatusLine
-              tone={status.tone}
-              testID={pantryTestIDs.itemStatus(id)}
-            >
-              {status.text}
-            </StatusLine>
+            <>
+              <StatusLine
+                tone={status.tone}
+                testID={pantryTestIDs.itemStatus(id)}
+              >
+                {status.text}
+              </StatusLine>
+              {freezeTip ? (
+                <StatusLine tone="neutral">{freezeTip}</StatusLine>
+              ) : null}
+            </>
           ) : undefined
         }
       />

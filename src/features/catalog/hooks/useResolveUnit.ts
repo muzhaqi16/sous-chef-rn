@@ -6,6 +6,7 @@ import { useUnitIndex, useUnits } from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { unitLabel, unitWords } from '#utils/formatQuantity';
+import { spellingOf } from '#features/catalog/utils/unitSpelling';
 
 /** A unit a typed text names, as the field shows and checks it. */
 export interface ResolvedUnit {
@@ -16,11 +17,6 @@ export interface ResolvedUnit {
   /** Null where the unit came from the API with no kind. */
   type: UnitType | null;
 }
-
-// The API's spelling rule (`normalizeUnitSpelling`): lower case, no periods,
-// one space between words, so "Fl. Oz." names the unit `unitBySymbol` gives it.
-const spellingOf = (text: string) =>
-  text.toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
 
 // The app's language beside the canonical labels, so a unit typed in either
 // resolves; the result still carries the canonical `symbol`.

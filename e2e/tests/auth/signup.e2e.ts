@@ -29,13 +29,15 @@ describe('Sign Up', () => {
   // Setup runs on its own; the first question is where the flow waits.
   const firstQuestionScreen = new HouseholdStepScreen();
 
-  beforeAll(async () => {
+  async function launchSignedOut() {
     await launchAppWithFabricWorkaround({
       newInstance: true,
       delete: true,
       permissions: { notifications: 'YES' },
     });
-  });
+  }
+
+  beforeAll(launchSignedOut);
 
   /**
    * An EMPTY form every time. Tests end on the form with values and errors
@@ -121,6 +123,9 @@ describe('Sign Up', () => {
   });
 
   describe('Happy Path', () => {
+    // The new account stays signed in through a reload.
+    afterAll(launchSignedOut);
+
     it('should create an account, sign it in, and let the code wait', async () => {
       await signUpScreen.signUpWith(
         'E2E Test User',

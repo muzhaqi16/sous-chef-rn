@@ -35,10 +35,12 @@ import { useRecipeData } from '#features/recipes/hooks/useRecipeData';
 import { useRecipeReviews } from '#features/recipes/hooks/useRecipeReviews';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { ReviewSection } from '../ReviewSection';
+
+const t = translateIn('recipes');
 
 const ME = { id: 'user-1', name: 'Me' };
 const BO = { id: 'user-2', name: 'Bo' };
@@ -197,6 +199,11 @@ describe('a recipe the device holds', () => {
     expect(screen.getByText(t('recipes.noReviews'))).toBeOnTheScreen();
 
     await openTheSheet();
+    expect(screen.getByText(t('recipes.commentOptional'))).toHaveProp(
+      'nativeID',
+      screen.getByPlaceholderText(t('recipes.reviewPlaceholder')).props
+        .accessibilityLabelledBy,
+    );
     await pressLabel(t('recipes.submitReview'));
     expect(screen.getByText(t('recipes.ratingRequired'))).toBeOnTheScreen();
     expect(server.requestsFor(CreateRecipeReviewDocument)).toEqual([]);

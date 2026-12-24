@@ -4,7 +4,6 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import { parseStoredQuantityText } from '#domain/quantityText';
 import type { MeasureReadingShape } from '#domain/measure';
 import { getResolvedLanguage, isTranslationKey, t } from '#i18n';
-import { quantityKeypadTypesFractions } from '#utils/quantityKeypad';
 
 /** Every quantity the app renders or seeds is at most this precise: 1/8 is 0.125. */
 const MAX_DECIMALS = 3;
@@ -22,10 +21,13 @@ const SAME_QUANTITY_TOLERANCE = 0.5 * 10 ** -MAX_DECIMALS;
 // on device. Six digits is three orders past what this file displays.
 const SCALE = 1e6;
 
-/** At most 3 decimals, trailing zeros stripped: 3 → "3", 0.3333 → "0.333". */
+/**
+ * At most 3 decimals, trailing zeros stripped, in the device's separator:
+ * 3 → "3", 0.3333 → "0.333", or "0,333" on a comma device.
+ */
 export function formatQuantity(value: number): string {
   if (Number.isInteger(value)) return value.toString();
-  return value.toFixed(MAX_DECIMALS).replace(/\.?0+$/, '') || '0';
+  return formatNumberForInput(Number(value.toFixed(MAX_DECIMALS)));
 }
 
 /**
@@ -169,7 +171,7 @@ function copiedForms(
 ): { one: string; other: string } | null {
   const one = `units.${symbol}.${form}.one`;
   const other = `units.${symbol}.${form}.other`;
-  return isTranslationKey(one) && isTranslationKey(other)
+  return isTranslationKey(one, 'common') && isTranslationKey(other, 'common')
     ? { one: t(one, { lng }), other: t(other, { lng }) }
     : null;
 }
@@ -183,7 +185,9 @@ export function unitWords(unit: { symbol: string; name: string }): string[] {
   const words = [getResolvedLanguage(), 'en'].flatMap(lng => [
     ...Object.values(copiedForms(unit.symbol, 'symbol', lng) ?? {}),
     ...Object.values(copiedForms(unit.symbol, 'name', lng) ?? {}),
-    ...(isTranslationKey(spellings) ? t(spellings, { lng }).split(',') : []),
+    ...(isTranslationKey(spellings, 'common')
+      ? t(spellings, { lng }).split(',')
+      : []),
   ]);
   return [
     ...new Set([unit.symbol, unit.name, ...words].map(word => word.trim())),
@@ -255,23 +259,19 @@ export function isUnchangedQuantity(edited: number, stored: number): boolean {
 
 /**
  * Seeds a text field the user edits: a cooking fraction only where it equals the
- * value to `MAX_DECIMALS` places and the device's quantity keypad can type one,
- * else the number rounded there, written with the device's decimal separator.
+ * value to `MAX_DECIMALS` places, else the number rounded there, written with
+ * the device's decimal separator.
  */
 export function formatQuantityForInput(
   quantity: number | null | undefined,
   { notation = 'mixed' }: Pick<QuantityDisplayOptions, 'notation'> = {},
 ): string {
   if (quantity == null || !Number.isFinite(quantity)) return '';
-  if (
-    notation !== 'decimal' &&
-    !Number.isInteger(quantity) &&
-    quantityKeypadTypesFractions()
-  ) {
+  if (notation !== 'decimal' && !Number.isInteger(quantity)) {
     const fraction = cookingFraction(quantity);
     if (fraction) return fraction.toFraction(notation === 'mixed');
   }
-  return formatNumberForInput(Number(quantity.toFixed(MAX_DECIMALS)));
+  return formatQuantity(quantity);
 }
 
 /**

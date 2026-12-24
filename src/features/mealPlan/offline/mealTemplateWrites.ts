@@ -27,7 +27,7 @@ import { heldMealTemplate, heldTemplateMeal } from './useRowMealPlans';
 
 /** A template's own fields. A save made elsewhere since is refused, not overwritten. */
 export function useUpdateMealTemplate() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const settle: WriteSettle = {
     fallback: t('mealTemplateBuilder.failedToSave'),
   };
@@ -77,7 +77,7 @@ export function useUpdateMealTemplate() {
 
 /** A template's meals: added and removed by id, edited at the version held. */
 export function useTemplateMealWrites() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const add = useLocalWrite(createMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToAddItem'),
   });

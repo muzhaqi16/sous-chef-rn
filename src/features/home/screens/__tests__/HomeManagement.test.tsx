@@ -16,7 +16,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import type { MembershipRole } from '#entities/home/domain/home';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
@@ -32,6 +32,8 @@ import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { isRecord } from '#utils/isRecord';
 import { homeManagementScreens } from '../registration';
+
+const t = translateIn('home');
 
 /** The screen as the app opens it, a home's details a stand-in. */
 const openScreen = (options: Parameters<typeof renderScreenOnDevice>[2]) =>
@@ -106,9 +108,13 @@ const openForm = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.press(screen.getByTestId(homeTestIDs.managementAddButton));
 };
 
+/** The tab that switches the open form. */
+const formTab = (mode: 'modeCreate' | 'modeJoin') =>
+  screen.getByRole('tab', { name: t(`homeManagement.${mode}`) });
+
 const joinMode = async (user: ReturnType<typeof userEvent.setup>) => {
   await openForm(user);
-  await user.press(screen.getByText(t('homeManagement.modeJoin')));
+  await user.press(formTab('modeJoin'));
   return screen.getByPlaceholderText(t('labels.enterJoinCode'));
 };
 
@@ -316,6 +322,21 @@ describe('a new home', () => {
 });
 
 describe('joining by code', () => {
+  it('has a tab of its own, selected while its form is shown', async () => {
+    openHomes();
+    const user = userEvent.setup();
+
+    await openForm(user);
+    expect(formTab('modeCreate')).toBeSelected();
+    expect(formTab('modeJoin')).not.toBeSelected();
+
+    await user.press(formTab('modeJoin'));
+    expect(formTab('modeJoin')).toBeSelected();
+    expect(
+      screen.getByPlaceholderText(t('labels.enterJoinCode')),
+    ).toBeOnTheScreen();
+  });
+
   it('previews a code once it is long enough, joins it, and closes the form', async () => {
     const server = new EdgeServer()
       .answers(ShareLinkPreviewDocument, {

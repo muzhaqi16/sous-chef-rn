@@ -36,7 +36,7 @@ export type CollaboratorDisplayShape = Pick<
  */
 export function getCollaboratorDisplayName(
   collaborator: CollaboratorDisplayShape,
-  translate: Translate,
+  translate: Translate<'common'>,
   currentUserId?: string,
 ): string {
   if (currentUserId && collaborator.collaboratorId === currentUserId) {

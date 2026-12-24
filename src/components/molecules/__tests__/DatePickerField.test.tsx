@@ -36,8 +36,8 @@ describe('DatePickerField', () => {
   });
 
   it('renders label when provided', () => {
-    render(<DatePickerField {...defaultProps} label="Expiry Date" />);
-    expect(screen.getByText(/Expiry Date/)).toBeTruthy();
+    render(<DatePickerField {...defaultProps} label="Expiry date" />);
+    expect(screen.getByText(/Expiry date/)).toBeTruthy();
   });
 
   it('renders error message when provided', () => {
@@ -76,7 +76,7 @@ describe('DatePickerField', () => {
     const { rerender } = render(
       <DatePickerField
         {...defaultProps}
-        label="Expiry Date"
+        label="Expiry date"
         value={new Date(2024, 5, 15)}
         onChange={onChange}
       />,
@@ -86,7 +86,7 @@ describe('DatePickerField', () => {
     rerender(
       <DatePickerField
         {...defaultProps}
-        label="Expiry Date"
+        label="Expiry date"
         value={new Date(2024, 5, 15)}
         onChange={onChange}
         clearable

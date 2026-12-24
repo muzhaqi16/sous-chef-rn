@@ -53,7 +53,6 @@
     "deleteTypePlaceholder": "Shkruaj DELETE",
     "deleteInProgress": "Po fshihet llogaria...",
     "deleteForever": "Fshi llogarinë time përgjithmonë",
-    "deleteFailedAlert": "Nuk u fshi dot llogaria: {{error}}",
     "deleteTypeConfirmError": "Shkruaj DELETE për të konfirmuar",
     "deleteFinalConfirmTitle": "Konfirmim përfundimtar",
     "deleteFinalConfirmMessage": "Vërtet dëshiron të vazhdosh? Të dhënat e fshira nuk mund të rikuperohen.",
@@ -64,7 +63,6 @@
     "restrictions": "Kufizime dietike",
     "removeRestrictionConfirm": "Vërtet dëshiron ta heqësh këtë kufizim dietik?",
     "removeRestrictionFailed": "Nuk u hoq dot kufizimi",
-    "nutritionGoals": "Synimet ushqyese",
     "minutes": "minuta",
     "macroTargets": "Synimet e makrove (i avancuar)",
     "macroTargetsEmpty": "Ende pa objektiva",
@@ -78,23 +76,6 @@
     "sharedWithNone": "Aktivizo një shtëpi që anëtarët e saj të shohin çfarë nuk mund të hash kur skanojnë ose gatuajnë.",
     "sharingFailed": "Nuk u ndryshua dot kush i sheh kufizimet e tua. Provo përsëri."
   },
-  "biometricSetup": {
-    "authRequiredTitle": "Kërkohet autentifikimi",
-    "authRequiredMessage": "Autentifikimi biometrik kërkohet për të aktivizuar këtë cilësim.",
-    "setupFailedTitle": "Konfigurimi dështoi",
-    "setupFailedGenericMessage": "Konfigurimi biometrik dështoi. Mund ta aktivizosh më vonë te Cilësimet.",
-    "title": "Aktivizo hyrjen me {{type}}",
-    "description": "Përdor {{authType}} për t'u kyçur shpejt dhe sigurt pa pasur nevojë të fusësh fjalëkalimin çdo herë.",
-    "setupLater": "Konfiguro më vonë",
-    "benefitQuickAccess": "Qasje e shpejtë dhe e sigurt",
-    "benefitNoPassword": "Pa fjalëkalim",
-    "benefitEnhancedSecurity": "Siguri e shtuar",
-    "footer": "Mund ta aktivizosh gjithmonë më vonë te Cilësimet"
-  },
-  "postLoginBiometric": {
-    "title": "Të konfigurojmë hyrjen me {{type}}?",
-    "description": "Përdor {{authType}} për një hyrje më të shpejtë dhe më të sigurt herën tjetër. Mund ta aktivizosh më vonë te Cilësimet nëse ndërron mendje."
-  },
   "appearance": {
     "themeSection": "Tema",
     "themeLight": "E ndritshme",
@@ -104,14 +85,7 @@
     "fontScale": "Madhësia e shkronjave",
     "fontScaleDesc": "Përshtat në këtë aplikacion madhësinë e tekstit të telefonit",
     "highContrast": "Kontrast i lartë",
-    "highContrastDesc": "Rrit kontrastin e tekstit dhe të kornizave për aksesueshmëri",
-    "densityCompact": "Kompakte",
-    "densityComfortable": "Komode",
-    "densitySpacious": "E gjerë",
-    "fontSmall": "Më të vogla",
-    "fontDefault": "Njësoj",
-    "fontLarge": "Më të mëdha",
-    "fontExtraLarge": "Maksimale"
+    "highContrastDesc": "Rrit kontrastin e tekstit dhe të kornizave për aksesueshmëri"
   },
   "dietaryProfile": {
     "dietEmpty": "Ende s'ke zgjedhur një dietë",
@@ -128,18 +102,7 @@
     "goalsEmpty": "Ende pa synime shëndetësore",
     "goalsSheetTitle": "Zgjidh synimet shëndetësore",
     "addGoalsFailed": "S'u shtuan dot synimet shëndetësore",
-    "diets": {
-      "pescetarian": "Peshkatariane",
-      "lactoVegetarian": "Lakto-vegjetariane",
-      "ovoVegetarian": "Ovo-vegjetariane",
-      "primal": "Primale"
-    },
-    "intolerances": {
-      "egg": "Vezë"
-    },
-    "avoidTitle": "Ushqimet që shmang",
     "avoidEmpty": "Zgjidh ushqime nga katalogu, si proshutë ose kërpudha.",
-    "avoidSheetTitle": "Shmang një ushqim",
     "avoidHint": "Çdo lloj i tij shënohet, për ty dhe për shtëpitë me të cilat ndan.",
     "avoidSearchPlaceholder": "Kërko ushqime",
     "avoidSearchNeedsConnection": "Për të kërkuar ushqime duhet lidhje me internetin. Provo sërish kur të kesh lidhje.",
@@ -147,11 +110,6 @@
     "avoidSuggestionsTitle": "Që shmangen shpesh",
     "avoidNamed": "Shmang {{name}}",
     "avoidSeverityLabel": "Arsyeja",
-    "avoidSeverity": {
-      "preference": "Shmang",
-      "intolerance": "Intolerancë",
-      "allergy": "Alergji"
-    },
     "avoidAllergy": "{{name}} (alergji)",
     "avoidIntolerance": "{{name}} (intolerancë)",
     "addAvoidFailed": "Ushqimi nuk u shtua dot. Provo përsëri.",
@@ -207,22 +165,22 @@
     }
   },
   "personalInformation": {
-    "sectionPrivacySettings": "Cilësimet e Privatësisë",
+    "sectionPrivacySettings": "Cilësimet e privatësisë",
     "displayNameSubtitle": "E sheh kushdo, pavarësisht dukshmërisë së profilit",
     "profileVisibilitySubtitle": "Kush e sheh foton, emrin e plotë dhe biografinë tënde",
     "email": "Email",
     "firstName": "Emri",
     "lastName": "Mbiemri",
-    "displayName": "Emri i Shfaqur",
+    "displayName": "Emri i shfaqur",
     "bio": "Biografia",
     "phone": "Telefoni",
-    "dateOfBirth": "Data e Lindjes",
+    "dateOfBirth": "Data e lindjes",
     "gender": "Gjinia",
     "genderMale": "Mashkull",
     "genderFemale": "Femër",
     "genderNonBinary": "Jo-binar",
     "genderPreferNotToSay": "Preferoj të mos them",
-    "profileVisibility": "Dukshmëria e Profilit",
+    "profileVisibility": "Dukshmëria e profilit",
     "visibilityPublic": "Publik",
     "visibilityPrivate": "Privat",
     "firstNamePlaceholder": "p.sh. Arben",
@@ -236,13 +194,7 @@
     "homeNoLongerShared": "Një shtëpi nuk ndahet më me ty",
     "addedToHome": "Je shtuar në një shtëpi të re",
     "shoppingListNoLongerShared": "Një listë blerjesh nuk ndahet më me ty",
-    "addedToShoppingList": "Je shtuar në një listë blerjesh",
-    "accountBanned": "Llogaria jote është bllokuar",
-    "accountSuspended": "Llogaria jote është pezulluar",
-    "accountLockedAttempts_one": "Llogaria jote është kyçur pas {{count}} përpjekjeje të dështuar hyrjeje. Shkyçet vetë së shpejti.",
-    "accountLockedAttempts_other": "Llogaria jote është kyçur pas {{count}} përpjekjesh të dështuara hyrjeje. Shkyçet vetë së shpejti.",
-    "accountLocked": "Llogaria jote është kyçur pas shumë përpjekjesh të dështuara hyrjeje. Shkyçet vetë së shpejti.",
-    "warningReceived": "Ke marrë një paralajmërim nga një moderator"
+    "addedToShoppingList": "Je shtuar në një listë blerjesh"
   },
   "biometrics": {
     "disableTitle": "Çaktivizo autentifikimin biometrik",
@@ -254,16 +206,6 @@
     "tapToEnable": "Trokit për të aktivizuar hyrjen me {{method}}",
     "useToLogin": "Përdor {{method}} për të hyrë",
     "genericMethod": "biometrinë"
-  },
-  "biometricPrompt": {
-    "title": "Shkyç të dhënat e ruajtura të hyrjes",
-    "subtitleBiometric": "Përdor biometrinë ose kodin e pajisjes",
-    "subtitlePasscode": "Fut kodin e pajisjes",
-    "description": "Vërtetohu për të përdorur të dhënat e ruajtura të hyrjes",
-    "checkCredentials": "Kontrollo kredencialet",
-    "keychainTitle": "Shkyç të dhënat e ruajtura",
-    "saveTitle": "Ruaj hyrjen në këtë pajisje",
-    "useManualLogin": "Hyr manualisht"
   },
   "profileValidation": {
     "displayNameMin": "Emri duhet të ketë të paktën {{count}} karaktere",
@@ -283,8 +225,6 @@
     "empty": "Asnjë i shtuar ende"
   },
   "reports": {
-    "reportReview": "Raporto këtë vlerësim",
-    "reportRecipe": "Raporto këtë recetë",
     "sheetTitle": "Raporto te moderatorët",
     "reason": {
       "spam": "Spam",
@@ -388,5 +328,30 @@
     "privacyLink": "Politika e privatësisë",
     "allow": "Lejo",
     "dontAllow": "Mos lejo"
+  },
+  "auth": {
+    "verifyEmailBannerSubtitle": "Ndarja dhe bashkëpunimi mbeten të bllokuara deri atëherë",
+    "verifyEmailBannerTitle": "Verifikoni emailin tuaj"
+  },
+  "macroTargets": {
+    "caloriesRange": "Kaloritë duhet të jenë midis {{min}} dhe {{max}}",
+    "proteinRange": "Proteinat duhet të jenë midis {{min}}g dhe {{max}}g",
+    "carbsRange": "Karbohidratet duhet të jenë midis {{min}}g dhe {{max}}g",
+    "fatRange": "Yndyrnat duhet të jenë midis {{min}}g dhe {{max}}g",
+    "updateFailed": "Nuk u përditësuan dot objektivat e makrove",
+    "title": "Objektivat e makrove",
+    "subtitle": "Cakto objektivat e tua ditore të ushqyerjes (opsionale)",
+    "dailyCalories": "Kalori ditore (kcal)",
+    "caloriesPlaceholder": "p.sh. 2000",
+    "proteinPlaceholder": "p.sh. 150",
+    "carbsPlaceholder": "p.sh. 200",
+    "fat": "Yndyrna (g)",
+    "fatPlaceholder": "p.sh. 70"
+  },
+  "receipts": {
+    "photoSetting": {
+      "title": "Dërgo fotot e faturave që telefoni yt nuk i lexon dot",
+      "description": "Ato lexohen më saktë nga fotot, të cilat fshihen pasi lexohen. Kur është çaktivizuar, dërgohet vetëm teksti i faturës."
+    }
   }
 }

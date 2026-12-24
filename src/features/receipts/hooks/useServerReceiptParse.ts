@@ -83,7 +83,7 @@ export type ServerReadingStatus =
  * few times while open, then next visit (same parse); offline, nothing is sent.
  */
 export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const isOffline = useIsApiUnavailable();
   const draft = useReceiptDraft();
   const { askServerParse, settleServerParse } = useReceiptDraftActions();
@@ -270,7 +270,7 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!polled || !data) return;
     const parse = data.receiptParse;
-    // Gone (seven days on) or never this user's: the text stands.
+    // Gone (thirty days on) or never this user's: the text stands.
     if (!parse) {
       markSettled(askedAt.current, polling, 'unavailable');
       settleServerParse(polling, 'unavailable');

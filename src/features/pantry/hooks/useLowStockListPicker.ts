@@ -33,7 +33,7 @@ interface Options {
 export function useLowStockListPicker({ addToList, rows, homeId }: Options) {
   // One state, not a visible flag beside a pending row: the two were only ever
   // set together, and `null` says "closed" without a second way to disagree.
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const [target, setTarget] = useState<PickerTarget | null>(null);
   const [busy, setBusy] = useState(false);
 

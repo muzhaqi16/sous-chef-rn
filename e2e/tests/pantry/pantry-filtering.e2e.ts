@@ -6,17 +6,25 @@ import { element, by, waitFor } from 'detox';
 import { PantryScreen } from '../../screens/PantryScreen';
 import { bootstrapAuthenticatedSession } from '../../helpers/auth';
 import { relaunchToHomeTab } from '../../helpers/flows';
+import { generateItemName } from '../../helpers/data';
 import { TIMEOUTS } from '../../helpers/waitFor';
 import { pantryTestIDs } from '../../../src/features/pantry/testIDs';
 import { kitTestIDs } from '../../../src/components/testIDs';
 
-// Seeded by `beforeAll`: data the spec typed, so matching it by text is sound.
+// Seeded by `beforeAll` and matched by text. Unique, since an add of a name the
+// pantry holds joins that stack and shows no row of its own.
 const ITEMS = {
-  apple: 'Apple',
-  banana: 'Banana',
-  milk: 'Milk',
-  cheese: 'Cheese',
+  apple: generateItemName('Apple'),
+  banana: generateItemName('Banana'),
+  milk: generateItemName('Milk'),
+  cheese: generateItemName('Cheese'),
 };
+
+// Newest first, so the seeded rows lead a long list.
+const bootstrapNewestFirst = () =>
+  bootstrapAuthenticatedSession({
+    pantryOrder: { field: 'ADDED_AT', direction: 'DESC' },
+  });
 
 const locationTab = (locationId: string) =>
   kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, locationId);
@@ -25,7 +33,7 @@ describe('Pantry Filtering', () => {
   const pantryScreen = new PantryScreen();
 
   beforeAll(async () => {
-    await bootstrapAuthenticatedSession();
+    await bootstrapNewestFirst();
 
     await relaunchToHomeTab();
     await pantryScreen.waitForScreen();
@@ -36,6 +44,14 @@ describe('Pantry Filtering', () => {
     await pantryScreen.addItem(ITEMS.milk, '1', 'gallon');
     await pantryScreen.addItem(ITEMS.cheese, '8', 'oz');
     await pantryScreen.waitForListToLoad();
+  });
+
+  afterAll(async () => {
+    await bootstrapNewestFirst();
+    await pantryScreen.navigateToTab();
+    for (const itemName of Object.values(ITEMS)) {
+      await pantryScreen.deleteItemByName(itemName);
+    }
   });
 
   beforeEach(async () => {
@@ -101,7 +117,7 @@ describe('Pantry Filtering', () => {
       const searchInput = element(by.id(pantryTestIDs.searchInput));
       await waitFor(searchInput).toBeVisible().withTimeout(TIMEOUTS.DEFAULT);
       await searchInput.clearText();
-      await searchInput.typeText('apple'); // lowercase
+      await searchInput.typeText(ITEMS.apple.toLowerCase());
 
       await waitFor(element(by.text(ITEMS.apple)))
         .toBeVisible()
@@ -112,7 +128,7 @@ describe('Pantry Filtering', () => {
       const searchInput = element(by.id(pantryTestIDs.searchInput));
       await waitFor(searchInput).toBeVisible().withTimeout(TIMEOUTS.DEFAULT);
       await searchInput.clearText();
-      await searchInput.typeText('App'); // partial
+      await searchInput.typeText(ITEMS.apple.slice(0, -1));
 
       await waitFor(element(by.text(ITEMS.apple)))
         .toBeVisible()
@@ -146,43 +162,11 @@ describe('Pantry Filtering', () => {
     });
   });
 
-  describe('Sort', () => {
-    // A sort option's id is built from its key in `PantrySortModal`.
-    const openSortModal = async () => {
-      await element(by.id(pantryTestIDs.sortButton)).tap();
-      await waitFor(element(by.id(pantryTestIDs.sortModal)))
-        .toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
-    };
-
-    it('opens the sort modal and applies sort by name', async () => {
-      await openSortModal();
-      await element(by.id(pantryTestIDs.sortOption('name'))).tap();
-
-      // Applying a sort dismisses the modal — that is the observable effect,
-      // and it fails if the tap missed.
-      await waitFor(element(by.id(pantryTestIDs.sortModal)))
-        .not.toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
-      await pantryScreen.waitForListToLoad();
-    });
-
-    it('applies sort by expiry', async () => {
-      await openSortModal();
-      await element(by.id(pantryTestIDs.sortOption('expiry'))).tap();
-
-      await waitFor(element(by.id(pantryTestIDs.sortModal)))
-        .not.toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
-      await pantryScreen.waitForListToLoad();
-    });
-  });
-
   describe('Combined Filters', () => {
     it('combines a search term with a location tab', async () => {
       const searchInput = element(by.id(pantryTestIDs.searchInput));
       await waitFor(searchInput).toBeVisible().withTimeout(TIMEOUTS.DEFAULT);
-      await searchInput.typeText('il'); // matches Milk
+      await searchInput.typeText(ITEMS.milk.slice(1));
 
       await waitFor(element(by.text(ITEMS.milk)))
         .toBeVisible()
@@ -214,6 +198,32 @@ describe('Pantry Filtering', () => {
         .toBeVisible()
         .withTimeout(TIMEOUTS.DEFAULT);
       await pantryScreen.expectTextVisible(ITEMS.milk);
+    });
+  });
+
+  // Last: a sort stays on the account, and moves the seeded rows.
+  describe('Sort', () => {
+    const openSortModal = async () => {
+      await element(by.id(pantryTestIDs.sortButton)).tap();
+      await waitFor(element(by.id(pantryTestIDs.sortModal)))
+        .toBeVisible()
+        .withTimeout(TIMEOUTS.DEFAULT);
+    };
+
+    // The sheet stays open after a choice: it holds two, the field and its order.
+    const closeSortModal = async () => {
+      await element(by.id(pantryTestIDs.sortModal)).swipe('down', 'fast', 0.9);
+      await waitFor(element(by.id(pantryTestIDs.sortModal)))
+        .not.toBeVisible()
+        .withTimeout(TIMEOUTS.DEFAULT);
+      await pantryScreen.waitForListToLoad();
+    };
+
+    // A sort option's id is built from its key in `PantrySortModal`.
+    it.each(['name', 'expiry'])('sorts by %s', async option => {
+      await openSortModal();
+      await element(by.id(pantryTestIDs.sortOption(option))).tap();
+      await closeSortModal();
     });
   });
 });

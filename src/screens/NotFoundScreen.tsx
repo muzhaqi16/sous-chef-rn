@@ -8,7 +8,7 @@ import { Text } from '#components/atoms/Text';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
 export const NotFoundScreen = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const { navigation } = useAppNavigation();
   const { dispatch } = navigation;
 

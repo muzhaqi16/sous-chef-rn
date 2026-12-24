@@ -1,6 +1,8 @@
 import { object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import { DIETARY_LIMITS } from '#domain/dietary';
-import { lazyMessage } from '#utils/validation/common';
+
+const t = translateIn('profile');
 
 export interface CookingPreferencesFormValues {
   /** Minutes as typed; blank is no limit. */
@@ -13,10 +15,7 @@ export const cookingPreferencesSchema: ObjectSchema<CookingPreferencesFormValues
       .defined()
       .test(
         'within-range',
-        lazyMessage(
-          'cookingPreferences.cookTimeRange',
-          DIETARY_LIMITS.cookTime,
-        ),
+        () => t('cookingPreferences.cookTimeRange', DIETARY_LIMITS.cookTime),
         value => {
           if (!value) return true;
           const minutes = parseInt(value);

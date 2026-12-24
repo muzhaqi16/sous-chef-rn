@@ -19,7 +19,7 @@ import {
 } from '#components/atoms/themedComponents';
 import { Reveal } from '#components/atoms/Reveal';
 import { kitTestIDs } from '#components/testIDs';
-import { useFieldAccessibility } from '#hooks/ui/useFieldAccessibility';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
 export interface BaseInputProps extends TextInputProps {
   label?: string;
@@ -67,9 +67,9 @@ export const BaseInput: React.FC<BaseInputProps> = ({
   required = false,
   ...textInputProps
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const fieldError = errorMessage ?? error;
-  const fieldAccessibility = useFieldAccessibility({
+  const field = useLabelledField({
     label,
     required,
     error: fieldError,
@@ -100,7 +100,11 @@ export const BaseInput: React.FC<BaseInputProps> = ({
 
   return (
     <View style={[variantStyles.container, containerStyle]}>
-      {label != null && <Text style={variantStyles.label}>{label}</Text>}
+      {label != null && (
+        <Text style={variantStyles.label} {...field.labelProps}>
+          {label}
+        </Text>
+      )}
       {/* The error carries its own spacing, out of the container's gap: a
           gap would pop in as it opens. */}
       <View>
@@ -120,7 +124,7 @@ export const BaseInput: React.FC<BaseInputProps> = ({
             onBlur={handleBlur}
             value={value}
             multiline={multiline}
-            {...fieldAccessibility}
+            {...field.inputProps}
             {...textInputProps}
           />
           {!!isLoading && (

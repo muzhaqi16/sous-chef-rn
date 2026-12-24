@@ -25,7 +25,8 @@ import type {
   StockCheckAnswer,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
-import { t } from '#i18n';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { translateIn } from '#i18n';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
@@ -38,6 +39,8 @@ import {
 } from '../../hooks/useStockCheck.generated';
 import { pantryTestIDs } from '../../testIDs';
 import { StockCheckSheet } from '../StockCheckSheet';
+
+const t = translateIn('pantry');
 
 /** A stack the server doubts, for `reasons`, last confirmed a while ago. */
 const doubted = (
@@ -129,6 +132,30 @@ const yogurt = aPantryItem({
   expiresOn: addDaysToKey(todayKey(), -1),
   stillGoodStepDays: 4,
   stillGoodKind: 'PERISHABLE_ESTIMATE',
+});
+
+it('freezes a row near its date without recording a stock answer', async () => {
+  const beef = aPantryItem({
+    id: 'beef',
+    name: 'Beef',
+    expiresOn: addDaysToKey(todayKey(), 2),
+    expiryKind: 'PERISHABLE_ESTIMATE',
+    ifFrozenExpiresOn: addDaysToKey(todayKey(), 90),
+    ifFrozenExpiryKind: 'PERISHABLE_ESTIMATE',
+  });
+  const server = naming(doubted(beef), doubted(eggs));
+  await openCheck(server, [beef, eggs]);
+  expect(
+    screen.queryByTestId(pantryTestIDs.stockCheckFreeze('eggs')),
+  ).toBeNull();
+
+  fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckFreeze('beef')));
+  await server.receives(UpdatePantryItemDocument);
+
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
+  expect(
+    screen.queryByTestId(pantryTestIDs.stockCheckFreeze('beef')),
+  ).toBeNull();
 });
 
 it('records Threw out with the reason picked', async () => {

@@ -13,7 +13,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import type { StockCheckChoice } from '#features/pantry/domain/stockCheck';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { addDaysToKey } from '#domain/dateKey';
@@ -28,6 +28,8 @@ import {
   StockCheckOfStacksDocument,
   StockToConfirmDocument,
 } from '../useStockCheck.generated';
+
+const t = translateIn('pantry');
 
 const TODAY = todayKey();
 

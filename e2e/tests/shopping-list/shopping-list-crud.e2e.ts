@@ -7,30 +7,39 @@ import { ShoppingListScreen } from '../../screens/ShoppingListScreen';
 import { bootstrapAuthenticatedSession } from '../../helpers/auth';
 import { relaunchToHomeTab } from '../../helpers/flows';
 import { generateItemName } from '../../helpers/data';
+import {
+  createOwnShoppingList,
+  deleteOwnShoppingList,
+} from '../../helpers/ownShoppingList';
+import { t } from '../../helpers/i18n';
 import { TIMEOUTS } from '../../helpers/waitFor';
 import { tapByID } from '../../helpers/actions';
 import { expectDisappearsAfter } from '../../helpers/assertions';
 import { shoppingListTestIDs } from '../../../src/features/shoppingList/testIDs';
-import { catalogTestIDs } from '../../../src/features/catalog/testIDs';
-import { kitTestIDs } from '../../../src/components/testIDs';
 
 const editForm = shoppingListTestIDs.editItemForm;
-const ADD_MANUALLY_BUTTON = catalogTestIDs.addManuallyButton(
-  shoppingListTestIDs.addSheetPrefix,
-);
 
 describe('Shopping List CRUD', () => {
   const shoppingListScreen = new ShoppingListScreen();
+  // A list of its own: a case acts on the first row, whichever that is.
+  const listName = generateItemName('Crud');
+  let listId = '';
   let itemsToCleanup: string[] = [];
 
   beforeAll(async () => {
     await bootstrapAuthenticatedSession();
+    listId = await createOwnShoppingList(listName);
+  });
+
+  afterAll(async () => {
+    await deleteOwnShoppingList(listId);
   });
 
   beforeEach(async () => {
     await relaunchToHomeTab();
     await shoppingListScreen.navigateToTab();
     // navigateToTab already calls waitForScreen internally
+    await shoppingListScreen.selectList(listName);
     itemsToCleanup = [];
   });
 
@@ -69,15 +78,7 @@ describe('Shopping List CRUD', () => {
     });
 
     it('should add item via quick add modal', async () => {
-      // Through the screen object, which dismisses the feature-hint overlay
-      // first and retries the tap. A bare `tapByID(kitTestIDs.tabBarAddButton)` lands
-      // on the overlay whenever it is up and the sheet never opens.
-      await shoppingListScreen.tapAddButton();
-
-      // The "Add Manually" button appearing is how the modal announces itself.
-      await waitFor(element(by.id(ADD_MANUALLY_BUTTON)))
-        .toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
+      await shoppingListScreen.openAddSearch();
 
       await shoppingListScreen.dismissAddItemSheet();
       await shoppingListScreen.waitForScreen();
@@ -100,24 +101,12 @@ describe('Shopping List CRUD', () => {
 
       await tapByID(shoppingListTestIDs.addSheetSubmitButton);
 
-      // Whatever shape the complaint takes, the invariant is that the item was
-      // NOT created: the form is still up.
+      // The complaint is under the field, and the form is still up.
+      await waitFor(element(by.text(t('errors.itemNameRequired'))))
+        .toBeVisible()
+        .withTimeout(TIMEOUTS.DEFAULT);
       await waitFor(element(by.id(shoppingListTestIDs.addSheetNameInput)))
         .toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
-
-      // REQUIRE the validation alert — an empty-name submit is specified to
-      // complain, so its absence is a failure. It is an IN-APP modal
-      // (`alertService` replaces `Alert.alert`, falling back to the native one
-      // only if its provider is unmounted), so Detox's system matchers do not
-      // reach it: `system.element(by.system.label('OK'))` finds nothing and
-      // blocks. Matched by testID, since the button's text is translated.
-      await waitFor(element(by.id(kitTestIDs.alertModal)))
-        .toBeVisible()
-        .withTimeout(TIMEOUTS.DEFAULT);
-      await element(by.id(kitTestIDs.alertButton(0))).tap();
-      await waitFor(element(by.id(kitTestIDs.alertModal)))
-        .not.toBeVisible()
         .withTimeout(TIMEOUTS.DEFAULT);
 
       await shoppingListScreen.dismissAddItemSheet();
@@ -128,6 +117,7 @@ describe('Shopping List CRUD', () => {
   describe('Edit Item', () => {
     it('should edit item name', async () => {
       const originalName = generateItemName('ToEdit');
+      itemsToCleanup.push(originalName + ' Edited');
       await shoppingListScreen.addItem(originalName);
       await waitFor(element(by.text(originalName)))
         .toBeVisible()

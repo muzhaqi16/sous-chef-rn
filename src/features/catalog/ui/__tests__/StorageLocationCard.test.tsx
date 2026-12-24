@@ -3,7 +3,9 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { StorageLocationCard } from '#features/catalog/ui/StorageLocationCard';
 import { StorageType } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('catalog');
 
 describe('StorageLocationCard', () => {
   const defaultLocation = {
@@ -60,12 +62,12 @@ describe('StorageLocationCard', () => {
 
   it('renders Set Default button when not default', () => {
     render(<StorageLocationCard {...defaultProps} />);
-    expect(screen.getByText('Set Default')).toBeTruthy();
+    expect(screen.getByText('Set default')).toBeTruthy();
   });
 
   it('hides Set Default button when isDefault', () => {
     render(<StorageLocationCard {...defaultProps} isDefault={true} />);
-    expect(screen.queryByText('Set Default')).toBeNull();
+    expect(screen.queryByText('Set default')).toBeNull();
   });
 
   it('renders Edit and Delete buttons', () => {

@@ -61,7 +61,7 @@ export function useRecipeCookingActions({
   plannedMeal,
   onMealChanged,
 }: UseRecipeCookingActionsOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   // A confirm or a skip of the review records it.
   const [reviewedCook, setReviewedCook] = useState<CookEntry | null>(null);
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Pressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { Icon, type IconName, type IconLibrary } from '#components/atoms/Icon';
@@ -46,7 +46,7 @@ export const ActionMenuRow: React.FC<ActionMenuRowProps> = ({
   let look: RowLook = destructive ? 'destructive' : 'plain';
   if (disabled) look = 'disabled';
   return (
-    <Pressable
+    <GesturePressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -67,7 +67,7 @@ export const ActionMenuRow: React.FC<ActionMenuRowProps> = ({
           </Text>
         </View>
       )}
-    </Pressable>
+    </GesturePressable>
   );
 };
 

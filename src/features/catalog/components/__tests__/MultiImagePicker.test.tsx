@@ -7,10 +7,12 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { MultiImagePicker } from '#features/catalog/components/MultiImagePicker';
 import type { SelectedImage } from '#features/catalog/types';
+
+const t = translateIn('catalog');
 
 const defaultProps = {
   images: [] as SelectedImage[],
@@ -45,8 +47,8 @@ async function addFourFromLibrary(
     />,
   );
   const user = userEvent.setup();
-  await user.press(screen.getByText('Add Photos'));
-  await user.press(screen.getByText('Choose from Library'));
+  await user.press(screen.getByText('Add photos'));
+  await user.press(screen.getByText('Choose from library'));
   return act(() => handedOn);
 }
 
@@ -57,7 +59,7 @@ describe('MultiImagePicker', () => {
 
   it('renders the default label', () => {
     renderOnDevice(<MultiImagePicker {...defaultProps} />);
-    expect(screen.getByText('Product Images')).toBeTruthy();
+    expect(screen.getByText('Product images')).toBeTruthy();
   });
 
   it('renders a custom label', () => {
@@ -67,7 +69,7 @@ describe('MultiImagePicker', () => {
 
   it('shows placeholder when no images selected', () => {
     renderOnDevice(<MultiImagePicker {...defaultProps} />);
-    expect(screen.getByText('Add Photos')).toBeTruthy();
+    expect(screen.getByText('Add photos')).toBeTruthy();
     expect(screen.getByText('Select up to 6 images')).toBeTruthy();
   });
 
@@ -92,7 +94,7 @@ describe('MultiImagePicker', () => {
       },
     ];
     renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
-    expect(screen.getByText('Product Images (2/6)')).toBeTruthy();
+    expect(screen.getByText('Product images (2/6)')).toBeTruthy();
   });
 
   it('shows perspective labels for each image', () => {
@@ -134,7 +136,7 @@ describe('MultiImagePicker', () => {
     );
     const user = userEvent.setup();
     await user.press(
-      screen.getByRole('button', { name: 'Change image perspective' }),
+      screen.getByRole('button', { name: /Change image perspective/ }),
     );
     expect(screen.getByText(t('imagePicker.selectPerspective'))).toBeVisible();
 
@@ -157,7 +159,7 @@ describe('MultiImagePicker', () => {
       },
     ];
     renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
-    expect(screen.getByText('Add More')).toBeTruthy();
+    expect(screen.getByText('Add more')).toBeTruthy();
   });
 
   it('does not show Add More button when at max images', () => {
@@ -168,7 +170,7 @@ describe('MultiImagePicker', () => {
       perspective: 'front',
     }));
     renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
-    expect(screen.queryByText('Add More')).toBeNull();
+    expect(screen.queryByText('Add more')).toBeNull();
   });
 
   it('renders remove buttons with correct accessibility label', () => {

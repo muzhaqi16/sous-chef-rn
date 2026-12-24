@@ -10,10 +10,10 @@ import { useRecyclingState } from '@shopify/flash-list';
 import { Icon, iconStepNear } from '#components/atoms/Icon';
 import { HapticService } from '#services/haptic/HapticService';
 
-// RNGH's Pressable, not the themed RN re-export: nested inside the row's RNGH
+// Not the themed RN re-export: nested inside the row's RNGH
 // Swipeable, only RNGH's native button captures the tap. An RN Pressable is in a
 // separate gesture system, so the tap fires both toggle and row navigation.
-import { Pressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { motion } from '#theme/motion';
 
 type AnimatedCheckboxProps = {
@@ -127,7 +127,7 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
   };
 
   return (
-    <Pressable
+    <GesturePressable
       onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
@@ -154,7 +154,7 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
           />
         )}
       </Animated.View>
-    </Pressable>
+    </GesturePressable>
   );
 };
 

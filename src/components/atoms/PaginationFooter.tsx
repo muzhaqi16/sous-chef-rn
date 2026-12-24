@@ -31,7 +31,7 @@ export const PaginationFooter: React.FC<PaginationFooterProps> = ({
   SkeletonComponent,
   networkWithheld,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
 
   if (itemCount === 0) return null;
 

@@ -127,7 +127,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
     await element(by.id(pantryTestIDs.stockCheckEntry)).tap();
     await waitForModalReady(pantryTestIDs.stockCheckSave, WAIT);
     await element(
-      by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'STILL_HAVE')),
+      by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'STILL_GOOD')),
     ).tap();
     await element(
       by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'SOME_LEFT')),
@@ -137,14 +137,11 @@ describe('Pantry tracking when delivery goes wrong', () => {
     await left.replaceText('6');
     await returnFromField(left, element(by.id(pantryTestIDs.stockCheckSave)));
 
-    // The API applies the check; its answer never reaches the app.
+    // The API applies the check; the network goes before its answer.
     const lost = proxy.loseNextAnswer(STOCK_CHECK);
     const confirmedAt = Date.now();
     await element(by.id(pantryTestIDs.stockCheckSave)).tap();
     await lost;
-    // Cut before the queue's retry, so the delivery left is the one after a
-    // cold start.
-    await proxy.goDown();
 
     const amount = element(by.id(pantryTestIDs.itemQuantity(checked.id)));
     await waitFor(amount).toHaveText('6 pc').withTimeout(WAIT);
@@ -191,12 +188,11 @@ describe('Pantry tracking when delivery goes wrong', () => {
       element(by.id(pantryTestIDs.actionConfirm)),
     );
 
-    // The API records the use; its answer never reaches the app.
+    // The API records the use; the network goes before its answer.
     const lost = proxy.loseNextAnswer(USE);
     const confirmedAt = Date.now();
     await element(by.id(pantryTestIDs.actionConfirm)).tap();
     await lost;
-    await proxy.goDown();
     await waitForModalClosed(pantryTestIDs.actionConfirm, WAIT);
     await waitFor(amount).toHaveText('10 pc').withTimeout(WAIT);
 
@@ -249,11 +245,10 @@ describe('Pantry tracking when delivery goes wrong', () => {
     await element(by.id(recipesTestIDs.cookConfirm)).tap();
     await waitForModalReady(recipesTestIDs.cookReviewConfirm, WAIT);
 
-    // The API records the cook; its answer never reaches the app.
+    // The API records the cook; the network goes before its answer.
     const lost = proxy.loseNextAnswer(COOK);
     await element(by.id(recipesTestIDs.cookReviewConfirm)).tap();
     await lost;
-    await proxy.goDown();
     await waitForModalClosed(recipesTestIDs.cookReviewConfirm, WAIT);
 
     // A cold start with no network reads what the device holds: 4 servings of
@@ -295,10 +290,10 @@ describe('Pantry tracking when delivery goes wrong', () => {
     const startedAt = Date.now();
 
     await element(
-      by.id(pantryTestIDs.stockCheckAnswer(staleMilk.id, 'STILL_HAVE')),
+      by.id(pantryTestIDs.stockCheckAnswer(staleMilk.id, 'STILL_GOOD')),
     ).tap();
     await element(
-      by.id(pantryTestIDs.stockCheckAnswer(staleEggs.id, 'STILL_HAVE')),
+      by.id(pantryTestIDs.stockCheckAnswer(staleEggs.id, 'STILL_GOOD')),
     ).tap();
     await element(
       by.id(pantryTestIDs.stockCheckAnswer(staleEggs.id, 'SOME_LEFT')),

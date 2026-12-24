@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 // RNGH's Pressable for a swipe row's surface: inside RNGH's Swipeable an RN one
 // takes the touch, and the swipe pan never starts.
-import { Pressable as GesturePressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { RIPPLE } from '#constants/ripple';

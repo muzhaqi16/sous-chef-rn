@@ -9,7 +9,7 @@ import {
 import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import { getI18n } from '#i18n/config';
+import { translateIn } from '#i18n';
 
 beforeEach(() => {
   useStore.setState({ isOnline: true, apiReachable: true });
@@ -28,7 +28,7 @@ describe('InviteUserModal', () => {
 
   it('renders the default title', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Invite Member to Home')).toBeTruthy();
+    expect(screen.getByText('Invite member to home')).toBeTruthy();
   });
 
   it('renders custom title when provided', () => {
@@ -38,13 +38,13 @@ describe('InviteUserModal', () => {
 
   it('renders email input field', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Email Address')).toBeTruthy();
+    expect(screen.getByText('Email address')).toBeTruthy();
     expect(screen.getByPlaceholderText('Enter email address')).toBeTruthy();
   });
 
   it('renders role selection section', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Select Role')).toBeTruthy();
+    expect(screen.getByText('Select role')).toBeTruthy();
   });
 
   it('renders Member, Admin, and Guest roles by default (excludes Owner)', () => {
@@ -68,7 +68,7 @@ describe('InviteUserModal', () => {
 
   it('renders default button text', () => {
     render(<InviteUserModal {...defaultProps} />);
-    expect(screen.getByText('Send Invite')).toBeTruthy();
+    expect(screen.getByText('Send invite')).toBeTruthy();
     expect(screen.getByText('Cancel')).toBeTruthy();
   });
 
@@ -121,8 +121,12 @@ describe('InviteUserModal', () => {
   it('reports an empty email on the field, in the shared wording', async () => {
     const user = userEvent.setup();
     render(<InviteUserModal {...defaultProps} />);
-    await user.press(screen.getByText('Send Invite'));
+    await user.press(screen.getByText('Send invite'));
     expect(screen.getByText('Email is required')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Enter email address')).toHaveProp(
+      'accessibilityLabel',
+      expect.stringMatching(/Error: Email is required$/),
+    );
   });
 
   it('shows error for invalid email format', async () => {
@@ -130,7 +134,7 @@ describe('InviteUserModal', () => {
     render(<InviteUserModal {...defaultProps} />);
     const emailInput = screen.getByPlaceholderText('Enter email address');
     fireEvent.changeText(emailInput, 'not-an-email');
-    await user.press(screen.getByText('Send Invite'));
+    await user.press(screen.getByText('Send invite'));
     expect(screen.getByText('Please enter a valid email address')).toBeTruthy();
   });
 
@@ -147,11 +151,11 @@ describe('InviteUserModal', () => {
       'someone@example.com',
     );
 
-    await user.press(screen.getByText('Send Invite'));
+    await user.press(screen.getByText('Send invite'));
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(
-      screen.getByText(getI18n().t('inviteUser.offlineError')),
+      screen.getByText(translateIn('home')('inviteUser.offlineError')),
     ).toBeTruthy();
   });
 

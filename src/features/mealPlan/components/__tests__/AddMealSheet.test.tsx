@@ -25,7 +25,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { Diet, ExternalSource } from '#graphql/generated/schemaTypes';
@@ -37,6 +37,8 @@ import {
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { AddMealSheet } from '../AddMealSheet';
+
+const t = translateIn('mealPlan');
 
 /** Two saves the device holds, the newest first. */
 const PASTA: SaveSeed = {
@@ -136,12 +138,16 @@ describe('AddMealSheet', () => {
       });
       expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeVisible();
       expect(screen.queryByText(t('addMealSheet.noSavedRecipes'))).toBeNull();
+      expect(screen.queryByText(t('addMealSheet.typeANameInstead'))).toBeNull();
 
       act(() => {
         seedDevice(noOtherRecipes());
       });
 
       expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeVisible();
+      expect(
+        screen.getByText(t('addMealSheet.typeANameInstead')),
+      ).toBeVisible();
       expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
     });
 
@@ -312,20 +318,20 @@ describe('AddMealSheet', () => {
     expect(screen.getByText(/Add "Tacos" as custom meal/)).toBeVisible();
   });
 
-  it('keeps "Your Recipes" section header while searching with matches', async () => {
+  it('keeps "Your recipes" section header while searching with matches', async () => {
     openSheet();
-    expect(screen.getByText('Your Recipes')).toBeVisible();
+    expect(screen.getByText('Your recipes')).toBeVisible();
     await typeQuery('Pasta');
     // The header labels the saved-recipe matches, separating them from the
     // API results rendered below.
-    expect(screen.getByText('Your Recipes')).toBeVisible();
+    expect(screen.getByText('Your recipes')).toBeVisible();
   });
 
-  it('drops "Your Recipes" section header when no saved recipe matches', async () => {
+  it('drops "Your recipes" section header when no saved recipe matches', async () => {
     openSheet();
-    expect(screen.getByText('Your Recipes')).toBeVisible();
+    expect(screen.getByText('Your recipes')).toBeVisible();
     await typeQuery('zzz');
-    expect(screen.queryByText('Your Recipes')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Your recipes')).not.toBeOnTheScreen();
   });
 
   it('narrows the saved-recipe rows to search matches', async () => {

@@ -10,7 +10,7 @@ import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { deleteShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 
 export function useDeleteShoppingList() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   // Toasted rather than alerted: the list simply reappears where it was.

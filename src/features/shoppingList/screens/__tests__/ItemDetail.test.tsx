@@ -21,13 +21,16 @@ import { shoppingListDetailScreens } from '../registration';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   AddedContext,
   ItemImageStatus,
   Priority,
 } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
+
+const t = translateIn('shoppingList');
+const tCatalog = translateIn('catalog');
 
 const ME = 'u1';
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
@@ -312,7 +315,9 @@ describe('ShoppingListItemDetail', () => {
         ),
       });
       await pricesShown(server);
-      expect(screen.getByText(t('storeShelfPrices.similarTitle'))).toBeTruthy();
+      expect(
+        screen.getByText(tCatalog('storeShelfPrices.similarTitle')),
+      ).toBeTruthy();
       expect(screen.getByText('Kroger Whole Milk')).toBeTruthy();
       expect(
         screen.getByTestId(catalogTestIDs.storeShelfSimilarPrice('s-kroger')),
@@ -358,7 +363,7 @@ describe('ShoppingListItemDetail', () => {
         },
       }),
     );
-    expect(screen.getByText('Purchased By')).toBeTruthy();
+    expect(screen.getByText('Purchased by')).toBeTruthy();
     expect(screen.getByText('Sam')).toBeTruthy();
   });
 
@@ -374,7 +379,7 @@ describe('ShoppingListItemDetail', () => {
         },
       }),
     );
-    expect(screen.getByText('Purchased By')).toBeTruthy();
+    expect(screen.getByText('Purchased by')).toBeTruthy();
     expect(screen.getByText('John')).toBeTruthy();
     expect(screen.queryByText('Someone')).toBeNull();
   });
@@ -407,7 +412,7 @@ describe('ShoppingListItemDetail', () => {
   it('omits the purchaser row when the item is not purchased', () => {
     openDetail(bread());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
-    expect(screen.queryByText('Purchased By')).toBeNull();
+    expect(screen.queryByText('Purchased by')).toBeNull();
   });
 
   it('shows notes', () => {
@@ -417,7 +422,7 @@ describe('ShoppingListItemDetail', () => {
 
   it('shows purchase history panel', () => {
     openDetail(bread());
-    expect(screen.getByText('Purchase History')).toBeTruthy();
+    expect(screen.getByText('Purchase history')).toBeTruthy();
   });
 
   it("dates the most recent purchase by a receipt's printed day", () => {
@@ -434,13 +439,13 @@ describe('ShoppingListItemDetail', () => {
 
   it('shows added-by info', () => {
     openDetail(bread());
-    expect(screen.getByText('Added By')).toBeTruthy();
+    expect(screen.getByText('Added by')).toBeTruthy();
     expect(screen.getByText('Test User')).toBeTruthy();
   });
 
   it('names who last edited the line by the name the list shares', () => {
     openDetail(bread({ editedBy: { id: 'u2', name: 'Sam' } }));
-    expect(screen.getByText('Last Edited By')).toBeTruthy();
+    expect(screen.getByText('Last edited by')).toBeTruthy();
     expect(screen.getByText('Sam')).toBeTruthy();
   });
 
@@ -450,29 +455,29 @@ describe('ShoppingListItemDetail', () => {
 
     it('names a low-stock line', () => {
       openFrom(AddedContext.LowStock);
-      expect(screen.getByText('Added From')).toBeTruthy();
+      expect(screen.getByText('Added from')).toBeTruthy();
       expect(screen.getByText('A low-stock item')).toBeTruthy();
     });
 
     it('names a line added from a recipe', () => {
       openFrom(AddedContext.FromRecipe);
-      expect(screen.getByText('Added From')).toBeTruthy();
+      expect(screen.getByText('Added from')).toBeTruthy();
       expect(screen.getByText('A recipe')).toBeTruthy();
     });
 
     it('says nothing for a line someone typed in', () => {
       openFrom(AddedContext.Manual);
-      expect(screen.getByText('Added By')).toBeTruthy();
-      expect(screen.queryByText('Added From')).toBeNull();
-      expect(screen.queryByText('From Meal Plan')).toBeNull();
+      expect(screen.getByText('Added by')).toBeTruthy();
+      expect(screen.queryByText('Added from')).toBeNull();
+      expect(screen.queryByText('From meal plan')).toBeNull();
     });
 
     // A meal-plan line keeps its own row; a second one naming the same origin
     // would say it twice.
     it('leaves a meal-plan line to its own row', () => {
       openFrom(AddedContext.FromMealPlan, true);
-      expect(screen.getByText('From Meal Plan')).toBeTruthy();
-      expect(screen.queryByText('Added From')).toBeNull();
+      expect(screen.getByText('From meal plan')).toBeTruthy();
+      expect(screen.queryByText('Added from')).toBeNull();
     });
   });
 
@@ -491,12 +496,11 @@ describe('ShoppingListItemDetail', () => {
     openDetail(
       bread({ photo: { url: 'https://signed.example.com/our-bread.jpg' } }),
     );
-    expect(screen.getByLabelText(t('itemPhotos.householdPhoto'))).toHaveProp(
-      'source',
-      {
-        uri: 'https://signed.example.com/our-bread.jpg',
-      },
-    );
+    expect(
+      screen.getByLabelText(tCatalog('itemPhotos.householdPhoto')),
+    ).toHaveProp('source', {
+      uri: 'https://signed.example.com/our-bread.jpg',
+    });
   });
 
   it('omits the hero when the user has disabled images', () => {
@@ -566,12 +570,14 @@ describe('ShoppingListItemDetail', () => {
         },
       }),
     );
-    const flag = screen.getByLabelText(t('itemPhotos.pendingReviewAction'));
+    const flag = screen.getByLabelText(
+      tCatalog('itemPhotos.pendingReviewAction'),
+    );
 
     fireEvent.press(flag);
 
     expect(toastService.info).toHaveBeenCalledWith(
-      t('itemPhotos.pendingReviewBody'),
+      tCatalog('itemPhotos.pendingReviewBody'),
     );
   });
 

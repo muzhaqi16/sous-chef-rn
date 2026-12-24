@@ -22,7 +22,7 @@ const NO_ALERTS: HouseholdAlert[] = [];
  * persisted cache, so a recipe checked before still shows them offline.
  */
 export function useRecipeDietaryAlerts(recipeId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const homeId = useSelectedHomeId();
   const currentUserId = useUser()?.id;
   const offline = useIsApiUnavailable();

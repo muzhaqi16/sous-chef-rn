@@ -35,7 +35,7 @@ export const ItemAutocompleteField: React.FC<ItemAutocompleteFieldProps> = ({
   showBrand = false,
   chaining,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const item = useItemAutocomplete();
 
   return (

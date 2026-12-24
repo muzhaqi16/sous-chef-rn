@@ -27,8 +27,8 @@ import { receiptsTestIDs } from '../testIDs';
 import { cappedNames } from '#utils/cappedNames';
 
 interface BannerCopy {
-  title: TranslationKey;
-  body?: TranslationKey;
+  title: TranslationKey<'receipts'>;
+  body?: TranslationKey<'receipts'>;
 }
 
 interface ReadingBanner extends BannerCopy {
@@ -44,7 +44,7 @@ interface ReadingBanner extends BannerCopy {
 function savedBodyOf(
   { parsedBy, photoKeys, hasMaskedPhotos }: ReceiptDraft,
   serverParsing: boolean,
-): TranslationKey {
+): TranslationKey<'receipts'> {
   if (parsedBy === 'device') return 'receipts.saved.bodyDevice';
   if (photoKeys) {
     return hasMaskedPhotos
@@ -116,7 +116,7 @@ const READING_BANNER: Record<ServerReadingStatus, ReadingBanner | null> = {
 };
 
 const ReceiptScan: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const navigation = useAppNavigation();
   const exits = useReceiptFlowExits();
   const goBack = exits?.close ?? navigation.goBack;
@@ -385,7 +385,7 @@ const ReceiptScan: React.FC = () => {
 
 /** The scan opens the camera as it mounts, so without an account it never does. */
 export const ReceiptScanScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const { goBack } = useAppNavigation();
   const withoutAccount = useUsesWithoutAccount();
   if (!withoutAccount) return <ReceiptScan />;

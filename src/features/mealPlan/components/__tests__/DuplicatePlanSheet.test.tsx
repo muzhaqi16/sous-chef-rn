@@ -6,8 +6,10 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
+
+const t = translateIn('mealPlan');
 
 describe('DuplicatePlanSheet', () => {
   const mockMealPlan = {
@@ -31,18 +33,18 @@ describe('DuplicatePlanSheet', () => {
 
   it('renders the sheet title', () => {
     render(<DuplicatePlanSheet {...defaultProps} />);
-    expect(screen.getByText('Duplicate Plan')).toBeTruthy();
+    expect(screen.getByText('Duplicate plan')).toBeTruthy();
   });
 
   it('renders the New Plan Name input', () => {
     render(<DuplicatePlanSheet {...defaultProps} />);
     // A required field's label ends in its marker.
-    expect(screen.getByText('New Plan Name', { exact: false })).toBeTruthy();
+    expect(screen.getByText('New plan name', { exact: false })).toBeTruthy();
   });
 
   it('renders Start Date label', () => {
     render(<DuplicatePlanSheet {...defaultProps} />);
-    expect(screen.getByText('Start Date')).toBeTruthy();
+    expect(screen.getByText('Start date')).toBeTruthy();
   });
 
   it('renders info card text about meal copying', () => {
@@ -56,17 +58,17 @@ describe('DuplicatePlanSheet', () => {
 
   it('renders Current Plan section when mealPlan is provided', () => {
     render(<DuplicatePlanSheet {...defaultProps} />);
-    expect(screen.getByText('Current Plan')).toBeTruthy();
+    expect(screen.getByText('Current plan')).toBeTruthy();
   });
 
   it('does not render Current Plan section when mealPlan is null', () => {
     render(<DuplicatePlanSheet {...defaultProps} mealPlan={null} />);
-    expect(screen.queryByText('Current Plan')).toBeNull();
+    expect(screen.queryByText('Current plan')).toBeNull();
   });
 
   const duplicateButton = () =>
     screen.getByRole('button', { name: t('duplicatePlan.duplicate') });
-  const nameInput = () => screen.getByDisplayValue('Weekly Plan (Copy)');
+  const nameInput = () => screen.getByDisplayValue('Weekly Plan (copy)');
   const weekStep = (label: 'a11y.previousWeek' | 'a11y.nextWeek') =>
     screen.getByRole('button', { name: t(label) });
 
@@ -94,7 +96,7 @@ describe('DuplicatePlanSheet', () => {
     await user.press(duplicateButton());
     expect(defaultProps.onDuplicate).toHaveBeenCalledWith({
       mealPlanId: 'mp-1',
-      newName: 'Weekly Plan (Copy)',
+      newName: 'Weekly Plan (copy)',
       newStartDate: '2025-03-08',
       newEndDate: '2025-03-14',
     });

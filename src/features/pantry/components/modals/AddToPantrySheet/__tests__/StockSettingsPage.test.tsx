@@ -4,8 +4,10 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { StockSettingsPage } from '../StockSettingsPage';
+
+const t = translateIn('pantry');
 
 const props: React.ComponentProps<typeof StockSettingsPage> = {
   minQuantity: '',
@@ -41,7 +43,7 @@ describe('StockSettingsPage', () => {
     expect(screen.queryByText('Cost per unit')).toBeNull();
     expect(screen.getByText('Store')).toBeTruthy();
     expect(screen.getByText('How acquired')).toBeTruthy();
-    expect(screen.getByText('Alert When Below')).toBeTruthy();
+    expect(screen.getByText('Alert when below')).toBeTruthy();
   });
 
   it('promises a low-stock notification only with an account, which the server sends it to', () => {
@@ -51,6 +53,6 @@ describe('StockSettingsPage', () => {
     act(() => seedDevice(aDeviceProfile({ id: 'user-1' })));
 
     expect(screen.queryByText(t('addToPantry.lowStockHint'))).toBeNull();
-    expect(screen.getByText('Alert When Below')).toBeTruthy();
+    expect(screen.getByText('Alert when below')).toBeTruthy();
   });
 });

@@ -1,12 +1,15 @@
 'use no memo';
 
 import React from 'react';
+import { Dimensions } from 'react-native';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { ItemPhoto } from '#domain/image';
 import { ItemPhotoCarousel } from '#features/catalog/ui/ItemPhotoCarousel';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { catalogTestIDs } from '#features/catalog/testIDs';
+
+const t = translateIn('catalog');
 
 const photo = (overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   id: 'photo-1',
@@ -127,26 +130,58 @@ describe('ItemPhotoCarousel', () => {
     );
   });
 
-  it('credits a licensed photo on its page', () => {
-    renderOnDevice(
-      <ItemPhotoCarousel
-        photos={[
-          photo({
-            imageCredit: {
-              text: 'Open Food Facts',
-              license: 'CC BY-SA 3.0',
-              licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
-              sourceUrl: 'https://world.openfoodfacts.org/product/1',
-            },
-          }),
-        ]}
-        imageHeight={280}
-        resizeMode="cover"
-      />,
-    );
+  describe('on a licensed photo', () => {
+    const licensed = photo({
+      imageCredit: {
+        text: 'Open Food Facts',
+        license: 'CC BY-SA 3.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+        sourceUrl: 'https://world.openfoodfacts.org/product/1',
+      },
+    });
+    const renderAt = (fontScale: number, onPhotoPress?: () => void) => {
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      renderOnDevice(
+        <ItemPhotoCarousel
+          photos={[licensed]}
+          imageHeight={280}
+          resizeMode="cover"
+          onPhotoPress={onPhotoPress}
+        />,
+      );
+    };
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
 
-    expect(screen.getByText('Photo: Open Food Facts')).toBeTruthy();
-    expect(screen.getByText('CC BY-SA 3.0')).toBeTruthy();
+    it('writes the credit on its page', () => {
+      renderAt(1, jest.fn());
+
+      expect(screen.getByText('Photo: Open Food Facts')).toBeTruthy();
+      expect(screen.getByText('CC BY-SA 3.0')).toBeTruthy();
+    });
+
+    it('opens the viewer for the credit once text is too large for a line', async () => {
+      const onPhotoPress = jest.fn();
+      renderAt(2, onPhotoPress);
+
+      expect(screen.queryByText('Photo: Open Food Facts')).toBeNull();
+      await userEvent.setup().press(
+        screen.getByRole('button', {
+          name: 'Photo: Open Food Facts · CC BY-SA 3.0',
+        }),
+      );
+
+      expect(onPhotoPress).toHaveBeenCalledWith(0);
+    });
+
+    it('keeps the credit written where no viewer opens', () => {
+      renderAt(2);
+
+      expect(screen.getByText('Photo: Open Food Facts')).toBeTruthy();
+    });
   });
 
   it('shows no credit on a photo that needs none', () => {

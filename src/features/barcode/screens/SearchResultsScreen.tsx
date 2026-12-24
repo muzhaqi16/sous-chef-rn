@@ -69,7 +69,7 @@ export const SearchResultsScreen: React.FC<
 > = ({ route }) => {
   const { barcode, format, source, pantryId, shoppingListId } = route.params;
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const {
     goBack,
     navigation,

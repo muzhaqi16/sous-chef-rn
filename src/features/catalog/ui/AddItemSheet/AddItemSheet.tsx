@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
 import type { ItemSuggestion } from '#domain/items/itemSuggestion';
+import { AddManuallyOption } from '#features/catalog/ui/AddManuallyOption';
 import { ItemSuggestionsList } from '#features/catalog/ui/ItemSuggestionsList';
 import { ReportItemForm } from '#features/catalog/ui/ReportItemForm/ReportItemForm';
 import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';
@@ -14,6 +15,9 @@ import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete
 import type { AddItemSheetContentProps, AddItemSheetProps } from './types';
 import { SuggestionDrilldown } from './SuggestionDrilldown';
 import { SuggestionList, type SuggestionEntry } from './SuggestionList';
+import { useEnclosingSheetCloseGuard } from '#components/templates/SheetCloseGuard';
+import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { Text } from '#components/atoms/Text';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -47,7 +51,7 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   tutorialHint,
   renderDetails,
 }: AddItemSheetContentProps<T>) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const withoutAccount = useUsesWithoutAccount();
   const insets = useSafeAreaInsets();
   const searchBarRef = useRef<SearchBarRef>(null);
@@ -62,6 +66,12 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
   );
   const goBackToSearch = () => {
     setStep('search');
+  };
+  const closeGuard = useEnclosingSheetCloseGuard();
+  // A header's Back does not ask by itself, and this one drops the form.
+  const leaveDetailsToSearch = () => {
+    if (closeGuard) closeGuard.requestClose(goBackToSearch);
+    else goBackToSearch();
   };
   const [manualName, setManualName] = useState('');
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
@@ -130,6 +140,8 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
     const searchValue = searchBarRef.current?.getValue() ?? '';
     onAddManually?.(searchValue);
     if (renderDetails) {
+      // The bar unmounts with its debounce, taking text it has yet to report.
+      if (searchValue !== searchQuery) handleSearchChange(searchValue);
       setManualName(searchValue);
       setStep('details');
     }
@@ -216,9 +228,11 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
           onClose={goBackToSearch}
         />
       ) : step === 'details' && renderDetails ? (
-        // Opened on the form, there is no search to go back to: back closes.
+        // Opened on the form, there is no search to go back to: it closes.
         renderDetails({
-          goBack: openingStep === 'details' ? onClose : goBackToSearch,
+          ...(openingStep === 'details'
+            ? { leading: 'close', goBack: onClose }
+            : { leading: 'back', goBack: leaveDetailsToSearch }),
           itemName: manualName,
         })
       ) : inDrilldown ? (
@@ -239,61 +253,66 @@ export function AddItemSheetContent<T extends BaseSuggestionItem>({
           emptyLabel={t('addItemSheet.allAdded')}
         />
       ) : (
-        <ListWithControls
-          controls={
-            <>
-              <Text
-                role="subheading"
-                accessibilityRole="header"
-                style={styles.title}
-              >
-                {t(config.titleKey)}
-              </Text>
-              <SearchBar
-                ref={searchBarRef}
-                testID={catalogTestIDs.addItemSheetSearchInput(
-                  config.testIDPrefix,
+        <>
+          <SheetHeaderSlot>
+            <SheetHeader title={t(config.titleKey)} onClose={onClose} />
+          </SheetHeaderSlot>
+          <ListWithControls
+            controls={
+              <>
+                <SearchBar
+                  ref={searchBarRef}
+                  testID={catalogTestIDs.addItemSheetSearchInput(
+                    config.testIDPrefix,
+                  )}
+                  placeholder={t(config.searchPlaceholderKey)}
+                  onChangeText={handleSearchChange}
+                  onClear={() => setSearchQuery('')}
+                  // Remounted on the way back from a step, it shows the search
+                  // the results below still answer.
+                  value={searchQuery}
+                  debounceMs={250}
+                  autoCapitalize="words"
+                  returnKeyType="search"
+                  isLoading={!!autocomplete.isLoading && hasSearchQuery}
+                />
+                {showSearchResults ? null : (
+                  <AddManuallyOption
+                    label={t('labels.addManually')}
+                    onPress={handleAddManually}
+                    testIDPrefix={config.testIDPrefix}
+                  />
                 )}
-                placeholder={t(config.searchPlaceholderKey)}
-                onChangeText={handleSearchChange}
-                onClear={() => setSearchQuery('')}
-                // Remounted on the way back from a step, it shows the search
-                // the results below still answer.
-                value={searchQuery}
-                debounceMs={250}
-                autoCapitalize="words"
-                returnKeyType="search"
-                isLoading={!!autocomplete.isLoading && hasSearchQuery}
-              />
-              {/* The guide's hint, e.g. "Tap + next to an item to add it" */}
-              {!!tutorialHint && !showSearchResults && tutorialHint}
-            </>
-          }
-        >
-          {showSearchResults ? (
-            <BottomSheetScrollView
-              style={styles.scrollView}
-              contentContainerStyle={styles.listContent(insets.bottom)}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <ItemSuggestionsList
-                searchQuery={searchQuery}
-                suggestions={autocomplete.displayItems}
-                testIDPrefix={config.testIDPrefix}
-                onAddManually={handleAddManually}
-                onSelectSuggestion={handleSelectSearchSuggestion}
-                showBrands={false}
-                showImages={showImages}
-                onReportItem={
-                  withoutAccount ? undefined : () => setStep('report')
-                }
-              />
-            </BottomSheetScrollView>
-          ) : shouldRenderSuggestions && !leavesSuggestionsOut ? (
-            suggestionsView
-          ) : null}
-        </ListWithControls>
+                {/* The guide's hint, e.g. "Tap + next to an item to add it" */}
+                {!!tutorialHint && !showSearchResults && tutorialHint}
+              </>
+            }
+          >
+            {showSearchResults ? (
+              <BottomSheetScrollView
+                style={styles.scrollView}
+                contentContainerStyle={styles.listContent(insets.bottom)}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                <ItemSuggestionsList
+                  searchQuery={searchQuery}
+                  suggestions={autocomplete.displayItems}
+                  testIDPrefix={config.testIDPrefix}
+                  onAddManually={handleAddManually}
+                  onSelectSuggestion={handleSelectSearchSuggestion}
+                  showBrands={false}
+                  showImages={showImages}
+                  onReportItem={
+                    withoutAccount ? undefined : () => setStep('report')
+                  }
+                />
+              </BottomSheetScrollView>
+            ) : shouldRenderSuggestions && !leavesSuggestionsOut ? (
+              suggestionsView
+            ) : null}
+          </ListWithControls>
+        </>
       )}
     </View>
   );
@@ -316,6 +335,8 @@ export function AddItemSheet({
   return (
     <Sheet
       mode="list"
+      // Each step sets its own bar.
+      headerFromContent
       visible={open}
       onDismiss={onClose}
       snapPoints={['95%']}
@@ -336,10 +357,6 @@ const styles = StyleSheet.create(theme => ({
   },
   scrollView: {
     flex: 1,
-  },
-  // The sheet's top, above the title the controls start with.
-  title: {
-    paddingTop: theme.spacing.md,
   },
   listContent: (bottomInset: number) => ({
     paddingHorizontal: theme.layout.pageGutter,

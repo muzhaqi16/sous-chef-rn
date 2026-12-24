@@ -90,7 +90,7 @@ interface CreateMealPlanOptions {
 
 export function useCreateMealPlan() {
   const user = useUser();
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const create = useLocalWrite(createMealPlanWrite, {
     fallback: t('mealPlan.failedToCreate'),
   });
@@ -122,7 +122,7 @@ export function useCreateMealPlan() {
  * one for all. Resolves its failure, else null.
  */
 export function useCreatePlannedMeal() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const create = useLocalWrite(createMealPlanItemWrite, {
     fallback: t('mealTemplateBuilder.failedToAddItem'),
   });
@@ -147,7 +147,7 @@ export function useCreatePlannedMeal() {
  * queued, else null.
  */
 export function useCreateMealTemplate() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const user = useUser();
   const create = useLocalWrite(createMealTemplateWrite, {
     fallback: t('mealTemplateBuilder.failedToCreate'),

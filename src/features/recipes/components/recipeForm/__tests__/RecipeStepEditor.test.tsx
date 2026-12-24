@@ -5,9 +5,11 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import type { StepFormState } from '#features/recipes/types';
 import { RecipeStepEditor } from '../RecipeStepEditor';
+
+const t = translateIn('recipes');
 
 const onSave = jest.fn();
 

@@ -33,7 +33,8 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+import { requirePlatform } from '#platform/install';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { hintKey } from '#entities/account/domain/tutorialProgress';
 import {
@@ -62,6 +63,8 @@ import { useModalPresence } from '#components/providers/OverlayBackdropProvider'
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { PIECE_ID } from '#/test-utils/builders/quantity';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('shoppingList');
 
 const USER_ID = 'user-1';
 
@@ -241,6 +244,7 @@ async function openListTab({
 const MILK = aListLine({ id: 'line-1', name: 'Milk' });
 const EGGS = aListLine({ id: 'line-2', name: 'Eggs' });
 const BREAD = aListLine({ id: 'line-3', name: 'Bread' });
+const BOUGHT_MILK = aListLine({ id: 'line-1', name: 'Milk', bought: true });
 const BOUGHT_OATS = aListLine({ id: 'line-9', name: 'Oats', bought: true });
 const BOUGHT_RICE = aListLine({ id: 'line-10', name: 'Rice', bought: true });
 const STOCKED_BEANS = aListLine({
@@ -478,32 +482,84 @@ describe('the tabs', () => {
   it.each([
     [
       'shopping',
+      [MILK, EGGS, BOUGHT_OATS],
       'clearShoppingTitle',
       'clearShoppingBody',
-      2,
       ['line-1', 'line-2'],
     ],
-    ['bought', 'clearPurchasedTitle', 'clearPurchasedBody', 1, ['line-9']],
+    [
+      'bought',
+      [BREAD, BOUGHT_MILK, BOUGHT_OATS],
+      'clearPurchasedTitle',
+      'clearPurchasedBody',
+      ['line-1', 'line-9'],
+    ],
   ] as const)(
-    'clear the %s lines from their own tab once asked',
-    async (shown, title, body, count, ids) => {
+    'clear every %s line, and no other, once asked and with no search on',
+    async (shown, lines, title, body, ids) => {
       server.holds(BulkRemoveItemsFromShoppingListDocument);
-      await openListTab({ lines: [MILK, EGGS, BOUGHT_OATS] });
+      await openListTab({ lines });
+      const user = userEvent.setup();
       if (shown === 'bought') fireEvent.press(purchasedTab());
+      const search = screen.getByTestId(shoppingListTestIDs.searchInput);
+
+      // A finger already down on Clear when the search starts, lifted after.
+      const touch = {
+        persist: () => {},
+        currentTarget: 1,
+        nativeEvent: { timestamp: 0, pageX: 0, pageY: 0 },
+      };
+      act(() => {
+        clearButton()!.props.onResponderGrant(touch);
+      });
+      fireEvent.changeText(search, 'Milk');
+      act(() => {
+        clearButton()!.props.onResponderRelease(touch);
+      });
+      expect(alertService.alert).not.toHaveBeenCalled();
+
+      for (const query of ['Milk', 'Zucchini']) {
+        await user.clear(search);
+        await user.type(search, query);
+        expect(clearButton()).toBeDisabled();
+        expect(clearButton()).toHaveAccessibleName(
+          `${t('labels.clear')}, ${t('shoppingListTabs.clearWhileSearching')}`,
+        );
+        await user.press(
+          screen.getByTestId(shoppingListTestIDs.clearAllButton),
+        );
+      }
+      expect(alertService.alert).not.toHaveBeenCalled();
+      await user.clear(search);
 
       fireEvent.press(screen.getByTestId(shoppingListTestIDs.clearAllButton));
       expect(alertService.alert).toHaveBeenLastCalledWith(
         t(`shoppingListTabs.${title}`),
-        t(`shoppingListTabs.${body}`, { count }),
+        t(`shoppingListTabs.${body}`, { count: ids.length }),
         expect.any(Array),
+      );
+      await answerAlert(t('labels.cancel'));
+      expect(
+        server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+      ).toEqual([]);
+
+      fireEvent.press(screen.getByTestId(shoppingListTestIDs.clearAllButton));
+      // Another member's line, landing while the question is open.
+      const late = aListLine({
+        id: 'line-20',
+        name: 'Jam',
+        bought: shown === 'bought',
+      });
+      act(() =>
+        seedDevice(aShoppingList({ ...GROCERIES, lines: [...lines, late] })),
       );
       await answerAlert(t('shoppingListTabs.clearAll'));
       await server.requested(BulkRemoveItemsFromShoppingListDocument);
 
-      const [sent] = server.requestsFor(
-        BulkRemoveItemsFromShoppingListDocument,
-      );
-      expect(sent).toMatchObject({ input: { ids } });
+      expect(
+        server.requestsFor(BulkRemoveItemsFromShoppingListDocument),
+      ).toMatchObject([{ input: { ids } }]);
+      expect(await screen.findByText('Jam')).toBeTruthy();
     },
   );
 
@@ -621,8 +677,60 @@ describe('an empty list', () => {
     expect(screen.getByText('Oats')).toBeTruthy();
   });
 
-  it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {
+  it('is finished, not empty, once its last line is bought, said once, and leads to it', async () => {
+    const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
+    const finished = t('shoppingListScreens.finishedTitle');
     await openListTab({ lines: [MILK] });
+    const user = userEvent.setup();
+    expect(screen.queryByText(finished)).not.toBeOnTheScreen();
+
+    await user.press(
+      screen.getByTestId(shoppingListTestIDs.itemCheckbox('line-1')),
+    );
+
+    expect(await screen.findByText(finished)).toBeTruthy();
+    expect(listCalledEmpty()).not.toBeOnTheScreen();
+    expect(announce.mock.calls).toEqual([[finished]]);
+    await user.press(
+      screen.getByTestId(shoppingListTestIDs.viewPurchasedButton),
+    );
+    expect(purchasedTab()).toBeSelected();
+    expect(screen.getByLabelText('Milk')).toBeTruthy();
+  });
+
+  it('says nothing aloud when finished behind another screen', async () => {
+    const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
+    await openListTab({ lines: [MILK], storeMode: true });
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeButton));
+    expect(
+      screen.getByText(standInText('StoreMode', { listId: 'list-1' })),
+    ).toBeVisible();
+
+    act(() =>
+      seedDevice(aShoppingList({ ...GROCERIES, lines: [BOUGHT_MILK] })),
+    );
+
+    expect(
+      await screen.findByText(t('shoppingListScreens.finishedTitle'), {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('is finished when opened with every line bought, and says nothing aloud', async () => {
+    const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
+
+    await openListTab({ lines: [BOUGHT_OATS] });
+
+    expect(
+      screen.getByText(t('shoppingListScreens.finishedTitle')),
+    ).toBeTruthy();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {
+    await openListTab({ lines: [BOUGHT_OATS] });
     const user = userEvent.setup();
 
     await user.type(screen.getByTestId(shoppingListTestIDs.searchInput), 'Zuc');
@@ -631,6 +739,9 @@ describe('an empty list', () => {
     expect(
       screen.getByText(t('empty.noResultsFor', { query: 'Zuc' })),
     ).toBeTruthy();
+    expect(
+      screen.queryByText(t('shoppingListScreens.finishedTitle')),
+    ).not.toBeOnTheScreen();
     await user.press(screen.getByText(t('labels.addItem')));
     await addSheetOpened();
     expect(screen.queryAllByRole('menuitem')).toEqual([]);
@@ -642,6 +753,9 @@ describe('an empty list', () => {
     expect(listCalledEmpty()).not.toBeOnTheScreen();
     expect(
       screen.queryByText(t('shoppingListScreens.emptyTitle')),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('shoppingListScreens.finishedTitle')),
     ).not.toBeOnTheScreen();
   });
 
@@ -658,6 +772,9 @@ describe('an empty list', () => {
     expect(listCalledEmpty()).not.toBeOnTheScreen();
     expect(
       screen.queryByText(t('shoppingListScreens.emptyTitle')),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('shoppingListScreens.finishedTitle')),
     ).not.toBeOnTheScreen();
   });
 });

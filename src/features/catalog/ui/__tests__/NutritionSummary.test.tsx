@@ -1,4 +1,5 @@
 import React from 'react';
+import { Dimensions } from 'react-native';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
 import type { NutritionSummaryFacts } from '#domain/nutrition';
@@ -17,6 +18,16 @@ const facts: NutritionSummaryFacts = {
   potassium: null,
   servingSize: 100,
   servingUnitText: 'g',
+};
+
+type Rendered = ReturnType<typeof screen.getByText>;
+
+/** The nearest drawn view around `element`. */
+const viewAround = (element: Rendered): Rendered => {
+  for (let node = element.parent; node; node = node.parent) {
+    if (typeof node.type === 'string') return node;
+  }
+  throw new Error('nothing is drawn around it');
 };
 
 describe('NutritionSummary', () => {
@@ -42,24 +53,45 @@ describe('NutritionSummary', () => {
 
   it('renders highlight badges when showHighlights is true', () => {
     render(<NutritionSummary nutritionFacts={facts} showHighlights />);
-    expect(screen.getByText('High Protein')).toBeTruthy();
+    expect(screen.getByText('High protein')).toBeTruthy();
   });
 
   it('does not render highlights when showHighlights is false', () => {
     render(<NutritionSummary nutritionFacts={facts} showHighlights={false} />);
-    expect(screen.queryByText('High Protein')).toBeNull();
+    expect(screen.queryByText('High protein')).toBeNull();
   });
 
   it('calls onPress from View Details', async () => {
     const user = userEvent.setup();
     const onPress = jest.fn();
     render(<NutritionSummary nutritionFacts={facts} onPress={onPress} />);
-    await user.press(screen.getByText('View Details'));
+    await user.press(screen.getByText('View details'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('renders nothing for an item with no facts', () => {
     const { toJSON } = render(<NutritionSummary nutritionFacts={null} />);
     expect(toJSON()).toBeNull();
+  });
+
+  it('grows a ring with its figure, two to a row once text is enlarged', () => {
+    const ringAt = (fontScale: number) => {
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      render(<NutritionSummary nutritionFacts={facts} />);
+      const ring = viewAround(screen.getByText('250'));
+      return { ring, column: viewAround(ring) };
+    };
+
+    const usual = ringAt(1);
+    expect(usual.ring).toHaveStyle({ width: 56, height: 56 });
+    expect(usual.column).not.toHaveStyle({ width: '50%' });
+    screen.unmount();
+
+    const enlarged = ringAt(2);
+    expect(enlarged.ring).toHaveStyle({ width: 112, height: 112 });
+    expect(enlarged.column).toHaveStyle({ width: '50%' });
+    jest.restoreAllMocks();
   });
 });

@@ -26,7 +26,7 @@ export interface CreatePantryOutcome extends PantryWriteOutcome {
  * nothing: each caller decides whether a refusal is worth a message.
  */
 export function useCreatePantry() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const createPantry = useLocalWrite(createPantryWrite, {
     fallback: t('errors.createPantryFailed'),
     present: 'none',

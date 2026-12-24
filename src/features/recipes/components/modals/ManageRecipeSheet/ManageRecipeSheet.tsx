@@ -11,8 +11,17 @@ import { TagInput } from '#features/recipes/components/TagInput';
 import { Text } from '#components/atoms/Text';
 import { InlineFolderChooser } from '#features/recipes/components/InlineFolderChooser';
 import { SectionHeader } from '#components/atoms/SectionHeader';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
 import { Sheet } from '#components/templates/Sheet';
+import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useOpening } from '#hooks/ui/useOpening';
+import { MAX_SAVED_RECIPE_NOTE_LENGTH } from '#features/recipes/domain/savedNoteLimit';
+import { alertService } from '#services/alertService';
+import { destructiveConfirm } from '#services/destructiveConfirm';
+import { defaultFolderFirst } from '#features/recipes/utils/folders';
 
 export interface ManageRecipeSheetProps {
   visible: boolean;
@@ -37,7 +46,8 @@ type ManageRecipeContentProps = Omit<ManageRecipeSheetProps, 'visible'>;
 /**
  * One opening. Each change saves as it is made through a local-first write,
  * so the folder, tags and rating read from the props, which hold it at once
- * and roll back on a refusal; only the notes being typed are held here.
+ * and roll back on a refusal; only the notes and the tag being typed are held
+ * here. They save as their field loses focus, which a close takes too.
  */
 const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
   onClose,
@@ -55,11 +65,15 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
   updating = false,
   recipeName,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
+  const notesField = useLabelledField({ label: t('manageRecipe.notes') });
   const [notes, setNotes] = useState(currentNotes ?? '');
+  const [tagDraft, setTagDraft] = useState('');
   // Folders made here, listed before the write that creates them lands.
   const [localFolders, setLocalFolders] = useState<string[]>([]);
+  // Removed: the fields losing focus as the sheet closes have no save to edit.
+  const [removed, setRemoved] = useState(false);
   const selectedFolder = currentFolder ?? null;
   const rating = currentRating ?? null;
 
@@ -69,7 +83,7 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
   };
 
   const handleNotesBlur = async () => {
-    if (notes !== (currentNotes ?? '')) {
+    if (!removed && notes !== (currentNotes ?? '')) {
       await onUpdateNotes(notes);
     }
   };
@@ -79,55 +93,28 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
     await onUpdateRating(rating === star ? null : star);
   };
 
-  const handleRemove = async () => {
-    await onRemove();
-    onClose();
+  const handleRemove = () => {
+    alertService.alert(
+      t('manageRecipe.removeTitle'),
+      t('manageRecipe.removeBody'),
+      destructiveConfirm(t('labels.remove'), () => {
+        setRemoved(true);
+        void onRemove().then(onClose);
+      }),
+    );
   };
-
-  // Dedupe folders with "Favorites" first, then existing folders, then locally created
-  const allFolders = [...new Set([...folders, ...localFolders])];
-  const displayFolders = [
-    'Favorites',
-    ...allFolders.filter(f => f !== 'Favorites'),
-  ];
 
   return (
     <>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text role="subheading" accessibilityRole="header">
-            {t('manageRecipe.title')}
-          </Text>
-          {!!recipeName && (
-            <Text
-              role="caption"
-              tone="secondary"
-              style={styles.recipeName}
-              numberOfLines={1}
-            >
-              {recipeName}
-            </Text>
-          )}
-        </View>
-        <View style={styles.headerButtons}>
-          <IconButton
-            name="trash-outline"
-            size="md"
-            tone="error"
-            onPress={handleRemove}
-            accessibilityLabel={t('labels.remove')}
-            disabled={updating}
-          />
-          <IconButton
-            name="close"
-            size="md"
-            tone="textPrimary"
-            onPress={onClose}
-            accessibilityLabel={t('labels.close')}
-          />
-        </View>
-      </View>
+      <SheetHeaderSlot>
+        <SheetHeader title={t('manageRecipe.title')} onClose={onClose} />
+      </SheetHeaderSlot>
+
+      {!!recipeName && (
+        <Text role="caption" tone="secondary" align="center" numberOfLines={1}>
+          {recipeName}
+        </Text>
+      )}
 
       {/* Loading indicator */}
       {!!updating && (
@@ -167,7 +154,7 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       </View>
 
       <InlineFolderChooser
-        folders={displayFolders}
+        folders={defaultFolderFirst([...folders, ...localFolders])}
         selectedFolder={selectedFolder}
         onSelect={folder => {
           void onUpdateFolder(folder);
@@ -178,21 +165,21 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       />
 
       {/* Tags */}
-      <View style={styles.field}>
-        <SectionHeader variant="overline">{t('labels.tags')}</SectionHeader>
-        <TagInput
-          tags={currentTags}
-          onTagsChange={newTags => {
-            void onUpdateTags(newTags);
-          }}
-          suggestions={availableTags}
-          placeholder={t('manageRecipe.tagsPlaceholder')}
-        />
-      </View>
+      <TagInput
+        label={t('labels.tags')}
+        tags={currentTags}
+        onTagsChange={newTags => {
+          if (!removed) void onUpdateTags(newTags);
+        }}
+        draft={tagDraft}
+        onDraftChange={setTagDraft}
+        suggestions={availableTags}
+        placeholder={t('manageRecipe.tagsPlaceholder')}
+      />
 
       {/* Notes */}
       <View style={styles.field}>
-        <SectionHeader variant="overline">
+        <SectionHeader variant="overline" {...notesField.labelProps}>
           {t('manageRecipe.notes')}
         </SectionHeader>
         <ThemedTextInput
@@ -204,8 +191,20 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
           multiline
           numberOfLines={3}
           textAlignVertical="top"
+          maxLength={MAX_SAVED_RECIPE_NOTE_LENGTH}
+          {...notesField.inputProps}
         />
       </View>
+
+      <SettingsSection>
+        <SettingPressRow
+          title={t('recipes.removeFromSaved')}
+          icon="trash-outline"
+          destructive
+          disabled={updating}
+          onPress={handleRemove}
+        />
+      </SettingsSection>
     </>
   );
 };
@@ -219,6 +218,7 @@ export const ManageRecipeSheet: React.FC<ManageRecipeSheetProps> = ({
   return (
     <Sheet
       mode="form"
+      headerFromContent
       visible={visible}
       onDismiss={content.onClose}
       contentContainerStyle={styles.contentContainer}
@@ -235,25 +235,6 @@ const styles = StyleSheet.create(theme => ({
   },
   contentContainer: {
     paddingVertical: theme.spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  headerLeft: {
-    flex: 1,
-    marginRight: theme.spacing.md,
-  },
-  // Whole targets side by side, the run pulled by their slack at its ends.
-  headerButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    margin: -iconTargetSlack(theme, 'md'),
-  },
-  recipeName: {
-    marginTop: theme.spacing.xs,
   },
   updatingBanner: {
     flexDirection: 'row',

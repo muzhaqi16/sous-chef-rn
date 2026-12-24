@@ -20,7 +20,7 @@ export type CreateHomeOutcome =
  * offline pantry write could name as its parent.
  */
 export function useCreateHome() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const user = useUser();
   const create = useLocalWrite(createHomeWrite, {
     fallback: t('errors.createHomeFailed'),

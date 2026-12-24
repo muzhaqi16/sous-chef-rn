@@ -32,6 +32,7 @@ import {
   type ShoppingListTabData,
 } from './ShoppingListDataContext';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
+import { useFinishedAnnouncement } from './useFinishedAnnouncement';
 import { StyleSheet } from 'react-native-unistyles';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ListWithControls } from '#components/templates/ListWithControls';
@@ -46,6 +47,9 @@ interface TabRoute extends Route {
 }
 
 interface ShoppingListTabsProps {
+  listId?: string;
+  /** False while another screen covers this one, which stays mounted. */
+  isScreenFocused?: boolean;
   /** Controls above the tabs, such as the list's search; fixed with them. */
   leadingControls?: React.ReactNode;
   items?: ShoppingListRowItem[];
@@ -67,8 +71,8 @@ interface ShoppingListTabsProps {
   loading?: boolean;
   disabled?: boolean;
   emptyState?: EmptyStateProps;
-  onClearAllPurchased?: () => Promise<void>;
-  onClearAllShopping?: () => Promise<void>;
+  /** Removes the lines the person agreed to clear, by id. */
+  onClearLines?: (lineIds: readonly string[]) => Promise<void>;
   onSwipeableWillOpen?: (ref: SwipeableRef) => void;
   onSwipeableClose?: () => void;
   onCloseAllSwipeables?: () => void;
@@ -115,6 +119,8 @@ const renderSceneDataFree = ({ route }: { route: TabRoute }) => {
 const noTabBar = () => null;
 
 const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
+  listId,
+  isScreenFocused = true,
   leadingControls,
   items,
   unpurchasedItems: preFilteredUnpurchased,
@@ -131,8 +137,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   loading,
   disabled,
   emptyState,
-  onClearAllPurchased,
-  onClearAllShopping,
+  onClearLines,
   onSwipeableWillOpen,
   onSwipeableClose,
   onCloseAllSwipeables,
@@ -155,7 +160,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   listHeaderComponent,
   showImages,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const permissions = useShoppingListItemPermissions();
   const layout = useWindowDimensions();
   const tour = useFirstShopTourContext();
@@ -230,19 +235,6 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     ]);
   };
 
-  const handleClearAllWithConfirmation = () => {
-    if (purchasedItems.length === 0) return;
-    const count = purchasedItems.length;
-    confirmAction(
-      t('shoppingListTabs.clearPurchasedTitle'),
-      t('shoppingListTabs.clearPurchasedBody', { count }),
-      t('shoppingListTabs.clearAll'),
-      () => {
-        void onClearAllPurchased?.();
-      },
-    );
-  };
-
   const handleBatchMoveToPantryWithConfirmation = () => {
     if (toPutAwayCount === 0 || !onBatchMoveToPantry) return;
     confirmAction(
@@ -254,31 +246,53 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     );
   };
 
-  const handleClearAllShoppingWithConfirmation = () => {
-    if (unpurchasedItems.length === 0) return;
-    const count = unpurchasedItems.length;
+  const isSearching = !!searchQuery?.trim();
+
+  // The ids asked about are the ids removed: a line added while the question is
+  // open is not among them.
+  const handleClearWithConfirmation = () => {
+    // A press begun before the search still fires on a now disabled button.
+    if (isSearching) return;
+    const lineIds = (shoppingTabActive ? unpurchasedItems : purchasedItems).map(
+      item => item.id,
+    );
+    const count = lineIds.length;
+    if (count === 0) return;
     confirmAction(
-      t('shoppingListTabs.clearShoppingTitle'),
-      t('shoppingListTabs.clearShoppingBody', { count }),
+      shoppingTabActive
+        ? t('shoppingListTabs.clearShoppingTitle')
+        : t('shoppingListTabs.clearPurchasedTitle'),
+      shoppingTabActive
+        ? t('shoppingListTabs.clearShoppingBody', { count })
+        : t('shoppingListTabs.clearPurchasedBody', { count }),
       t('shoppingListTabs.clearAll'),
       () => {
-        void onClearAllShopping?.();
+        void onClearLines?.(lineIds);
       },
     );
   };
-
-  const currentClearHandler =
-    index === 0
-      ? handleClearAllShoppingWithConfirmation
-      : handleClearAllWithConfirmation;
-
-  const currentItems = index === 0 ? unpurchasedItems : purchasedItems;
-  const showClear = permissions.canRemoveItems && currentItems.length > 0;
 
   // A read still pending holds no items: its zeros are unknown, not counts.
   const counts = loading
     ? undefined
     : { shopping: unpurchasedCount, purchased: purchasedCount };
+
+  // Counted on the whole tab, so it stays put while a search narrows the rows.
+  const currentCount = shoppingTabActive ? counts?.shopping : counts?.purchased;
+  const showClear = permissions.canRemoveItems && !!currentCount;
+
+  const isFinished =
+    counts !== undefined && counts.shopping === 0 && counts.purchased > 0;
+  useFinishedAnnouncement({
+    listId,
+    remaining: counts?.shopping,
+    showsFinished:
+      isFinished &&
+      isScreenFocused &&
+      shoppingTabActive &&
+      !isTransitioning &&
+      !isSearching,
+  });
 
   const jumpTo = (key: ShoppingListTabId) => {
     const routeIndex = ROUTE_KEYS.indexOf(key);
@@ -290,7 +304,10 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   if (showClear) {
     actionButtons.push({
       label: t('labels.clear'),
-      onPress: currentClearHandler,
+      onPress: handleClearWithConfirmation,
+      disabledReason: isSearching
+        ? t('shoppingListTabs.clearWhileSearching')
+        : undefined,
       testID: shoppingListTestIDs.clearAllButton,
     });
   }
@@ -354,6 +371,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onMomentumScrollEnd: shoppingTabActive ? onMomentumScrollEnd : undefined,
     scrollEventThrottle,
     listHeaderComponent,
+    onViewPurchased: isFinished ? () => jumpTo('purchased') : undefined,
   };
 
   const purchasedTabData: ShoppingListTabData = {
@@ -387,7 +405,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     !loading &&
     !refreshing &&
     !isTransitioning &&
-    !searchQuery?.trim() &&
+    !isSearching &&
     unpurchasedItems.length === 0 &&
     purchasedItems.length === 0 &&
     !!emptyState;

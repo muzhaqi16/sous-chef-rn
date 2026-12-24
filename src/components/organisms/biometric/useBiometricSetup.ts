@@ -75,7 +75,7 @@ export const useBiometricSetup = ({
   active = true,
   onComplete,
 }: UseBiometricSetupParams) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   // postLogin availability is pre-checked upstream, so default to available there
   // and avoid a blank flash before the probe resolves.
   const [info, setInfo] = useState<BiometricInfo>({

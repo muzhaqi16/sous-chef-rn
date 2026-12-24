@@ -2,20 +2,9 @@
 
 import { BaseScreen } from './BaseScreen';
 import { element, by, waitFor } from 'detox';
-import { isOnScreen } from '../helpers/waitFor';
+import { isOnScreen, retry } from '../helpers/waitFor';
 import { pantryTestIDs } from '../../src/features/pantry/testIDs';
-import { catalogTestIDs } from '../../src/features/catalog/testIDs';
 import { kitTestIDs } from '../../src/components/testIDs';
-
-const ADD_ITEM_SHEET_MODAL = catalogTestIDs.addItemSheetModal(
-  pantryTestIDs.addItemSheetPrefix,
-);
-const ADD_ITEM_SEARCH_INPUT = catalogTestIDs.addItemSheetSearchInput(
-  pantryTestIDs.addItemSheetPrefix,
-);
-const ADD_MANUALLY_BUTTON = catalogTestIDs.addManuallyButton(
-  pantryTestIDs.addItemSheetPrefix,
-);
 
 export class PantryScreen extends BaseScreen {
   protected screenID = pantryTestIDs.screen;
@@ -42,43 +31,20 @@ export class PantryScreen extends BaseScreen {
    */
   private static readonly FORM_PAGE_DETAILS = 1;
 
-  /**
-   * Open the add-details sheet through the picker sheet. "Add manually" lives in
-   * the SEARCH RESULTS, so a term is typed first. Taps are retried: one landing
-   * while the sheet above is still animating gets swallowed with no error.
-   */
+  /** Open the add form through the +'s "Add manually" entry. */
   async openAddDetailsForm() {
-    await this.tapAddButton();
-
-    try {
-      await waitFor(element(by.id(ADD_ITEM_SEARCH_INPUT)))
-        .toBeVisible()
-        .withTimeout(3000);
-    } catch {
+    const addManually = kitTestIDs.tabBarAddAction('manual');
+    // A tap landing while a sheet's backdrop fades is swallowed with no error.
+    await retry(async () => {
       await this.tapAddButton();
-      await waitFor(element(by.id(ADD_ITEM_SEARCH_INPUT)))
+      await waitFor(element(by.id(addManually)))
         .toBeVisible()
         .withTimeout(3000);
-    }
-
-    // The search bar debounces 250ms before the results (and the row below)
-    // render, so the wait that follows is what settles it.
-    await element(by.id(ADD_ITEM_SEARCH_INPUT)).replaceText('zz');
-    await waitFor(element(by.id(ADD_MANUALLY_BUTTON)))
+    });
+    await element(by.id(addManually)).tap();
+    await waitFor(element(by.id(pantryTestIDs.addDetailsNameInput)))
       .toBeVisible()
       .withTimeout(5000);
-
-    await element(by.id(ADD_MANUALLY_BUTTON)).tap();
-    try {
-      await waitFor(element(by.id(pantryTestIDs.addDetailsNameInput)))
-        .toBeVisible()
-        .withTimeout(5000);
-    } catch {
-      await element(by.id(ADD_MANUALLY_BUTTON)).tap();
-      await waitFor(element(by.id(pantryTestIDs.addDetailsNameInput)))
-        .toBeVisible()
-        .withTimeout(5000);
-    }
   }
 
   /**
@@ -92,29 +58,6 @@ export class PantryScreen extends BaseScreen {
       // Nothing open, or the container moved — the caller's own waits will
       // report anything that actually matters.
     }
-  }
-
-  /**
-   * Back out of the add flow entirely. Cancel on the details sheet returns to the
-   * picker sheet ("Add to Pantry") that opened it, not to the pantry, and THAT
-   * still covers the list — both have to go or the next test starts with a sheet up.
-   */
-  async cancelAddDetailsForm() {
-    await element(by.id(pantryTestIDs.addDetailsCancelButton)).tap();
-
-    // Whether cancel also closes the picker sheet depends on how the two dismiss
-    // animations overlap, so dismiss it only if present and let `waitForScreen`
-    // be the assertion either way.
-    try {
-      await waitFor(element(by.id(ADD_ITEM_SHEET_MODAL)))
-        .toBeVisible()
-        .withTimeout(2000);
-      await element(by.id(ADD_ITEM_SHEET_MODAL)).swipe('down', 'fast', 0.9);
-    } catch {
-      // Already gone.
-    }
-
-    await this.waitForScreen();
   }
 
   /**
@@ -134,10 +77,9 @@ export class PantryScreen extends BaseScreen {
       const deleteButton = element(
         by.id(pantryTestIDs.anyItemSwipeAction('delete')),
       ).atIndex(0);
-      await waitFor(deleteButton).toBeVisible().withTimeout(5000);
-      await deleteButton.tap();
-
       try {
+        await waitFor(deleteButton).toBeVisible().withTimeout(5000);
+        await deleteButton.tap();
         await waitFor(element(by.text(name)))
           .not.toBeVisible()
           .withTimeout(10000);
@@ -274,12 +216,13 @@ export class PantryScreen extends BaseScreen {
 
     await this.tapByID(pantryTestIDs.addDetailsSubmitButton);
 
-    // An alert after submit is the form refusing the save (an invalid quantity).
+    // An alert after submit: the server refused the save, or could not be reached.
     if (await isOnScreen(kitTestIDs.alertModal, 2000)) {
       await element(by.id(kitTestIDs.alertButton(0))).tap();
       throw new Error(
-        `Failed to add pantry item: the form refused quantity "${quantity}". ` +
-          `Expected formats: "1", "1.5", "1/4", or "1 1/4"`,
+        `Failed to add pantry item "${name}" (quantity ${
+          quantity ?? 'unset'
+        }): the app showed an alert`,
       );
     }
 

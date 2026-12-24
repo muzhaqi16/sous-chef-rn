@@ -16,7 +16,7 @@ interface RecipeBasicFieldsProps {
 export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
   control,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   return (
     <>
       <Controller
@@ -90,6 +90,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
                 onChangeText={field.onChange}
                 min={1}
                 step={1}
+                notation="decimal"
               />
             )}
           />
@@ -126,6 +127,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
                 onChangeText={field.onChange}
                 min={0}
                 step={5}
+                notation="decimal"
               />
             )}
           />
@@ -142,6 +144,7 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
                 onChangeText={field.onChange}
                 min={0}
                 step={5}
+                notation="decimal"
               />
             )}
           />

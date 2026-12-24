@@ -13,11 +13,11 @@ import { useSelectableItems } from './useSelectableItems';
 /** Where a staple is kept, each a group of its own; the rest is the pantry. */
 const STAPLE_GROUPS: readonly {
   state: StorageState;
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'onboarding'>;
 }[] = [
-  { state: 'REFRIGERATED', labelKey: 'storageStateShort.REFRIGERATED' },
-  { state: 'FROZEN', labelKey: 'storageStateShort.FROZEN' },
-  { state: 'AMBIENT', labelKey: 'storageStateShort.AMBIENT' },
+  { state: 'REFRIGERATED', labelKey: 'storageState.REFRIGERATED' },
+  { state: 'FROZEN', labelKey: 'storageState.FROZEN' },
+  { state: 'AMBIENT', labelKey: 'storageState.AMBIENT' },
 ];
 
 const groupOf = (state: StorageState): StorageState =>

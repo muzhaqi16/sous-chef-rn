@@ -1,4 +1,5 @@
 import { addDays, addMonths, addWeeks } from 'date-fns';
+import { translateIn } from '#i18n';
 import { boolean, date, mixed, object, string, type ObjectSchema } from 'yup';
 import { startingServings } from '#domain/servings';
 import {
@@ -7,7 +8,8 @@ import {
   type NewMealPlan,
 } from '#entities/mealPlan/domain/mealPlan';
 import { toDateKey } from '#domain/dateKey';
-import { lazyMessage } from '#utils/validation/common';
+
+const t = translateIn('mealPlan');
 
 export const PERSONAL_VALUE = '__personal__';
 
@@ -27,12 +29,14 @@ export interface CreateMealPlanFormValues {
 
 export const createMealPlanSchema: ObjectSchema<CreateMealPlanFormValues> =
   object({
-    name: string().trim().required(lazyMessage('mealPlan.nameRequiredMessage')),
+    name: string()
+      .trim()
+      .required(() => t('mealPlan.nameRequiredMessage')),
     description: string().defined(),
     planType: mixed<MealPlanType>().oneOf(MEAL_PLAN_TYPES).required(),
     startsOn: date()
       .nullable()
-      .required(lazyMessage('mealPlan.startDateRequiredMessage')),
+      .required(() => t('mealPlan.startDateRequiredMessage')),
     servings: string().defined(),
     budget: string().defined(),
     trackNutrition: boolean().defined(),

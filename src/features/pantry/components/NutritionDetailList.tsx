@@ -9,10 +9,12 @@ import {
   getNutrientEntries,
   groupNutrientsByCategory,
   getCategoryLabel,
-  formatNutritionValue,
   hasNutritionData,
 } from '#domain/nutrition';
-import { formatServing } from '#utils/formatters/nutrition';
+import {
+  formatNutritionValue,
+  formatServing,
+} from '#utils/formatters/nutrition';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { EmptyState } from '#components/molecules/EmptyState';
@@ -27,7 +29,7 @@ export const NutritionDetailList: React.FC<NutritionDetailListProps> = ({
   nutritionFacts,
   style,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
 
   if (!hasNutritionData(nutritionFacts)) {
     return (

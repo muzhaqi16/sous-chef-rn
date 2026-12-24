@@ -1,9 +1,11 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import {
   REPORT_REASONS,
   type ReportReason,
 } from '#features/profile/domain/report';
-import { lazyMessage } from '#utils/validation/common';
+
+const t = translateIn('profile');
 
 export interface ReportContentFormValues {
   /** Null until a reason is picked. */
@@ -20,14 +22,13 @@ export const reportContentSchema: ObjectSchema<ReportContentFormValues> =
   object({
     type: mixed<ReportReason>()
       .oneOf(REPORT_REASONS)
-      .required(lazyMessage('reports.reasonRequired')),
+      .required(() => t('reports.reasonRequired')),
     // The server requires a description only for OTHER.
     description: string()
       .trim()
       .defined()
       .when('type', {
         is: 'OTHER',
-        then: schema =>
-          schema.required(lazyMessage('reports.descriptionRequired')),
+        then: schema => schema.required(() => t('reports.descriptionRequired')),
       }),
   });

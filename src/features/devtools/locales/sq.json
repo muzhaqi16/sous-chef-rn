@@ -4,7 +4,7 @@
     "liveFps": "FPS në kohë reale",
     "fpsSubtitle": "Monitor i frame rate (vetëm DEV)",
     "currentFps": "FPS aktuale",
-    "minAvgMax": "Min / Mes. / Maks.",
+    "minAvgMax": "Min / mes. / maks.",
     "lowFpsEvents": "Ngjarje me FPS të ulët",
     "lastUpdated": "Përditësimi i fundit: {{time}}",
     "tracking": "Gjurmimi i performancës",

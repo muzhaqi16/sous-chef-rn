@@ -185,6 +185,8 @@ export type NotificationData =
   | {
       readonly kind: 'sharedListChanged';
       readonly actorNames: readonly string[];
+      /** How many of the list's items changed. */
+      readonly changeCount: number;
       readonly listName: string;
     }
   | {

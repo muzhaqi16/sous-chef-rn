@@ -116,7 +116,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
   batch = null,
   renderForm,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const readingSystem = useReadingSystem();
   const units = useUnitIndex();
   const resolvedUnitToggleLabel =
@@ -381,7 +381,7 @@ export const PantryActionHeader: React.FC<PantryActionHeaderProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
 

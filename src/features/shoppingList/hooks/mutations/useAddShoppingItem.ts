@@ -23,7 +23,7 @@ interface UseAddShoppingItemOptions {
 }
 
 export function useAddShoppingItem({ listId }: UseAddShoppingItemOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const { addRow } = useAddShoppingRows();
   // A line's estimate is in its list's currency.

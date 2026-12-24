@@ -2,9 +2,11 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Diet } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
 import { RecipeFilterSheet } from '../RecipeFilterSheet';
+
+const t = translateIn('recipes');
 
 const onApplyFilters = jest.fn();
 

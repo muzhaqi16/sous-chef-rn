@@ -5,11 +5,13 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationInitialData } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import { StorageType } from '#graphql/generated/schemaTypes';
 import { lightTheme } from '#theme/themes';
+
+const t = translateIn('catalog');
 
 const onSubmit = jest.fn(() => Promise.resolve(true));
 const onClose = jest.fn();
@@ -52,7 +54,7 @@ describe('StorageLocationForm', () => {
     expect(screen.getByPlaceholderText(NAME_PLACEHOLDER())).toBeTruthy();
     expect(screen.getByText(t('storageLocationForm.type'))).toBeTruthy();
     expect(screen.getByText('Refrigerator')).toBeTruthy();
-    expect(screen.getByText('Pantry Shelf')).toBeTruthy();
+    expect(screen.getByText('Pantry shelf')).toBeTruthy();
   });
 
   it('adds a new location, confirmed as Create', () => {
@@ -73,7 +75,7 @@ describe('StorageLocationForm', () => {
     const type = (name: string) => screen.getByRole('button', { name });
     const blue = () =>
       screen.getByRole('button', { name: t('storageLocationForm.colorBlue') });
-    expect(type('Pantry Shelf')).toBeSelected();
+    expect(type('Pantry shelf')).toBeSelected();
     expect(type('Refrigerator')).not.toBeSelected();
     expect(blue()).not.toBeSelected();
 
@@ -81,7 +83,7 @@ describe('StorageLocationForm', () => {
     fireEvent.press(blue());
 
     expect(type('Refrigerator')).toBeSelected();
-    expect(type('Pantry Shelf')).not.toBeSelected();
+    expect(type('Pantry shelf')).not.toBeSelected();
     expect(blue()).toBeSelected();
   });
 
@@ -103,7 +105,7 @@ describe('StorageLocationForm', () => {
         { id: 'loc-1', name: 'Main Fridge', type: StorageType.Refrigerator },
       ],
     });
-    expect(screen.getByText('Parent Location (Optional)')).toBeTruthy();
+    expect(screen.getByText('Parent location (optional)')).toBeTruthy();
     expect(screen.getByText('Main Fridge')).toBeTruthy();
   });
 
@@ -171,8 +173,8 @@ describe('StorageLocationForm', () => {
     renderSheet({
       initialData: cellar({ isClimateControlled: true, isDefault: false }),
     });
-    await user.press(screen.getByText('Advanced Settings'));
-    await user.press(screen.getByText('Climate Controlled'));
+    await user.press(screen.getByText('Advanced settings'));
+    await user.press(screen.getByText('Climate controlled'));
     await confirm(t('labels.update'));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -183,8 +185,8 @@ describe('StorageLocationForm', () => {
   it('turns the default on for a location that is not it', async () => {
     const user = userEvent.setup();
     renderSheet({ initialData: cellar({ isDefault: false }) });
-    await user.press(screen.getByText('Advanced Settings'));
-    await user.press(screen.getByText('Set as Default Location'));
+    await user.press(screen.getByText('Advanced settings'));
+    await user.press(screen.getByText('Set as default location'));
     await confirm(t('labels.update'));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -197,8 +199,8 @@ describe('StorageLocationForm', () => {
   it('offers no default box and states no default when editing the current default', async () => {
     const user = userEvent.setup();
     renderSheet({ initialData: cellar({ isDefault: true }) });
-    await user.press(screen.getByText('Advanced Settings'));
-    expect(screen.queryByText('Set as Default Location')).toBeNull();
+    await user.press(screen.getByText('Advanced settings'));
+    expect(screen.queryByText('Set as default location')).toBeNull();
     await confirm(t('labels.update'));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);

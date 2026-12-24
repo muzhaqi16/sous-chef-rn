@@ -42,7 +42,7 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
   avoided,
   onPick,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const [severity, setSeverity] = useState<RestrictionSeverity>('PREFERENCE');
   const [saving, setSaving] = useState(false);
 
@@ -90,7 +90,7 @@ export const AvoidFoodSheet: React.FC<AvoidFoodSheetProps> = ({
   visible,
   ...content
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const opening = useOpening(visible);
 
   return (

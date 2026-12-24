@@ -20,6 +20,7 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { formatWeekdayMonthDay } from '#utils/formatters/date';
 import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 import {
   ErrorCode,
@@ -36,7 +37,7 @@ import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shopp
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { DinnerSuggestionsDocument } from '#features/mealPlan/offline/dinnerSuggestions.generated';
 import { UpdateRecipeDismissalDocument } from '#entities/recipe/recipeDismissal.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { navigationRef } from '#services/NavigationService';
@@ -45,6 +46,8 @@ import { kitTestIDs } from '#components/testIDs';
 import { isRecord } from '#utils/isRecord';
 import { mealPlanDetailScreens } from '../registration';
 import { clockAt } from '#/test-utils/clockAt';
+
+const t = translateIn('mealPlan');
 
 const ME = 'user-1';
 /** A Monday, the first day of the app's week, so all seven of its nights are to come. */
@@ -508,7 +511,15 @@ describe('the proposed week', () => {
       screen.getByText(t('weekPlanner.nightsOpen', { count: 1 })),
     ).toBeOnTheScreen();
     const open = shownOn(1)[0] ? 2 : 1;
-    await user.press(night(open).getByText(t('weekPlanner.pickDinner')));
+    await user.press(
+      night(open).getByRole('button', {
+        name: [
+          t('weekPlanner.pickDinner'),
+          formatWeekdayMonthDay(fromDateKey(inDays(open))),
+          t('weekPlanner.noneFits'),
+        ].join(', '),
+      }),
+    );
     await user.type(
       screen.getByTestId(mealPlanTestIDs.addMealSearchInput),
       'Takeaway',

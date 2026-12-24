@@ -17,7 +17,7 @@ import { PricePromptReadinessDocument } from './usePricePrompt.generated';
  * per session.
  */
 export function usePricePrompt(): void {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const offered = useFeatureFlag('budgetAndPrices');
   const listId = useSelectedShoppingListId();
   // The account's own answer, not the mirror's default before it is read.

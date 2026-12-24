@@ -7,8 +7,8 @@ import { toastService } from '#services/toastService';
 
 const ANNOUNCED: readonly {
   kind: SyncScopeKind;
-  gained: TranslationKey;
-  dropped: TranslationKey;
+  gained: TranslationKey<'profile'>;
+  dropped: TranslationKey<'profile'>;
 }[] = [
   {
     kind: SyncScopeKind.ShoppingList,
@@ -27,7 +27,10 @@ const includes = (scopes: readonly ReachedScope[], kind: string) =>
   scopes.some(scope => scope.kind === kind);
 
 /** The messages a reach change made on another device earns, once per kind. */
-const messagesOf = ({ gained, dropped }: ReachChange): TranslationKey[] =>
+const messagesOf = ({
+  gained,
+  dropped,
+}: ReachChange): TranslationKey<'profile'>[] =>
   ANNOUNCED.flatMap(each => [
     ...(includes(gained, each.kind) ? [each.gained] : []),
     ...(includes(dropped, each.kind) ? [each.dropped] : []),
@@ -39,7 +42,7 @@ const messagesOf = ({ gained, dropped }: ReachChange): TranslationKey[] =>
  * copy names no actor: the poke does not say who acted.
  */
 export function useReachAnnouncements(): void {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   useEffect(
     () =>
       feedEngine.onReachChanged(change => {

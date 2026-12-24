@@ -31,7 +31,7 @@ export const BreakdownPieChart: React.FC<BreakdownPieChartProps> = ({
   title,
   showLegend = true,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   // `useUnistyles()` for theme colors is the documented exception for charts —
   // the values are consumed as data by the charting library, not as styles, so
   // there is no ShadowTree path for them (cf. TrendLineChart).

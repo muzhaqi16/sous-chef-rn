@@ -9,18 +9,18 @@ import type { SettingItem } from '#components/organisms/SettingRow';
 import type { TextEditKeyboardType } from '#components/organisms/TextEditBottomSheet/TextEditBottomSheet';
 
 export interface SettingOptionConfig {
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'profile'>;
   value: string;
 }
 
 export interface SettingItemConfig {
   key: string;
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'profile'>;
   type: SettingItem['type'];
   /** A line under the label: what the setting is for and who sees it. */
-  subtitleKey?: TranslationKey;
+  subtitleKey?: TranslationKey<'profile'>;
   /** `text` only: the example the edit sheet's empty input shows. */
-  placeholderKey?: TranslationKey;
+  placeholderKey?: TranslationKey<'profile'>;
   /** `text` only: the edit sheet takes several lines. */
   multiline?: boolean;
   /** `text` only: the keypad the edit sheet opens. */
@@ -43,7 +43,7 @@ export interface SettingSectionConfig<
   /** Stable identity screens branch on, independent of the section's title. */
   id: string;
   /** Absent for an unlabelled trailing group (the log-out row). */
-  titleKey?: TranslationKey;
+  titleKey?: TranslationKey<'profile'>;
   items: Item[];
 }
 

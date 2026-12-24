@@ -10,7 +10,6 @@
     "addItemHint": "Puedes añadir este artículo a la base de datos tocando el botón de abajo.",
     "newVersion": "Nueva versión",
     "barcodeValue": "Código de barras: {{barcode}}",
-    "upc": "UPC/Código de barras",
     "servingAmount": "Una porción: {{amount}}",
     "referenceAmount": "Información nutricional por {{amount}}",
     "amount": {
@@ -65,5 +64,9 @@
       "viaParent": "Listada como {{parent}}, su empresa matriz",
       "addToList": "Añadir {{brand}} a una lista"
     }
+  },
+  "suggestItemEdit": {
+    "loadFailedTitle": "No se pudo cargar este artículo",
+    "loadFailedBody": "No pudimos cargar los datos actuales del artículo, y los necesitamos para saber qué cambiaste. Comprueba tu conexión e inténtalo de nuevo."
   }
 }

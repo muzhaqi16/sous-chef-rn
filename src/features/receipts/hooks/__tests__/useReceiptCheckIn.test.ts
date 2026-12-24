@@ -3,7 +3,7 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import {
   EdgeServer,
@@ -24,6 +24,8 @@ import { useReceiptDraft } from '../../store/receiptDraftStore';
 import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
 import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
 import { useReceiptCheckIn, type ReceiptToCheckIn } from '../useReceiptCheckIn';
+
+const t = translateIn('receipts');
 
 const PANTRY_ID = 'pantry-1';
 

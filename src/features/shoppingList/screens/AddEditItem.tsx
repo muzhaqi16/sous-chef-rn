@@ -25,6 +25,7 @@ import {
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Controller } from 'react-hook-form';
 import { reportValidationErrors } from '#utils/validation/common';
+import type { ShoppingItemFormData } from '#features/shoppingList/hooks/shoppingItemFormConfig';
 import { useShoppingListItemForm } from '#features/shoppingList/hooks/useShoppingListItemForm';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import {
@@ -36,7 +37,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { refByIdOrName, typedItemRef } from '#utils/refInput';
 import { unitLabel } from '#utils/formatQuantity';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#features/shoppingList/domain/noteLimit';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
@@ -50,7 +51,7 @@ type RouteParams = {
 const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   // Off, the line is added and edited with no price.
   const showPrices = useBudgetAndPricesEnabled();
   const navigation = useAppNavigation();
@@ -71,19 +72,14 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
     handleSubmit,
     errors,
     values: {
-      itemName,
-      quantityInput,
       unit,
       notes,
       category,
       estimatedPrice,
       priority,
-      storeId,
       storeName,
       brand,
-      brandId,
       netWeight,
-      netWeightUnitId,
     },
     setFieldValue,
     setFromItem,
@@ -130,13 +126,9 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
     setFieldValue('netWeightUnitId', id);
   };
 
-  const handleSave = () => {
-    // Skip mutation if no fields changed (edit mode only)
-    if (isEdit && !hasDirtyFields) {
-      leave();
-      return;
-    }
-
+  // Reads the submitted values: `values` is the last render's, which a Save
+  // pressed straight after typing outruns.
+  const handleSave = (submitted: ShoppingItemFormData) => {
     void executeWithLoadingState(
       async () => {
         const unitData = await buildUnitInput();
@@ -144,11 +136,15 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
         if (isEdit) {
           // Only send changed fields - sends raw quantityInput string
           const input = await buildDirtyInput(currency);
+          if (Object.keys(input).length === 0) {
+            leave();
+            return;
+          }
           // A version conflict offers Refresh: leaving lets the list refetch.
           const updated = await updateItem(
             itemId,
             input,
-            { brand, store: storeName },
+            { brand: submitted.brand, store: submitted.storeName },
             leave,
           );
           if (updated) leave();
@@ -156,46 +152,53 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
         }
 
         const netWeightValue = parseNetWeightInput();
-        const brandName = brand.trim();
+        const brandName = submitted.brand.trim();
         // API text: a comma device's "2,2" is refused as sent.
-        const apiQuantityText = normalizeNumericTextForApi(quantityInput);
+        const apiQuantityText = normalizeNumericTextForApi(
+          submitted.quantityInput,
+        );
 
         const created = await createItem(
           {
-            itemName,
+            itemName: submitted.itemName,
             quantity: parseQuantityInput() ?? 1,
             quantityInput: apiQuantityText,
-            unitLabel: unit || null,
-            categoryName: category || null,
+            unitLabel: submitted.unit || null,
+            categoryName: submitted.category || null,
             unitId: unitData.unit?.id ?? undefined,
-            labels: { brand: brandName, store: storeName },
+            labels: { brand: brandName, store: submitted.storeName },
           },
           {
-            item: typedItemRef(itemName),
+            item: typedItemRef(submitted.itemName),
             // FlexibleQuantity text: "1/3", "1 1/4", "0.5".
             quantity: apiQuantityText,
             ...unitData,
-            notes,
-            categoryName: category,
+            notes: submitted.notes,
+            categoryName: submitted.category,
             ...(showPrices &&
-              estimatedPrice && {
+              submitted.estimatedPrice && {
                 pricing: {
                   estimatedPrice: {
-                    amount: parseDecimalInput(estimatedPrice),
+                    amount: parseDecimalInput(submitted.estimatedPrice),
                     currencyCode: currency,
                   },
                 },
               }),
             // Always sent (0/1/2) so "low" persists, and so an edit can lower
             // priority back to it.
-            priority,
-            ...(storeId && { storePrefs: { preferredStoreId: storeId } }),
-            brand: refByIdOrName(brandId, brandName),
+            priority: submitted.priority,
+            ...(submitted.storeId && {
+              storePrefs: { preferredStoreId: submitted.storeId },
+            }),
+            brand: refByIdOrName(submitted.brandId, brandName),
             // Both or neither: the schema refuses a weight without a resolved
             // unit id, so reaching here with one and not the other cannot happen.
             ...(netWeightValue !== undefined &&
-              netWeightUnitId && {
-                netWeight: { netWeight: netWeightValue, netWeightUnitId },
+              submitted.netWeightUnitId && {
+                netWeight: {
+                  netWeight: netWeightValue,
+                  netWeightUnitId: submitted.netWeightUnitId,
+                },
               }),
           },
         );
@@ -428,7 +431,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
 };
 
 export const AddEditItem: typeof AddEditItemContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   const isEdit = !!props.route.params.itemId;
   return (

@@ -22,7 +22,7 @@ export interface CreatedStore {
  * works wherever a store id goes.
  */
 export function useCreateStore() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const user = useUser();
   const create = useLocalWrite(createStoreWrite, {
     fallback: t('errors.generic'),

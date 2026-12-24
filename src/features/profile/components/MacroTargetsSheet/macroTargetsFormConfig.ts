@@ -1,6 +1,8 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { DIETARY_LIMITS } from '#domain/dietary';
+
+const t = translateIn('profile');
 
 export interface MacroTargetsFormValues {
   calories: string;
@@ -11,7 +13,7 @@ export interface MacroTargetsFormValues {
 
 type Macro = keyof MacroTargetsFormValues;
 
-const RANGE_KEY: Record<Macro, TranslationKey> = {
+const RANGE_KEY: Record<Macro, TranslationKey<'profile'>> = {
   calories: 'macroTargets.caloriesRange',
   protein: 'macroTargets.proteinRange',
   carbs: 'macroTargets.carbsRange',

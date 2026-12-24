@@ -16,7 +16,7 @@ export const NotificationHeader: React.FC<NotificationHeaderProps> = ({
   onClearRead,
   hasNotifications,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   if (!hasNotifications) return null;
 
   return (
@@ -30,9 +30,13 @@ export const NotificationHeader: React.FC<NotificationHeaderProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = StyleSheet.create(theme => ({
   container: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    columnGap: theme.spacing.lg,
+    // Wrapped links keep their touch targets apart.
+    rowGap: theme.sizes.touchTarget.min - theme.type.label.lineHeight,
   },
-});
+}));

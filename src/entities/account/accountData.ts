@@ -229,7 +229,7 @@ export function recordAppLanguage(client: ApolloClient, userId: string): void {
 
 /** The account-settings writer, for a component; its settle is the only alerter. */
 export function useUpdateSettings() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const client = useApolloClient();
 
   const updateSettings = (
@@ -316,6 +316,32 @@ export function useScreening(): string | null {
 /** Runs `onChange` once `useScreening`'s key changes. */
 export function useScreeningChange(onChange: () => void): void {
   useServerChange(useScreening(), onChange);
+}
+
+/** The person's nutrition targets as the server holds them; null before the account is held. */
+function targetsOf(store: RowStore, userId: string | null): string | null {
+  const account = userId ? serverRowOf(store, ACCOUNT_TABLE, userId) : null;
+  if (!account) return null;
+  const profile = account.dietaryProfile;
+  return JSON.stringify([
+    profile?.calorieTarget ?? null,
+    profile?.proteinTargetGrams ?? null,
+    profile?.carbsTargetGrams ?? null,
+    profile?.fatTargetGrams ?? null,
+  ]);
+}
+
+/** Runs `onChange` once the server holds other nutrition targets for the person. */
+export function useNutritionTargetsChange(onChange: () => void): void {
+  const userId = useUserId() ?? null;
+  const targets = useTableRead(
+    heldReplica(),
+    ACCOUNT_TABLE.name,
+    `nutrition-targets:${userId ?? ''}`,
+    open => targetsOf(open, userId),
+    null,
+  );
+  useServerChange(targets, onChange);
 }
 
 const NO_LISTS: readonly BrandList[] = [];

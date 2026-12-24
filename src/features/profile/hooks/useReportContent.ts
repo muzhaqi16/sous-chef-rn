@@ -18,7 +18,7 @@ export type ReportOutcome =
  * `localFirst`: a report is never queued, so offline it fails and says why.
  */
 export function useReportContent() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const [createReport] = useMutation(CreateUserReportDocument);
 
   const reportContent = async (report: Report): Promise<ReportOutcome> => {

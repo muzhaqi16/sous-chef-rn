@@ -9,7 +9,7 @@ it('takes a revealed action’s touch at the platform floor', () => {
   const action: SwipeAction = {
     key: 'edit',
     icon: 'create-outline',
-    labelKey: 'labels.edit',
+    label: 'Edit',
     onPress: jest.fn(),
     testID: 'edit-action',
   };

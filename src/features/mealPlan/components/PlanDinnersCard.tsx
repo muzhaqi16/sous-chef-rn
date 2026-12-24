@@ -8,7 +8,7 @@ import { useTranslation } from '#i18n';
 export const PlanDinnersCard: React.FC<{ onPress: () => void }> = ({
   onPress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <RowCard testID={mealPlanTestIDs.planDinners}>
       <ListItem

@@ -36,7 +36,7 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
   onWaste,
   onCorrectSize,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const [expanded, setExpanded] = useState(true);
 
   const { openBatch } = useOpenPantryItemBatch();

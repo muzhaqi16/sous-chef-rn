@@ -1,15 +1,14 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import {
   TEMPLATE_CATEGORIES,
   type TemplateCategory,
 } from '#entities/mealPlan/domain/mealPlan';
 import type { TemplateCut } from '#features/mealPlan/utils/templateFromPlan';
-import {
-  commaTagsRule,
-  lazyMessage,
-  parseCommaTags,
-} from '#utils/validation/common';
+import { commaTagsRule, parseCommaTags } from '#utils/validation/common';
 import { MAX_TEMPLATE_TAGS } from '#domain/entryLimits';
+
+const t = translateIn('mealPlan');
 
 export interface SaveAsTemplateFormValues {
   name: string;
@@ -23,7 +22,7 @@ export const saveAsTemplateSchema: ObjectSchema<SaveAsTemplateFormValues> =
   object({
     name: string()
       .trim()
-      .required(lazyMessage('mealTemplateBuilder.nameRequiredMessage')),
+      .required(() => t('mealTemplateBuilder.nameRequiredMessage')),
     description: string().trim().defined(),
     category: mixed<TemplateCategory>().oneOf(TEMPLATE_CATEGORIES).defined(),
     tags: commaTagsRule(MAX_TEMPLATE_TAGS),

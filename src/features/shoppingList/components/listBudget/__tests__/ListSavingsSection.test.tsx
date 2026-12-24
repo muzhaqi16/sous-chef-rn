@@ -18,7 +18,9 @@ import {
 import { useStore } from '#store';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '../ListSavingsSection';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('shoppingList');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 

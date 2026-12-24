@@ -15,7 +15,7 @@ import {
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode, ListStatus } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { useSelectedShoppingListId } from '#store/useAppStore';
@@ -23,6 +23,8 @@ import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '../../usePaginatedShoppingItems';
 import { useShoppingListsLite } from '../../useShoppingListsLite';
 import { useShoppingListTemplate } from '../useShoppingListTemplate';
+
+const t = translateIn('shoppingList');
 
 /** A template in the Family home: two lines to buy and one bought. */
 const STAPLES: ShoppingListSeed = {

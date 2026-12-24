@@ -9,7 +9,7 @@ import type { PendingInvite } from '#features/onboarding/domain/pendingInvite';
 
 /** A home invitation waiting for the new account, redeemed by its link. */
 export const InviteCard = ({ invite }: { invite: PendingInvite }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
 
   return (
     <Card padding="none" style={styles.card}>

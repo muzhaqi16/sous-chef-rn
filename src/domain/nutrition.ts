@@ -257,27 +257,6 @@ export function generateHighlights(
 // =============================================================================
 
 /**
- * Format a nutrition value with its unit
- * e.g., formatNutritionValue(5.4, 'g') => '5.4g'
- */
-export function formatNutritionValue(
-  amount: number | null | undefined,
-  unit: string,
-): string {
-  if (amount === null || amount === undefined) {
-    return '-';
-  }
-
-  // Round to 1 decimal place if needed
-  const rounded = Math.round(amount * 10) / 10;
-
-  // Format as integer if whole number
-  const formatted = rounded % 1 === 0 ? rounded.toString() : rounded.toFixed(1);
-
-  return `${formatted}${unit}`;
-}
-
-/**
  * Format calorie value (no unit, just number)
  */
 export function formatCalories(amount: number | null | undefined): string {
@@ -292,7 +271,7 @@ export function formatCalories(amount: number | null | undefined): string {
 // =============================================================================
 
 interface NutrientSpec {
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'common'>;
   /** The canonical unit the API stores the column in. */
   unit: 'kcal' | 'g' | 'mg' | 'mcg';
   category: NutrientCategory;
@@ -378,7 +357,7 @@ const CATEGORY_ORDER: Record<NutrientCategory, number> = {
 /** Every stored nutrient, macros first, then vitamins, then minerals. */
 export function getNutrientEntries(
   facts: NutritionFactsValues | null,
-  t: Translate,
+  t: Translate<'common'>,
 ): NutrientEntry[] {
   if (!facts) return [];
 
@@ -414,7 +393,10 @@ export function groupNutrientsByCategory(
   return groups;
 }
 
-const NUTRIENT_CATEGORY_LABEL_KEYS: Record<NutrientCategory, TranslationKey> = {
+const NUTRIENT_CATEGORY_LABEL_KEYS: Record<
+  NutrientCategory,
+  TranslationKey<'common'>
+> = {
   macro: 'nutrition.category.macro',
   vitamin: 'nutrition.category.vitamin',
   mineral: 'nutrition.category.mineral',
@@ -423,7 +405,7 @@ const NUTRIENT_CATEGORY_LABEL_KEYS: Record<NutrientCategory, TranslationKey> = {
 /** A nutrient category's section heading. */
 export function getCategoryLabel(
   category: NutrientCategory,
-  t: Translate,
+  t: Translate<'common'>,
 ): string {
   return t(NUTRIENT_CATEGORY_LABEL_KEYS[category]);
 }

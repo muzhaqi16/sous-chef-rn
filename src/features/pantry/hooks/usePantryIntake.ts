@@ -34,7 +34,7 @@ interface AddItemOptions {
  * converts on facts (`MERGED`), else opens one of its own (`CREATED`).
  */
 export function usePantryIntake(pantryId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
 
   const create = useSendPantryIntake({
     fallback: t('errors.addItemFailedRetry'),

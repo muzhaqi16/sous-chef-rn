@@ -1,8 +1,10 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { StorePriceSection } from '../StorePriceSection';
+
+const t = translateIn('barcode');
 
 describe('StorePriceSection', () => {
   it('reads what was last paid where and when, the usual, and the typical price here', () => {

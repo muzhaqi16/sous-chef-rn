@@ -17,7 +17,7 @@ type LineKind = 'home' | 'household' | 'dietary' | 'receipt' | 'staples';
 /** The summary's lines: the home first, then each step done here, in order. */
 function summaryLines(
   summary: OnboardingSummary,
-  t: Translate,
+  t: Translate<'onboarding'>,
 ): { kind: LineKind; text: string }[] {
   const lines: { kind: LineKind; text: string }[] = [];
   if (summary.homeAndPantry && summary.shoppingList) {
@@ -70,7 +70,7 @@ export const SetupSummary = ({
   onChangeCooksFor,
   onChangeDietary,
 }: SetupSummaryProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const [changingHousehold, setChangingHousehold] = useState(false);
   // The count last tapped to: the summary records one only once it is saved,
   // so quick taps would each step from the same old count.

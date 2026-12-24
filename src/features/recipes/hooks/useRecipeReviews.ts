@@ -37,7 +37,7 @@ export function useRecipeReviews({
   recipeId,
   recipe,
 }: UseRecipeReviewsOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const userId = useUser()?.id;
   const data = useRecipeReviewData(recipeId);
   const reviews = [...(data.reviews ?? [])].sort(mostHelpfulFirst);

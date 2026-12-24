@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   aPantry,
   aPantryItem,
@@ -10,7 +10,7 @@ import {
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 
 import {
   PantrySortDirection,
@@ -27,6 +27,8 @@ import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('pantry');
 
 /** A sheet's claim on the backdrop, as every sheet makes it. */
 function Sheet({ open }: { open: boolean }) {
@@ -235,6 +237,16 @@ describe('the chrome', () => {
     renderContent({ locationCounts: { all: 3, fridge: 2 } }, MILK);
 
     expect(screen.getByText('3')).toBeTruthy();
+  });
+
+  it.each([
+    ['fridge', 'Fridge'],
+    ['freezer', 'Freezer'],
+    ['pantry', 'Dry pantry'],
+  ])('names the %s tab as the pickers name it: %s', (id, name) => {
+    renderContent({}, MILK);
+
+    expect(within(tab(id)).getByText(name)).toBeTruthy();
   });
 
   // A failed read holds no rows: its zeros are unknown, not counts.

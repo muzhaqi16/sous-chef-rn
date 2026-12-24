@@ -28,8 +28,11 @@ export interface ChipOption<T> {
 
 interface ChipScrollRowProps<T> {
   options: ChipOption<T>[];
-  /** One choice, or each filter that is on when several can be. */
-  selected: T | readonly T[];
+  /**
+   * One choice, or each filter that is on when several can be. Omitted where a
+   * chip acts, such as a suggestion that adds itself: none reads as selected.
+   */
+  selected?: T | readonly T[];
   onSelect: (key: T) => void;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
@@ -55,9 +58,8 @@ export function ChipScrollRow<T>({
   const { edges, metrics, onScroll, onContentSizeChange, onLayout } =
     useScrollEdgeFades(!!edgeFadeColor);
 
-  const selectedKeys: readonly T[] = isKeyList(selected)
-    ? selected
-    : [selected];
+  const selectedKeys: readonly T[] =
+    selected === undefined ? [] : isKeyList(selected) ? selected : [selected];
 
   // Keep the (first) selected chip centered.
   const { onItemLayout, animatedRef } = useCenterActiveItem({
@@ -72,7 +74,9 @@ export function ChipScrollRow<T>({
       detail={opt.detail}
       icon={opt.icon}
       count={opt.count}
-      selected={selectedKeys.includes(opt.key)}
+      selected={
+        selected === undefined ? undefined : selectedKeys.includes(opt.key)
+      }
       onPress={() => onSelect(opt.key)}
       onLayout={e => onItemLayout(opt.key, e)}
       testID={opt.testID}
@@ -86,6 +90,9 @@ export function ChipScrollRow<T>({
       ref={animatedRef}
       horizontal
       showsHorizontalScrollIndicator={false}
+      // The first tap on a chip presses it; by default it only closes an open
+      // keyboard.
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.chipRow, contentContainerStyle]}
       style={edgeFadeColor ? undefined : [styles.row, style]}
       onLayout={onLayout}

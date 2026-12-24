@@ -73,7 +73,7 @@ export const LedgerTab: React.FC<
   refreshing,
   onRefresh,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const money = useFormatCurrency();
   const showsCost = useBudgetAndPricesEnabled();
   const costAnalytics = showsCost ? ledgerData?.costAnalytics : null;

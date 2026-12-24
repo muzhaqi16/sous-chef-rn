@@ -1,11 +1,12 @@
 import React from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
-import { Text, type TextSize, type TextWeight } from './Text';
+import { Text, type TextProps, type TextSize, type TextWeight } from './Text';
 
 type LabelSize = Extract<TextSize, 'sm' | 'md' | 'lg'>;
 type LabelWeight = Extract<TextWeight, 'regular' | 'medium' | 'semibold'>;
 
-interface LabelProps {
+interface LabelProps
+  extends Pick<TextProps, 'nativeID' | 'accessibilityLabel'> {
   children: React.ReactNode;
   required?: boolean;
   size?: LabelSize;
@@ -19,9 +20,10 @@ export const Label: React.FC<LabelProps> = ({
   size = 'md',
   weight = 'medium',
   style,
+  ...labelling
 }) => {
   return (
-    <Text role="label" size={size} weight={weight} style={style}>
+    <Text role="label" size={size} weight={weight} style={style} {...labelling}>
       {children}
       {!!required && <Text tone="danger"> *</Text>}
     </Text>

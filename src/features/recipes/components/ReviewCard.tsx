@@ -32,7 +32,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   onDelete,
   onReport,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const viewer = useUser();
   const { author } = review;
   const displayName = author

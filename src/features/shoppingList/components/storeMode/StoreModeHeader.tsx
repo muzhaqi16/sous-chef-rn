@@ -54,7 +54,7 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
   tab,
   onTabChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [choosingStore, setChoosingStore] = useState(false);
   const [storeText, setStoreText] = useState<string | null>(null);
   const storeLine = storeName

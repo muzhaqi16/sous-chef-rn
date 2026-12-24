@@ -13,7 +13,7 @@ import { MemoryMonitor } from '#services/performance/MemoryMonitor';
  * side effect a toggle has beyond the store write.
  */
 export const TrackingCard: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   const { isEnabled, trackRenders, trackMemory, trackScreens } =
     usePerformanceTracking();
   const {

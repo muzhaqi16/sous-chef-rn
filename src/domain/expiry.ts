@@ -80,11 +80,17 @@ export const expiryAlert = (
   return state === 'today' || state === 'soon' ? 'warning' : null;
 };
 
-const estimated = (reading: ExpiryReading, text: string, t: Translate) =>
-  reading.estimate ? t('labels.expiryEstimate', { text }) : text;
+const estimated = (
+  reading: ExpiryReading,
+  text: string,
+  t: Translate<'common'>,
+) => (reading.estimate ? t('labels.expiryEstimate', { text }) : text);
 
 /** The one phrase for a date, an estimate marked as one. */
-export const expiryLabel = (reading: ExpiryReading, t: Translate): string => {
+export const expiryLabel = (
+  reading: ExpiryReading,
+  t: Translate<'common'>,
+): string => {
   const { days } = reading;
   if (reading.state === 'check') return t('labels.expiryDueCheck');
   const text =
@@ -99,7 +105,10 @@ export const expiryLabel = (reading: ExpiryReading, t: Translate): string => {
 };
 
 /** When the date falls, for a heading that names the state; an estimate marked. */
-export const expiryWhen = (reading: ExpiryReading, t: Translate): string => {
+export const expiryWhen = (
+  reading: ExpiryReading,
+  t: Translate<'common'>,
+): string => {
   const { days } = reading;
   const text =
     days < 0
@@ -138,6 +147,66 @@ export const stillGoodMove = (
     expiresOn: toDateKey(addDays(fromDateKey(today), stillGoodStepDays)),
     expiryKind: stillGoodKind,
   };
+};
+
+/** The date a stack has once frozen, and the kind it is then. */
+export interface FrozenDate {
+  expiresOn: string;
+  expiryKind: ExpiryKind;
+}
+
+interface FreezableStack {
+  heldQuantity: number;
+  expiresOn: string | null;
+  expiryKind: ExpiryKind | null;
+  ifFrozenExpiresOn: string | null;
+  ifFrozenExpiryKind: ExpiryKind | null;
+}
+
+/**
+ * The date freezing would set; null for a stack used up, past its date, or that
+ * the API gives no freezer date (already frozen, or freezes badly). The date is
+ * the API's, the same whichever day the stack is moved.
+ */
+export const freezeMove = (
+  stack: FreezableStack,
+  today: string,
+): FrozenDate | null => {
+  const { expiresOn, ifFrozenExpiresOn, ifFrozenExpiryKind } = stack;
+  if (!ifFrozenExpiresOn || !ifFrozenExpiryKind) return null;
+  if (stack.heldQuantity <= 0) return null;
+  if (expiresOn && daysUntilExpiry(expiresOn, today) < 0) return null;
+  return { expiresOn: ifFrozenExpiresOn, expiryKind: ifFrozenExpiryKind };
+};
+
+/** How near its date a row suggests freezing, inside the expiring-soon window. */
+const FREEZE_SUGGESTION_DAYS = 3;
+
+/** The date freezing would set, for a row near enough its date to suggest it. */
+export const suggestedFreeze = (
+  stack: FreezableStack,
+  today: string,
+): FrozenDate | null => {
+  const reading = readExpiry(stack.expiresOn, stack.expiryKind, today);
+  return reading &&
+    expiryAlert(reading) === 'warning' &&
+    reading.days <= FREEZE_SUGGESTION_DAYS
+    ? freezeMove(stack, today)
+    : null;
+};
+
+const DAYS_PER_MONTH = 30;
+
+/** About how long freezing would keep a stack from today, as a sentence says it. */
+export const frozenDuration = (
+  { expiresOn }: FrozenDate,
+  today: string,
+  t: Translate<'common'>,
+): string => {
+  const days = daysUntilExpiry(expiresOn, today);
+  return days < 2 * DAYS_PER_MONTH
+    ? t('labels.durationDays', { count: days })
+    : t('labels.durationMonths', { count: Math.round(days / DAYS_PER_MONTH) });
 };
 
 /** Earliest date first, an undated one last. */

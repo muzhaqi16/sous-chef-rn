@@ -5,22 +5,21 @@ describe('i18next on a count in a category the locale lacks', () => {
     // The library behaviour `completePluralCategories` exists for, on a bare
     // instance. A failure here means i18next now falls back within the locale,
     // so the completion step can go. A real key, so `t` type-checks.
-    const reviewCount = (one: string, other: string) => ({
-      translation: {
-        recipes: { reviewCount_one: one, reviewCount_other: other },
-      },
+    const itemCount = (one: string, other: string) => ({
+      common: { labels: { itemCount_one: one, itemCount_other: other } },
     });
     const bare = i18next.createInstance();
     void bare.init({
       lng: 'it',
       fallbackLng: 'en',
+      defaultNS: 'common',
       initAsync: false,
       resources: {
-        it: reviewCount('recensione', 'recensioni'),
-        en: reviewCount('review', 'reviews'),
+        it: itemCount('articolo', 'articoli'),
+        en: itemCount('item', 'items'),
       },
     });
 
-    expect(bare.t('recipes.reviewCount', { count: 1_000_000 })).toBe('reviews');
+    expect(bare.t('labels.itemCount', { count: 1_000_000 })).toBe('items');
   });
 });

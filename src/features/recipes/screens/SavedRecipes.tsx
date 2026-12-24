@@ -48,7 +48,7 @@ const getItemType = () => 'item';
 
 const SavedRecipesContent: React.FC = () => {
   useScreenTransition('SavedRecipes');
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
   const { toRecipeDetail } = useAppNavigation();
   const listInset = useScreenListInset({ belowControls: true });
@@ -68,7 +68,7 @@ const SavedRecipesContent: React.FC = () => {
   const {
     renameFolder,
     deleteFolder,
-    loading: folderActionLoading,
+    running: folderAction,
   } = useFolderActions();
 
   // Folder, tags AND search filter here, never in the cell: a cell returning
@@ -333,7 +333,7 @@ const SavedRecipesContent: React.FC = () => {
         onDeleteFolder={deleteFolder}
         // The filter follows a folder renamed or deleted, picker left open.
         onSelectedFolderMoved={setSelectedFolder}
-        folderActionLoading={folderActionLoading}
+        folderAction={folderAction}
       />
 
       <MatchServingsSheet
@@ -356,7 +356,7 @@ const SavedRecipesContent: React.FC = () => {
 };
 
 export const SavedRecipes: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

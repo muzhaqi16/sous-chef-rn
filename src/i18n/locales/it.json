@@ -45,10 +45,8 @@
     "resourceGone": "Questo elemento non è più disponibile",
     "addItemFailed": "Impossibile aggiungere l'articolo",
     "updateItemFailed": "Impossibile aggiornare l'articolo",
-    "removeItemFailed": "Impossibile rimuovere l'articolo",
     "discardExpiredFailed": "Impossibile eliminare gli articoli scaduti",
     "deleteItemFailed": "Impossibile eliminare l'articolo",
-    "fetchItemFailed": "Impossibile recuperare i dettagli dell'articolo",
     "createHomeFailed": "Impossibile creare la casa",
     "createPantryFailed": "Impossibile creare la dispensa",
     "updateHomeFailed": "Impossibile aggiornare la casa",
@@ -58,32 +56,20 @@
     "deleteHomeFailed": "Impossibile eliminare la casa",
     "deletePantryFailed": "Impossibile eliminare la dispensa",
     "deleteShoppingListFailed": "Impossibile eliminare la lista della spesa",
-    "fetchHomeFailed": "Impossibile recuperare i dettagli della casa",
-    "addMemberFailed": "Impossibile aggiungere il membro",
     "removeMemberFailed": "Impossibile rimuovere il membro",
     "updateMemberRoleFailed": "Impossibile aggiornare il ruolo del membro",
     "sendInviteFailed": "Impossibile inviare l'invito",
     "revokeInviteFailed": "Impossibile revocare l'invito",
-    "acceptInviteFailed": "Impossibile accettare l'invito",
-    "declineInviteFailed": "Impossibile rifiutare l'invito",
     "createShoppingListFailed": "Impossibile creare la lista della spesa",
-    "loadItemsFailed": "Impossibile caricare gli articoli. Riprova.",
     "invitationUnavailable": "Questo invito non è più disponibile. Potrebbe essere stato usato, rifiutato o scaduto.",
     "cameraPermission": "L'accesso alla fotocamera è richiesto per scansionare i codici a barre.",
-    "cameraPermissionDenied": "Permesso fotocamera negato. Abilitalo nelle impostazioni.",
     "noCameraDevice": "Nessuna fotocamera trovata",
-    "scanFailed": "Impossibile scansionare il codice a barre",
-    "loginFailed": "Accesso non riuscito. Controlla le tue credenziali.",
-    "signupFailed": "Registrazione non riuscita. Riprova.",
-    "logoutFailed": "Impossibile disconnettersi",
-    "verificationFailed": "Verifica non riuscita",
     "resetPasswordFailed": "Impossibile reimpostare la password",
     "networkError": "Errore di rete. Controlla la tua connessione.",
     "refreshNoConnection": "Aggiornamento non riuscito. Controlla la tua connessione.",
     "refreshFailed": "Aggiornamento non riuscito. Il problema è nostro, riprova a breve.",
     "notAvailableOffline": "Non disponibile offline",
     "linkNotOpenable": "Impossibile aprire questo link. Non è un indirizzo web.",
-    "unknownError": "Si è verificato un errore sconosciuto",
     "boundary": {
       "title": "Qualcosa è andato storto",
       "contextPrefix": "Contesto: "
@@ -150,18 +136,14 @@
     "restockFailedRetry": "Impossibile rifornire l'articolo. Riprova.",
     "recordUsageFailedRetry": "Impossibile registrare l'uso dell'articolo. Riprova.",
     "recordWasteFailedRetry": "Impossibile registrare lo spreco dell'articolo. Riprova.",
-    "stockAlreadyGone": "In dispensa non ne è rimasto nulla.",
-    "stockAlreadyGoneTitle": "Già finito",
     "moveToPantryFailedRetry": "Impossibile spostare l'articolo nella dispensa. Riprova.",
     "adjustQuantityFailed": "Impossibile regolare la quantità.",
     "correctWeightFailed": "Impossibile correggere la dimensione della confezione.",
     "openBatchFailed": "Impossibile aprire questo lotto.",
     "wasteBatchFailed": "Impossibile contrassegnare come sprecato.",
-    "updateShoppingItemFailed": "Impossibile aggiornare l'articolo.",
     "changedElsewhereTitle": "Modificato altrove",
     "changedElsewhereLatestShown": "È stato modificato altrove dopo che l'hai aperto, quindi la tua modifica non è stata salvata. Ora viene mostrata la versione più recente.",
     "notFoundTitle": "Non trovato",
-    "addLowStockFailed": "Impossibile aggiungere gli articoli con poche scorte",
     "saveLoginFailed": "Impossibile salvare le informazioni di accesso",
     "searchFailed": "Errore di ricerca",
     "createListFailed": "Impossibile creare la lista",
@@ -216,52 +198,18 @@
     "onlyAvailable": "Ne restano solo {{amount}} {{unit}}."
   },
   "success": {
-    "itemAdded": "Articolo aggiunto",
-    "itemUpdated": "Articolo aggiornato",
-    "itemRemoved": "Articolo rimosso",
-    "itemDeleted": "Articolo eliminato",
-    "homeCreated": "Casa creata",
-    "homeUpdated": "Casa aggiornata",
-    "homeNameUpdated": "Nome della casa aggiornato",
-    "homeDeleted": "Casa eliminata",
     "storageLocationDeleted": "Posizione eliminata",
-    "memberAdded": "Membro aggiunto",
-    "memberRemoved": "Membro rimosso",
-    "memberRoleUpdated": "Ruolo del membro aggiornato",
-    "invitationSent": "Invito inviato",
-    "invitationRevoked": "Invito revocato",
-    "invitationAccepted": "Invito accettato",
-    "invitationDeclined": "Invito rifiutato",
     "invitationDeclinedTo": "Invito a {{entityName}} rifiutato",
-    "loginSuccess": "Accesso effettuato",
-    "signupSuccess": "Registrazione completata",
-    "logoutSuccess": "Disconnesso correttamente",
-    "passwordReset": "Password reimpostata",
-    "emailVerified": "Email verificata",
-    "profileUpdated": "Profilo aggiornato",
-    "photoUpdated": "Foto aggiornata",
-    "settingsSaved": "Impostazioni salvate",
     "expiredBatchesDiscarded": "I lotti scaduti sono stati eliminati.",
     "expiredItemDiscarded": "L'articolo scaduto è stato eliminato."
   },
   "loading": {
     "loading": "Caricamento...",
-    "loadingNamed": "Caricamento {{name}}...",
-    "processing": "Elaborazione...",
-    "savingChanges": "Salvataggio modifiche...",
-    "uploading": "Caricamento...",
-    "scanning": "Scansione...",
-    "fetchingData": "Recupero dati..."
+    "uploading": "Caricamento..."
   },
   "confirmations": {
-    "removeItem": "Vuoi davvero rimuovere questo articolo?",
-    "revokeInvite": "Vuoi davvero revocare questo invito?",
     "declineInvitation": "Vuoi davvero rifiutare l'invito a {{entityName}}?",
     "declineInvitationTitle": "Rifiuta invito",
-    "declineHomeInvitation": "Vuoi davvero rifiutare l'invito a unirti a {{homeName}}?",
-    "deleteHome": "Vuoi davvero eliminare questa casa?",
-    "deleteAccount": "Vuoi davvero eliminare il tuo account? Questa azione non può essere annullata.",
-    "logout": "Vuoi davvero uscire?",
     "discardChanges": "Vuoi davvero annullare le modifiche?",
     "discardChangesTitle": "Annullare le modifiche?",
     "logoutWithPending_one": "Hai {{count}} modifica non sincronizzata. Uscendo verrà eliminata.",
@@ -296,7 +244,6 @@
     "areYouSureYouWantToRemoveThisMember": "Vuoi davvero rimuovere questo membro?",
     "authenticating": "Autenticazione in corso...",
     "available": "Disponibile",
-    "back": "Indietro",
     "biometric": "biometrico",
     "biometricAuthentication": "autenticazione biometrica",
     "brand": "Marca",
@@ -326,7 +273,7 @@
     "cookingFail": "Errore di cottura",
     "cookingPreferences": "Preferenze di cucina",
     "copy": "Copia",
-    "copyOfName": "{{name}} (Copia)",
+    "copyOfName": "{{name}} (copia)",
     "nameWithDetail": "{{name}} ({{detail}})",
     "license": "Licenza",
     "couldnTSendThat": "Impossibile inviare",
@@ -354,7 +301,6 @@
     "done": "Fatto",
     "duplicatePlan": "Duplica piano",
     "eG1114Or15": "es., 1, 1 1/4, o 1.5",
-    "eG1Or15": "es., 1 o 1.5",
     "eG12": "es. 12",
     "eG145": "es., 14.5",
     "eG2": "es. 2",
@@ -393,7 +339,6 @@
     "homeName": "Nome della casa",
     "information": "Informazioni",
     "invalidImage": "Immagine non valida",
-    "invalidInput": "Input non valido",
     "inventory": "Inventario",
     "inviteMemberToHome": "Invita membro nella casa",
     "inviteMembers": "Invita membri",
@@ -402,7 +347,7 @@
     "itemCount_one": "{{count}} articolo",
     "itemCount_other": "{{count}} articoli",
     "itemName": "Nome articolo",
-    "joinHome": "Unisciti alla Casa",
+    "joinHome": "Unisciti alla casa",
     "joined": "Ti sei unito a \"{{name}}\"",
     "language": "Lingua",
     "leave": "Abbandona",
@@ -449,12 +394,12 @@
     "pleaseEnterAnEmailAddress": "Inserisci un indirizzo email",
     "pleaseSelectAUnitForTheNetWeight": "Seleziona un’unità per il peso netto.",
     "pleaseWait": "Attendere prego",
-    "profilePicture": "Foto del profilo",
     "proteinG": "Proteine (g)",
     "purchaseHistory": "Cronologia acquisti",
     "quantity": "Quantità",
     "reason": "Motivo",
     "recipes": "Ricette",
+    "basedOnPantry": "In base alla tua dispensa",
     "recipesToTry": "Ricette da provare",
     "recordWaste": "Registra spreco",
     "refresh": "Aggiorna",
@@ -477,7 +422,6 @@
     "scanReceipt": "Scansiona scontrino",
     "searchToAdd": "Cerca per aggiungere",
     "addManually": "Aggiungi manualmente",
-    "search": "Cerca",
     "security": "Sicurezza",
     "select": "Seleziona",
     "selectDate": "Seleziona data",
@@ -485,19 +429,16 @@
     "selectRole": "Seleziona ruolo",
     "selected": "{{count}} selezionati",
     "servings": "Porzioni",
-    "setDefault": "Imposta Predefinita",
+    "setDefault": "Imposta predefinita",
     "settingUp": "Configurazione in corso...",
     "shareLink": "Condividi link",
     "shoppingList": "Lista della spesa",
     "skip": "Salta",
     "sku": "SKU",
-    "slowDownAMoment": "Aspetta un momento",
     "someone": "Qualcuno",
     "startDate": "Data di inizio",
     "status": "Stato",
     "storage": "Conservazione",
-    "storageAmbient": "Ambiente",
-    "storageFrozen": "Congelato",
     "storageLocations": "Posizioni di archiviazione",
     "storageState": "Stato di conservazione",
     "store": "Negozio",
@@ -531,17 +472,15 @@
       "km": "{{distance}} km"
     },
     "update": "Aggiorna",
-    "updated": "Aggiornato",
     "usage": "Utilizzo",
-    "validationError": "Errore di convalida",
     "viewDetails": "Vedi dettagli",
-    "waitingForAuthentication": "In attesa dell'autenticazione...",
     "weeklyDigest": "Riassunto settimanale",
     "weightUnit": "Unità di peso",
     "yes": "Sì",
-    "youReAllSet": "Tutto pronto!",
     "durationDays_one": "{{count}} giorno",
     "durationDays_other": "{{count}} giorni",
+    "durationMonths_one": "{{count}} mese",
+    "durationMonths_other": "{{count}} mesi",
     "currency": "Valuta",
     "today": "Oggi",
     "tomorrow": "Domani",
@@ -552,7 +491,6 @@
     "addMeal": "Aggiungi pasto",
     "addRecipe": "Aggiungi ricetta",
     "package": "Confezione",
-    "packageSize": "Dimensione della confezione",
     "unit": "Unità",
     "pricePer": {
       "kg": "{{price}}/kg",
@@ -596,15 +534,11 @@
   "instructions": {
     "pointCamera": "Punta la fotocamera su un codice a barre",
     "barcodeVisible": "Assicurati che il codice a barre sia ben visibile",
-    "swipeToDelete": "Scorri a sinistra per eliminare",
-    "pullToRefresh": "Trascina verso il basso per aggiornare",
     "expiryOptional": "Lascia vuoto per una stima"
   },
   "status": {
     "scanning": "Scansione…",
     "readyToScan": "Pronto a scansionare",
-    "uploading": "Caricamento…",
-    "processing": "Elaborazione…",
     "syncing": "Sincronizzazione…"
   },
   "offlineBanner": {
@@ -629,17 +563,13 @@
     "noNotifications": "Ancora nessuna notifica",
     "noNotificationsHint": "Ti avviseremo quando succede qualcosa di importante",
     "noResults": "Nessun risultato trovato",
-    "noMembers": "Ancora nessun membro",
     "noPantryItems": "La tua dispensa è vuota",
-    "noShoppingListItems": "La tua lista della spesa è vuota",
-    "noInvitations": "Nessun invito in sospeso",
     "noResultsFor": "Nessun risultato per \"{{query}}\"",
     "noHeldMatchFor": "Niente su questo dispositivo corrisponde a \"{{query}}\"",
     "widerSearchNeedsConnection": "La ricerca completa richiede una connessione.",
     "widerSearchNeedsAccount": "La ricerca completa richiede un account."
   },
   "settings": {
-    "displayLanguage": "Lingua di visualizzazione",
     "unitsSection": "Unità e misure",
     "preferredUnitSystem": "Sistema di unità preferito",
     "unitMetric": "Metrico (kg, g, L, mL)",
@@ -668,7 +598,6 @@
     "resetToDefaultsDesc": "Ripristina tutte le impostazioni ai valori predefiniti",
     "resetConfirm": "Vuoi davvero ripristinare tutte le impostazioni ai valori predefiniti?",
     "resetSuccess": "Le impostazioni dell’app sono tornate ai valori predefiniti.",
-    "loadingSettings": "Caricamento impostazioni...",
     "updateFailed": "Impossibile aggiornare l'impostazione. Riprova.",
     "currencySubtitle": "I nuovi costi vengono registrati in questa valuta",
     "currencyKeepsExisting": "I costi già registrati mantengono la valuta in cui sono stati registrati. Una dispensa con costi in più di una valuta mostra il suo valore come sconosciuto."
@@ -712,7 +641,6 @@
     "failedBody": "Qualcosa è andato storto durante il caricamento dell'immagine. Riprova.",
     "invalidTypeBody": "Seleziona un file immagine JPEG, PNG o WebP.",
     "profileTooLargeBody": "L'immagine è troppo grande. Le immagini del profilo devono essere inferiori a {{size}} MB.",
-    "itemImageUpdateFailedBody": "Impossibile aggiornare l'immagine dell'articolo",
     "itemTooLargeBody": "Immagine troppo grande. Le foto degli articoli devono essere inferiori a {{size}} MB.",
     "unreadableBody": "Non siamo riusciti a leggere questo file immagine. Provane un altro.",
     "batchThrottledBody": "{{reason}} {{count}} foto non caricate — riprova tra poco.",
@@ -749,8 +677,6 @@
     "stepOf": "{{step}} di {{total}}"
   },
   "offline": {
-    "title": "Offline",
-    "body": "Questa funzione richiede una connessione a internet",
     "noCachedData": "Questo non è ancora disponibile offline. Riconnettiti per caricarlo."
   },
   "dataState": {
@@ -791,7 +717,6 @@
     "addMenuHint": "Apre i modi per aggiungere"
   },
   "swipeActions": {
-    "markUnpurchased": "Segna come non acquistato",
     "consume": "Consuma",
     "recordWaste": "Registra spreco"
   },
@@ -809,8 +734,7 @@
     "quantityValue": "Valore quantità",
     "swipeForActions": "Scorri a sinistra o a destra per altre azioni",
     "currentQuantity": "La quantità attuale è {{value}}",
-    "navigateTo": "Vai a {{title}}",
-    "profilePreview": "Anteprima del profilo",
+    "fractionSlash": "Barra di frazione",
     "previousWeek": "Settimana precedente",
     "nextWeek": "Settimana successiva",
     "previousMonth": "Mese precedente",
@@ -840,11 +764,9 @@
     "resetCrop": "Reimposta ritaglio",
     "notificationSettings": "Impostazioni notifiche",
     "requiredField": "{{label}}, obbligatorio",
-    "fieldError": "Errore: {{error}}",
-    "hintWithError": "{{hint}}. {{error}}"
+    "fieldError": "Errore: {{error}}"
   },
   "toasts": {
-    "noLowStockItems": "Nessun articolo in esaurimento",
     "mealUpdateFailed": "Impossibile aggiornare il pasto",
     "mealCompletedDeducted": "Pasto completato! Articoli scalati dalla dispensa.",
     "mealCompleted": "Pasto completato!",
@@ -858,15 +780,10 @@
     "addedItems_one": "{{count}} articolo aggiunto alla lista della spesa",
     "addedItems_other": "{{count}} articoli aggiunti alla lista della spesa",
     "addedItemsToList_one": "{{count}} articolo aggiunto a \"{{listName}}\"",
-    "addedItemsToList_other": "{{count}} articoli aggiunti a \"{{listName}}\"",
-    "addedItemsWithSkipped_one": "{{count}} articolo aggiunto alla lista. {{skipped}} erano già presenti.",
-    "addedItemsWithSkipped_other": "{{count}} articoli aggiunti alla lista. {{skipped}} erano già presenti.",
-    "allLowStockAlreadyListed_one": "L'unico articolo in esaurimento era già nella tua lista",
-    "allLowStockAlreadyListed_other": "Tutti i {{count}} articoli in esaurimento erano già nella tua lista"
+    "addedItemsToList_other": "{{count}} articoli aggiunti a \"{{listName}}\""
   },
   "pushNotification": {
     "title": "{{appName}}",
-    "body": "Hai una nuova notifica",
     "coalesced_one": "{{count}} nuova notifica",
     "coalesced_other": "{{count}} nuove notifiche"
   },
@@ -1856,6 +1773,315 @@
         "other": "taniche"
       },
       "spellings": ""
+    }
+  },
+  "auth": {
+    "biometricNeedsSetupAgain": "L'accesso biometrico va configurato di nuovo. Accedi con la password per riattivarlo.",
+    "biometricRetryIn_one": "Troppi tentativi. Riprova l'accesso biometrico tra {{count}} secondo.",
+    "biometricRetryIn_other": "Troppi tentativi. Riprova l'accesso biometrico tra {{count}} secondi.",
+    "biometricUnavailableOnDevice": "L'accesso biometrico non è disponibile su questo dispositivo al momento. Usa la password.",
+    "codeMustBeSixDigits": "Il codice deve contenere 6 cifre",
+    "codeRequired": "Il codice di verifica è obbligatorio",
+    "confirmPasswordPlaceholder": "Conferma la nuova password",
+    "createPasswordPlaceholder": "Crea una password",
+    "currentPasswordRequired": "La password attuale è obbligatoria",
+    "emailPlaceholder": "es. mario@esempio.com",
+    "fullNameMin": "Il nome completo deve contenere almeno 2 caratteri",
+    "fullNameRequired": "Il nome completo è obbligatorio",
+    "newPassword": "Nuova password",
+    "newPasswordConfirmRequired": "Conferma la tua nuova password",
+    "newPasswordMustDiffer": "La nuova password deve essere diversa da quella attuale",
+    "newPasswordPlaceholder": "Inserisci la nuova password",
+    "passwordPlaceholder": "Inserisci la password",
+    "passwordsMustMatch": "Le password devono corrispondere",
+    "tryAgain": "Riprova",
+    "verifyNow": "Verifica ora",
+    "verifyToCollaborateMessage": "Condividere liste, invitare persone e unirsi a una casa richiedono un'email verificata.",
+    "verifyToCollaborateTitle": "Verifica prima la tua email"
+  },
+  "deviceUpload": {
+    "kinds": {
+      "home": "Casa",
+      "storage_location": "Posizione di conservazione",
+      "store": "Negozio",
+      "usual_store": "Negozio abituale",
+      "pantry": "Dispensa",
+      "pantry_item": "Articolo della dispensa",
+      "pantry_item_batch": "Lotto della dispensa",
+      "shopping_list": "Lista della spesa",
+      "shopping_list_item": "Articolo della spesa",
+      "recipe": "Ricetta",
+      "saved_recipe": "Ricetta salvata",
+      "meal_template": "Modello di pasto",
+      "meal_template_item": "Pasto del modello",
+      "meal_plan": "Piano pasti",
+      "meal_plan_item": "Pasto pianificato",
+      "account": "Le tue impostazioni",
+      "dietary_restriction": "Restrizione alimentare"
+    }
+  },
+  "storageLocationForm": {
+    "descriptionLabel": "Descrizione (opzionale)",
+    "typeCustom": "Personalizzato",
+    "colorRed": "Rosso",
+    "colorPink": "Rosa",
+    "colorPurple": "Viola",
+    "colorBlue": "Blu",
+    "colorGreen": "Verde"
+  },
+  "addItemSheet": {
+    "sections": {
+      "addAgain": "Aggiungi di nuovo",
+      "favorites": "I tuoi preferiti",
+      "popular": "Popolari"
+    },
+    "searchPlaceholder": "Cerca un articolo...",
+    "added": "{{name}} aggiunto",
+    "emptyTitle": "Ancora nessun suggerimento",
+    "addToPantry": "Aggiungi alla dispensa"
+  },
+  "suggestItemEdit": {
+    "readOnlyTitle": "Questo articolo non può essere modificato",
+    "readOnlyBody": "Non fa parte del catalogo pubblico, quindi non c’è nulla da correggere qui. Solo gli articoli del catalogo pubblico possono essere modificati o proposti per la revisione."
+  },
+  "itemType": {
+    "OTHER": "Altro"
+  },
+  "itemPhotos": {
+    "perspective": {
+      "front": "Fronte",
+      "back": "Retro",
+      "left": "Sinistra",
+      "right": "Destra",
+      "top": "Alto",
+      "nutrition_label": "Valori nutrizionali",
+      "ingredient_list": "Ingredienti"
+    }
+  },
+  "multiSelectChipSheet": {
+    "noItems": "Nessun elemento disponibile",
+    "searchPlaceholder": "Cerca...",
+    "noMatches": "Nessun elemento corrisponde a \"{{query}}\""
+  },
+  "editableCounter": {
+    "decrease": "Diminuisci quantità",
+    "increase": "Aumenta quantità",
+    "hint": "Tocca per modificare manualmente o usa i pulsanti per regolare"
+  },
+  "itemSubtitle": {
+    "percentRemaining": "({{percent}}% rimanente)",
+    "contentUnitCount_one": "{{count}} {{unit}}",
+    "contentUnitCount_other": "{{count}} {{unit}}"
+  },
+  "fractionInput": {
+    "formatsHint": "Formati: 1/4, 1 1/4, 0.75 o 2"
+  },
+  "usagePurpose": {
+    "ADJUSTMENT": "Inventario corretto",
+    "COOKING": "Cucinato",
+    "GENERAL": "Consumato",
+    "MEAL_PREP": "Preparazione pasti",
+    "RESTOCK": "Rifornito",
+    "TRANSFER": "Trasferimento",
+    "WASTE": "Sprecato",
+    "GIFT": "Regalo",
+    "SNACK": "Spuntino"
+  },
+  "multiSelect": {
+    "noneSelected": "Nessun elemento selezionato",
+    "selectedCount_one": "{{count}} elemento selezionato",
+    "selectedCount_other": "{{count}} elementi selezionati"
+  },
+  "storeShelfPrices": {
+    "title": "Prezzi nei negozi"
+  },
+  "usualStores": {
+    "title": "I tuoi negozi"
+  },
+  "invitationAcceptance": {
+    "notFound": "Invito non trovato o scaduto",
+    "acceptFailed": "Impossibile accettare l'invito. Riprova.",
+    "declineFailed": "Impossibile rifiutare l'invito. Riprova.",
+    "wrongAccountTitle": "Hai effettuato l'accesso con un altro account",
+    "wrongAccount": "Questo invito è stato inviato a un'altra persona. Accedi con l'account invitato per accettarlo."
+  },
+  "homeDetail": {
+    "shareLinkMessage": "Unisciti alla mia casa",
+    "youLabel": "Tu"
+  },
+  "joinLink": {
+    "signInHome": "Accedi per unirti a questa casa.",
+    "signInList": "Accedi per unirti a questa lista.",
+    "signInLink": "Accedi per aprire questo link.",
+    "staleHome": "Questo link di invito alla casa è scaduto. Richiedi un nuovo link per unirti.",
+    "staleList": "Questo link di invito alla lista è scaduto. Richiedi un nuovo link per unirti.",
+    "staleLink": "Questo link di invito è scaduto. Chiedine uno nuovo per partecipare.",
+    "title": "Apri link",
+    "invalidTitle": "Link non trovato",
+    "invalidDescription": "Questo link non è valido o è scaduto."
+  },
+  "collaboratorRoles": {
+    "viewer": "Visualizzatore",
+    "shopper": "Acquirente",
+    "contributor": "Collaboratore",
+    "editor": "Editore"
+  },
+  "onBoarding": {
+    "defaultPantryName": "Dispensa cucina",
+    "defaultShoppingListName": "Spesa settimanale"
+  },
+  "filteredPantry": {
+    "lowStockTitle": "Articoli con poche scorte",
+    "expiringTitle": "Articoli in scadenza",
+    "expiredTitle": "Articoli scaduti"
+  },
+  "moveToPantry": {
+    "cannotAddBody": "Non hai il permesso di aggiungere articoli alle dispense di {{home}}. Chiedi l'accesso al proprietario della casa o passa a una casa in cui puoi aggiungere."
+  },
+  "pantryScreen": {
+    "noHomeTitle": "Nessuna casa ancora",
+    "noHomeDescription": "Crea o unisciti a una casa per iniziare a tracciare il cibo"
+  },
+  "storageState": {
+    "AMBIENT": "Dispensa",
+    "FROZEN": "Congelatore",
+    "NONE": "Nessuno",
+    "REFRIGERATED": "Frigo"
+  },
+  "packageSize": {
+    "unitRequired": "Scegli dall’elenco l’unità della dimensione.",
+    "wholePackages": "Le confezioni si contano intere: 1, 2, 3…"
+  },
+  "biometricSetup": {
+    "authRequiredTitle": "Autenticazione richiesta",
+    "authRequiredMessage": "L'autenticazione biometrica è necessaria per attivare questa impostazione.",
+    "setupFailedTitle": "Configurazione non riuscita",
+    "setupFailedGenericMessage": "La configurazione biometrica non è riuscita. Puoi attivarla più tardi nelle Impostazioni.",
+    "title": "Attiva accesso con {{type}}",
+    "description": "Usa {{authType}} per accedere al tuo account in modo rapido e sicuro senza inserire la password ogni volta.",
+    "setupLater": "Configura più tardi",
+    "benefitQuickAccess": "Accesso rapido e sicuro",
+    "benefitNoPassword": "Nessuna password richiesta",
+    "benefitEnhancedSecurity": "Sicurezza avanzata",
+    "footer": "Puoi sempre attivarlo più tardi nelle Impostazioni"
+  },
+  "postLoginBiometric": {
+    "title": "Configurare accesso con {{type}}?",
+    "description": "Usa {{authType}} per un accesso più rapido e sicuro la prossima volta. Puoi sempre attivarlo più tardi nelle Impostazioni se cambi idea."
+  },
+  "appearance": {
+    "densityCompact": "Compatta",
+    "densityComfortable": "Comoda",
+    "densitySpacious": "Spaziosa",
+    "fontSmall": "Più piccolo",
+    "fontDefault": "Uguale",
+    "fontLarge": "Più grande",
+    "fontExtraLarge": "Massimo"
+  },
+  "dietaryProfile": {
+    "diets": {
+      "pescetarian": "Pescetariana",
+      "lactoVegetarian": "Latto-vegetariana",
+      "ovoVegetarian": "Ovo-vegetariana",
+      "primal": "Primal"
+    },
+    "intolerances": {
+      "egg": "Uova"
+    },
+    "avoidTitle": "Alimenti che evito",
+    "avoidSheetTitle": "Evita un alimento",
+    "avoidSeverity": {
+      "preference": "Evita",
+      "intolerance": "Intolleranza",
+      "allergy": "Allergia"
+    }
+  },
+  "biometricPrompt": {
+    "keychainTitle": "Sblocca le credenziali salvate",
+    "saveTitle": "Salva l'accesso su questo dispositivo",
+    "useManualLogin": "Usa l'accesso manuale"
+  },
+  "receipts": {
+    "saved": {
+      "scanAnother": "Scansiona un altro scontrino"
+    }
+  },
+  "recipes": {
+    "dairyFree": "Senza lattosio",
+    "difficultyLabel": {
+      "MEDIUM": "Media"
+    },
+    "diet": {
+      "GLUTEN_FREE": "Senza glutine",
+      "KETO": "Keto",
+      "PALEO": "Paleo",
+      "VEGAN": "Vegano",
+      "VEGETARIAN": "Vegetariano",
+      "WHOLE30": "Whole30"
+    },
+    "religiousDiet": {
+      "HALAL": "Halal",
+      "KOSHER": "Kosher"
+    },
+    "healthGoal": {
+      "DIABETIC_FRIENDLY": "Adatto ai diabetici",
+      "HEART_HEALTHY": "Salutare per il cuore",
+      "HIGH_PROTEIN": "Ricco di proteine",
+      "LOW_CARB": "Pochi carboidrati",
+      "LOW_SODIUM": "Povero di sodio",
+      "SUGAR_FREE": "Senza zucchero"
+    },
+    "intolerance": {
+      "DAIRY": "Latticini",
+      "FISH": "Pesce",
+      "GLUTEN": "Glutine",
+      "GRAIN": "Cereali",
+      "PEANUT": "Arachidi",
+      "SEAFOOD": "Frutti di mare",
+      "SESAME": "Sesamo",
+      "SHELLFISH": "Crostacei",
+      "SOY": "Soia",
+      "TREE_NUT": "Frutta a guscio",
+      "WHEAT": "Grano"
+    },
+    "macroCarbohydrates": "Carboidrati",
+    "macroFiber": "Fibre",
+    "macroSugar": "Zuccheri",
+    "macroSodium": "Sodio"
+  },
+  "nutritionSummary": {
+    "macroFat": "Grassi"
+  },
+  "nutrition": {
+    "noData": "Nessun dato nutrizionale disponibile",
+    "servingSize": "Dimensione porzione",
+    "nutrient": {
+      "totalFat": "Grassi totali",
+      "saturatedFat": "Grassi saturi",
+      "transFat": "Grassi trans",
+      "addedSugars": "Zuccheri aggiunti",
+      "cholesterol": "Colesterolo",
+      "vitaminD": "Vitamina D"
+    },
+    "category": {
+      "macro": "Macronutrienti",
+      "vitamin": "Vitamine",
+      "mineral": "Minerali"
+    }
+  },
+  "nutritionHighlights": {
+    "lowFat": "Pochi grassi",
+    "goodFiber": "Ricco di fibre",
+    "lowSugar": "Pochi zuccheri",
+    "highSodium": "Molto sodio",
+    "iron": "Ferro",
+    "calcium": "Calcio",
+    "potassium": "Potassio"
+  },
+  "addItemForm": {
+    "tabs": {
+      "basics": "Base",
+      "product": "Prodotto"
     }
   }
 }

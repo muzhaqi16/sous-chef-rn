@@ -101,7 +101,7 @@ type DiffersOn =
     >
   | Extract<keyof CreateReceiptCheckInInput, 'storeId'>;
 
-const PURCHASE_DIFFERS: Record<DiffersOn, TranslationKey> = {
+const PURCHASE_DIFFERS: Record<DiffersOn, TranslationKey<'receipts'>> = {
   stockAmount: 'receipts.review.purchaseDiffersAmount',
   totalPrice: 'receipts.review.purchaseDiffersPaid',
   discount: 'receipts.review.purchaseDiffersDiscount',
@@ -131,13 +131,17 @@ const namesLineFact = (
 const differsOn = (field: string | undefined): field is DiffersOn =>
   field !== undefined && Object.hasOwn(PURCHASE_DIFFERS, field);
 
-const purchaseDiffers = (field: string | undefined): TranslationKey | null =>
+const purchaseDiffers = (
+  field: string | undefined,
+): TranslationKey<'receipts'> | null =>
   differsOn(field) ? PURCHASE_DIFFERS[field] : null;
 
-const NEED_COPY: Record<Exclude<CheckInLineNeed, 'amount'>, TranslationKey> = {
+const NEED_COPY: Record<
+  Exclude<CheckInLineNeed, 'amount' | 'sizeUnit'>,
+  TranslationKey<'receipts'>
+> = {
   item: 'errors.itemNameRequired',
   unit: 'receipts.review.needsUnit',
-  sizeUnit: 'packageSize.unitRequired',
   quantity: 'errors.invalidQuantity',
   price: 'receipts.review.totalNeeded',
   purchase: 'receipts.review.purchaseChanged',
@@ -256,7 +260,7 @@ const stockedBy = (
  * it matches, and the step that adds the chosen ones to the current pantry.
  */
 export function useReceiptReview() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const draft = useReceiptDraft();
   const receiptCurrency = useReceiptCurrency();
   const preferredCurrency = usePreferredCurrency();
@@ -462,7 +466,9 @@ export function useReceiptReview() {
         });
       }
     } else if (need) {
-      return t(NEED_COPY[need]);
+      return need === 'sizeUnit'
+        ? t('packageSize.unitRequired')
+        : t(NEED_COPY[need]);
     }
     const code = draft?.failed?.[index];
     if (code === undefined) return undefined;

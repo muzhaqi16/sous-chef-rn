@@ -12,7 +12,9 @@ import {
   CollaboratorRole,
   MembershipRole,
 } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('shoppingList');
 
 const makeOwnership = (userId: string, profile?: Record<string, unknown>) => ({
   userId,

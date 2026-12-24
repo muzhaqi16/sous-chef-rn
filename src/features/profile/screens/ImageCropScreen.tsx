@@ -9,7 +9,7 @@ import {
   useSimultaneousGestures,
   GestureDetector,
 } from 'react-native-gesture-handler';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -38,7 +38,7 @@ const CROP_SIZE = Math.min(screenWidth * 0.8, 300);
 export const ImageCropScreen: React.FC<
   StaticScreenProps<{ imageFile: ImageFile }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack } = useAppNavigation();
   const setPendingCroppedImage = useSetPendingCroppedImage();
   const { imageFile } = route.params;
@@ -400,15 +400,11 @@ export const ImageCropScreen: React.FC<
         </View>
 
         <View style={styles.buttonContainer}>
-          <AppPressable
+          <Button
+            title={isCropping ? t('profile.cropping') : t('profile.cropPhoto')}
             onPress={handleCrop}
-            style={styles.cropButton}
             disabled={isCropping || !imageLoaded}
-          >
-            <Text role="bodyStrong" style={styles.cropButtonText}>
-              {isCropping ? t('profile.cropping') : t('profile.cropPhoto')}
-            </Text>
-          </AppPressable>
+          />
         </View>
       </View>
     </Screen>
@@ -478,16 +474,6 @@ const styles = StyleSheet.create(theme => ({
   buttonContainer: {
     paddingTop: theme.spacing.xl,
     width: '100%',
-  },
-  cropButton: {
-    paddingVertical: theme.spacing.md,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-  },
-  cropButtonText: {
-    color: theme.colors.background,
   },
 }));
 

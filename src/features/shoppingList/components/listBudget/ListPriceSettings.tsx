@@ -46,7 +46,7 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
   onPickStore,
   onPriceTrackingChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const money = useFormatCurrency();
   const { control, trigger, getValues, resetField } =
     useForm<ListPriceSettingsValues>({

@@ -5,6 +5,7 @@ import { Text } from '#components/atoms/Text';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { Sheet } from '#components/templates/Sheet';
 import { kitTestIDs } from '#components/testIDs';
+import { SettingPressRow } from '../SettingPressRow';
 import { SettingSwitch } from '../SettingSwitch';
 
 describe('SettingsSection', () => {
@@ -47,7 +48,7 @@ describe('SettingsSection', () => {
 
 describe('SettingSwitch', () => {
   const defaultProps = {
-    title: 'Push Notifications',
+    title: 'Push notifications',
     value: false,
     onValueChange: jest.fn(),
   };
@@ -58,7 +59,7 @@ describe('SettingSwitch', () => {
 
   it('renders title', () => {
     render(<SettingSwitch {...defaultProps} />);
-    expect(screen.getByText('Push Notifications')).toBeOnTheScreen();
+    expect(screen.getByText('Push notifications')).toBeOnTheScreen();
   });
 
   it('renders description when provided', () => {
@@ -88,7 +89,7 @@ describe('SettingSwitch', () => {
     );
 
     const row = screen.getByRole('switch', {
-      name: 'Push Notifications, On this phone',
+      name: 'Push notifications, On this phone',
     });
     expect(row).not.toBeChecked();
     expect(screen.getAllByRole('switch')).toHaveLength(1);
@@ -102,7 +103,7 @@ describe('SettingSwitch', () => {
       />,
     );
     expect(
-      screen.getByRole('switch', { name: 'Push Notifications' }),
+      screen.getByRole('switch', { name: 'Push notifications' }),
     ).toBeChecked();
   });
 
@@ -110,7 +111,7 @@ describe('SettingSwitch', () => {
     const user = userEvent.setup();
     render(<SettingSwitch {...defaultProps} value />);
 
-    await user.press(screen.getByText('Push Notifications'));
+    await user.press(screen.getByText('Push notifications'));
 
     expect(defaultProps.onValueChange).toHaveBeenCalledWith(false);
   });
@@ -118,10 +119,10 @@ describe('SettingSwitch', () => {
   it('ignores a press while disabled or saving', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<SettingSwitch {...defaultProps} disabled />);
-    await user.press(screen.getByText('Push Notifications'));
+    await user.press(screen.getByText('Push notifications'));
 
     rerender(<SettingSwitch {...defaultProps} loading />);
-    await user.press(screen.getByText('Push Notifications'));
+    await user.press(screen.getByText('Push notifications'));
 
     expect(defaultProps.onValueChange).not.toHaveBeenCalled();
     expect(screen.getByRole('switch')).toBeBusy();
@@ -138,7 +139,7 @@ describe('SettingSwitch', () => {
     );
 
     await user.press(
-      screen.getByRole('switch', { name: 'Push Notifications' }),
+      screen.getByRole('switch', { name: 'Push notifications' }),
     );
 
     expect(defaultProps.onValueChange).toHaveBeenCalledWith(true);
@@ -166,5 +167,59 @@ describe('SettingSwitch in a settings card', () => {
     expect(screen.getByTestId(kitTestIDs.settingSwitchSurface)).toHaveStyle({
       backgroundColor: lightTheme.colors.surface,
     });
+  });
+});
+
+describe('SettingPressRow', () => {
+  const onPress = jest.fn();
+  beforeEach(() => onPress.mockClear());
+
+  it('is named with what a press does, never only in a hint', async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingPressRow
+        title="Duplicate plan"
+        description="Copy it to other dates"
+        onPress={onPress}
+      />,
+    );
+
+    await user.press(
+      screen.getByRole('button', {
+        name: 'Duplicate plan, Copy it to other dates',
+      }),
+    );
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows and reads why it is disabled, and runs nothing', async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingPressRow
+        title="Duplicate plan"
+        description="Copy it to other dates"
+        disabledReason="Only a member can"
+        onPress={onPress}
+      />,
+    );
+
+    const row = screen.getByRole('button', {
+      name: 'Duplicate plan, Only a member can',
+      disabled: true,
+    });
+    expect(screen.getByText('Only a member can')).toBeOnTheScreen();
+    expect(screen.queryByText('Copy it to other dates')).toBeNull();
+    await user.press(row);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('runs nothing while what it does is under way', async () => {
+    const user = userEvent.setup();
+    render(<SettingPressRow title="Archive" disabled onPress={onPress} />);
+
+    await user.press(
+      screen.getByRole('button', { name: 'Archive', disabled: true }),
+    );
+    expect(onPress).not.toHaveBeenCalled();
   });
 });

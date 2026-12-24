@@ -30,7 +30,13 @@ const RESTRICTED_IMPORT_PATHS = [
       'SectionList',
     ],
     message:
-      'Use the project re-exports/atoms for app-wide consistency: FlatList/SectionList → FlashList with an explicit renderScrollComponent (RN lists do not take part in the gesture arbitration swipeable rows need); StyleSheet → "react-native-unistyles"; Text → "#components/atoms/Text" (role/tone typography, where a role carries size, weight and leading together); Pressable → "#components/atoms/themedComponents" (or AppPressable/PressableScale for press feedback, or react-native-gesture-handler\'s Pressable for gesture composition). ActivityIndicator → one of the themed spinners in "#components/atoms/themedComponents" (Themed, Muted, Error, Success, OnPrimary, OnError); a raw one renders in the platform\'s default colour rather than the theme\'s. Touchables are deprecated — use Pressable. For RN Text/Pressable *types*, import `type { TextProps, TextStyle, PressableProps }` (type-only imports are fine).',
+      'Use the project re-exports/atoms for app-wide consistency: FlatList/SectionList → FlashList with an explicit renderScrollComponent (RN lists do not take part in the gesture arbitration swipeable rows need); StyleSheet → "react-native-unistyles"; Text → "#components/atoms/Text" (role/tone typography, where a role carries size, weight and leading together); Pressable → "#components/atoms/themedComponents" (or AppPressable/PressableScale for press feedback, or GesturePressable for gesture composition). ActivityIndicator → one of the themed spinners in "#components/atoms/themedComponents" (Themed, Primary, Muted, OnPrimary, OnError); a raw one renders in the platform\'s default colour rather than the theme\'s. Touchables are deprecated — use Pressable. For RN Text/Pressable *types*, import `type { TextProps, TextStyle, PressableProps }` (type-only imports are fine).',
+  },
+  {
+    name: 'react-native-gesture-handler',
+    importNames: ['Pressable'],
+    message:
+      'Use `GesturePressable` from "#components/atoms/GesturePressable": on Android the raw one drops TalkBack\'s double tap until a finger has pressed it.',
   },
   {
     name: 'react',
@@ -51,7 +57,7 @@ const RESTRICTED_IMPORT_PATHS = [
   {
     name: 'react-i18next',
     message:
-      "Import from '#i18n' instead — it is the single entry point for translation, and it pins the namespace so call sites cannot drift onto a second one. `const { t } = useTranslation()` in components and hooks; `import { t }` at module scope. Only src/i18n's own entry files may reach for react-i18next directly (exempted in this config).",
+      "Import from '#i18n' instead — it is the single entry point for translation, and it types each key by its namespace: your feature's copy, plus the shared copy. `const { t } = useTranslation('<feature>')` in components and hooks; `translateIn('<feature>')` at module scope, or `import { t }` for shared copy. Only src/i18n's own entry files may reach for react-i18next directly (exempted in this config).",
   },
   {
     name: 'react-native-permissions',
@@ -109,7 +115,7 @@ const RESTRICTED_IMPORT_PATHS = [
     name: '#i18n/config',
     importNames: ['getI18n'],
     message:
-      "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), or `useTranslation()` in a component. The module-scope `t` IS `getI18n().t` with the fallback and options overloads in front of it, so reaching the instance loses the fallback form and bypasses the entry point that pins the namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n, which is exempt.",
+      "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), `translateIn('<feature>')` outside one, or `useTranslation('<feature>')` in a component. Reaching the instance bypasses the entry point that types each key to its namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n, which is exempt.",
   },
   {
     name: 'zustand/middleware',

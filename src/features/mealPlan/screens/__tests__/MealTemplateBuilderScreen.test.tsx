@@ -18,7 +18,7 @@ import {
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -31,6 +31,8 @@ import {
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MealTemplateBuilderScreen } from '../MealTemplateBuilderScreen';
+
+const t = translateIn('mealPlan');
 
 /** The tabs the builder was opened from, beneath it. */
 const tabs = () =>
@@ -120,8 +122,7 @@ function openBuilder({
   };
 }
 
-const counter = (label: string) =>
-  screen.getByLabelText(t('a11y.valueSuffix', { label }));
+const counter = (label: string) => screen.getByLabelText(label);
 
 // Typed over whole, as a select-on-focus field is.
 const setCounter = (label: string, value: string) => {

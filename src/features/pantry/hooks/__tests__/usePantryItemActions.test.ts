@@ -22,9 +22,11 @@ import {
 import type { StatedUse } from '#features/pantry/types';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { changeLanguage } from '#i18n/config';
 import { usePantryItemActions } from '../usePantryItemActions';
+
+const t = translateIn('pantry');
 
 const EACH = 'unit-ea';
 
@@ -911,7 +913,7 @@ describe('a refused write', () => {
 
       // The refusal's own message is unlocalizable English, so the copy is ours.
       expect(alertService.alert).toHaveBeenCalledWith(
-        'Invalid Unit',
+        'Invalid unit',
         'That unit cannot be used here.',
       );
       expect(result.current.actions[modal].visible).toBe(open);
@@ -952,7 +954,7 @@ describe('a refused write', () => {
     await consume(result);
 
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Changed Elsewhere',
+      'Changed elsewhere',
       t('errors.codes.versionConflict'),
     );
   });

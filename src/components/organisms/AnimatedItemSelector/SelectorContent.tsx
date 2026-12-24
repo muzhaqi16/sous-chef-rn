@@ -27,7 +27,7 @@ interface SelectorContentProps<T extends SelectableItem> {
 }
 
 const LoadingState = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   return (
     <Animated.View entering={FadeIn} style={styles.loadingContainer}>
       <ThemedActivityIndicator size="large" />
@@ -66,16 +66,18 @@ const LoadMoreRow = ({
     );
   }
   return (
-    <SelectorItemContainer onPress={pagination.onLoadMore}>
-      <Text
-        role="label"
-        tone="accent"
-        align="center"
-        style={styles.loadMoreText}
-      >
-        {pagination.loadMoreLabel}
-      </Text>
-    </SelectorItemContainer>
+    <View style={styles.row}>
+      <SelectorItemContainer onPress={pagination.onLoadMore}>
+        <Text
+          role="label"
+          tone="accent"
+          align="center"
+          style={styles.loadMoreText}
+        >
+          {pagination.loadMoreLabel}
+        </Text>
+      </SelectorItemContainer>
+    </View>
   );
 };
 
@@ -96,7 +98,7 @@ export const SelectorContent = <T extends SelectableItem>({
     listHeaderLeads = false,
     pagination,
   } = config;
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
 
   // This component renders only the scrollable list — the action buttons are
   // pinned by `ActionTray` via its `footer` prop. Scrolling is owned by the
@@ -221,6 +223,7 @@ export const SelectorContent = <T extends SelectableItem>({
       {data.map(item => (
         <View
           key={keyExtractor ? keyExtractor(item) : item.id}
+          style={styles.row}
           onLayout={item.id === selectedId ? handleSelectedLayout : undefined}
         >
           {renderItem(item)}
@@ -234,6 +237,12 @@ export const SelectorContent = <T extends SelectableItem>({
 const styles = StyleSheet.create(theme => ({
   container: {
     paddingTop: theme.spacing.sm,
+  },
+  // The inset and gap around each row, inside the height the selected row's
+  // centring measures.
+  row: {
+    paddingHorizontal: theme.spacing.xs,
+    paddingBottom: theme.layout.rowGap,
   },
   loadingContainer: {
     minHeight: 120,

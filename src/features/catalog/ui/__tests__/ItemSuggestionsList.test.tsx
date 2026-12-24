@@ -1,10 +1,12 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import { ItemSuggestionsList } from '../ItemSuggestionsList';
+
+const t = translateIn('catalog');
 
 const found = (id: string, name: string): ItemSuggestion => ({
   id,

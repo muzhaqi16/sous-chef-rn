@@ -11,6 +11,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { useUnavailableReason } from '#store/useAppStore';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
@@ -106,7 +107,8 @@ export function BottomSheetAutocompleteInput<T>({
   onModalClose,
   onEndEditing,
 }: BottomSheetAutocompleteInputProps<T>) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
+  const field = useLabelledField({ label, required, error });
   const [userDismissed, setUserDismissed] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
@@ -274,6 +276,7 @@ export function BottomSheetAutocompleteInput<T>({
       error={error}
       hint={hint}
       required={required}
+      labelProps={field.labelProps}
     >
       <ThemedTextInput
         style={[styles.fieldInput, error && styles.fieldInputError]}
@@ -283,6 +286,7 @@ export function BottomSheetAutocompleteInput<T>({
         placeholder={placeholder}
         testID={testID}
         autoCapitalize={autoCapitalize}
+        {...field.inputProps}
       />
 
       <Sheet

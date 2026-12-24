@@ -109,6 +109,20 @@ describe('localNotificationHelper', () => {
       );
     });
 
+    it('updates a notification still in the tray without alerting again', async () => {
+      const update = { id: 'test-1', title: 'Shopping list updated' };
+      await showLocalNotification({ ...update, body: '1 change' });
+      await showLocalNotification({ ...update, body: '4 changes' });
+
+      expect(mockDisplayNotification).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          id: 'test-1',
+          body: '4 changes',
+          android: expect.objectContaining({ onlyAlertOnce: true }),
+        }),
+      );
+    });
+
     it('forwards the data payload to the tray entry for tap routing', async () => {
       await showLocalNotification({
         id: 'test-2',

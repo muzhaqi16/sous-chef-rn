@@ -35,7 +35,7 @@ export const FormSelect: React.FC<FormSelectProps> = ({
   placeholder,
   containerStyle,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const resolvedPlaceholder = placeholder ?? t('formSelect.placeholder');
   const [pickerVisible, setPickerVisible] = useState(false);
   // Inside a sheet, the picker stacks over it; switching would minimize it.

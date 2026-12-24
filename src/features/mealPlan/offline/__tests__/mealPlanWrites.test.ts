@@ -15,11 +15,13 @@ import {
   UpdateMealPlanDocument,
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { getVersionConflictMessage } from '#apollo/utils/versionConflict';
 import { usePlannedMealCompletion, useUpdateMealPlan } from '../mealPlanWrites';
+
+const t = translateIn('mealPlan');
 
 const plan = () => aMealPlan({ id: 'plan-1' });
 

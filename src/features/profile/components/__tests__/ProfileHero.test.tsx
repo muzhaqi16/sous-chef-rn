@@ -52,7 +52,7 @@ describe('ProfileHero', () => {
 
   it('carries no navigation controls of its own', () => {
     render(<Hero {...defaultProps} />);
-    expect(screen.queryByLabelText('Go Back')).toBeNull();
+    expect(screen.queryByLabelText('Go back')).toBeNull();
     expect(screen.queryByLabelText('More options')).toBeNull();
   });
 

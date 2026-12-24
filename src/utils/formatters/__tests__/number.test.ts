@@ -7,6 +7,7 @@ import {
   formatDistance,
   UNKNOWN_AMOUNT,
   formatDecimal,
+  formatRating,
   formatNumberForInput,
   resetNumberFormatterCache,
 } from '../number';
@@ -121,6 +122,16 @@ describe('formatDecimal', () => {
     expect(
       formatDecimal(3, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     ).toBe('3.00');
+  });
+});
+
+describe('formatRating', () => {
+  it('keeps one decimal, in the device separator', () => {
+    onLocale('en-US');
+    expect(formatRating(4)).toBe('4.0');
+
+    onLocale('es-ES');
+    expect(formatRating(4.46)).toBe('4,5');
   });
 });
 

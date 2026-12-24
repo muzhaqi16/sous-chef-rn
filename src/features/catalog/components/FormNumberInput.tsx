@@ -3,6 +3,7 @@ import type { TextInputProps, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
 interface FormNumberInputProps
   extends Omit<TextInputProps, 'style' | 'keyboardType'> {
@@ -22,8 +23,17 @@ export const FormNumberInput: React.FC<FormNumberInputProps> = ({
   inputStyle,
   keyboardType = 'numeric',
   onChangeText,
+  accessibilityLabel,
+  accessibilityHint,
   ...textInputProps
 }) => {
+  const field = useLabelledField({
+    label,
+    required,
+    error,
+    accessibilityLabel,
+    accessibilityHint,
+  });
   const variantStyles = styles.useVariants({ error: !!error });
 
   const handleChangeText = (text: string) => {
@@ -51,11 +61,13 @@ export const FormNumberInput: React.FC<FormNumberInputProps> = ({
       error={error}
       required={required}
       containerStyle={containerStyle}
+      labelProps={field.labelProps}
     >
       <ThemedTextInput
         style={[variantStyles.input, inputStyle]}
         keyboardType={keyboardType}
         onChangeText={handleChangeText}
+        {...field.inputProps}
         {...textInputProps}
       />
     </FormFieldWrapper>

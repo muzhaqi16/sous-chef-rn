@@ -3,7 +3,7 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { MembershipRole } from '#entities/home/domain/home';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
@@ -29,6 +29,8 @@ import {
 import { homeTestIDs } from '#features/home/testIDs';
 import { homeManagementScreens } from '../registration';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('home');
 
 const HOME_ID = 'home-1';
 const LINK = 'https://souschef.example/join/ABC123';

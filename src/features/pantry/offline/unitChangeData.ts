@@ -212,7 +212,7 @@ function previewHere(
 }
 
 export function usePantryUnitChange() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const client = useApolloClient();
   const isApiUnavailable = useIsApiUnavailable();
   const units = useUnitIndex();

@@ -82,7 +82,7 @@ export function CodeVerificationScreen({
   email,
   onExit,
 }: CodeVerificationScreenProps): React.JSX.Element | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const user = useAccountUser();
   const updateUser = useUpdateUser();
   const { skipVerification } = useEmailVerificationActions();

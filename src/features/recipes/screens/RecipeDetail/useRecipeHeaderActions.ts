@@ -6,6 +6,7 @@ import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { useForkRecipe } from '#features/recipes/hooks/useForkRecipe';
 import { usePublishRecipe } from '#features/recipes/offline/recipeEdits';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser, useUsesWithoutAccount } from '#store/useAppStore';
 import type { RecipeDetailState } from './useRecipeDetail';
@@ -17,7 +18,9 @@ const PUBLISH_ACTION_ICON: Readonly<Record<RecipeStatus, IconName>> = {
   PENDING_REVIEW: 'hourglass-outline',
   PUBLISHED: 'cloud-done-outline',
 };
-const PUBLISH_ACTION_LABEL: Readonly<Record<RecipeStatus, TranslationKey>> = {
+const PUBLISH_ACTION_LABEL: Readonly<
+  Record<RecipeStatus, TranslationKey<'recipes'>>
+> = {
   DRAFT: 'recipes.publishA11y',
   PENDING_REVIEW: 'recipes.withdrawA11y',
   PUBLISHED: 'recipes.unpublishA11y',
@@ -32,7 +35,7 @@ export function useRecipeHeaderActions(
   openSheet: (sheet: RecipeSheet) => void,
   openMealPlan: () => void,
 ): HeaderAction[] {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { toRecipeEdit, toRecipeDetail } = useAppNavigation();
   const user = useUser();
   const withoutAccount = useUsesWithoutAccount();
@@ -47,12 +50,13 @@ export function useRecipeHeaderActions(
     saving,
     updatingFolderTags,
     handleSaveRecipe,
+    handleUpdateFolder,
   } = detail;
   const busy = saving || updatingFolderTags;
 
-  const isInFavorites = isSaved && savedFolder === 'Favorites';
+  const isInFavorites = isSaved && savedFolder === DEFAULT_RECIPE_FOLDER;
   const isInOtherFolder =
-    isSaved && !!savedFolder && savedFolder !== 'Favorites';
+    isSaved && !!savedFolder && savedFolder !== DEFAULT_RECIPE_FOLDER;
   const showHeartIcon = !isSaved || isInFavorites || !savedFolder;
   const showFolderIcon = !isSaved || isInOtherFolder || !savedFolder;
 
@@ -73,11 +77,13 @@ export function useRecipeHeaderActions(
       : null;
   const status: RecipeStatus = displayData?.status ?? 'DRAFT';
 
-  // Saved in Favorites: manage it. Otherwise one press saves it there.
+  // Saved in Favorites: manage it. Otherwise one press files it there, a move
+  // for one saved in no folder, as saving it again keeps the save it has.
   const handleHeartPress = () => {
     if (busy) return;
     if (isInFavorites) openSheet({ type: 'manage' });
-    else handleSaveRecipe('Favorites');
+    else if (isSaved) void handleUpdateFolder(DEFAULT_RECIPE_FOLDER);
+    else void handleSaveRecipe(DEFAULT_RECIPE_FOLDER);
   };
 
   // Saved: manage it. Otherwise save it with a folder, tags and notes.

@@ -5,8 +5,13 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { InFormSheet } from '#/test-utils/inFormSheet';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
+import { translateIn } from '#i18n';
+import { alertService } from '#services/alertService';
 import { ReportItemForm } from '../ReportItemForm';
+
+const t = translateIn('catalog');
 
 const REASON = 'The photo shows a completely different product.';
 
@@ -21,7 +26,9 @@ const renderForm = (
 ) => {
   const onClose = jest.fn();
   renderOnDevice(
-    <ReportItemForm candidates={CANDIDATES} onClose={onClose} {...props} />,
+    <InFormSheet>
+      <ReportItemForm candidates={CANDIDATES} onClose={onClose} {...props} />
+    </InFormSheet>,
     { link: server.link },
   );
   return { onClose };
@@ -59,7 +66,11 @@ describe('ReportItemForm', () => {
 
     await userEvent.press(screen.getByText('Milk Chocolate'));
 
-    expect(screen.getByTestId('report-item-reason-input')).toBeTruthy();
+    expect(screen.getByText(t('reportItem.reasonLabel'))).toHaveProp(
+      'nativeID',
+      screen.getByTestId('report-item-reason-input').props
+        .accessibilityLabelledBy,
+    );
   });
 
   it('sends the report and returns to the search step on success', async () => {
@@ -75,6 +86,7 @@ describe('ReportItemForm', () => {
     await send(server);
 
     expect(onClose).toHaveBeenCalled();
+    expect(alertService.alert).not.toHaveBeenCalled();
     expect(server.requestsFor(CreateItemReportDocument)).toEqual([
       { input: { itemId: 'item-1', reason: REASON } },
     ]);
@@ -132,5 +144,32 @@ describe('ReportItemForm', () => {
     await userEvent.press(screen.getByTestId('report-item-cancel-button'));
 
     expect(onClose).toHaveBeenCalled();
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('asks before going back drops a typed reason', async () => {
+    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] });
+    await userEvent.type(
+      screen.getByTestId('report-item-reason-input'),
+      REASON,
+    );
+
+    await userEvent.press(screen.getByTestId('report-item-cancel-button'));
+
+    expect(onClose).not.toHaveBeenCalled();
+    const [title, , buttons] =
+      jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
+    expect(title).toBe(t('confirmations.discardChangesTitle'));
+    act(() => {
+      buttons?.find(button => button.text === t('labels.cancel'))?.onPress?.();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('report-item-reason-input')).toHaveDisplayValue(
+      REASON,
+    );
+    act(() => {
+      buttons?.find(button => button.text === t('labels.discard'))?.onPress?.();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

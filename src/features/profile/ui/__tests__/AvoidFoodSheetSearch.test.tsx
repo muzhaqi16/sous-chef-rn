@@ -9,7 +9,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { profileTestIDs } from '#features/profile/testIDs';
 import {
@@ -19,6 +19,8 @@ import {
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import { AvoidFoodSheet } from '../AvoidFoodSheet';
 import { SEARCH_QUIET_MS } from '../AvoidFoodSearch';
+
+const t = translateIn('profile');
 
 const BACON = { id: 'bacon', name: 'Bacon' };
 const TURKEY_BACON = { id: 'turkey-bacon', name: 'Turkey Bacon' };

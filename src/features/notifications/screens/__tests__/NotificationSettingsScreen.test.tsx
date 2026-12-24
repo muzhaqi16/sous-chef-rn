@@ -7,7 +7,7 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -27,6 +27,8 @@ import { RegisterDeviceDocument } from '#operations/auth/device.generated';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { notificationScreens } from '../registration';
+
+const t = translateIn('notifications');
 
 const ME = 'user-1';
 

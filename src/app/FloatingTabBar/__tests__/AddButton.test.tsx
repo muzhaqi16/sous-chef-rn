@@ -17,13 +17,14 @@ describe('AddButton', () => {
   });
 
   // A lone action that cannot run says why on the press, so it must arrive.
-  it('is announced as disabled and still takes the press', async () => {
+  it('is announced as disabled with its reason, and still takes the press', async () => {
     const onPress = jest.fn();
     const user = userEvent.setup();
-    render(<AddButton onPress={onPress} disabled />);
+    render(<AddButton onPress={onPress} disabledReason="View only" />);
 
     const button = screen.getByTestId(kitTestIDs.tabBarAddButton);
     expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleName(`${t('labels.add')}, View only`);
     await user.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
   });

@@ -71,7 +71,7 @@ describe('personal information', () => {
     expect(screen.getByText('cook@example.com')).toBeVisible();
     expect(screen.getByText('Ana')).toBeVisible();
     expect(
-      screen.getByRole('button', { name: /^Profile Visibility, .*Private$/ }),
+      screen.getByRole('button', { name: /^Profile visibility, .*Private$/ }),
     ).toBeVisible();
   });
 
@@ -86,13 +86,13 @@ describe('personal information', () => {
 
     expect(screen.getByText('Ana')).toBeVisible();
     expect(screen.queryByText('Email')).toBeNull();
-    expect(screen.queryByText('Profile Visibility')).toBeNull();
+    expect(screen.queryByText('Profile visibility')).toBeNull();
   });
 
   it.each([
-    ['First Name', 'e.g. John', 'Annie', { firstName: 'Annie' }],
-    ['Last Name', 'e.g. Doe', 'Silva', { lastName: 'Silva' }],
-    ['Display Name', 'e.g. john_doe', 'chef_a', { displayName: 'chef_a' }],
+    ['First name', 'e.g. John', 'Annie', { firstName: 'Annie' }],
+    ['Last name', 'e.g. Doe', 'Silva', { lastName: 'Silva' }],
+    ['Display name', 'e.g. john_doe', 'chef_a', { displayName: 'chef_a' }],
     [
       'Bio',
       'Tell us about yourself...',
@@ -101,7 +101,7 @@ describe('personal information', () => {
     ],
     ['Phone', 'e.g. +1 (555) 123-4567', '555 0100', { phone: '555 0100' }],
     [
-      'Date of Birth',
+      'Date of birth',
       'e.g. 1990-01-15',
       '1985-06-01',
       { bornOn: '1985-06-01' },
@@ -121,7 +121,7 @@ describe('personal information', () => {
     const server = await openInfo(saving());
     const user = userEvent.setup();
 
-    await user.press(screen.getByText('Date of Birth'));
+    await user.press(screen.getByText('Date of birth'));
     await user.clear(screen.getByPlaceholderText('e.g. 1990-01-15'));
     await user.press(screen.getByRole('button', { name: 'Save' }));
     await server.receives(UpdateUserProfileDocument);
@@ -133,7 +133,7 @@ describe('personal information', () => {
 
   it.each([
     ['Gender', 'Female', { gender: 'female' }],
-    ['Profile Visibility', 'Members', { profileVisibility: 'FRIENDS' }],
+    ['Profile visibility', 'Members', { profileVisibility: 'FRIENDS' }],
   ])('saves %s as picked', async (label, option, sent) => {
     const server = await openInfo(saving());
 
@@ -159,11 +159,11 @@ describe('personal information', () => {
       }),
     );
 
-    await editField('First Name', 'e.g. John', '  Annie ');
+    await editField('First name', 'e.g. John', '  Annie ');
     await server.answered(UpdateUserProfileDocument);
 
     expect(
-      screen.getByRole('button', { name: 'First Name, Annie' }),
+      screen.getByRole('button', { name: 'First name, Annie' }),
     ).toBeVisible();
   });
 });

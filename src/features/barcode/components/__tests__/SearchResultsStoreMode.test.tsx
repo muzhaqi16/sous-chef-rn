@@ -31,12 +31,16 @@ import {
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { isRecord } from '#utils/isRecord';
 import { SearchResults, type SearchResultsProps } from '../SearchResults';
+
+const t = translateIn('barcode');
+const tCatalog = translateIn('catalog');
+const tShoppingList = translateIn('shoppingList');
 
 const COUNT: UnitType = 'COUNT';
 const JAR = { id: 'unit-jar', name: 'jar', symbol: 'jar', type: COUNT };
@@ -304,7 +308,9 @@ describe('a scan in store mode', () => {
     expect(
       screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
     ).toBeTruthy();
-    expect(screen.getByText(t('storeShelfPrices.similarTitle'))).toBeTruthy();
+    expect(
+      screen.getByText(tCatalog('storeShelfPrices.similarTitle')),
+    ).toBeTruthy();
     expect(
       screen.getByTestId(catalogTestIDs.storeShelfSimilarPrice('s-kroger')),
     ).toBeTruthy();
@@ -547,7 +553,11 @@ describe('the price sheet', () => {
     expect(
       screen.getByTestId(shoppingListTestIDs.purchasePriceInput).props
         .placeholder,
-    ).toBe(localizeNumericHint(t('purchaseAmountSheet.pricePlaceholder')));
+    ).toBe(
+      localizeNumericHint(
+        tShoppingList('purchaseAmountSheet.pricePlaceholder'),
+      ),
+    );
     await confirmPrice(false);
     await server.answered(AddItemToShoppingListDocument);
     await server.answered(UpdateShoppingListItemDocument);

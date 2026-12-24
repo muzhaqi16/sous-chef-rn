@@ -1,6 +1,7 @@
 'use no memo';
 
 import type { ComponentProps } from 'react';
+import { resetNumberFormatterCache } from '#utils/formatters/number';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { DeepPartial } from '@apollo/client/utilities';
 import { anAccount } from '#/test-utils/builders/account';
@@ -16,7 +17,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
@@ -31,6 +32,8 @@ import { kitTestIDs } from '#components/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { PantryAnalytics } from '../PantryAnalytics';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('pantry');
 
 type WasteAnswer = DeepPartial<GetPantryWasteAnalyticsQuery>;
 type LedgerAnswer = DeepPartial<GetPantryLedgerAnalyticsQuery>;
@@ -142,7 +145,7 @@ function renderAnalytics({
           id: 'p1',
           usageAnalytics: {
             totalUsageCount: 42,
-            averageUsageCountPerDay: 2.5,
+            averageUsageCountPerDay: 2.46,
             usageTrend: [],
             usageByPurpose: [{ purpose: 'COOKING', count: 42, percent: 100 }],
             usageBySource: [],
@@ -395,12 +398,30 @@ describe('the screen', () => {
 });
 
 describe('usage', () => {
-  it('shows how much was used, and how much a day', async () => {
-    await openAnalytics();
-
-    expect(screen.getByText('42')).toBeTruthy();
-    expect(screen.getByText('2.5')).toBeTruthy();
+  const NumberFormat = Intl.NumberFormat;
+  afterEach(() => {
+    jest.restoreAllMocks();
+    resetNumberFormatterCache();
   });
+
+  it.each([
+    ['a point', 'en-US', '2.5'],
+    ['a comma', 'es-ES', '2,5'],
+  ])(
+    'shows how much was used, and how much a day, on a phone that writes %s',
+    async (_, locale, perDay) => {
+      resetNumberFormatterCache();
+      jest
+        .spyOn(Intl, 'NumberFormat')
+        .mockImplementation(
+          (_requested, options) => new NumberFormat(locale, options),
+        );
+      await openAnalytics();
+
+      expect(screen.getByText('42')).toBeTruthy();
+      expect(screen.getByText(perDay)).toBeTruthy();
+    },
+  );
 });
 
 describe('offline', () => {

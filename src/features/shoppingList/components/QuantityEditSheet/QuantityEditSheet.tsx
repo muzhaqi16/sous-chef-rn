@@ -101,7 +101,7 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
   onSave,
   loading = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const [quantityInput, setQuantityInput] = useState(() => seedText(item));
   const [unitName, setUnitName] = useState(() => seedUnit(item).name);
@@ -432,6 +432,9 @@ const styles = StyleSheet.create(theme => ({
     variants: {
       editing: {
         true: {
+          // The field draws its slash key beside itself on Android.
+          flexDirection: 'row',
+          gap: theme.spacing.sm,
           borderWidth: theme.borderWidth.medium,
           borderRadius: theme.radii.md,
           borderCurve: 'continuous',

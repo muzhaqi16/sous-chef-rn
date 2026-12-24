@@ -9,13 +9,16 @@ import type { NutritionHighlight } from '#types/nutrition';
 import {
   type NutritionSummaryFacts,
   generateHighlights,
-  formatNutritionValue,
   formatCalories,
   hasNutritionData,
 } from '#domain/nutrition';
-import { extractMacroSummary } from '#utils/formatters/nutrition';
+import {
+  formatNutritionValue,
+  extractMacroSummary,
+} from '#utils/formatters/nutrition';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { Card } from '#components/atoms/Card';
+import { useFiguresTwoByTwo, useTextScale } from '#hooks/ui/useTextEnlarged';
 
 interface NutritionSummaryProps {
   nutritionFacts: NutritionSummaryFacts | null;
@@ -28,6 +31,8 @@ interface NutritionSummaryProps {
   /** Container style */
   style?: ViewStyle;
 }
+
+const RING_SIZE = 56;
 
 type MacroTone = 'calories' | 'protein' | 'carbs' | 'fat';
 
@@ -51,10 +56,19 @@ const MacroCircle: React.FC<MacroCircleProps> = ({
   unit,
   tone,
 }) => {
-  const circleStylesWithVariants = circleStyles.useVariants({ tone });
+  const textScale = useTextScale();
+  const twoByTwo = useFiguresTwoByTwo();
+  const circleStylesWithVariants = circleStyles.useVariants({
+    tone,
+    twoByTwo,
+  });
   return (
     <View style={circleStylesWithVariants.container}>
-      <View style={circleStylesWithVariants.circle}>
+      <View
+        style={circleStylesWithVariants.circle(
+          RING_SIZE * Math.max(1, textScale),
+        )}
+      >
         <Text role="bodyStrong" tone={MACRO_TEXT_TONE[tone]}>
           {value}
         </Text>
@@ -96,7 +110,7 @@ interface HighlightBadgeProps {
 }
 
 const HighlightBadge: React.FC<HighlightBadgeProps> = ({ highlight }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const variant = toVariant(highlight.type);
   const badgeStylesWithVariants = badgeStyles.useVariants({ variant });
 
@@ -117,7 +131,7 @@ export const NutritionSummary: React.FC<NutritionSummaryProps> = ({
   style,
 }) => {
   const variantStyles = styles.useVariants({ compact });
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   const macros = extractMacroSummary(nutritionFacts);
 
@@ -150,19 +164,19 @@ export const NutritionSummary: React.FC<NutritionSummaryProps> = ({
         />
         <MacroCircle
           label={t('labels.protein')}
-          value={formatNutritionValue(macros.protein, '')}
+          value={formatNutritionValue(macros.protein)}
           unit="g"
           tone="protein"
         />
         <MacroCircle
           label={t('labels.carbs')}
-          value={formatNutritionValue(macros.carbs, '')}
+          value={formatNutritionValue(macros.carbs)}
           unit="g"
           tone="carbs"
         />
         <MacroCircle
           label={t('nutritionSummary.macroFat')}
-          value={formatNutritionValue(macros.fat, '')}
+          value={formatNutritionValue(macros.fat)}
           unit="g"
           tone="fat"
         />
@@ -225,8 +239,10 @@ const styles = StyleSheet.create(theme => ({
   },
   macrosRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-around',
     alignItems: 'center',
+    rowGap: theme.spacing.md,
   },
   highlightsScroll: {
     marginTop: theme.spacing.md,
@@ -256,11 +272,17 @@ const circleStyles = StyleSheet.create(theme => ({
   container: {
     alignItems: 'center',
     minWidth: 60,
+    variants: {
+      twoByTwo: {
+        true: { width: '50%' },
+      },
+    },
   },
-  circle: {
-    width: 56,
-    height: 56,
-    borderRadius: theme.radii['4xl'],
+  // The ring grows with the text it holds.
+  circle: (size: number) => ({
+    width: size,
+    height: size,
+    borderRadius: size / 2,
     borderCurve: 'continuous',
     borderWidth: theme.borderWidth.thick,
     alignItems: 'center',
@@ -274,7 +296,7 @@ const circleStyles = StyleSheet.create(theme => ({
         fat: { borderColor: theme.colors.error },
       },
     },
-  },
+  }),
   unit: {
     marginTop: -theme.spacing['2xs'],
   },

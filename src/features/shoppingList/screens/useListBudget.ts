@@ -26,7 +26,7 @@ export const isBudgetInput = (input: string): boolean => {
  * and the writes the screen's controls make, each saving itself local-first.
  */
 export function useListBudget(listId: string) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const user = useUser();
   const { list, loading, refetch } = useRowList(listId);
 

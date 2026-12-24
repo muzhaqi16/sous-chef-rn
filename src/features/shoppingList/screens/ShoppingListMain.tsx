@@ -109,7 +109,7 @@ const ShoppingListMainInner: React.FC = () => {
 const noop = () => {};
 
 const ShoppingListMainFallback: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   // The loaded header (`ShoppingListMainContent`), over the list
   // `useShoppingListSelection` picks: the persisted pick, else the default.
   const selectedId = useSelectedShoppingListId();
@@ -176,7 +176,7 @@ const ShoppingListMainFallback: React.FC = () => {
 
 // Screen-level error boundary prevents full app reset on mutation failures
 export const ShoppingListMain: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   return (
     <ShoppingListErrorBoundary>
       <HeldDataGate

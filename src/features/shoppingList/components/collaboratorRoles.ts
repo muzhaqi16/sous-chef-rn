@@ -8,10 +8,13 @@ import type { IconName } from '#components/atoms/Icon';
  * visibly wrong string rather than a silently English one.
  */
 export interface RoleInfo {
-  labelKey: TranslationKey;
-  descriptionKey: TranslationKey;
+  labelKey: TranslationKey<'shoppingList'>;
+  descriptionKey: TranslationKey<'shoppingList'>;
   icon: IconName;
-  permissions: Array<{ labelKey: TranslationKey; granted: boolean }>;
+  permissions: Array<{
+    labelKey: TranslationKey<'shoppingList'>;
+    granted: boolean;
+  }>;
 }
 
 export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {

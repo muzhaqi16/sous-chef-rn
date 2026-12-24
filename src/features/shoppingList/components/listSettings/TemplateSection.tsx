@@ -1,10 +1,7 @@
 import React from 'react';
-import { View } from 'react-native';
-import { Pressable } from '#components/atoms/themedComponents';
-import { Icon } from '#components/atoms/Icon';
-import { Text } from '#components/atoms/Text';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
 import { useTranslation } from '#i18n';
-import { commonStyles } from '#styles/commonStyles';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { listSettingsStyles as styles } from './styles';
 
@@ -35,19 +32,16 @@ export const TemplateSection: React.FC<TemplateSectionProps> = ({
   name,
   templateName,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   if (!listId || !canEdit) return null;
 
   return (
-    <View>
-      <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-        {t('shoppingListScreens.templateSection')}
-      </Text>
-
+    <SettingsSection title={t('shoppingListScreens.templateSection')}>
       {!!basedOnTemplate && (
         <InfoRow
           label={t('shoppingListScreens.basedOnTemplate')}
           value={basedOnTemplate.name}
+          containerStyle={styles.infoRow}
         />
       )}
 
@@ -56,33 +50,23 @@ export const TemplateSection: React.FC<TemplateSectionProps> = ({
           <InfoRow
             label={t('labels.templateName')}
             value={templateName ?? name}
+            containerStyle={styles.infoRow}
           />
-          <Pressable
-            style={({ pressed }) => [
-              styles.actionRow,
-              pressed && styles.pressed,
-            ]}
+          <SettingPressRow
+            icon="duplicate-outline"
+            title={t('shoppingListScreens.createFromTemplate')}
             onPress={handleCreateFromTemplate}
             disabled={creating}
-          >
-            <Icon name="duplicate-outline" size="sm" tone="primary" />
-            <Text role="body" tone="accent" style={styles.actionText}>
-              {t('shoppingListScreens.createFromTemplate')}
-            </Text>
-          </Pressable>
+          />
         </>
       ) : (
-        <Pressable
-          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+        <SettingPressRow
+          icon="bookmark-outline"
+          title={t('labels.saveAsTemplate')}
           onPress={handleSaveAsTemplate}
           disabled={marking}
-        >
-          <Icon name="bookmark-outline" size="sm" tone="primary" />
-          <Text role="body" tone="accent" style={styles.actionText}>
-            {t('labels.saveAsTemplate')}
-          </Text>
-        </Pressable>
+        />
       )}
-    </View>
+    </SettingsSection>
   );
 };

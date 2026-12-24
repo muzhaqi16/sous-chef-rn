@@ -45,7 +45,7 @@ export function usePurchaseAmountModal(
   options: UsePurchaseAmountModalOptions,
 ): UsePurchaseAmountModalResult {
   const { items, recordPurchase } = options;
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const [visible, setVisible] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -101,14 +101,15 @@ export function usePurchaseAmountModal(
     if (!selectedItem) return;
 
     setIsLoading(true);
-    await recordPurchase(selectedItem.id, {
+    const recorded = await recordPurchase(selectedItem.id, {
       purchasedQuantity: quantity,
       // The sheet collects what the receipt says; the API stores per unit.
       purchasedPrice: unitPriceFromTotal(totalPrice, quantity),
     });
     setIsLoading(false);
 
-    close();
+    // A refusal was reported by the write; the sheet keeps what was typed.
+    if (recorded) close();
   };
 
   return { visible, selectedItem, isLoading, openForItem, close, confirm };

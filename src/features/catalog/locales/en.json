@@ -1,38 +1,43 @@
 {
   "storageLocations": {
-    "listView": "List View",
-    "treeView": "Tree View",
-    "noLocations": "No Storage Locations",
+    "listView": "List view",
+    "treeView": "Tree view",
+    "noLocations": "No storage locations",
     "noLocationsDesc": "Create storage locations to organize your pantry items by where they're stored.",
-    "cantDeleteDefaultTitle": "Cannot Delete Default Location",
+    "cantDeleteDefaultTitle": "Cannot delete default location",
     "cantDeleteDefaultMessage": "Set another location as default first.",
-    "cantDeleteTitle": "Cannot Delete Location",
+    "cantDeleteTitle": "Cannot delete location",
     "cantDeleteWithItems": "\"{{name}}\" has {{description}}. Move or remove them first.",
     "subLocationSingular": "{{count}} sub-location",
     "subLocationPlural": "{{count}} sub-locations",
-    "gotIt": "Got It",
-    "deleteTitle": "Delete Storage Location"
+    "gotIt": "Got it",
+    "deleteTitle": "Delete storage location"
   },
   "storageLocationForm": {
     "name": "Name",
-    "namePlaceholder": "e.g., Main Refrigerator",
+    "namePlaceholder": "e.g., Main refrigerator",
     "type": "Type",
-    "parentLabel": "Parent Location (Optional)",
+    "parentLabel": "Parent location (optional)",
     "parentNone": "None",
     "parentHint": "Organize locations hierarchically (e.g., drawer inside fridge)",
-    "descriptionLabel": "Description (Optional)",
     "descriptionPlaceholder": "Notes about this location...",
     "temperature": "Temperature",
-    "colorLabel": "Color (Optional)",
-    "advancedSettings": "Advanced Settings",
-    "climateControlled": "Climate Controlled",
+    "temperatures": {
+      "AMBIENT": "Room temperature",
+      "REFRIGERATED": "Refrigerated",
+      "FROZEN": "Frozen",
+      "NONE": "None"
+    },
+    "colorLabel": "Color (optional)",
+    "advancedSettings": "Advanced settings",
+    "climateControlled": "Climate controlled",
     "capacity": "Capacity",
     "capacityPlaceholder": "e.g., 100",
     "unitPlaceholder": "Select unit",
-    "setAsDefault": "Set as Default Location",
+    "setAsDefault": "Set as default location",
     "typeRefrigerator": "Refrigerator",
     "typeFreezer": "Freezer",
-    "typePantryShelf": "Pantry Shelf",
+    "typePantryShelf": "Pantry shelf",
     "typeCabinet": "Cabinet",
     "typeDrawer": "Drawer",
     "typeCounter": "Counter",
@@ -40,71 +45,49 @@
     "typeGarage": "Garage",
     "typeCloset": "Closet",
     "typeOutdoor": "Outdoor",
-    "typeBoatStorage": "Boat Storage",
-    "typeRvStorage": "RV Storage",
-    "typeCustom": "Custom",
-    "tempNone": "None",
-    "tempAmbient": "Ambient",
-    "tempRefrigerated": "Refrigerated",
-    "tempFrozen": "Frozen",
-    "colorRed": "Red",
-    "colorPink": "Pink",
-    "colorPurple": "Purple",
-    "colorBlue": "Blue",
+    "typeBoatStorage": "Boat storage",
+    "typeRvStorage": "RV storage",
     "colorTeal": "Teal",
-    "colorGreen": "Green",
     "colorOrange": "Orange",
     "colorBrown": "Brown",
     "colorGrey": "Grey",
     "colorIndigo": "Indigo",
     "capacityLiters": "Liters",
     "capacityGallons": "Gallons",
-    "capacityCubicFeet": "Cubic Feet",
-    "capacityCubicMeters": "Cubic Meters",
+    "capacityCubicFeet": "Cubic feet",
+    "capacityCubicMeters": "Cubic meters",
     "capacityItems": "Items"
   },
   "addStorageLocation": {
     "createFailed": "Failed to create location",
     "nameRequired": "Location name is required",
-    "locationName": "Location Name",
-    "namePlaceholder": "e.g., Kitchen Cabinet, Garage Shelf",
-    "hintText": "You can edit details later in Settings > Storage Locations"
+    "locationName": "Location name",
+    "namePlaceholder": "e.g., Kitchen cabinet, Garage shelf",
+    "hintText": "You can edit details later in your home, under Storage locations"
   },
   "addItemSheet": {
     "allAdded": "All added",
-    "dismiss": "Dismiss suggestion",
     "dismissed": "Removed {{name}}",
     "dismissFailed": "Couldn't remove suggestion",
     "undoFailed": "Couldn't undo",
-    "sections": {
-      "lowStock": "Low Stock",
-      "expiringSoon": "Expiring Soon",
-      "addAgain": "Add Again",
-      "favorites": "Your Favorites",
-      "popular": "Popular"
-    },
-    "searchPlaceholder": "Search for an item...",
-    "added": "Added {{name}}",
-    "emptyTitle": "No suggestions yet",
-    "emptyPantrySubtext": "Add items to your pantry to get personalized suggestions",
-    "emptyShoppingListSubtext": "Add items to your list and they'll appear here for quick re-adding",
-    "addToPantry": "Add to Pantry",
     "addManuallyWithTerm": "Add \"{{term}}\" manually",
-    "noMatchesAddManually": "No matches. Add \"{{term}}\" manually"
+    "noMatchesAddManually": "No matches. Add \"{{term}}\" manually",
+    "sections": {
+      "lowStock": "Low stock",
+      "expiringSoon": "Expiring soon"
+    },
+    "emptyPantrySubtext": "Add items to your pantry to get personalized suggestions",
+    "emptyShoppingListSubtext": "Add items to your list and they'll appear here for quick re-adding"
   },
   "storageLocationSheet": {
-    "editTitle": "Edit Storage Location",
-    "addTitle": "Add Storage Location"
+    "editTitle": "Edit storage location",
+    "addTitle": "Add storage location"
   },
   "suggestItemEdit": {
     "sentBody": "Thanks — an admin will review your changes. The listing stays as it is until they're approved.",
     "duplicateBody": "You've already suggested these exact changes and they're still waiting for review, so we kept your original one.",
     "pendingCapTitle": "5 suggestions pending",
     "pendingCapBody": "You have 5 edit suggestions waiting for review — that's the limit. Once an admin reviews one, you can send another.",
-    "loadFailedTitle": "Couldn't load this item",
-    "loadFailedBody": "We couldn't load the item's current details, and we need them to work out what you changed. Check your connection and try again.",
-    "readOnlyTitle": "This item can't be edited",
-    "readOnlyBody": "It isn't part of the public catalog, so there's nothing to correct here. Only public catalog items can be edited or suggested for review.",
     "noChangesTitle": "Nothing to suggest",
     "noChangesBody": "Change a field you want corrected, then submit. Your note alone can't be reviewed.",
     "photosOnlyBody": "Your photo is on the item now. Change a field too if something else needs fixing.",
@@ -132,26 +115,22 @@
   "addItemForm": {
     "modes": {
       "create": {
-        "title": "Add New Item",
+        "title": "Add new item",
         "subtitle": "Create a new item with basic information",
         "subtitleScanned": "Add this item to the database for future scans"
       },
       "edit": {
         "subtitle": "An admin reviews your changes — the listing stays as it is until then",
-        "button": "Submit Suggestion"
+        "button": "Submit suggestion"
       },
       "directEdit": {
         "subtitle": "Your changes go live right away"
       },
       "variant": {
-        "title": "Create New Version",
+        "title": "Create new version",
         "subtitle": "Create a new version of this item for your region",
-        "button": "Create Version"
+        "button": "Create version"
       }
-    },
-    "tabs": {
-      "basics": "Basics",
-      "product": "Product"
     },
     "scanUpcA11y": "Scan UPC with camera",
     "fields": {
@@ -162,15 +141,15 @@
         "placeholder": "Enter item description (optional)"
       },
       "vendor": {
-        "label": "Brand/Vendor",
+        "label": "Brand/vendor",
         "placeholder": "Enter brand or vendor name"
       },
       "type": {
-        "label": "Item Type"
+        "label": "Item type"
       },
       "upc": {
-        "label": "UPC/Barcode",
-        "placeholder": "Enter UPC/Barcode (optional)"
+        "label": "UPC/barcode",
+        "placeholder": "Enter UPC/barcode (optional)"
       },
       "sku": {
         "placeholder": "Enter SKU (optional)"
@@ -180,24 +159,24 @@
         "placeholder": "Search for store"
       },
       "shelfLife": {
-        "label": "Shelf Life (Days)",
+        "label": "Shelf life (days)",
         "placeholder": "Enter shelf life in days"
       },
       "shelfLifeOpened": {
-        "label": "Shelf Life Once Opened (Days)",
+        "label": "Shelf life once opened (days)",
         "placeholder": "Enter shelf life once opened"
       },
       "baseDimension": {
-        "label": "Base Dimension"
+        "label": "Base dimension"
       },
       "tags": {
         "placeholder": "Comma-separated tags (e.g., organic, gluten-free)"
       },
       "foodStamp": {
-        "label": "Food Stamp Eligible"
+        "label": "Food stamp eligible"
       },
       "fsa": {
-        "label": "FSA Eligible"
+        "label": "FSA eligible"
       },
       "editNote": {
         "label": "What needs fixing?",
@@ -210,10 +189,9 @@
     "FOOD": "Food",
     "FOUNDATION": "Staples",
     "HOUSEHOLD": "Household",
-    "OTHER": "Other",
-    "PERSONAL_CARE": "Personal Care",
-    "PET": "Pet Supplies",
-    "PRODUCT": "Non-Food Goods",
+    "PERSONAL_CARE": "Personal care",
+    "PET": "Pet supplies",
+    "PRODUCT": "Non-food goods",
     "SUPPLEMENT": "Supplements"
   },
   "itemValidation": {
@@ -242,13 +220,13 @@
     "greaterThanZero": "Must be greater than 0"
   },
   "imagePicker": {
-    "productImages": "Product Images",
-    "addPhotos": "Add Photos",
-    "addMore": "Add More",
+    "productImages": "Product images",
+    "addPhotos": "Add photos",
+    "addMore": "Add more",
     "selectUpTo": "Select up to {{max}} images",
     "removeImage": "Remove image",
     "changePerspective": "Change image perspective",
-    "selectPerspective": "Select Perspective"
+    "selectPerspective": "Select perspective"
   },
   "itemPhotos": {
     "pendingReview": "Pending review",
@@ -266,15 +244,6 @@
       "notFoundBody": "This photo isn't on the item any more — it may have been removed.",
       "failedBody": "Something went wrong updating the main photo. Please try again."
     },
-    "perspective": {
-      "front": "Front",
-      "back": "Back",
-      "left": "Left",
-      "right": "Right",
-      "top": "Top",
-      "nutrition_label": "Nutrition",
-      "ingredient_list": "Ingredients"
-    },
     "householdPhoto": "Your home's photo"
   },
   "entryPhoto": {
@@ -286,59 +255,6 @@
     "saving": "Saving the photo…",
     "failedTitle": "Couldn't change the photo",
     "failedBody": "The photo is as it was. Check your connection and try again."
-  },
-  "itemForm": {
-    "itemInformation": "Item Information",
-    "storageDetails": "Storage Details",
-    "noPantrySelected": "No pantry selected. Please select a pantry first.",
-    "addFailed": "Failed to add pantry item. Please try again.",
-    "updateFailed": "Failed to update pantry item. Please try again.",
-    "brandOptional": "Brand (optional)",
-    "placeholderItemName": "e.g., Rice, Pasta",
-    "tagsPlaceholder": "Enter tags separated by commas",
-    "location": "Location",
-    "locationPlaceholder": "e.g., Top shelf, Drawer 2",
-    "storageNotes": "Storage Notes",
-    "addTitle": "Add Pantry Item",
-    "editTitle": "Edit Pantry Item",
-    "quantityUnit": "Quantity & Unit",
-    "quantityStock": "Quantity & Stock",
-    "quantityRequired": "Quantity *",
-    "quantityCurrent": "Current Quantity",
-    "placeholderBrand": "e.g., Kellogg's"
-  },
-  "folderPicker": {
-    "selectFolder": "Select Folder",
-    "loading": "Loading folders...",
-    "longPressHint": "Long press a folder to edit or delete",
-    "searchPlaceholder": "Search folders...",
-    "duplicate": "A folder named \"{{name}}\" already exists.",
-    "manageTitle": "Manage Folder",
-    "deleteFolder": "Delete Folder",
-    "deleteHint": "Recipes will be moved to No Folder",
-    "renamePlaceholder": "Enter new folder name...",
-    "nameRequired": "Enter a folder name.",
-    "noMatches": "No folders match \"{{query}}\"",
-    "deleteConfirmBody": "Recipes in this folder will be moved to \"{{folder}}\"."
-  },
-  "multiSelectChipSheet": {
-    "noItems": "No items available",
-    "searchPlaceholder": "Search...",
-    "noMatches": "No items match \"{{query}}\""
-  },
-  "tagPicker": {
-    "filterByTags": "Filter by Tags",
-    "searchPlaceholder": "Search tags...",
-    "noTags": "No tags available",
-    "noMatches": "No tags match \"{{query}}\"",
-    "noneSelected": "No tags selected",
-    "selectedCount_one": "{{count}} tag selected",
-    "selectedCount_other": "{{count}} tags selected"
-  },
-  "editableCounter": {
-    "decrease": "Decrease quantity",
-    "increase": "Increase quantity",
-    "hint": "Tap to edit manually or use buttons to adjust"
   },
   "autocomplete": {
     "offlineTitle": "Search unavailable offline",
@@ -374,9 +290,9 @@
   },
   "unitEntryList": {
     "title": "Units",
-    "addUnit": "Add Unit",
+    "addUnit": "Add unit",
     "size": "Size",
-    "unitDefaultLabel": "Unit (Default)",
+    "unitDefaultLabel": "Unit (default)",
     "unitPlaceholder": "e.g., kg, lbs",
     "contains": "Contains"
   },
@@ -386,46 +302,7 @@
     "capacity_one": "/ {{count}} unit",
     "capacity_other": "/ {{count}} units"
   },
-  "itemSubtitle": {
-    "percentRemaining": "({{percent}}% remaining)",
-    "contentUnitCount_one": "{{count}} {{unit}}",
-    "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formats: 1/4, 1 1/4, 0.75, or 2",
-    "formatsHintDecimal": "Formats: 0.75 or 2"
-  },
-  "tagInput": {
-    "maxTagsReached_one": "Maximum {{count}} tag reached",
-    "maxTagsReached_other": "Maximum {{count}} tags reached",
-    "placeholder": "Add a tag..."
-  },
-  "usagePurpose": {
-    "ADJUSTMENT": "Inventory adjusted",
-    "COOKING": "Cooking",
-    "GENERAL": "Consumed",
-    "MEAL_PREP": "Meal prep",
-    "RESTOCK": "Restocked",
-    "TRANSFER": "Transfer",
-    "WASTE": "Wasted",
-    "GIFT": "Gift",
-    "SNACK": "Snack"
-  },
-  "unitType": {
-    "AREA": "Area",
-    "COUNT": "Count",
-    "LENGTH": "Length",
-    "TIME": "Time",
-    "WEIGHT": "Weight",
-    "VOLUME": "Volume"
-  },
-  "multiSelect": {
-    "noneSelected": "No items selected",
-    "selectedCount_one": "{{count}} item selected",
-    "selectedCount_other": "{{count}} items selected"
-  },
   "storeShelfPrices": {
-    "title": "Prices at stores",
     "cheapest": "Cheapest",
     "sale": "Sale",
     "listStore": "This list’s store",
@@ -442,7 +319,6 @@
     "mightBeCheaper": "Might be cheaper"
   },
   "usualStores": {
-    "title": "Your stores",
     "addStore": "Add a store",
     "pinned": "Pinned",
     "pin": "Pin",
@@ -477,10 +353,28 @@
     "nearMe": "Stores near me",
     "nearMeTitle": "Find stores near you",
     "nearMeBody": "{{appName}} uses your approximate location to list the stores around you. Precise location isn't needed, and a zip code works too.",
-    "locating": "Finding stores near you…",
     "locationOff": "Location is off for {{appName}}. Turn it on in Settings, or enter a zip code.",
     "locationFailed": "Couldn't tell where you are. Enter a zip code instead.",
     "hasPrices": "Has prices",
     "takeBackHint": "Removes it from your stores"
+  },
+  "barcode": {
+    "upc": "UPC/barcode"
+  },
+  "baseDimension": {
+    "none": "None",
+    "VOLUME": "Volume",
+    "MASS": "Mass",
+    "COUNT": "Count"
+  },
+  "netWeightEntry": {
+    "sectionTitle": "Net weights",
+    "weightLabel": "Weight",
+    "weightPlaceholder": "e.g., 3.4",
+    "unitPlaceholder": "e.g., oz, g",
+    "addButton": "Add net weight"
+  },
+  "nutritionSummary": {
+    "perServing": "Per {{serving}}"
   }
 }

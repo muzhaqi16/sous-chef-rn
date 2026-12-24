@@ -1,6 +1,6 @@
 import { aUnit } from '#/test-utils/builders/pantry';
 import type { PantryItemChanges } from '#entities/pantryItem/domain/pantryItem';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { fromDateKey } from '#domain/dateKey';
 import {
   editItemSchema,
@@ -9,6 +9,8 @@ import {
   type PantryItemFormDirty,
   type PantryItemFormValues,
 } from '../pantryItemFormConfig';
+
+const t = translateIn('pantry');
 
 describe('editItemSchema quantityInput', () => {
   it('reports text no quantity parser can read on the field', async () => {

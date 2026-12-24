@@ -22,7 +22,7 @@ import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
  * section of the screen over the list they all read.
  */
 export const useListSettings = (listId: string | undefined) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useNavigationIntents();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
   const user = useUser();

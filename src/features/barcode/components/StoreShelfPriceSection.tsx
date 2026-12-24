@@ -17,7 +17,7 @@ import { barcodeTestIDs } from '#features/barcode/testIDs';
 export const StoreShelfPriceSection: React.FC<{
   prices: ReturnType<typeof useStoreShelfPrices>;
 }> = ({ prices }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   if (!hasShelfPrices(prices)) return null;
 
   return (

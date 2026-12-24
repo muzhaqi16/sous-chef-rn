@@ -32,17 +32,23 @@ describe('GettingStartedCard', () => {
     expect(screen.getAllByText('1 of 4 done').length).toBeGreaterThan(0);
     expect(
       [
-        'Stock your pantry',
-        'Shop from your list',
+        'Start: Put your shopping in the pantry',
         'Cook from your pantry',
         'Plan a meal',
       ].map(label => screen.getByRole('button', { name: label })),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
+    // A finished step says so, and is no control.
+    expect(screen.getByLabelText('Stock your pantry, done')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Stock/ })).toBeNull();
   });
 
-  it('Arriving from onboarding with staples: "Shop from your list" is offered first', () => {
+  it('Arriving from onboarding with staples: "Put your shopping in the pantry" is offered first', () => {
     const { onStart } = renderCard(['stock']);
 
+    // The step's row is no control of its own, so it is offered once.
+    expect(
+      screen.queryByRole('button', { name: /^Put your shopping/ }),
+    ).toBeNull();
     fireEvent.press(screen.getByTestId(todayTestIDs.gettingStartedStart));
 
     expect(onStart).toHaveBeenCalledWith('shop');

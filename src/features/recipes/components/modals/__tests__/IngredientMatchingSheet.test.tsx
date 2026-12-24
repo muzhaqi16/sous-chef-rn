@@ -74,7 +74,7 @@ describe('IngredientMatchingSheet', () => {
   it('shows each line, what the pantry covers and how many are drawn on', () => {
     renderSheet();
 
-    expect(screen.getByText('Review Ingredients')).toBeTruthy();
+    expect(screen.getByText('Review ingredients')).toBeTruthy();
     expect(screen.getByText('Sugar')).toBeTruthy();
     expect(screen.getByText('Flour')).toBeTruthy();
     // One sentence per plural form, not a number glued to a noun label.
@@ -87,8 +87,8 @@ describe('IngredientMatchingSheet', () => {
     const user = userEvent.setup();
     const actions = renderSheet();
 
-    await user.press(screen.getByText('Confirm & Deduct (2)'));
-    await user.press(screen.getByText('Skip Review'));
+    await user.press(screen.getByText('Confirm & deduct (2)'));
+    await user.press(screen.getByText('Skip review'));
 
     expect(actions.onConfirm).toHaveBeenCalledTimes(1);
     expect(actions.onSkip).toHaveBeenCalledTimes(1);
@@ -100,7 +100,7 @@ describe('IngredientMatchingSheet', () => {
     const user = userEvent.setup();
     const actions = renderSheet({ ...SUMMARY, included: 0 });
 
-    expect(screen.queryByText(/Confirm & Deduct/)).toBeNull();
+    expect(screen.queryByText(/Confirm & deduct/)).toBeNull();
     await user.press(screen.getByText('Record cook without deducting'));
 
     expect(actions.onRecordOnly).toHaveBeenCalledTimes(1);

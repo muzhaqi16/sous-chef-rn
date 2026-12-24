@@ -11,9 +11,11 @@ import {
 } from '#features/recipes/graphql/recipe.generated';
 import { useRecipeManagement } from '#features/recipes/screens/useRecipeManagement';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useRecipeData } from '../useRecipeData';
 import { useDeleteRecipe } from '../useDeleteRecipe';
+
+const t = translateIn('recipes');
 
 const removed = {
   deleteRecipe: {

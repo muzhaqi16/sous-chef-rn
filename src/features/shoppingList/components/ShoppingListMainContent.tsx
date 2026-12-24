@@ -80,7 +80,7 @@ export interface ShoppingListMainContentProps {
 export const ShoppingListMainContent: React.FC<
   ShoppingListMainContentProps
 > = ({ screenData, shareOffer, onShareOfferRest }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const {
     state: {
       lists,
@@ -189,18 +189,12 @@ export const ShoppingListMainContent: React.FC<
   const user = useUser();
 
   // --- Actions Hook ---
-  const {
-    handleTogglePurchase,
-    handleDeleteItem,
-    handleClearAllPurchased,
-    handleClearAllShopping,
-  } = useShoppingListActions({
-    currentListId,
-    unpurchasedItems: rawUnpurchasedItems,
-    purchasedItems: rawPurchasedItems,
-    toggleItem,
-    removeItem,
-  });
+  const { handleTogglePurchase, handleDeleteItem, handleClearLines } =
+    useShoppingListActions({
+      currentListId,
+      toggleItem,
+      removeItem,
+    });
 
   // A tap toggles purchased with default values, no sheet; a long-press
   // (`withDetails`) on an unpurchased item opens the pre-filled amount sheet,
@@ -370,8 +364,7 @@ export const ShoppingListMainContent: React.FC<
     onMoveToPantry: openMoveToPantry,
     onQuantityPress: openQuantityEdit,
     // The refresh is NOT here: the template injects it from its own props.
-    onClearAllPurchased: handleClearAllPurchased,
-    onClearAllShopping: handleClearAllShopping,
+    onClearLines: handleClearLines,
     onSwipeableWillOpen: handleSwipeableWillOpen,
     onSwipeableClose: handleSwipeableClose,
     onCloseAllSwipeables: closeAll,
@@ -381,6 +374,8 @@ export const ShoppingListMainContent: React.FC<
       ? batchMoveToPantry
       : undefined,
     // State
+    listId: currentListId,
+    isScreenFocused,
     loading: isLoadingInitial,
     disabled: !!searchQuery.trim(),
     isTransitioning,
@@ -585,7 +580,7 @@ export const ShoppingListMainContent: React.FC<
           }}
           itemSwipeActions={id => ({
             left: [
-              editAction(() => {
+              editAction(t('labels.edit'), () => {
                 if (currentListId) {
                   toEditItem({ listId: currentListId, itemId: id });
                 }
@@ -593,7 +588,7 @@ export const ShoppingListMainContent: React.FC<
             ],
             right: [
               {
-                ...deleteAction(() => {
+                ...deleteAction(t('labels.delete'), () => {
                   void handleDeleteItem(id);
                 }),
                 removesRow: true,

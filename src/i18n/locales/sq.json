@@ -45,10 +45,8 @@
     "resourceGone": "Ky artikull nuk është më i disponueshëm",
     "addItemFailed": "Nuk u shtua dot artikulli",
     "updateItemFailed": "Nuk u përditësua dot artikulli",
-    "removeItemFailed": "Nuk u hoq dot artikulli",
     "discardExpiredFailed": "Nuk u hodhën dot artikujt e skaduar",
     "deleteItemFailed": "Nuk u fshi dot artikulli",
-    "fetchItemFailed": "Nuk u morën dot detajet e artikullit",
     "createHomeFailed": "Nuk u krijua dot shtëpia",
     "createPantryFailed": "Nuk u krijua dot qilari",
     "updateHomeFailed": "Nuk u përditësua dot shtëpia",
@@ -58,32 +56,20 @@
     "deleteHomeFailed": "Nuk u fshi dot shtëpia",
     "deletePantryFailed": "Nuk u fshi dot qilari",
     "deleteShoppingListFailed": "Nuk u fshi dot lista e blerjeve",
-    "fetchHomeFailed": "Nuk u morën dot detajet e shtëpisë",
-    "addMemberFailed": "Nuk u shtua dot anëtari",
     "removeMemberFailed": "Nuk u hoq dot anëtari",
     "updateMemberRoleFailed": "Nuk u përditësua dot roli i anëtarit",
     "sendInviteFailed": "Nuk u dërgua dot ftesa",
     "revokeInviteFailed": "Nuk u tërhoq dot ftesa",
-    "acceptInviteFailed": "Nuk u pranua dot ftesa",
-    "declineInviteFailed": "Nuk u refuzua dot ftesa",
     "createShoppingListFailed": "Nuk u krijua dot lista e blerjeve",
-    "loadItemsFailed": "Nuk u ngarkuan dot artikujt. Provoje sërish.",
     "invitationUnavailable": "Kjo ftesë nuk është më e disponueshme. Mund të jetë përdorur, refuzuar ose skaduar.",
     "cameraPermission": "Nevojitet qasja te kamera për të skanuar barkode.",
-    "cameraPermissionDenied": "Leja për kamerën u refuzua. Aktivizoje te cilësimet.",
     "noCameraDevice": "Nuk u gjet asnjë kamerë",
-    "scanFailed": "Nuk u skanua dot barkodi",
-    "loginFailed": "Hyrja dështoi. Kontrollo kredencialet.",
-    "signupFailed": "Regjistrimi dështoi. Provoje sërish.",
-    "logoutFailed": "Nuk u arrit dot dalja",
-    "verificationFailed": "Verifikimi dështoi",
     "resetPasswordFailed": "Nuk u rivendos dot fjalëkalimi",
     "networkError": "Gabim rrjeti. Kontrollo lidhjen tënde.",
     "refreshNoConnection": "Nuk u rifreskua. Kontrollo lidhjen tënde.",
     "refreshFailed": "Nuk u rifreskua. Problemi është te ne, provo sërish së shpejti.",
     "notAvailableOffline": "Nuk është i disponueshëm pa internet",
     "linkNotOpenable": "Kjo lidhje nuk mund të hapet. Nuk është një adresë uebi.",
-    "unknownError": "Ndodhi një gabim i panjohur",
     "boundary": {
       "title": "Diçka shkoi keq",
       "contextPrefix": "Konteksti: "
@@ -150,18 +136,14 @@
     "restockFailedRetry": "Artikulli nuk u rifurnizua dot. Provo përsëri.",
     "recordUsageFailedRetry": "Regjistrimi i përdorimit të artikullit dështoi. Provo sërish.",
     "recordWasteFailedRetry": "Regjistrimi i mbetjeve të artikullit dështoi. Provo sërish.",
-    "stockAlreadyGone": "Nuk ka mbetur asgjë në qilarin tënd.",
-    "stockAlreadyGoneTitle": "Tashmë u përdor",
     "moveToPantryFailedRetry": "Artikulli nuk u zhvendos dot te qilari. Provo përsëri.",
     "adjustQuantityFailed": "Sasia nuk mund të rregullohej.",
     "correctWeightFailed": "Madhësia e paketimit nuk u korrigjua dot.",
     "openBatchFailed": "Ky grumbull nuk mund të hapej.",
     "wasteBatchFailed": "Nuk mund të shënohej si i mbetur.",
-    "updateShoppingItemFailed": "Artikulli nuk mund të përditësohej.",
     "changedElsewhereTitle": "U ndryshua diku tjetër",
     "changedElsewhereLatestShown": "Kjo u ndryshua diku tjetër pasi e hapët, prandaj ndryshimi juaj nuk u ruajt. Tani shfaqet versioni më i fundit.",
     "notFoundTitle": "Nuk u gjet",
-    "addLowStockFailed": "Nuk u shtuan dot artikujt me stok të ulët",
     "saveLoginFailed": "Nuk u ruajtën dot të dhënat e hyrjes",
     "searchFailed": "Gabim në kërkim",
     "createListFailed": "Krijimi i listës dështoi",
@@ -216,52 +198,18 @@
     "onlyAvailable": "Kanë mbetur vetëm {{amount}} {{unit}}."
   },
   "success": {
-    "itemAdded": "Artikulli u shtua",
-    "itemUpdated": "Artikulli u përditësua",
-    "itemRemoved": "Artikulli u hoq",
-    "itemDeleted": "Artikulli u fshi",
-    "homeCreated": "Shtëpia u krijua",
-    "homeUpdated": "Shtëpia u përditësua",
-    "homeNameUpdated": "Emri i shtëpisë u përditësua",
-    "homeDeleted": "Shtëpia u fshi",
     "storageLocationDeleted": "Vendi i ruajtjes u fshi",
-    "memberAdded": "Anëtari u shtua",
-    "memberRemoved": "Anëtari u hoq",
-    "memberRoleUpdated": "Roli i anëtarit u përditësua",
-    "invitationSent": "Ftesa u dërgua",
-    "invitationRevoked": "Ftesa u tërhoq",
-    "invitationAccepted": "Ftesa u pranua",
-    "invitationDeclined": "Ftesa u refuzua",
     "invitationDeclinedTo": "Ftesa për {{entityName}} u refuzua",
-    "loginSuccess": "Hyrja me sukses",
-    "signupSuccess": "Regjistrimi me sukses",
-    "logoutSuccess": "Dole me sukses",
-    "passwordReset": "Fjalëkalimi u rivendos",
-    "emailVerified": "Email-i u verifikua",
-    "profileUpdated": "Profili u përditësua",
-    "photoUpdated": "Fotoja u përditësua",
-    "settingsSaved": "Cilësimet u ruajtën",
     "expiredBatchesDiscarded": "Grupet e skaduara janë hedhur.",
     "expiredItemDiscarded": "Artikulli i skaduar është hedhur."
   },
   "loading": {
     "loading": "Po ngarkohet...",
-    "loadingNamed": "Po ngarkohet: {{name}}...",
-    "processing": "Po përpunohet...",
-    "savingChanges": "Po ruhen ndryshimet...",
-    "uploading": "Po ngarkohet...",
-    "scanning": "Po skanohet...",
-    "fetchingData": "Po merren të dhënat..."
+    "uploading": "Po ngarkohet..."
   },
   "confirmations": {
-    "removeItem": "Vërtet dëshiron ta heqësh këtë artikull?",
-    "revokeInvite": "Vërtet dëshiron ta tërheqësh këtë ftesë?",
     "declineInvitation": "Vërtet dëshiron ta refuzosh ftesën për {{entityName}}?",
     "declineInvitationTitle": "Refuzo ftesën",
-    "declineHomeInvitation": "Vërtet dëshiron ta refuzosh ftesën për t'iu bashkuar {{homeName}}?",
-    "deleteHome": "Vërtet dëshiron ta fshish këtë shtëpi?",
-    "deleteAccount": "Vërtet dëshiron ta fshish llogarinë? Ky veprim nuk mund të zhbëhet.",
-    "logout": "Vërtet dëshiron të dalësh?",
     "discardChanges": "Vërtet dëshiron t'i shpërfillësh ndryshimet?",
     "discardChangesTitle": "T'i shpërfillësh ndryshimet?",
     "logoutWithPending_one": "Ke {{count}} ndryshim të pasinkronizuar. Dalja do ta heqë atë.",
@@ -286,7 +234,7 @@
     "added": "U shtua",
     "admin": "Administrator",
     "alertWhenBelow": "Sinjalizo kur është nën",
-    "allergiesIntolerances": "Alergjitë & Intolerancat",
+    "allergiesIntolerances": "Alergjitë & intolerancat",
     "anyAdditionalNotes": "Çdo shënim shtesë...",
     "appSettings": "Cilësimet e aplikacionit",
     "appearance": "Pamja",
@@ -296,7 +244,6 @@
     "areYouSureYouWantToRemoveThisMember": "Vërtet dëshiron ta heqësh këtë anëtar?",
     "authenticating": "Po vërtetohet...",
     "available": "I disponueshëm",
-    "back": "Mbrapa",
     "biometric": "Biometrik",
     "biometricAuthentication": "autentifikim biometrik",
     "brand": "Marka",
@@ -326,7 +273,7 @@
     "cookingFail": "Dështim gatimi",
     "cookingPreferences": "Preferencat e gatimit",
     "copy": "Kopjo",
-    "copyOfName": "{{name}} (Kopje)",
+    "copyOfName": "{{name}} (kopje)",
     "nameWithDetail": "{{name}} ({{detail}})",
     "license": "Licenca",
     "couldnTSendThat": "Nuk u dërgua dot",
@@ -354,7 +301,6 @@
     "done": "U bë",
     "duplicatePlan": "Dublo planin",
     "eG1114Or15": "p.sh. 1, 1 1/4 ose 1.5",
-    "eG1Or15": "p.sh. 1 ose 1.5",
     "eG12": "p.sh. 12",
     "eG145": "p.sh. 14.5",
     "eG2": "p.sh. 2",
@@ -393,7 +339,6 @@
     "homeName": "Emri i shtëpisë",
     "information": "Informacion",
     "invalidImage": "Imazh i pavlefshëm",
-    "invalidInput": "Hyrje e pavlefshme",
     "inventory": "Inventari",
     "inviteMemberToHome": "Fto anëtar në shtëpi",
     "inviteMembers": "Fto anëtarë",
@@ -402,7 +347,7 @@
     "itemCount_one": "{{count}} artikull",
     "itemCount_other": "{{count}} artikuj",
     "itemName": "Emri i artikullit",
-    "joinHome": "Bashkohu me Shtëpinë",
+    "joinHome": "Bashkohu me shtëpinë",
     "joined": "U bashkove me \"{{name}}\"",
     "language": "Gjuha",
     "leave": "Largohu",
@@ -449,12 +394,12 @@
     "pleaseEnterAnEmailAddress": "Shkruaj një adresë email",
     "pleaseSelectAUnitForTheNetWeight": "Zgjidh një njësi për peshën neto.",
     "pleaseWait": "Ju lutemi prisni",
-    "profilePicture": "Fotoja e profilit",
     "proteinG": "Proteina (g)",
     "purchaseHistory": "Historiku i blerjeve",
     "quantity": "Sasia",
     "reason": "Arsyeja",
     "recipes": "Recetat",
+    "basedOnPantry": "Sipas qilarit tënd",
     "recipesToTry": "Recetat për të provuar",
     "recordWaste": "Regjistro mbeturinat",
     "refresh": "Rifresko",
@@ -477,7 +422,6 @@
     "scanReceipt": "Skano faturën",
     "searchToAdd": "Kërko për të shtuar",
     "addManually": "Shto manualisht",
-    "search": "Kërko",
     "security": "Siguria",
     "select": "Zgjidh",
     "selectDate": "Zgjidh datën",
@@ -491,13 +435,10 @@
     "shoppingList": "Lista e blerjeve",
     "skip": "Kapërce",
     "sku": "SKU",
-    "slowDownAMoment": "Prit një moment",
     "someone": "Dikush",
     "startDate": "Data e fillimit",
     "status": "Statusi",
     "storage": "Ruajtja",
-    "storageAmbient": "Ambient",
-    "storageFrozen": "I ngrirë",
     "storageLocations": "Vendet e ruajtjes",
     "storageState": "Gjendja e ruajtjes",
     "store": "Dyqani",
@@ -531,17 +472,15 @@
       "km": "{{distance}} km"
     },
     "update": "Përditëso",
-    "updated": "Përditësuar",
     "usage": "Përdorimi",
-    "validationError": "Gabim validimi",
     "viewDetails": "Shiko detajet",
-    "waitingForAuthentication": "Duke pritur vërtetimin...",
     "weeklyDigest": "Përmbledhje javore",
     "weightUnit": "Njësia e peshës",
     "yes": "Po",
-    "youReAllSet": "Gjithçka gati!",
     "durationDays_one": "{{count}} ditë",
     "durationDays_other": "{{count}} ditë",
+    "durationMonths_one": "{{count}} muaj",
+    "durationMonths_other": "{{count}} muaj",
     "currency": "Monedha",
     "today": "Sot",
     "tomorrow": "Nesër",
@@ -552,7 +491,6 @@
     "addMeal": "Shto vakt",
     "addRecipe": "Shto recetë",
     "package": "Paketimi",
-    "packageSize": "Madhësia e paketimit",
     "unit": "Njësia",
     "pricePer": {
       "kg": "{{price}}/kg",
@@ -596,15 +534,11 @@
   "instructions": {
     "pointCamera": "Drejtoje kamerën nga një barkod",
     "barcodeVisible": "Sigurohu që barkodi është qartë i dukshëm",
-    "swipeToDelete": "Rrëshqit majtas për ta fshirë",
-    "pullToRefresh": "Tërhiq poshtë për të rifreskuar",
     "expiryOptional": "Lëre bosh për një vlerësim"
   },
   "status": {
     "scanning": "Po skanohet…",
     "readyToScan": "Gati për skanim",
-    "uploading": "Po ngarkohet…",
-    "processing": "Po përpunohet…",
     "syncing": "Po sinkronizohet…"
   },
   "offlineBanner": {
@@ -629,17 +563,13 @@
     "noNotifications": "Ende pa njoftime",
     "noNotificationsHint": "Do të të njoftojmë kur të ndodhë diçka e rëndësishme",
     "noResults": "Nuk u gjet asnjë rezultat",
-    "noMembers": "Ende pa anëtarë",
     "noPantryItems": "Qilari yt është bosh",
-    "noShoppingListItems": "Lista jote e blerjeve është bosh",
-    "noInvitations": "Asnjë ftesë në pritje",
     "noResultsFor": "Asnjë rezultat për \"{{query}}\"",
     "noHeldMatchFor": "Asgjë në këtë pajisje nuk përputhet me \"{{query}}\"",
     "widerSearchNeedsConnection": "Kërkimi i plotë kërkon lidhje.",
     "widerSearchNeedsAccount": "Kërkimi i plotë kërkon një llogari."
   },
   "settings": {
-    "displayLanguage": "Gjuha e shfaqjes",
     "unitsSection": "Njësitë dhe matjet",
     "preferredUnitSystem": "Sistemi i preferuar i njësive",
     "unitMetric": "Metrik (kg, g, L, mL)",
@@ -668,7 +598,6 @@
     "resetToDefaultsDesc": "Rivendos të gjitha cilësimet te vlerat e tyre të parazgjedhura",
     "resetConfirm": "Vërtet dëshiron t'i rivendosësh të gjitha cilësimet te parazgjedhjet?",
     "resetSuccess": "Cilësimet e aplikacionit u kthyen te parazgjedhjet.",
-    "loadingSettings": "Po ngarkohen cilësimet...",
     "updateFailed": "Nuk u përditësua dot cilësimi. Provoje sërish.",
     "currencySubtitle": "Kostot e reja regjistrohen në këtë monedhë",
     "currencyKeepsExisting": "Kostot e regjistruara më parë ruajnë monedhën në të cilën u regjistruan. Një qilar me kosto në më shumë se një monedhë e shfaq vlerën e tij si të panjohur."
@@ -699,7 +628,7 @@
   },
   "notFound": {
     "message": "Kjo pamje nuk ekziston. Kontrollo URL-në ose kthehu te një pamje e vlefshme.",
-    "goToHome": "Shko te Kreu"
+    "goToHome": "Shko te kreu"
   },
   "searchResults": {
     "title": "Rezultatet e kërkimit",
@@ -712,7 +641,6 @@
     "failedBody": "Diçka shkoi keq gjatë ngarkimit të imazhit. Provo përsëri.",
     "invalidTypeBody": "Zgjidh një skedar imazhi JPEG, PNG ose WebP.",
     "profileTooLargeBody": "Imazhi është shumë i madh. Imazhet e profilit duhet të jenë nën {{size}}MB.",
-    "itemImageUpdateFailedBody": "Nuk u përditësua dot imazhi i artikullit",
     "itemTooLargeBody": "Imazhi është shumë i madh. Fotot e artikujve duhet të jenë nën {{size}} MB.",
     "unreadableBody": "Nuk arritëm ta lexojmë atë skedar imazhi. Provo një tjetër.",
     "batchThrottledBody": "{{reason}} {{count}} foto nuk u ngarkuan — provo sërish së shpejti.",
@@ -749,8 +677,6 @@
     "stepOf": "{{step}} nga {{total}}"
   },
   "offline": {
-    "title": "Offline",
-    "body": "Kjo veçori kërkon lidhje interneti",
     "noCachedData": "Kjo nuk është ende e disponueshme jashtë linje. Rilidhu për ta ngarkuar."
   },
   "dataState": {
@@ -791,7 +717,6 @@
     "addMenuHint": "Hap mënyrat për të shtuar"
   },
   "swipeActions": {
-    "markUnpurchased": "Shëno si të pablerë",
     "consume": "Konsumo",
     "recordWaste": "Regjistro mbeturinat"
   },
@@ -809,8 +734,7 @@
     "quantityValue": "Vlera e sasisë",
     "swipeForActions": "Rrëshqit majtas ose djathtas për më shumë veprime",
     "currentQuantity": "Sasia aktuale është {{value}}",
-    "navigateTo": "Shko te {{title}}",
-    "profilePreview": "Pamje paraprake e profilit",
+    "fractionSlash": "Vija e thyesës",
     "previousWeek": "Java e mëparshme",
     "nextWeek": "Java e ardhshme",
     "previousMonth": "Muaji i mëparshëm",
@@ -840,11 +764,9 @@
     "resetCrop": "Rivendos prerjen",
     "notificationSettings": "Cilësimet e njoftimeve",
     "requiredField": "{{label}}, i detyrueshëm",
-    "fieldError": "Gabim: {{error}}",
-    "hintWithError": "{{hint}}. {{error}}"
+    "fieldError": "Gabim: {{error}}"
   },
   "toasts": {
-    "noLowStockItems": "Nuk u gjet asnjë artikull me stok të ulët",
     "mealUpdateFailed": "Përditësimi i vaktit dështoi",
     "mealCompletedDeducted": "Vakti u përfundua! Artikujt u zbritën nga qilari.",
     "mealCompleted": "Vakti u përfundua!",
@@ -858,15 +780,10 @@
     "addedItems_one": "U shtua {{count}} artikull në listën e blerjeve",
     "addedItems_other": "U shtuan {{count}} artikuj në listën e blerjeve",
     "addedItemsToList_one": "U shtua {{count}} artikull te \"{{listName}}\"",
-    "addedItemsToList_other": "U shtuan {{count}} artikuj te \"{{listName}}\"",
-    "addedItemsWithSkipped_one": "U shtua {{count}} artikull në listë. {{skipped}} ishin tashmë aty.",
-    "addedItemsWithSkipped_other": "U shtuan {{count}} artikuj në listë. {{skipped}} ishin tashmë aty.",
-    "allLowStockAlreadyListed_one": "{{count}} artikulli me stok të ulët ishte tashmë në listë",
-    "allLowStockAlreadyListed_other": "Të gjithë {{count}} artikujt me stok të ulët ishin tashmë në listë"
+    "addedItemsToList_other": "U shtuan {{count}} artikuj te \"{{listName}}\""
   },
   "pushNotification": {
     "title": "{{appName}}",
-    "body": "Ke një njoftim të ri",
     "coalesced_one": "{{count}} njoftim i ri",
     "coalesced_other": "{{count}} njoftime të reja"
   },
@@ -1856,6 +1773,315 @@
         "other": "bidonë"
       },
       "spellings": ""
+    }
+  },
+  "auth": {
+    "biometricNeedsSetupAgain": "Hyrja biometrike duhet konfiguruar sërish. Hyr me fjalëkalimin për ta riaktivizuar.",
+    "biometricRetryIn_one": "Shumë përpjekje. Provo sërish hyrjen biometrike pas {{count}} sekonde.",
+    "biometricRetryIn_other": "Shumë përpjekje. Provo sërish hyrjen biometrike pas {{count}} sekondash.",
+    "biometricUnavailableOnDevice": "Hyrja biometrike nuk është e disponueshme në këtë pajisje tani. Përdor fjalëkalimin.",
+    "codeMustBeSixDigits": "Kodi duhet të ketë 6 shifra",
+    "codeRequired": "Kodi i verifikimit është i detyrueshëm",
+    "confirmPasswordPlaceholder": "Konfirmo fjalëkalimin e ri",
+    "createPasswordPlaceholder": "Krijo një fjalëkalim",
+    "currentPasswordRequired": "Fjalëkalimi aktual është i detyrueshëm",
+    "emailPlaceholder": "p.sh. besnik@shembull.com",
+    "fullNameMin": "Emri i plotë duhet të ketë të paktën 2 karaktere",
+    "fullNameRequired": "Emri i plotë është i detyrueshëm",
+    "newPassword": "Fjalëkalimi i ri",
+    "newPasswordConfirmRequired": "Të lutemi konfirmo fjalëkalimin e ri",
+    "newPasswordMustDiffer": "Fjalëkalimi i ri duhet të jetë i ndryshëm nga ai aktual",
+    "newPasswordPlaceholder": "Shkruaj fjalëkalimin e ri",
+    "passwordPlaceholder": "Shkruaj fjalëkalimin",
+    "passwordsMustMatch": "Fjalëkalimet duhet të përputhen",
+    "tryAgain": "Provo përsëri",
+    "verifyNow": "Verifiko tani",
+    "verifyToCollaborateMessage": "Ndarja e listave, ftesa e njerëzve dhe bashkimi me një shtëpi kërkojnë një email të verifikuar.",
+    "verifyToCollaborateTitle": "Verifikoni fillimisht emailin"
+  },
+  "deviceUpload": {
+    "kinds": {
+      "home": "Shtëpia",
+      "storage_location": "Vendndodhja e ruajtjes",
+      "store": "Dyqani",
+      "usual_store": "Dyqani i zakonshëm",
+      "pantry": "Qilari",
+      "pantry_item": "Artikulli i qilarit",
+      "pantry_item_batch": "Grupi i qilarit",
+      "shopping_list": "Lista e blerjeve",
+      "shopping_list_item": "Artikulli i blerjeve",
+      "recipe": "Receta",
+      "saved_recipe": "Receta e ruajtur",
+      "meal_template": "Modeli i vaktit",
+      "meal_template_item": "Vakti i modelit",
+      "meal_plan": "Plani i vakteve",
+      "meal_plan_item": "Vakti i planifikuar",
+      "account": "Cilësimet e tua",
+      "dietary_restriction": "Kufizimi ushqimor"
+    }
+  },
+  "storageLocationForm": {
+    "descriptionLabel": "Përshkrim (opsional)",
+    "typeCustom": "I personalizuar",
+    "colorRed": "E kuqe",
+    "colorPink": "Rozë",
+    "colorPurple": "Vjollcë",
+    "colorBlue": "Blu",
+    "colorGreen": "E gjelbër"
+  },
+  "addItemSheet": {
+    "sections": {
+      "addAgain": "Shto sërish",
+      "favorites": "Të preferuarat e tua",
+      "popular": "Popullore"
+    },
+    "searchPlaceholder": "Kërko një artikull...",
+    "added": "U shtua {{name}}",
+    "emptyTitle": "Ende asnjë sugjerim",
+    "addToPantry": "Shto në qilar"
+  },
+  "suggestItemEdit": {
+    "readOnlyTitle": "Ky artikull nuk mund të redaktohet",
+    "readOnlyBody": "Ai nuk është pjesë e katalogut publik, prandaj këtu nuk ka çfarë të korrigjohet. Vetëm artikujt e katalogut publik mund të redaktohen ose të propozohen për shqyrtim."
+  },
+  "itemType": {
+    "OTHER": "Tjetër"
+  },
+  "itemPhotos": {
+    "perspective": {
+      "front": "Para",
+      "back": "Prapa",
+      "left": "Majtas",
+      "right": "Djathtas",
+      "top": "Lart",
+      "nutrition_label": "Ushqyesit",
+      "ingredient_list": "Përbërësit"
+    }
+  },
+  "multiSelectChipSheet": {
+    "noItems": "Asnjë opsion i disponueshëm",
+    "searchPlaceholder": "Kërko...",
+    "noMatches": "Asnjë opsion nuk përputhet me \"{{query}}\""
+  },
+  "editableCounter": {
+    "decrease": "Zvogëlo sasinë",
+    "increase": "Rrit sasinë",
+    "hint": "Trokit për ta modifikuar manualisht ose përdor butonat për ta rregulluar"
+  },
+  "itemSubtitle": {
+    "percentRemaining": "({{percent}}% e mbetur)",
+    "contentUnitCount_one": "{{count}} {{unit}}",
+    "contentUnitCount_other": "{{count}} {{unit}}"
+  },
+  "fractionInput": {
+    "formatsHint": "Formatet: 1/4, 1 1/4, 0.75 ose 2"
+  },
+  "usagePurpose": {
+    "ADJUSTMENT": "Inventari u rregullua",
+    "COOKING": "Gatuar",
+    "GENERAL": "Konsumuar",
+    "MEAL_PREP": "Përgatitje vaktesh",
+    "RESTOCK": "Rifurnizuar",
+    "TRANSFER": "Transferim",
+    "WASTE": "Hedhur",
+    "GIFT": "Dhuratë",
+    "SNACK": "Meze"
+  },
+  "multiSelect": {
+    "noneSelected": "Asnjë element i zgjedhur",
+    "selectedCount_one": "{{count}} element i zgjedhur",
+    "selectedCount_other": "{{count}} elemente të zgjedhura"
+  },
+  "storeShelfPrices": {
+    "title": "Çmimet në dyqane"
+  },
+  "usualStores": {
+    "title": "Dyqanet e tua"
+  },
+  "invitationAcceptance": {
+    "notFound": "Ftesa nuk u gjet ose ka skaduar",
+    "acceptFailed": "Pranimi i ftesës dështoi. Provo sërish.",
+    "declineFailed": "Refuzimi i ftesës dështoi. Provo sërish.",
+    "wrongAccountTitle": "Je i kyçur me një llogari tjetër",
+    "wrongAccount": "Kjo ftesë iu dërgua dikujt tjetër. Kyçu me llogarinë e ftuar për ta pranuar."
+  },
+  "homeDetail": {
+    "shareLinkMessage": "Bashkohu me shtëpinë time",
+    "youLabel": "Ti"
+  },
+  "joinLink": {
+    "signInHome": "Hyr për t'u bashkuar me këtë shtëpi.",
+    "signInList": "Hyr për t'u bashkuar me këtë listë.",
+    "signInLink": "Hyr për ta hapur këtë link.",
+    "staleHome": "Ky link ftese për shtëpinë ka skaduar. Kërko një link të ri për t'u bashkuar.",
+    "staleList": "Ky link ftese për listën ka skaduar. Kërko një link të ri për t'u bashkuar.",
+    "staleLink": "Ky link ftese ka skaduar. Kërko një link të ri për t'u bashkuar.",
+    "title": "Hap lidhjen",
+    "invalidTitle": "Lidhja nuk u gjet",
+    "invalidDescription": "Kjo lidhje është e pavlefshme ose ka skaduar."
+  },
+  "collaboratorRoles": {
+    "viewer": "Shikues",
+    "shopper": "Blerës",
+    "contributor": "Kontribues",
+    "editor": "Redaktor"
+  },
+  "onBoarding": {
+    "defaultPantryName": "Qilari i kuzhinës",
+    "defaultShoppingListName": "Blerjet javore"
+  },
+  "filteredPantry": {
+    "lowStockTitle": "Artikuj me stok të ulët",
+    "expiringTitle": "Artikuj që po skadojnë",
+    "expiredTitle": "Artikuj të skaduar"
+  },
+  "moveToPantry": {
+    "cannotAddBody": "Nuk keni leje të shtoni artikuj në qilarët e {{home}}. Kërkojini pronarit të shtëpisë t'ju japë qasje, ose kaloni në një shtëpi ku mund të shtoni."
+  },
+  "pantryScreen": {
+    "noHomeTitle": "Asnjë shtëpi ende",
+    "noHomeDescription": "Krijo ose bashkohu me një shtëpi për të ndjekur ushqimin"
+  },
+  "storageState": {
+    "AMBIENT": "Qilar",
+    "FROZEN": "Ngrirje",
+    "NONE": "Asnjë",
+    "REFRIGERATED": "Frigorifer"
+  },
+  "packageSize": {
+    "unitRequired": "Zgjidh nga lista njësinë e madhësisë.",
+    "wholePackages": "Paketat numërohen të plota: 1, 2, 3…"
+  },
+  "biometricSetup": {
+    "authRequiredTitle": "Kërkohet autentifikimi",
+    "authRequiredMessage": "Autentifikimi biometrik kërkohet për të aktivizuar këtë cilësim.",
+    "setupFailedTitle": "Konfigurimi dështoi",
+    "setupFailedGenericMessage": "Konfigurimi biometrik dështoi. Mund ta aktivizosh më vonë te Cilësimet.",
+    "title": "Aktivizo hyrjen me {{type}}",
+    "description": "Përdor {{authType}} për t'u kyçur shpejt dhe sigurt pa pasur nevojë të fusësh fjalëkalimin çdo herë.",
+    "setupLater": "Konfiguro më vonë",
+    "benefitQuickAccess": "Qasje e shpejtë dhe e sigurt",
+    "benefitNoPassword": "Pa fjalëkalim",
+    "benefitEnhancedSecurity": "Siguri e shtuar",
+    "footer": "Mund ta aktivizosh gjithmonë më vonë te Cilësimet"
+  },
+  "postLoginBiometric": {
+    "title": "Të konfigurojmë hyrjen me {{type}}?",
+    "description": "Përdor {{authType}} për një hyrje më të shpejtë dhe më të sigurt herën tjetër. Mund ta aktivizosh më vonë te Cilësimet nëse ndërron mendje."
+  },
+  "appearance": {
+    "densityCompact": "Kompakte",
+    "densityComfortable": "Komode",
+    "densitySpacious": "E gjerë",
+    "fontSmall": "Më të vogla",
+    "fontDefault": "Njësoj",
+    "fontLarge": "Më të mëdha",
+    "fontExtraLarge": "Maksimale"
+  },
+  "dietaryProfile": {
+    "diets": {
+      "pescetarian": "Peshkatariane",
+      "lactoVegetarian": "Lakto-vegjetariane",
+      "ovoVegetarian": "Ovo-vegjetariane",
+      "primal": "Primale"
+    },
+    "intolerances": {
+      "egg": "Vezë"
+    },
+    "avoidTitle": "Ushqimet që shmang",
+    "avoidSheetTitle": "Shmang një ushqim",
+    "avoidSeverity": {
+      "preference": "Shmang",
+      "intolerance": "Intolerancë",
+      "allergy": "Alergji"
+    }
+  },
+  "biometricPrompt": {
+    "keychainTitle": "Shkyç të dhënat e ruajtura",
+    "saveTitle": "Ruaj hyrjen në këtë pajisje",
+    "useManualLogin": "Hyr manualisht"
+  },
+  "receipts": {
+    "saved": {
+      "scanAnother": "Skano një faturë tjetër"
+    }
+  },
+  "recipes": {
+    "dairyFree": "Pa bulmet",
+    "difficultyLabel": {
+      "MEDIUM": "Mesatare"
+    },
+    "diet": {
+      "GLUTEN_FREE": "Pa gluten",
+      "KETO": "Keto",
+      "PALEO": "Paleo",
+      "VEGAN": "Vegan",
+      "VEGETARIAN": "Vegjetarian",
+      "WHOLE30": "Whole30"
+    },
+    "religiousDiet": {
+      "HALAL": "Hallall",
+      "KOSHER": "Kosher"
+    },
+    "healthGoal": {
+      "DIABETIC_FRIENDLY": "I përshtatshëm për diabetikët",
+      "HEART_HEALTHY": "I shëndetshëm për zemrën",
+      "HIGH_PROTEIN": "I lartë në proteina",
+      "LOW_CARB": "I ulët në karbohidrate",
+      "LOW_SODIUM": "I ulët në natrium",
+      "SUGAR_FREE": "Pa sheqer"
+    },
+    "intolerance": {
+      "DAIRY": "Bulmet",
+      "FISH": "Peshk",
+      "GLUTEN": "Gluten",
+      "GRAIN": "Drithëra",
+      "PEANUT": "Kikirikë",
+      "SEAFOOD": "Fruta deti",
+      "SESAME": "Susam",
+      "SHELLFISH": "Guaskorë",
+      "SOY": "Soja",
+      "TREE_NUT": "Arra",
+      "WHEAT": "Grurë"
+    },
+    "macroCarbohydrates": "Karbohidrate",
+    "macroFiber": "Fibra",
+    "macroSugar": "Sheqer",
+    "macroSodium": "Natrium"
+  },
+  "nutritionSummary": {
+    "macroFat": "Yndyrë"
+  },
+  "nutrition": {
+    "noData": "Nuk ka të dhëna ushqyese",
+    "servingSize": "Madhësia e racionit",
+    "nutrient": {
+      "totalFat": "Yndyrna gjithsej",
+      "saturatedFat": "Yndyrna të ngopura",
+      "transFat": "Yndyrna trans",
+      "addedSugars": "Sheqerna të shtuar",
+      "cholesterol": "Kolesterol",
+      "vitaminD": "Vitamina D"
+    },
+    "category": {
+      "macro": "Makronutrientë",
+      "vitamin": "Vitamina",
+      "mineral": "Minerale"
+    }
+  },
+  "nutritionHighlights": {
+    "lowFat": "Pak yndyrë",
+    "goodFiber": "Burim fibrash",
+    "lowSugar": "Pak sheqer",
+    "highSodium": "Shumë natrium",
+    "iron": "Hekur",
+    "calcium": "Kalcium",
+    "potassium": "Kalium"
+  },
+  "addItemForm": {
+    "tabs": {
+      "basics": "Bazat",
+      "product": "Produkti"
     }
   }
 }

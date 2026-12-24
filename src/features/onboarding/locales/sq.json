@@ -9,10 +9,8 @@
     "setupError": "Ndodhi një gabim gjatë konfigurimit",
     "settingUpTitle": "Po përgatisim kuzhinën tënde…",
     "setupFailedTitle": "Nuk arritëm ta përfundojmë konfigurimin",
-    "defaultPantryName": "Qilari i kuzhinës",
     "defaultHomeName": "Shtëpia – {{name}}",
     "defaultHomeNameNoName": "Shtëpia ime",
-    "defaultShoppingListName": "Blerjet javore",
     "staplesAssumedBasics": "Supozojmë se ke kripë, piper, vaj, miell dhe sheqer.",
     "addItemSingular": "Shto {{count}} artikull",
     "addItemPlural": "Shto {{count}} artikuj",
@@ -70,9 +68,10 @@
     "addMoreStores": "Shto dyqane të tjera",
     "yourStores": "Dyqanet e tua: {{names}}",
     "yourStoresAndMore_one": "Dyqanet e tua: {{names}} dhe {{count}} tjetër",
-    "yourStoresAndMore_other": "Dyqanet e tua: {{names}} dhe {{count}} të tjera"
-  },
-  "onboarding": {
+    "yourStoresAndMore_other": "Dyqanet e tua: {{names}} dhe {{count}} të tjera",
     "progress": "Hapi {{step}} nga {{total}}"
+  },
+  "createHome": {
+    "pantryFailedBody": "Krijimi i qilarit dështoi, por mund ta krijosh më vonë te cilësimet."
   }
 }

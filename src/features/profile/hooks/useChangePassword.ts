@@ -27,7 +27,7 @@ export type ChangePasswordOutcome =
  * a transport error whose copy names the wait.
  */
 export function useChangePassword() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const userId = useAccountUser()?.id;
   const [changePassword] = useMutation(ChangePasswordDocument);
 

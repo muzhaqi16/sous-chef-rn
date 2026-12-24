@@ -11,7 +11,7 @@ import type { TranslationKey } from '#i18n';
  */
 export const DENSITY_META: Record<
   DensityPreference,
-  { multiplier: number; labelKey: TranslationKey }
+  { multiplier: number; labelKey: TranslationKey<'common'> }
 > = {
   [DensityPreference.COMPACT]: {
     multiplier: 0.85,
@@ -29,7 +29,7 @@ export const DENSITY_META: Record<
 
 export const FONT_SCALE_META: Record<
   FontScalePreference,
-  { multiplier: number; labelKey: TranslationKey }
+  { multiplier: number; labelKey: TranslationKey<'common'> }
 > = {
   [FontScalePreference.SM]: {
     multiplier: 0.9,

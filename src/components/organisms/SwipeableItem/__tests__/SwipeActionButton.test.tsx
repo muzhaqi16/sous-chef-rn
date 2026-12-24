@@ -12,14 +12,14 @@ describe('the revealed tray', () => {
       {
         key: 'edit',
         icon: 'create-outline',
-        labelKey: 'labels.edit',
+        label: 'Edit',
         onPress: onEdit,
         haptic: false,
       },
       {
         key: 'delete',
         icon: 'trash-outline',
-        labelKey: 'labels.delete',
+        label: 'Delete',
         onPress: jest.fn(),
         haptic: false,
       },

@@ -7,7 +7,7 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -16,6 +16,8 @@ import {
   UpdateBrandListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
 import { BrandListsScreen } from '../BrandListsScreen';
+
+const t = translateIn('profile');
 
 const BOYCOTT: BrandListSeed = {
   id: 'l-boycott',

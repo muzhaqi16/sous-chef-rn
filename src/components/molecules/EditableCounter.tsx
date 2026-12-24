@@ -15,6 +15,7 @@ import {
   type QuantityNotation,
 } from '#utils/formatQuantity';
 import { Label } from '#components/atoms/Label';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { Text } from '#components/atoms/Text';
 
@@ -29,7 +30,7 @@ interface EditableCounterProps {
   step?: number;
   disabled?: boolean;
   required?: boolean;
-  /** How a stepped value is written; `decimal` for a field whose parser rejects `/`. */
+  /** How a stepped value is written; `decimal` for a field whose parser takes no `/`. */
   notation?: QuantityNotation;
   testID?: string;
   /** The field, for a host that focuses it; attached in a sheet or out. */
@@ -58,7 +59,16 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   submitBehavior,
   onSubmitEditing,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
+  const field = useLabelledField({
+    label,
+    required,
+    error,
+    accessibilityLabel: label
+      ? t('a11y.valueSuffix', { label })
+      : t('a11y.quantityValue'),
+    accessibilityHint: t('editableCounter.hint'),
+  });
   const [isFocused, setIsFocused] = useState(false);
   // `error` last so an invalid value stays visibly invalid while focused —
   // the focus ring would otherwise paint over the thing being reported.
@@ -95,10 +105,7 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
     selectTextOnFocus: true,
     textAlign: 'center',
     accessible: true,
-    accessibilityLabel: label
-      ? t('a11y.valueSuffix', { label })
-      : t('a11y.quantityValue'),
-    accessibilityHint: t('editableCounter.hint'),
+    ...field.inputProps,
     testID,
     returnKeyType,
     submitBehavior,
@@ -108,7 +115,11 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   return (
     <View>
       <View style={variantStyles.labelled}>
-        {label ? <Label required={required}>{label}</Label> : null}
+        {label ? (
+          <Label required={required} {...field.labelProps}>
+            {label}
+          </Label>
+        ) : null}
         {/* Not one accessible element: that hides the field from VoiceOver,
             so a value could only be stepped, never typed. */}
         <View style={variantStyles.container}>
@@ -128,6 +139,10 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
           <QuantityTextInput
             ref={node => assignRef(ref, node)}
             {...inputProps}
+            takesFractions={notation !== 'decimal'}
+            // Between the steppers of a half-width counter it would leave no
+            // room for "1 1/4".
+            slashKey="above"
           />
 
           <IconButton

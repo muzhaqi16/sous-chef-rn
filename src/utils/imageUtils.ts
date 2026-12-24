@@ -201,10 +201,13 @@ export function toImagePerspective(
  * hardcoded table puts "Nutrition" inside otherwise-Spanish UI. An unrecognised
  * provider perspective falls back to its capitalized raw form.
  */
-export function getPerspectiveLabel(perspective: string, t: Translate): string {
+export function getPerspectiveLabel(
+  perspective: string,
+  t: Translate<'common'>,
+): string {
   // `ItemPhoto.perspective` is a server String, so only the copy knows the set.
   const key = `itemPhotos.perspective.${perspective}`;
-  return isTranslationKey(key)
+  return isTranslationKey(key, 'common')
     ? t(key)
     : perspective.charAt(0).toUpperCase() + perspective.slice(1);
 }

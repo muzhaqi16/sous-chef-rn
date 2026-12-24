@@ -10,7 +10,7 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
  * the server's ordering optimistically is the duplication worth avoiding.
  */
 export function useMarkPrimaryItemImage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const [markPrimaryItemImage, { loading }] = useMutation(
     MarkItemImageAsPrimaryDocument,
   );

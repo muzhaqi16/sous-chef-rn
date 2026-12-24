@@ -11,8 +11,10 @@ import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkP
 import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ItemPhotoViewer } from '../ItemPhotoViewer';
+
+const t = translateIn('catalog');
 
 const photo = (id: string, overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   id,

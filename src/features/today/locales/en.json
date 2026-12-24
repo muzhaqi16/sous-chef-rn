@@ -14,17 +14,24 @@
     "householdHint": "Switch or manage households",
     "tutorialHouseholdTitle": "Tap to manage homes",
     "tutorialHouseholdSubtitle": "Switch between homes or manage home settings",
-    "householdFallback": "Your Home",
+    "householdFallback": "Your home",
     "gettingStarted": {
       "title": "Getting started",
       "progress": "{{done}} of {{total}} done",
       "hide": "Hide Getting started",
       "start": "Start",
+      "startStep": "Start: {{step}}",
+      "stepDone": "{{step}}, done",
       "stock": "Stock your pantry",
-      "shop": "Shop from your list",
+      "shop": "Put your shopping in the pantry",
       "cook": "Cook from your pantry",
       "allDoneTitle": "That’s the basics covered",
       "allDoneBody": "Everything else is a tap away from here."
     }
+  },
+  "pantryScreen": {
+    "expiringCount": "{{count}} expiring",
+    "expiredCount": "{{count}} expired",
+    "lowStockCount": "{{count}} low stock"
   }
 }

@@ -19,12 +19,12 @@ export const StorageStateControl: React.FC<StorageStateControlProps> = ({
   value,
   onChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const storageStateLabel: Record<StorageState, string> = {
-    AMBIENT: t('labels.storageAmbient'),
+    AMBIENT: t('storageState.AMBIENT'),
     REFRIGERATED: t('storageState.REFRIGERATED'),
-    FROZEN: t('labels.storageFrozen'),
+    FROZEN: t('storageState.FROZEN'),
     NONE: '',
   };
 

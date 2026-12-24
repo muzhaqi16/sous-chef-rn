@@ -53,7 +53,7 @@ export const RecipeFormScreen: React.FC<
   const captureId = route.params?.captureId;
   const isEditMode = !!recipeId;
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { goBack } = useAppNavigation();
   // The editors open on what they edit: absent, a new line.
   const [ingredientEditor, setIngredientEditor] = useState<{

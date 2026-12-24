@@ -34,7 +34,7 @@ const CookingPreferencesForm: React.FC<CookingPreferencesFormProps> = ({
   onSave,
   initialValues,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const [saving, setSaving] = useState(false);
   const stored = initialValues?.maxCookTimeMinutes;
   const {

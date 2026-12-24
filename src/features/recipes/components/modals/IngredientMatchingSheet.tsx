@@ -85,7 +85,7 @@ export const IngredientMatchingSheet: React.FC<
   onClose,
   confirmLoading,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const readingSystem = useReadingSystem();
   // Nothing included: the cook can still be recorded, deducting nothing.
   const recordsOnly = matchSummary.included === 0;

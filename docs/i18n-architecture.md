@@ -9,9 +9,9 @@ Two ways, differing only by whether you are in a component:
 
 ```ts
 import { useTranslation } from '#i18n'; // components and hooks
-const { t } = useTranslation();
+const { t } = useTranslation('pantry'); // the file's own feature
 
-import { t } from '#i18n'; // module scope: services, utilities,
+import { t } from '#i18n'; // module scope, shared copy: services, utilities,
 // mutation onError handlers
 ```
 
@@ -28,11 +28,31 @@ boundary. Both take i18next's interpolation and plural options —
 English fallback, as a second argument or as `defaultValue`: the key resolves in
 every locale (`sous-chef/no-t-default-value`).
 
+### Namespaces
+
+Each feature's copy is an i18next namespace named for its folder, and the shared
+copy is `common`:
+
+```ts
+const { t } = useTranslation('pantry'); // a component or hook
+const t = translateIn('pantry'); // module scope
+```
+
+`fallbackNS: 'common'` finds shared copy by its plain key from any namespace
+(`t('labels.cancel')`), and the types follow: a pantry `t` takes pantry's keys and
+`common`'s, never another feature's. `TranslationKey<'pantry'>`,
+`KeyUnder<'moveToPantry', 'pantry'>`, `TranslateFn<'pantry'>` and
+`isTranslationKey(key, 'pantry')` hold a stored key or a passed `t` the same way.
+A call that names no namespace reads `common`.
+
+No feature declares a key `common` has: the feature's would be read in its place.
+`SharedCopy` (`src/i18n/localeTypes.ts`) refuses one at the core copy.
+
 ### Where copy lives
 
 A feature owns its copy: `src/features/<name>/locales/{en,es,it,sq}.json` holds
 its namespaces, and `src/i18n/locales/` holds only what is shared (`errors`,
-`labels`, `empty`, `navigation`, …). `src/i18n/featureLocales.ts` merges
+`labels`, `empty`, `navigation`, …). `src/i18n/config.ts` registers
 them at init, reading each feature's `locales` from its `manifest.static.ts`
 through `STATIC_FEATURE_REGISTRY` — never the screen-bearing `FEATURE_REGISTRY`,
 which would pull every screen onto the launch path, since `i18n/config` is
@@ -52,15 +72,15 @@ on a `{{appName}}` that renders raw.
 ## Keys are typed
 
 `t` takes a `TranslationKey`: i18next's `ParseKeys` over the English copy,
-declared in `src/i18n/i18next.d.ts` from `src/i18n/localeTypes.ts` (core
-`en.json` intersected with every feature's). A misspelled or removed key does not
+declared in `src/i18n/i18next.d.ts` from `src/i18n/localeTypes.ts` (one
+namespace per file). A misspelled or removed key does not
 compile; a plural key is named without its `_one`/`_other` suffix.
 
 - A field that stores a key for later (`labelKey`, `titleKey`, a
   `Record<Enum, …>` of keys) is typed `TranslationKey` where it is declared, so
   every literal in the table is checked.
 - A key under a known prefix takes `KeyUnder<'prefix'>`; a key built from an enum
-  uses a template literal over it (`` `storageStateShort.${StorageState}` ``),
+  uses a template literal over it (`` `storageState.${StorageState}` ``),
   which proves every value has copy.
 - A key built from data the types cannot see (a server `field`, a refusal code)
   goes through `isTranslationKey(key)`, a runtime check against the loaded copy,
@@ -206,6 +226,7 @@ itself is not checkable — a participle may correctly agree with some other nou
 | `sous-chef/no-rendered-enum`                                                                                                  | a schema enum value on screen, raw or re-cased                                                    |
 | `sous-chef/no-rendered-server-message`                                                                                        | a server error's `message`, or other copy the server writes, on screen                            |
 | `sous-chef/no-t-default-value`                                                                                                | inline English handed to `t` as a fallback                                                        |
+| `sous-chef/copy-from-own-namespace`                                                                                           | a namespace another feature owns                                                                  |
 | `sous-chef/no-module-level-t`                                                                                                 | module-scope `t` used where a component renders                                                   |
 | `no-restricted-imports` on `getI18n` + `no-restricted-syntax` `getI18nCall`                                                   | reaching the i18next instance to translate instead of `t`                                         |
 | `TranslationKey` (`src/i18n/i18next.d.ts`)                                                                                    | a key passed to `t`, or stored in a typed field, that `en.json` does not declare                  |

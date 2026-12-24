@@ -9,9 +9,11 @@ import {
 import { hardwareBack } from '#/test-utils/hardwareBack';
 import { Text } from '#components/atoms/Text';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { UsageConsentPrompt } from '../UsageConsentPrompt';
+
+const t = translateIn('profile');
 
 /** The app, on a device that needs an opt-in and has no answer unless said. */
 const openApp = (

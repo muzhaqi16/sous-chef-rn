@@ -40,8 +40,10 @@ import { isRecord } from '#utils/isRecord';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import { addDaysToKey } from '#domain/dateKey';
 import { todayKey } from '#utils/dateUtils';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useGenerateShoppingList } from '../useGenerateShoppingList';
+
+const t = translateIn('mealPlan');
 
 /**
  * The list is built from the plan and the recipes the device holds, so these

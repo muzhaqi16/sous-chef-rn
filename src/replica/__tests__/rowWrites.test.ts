@@ -1,6 +1,7 @@
 import { Kind } from 'graphql';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { errorService } from '#services/errorService';
+import { isRecord } from '#utils/isRecord';
 import { replicaNow } from '../replicaClock';
 import { RowStore } from '../rowStore';
 import { decodeRow, schemaOf, type RowTable } from '../rowTables';
@@ -35,6 +36,9 @@ const LINE: RowTable<LineRow> = {
   indexes: [],
 };
 
+const idsIn = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map(String) : [];
+
 const MUTATORS: RowMutatorTable = {
   Rename: {
     apply: (edit, { variables }) =>
@@ -43,6 +47,17 @@ const MUTATORS: RowMutatorTable = {
   Tick: {
     apply: (edit, { variables }) =>
       edit.patch(LINE, String(variables.id), { done: true }),
+  },
+  // Relative to what the row holds: a second run over its own result shows.
+  Tag: {
+    apply: (edit, { variables }) => {
+      const id = String(variables.id);
+      const held = edit.read(LINE, id);
+      if (!held) return;
+      edit.patch(LINE, id, {
+        tags: [...(held.tags ?? []), String(variables.tag)],
+      });
+    },
   },
   AddLine: {
     apply: (edit, { variables }) =>
@@ -58,6 +73,22 @@ const MUTATORS: RowMutatorTable = {
   RemoveLine: {
     apply: (edit, { variables }) => edit.remove(LINE, String(variables.id)),
     removes: ({ variables }) => [{ table: 'line', id: String(variables.id) }],
+  },
+  // A batch: the answer names the rows it refused to take away.
+  RemoveLines: {
+    apply: (edit, { variables }) =>
+      idsIn(variables.ids).forEach(id => edit.remove(LINE, id)),
+    removes: ({ variables }) =>
+      idsIn(variables.ids).map(id => ({ table: 'line', id })),
+    keeps: (_write, data) =>
+      idsIn(isRecord(data) ? data.refused : []).map(id => ({
+        table: 'line',
+        id,
+      })),
+  },
+  // Takes the row from view, and leaves what becomes of it to the answer.
+  HideLine: {
+    apply: (edit, { variables }) => edit.remove(LINE, String(variables.id)),
   },
   // Answered with a whole list: what it leaves out is gone on the server.
   Tidy: {
@@ -290,6 +321,98 @@ describe('a pending write', () => {
   });
 });
 
+describe('a server copy that holds a write still waiting', () => {
+  const tagged = (version: number, tags: string[]) =>
+    server({ id: 'a', version, tags });
+  const reachedBy = (id: string) => [{ writeId: id, table: 'line', id: 'a' }];
+
+  it('shows the write once, with the writes the copy lacks over it', () => {
+    const first = write('Tag', { id: 'a', tag: 'dairy' });
+    const second = write('Tag', { id: 'a', tag: 'cold' });
+    rows.begin(first);
+    rows.begin(second);
+
+    rows.applyServer({
+      rows: [tagged(4, ['dairy'])],
+      reached: reachedBy(first.id),
+    });
+    expect(shown('a')?.tags).toEqual(['dairy', 'cold']);
+
+    rows.applyServer({ rows: [tagged(5, ['dairy', 'sale'])] });
+    expect(shown('a')?.tags).toEqual(['dairy', 'sale', 'cold']);
+    expect(rows.holds(first.id)).toBe(true);
+  });
+
+  it('shows it once after a restart, and once its answer lands', () => {
+    const tag = write('Tag', { id: 'a', tag: 'dairy' });
+    rows.begin(tag);
+    rows.applyServer({
+      rows: [tagged(4, ['dairy'])],
+      reached: reachedBy(tag.id),
+    });
+
+    const reopened = new RowWrites(store, [LINE], MUTATORS);
+    reopened.restore([tag]);
+    expect(shown('a')?.tags).toEqual(['dairy']);
+
+    reopened.confirm(tag.id, { line: tagged(4, ['dairy']).row });
+    expect(shown('a')?.tags).toEqual(['dairy']);
+    expect(shadows()).toEqual([]);
+    expect(store.read('SELECT * FROM row_reached')).toEqual([]);
+  });
+
+  it('still shows the write on the rows it has not reached', () => {
+    rows.applyServer({ rows: [server({ id: 'b', version: 1, name: 'Tea' })] });
+    const rename = write('Rename', { id: 'b', name: 'Green tea' });
+    rows.begin(rename);
+
+    rows.applyServer({ reached: reachedBy(rename.id) });
+
+    expect(shown('b')).toMatchObject({ name: 'Green tea' });
+  });
+
+  it('shows the write over a copy from before the version it left', () => {
+    const tag = write('Tag', { id: 'a', tag: 'dairy' });
+    rows.begin(tag);
+
+    rows.applyServer({
+      rows: [tagged(4, [])],
+      reached: [{ writeId: tag.id, table: 'line', id: 'a', version: 5 }],
+    });
+
+    expect(shown('a')?.tags).toEqual(['dairy']);
+  });
+
+  it('shows a row someone put back after the removal, before and after its answer', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.applyServer({
+      rows: [server({ id: 'a', version: 5, name: 'Milk' })],
+      reached: reachedBy(remove.id),
+    });
+    expect(shown('a')).toMatchObject({ version: 5 });
+
+    rows.confirm(remove.id, { line: { __typename: 'Line', id: 'a' } });
+    expect(shown('a')).toMatchObject({ version: 5 });
+    expect(shadows()).toEqual([]);
+  });
+
+  it('keeps a removed row away when the copy no longer holds it', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.applyServer({
+      removed: [{ table: 'line', id: 'a' }],
+      reached: reachedBy(remove.id),
+    });
+    expect(shown('a')).toBeNull();
+
+    rows.confirm(remove.id, { line: { __typename: 'Line', id: 'a' } });
+    expect(shown('a')).toBeNull();
+  });
+});
+
 describe("a write's commit", () => {
   it("lands over the server's copy, not a later write's edit", () => {
     const bless = write('Bless', { id: 'a' });
@@ -389,16 +512,40 @@ describe('a write restored before its rows', () => {
 });
 
 describe('a write that took a row away', () => {
+  const answeredWhole = {
+    line: { __typename: 'Line', id: 'a', version: 4, name: 'Oat milk' },
+  };
+
   it('keeps it when the answer states it', () => {
-    const remove = write('RemoveLine', { id: 'a' });
-    rows.begin(remove);
+    const hide = write('HideLine', { id: 'a' });
+    rows.begin(hide);
     expect(shown('a')).toBeNull();
 
-    rows.confirm(remove.id, {
-      line: { __typename: 'Line', id: 'a', version: 4, name: 'Oat milk' },
-    });
+    rows.confirm(hide.id, answeredWhole);
 
     expect(shown('a')).toMatchObject({ version: 4, name: 'Oat milk' });
+  });
+
+  it('lets it go when the write names it gone, though the answer states it', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.confirm(remove.id, answeredWhole);
+
+    expect(shown('a')).toBeNull();
+  });
+
+  it('shows again only the rows of a batch the answer refused to take', () => {
+    rows.applyServer({ rows: [server({ id: 'b', name: 'Eggs' })] });
+    const remove = write('RemoveLines', { ids: ['a', 'b'] });
+    rows.begin(remove);
+    expect([shown('a'), shown('b')]).toEqual([null, null]);
+
+    rows.confirm(remove.id, { refused: ['b'] });
+
+    expect(shown('a')).toBeNull();
+    expect(shown('b')).toMatchObject({ name: 'Eggs' });
+    expect(shadows()).toEqual([]);
   });
 
   it('lets it go when the answer names only its key', () => {

@@ -1,14 +1,16 @@
 import { object, string, type TestContext } from 'yup';
+import { translateIn } from '#i18n';
 import { number } from '#utils/validation/number';
 import {
   itemNameText,
-  lazyMessage,
   optionalMoneyRule,
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#features/shoppingList/domain/noteLimit';
 import { parseFractionalInput } from '#utils/fractionUtils';
+
+const t = translateIn('shoppingList');
 
 /**
  * A line's stored quantity text the API took before it read only amounts
@@ -81,14 +83,14 @@ export const DIRTY_TRACKED_FIELDS: readonly string[] = Object.keys(
 ).filter(field => field !== 'storeName');
 
 export const shoppingItemSchema = object({
-  itemName: itemNameText(lazyMessage('errors.itemNameRequired')),
+  itemName: itemNameText(() => t('errors.itemNameRequired')),
   // The API reads only an amount: "2", "0.5", "1/3" or "1 1/4".
   quantityInput: string()
     .trim()
-    .required(lazyMessage('shoppingListScreens.pleaseEnterQuantity'))
+    .required(() => t('shoppingListScreens.pleaseEnterQuantity'))
     .test(
       'quantity',
-      lazyMessage('errors.quantityFormat'),
+      () => t('errors.quantityFormat'),
       (value, test) =>
         isStoredText(value, test) || (parseFractionalInput(value) ?? 0) > 0,
     )
@@ -99,13 +101,12 @@ export const shoppingItemSchema = object({
     ),
   unit: string(),
   selectedUnitId: string().nullable(),
-  notes: string().max(
-    MAX_SHOPPING_NOTE_LENGTH,
-    lazyMessage('errors.notesTooLong', { max: MAX_SHOPPING_NOTE_LENGTH }),
+  notes: string().max(MAX_SHOPPING_NOTE_LENGTH, () =>
+    t('errors.notesTooLong', { max: MAX_SHOPPING_NOTE_LENGTH }),
   ),
   category: string(),
-  estimatedPrice: optionalMoneyRule(
-    'shoppingListScreens.invalidEstimatedPrice',
+  estimatedPrice: optionalMoneyRule(() =>
+    t('shoppingListScreens.invalidEstimatedPrice'),
   ),
   priority: number(),
   storeId: string().nullable(),
@@ -117,7 +118,7 @@ export const shoppingItemSchema = object({
   // dropped by both submit paths. Each direction reports on the field to fill.
   netWeight: string().test(
     'net-weight-needs-value',
-    lazyMessage('errors.field.netWeight'),
+    () => t('errors.field.netWeight'),
     (value, context: { parent: NetWeightSiblings }) => {
       if ((value ?? '').trim()) return true;
       return !context.parent.netWeightUnitId;
@@ -127,7 +128,7 @@ export const shoppingItemSchema = object({
   // symbol or name the API does not hold creates a count unit, never a weight.
   netWeightUnit: string().test(
     'net-weight-needs-unit',
-    lazyMessage('labels.pleaseSelectAUnitForTheNetWeight'),
+    () => t('labels.pleaseSelectAUnitForTheNetWeight'),
     (_value, context: { parent: NetWeightSiblings }) => {
       const weight = (context.parent.netWeight ?? '').trim();
       if (!weight) return true;

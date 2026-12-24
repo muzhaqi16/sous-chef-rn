@@ -39,7 +39,7 @@ const RenameHomeForm = ({
   onClose,
   onRename,
 }: Omit<RenameHomeDialogProps, 'visible'>) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const form = useForm({
     resolver: yupResolver(renameHomeSchema),
     defaultValues: { name: currentName },

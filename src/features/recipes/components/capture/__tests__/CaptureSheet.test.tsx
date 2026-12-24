@@ -8,11 +8,13 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { appConfig } from '#config/appConfig';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCapture } from '#features/recipes/hooks/useRecipeCapture';
 import { CreateRecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { CaptureSheet, MAX_CAPTURE_TEXT } from '../CaptureSheet';
+
+const t = translateIn('recipes');
 
 const mockStart = jest.fn();
 

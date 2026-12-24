@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { answerPushAsk } from '#store/accessors';
 import { usePushAskAnswered, useAccountUser } from '#store/useAppStore';
@@ -9,6 +9,8 @@ import { useUnpromptedSlot } from '#hooks/ui/tutorialSession';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { useTurnOnPush } from './useTurnOnPush';
+
+const t = translateIn('notifications');
 
 const EXPIRY_PUSH_ASK = 'expiry_push_ask';
 

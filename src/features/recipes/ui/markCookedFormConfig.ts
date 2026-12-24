@@ -1,7 +1,9 @@
 import { boolean, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import type { TranslationKey } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import { lazyMessage } from '#utils/validation/common';
+
+const t = translateIn('recipes');
 
 export interface MarkCookedFormValues {
   servings: string;
@@ -15,20 +17,24 @@ export interface MarkCookedFormValues {
 // entered. A planned meal's servings are an Int, so a fraction refuses there.
 const cookedSchema = (
   wholeServings: boolean,
-  message: TranslationKey,
+  message: TranslationKey<'recipes'>,
 ): ObjectSchema<MarkCookedFormValues> =>
   object({
     servings: string()
       .defined()
-      .test('servings', lazyMessage(message), value => {
-        if (!value.trim()) return true;
-        const parsed = parseFractionalInput(value);
-        return (
-          parsed !== null &&
-          parsed > 0 &&
-          (!wholeServings || Number.isInteger(parsed))
-        );
-      }),
+      .test(
+        'servings',
+        () => t(message),
+        value => {
+          if (!value.trim()) return true;
+          const parsed = parseFractionalInput(value);
+          return (
+            parsed !== null &&
+            parsed > 0 &&
+            (!wholeServings || Number.isInteger(parsed))
+          );
+        },
+      ),
     shouldDeductFromPantry: boolean().defined(),
     useGranularDeduction: boolean().defined(),
     notes: string().defined(),

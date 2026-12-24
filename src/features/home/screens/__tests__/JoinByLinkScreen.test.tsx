@@ -2,7 +2,7 @@ import { screen, userEvent } from '@testing-library/react-native';
 import { kitTestIDs } from '#components/testIDs';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ShareLinkPreviewDocument } from '#operations/home/home.generated';
 import {
   EdgeServer,
@@ -12,6 +12,8 @@ import {
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
 import { JoinByLinkScreen } from '../JoinByLinkScreen';
+
+const t = translateIn('home');
 
 const open = (code: string, server: EdgeServer) =>
   renderScreenOnDevice(
@@ -34,6 +36,7 @@ describe('JoinByLinkScreen', () => {
   it("routes a home's join code to the JoinHomeByCode screen", async () => {
     const server = opens('HOME_JOIN');
     open('HOME9', server);
+    expect(screen.getByLabelText(t('labels.pleaseWait'))).toBeVisible();
     await server.answered(ShareLinkPreviewDocument);
 
     expect(

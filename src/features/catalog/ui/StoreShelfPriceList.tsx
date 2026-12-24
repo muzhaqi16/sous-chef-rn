@@ -15,7 +15,7 @@ import { catalogTestIDs } from '#features/catalog/testIDs';
 const FIRST_SHOWN = 3;
 
 const PriceRow: React.FC<{ row: StoreShelfPriceRow }> = ({ row }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const notes = [
     row.perBasis,
     row.wasPrice,
@@ -72,7 +72,7 @@ const PriceRow: React.FC<{ row: StoreShelfPriceRow }> = ({ row }) => {
 
 /** Another product of the item's kind: never the cheapest, maybe cheaper. */
 const SimilarRow: React.FC<{ row: SimilarShelfPriceRow }> = ({ row }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   return (
     <View
       style={styles.row}
@@ -115,7 +115,7 @@ function FirstFew<T extends { storeId: string }>({
   render: (item: T) => React.ReactElement;
   showMoreTestID: string;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? items : items.slice(0, FIRST_SHOWN);
   const hidden = items.length - shown.length;
@@ -153,7 +153,7 @@ export const StoreShelfPriceList: React.FC<StoreShelfPriceListProps> = ({
   rows,
   similarRows,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   return (
     <View style={styles.list}>
       <FirstFew

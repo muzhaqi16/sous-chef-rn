@@ -21,7 +21,7 @@ const { width: screenWidth } = Dimensions.get('window');
 const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
 
 export const ProfilePhotoUploadScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack, toImageCrop } = useAppNavigation();
   const { uploadProfilePhoto } = useProfilePhotoUpload();
   const takePendingCroppedImage = useTakePendingCroppedImage();

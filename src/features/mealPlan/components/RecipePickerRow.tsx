@@ -26,7 +26,7 @@ export const RecipePickerRow: React.FC<RecipePickerRowProps> = ({
   onAdd,
   adding = false,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <RowCard>
       <ListItem

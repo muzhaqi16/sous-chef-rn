@@ -23,7 +23,7 @@ import { aRecipe, theSaves } from '#/test-utils/builders/recipe';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { Telemetry } from '#services/telemetry';
 import {
   Diet,
@@ -59,6 +59,8 @@ import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStor
 import { kitTestIDs } from '#components/testIDs';
 import { NeedsAccountError } from '#utils/errors/needsAccountError';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('recipes');
 
 const ME = 'user-1';
 
@@ -785,6 +787,38 @@ describe('without an account', () => {
       t('withoutAccount.leaveBody'),
       expect.any(Array),
     );
+  });
+
+  it('leads with their own recipes, until they search', async () => {
+    const server = await withoutAccount();
+    server.fails(SearchRecipesConnectionDocument, new NeedsAccountError());
+    const ways = () =>
+      screen
+        .getAllByText(
+          new RegExp(
+            `^(${t('recipes.myRecipes')}|${t('withoutAccount.create')})$`,
+          ),
+        )
+        .map(way => way.props.children);
+    expect(ways()).toEqual([
+      t('recipes.myRecipes'),
+      t('withoutAccount.create'),
+    ]);
+    expect(screen.getByText(t('recipes.moreWithAccount'))).toBeVisible();
+
+    searchFor('lasagna');
+    await server.answered(SearchRecipesConnectionDocument);
+    await act(async () => undefined);
+    expect(ways()).toEqual([t('withoutAccount.create')]);
+    expect(screen.getByText(t('withoutAccount.neededTitle'))).toBeVisible();
+  });
+
+  it('opens their own recipes from there', async () => {
+    await withoutAccount();
+
+    fireEvent.press(screen.getByText(t('recipes.myRecipes')));
+
+    expect(screen.getByText(standInText('MyRecipes'))).toBeVisible();
   });
 
   it('searches by name only, since the server matches recipes to the pantry', async () => {

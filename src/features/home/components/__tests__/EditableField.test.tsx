@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, render, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { EditableField } from '../EditableField';
+
+const t = translateIn('home');
 
 const renderField = (onSave: (value: string) => Promise<string | null>) =>
   render(<EditableField label="Home name" value="Casa" onSave={onSave} />);

@@ -1,4 +1,5 @@
 import { boolean, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import type { UnitType } from '#domain/measure';
 import { statesContents } from '#domain/stockAmount';
 import {
@@ -8,7 +9,6 @@ import {
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
   itemNameText,
-  lazyMessage,
   parseMoneyInput,
   quantityRule,
 } from '#utils/validation/common';
@@ -22,6 +22,8 @@ import {
   seedChoice,
   type ReceiptReviewLine,
 } from '../utils/receiptReviewLines';
+
+const t = translateIn('receipts');
 
 /**
  * The line's amount, and what one package holds when it counts packages:
@@ -62,11 +64,11 @@ const parsedQuantity = (value: string) => {
 };
 
 export const receiptLineSchema: ObjectSchema<ReceiptLineFormValues> = object({
-  itemName: itemNameText(lazyMessage('errors.itemNameRequired')),
+  itemName: itemNameText(() => t('errors.itemNameRequired')),
   itemId: string().nullable().defined(),
-  quantityInput: quantityRule('errors.invalidQuantity').test(
+  quantityInput: quantityRule(() => t('errors.invalidQuantity')).test(
     'whole-packages',
-    lazyMessage('packageSize.wholePackages'),
+    () => t('packageSize.wholePackages'),
     (value, context: { parent: ReceiptLineFormValues }) =>
       isWholeWhenSized(
         value,
@@ -83,7 +85,7 @@ export const receiptLineSchema: ObjectSchema<ReceiptLineFormValues> = object({
     .defined()
     .test(
       'size-unit-given',
-      lazyMessage('packageSize.unitRequired'),
+      () => t('packageSize.unitRequired'),
       (value, context: { parent: ReceiptLineFormValues }) =>
         !statesContents(context.parent) || !!value.trim(),
     ),
@@ -94,7 +96,7 @@ export const receiptLineSchema: ObjectSchema<ReceiptLineFormValues> = object({
     .defined()
     .test(
       'paid',
-      lazyMessage('receipts.review.totalNeeded'),
+      () => t('receipts.review.totalNeeded'),
       (value, { options }) => {
         if (value.trim() === '') return true;
         const paid = parseMoneyInput(value);

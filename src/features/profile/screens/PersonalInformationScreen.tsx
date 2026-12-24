@@ -29,7 +29,7 @@ const isProfileVisibility = (value: string): value is ProfileVisibility =>
   VISIBILITIES.has(value);
 
 export const PersonalInformationScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { profile, loading, refetch } = useProfileData();
   const user = useAccountUser();
   const withoutAccount = useUsesWithoutAccount();

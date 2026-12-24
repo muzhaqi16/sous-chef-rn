@@ -6,13 +6,12 @@ import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { Text } from '#components/atoms/Text';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
-import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { Loading } from '#components/molecules/Loading';
 import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
 
 import { useSelectedPantryId, useSelectedHomeId } from '#store/useAppStore';
 import { usePantryItemFormData } from './usePantryItemFormData';
-import type { UnitType } from '#domain/measure';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
@@ -25,19 +24,13 @@ import { QuantitySection } from './QuantitySection';
 import { StorageDetailsSection } from './StorageDetailsSection';
 import { NetWeightSection } from './NetWeightSection';
 import { usePantryItemFormSubmit } from './usePantryItemFormSubmit';
-import {
-  editedAmount,
-  type EditedStack,
-} from '#entities/pantryItem/domain/editedAmount';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   TAB_FIELDS,
   editItemSchema,
-  emptyUnitSelection,
   pantryItemFormValues,
   type EditItemContext,
   type PantryItemFormValues,
-  type UnitSelection,
 } from './pantryItemFormConfig';
 import {
   PAGES,
@@ -46,7 +39,6 @@ import {
 } from '#features/catalog/ui/AddItemForm/fields';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
-import { firstNonBlank } from '#domain/firstNonBlank';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 
 interface PantryItemFormProps {
@@ -61,6 +53,7 @@ const EMPTY_FORM_VALUES: PantryItemFormValues = {
   brandId: '',
   quantityInput: '1',
   unit: '',
+  unitId: '',
   minQuantity: '',
   restockQuantity: '',
   netWeight: '',
@@ -73,21 +66,14 @@ const EMPTY_FORM_VALUES: PantryItemFormValues = {
   notes: '',
 };
 
-const trackingUnitOf = (item: EditedStack): UnitSelection => {
-  const { unit } = editedAmount(item);
-  return { id: unit.id, name: unit.name, symbol: unit.symbol, type: unit.type };
-};
-
 /**
  * Edits an existing pantry item. Edit-only, deliberately: adding goes through
  * `AddToPantrySheet` → `AddDetailsSheet`, and a second create path here would
  * be a second set of cache writes to keep offline-correct.
  */
 export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
-
-  const [pickedUnit, setPickedUnit] = useState<UnitSelection | null>(null);
 
   const [currentPage, setCurrentPage] = useState(0);
   const [tagsExpanded, setTagsExpanded] = useState(false);
@@ -136,12 +122,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
 
   const watchedValues = useWatch({ control });
 
-  const trackingUnit =
-    pickedUnit ??
-    (existingPantryItem
-      ? trackingUnitOf(existingPantryItem)
-      : emptyUnitSelection);
-
   // Dirty, so a newer copy re-seeding the form keeps the pick.
   const handleStorageLocationSelect = (
     locationId: string | null,
@@ -154,18 +134,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     }
   };
 
-  const handleUnitSelected = (
-    unitId: string | null,
-    unitName: string | null,
-    unitType?: UnitType | null,
-    unitSymbol?: string | null,
-  ) => {
-    setPickedUnit({
-      id: unitId,
-      name: unitName,
-      type: unitType ?? null,
-      symbol: unitSymbol ?? null,
-    });
+  const handleUnitSelected = (unitId: string | null) => {
+    setValue('unitId', unitId ?? '', { shouldDirty: true });
   };
 
   // The all-or-nothing net-weight rule reports on `netWeightUnit` while its
@@ -187,8 +157,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     currentPantryId,
     existingPantryItem,
     dirtyFields: dirtyFields,
-    trackingUnit,
-    netWeightUnitId: firstNonBlank(watchedValues.netWeightUnitId) ?? null,
     resolveUnitId,
     reportFieldError: (field, message) => {
       setCurrentPage(PAGES.findIndex(page => TAB_FIELDS[page].includes(field)));
@@ -226,7 +194,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
   if (!existingPantryItem && isUnconfirmed) {
     return shell(
       <View style={styles.state}>
-        <PrimaryActivityIndicator size="large" />
+        <Loading layout="inline" />
       </View>,
       false,
     );

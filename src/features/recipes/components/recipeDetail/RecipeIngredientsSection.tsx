@@ -35,7 +35,7 @@ interface RecipeIngredientsSectionProps {
 export const RecipeIngredientsSection: React.FC<
   RecipeIngredientsSectionProps
 > = ({ ingredients, household, shopping, compact }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const showPrices = useBudgetAndPricesEnabled();
 
   const addLabel = (label: string) =>

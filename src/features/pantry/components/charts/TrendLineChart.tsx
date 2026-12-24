@@ -28,7 +28,6 @@ interface TrendLineChartProps {
   showArea?: boolean;
   color?: string;
   title?: string;
-  subtitle?: string;
 }
 
 export const TrendLineChart: React.FC<TrendLineChartProps> = ({
@@ -37,9 +36,8 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
   showArea = true,
   color,
   title,
-  subtitle,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { theme } = useUnistyles();
   const lineColor = color ?? theme.colors.primary;
 
@@ -69,11 +67,6 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
       {!!title && (
         <Text role="bodyStrong" style={styles.title}>
           {title}
-        </Text>
-      )}
-      {!!subtitle && (
-        <Text role="caption" tone="secondary" style={styles.subtitle}>
-          {subtitle}
         </Text>
       )}
       <View style={{ height }}>
@@ -133,10 +126,6 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
 const styles = StyleSheet.create(theme => ({
   title: {
     marginBottom: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
-  },
-  subtitle: {
-    marginBottom: theme.spacing.sm,
     paddingHorizontal: theme.spacing.sm,
   },
 }));

@@ -11,12 +11,14 @@ import {
 import type { Seed } from '#/test-utils/builders/seed';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
 import { clockAt } from '#/test-utils/clockAt';
+
+const t = translateIn('mealPlan');
 
 const TODAY = new Date();
 
@@ -75,9 +77,9 @@ describe('AddToMealPlanSheet', () => {
   it('asks for the day and the meal on the plan it adds to', () => {
     openSheet(new EdgeServer(), thisWeek);
 
-    expect(screen.getByText('Add to Meal Plan')).toBeTruthy();
+    expect(screen.getByText('Add to meal plan')).toBeTruthy();
     expect(screen.getByText('Date')).toBeTruthy();
-    expect(screen.getByText('Meal Type')).toBeTruthy();
+    expect(screen.getByText('Meal type')).toBeTruthy();
     for (const meal of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
       expect(screen.getByText(meal)).toBeTruthy();
     }

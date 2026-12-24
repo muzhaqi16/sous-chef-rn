@@ -10,7 +10,7 @@ import {
   LeaveHomeDocument,
   DeleteHomeDocument,
 } from '#operations/home/home.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { createRemoveFromParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import {
   settleMutation,
@@ -22,6 +22,8 @@ import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
 import { forgetHome } from '../offline/forgetHome';
 import { useHomeJoinLink } from '../offline/joinLinkWrites';
 import { useUpdateMembership } from '../offline/membershipWrites';
+
+const t = translateIn('home');
 
 const removeFromInvites = createRemoveFromParentConnectionUpdater(
   'Home',

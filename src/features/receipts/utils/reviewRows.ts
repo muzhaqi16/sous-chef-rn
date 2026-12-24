@@ -84,7 +84,7 @@ const shownSizeUnitOf = (
 export function reviewRowSubtitle(
   row: ReceiptReviewRow,
   matchFailed: boolean,
-  t: TranslateFn,
+  t: TranslateFn<'receipts'>,
   unitNamedBy: UnitNamedBy,
 ): string {
   const { choice } = row;
@@ -150,7 +150,7 @@ export function reviewSectionTitle(
   section: ReviewSection,
   count: number,
   matchFailed: boolean,
-  t: TranslateFn,
+  t: TranslateFn<'receipts'>,
 ): string {
   switch (section) {
     case 'toAdd':

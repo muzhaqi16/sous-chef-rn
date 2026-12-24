@@ -7,7 +7,7 @@ import { Text } from '#components/atoms/Text';
 
 /** The recipe's description under "About"; none, nothing. */
 export const RecipeAbout: React.FC<{ summary?: string }> = ({ summary }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   if (!summary) return null;
   return (
     <View>

@@ -5,8 +5,10 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { InlineFolderChooser } from '../InlineFolderChooser';
+
+const t = translateIn('recipes');
 
 const onSelect = jest.fn();
 const onCreateFolder = jest.fn();
@@ -35,9 +37,9 @@ describe('InlineFolderChooser', () => {
   it('tells a screen reader which folder is chosen', () => {
     renderChooser();
     expect(
-      screen.getByRole('button', { name: t('labels.noFolder') }),
-    ).toBeSelected();
-    expect(screen.getByRole('button', { name: 'Dinner' })).not.toBeSelected();
+      screen.getByRole('radio', { name: t('labels.noFolder') }),
+    ).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Dinner' })).not.toBeChecked();
   });
 
   it('creates a folder under the trimmed name and closes the row', async () => {

@@ -11,9 +11,7 @@
     "shareWith": "Ndaj me",
     "personal": "Personale",
     "orCreateFromTemplate": "Ose krijo nga një shabllon",
-    "nameRequiredTitle": "Kërkohet emri",
     "nameRequiredMessage": "Shkruaj një emër për planin e vakteve.",
-    "startDateRequiredTitle": "Kërkohet data e fillimit",
     "startDateRequiredMessage": "Zgjidh një datë fillimi.",
     "failedToCreate": "Nuk u krijua dot plani i vakteve.",
     "needsThePlan": "Ky plan nuk është ende në këtë pajisje. Lidhu me internetin për ta ngarkuar.",
@@ -31,6 +29,7 @@
     "searchAllRecipes": "Kërko «{{query}}» në të gjitha recetat",
     "yourRecipes": "Recetat e tua",
     "noSavedRecipes": "Ende nuk ka receta",
+    "typeANameInstead": "Shkruaj emrin e një vakti te kërkimi për ta shtuar pa recetë.",
     "noResults": "Asnjë recetë nuk përputhet me kërkimin tënd",
     "addRecipeFailed": "Shtimi i recetës dështoi. Provo sërish."
   },
@@ -76,15 +75,15 @@
     "trackNutritionDesc": "Krahaso këtë plan me profilin tënd dietik",
     "generatedLists": "Listat e gjeneruara",
     "deletePlanLabel": "Fshi planin",
-    "deletingLabel": "Po fshihet...",
-    "deletePlanDesc": "Hiq përgjithmonë këtë plan vaktesh"
+    "deletePlanDesc": "Hiq përgjithmonë këtë plan vaktesh",
+    "editNeedsRole": "Vetëm pronari, administratorët dhe anëtarët e shtëpisë mund ta bëjnë këtë.",
+    "deleteNeedsRole": "Vetëm pronari i planit, ose pronari a një administrator i shtëpisë, mund ta fshijë."
   },
   "addToMealPlan": {
     "title": "Shto në planin e vakteve",
     "dateLabel": "Data"
   },
   "duplicatePlan": {
-    "duplicating": "Po dublohet...",
     "duplicate": "Dublo",
     "currentPlanLabel": "Plani aktual",
     "newNameLabel": "Emri i ri i planit",
@@ -96,7 +95,6 @@
     "someSkipped_other": "{{count}} vakte u lanë jashtë sepse nuk emërtojnë as recetë as veten."
   },
   "generateShoppingList": {
-    "generating": "Po gjenerohet...",
     "generate": "Gjenero",
     "sharedWithHome": "Lista e blerjeve do të ndahet me {{name}}",
     "checkPantry": "Kontrollo disponueshmërinë në qilar",
@@ -141,8 +139,7 @@
     "title": "Shfleto modelet",
     "searchPlaceholder": "Kërko modele...",
     "noTemplates": "Nuk u gjet asnjë model",
-    "categoryAll": "Të gjitha",
-    "offline": "Modelet nuk janë të disponueshme jashtë linje. Rilidhu për t'i shfletuar."
+    "categoryAll": "Të gjitha"
   },
   "templateCard": {
     "usedTimes": "Përdorur {{count}} herë"
@@ -176,9 +173,7 @@
     "addMeal": "Shto vakt",
     "updateMeal": "Përditëso vaktin",
     "itemSummary": "Dita {{day}} · {{meal}} · {{servings}} racione",
-    "nameRequiredTitle": "Emri i detyrueshëm",
     "nameRequiredMessage": "Vendos një emër për modelin.",
-    "itemNameRequiredTitle": "Emri i vaktit i detyrueshëm",
     "itemNameRequiredMessage": "Vendos një emër për vaktin.",
     "failedToCreate": "Modeli nuk u krijua",
     "failedToSave": "Modeli nuk u ruajt",
@@ -196,21 +191,6 @@
     "searchPlaceholder": "Kërko plane",
     "filterActive": "Aktivë",
     "personalSubtitle": "Personal"
-  },
-  "macroTargets": {
-    "caloriesRange": "Kaloritë duhet të jenë midis {{min}} dhe {{max}}",
-    "proteinRange": "Proteinat duhet të jenë midis {{min}}g dhe {{max}}g",
-    "carbsRange": "Karbohidratet duhet të jenë midis {{min}}g dhe {{max}}g",
-    "fatRange": "Yndyrnat duhet të jenë midis {{min}}g dhe {{max}}g",
-    "updateFailed": "Nuk u përditësuan dot objektivat e makrove",
-    "title": "Objektivat e makrove",
-    "subtitle": "Cakto objektivat e tua ditore të ushqyerjes (opsionale)",
-    "dailyCalories": "Kalori ditore (kcal)",
-    "caloriesPlaceholder": "p.sh. 2000",
-    "proteinPlaceholder": "p.sh. 150",
-    "carbsPlaceholder": "p.sh. 200",
-    "fat": "Yndyrna (g)",
-    "fatPlaceholder": "p.sh. 70"
   },
   "mealTemplateActions": {
     "planCreated": "Plani i vakteve u krijua nga modeli!",
@@ -255,5 +235,31 @@
     "reasonWellRated": "E vlerësuar mirë",
     "reasonNew": "Diçka e re për të provuar",
     "notChecked": "Përbërësit nuk u kontrolluan"
+  },
+  "nutritionSummary": {
+    "title": "Përmbledhje ushqyese",
+    "kcalPerDay": "{{count}} kcal/ditë",
+    "kcalPerServing": "{{count}} kcal për racion",
+    "dayUnknown": "Pa të dhëna ushqyese",
+    "dayBasis": "Një racion nga çdo vakt",
+    "dayCoverage": "Kalori të njohura për {{known}} nga {{total}} vakte",
+    "dailyAverages": "Mesataret ditore të planit",
+    "planTotals": "Totalet e planit",
+    "totalMeals": "Vakte gjithsej",
+    "mealsWithNutritionData": "Vakte me të dhëna ushqyese",
+    "goalProgress": "Përparimi i objektivit",
+    "unitKcal": "kcal",
+    "unitGrams": "g",
+    "coverage": "{{count}} ({{percent}}%)"
+  },
+  "nutritionGoal": {
+    "noneSet": "Ende pa objektiva ushqimore",
+    "setGoals": "Cakto objektivat",
+    "overallScore": "Pikë e përgjithshme",
+    "scoreFormat": "{{score}}/100",
+    "statusOnTarget": "Në objektiv",
+    "statusUnder": "Nën",
+    "statusOver": "Mbi",
+    "labelFatG": "Yndyrë (g)"
   }
 }

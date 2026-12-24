@@ -26,6 +26,7 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
+import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
 import { useToday } from '#hooks/app/useToday';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { PantryItemQuantitySection } from '#features/pantry/components/PantryItemQuantitySection';
@@ -42,7 +43,7 @@ const PantryItemDetailContent: React.FC<
     itemId: string;
   }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   useScreenTransition('PantryItemDetail');
   const itemId = route.params.itemId;
   const {
@@ -108,6 +109,10 @@ const PantryItemDetailContent: React.FC<
       ),
   });
 
+  const freezeStack = useFreezeStack();
+  const handleFreeze = () => {
+    void freezeStack(itemId);
+  };
   const handleEdit = () => {
     toPantryItem({ itemId });
   };
@@ -235,11 +240,14 @@ const PantryItemDetailContent: React.FC<
             : undefined
         }
       >
-        <PantryItemQuantitySection item={item} quantityText={quantityText} />
+        <PantryItemQuantitySection
+          item={item}
+          quantityText={quantityText}
+          onFreeze={permissions.canEditItems ? handleFreeze : undefined}
+        />
         <PantryItemInfoSections
           itemId={itemId}
           item={item}
-          quantityText={quantityText}
           data={data}
           actions={actions}
           canEdit={permissions.canEditItems}
@@ -264,7 +272,7 @@ const PantryItemDetailContent: React.FC<
 };
 
 export const PantryItemDetail: typeof PantryItemDetailContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

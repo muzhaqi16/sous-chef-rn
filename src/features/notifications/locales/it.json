@@ -94,7 +94,7 @@
         "RECIPE_COOKED": "Ricetta cucinata",
         "RECIPE_SAVED": "Ricetta salvata",
         "LIST_REMINDER": "Promemoria della spesa",
-        "SHARED_LIST_CHANGED": "Modifiche a una lista condivisa",
+        "SHARED_LIST_CHANGED": "Lista della spesa aggiornata",
         "MEAL_PLAN_REMINDER": "I pasti di oggi",
         "COOKING_REMINDER": "È ora di cucinare",
         "RECIPE_RECOMMENDATIONS": "Ricette per la tua dispensa",
@@ -171,9 +171,13 @@
         "listReminder_other": "In {{listName}} ci sono {{count}} articoli da comprare",
         "listReminderEmpty": "Il tuo promemoria per {{listName}}",
         "listReminderGeneric": "Hai un promemoria per la lista della spesa",
-        "sharedListChanged_one": "{{names}} ha modificato {{listName}}",
-        "sharedListChanged_other": "{{names}} hanno modificato {{listName}}",
-        "sharedListChangedNoActor": "{{listName}} ha nuove modifiche",
+        "sharedListChanged_one": "{{names}} ha modificato \"{{listName}}\"",
+        "sharedListChanged_other": "{{names}} hanno modificato \"{{listName}}\"",
+        "sharedListChangedOnce_one": "{{names}} ha fatto 1 modifica a \"{{listName}}\"",
+        "sharedListChangedOnce_other": "{{names}} hanno fatto 1 modifica a \"{{listName}}\"",
+        "sharedListChangedMany_one": "{{names}} ha fatto {{changeCount}} modifiche a \"{{listName}}\"",
+        "sharedListChangedMany_other": "{{names}} hanno fatto {{changeCount}} modifiche a \"{{listName}}\"",
+        "sharedListChangedNoActor": "\"{{listName}}\" ha nuove modifiche",
         "mealPlanReminder": "In programma oggi: {{names}}",
         "mealPlanReminderCount_one": "{{count}} pasto in programma oggi",
         "mealPlanReminderCount_other": "{{count}} pasti in programma oggi",
@@ -223,5 +227,8 @@
     "urgent": "🚨 Urgenti",
     "yesterday": "Ieri",
     "older": "Meno recenti"
+  },
+  "invitationAcceptance": {
+    "unavailableHere": "Apri questo invito dalla sua notifica, o dall'email che ti abbiamo inviato, per accettarlo."
   }
 }

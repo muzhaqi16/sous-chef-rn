@@ -1,4 +1,4 @@
-import { t as tGlobal, useTranslation } from '#i18n';
+import { translateIn, useTranslation } from '#i18n';
 import { HomeType } from '#graphql/generated/schemaTypes';
 import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { defaultPantryOf } from '#domain/homePantries';
@@ -24,6 +24,8 @@ import {
   useSetUserPreference,
   useUser,
 } from '#store/useAppStore';
+
+const tGlobal = translateIn('onboarding');
 
 /** How setting up ended: ready, or refused with the reason to show. */
 export type OnboardingSetupOutcome =
@@ -157,7 +159,7 @@ export function startOnboardingSetup(
  * created with default names where they do not, with no form to fill.
  */
 export function useOnboardingSetup() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const user = useUser();
   const userId = user?.id;
   const hasUnverifiedEmail = useHasUnverifiedEmail();

@@ -22,7 +22,7 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
   CollaboratorRole,
@@ -37,6 +37,8 @@ import {
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { shoppingListDetailScreens } from '../registration';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('shoppingList');
 
 /** The list's settings, where sharing is opened from. */
 const SETTINGS = { name: 'ListSettings', params: { listId: 'sl1' } } as const;
@@ -117,7 +119,8 @@ function answerAlert(label: string) {
   act(() => onPress());
 }
 
-const roleChip = (role: TranslationKey) => screen.queryByText(t(role));
+const roleChip = (role: TranslationKey<'shoppingList'>) =>
+  screen.queryByRole('button', { name: t(role) });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -211,6 +214,23 @@ describe('the owner', () => {
     expect(screen.getByText('alex@example.com')).toBeTruthy();
     expect(screen.getByText('kim@example.com')).toBeTruthy();
     expect(screen.queryByText('gone@example.com')).not.toBeOnTheScreen();
+  });
+
+  it('shows a member whose role this build does not know', () => {
+    openShare(
+      sharedList({
+        collaborators: [
+          {
+            personId: 'u6',
+            email: 'new@example.com',
+            role: 'STEWARD' as CollaboratorRole,
+          },
+        ],
+      }),
+    );
+
+    expect(screen.getByText('new@example.com')).toBeTruthy();
+    expect(screen.getByText(t('labels.unknown'))).toBeTruthy();
   });
 
   it('removes a member once confirmed', async () => {

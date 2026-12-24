@@ -22,7 +22,7 @@ import { personName } from '#utils/formatters/memberFormatters';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
 export const AcceptInvite: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   const route = useRoute();
   const { token } = (route.params ?? {}) as {

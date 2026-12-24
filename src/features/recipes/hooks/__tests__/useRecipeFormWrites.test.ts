@@ -31,9 +31,11 @@ import {
 import { useAuthoredRecipeList } from '#features/recipes/offline/recipeData';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
+
+const t = translateIn('recipes');
 
 /**
  * An edit is one write: the fields and the ingredient list under the version

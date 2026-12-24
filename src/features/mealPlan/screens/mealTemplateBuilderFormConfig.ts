@@ -1,10 +1,7 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
+import { translateIn } from '#i18n';
 import type { FieldNamesMarkedBoolean } from 'react-hook-form';
-import {
-  commaTagsRule,
-  lazyMessage,
-  parseCommaTags,
-} from '#utils/validation/common';
+import { commaTagsRule, parseCommaTags } from '#utils/validation/common';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { startingServings } from '#domain/servings';
 import {
@@ -22,6 +19,8 @@ import type {
 } from '#entities/mealPlan/domain/mealTemplate';
 import { DEFAULT_PLAN_SERVINGS } from './createMealPlanFormConfig';
 import { MAX_TEMPLATE_TAGS } from '#domain/entryLimits';
+
+const t = translateIn('mealPlan');
 
 /** The template itself. */
 export interface TemplateFormValues {
@@ -62,7 +61,7 @@ interface ItemMeal {
 export const templateSchema: ObjectSchema<TemplateFormValues> = object({
   name: string()
     .trim()
-    .required(lazyMessage('mealTemplateBuilder.nameRequiredMessage')),
+    .required(() => t('mealTemplateBuilder.nameRequiredMessage')),
   category: mixed<TemplateCategory>().oneOf(TEMPLATE_CATEGORIES).required(),
   defaultServings: string().defined(),
   description: string().defined(),
@@ -79,9 +78,7 @@ export const templateItemSchema: ObjectSchema<TemplateItemFormValues> = object({
     .when('itemRecipeId', {
       is: (recipeId: string) => !recipeId,
       then: schema =>
-        schema.required(
-          lazyMessage('mealTemplateBuilder.itemNameRequiredMessage'),
-        ),
+        schema.required(() => t('mealTemplateBuilder.itemNameRequiredMessage')),
     }),
   itemRecipeId: string().defined(),
   itemRecipeName: string().defined(),

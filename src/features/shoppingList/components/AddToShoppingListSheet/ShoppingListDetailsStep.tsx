@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { Controller } from 'react-hook-form';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
@@ -29,13 +30,14 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#features/shoppingList/domain/noteLimit';
 
 interface ShoppingListDetailsStepProps {
   shoppingListId: string | undefined;
   prefilledItemName?: string;
-  /** Refetch used by the add hook's cache-update fallback (suggestions list). */
-  /** Return to the search step of the parent sheet. */
+  /** `back` when it opened from the search, `close` when the sheet opened here. */
+  leading: 'back' | 'close';
+  /** What the leading button does. */
   onClose: () => void;
   /** Item was created — the parent closes the whole sheet. */
   onSuccess: () => void;
@@ -48,8 +50,14 @@ interface ShoppingListDetailsStepProps {
  */
 export const ShoppingListDetailsStep: React.FC<
   ShoppingListDetailsStepProps
-> = ({ shoppingListId, prefilledItemName = '', onClose, onSuccess }) => {
-  const { t } = useTranslation();
+> = ({
+  shoppingListId,
+  prefilledItemName = '',
+  leading,
+  onClose,
+  onSuccess,
+}) => {
+  const { t } = useTranslation('shoppingList');
   // Off, the line is added with no price.
   const showPrices = useBudgetAndPricesEnabled();
   const insets = useSafeAreaInsets();
@@ -61,20 +69,7 @@ export const ShoppingListDetailsStep: React.FC<
     handleSubmit,
     setFocus,
     errors,
-    values: {
-      itemName,
-      quantityInput,
-      unit,
-      notes,
-      category,
-      estimatedPrice,
-      brand,
-      brandId,
-      netWeightUnitId,
-      priority,
-      storeId,
-      storeName,
-    },
+    values: { unit, category, brand, priority, storeName },
     setFieldValue,
     buildUnitInput,
     parseNetWeightInput,
@@ -107,29 +102,30 @@ export const ShoppingListDetailsStep: React.FC<
   };
 
   // `handleSubmit` runs the schema first and only calls this on a valid form;
-  // an invalid one renders its message on the offending field instead.
-  const handleSave = handleSubmit(() => {
+  // an invalid one renders its message on the offending field instead. The
+  // values it hands over are the form's; `values` is the last render's.
+  const handleSave = handleSubmit(submitted => {
     const netWeightValue = parseNetWeightInput();
     void executeWithLoadingState(
       async () => {
         const unitData = await buildUnitInput();
         const added = await addItem({
-          itemName,
-          quantityInput,
-          unitName: unit || undefined,
+          itemName: submitted.itemName,
+          quantityInput: submitted.quantityInput,
+          unitName: submitted.unit || undefined,
           unitId: unitData.unit?.id ?? undefined,
-          notes: notes || undefined,
-          category: category || undefined,
-          estimatedPrice: (showPrices && estimatedPrice) || undefined,
-          brandName: brand.trim() || undefined,
-          brandId: brandId ?? undefined,
+          notes: submitted.notes || undefined,
+          category: submitted.category || undefined,
+          estimatedPrice: (showPrices && submitted.estimatedPrice) || undefined,
+          brandName: submitted.brand.trim() || undefined,
+          brandId: submitted.brandId ?? undefined,
           // The add sends a weight only with its unit, and the schema
           // refuses either without the other.
           netWeight: netWeightValue,
-          netWeightUnitId: netWeightUnitId ?? undefined,
-          priority,
-          preferredStoreId: storeId ?? undefined,
-          preferredStoreName: storeName || undefined,
+          netWeightUnitId: submitted.netWeightUnitId ?? undefined,
+          priority: submitted.priority,
+          preferredStoreId: submitted.storeId ?? undefined,
+          preferredStoreName: submitted.storeName || undefined,
         });
         // A refusal was alerted by the hook; the form stays open with its input.
         if (added) onSuccess();
@@ -141,20 +137,23 @@ export const ShoppingListDetailsStep: React.FC<
 
   return (
     <View style={styles.container} testID={shoppingListTestIDs.addSheetDetails}>
-      <SheetHeader
-        title={t('labels.addItem')}
-        onClose={onClose}
-        leadingTestID={shoppingListTestIDs.addSheetCancelButton}
-        titleTestID={shoppingListTestIDs.addSheetTitle}
-        confirm={{
-          onPress: () => {
-            void handleSave();
-          },
-          accessibilityLabel: t('labels.add'),
-          loading: saving,
-          testID: shoppingListTestIDs.addSheetSubmitButton,
-        }}
-      />
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t('labels.addItem')}
+          leading={leading}
+          onClose={onClose}
+          leadingTestID={shoppingListTestIDs.addSheetCancelButton}
+          titleTestID={shoppingListTestIDs.addSheetTitle}
+          confirm={{
+            onPress: () => {
+              void handleSave();
+            },
+            accessibilityLabel: t('labels.add'),
+            loading: saving,
+            testID: shoppingListTestIDs.addSheetSubmitButton,
+          }}
+        />
+      </SheetHeaderSlot>
 
       <BottomSheetFormScrollView
         // Named so a test can scroll a field into view. The unit picker sits in
@@ -188,15 +187,6 @@ export const ShoppingListDetailsStep: React.FC<
               testID={shoppingListTestIDs.addSheetNameInput}
             />
           )}
-        />
-
-        <BrandAutocompleteField
-          variant="modal"
-          label={t('labels.brand')}
-          value={brand}
-          onChangeText={text => setFieldValue('brand', text)}
-          onBrandSelected={handleBrandSelected}
-          placeholder={t('shoppingListScreens.brandPlaceholder')}
         />
 
         <CategoryAutocompleteField
@@ -277,6 +267,15 @@ export const ShoppingListDetailsStep: React.FC<
             )}
           />
         </FieldRow>
+
+        <BrandAutocompleteField
+          variant="modal"
+          label={t('labels.brand')}
+          value={brand}
+          onChangeText={text => setFieldValue('brand', text)}
+          onBrandSelected={handleBrandSelected}
+          placeholder={t('shoppingListScreens.brandPlaceholder')}
+        />
 
         {showPrices ? (
           <Controller

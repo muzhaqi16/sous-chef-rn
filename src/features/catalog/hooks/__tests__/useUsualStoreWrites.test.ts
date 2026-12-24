@@ -18,7 +18,7 @@ import {
 } from '#/test-utils/builders/store';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { storeChoiceName, type StoreChoice } from '#domain/stores';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { isRecord } from '#utils/isRecord';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
@@ -30,6 +30,8 @@ import {
 } from '../useUsualStoreWrites.generated';
 import { useUsualStores } from '../useUsualStores';
 import { useUsualStoreWrites } from '../useUsualStoreWrites';
+
+const t = translateIn('catalog');
 
 const BANKSVILLE: UsualStoreSeed = {
   store: { id: 's1', name: 'Giant Eagle Banksville' },

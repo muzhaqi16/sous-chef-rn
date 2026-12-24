@@ -1,4 +1,5 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
+import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
@@ -6,6 +7,7 @@ import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
+  aMealTemplate,
   aPlannedMeal,
   noMealPlans,
 } from '#/test-utils/builders/mealPlan';
@@ -23,7 +25,7 @@ import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { fromDateKey, toDateKey } from '#domain/dateKey';
@@ -32,6 +34,7 @@ import { clockAt } from '#/test-utils/clockAt';
 import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {
+  CreateMealPlanDocument,
   CreateMealPlanItemDocument,
   DeleteMealPlanDocument,
   UpdateMealPlanItemDocument,
@@ -40,9 +43,14 @@ import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTempl
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
+import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
+import { navigationRef } from '#services/NavigationService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { pullToRefresh } from '#/test-utils/pullToRefresh';
+
+const t = translateIn('mealPlan');
+const tRecipes = translateIn('recipes');
 
 const ME = 'user-1';
 const TODAY = new Date();
@@ -108,7 +116,12 @@ async function openPlans(
     'MealPlan',
     { name: 'MealPlanMain' },
     {
-      screens: { RecipeDetail: standIn, WeekPlanner: standIn },
+      screens: {
+        RecipeDetail: standIn,
+        WeekPlanner: standIn,
+        DietaryProfile: standIn,
+        CreateMealPlan: mealPlanDetailScreens.CreateMealPlan,
+      },
       seed: [
         anAccount({ id: ME }),
         aRecipe({ id: 'recipe-1', name: 'Lasagna', servings: 4 }),
@@ -137,18 +150,33 @@ const inputsSent = (server: EdgeServer, document: DocumentNode) =>
 const mintedIdOf = ({ input }: { input?: unknown }) =>
   isRecord(input) && typeof input.id === 'string' ? input.id : '';
 
+/** A server that makes each plan it is sent, for the person who sent it. */
+const creatingPlans = () =>
+  new EdgeServer().answersFrom(CreateMealPlanDocument, variables => ({
+    createMealPlan: {
+      __typename: 'CreateMealPlanPayload',
+      mealPlan: {
+        ...(isRecord(variables.input) ? variables.input : {}),
+        user: { id: ME },
+        createdBy: { id: ME },
+      },
+    },
+  }));
+
 /** The add-meal sheet's search field, shown while the sheet is open. */
 const addMealSearch = () =>
   screen.queryByPlaceholderText(t('addMealSheet.searchPlaceholder'));
 
 /** The cook sheet's confirm, shown while the sheet is open. */
 const cookConfirm = () =>
-  screen.queryByRole('button', { name: t('markCookedModal.markCooked') });
+  screen.queryByRole('button', {
+    name: tRecipes('markCookedModal.markCooked'),
+  });
 
 /** The cook sheet's servings field, which offers the meal's three. */
 const cookServings = () =>
   screen.getByPlaceholderText(
-    t('markCookedModal.servingsPlaceholderPrefix', { count: 3 }),
+    tRecipes('markCookedModal.servingsPlaceholderPrefix', { count: 3 }),
   );
 
 /** Opens the plan's settings from its header. */
@@ -161,6 +189,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   useStore.setState({
     selectedMealPlanId: null,
+    pendingTabAdd: null,
     isOnline: true,
     apiReachable: true,
   });
@@ -221,12 +250,79 @@ describe('the meal plan tab', () => {
     );
   });
 
-  it('points at starting a plan when there is none', async () => {
-    await openPlans(new EdgeServer(), { plans: noMealPlans });
+  describe('with no plan', () => {
+    const NAME = 'Week one';
+    const createScreen = () =>
+      screen.queryByTestId(mealPlanTestIDs.createScreen);
+    const typeName = (user: ReturnType<typeof userEvent.setup>) =>
+      user.type(screen.getByTestId(mealPlanTestIDs.createNameInput), NAME);
 
-    expect(screen.getByText(t('mealPlanEmpty.title'))).toBeVisible();
-    await pressAdd();
-    expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.addNeedsPlan'));
+    it('starts one from the +, saying why, then asks for the meal once', async () => {
+      const server = await openPlans(creatingPlans(), { plans: noMealPlans });
+      const user = userEvent.setup();
+
+      await pressAdd();
+      expect(screen.getByText(t('mealPlan.addNeedsPlan'))).toBeVisible();
+      await typeName(user);
+      await user.press(screen.getByLabelText(t('labels.save')));
+      await server.answered(CreateMealPlanDocument);
+      await act(async () => undefined);
+
+      expect(createScreen()).toBeNull();
+      expect(screen.getByText(NAME)).toBeVisible();
+      expect(addMealSearch()).toBeVisible();
+      expect(useStore.getState().pendingTabAdd).toBeNull();
+    });
+
+    it('asks for the meal after a plan made from a template too', async () => {
+      await openPlans(creatingPlans(), {
+        plans: noMealPlans,
+        seed: [aMealTemplate({ id: 'template-1' })],
+      });
+      const user = userEvent.setup();
+
+      await pressAdd();
+      const form = within(screen.getByTestId(mealPlanTestIDs.createScreen));
+      await user.press(form.getByText(t('mealPlan.orCreateFromTemplate')));
+      await user.press(screen.getByText('Weeknights'));
+      await user.press(
+        screen.getByTestId(mealPlanTestIDs.templatePreviewConfirmButton),
+      );
+      await act(async () => undefined);
+
+      expect(createScreen()).toBeNull();
+      expect(addMealSearch()).toBeVisible();
+    });
+
+    it('starts one for an add Today handed over, and drops the add when closed', async () => {
+      useStore
+        .getState()
+        .setPendingTabAdd({ tab: 'MealPlan', actionKey: 'meal' });
+      await openPlans(new EdgeServer(), { plans: noMealPlans });
+      expect(screen.getByText(t('mealPlan.addNeedsPlan'))).toBeVisible();
+
+      act(() => navigationRef.goBack());
+      await act(async () => undefined);
+
+      expect(screen.getByText(t('mealPlanEmpty.title'))).toBeVisible();
+      expect(createScreen()).toBeNull();
+      expect(useStore.getState().pendingTabAdd).toBeNull();
+    });
+
+    it('asks for no meal after a plan created for its own sake', async () => {
+      const server = await openPlans(creatingPlans(), { plans: noMealPlans });
+      const user = userEvent.setup();
+
+      await user.press(screen.getByText(t('mealPlanEmpty.createFirst')));
+      expect(screen.queryByText(t('mealPlan.addNeedsPlan'))).toBeNull();
+      await typeName(user);
+      await user.press(screen.getByLabelText(t('labels.save')));
+      await server.answered(CreateMealPlanDocument);
+      await act(async () => undefined);
+
+      expect(screen.getByText(NAME)).toBeVisible();
+      expect(addMealSearch()).toBeNull();
+    });
   });
 
   // Plans the feed has not brought are not "no plan yet".
@@ -237,6 +333,7 @@ describe('the meal plan tab', () => {
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeVisible();
     await pressAdd();
     expect(toastService.info).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
+    expect(screen.queryByTestId(mealPlanTestIDs.createScreen)).toBeNull();
   });
 
   it('leaves the nutrition out without an account', async () => {
@@ -246,6 +343,103 @@ describe('the meal plan tab', () => {
     expect(screen.getByText('Lasagna')).toBeTruthy();
     expect(screen.queryByText(t('mealPlanMain.nutritionNotHeld'))).toBeNull();
   });
+
+  it("sums one serving of each of the picked day's meals, and says when some are unknown", async () => {
+    const serving = (id: string, calories: number | null) => ({
+      node: {
+        id,
+        usedPantryItems: [],
+        nutrition: {
+          calories,
+          proteinGrams: null,
+          carbsGrams: null,
+          fatGrams: null,
+        },
+      },
+    });
+    const mealOn = (id: string, day: Date) =>
+      aPlannedMeal({ id, plannedOn: toDateKey(day), customMealName: id });
+    const server = await openPlans(
+      new EdgeServer().answers(MealPlanFiguresDocument, {
+        mealPlan: {
+          id: 'plan-1',
+          mealPlanItemsConnection: {
+            edges: [
+              serving('mpi-1', 500),
+              serving('soup', 120),
+              serving('salad', null),
+              serving('other-day', 900),
+            ],
+          },
+        },
+      }),
+      {
+        plans: planOf('own', [
+          LASAGNA,
+          mealOn('soup', TODAY),
+          mealOn('salad', TODAY),
+          mealOn('other-day', addDays(TODAY, 1)),
+        ]),
+      },
+    );
+    await server.answered(MealPlanFiguresDocument);
+
+    // Lasagna is planned for three; the day still counts one serving of it.
+    await userEvent
+      .setup()
+      .press(
+        screen.getByText(t('nutritionSummary.kcalPerServing', { count: 620 })),
+      );
+
+    expect(
+      screen.getByText(
+        t('nutritionSummary.dayCoverage', { known: 2, total: 3 }),
+      ),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ['their own goals, and opens them', 'dp-1', true],
+    ["someone else's goals, with no way to set them", 'dp-2', false],
+  ])(
+    'gives no score with no goal set: %s',
+    async (_whose, dietaryProfileId, theirs) => {
+      const server = await openPlans(
+        new EdgeServer().answers(MealPlanFiguresDocument, {
+          mealPlan: {
+            id: 'plan-1',
+            nutritionGoalProgress: {
+              overallScore: 0,
+              caloriesProgress: null,
+              proteinProgress: null,
+              carbsProgress: null,
+              fatProgress: null,
+            },
+          },
+        }),
+        {
+          plans: aMealPlan({
+            id: 'plan-1',
+            ...WEEK,
+            dietaryProfileId,
+            meals: [LASAGNA],
+          }),
+          seed: [anAccount({ id: ME, dietaryProfile: { id: 'dp-1' } })],
+        },
+      );
+      await server.answered(MealPlanFiguresDocument);
+      const user = userEvent.setup();
+      await user.press(screen.getByText(t('nutritionSummary.title')));
+
+      expect(screen.getByText(t('nutritionGoal.noneSet'))).toBeTruthy();
+      expect(screen.queryByText(t('nutritionGoal.overallScore'))).toBeNull();
+      const setGoals = screen.queryByText(t('nutritionGoal.setGoals'));
+      expect(!!setGoals).toBe(theirs);
+      if (!setGoals) return;
+      await user.press(setGoals);
+      expect(screen.getByText(standInText('DietaryProfile'))).toBeTruthy();
+    },
+  );
 
   // The figures are the server's: offline they say so, never zeros.
   it('shows the meals offline, and says the nutrition shows once online', async () => {
@@ -272,6 +466,39 @@ describe('the meal plan tab', () => {
     expect(
       screen.getByLabelText(t('calendarToggle.collapseToWeek')),
     ).toBeTruthy();
+  });
+});
+
+/** Turns the phone, as the system reports it. */
+const turnTo = (width: number, height: number) =>
+  act(() => {
+    const size = { width, height, scale: 2, fontScale: 1 };
+    Dimensions.set({ window: size, screen: size });
+  });
+
+describe('the calendar and the meals', () => {
+  const upright = Dimensions.get('window');
+  afterEach(() => {
+    turnTo(upright.width, upright.height);
+  });
+
+  it('scroll as one on a phone on its side, keeping the day picked', async () => {
+    await openPlans();
+    const dayId = mealPlanTestIDs.weekStripDay(toDateKey(TODAY));
+    const inTheList = () =>
+      within(screen.getByTestId(mealPlanTestIDs.dayMealList)).queryByTestId(
+        dayId,
+      );
+    turnTo(411, 915);
+    expect(inTheList()).toBeNull();
+
+    turnTo(915, 411);
+    expect(inTheList()).toBeSelected();
+    expect(screen.getByText('Lasagna')).toBeVisible();
+
+    turnTo(411, 915);
+    expect(inTheList()).toBeNull();
+    expect(screen.getByTestId(dayId)).toBeSelected();
   });
 });
 
@@ -628,7 +855,7 @@ describe('a meal', () => {
         .accessibilityLabel,
     ).toBe(t('a11y.markIncomplete'));
     expect(toastService.success).toHaveBeenCalledWith(
-      t('recipes.markedCookedNotDeducted'),
+      tRecipes('recipes.markedCookedNotDeducted'),
     );
   });
 });
@@ -679,7 +906,7 @@ describe('a planned meal, without an account', () => {
     await user.press(cookConfirm()!);
     expect(
       screen.queryByRole('button', {
-        name: t('ingredientMatching.skipReview'),
+        name: tRecipes('ingredientMatching.skipReview'),
       }),
     ).toBeNull();
     await user.press(screen.getByTestId(recipesTestIDs.cookReviewConfirm));
@@ -689,7 +916,7 @@ describe('a planned meal, without an account', () => {
         .accessibilityLabel,
     ).toBe(t('a11y.markIncomplete'));
     expect(toastService.success).toHaveBeenCalledWith(
-      t('recipes.deductedFromPantry', { count: 1 }),
+      tRecipes('recipes.deductedFromPantry', { count: 1 }),
     );
     expect(server.requestsFor(MarkRecipeAsCookedDocument)).toEqual([]);
 

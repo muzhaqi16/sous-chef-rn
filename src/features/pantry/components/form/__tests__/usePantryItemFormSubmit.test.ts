@@ -14,7 +14,7 @@ import {
 import { theReference } from '#/test-utils/builders/reference';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
 import {
@@ -25,14 +25,13 @@ import {
   ChangePantryItemUnitDocument,
   PantryItemUnitChangePreviewDocument,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
-import type {
-  PantryItemFormValues,
-  UnitSelection,
-} from '../pantryItemFormConfig';
+import type { PantryItemFormValues } from '../pantryItemFormConfig';
 import {
   usePantryItemFormSubmit,
   type UsePantryItemFormSubmitParams,
 } from '../usePantryItemFormSubmit';
+
+const t = translateIn('pantry');
 
 type Params = UsePantryItemFormSubmitParams;
 
@@ -41,11 +40,8 @@ const KG: UnitSeed = { symbol: 'kg', type: 'WEIGHT' };
 const PIECE: UnitSeed = { symbol: 'pc' };
 const DOZEN: CountedUnitSeed = { symbol: 'doz', of: 'pc', factor: 12 };
 
-/** A unit as the person picked it in the form. */
-const selection = (unit: UnitSeed): UnitSelection => {
-  const { id, name, symbol, type } = aUnit(unit);
-  return { id, name, symbol, type };
-};
+/** A unit's id, as the form holds the one picked. */
+const picked = (unit: UnitSeed) => aUnit(unit).id;
 
 /** A unit as a unit change's preview names it: by id. */
 const previewUnit = ({ symbol }: UnitSeed) => ({ id: aUnit({ symbol }).id });
@@ -143,12 +139,17 @@ interface Setup extends Partial<Params> {
   server?: EdgeServer;
   /** What a typed unit resolves to, by what was typed. */
   units?: Record<string, string>;
+  /** The unit the form holds picked: the milk's own unless stated. */
+  unitId?: string;
+  netWeightUnitId?: string;
 }
 
 function renderSave({
   stack,
   server = taking(),
   units = {},
+  unitId = picked(LITRE),
+  netWeightUnitId = '',
   ...over
 }: Setup = {}) {
   const fakes = {
@@ -165,8 +166,6 @@ function renderSave({
         currentPantryId: 'p1',
         existingPantryItem: withItsUnit(usePantryItem('milk')),
         dirtyFields: {},
-        trackingUnit: selection(LITRE),
-        netWeightUnitId: null,
         resolveUnitId: fakes.resolveUnitId,
         reportFieldError: fakes.reportFieldError,
         onSuccess: fakes.onSuccess,
@@ -186,7 +185,12 @@ function renderSave({
   );
   /** Starts a save, as the Save button does. */
   const start = (values: Partial<PantryItemFormValues> = {}) =>
-    result.current.handleSave({ ...FORM, ...values });
+    result.current.handleSave({
+      ...FORM,
+      unitId,
+      netWeightUnitId,
+      ...values,
+    });
   return {
     ...fakes,
     server,
@@ -324,7 +328,7 @@ describe('the amount', () => {
   ])('of pieces %s is stated in the dozen', async (_case, stack, dirty) => {
     const form = renderSave({
       stack: { unit: PIECE, ...stack },
-      trackingUnit: selection(DOZEN),
+      unitId: picked(DOZEN),
       dirtyFields: { quantityInput: true, ...dirty },
     });
 
@@ -508,7 +512,7 @@ describe('a unit change', () => {
     const form = renderSave({
       server: changing({ quantity: 0.999996, unit: LITRE }, KG, { after: 1 }),
       stack: { quantity: 0.999996 },
-      trackingUnit: selection(KG),
+      unitId: picked(KG),
       dirtyFields: { unit: true },
     });
 
@@ -546,7 +550,7 @@ describe('a unit change', () => {
       server: changing({ quantity: 2, unit: LITRE }, KG, {
         refusedField: 'packageSize',
       }),
-      trackingUnit: selection(KG),
+      unitId: picked(KG),
       dirtyFields: { unit: true },
       netWeightUnitId: 'unit-oz',
     });
@@ -573,7 +577,7 @@ describe('a unit change', () => {
         displayAmount: { value: 1, unit: 'doz' },
       },
       server: changing({ quantity: 12, unit: PIECE }, PIECE),
-      trackingUnit: selection(PIECE),
+      unitId: picked(PIECE),
       dirtyFields: { unit: true },
     });
 
@@ -590,7 +594,7 @@ describe('a unit change', () => {
   it('saves the other edits once made, never the unit itself', async () => {
     const form = renderSave({
       server: milkToKg(),
-      trackingUnit: selection(KG),
+      unitId: picked(KG),
       dirtyFields: { unit: true, notes: true },
     });
 
@@ -610,7 +614,7 @@ describe('a unit change', () => {
   it('saves nothing else, and keeps the form open, when not made', async () => {
     const form = renderSave({
       server: milkToKg(),
-      trackingUnit: selection(KG),
+      unitId: picked(KG),
       dirtyFields: { unit: true, notes: true },
     });
 
@@ -626,7 +630,7 @@ describe('a unit change', () => {
   it('resolves a typed unit before changing to it', async () => {
     const form = renderSave({
       server: changing({ quantity: 2, unit: LITRE }, { symbol: 'stick' }),
-      trackingUnit: { id: null, name: null, symbol: null, type: null },
+      unitId: '',
       units: { sticks: 'unit-stick' },
     });
 
@@ -641,7 +645,7 @@ describe('a unit change', () => {
 
   it('reports a typed unit it cannot resolve on its field, sending nothing', async () => {
     const form = renderSave({
-      trackingUnit: { id: null, name: null, symbol: null, type: null },
+      unitId: '',
     });
 
     await form.save({ unit: 'sticks of' });

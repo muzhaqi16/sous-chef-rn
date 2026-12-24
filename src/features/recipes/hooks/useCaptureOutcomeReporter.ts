@@ -11,7 +11,7 @@ import { useRecipeSummaryReader } from '#entities/recipe/recipeData';
  * recipe to open, a partial read to finish, or why nothing was read.
  */
 export function useCaptureOutcomeReporter() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { toRecipeDetail, toRecipeCreate } = useNavigationIntents();
   const { settle, markIncomplete } = useRecipeCaptureActions();
   const readSummary = useRecipeSummaryReader();

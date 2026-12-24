@@ -23,6 +23,7 @@ import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
+import { formatRating } from '#utils/formatters/number';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { formatWeekdayMonthDay } from '#utils/formatters/date';
 
@@ -40,7 +41,7 @@ interface PlannerNightCardProps {
   onPick: (day: string) => void;
 }
 
-function reasonText(reason: DinnerReason, t: Translate): string {
+function reasonText(reason: DinnerReason, t: Translate<'mealPlan'>): string {
   switch (reason.kind) {
     case 'usesExpiring':
       return t('labels.usesExpiringSoon', {
@@ -82,12 +83,12 @@ const ProposedDinner: React.FC<
   onSwap,
   onNotForMe,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { recipe, averageRating } = dinner;
   const time = recipe.totalTimeMinutes
     ? t('labels.min', { count: recipe.totalTimeMinutes })
     : null;
-  const rating = averageRating?.toFixed(1);
+  const rating = averageRating === null ? null : formatRating(averageRating);
   const reason = reasonText(dinnerReason(dinner), t);
   return (
     <ListItem
@@ -156,7 +157,7 @@ const ProposedDinner: React.FC<
 const HandPickedDinner: React.FC<
   DinnerRowProps & { picked: PickedDinner; onPick: (day: string) => void }
 > = ({ day, picked: { meal }, onOpenRecipe, onPick }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const recipeId = 'recipeId' in meal ? meal.recipeId : null;
   const { card } = usePlannedRecipe(recipeId);
   const name =
@@ -190,13 +191,18 @@ const OpenNight: React.FC<{ day: string; onPick: (day: string) => void }> = ({
   day,
   onPick,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
     <ListItem
       title={t('weekPlanner.pickDinner')}
       subtitle={t('weekPlanner.noneFits')}
       leftIcon="add"
       onPress={() => onPick(day)}
+      accessibilityLabel={accessibilityLabelOf(
+        t('weekPlanner.pickDinner'),
+        formatWeekdayMonthDay(fromDateKey(day)),
+        t('weekPlanner.noneFits'),
+      )}
       accessibilityHint=""
     />
   );

@@ -6,8 +6,10 @@ import {
   fireEvent,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { MacroTargetsSheet } from '#features/profile/components/MacroTargetsSheet/MacroTargetsSheet';
+
+const t = translateIn('profile');
 
 /** The calories field, by the hint it shows while empty. */
 const calories = () =>
@@ -71,7 +73,7 @@ describe('MacroTargetsSheet', () => {
 
   it('renders the title', () => {
     render(<MacroTargetsSheet {...defaultProps} />);
-    expect(screen.getByText('Macro Targets')).toBeTruthy();
+    expect(screen.getByText('Macro targets')).toBeTruthy();
   });
 
   it('renders description text', () => {
@@ -83,7 +85,7 @@ describe('MacroTargetsSheet', () => {
 
   it('renders all four macro input fields', () => {
     render(<MacroTargetsSheet {...defaultProps} />);
-    expect(screen.getByText('Daily Calories (kcal)')).toBeTruthy();
+    expect(screen.getByText('Daily calories (kcal)')).toBeTruthy();
     expect(screen.getByText('Protein (g)')).toBeTruthy();
     expect(screen.getByText('Carbs (g)')).toBeTruthy();
     expect(screen.getByText('Fat (g)')).toBeTruthy();
@@ -96,7 +98,7 @@ describe('MacroTargetsSheet', () => {
 
   it('renders without initial values', () => {
     render(<MacroTargetsSheet {...defaultProps} initialValues={undefined} />);
-    expect(screen.getByText('Macro Targets')).toBeTruthy();
+    expect(screen.getByText('Macro targets')).toBeTruthy();
   });
 
   it('calls onClose when cancel is pressed', async () => {

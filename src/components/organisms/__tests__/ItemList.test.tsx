@@ -161,7 +161,7 @@ describe('ItemList', () => {
             {
               key: 'delete',
               icon: 'trash-outline',
-              labelKey: 'labels.delete',
+              label: 'Delete',
               onPress: jest.fn(),
             },
           ],

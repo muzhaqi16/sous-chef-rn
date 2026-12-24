@@ -47,7 +47,7 @@ import { SUGGESTION_PREVIEW, useTodayOverview } from './useTodayOverview';
 
 /** The app's first tab: the household's overview and its app-wide controls. */
 export const TodayMain: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('today');
   const {
     toHomeManagement,
     toNotifications,
@@ -343,7 +343,7 @@ export const TodayMain: React.FC = () => {
           <SectionHeaderRow
             title={
               suggestions.fromPantry
-                ? t('recipes.basedOnPantry')
+                ? t('labels.basedOnPantry')
                 : t('labels.recipesToTry')
             }
             action={{

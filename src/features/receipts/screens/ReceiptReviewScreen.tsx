@@ -13,7 +13,7 @@ import { useReceiptReview } from '../hooks/useReceiptReview';
 import { receiptsTestIDs } from '../testIDs';
 
 export const ReceiptReviewScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('receipts');
   const { toPantryMain } = useAppNavigation();
   const exits = useReceiptFlowExits();
   const review = useReceiptReview();

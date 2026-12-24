@@ -166,6 +166,8 @@ const HOSTS_INHERITING_A_GUTTER = [
   'src/features/mealPlan/components/SaveAsTemplateSheet.tsx',
   'src/features/pantry/ui/StockCheckSheet.tsx',
   'src/features/receipts/components/ReceiptLineSheet.tsx',
+  // SaveRecipeSheet and ManageRecipeSheet, both form Sheets.
+  'src/features/recipes/components/TagInput.tsx',
   // PantryItemForm's FormScreen and ShareList's SubScreen, both gutter="page".
   'src/features/pantry/components/form/StorageDetailsSection.tsx',
   'src/features/shoppingList/components/ShareInviteSection.tsx',
@@ -851,6 +853,12 @@ const overrides = [
     },
   },
   {
+    // A test may name the feature whose copy the screen it renders shows.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [...TEST_FILES, '**/__mocks__/**', '**/__perf__/**'],
+    rules: { 'sous-chef/copy-from-own-namespace': 'error' },
+  },
+  {
     // Production `.tsx` only: JSX cannot exist in `.ts`, and test strings are
     // fixtures. Carve-outs belong in eslint/i18n.js, never inline.
     files: ['src/**/*.tsx'],
@@ -937,6 +945,15 @@ const overrides = [
     },
   },
   {
+    // The wrapper IS the mechanism the gesture `Pressable` ban points at.
+    files: ['src/components/atoms/GesturePressable.tsx'],
+    rules: {
+      'no-restricted-imports': restrictedImports({
+        allow: { 'react-native-gesture-handler': ['Pressable'] },
+      }),
+    },
+  },
+  {
     // The two files that DEFINE the '#i18n' entry point.
     files: ['src/i18n/index.ts', 'src/i18n/config.ts'],
     rules: {
@@ -954,17 +971,17 @@ const overrides = [
             name: '#components/atoms/themedComponents',
             importNames: ['Pressable'],
             message:
-              "themedComponents' Pressable is RN's Pressable — inside a Swipeable use RNGH's: import { Pressable } from 'react-native-gesture-handler'.",
+              "themedComponents' Pressable is RN's Pressable — inside a Swipeable use GesturePressable from '#components/atoms/GesturePressable'.",
           },
           {
             name: '#components/atoms/AppPressable',
             message:
-              "AppPressable wraps RN's Pressable — inside a Swipeable use RNGH's Pressable from 'react-native-gesture-handler'.",
+              "AppPressable wraps RN's Pressable — inside a Swipeable use GesturePressable from '#components/atoms/GesturePressable'.",
           },
           {
             name: '#components/atoms/PressableScale',
             message:
-              "PressableScale wraps RN's Pressable — inside a Swipeable use RNGH's Pressable from 'react-native-gesture-handler'.",
+              "PressableScale wraps RN's Pressable — inside a Swipeable use GesturePressable from '#components/atoms/GesturePressable'.",
           },
         ],
       }),
@@ -1085,6 +1102,7 @@ const overrides = [
       'src/components/atoms/Icon.tsx',
       'src/components/molecules/Toast.tsx',
       'src/components/atoms/BottomSheetFormScrollView.tsx',
+      'src/components/atoms/GesturePressable.tsx',
     ],
     rules: {
       'no-restricted-imports': restrictedImports({

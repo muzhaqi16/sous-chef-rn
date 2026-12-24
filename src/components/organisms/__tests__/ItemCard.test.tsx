@@ -48,7 +48,7 @@ describe('ItemCard', () => {
       render(
         <ItemCard
           {...defaultProps}
-          rightActions={[{ key, icon, labelKey, onPress: jest.fn() }]}
+          rightActions={[{ key, icon, label: t(labelKey), onPress: jest.fn() }]}
           testID="item"
         />,
       );

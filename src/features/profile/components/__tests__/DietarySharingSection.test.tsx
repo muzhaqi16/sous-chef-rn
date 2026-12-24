@@ -1,8 +1,10 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { DietarySharingSection } from '../DietarySharingSection';
+
+const t = translateIn('profile');
 
 const onChange = jest.fn().mockResolvedValue(undefined);
 

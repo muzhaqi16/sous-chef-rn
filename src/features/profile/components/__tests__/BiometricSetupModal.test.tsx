@@ -52,7 +52,7 @@ async function open(
   return server;
 }
 
-const button = (name: 'Enable Now' | 'Set up later') =>
+const button = (name: 'Enable now' | 'Set up later') =>
   screen.getByRole('button', { name });
 
 /** Android back, which the OS hands the dialog's Modal, the title's ancestor. */
@@ -78,7 +78,7 @@ describe('BiometricSetupModal', () => {
     await open();
 
     expect(onComplete).toHaveBeenCalledWith(false);
-    expect(screen.queryByRole('button', { name: 'Enable Now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enable now' })).toBeNull();
   });
 
   it('renders the title with Face ID when biometryType is Face ID', async () => {
@@ -102,7 +102,7 @@ describe('BiometricSetupModal', () => {
   it('renders Enable Now and Set up later buttons', async () => {
     await open();
 
-    expect(button('Enable Now')).toBeVisible();
+    expect(button('Enable now')).toBeVisible();
     expect(button('Set up later')).toBeVisible();
   });
 
@@ -119,7 +119,7 @@ describe('BiometricSetupModal', () => {
     const user = userEvent.setup();
     const server = await open();
 
-    await user.press(button('Enable Now'));
+    await user.press(button('Enable now'));
 
     expect(await enrolled(server)).toBe('dc1:issued');
     expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([
@@ -133,8 +133,8 @@ describe('BiometricSetupModal', () => {
       memoryKeychain.hold(EMAIL, 'dc1:secret');
       const user = userEvent.setup();
       const server = await open('settings');
-      expect(button('Enable Now')).toBeVisible();
-      await user.press(button('Enable Now'));
+      expect(button('Enable now')).toBeVisible();
+      await user.press(button('Enable now'));
       await act(async () => undefined);
       return server;
     };
@@ -175,7 +175,7 @@ describe('BiometricSetupModal', () => {
       issuing().holds(IssueDeviceCredentialDocument),
     );
 
-    await user.press(button('Enable Now'));
+    await user.press(button('Enable now'));
     await server.receives(IssueDeviceCredentialDocument);
     androidBack();
     expect(onComplete).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe('BiometricSetupModal', () => {
 
   it('takes Android back as a skip once nothing is running', async () => {
     await open('settings');
-    expect(button('Enable Now')).toBeVisible();
+    expect(button('Enable now')).toBeVisible();
 
     androidBack();
 
@@ -201,7 +201,7 @@ describe('BiometricSetupModal', () => {
     const user = userEvent.setup();
     const server = await open('settings');
 
-    await user.press(button('Enable Now'));
+    await user.press(button('Enable now'));
 
     expect(await enrolled(server)).toBeUndefined();
     expect(alertService.alert).toHaveBeenCalledTimes(1);
@@ -216,7 +216,7 @@ describe('BiometricSetupModal', () => {
     async mode => {
       await open(mode);
 
-      expect(button('Enable Now')).toBeVisible();
+      expect(button('Enable now')).toBeVisible();
       // Every text input shows a display value, an empty one included.
       expect(screen.queryAllByDisplayValue(/.*/)).toEqual([]);
     },

@@ -1,4 +1,5 @@
 import { lazy, mixed, object, string, type InferType } from 'yup';
+import { translateIn } from '#i18n';
 import {
   STOCK_CHECK_ANSWERS,
   type StockCheckAnswer,
@@ -12,11 +13,12 @@ import {
 } from '#features/pantry/utils/wasteReasons';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
-  lazyMessage,
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
 import type { StockCheckRow } from '#features/pantry/hooks/useStockCheck';
+
+const t = translateIn('pantry');
 
 const readsAsAmount = (value: string | undefined): boolean => {
   const parsed = parseFractionalInput(value ?? '');
@@ -38,7 +40,7 @@ const rowSchema = object({
       is: isSomeLeft,
       then: rule =>
         rule
-          .test('left', lazyMessage('errors.invalidQuantity'), readsAsAmount)
+          .test('left', () => t('errors.invalidQuantity'), readsAsAmount)
           .test('quantity-cap', quantityCapMessage, withinQuantityCap),
     }),
   // What the packages found hold: blank counts packages only.
@@ -49,7 +51,7 @@ const rowSchema = object({
       then: rule =>
         rule.test(
           'inside',
-          lazyMessage('errors.invalidQuantity'),
+          () => t('errors.invalidQuantity'),
           value => !value?.trim() || readsAsAmount(value),
         ),
     }),

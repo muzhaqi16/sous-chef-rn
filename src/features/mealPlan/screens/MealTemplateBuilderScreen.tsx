@@ -22,6 +22,7 @@ import { FormTextArea } from '#components/atoms/FormTextArea';
 import { FormSelect } from '#components/molecules/FormSelect';
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import { Icon } from '#components/atoms/Icon';
+import { Button } from '#components/molecules/Button';
 import { Text } from '#components/atoms/Text';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFormScreenExit } from '#hooks/navigation/useFormScreenExit';
@@ -71,7 +72,7 @@ type MealTemplateBuilderProps = StaticScreenProps<
 const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
   route,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { goBack } = useAppNavigation();
   const templateId = route.params?.templateId;
   const isEdit = !!templateId;
@@ -354,6 +355,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
             onChangeText={field.onChange}
             min={1}
             step={1}
+            notation="decimal"
           />
         )}
       />
@@ -482,21 +484,17 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
             )}
           />
         )}
-        <Pressable
-          style={({ pressed }) => [
-            styles.chooseRecipeButton,
-            pressed && styles.pressed,
-          ]}
+        <Button
+          variant="secondary"
+          icon="book-outline"
+          title={
+            itemRecipeId
+              ? t('mealTemplateBuilder.changeRecipe')
+              : t('mealTemplateBuilder.chooseRecipe')
+          }
           onPress={() => setRecipePickerVisible(true)}
           testID={mealPlanTestIDs.templateChooseRecipeButton}
-        >
-          <Icon name="book-outline" size="xsPlus" tone="primary" />
-          <Text role="label" tone="primary">
-            {itemRecipeId
-              ? t('mealTemplateBuilder.changeRecipe')
-              : t('mealTemplateBuilder.chooseRecipe')}
-          </Text>
-        </Pressable>
+        />
         <Controller
           control={itemForm.control}
           name="itemMealType"
@@ -526,6 +524,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               }
               min={1}
               step={1}
+              notation="decimal"
             />
           )}
         />
@@ -540,30 +539,23 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
               onChangeText={field.onChange}
               min={1}
               step={1}
+              notation="decimal"
             />
           )}
         />
-        <Pressable
-          style={({ pressed }) => [
-            styles.addMealButton,
-            pressed && styles.pressed,
-          ]}
-          onPress={() =>
-            itemForm.handleSubmit(onValidItem, reportValidationErrors)()
-          }
-          testID={mealPlanTestIDs.templateSubmitItemButton}
-        >
-          <Icon
-            name={editingKey ? 'checkmark' : 'add'}
-            size="xsPlus"
-            tone="primary"
-          />
-          <Text role="body" tone="primary" style={styles.addMealText}>
-            {editingKey
+        <Button
+          variant="outline"
+          icon={editingKey ? 'checkmark' : 'add'}
+          title={
+            editingKey
               ? t('mealTemplateBuilder.updateMeal')
-              : t('mealTemplateBuilder.addMeal')}
-          </Text>
-        </Pressable>
+              : t('mealTemplateBuilder.addMeal')
+          }
+          onPress={() => {
+            void itemForm.handleSubmit(onValidItem, reportValidationErrors)();
+          }}
+          testID={mealPlanTestIDs.templateSubmitItemButton}
+        />
       </View>
 
       <AddMealSheet
@@ -580,7 +572,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
 export const MealTemplateBuilderScreen: React.FC<
   MealTemplateBuilderProps
 > = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { goBack } = useAppNavigation();
   const title = props.route.params?.templateId
     ? t('labels.editTemplate')
@@ -629,29 +621,11 @@ const styles = StyleSheet.create(theme => ({
   recipeName: {
     flex: 1,
   },
-  chooseRecipeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.sm,
-  },
   // A form of its own below the rule; it spaces its fields as the screen's.
   itemForm: {
     gap: theme.layout.stackGap,
     paddingTop: theme.spacing.md,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.border,
-  },
-  addMealButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.sm,
-  },
-  addMealText: {
-    marginLeft: theme.spacing.sm,
-  },
-  pressed: {
-    opacity: theme.opacity.pressed,
   },
 }));

@@ -16,7 +16,9 @@ import {
   onNotificationOpenedApp,
   getInitialNotification,
 } from '@react-native-firebase/messaging';
-import { t } from '#i18n';
+import { t, translateIn } from '#i18n';
+
+const tNotifications = translateIn('notifications');
 
 const mockSetBackgroundHandler = setBackgroundMessageHandler as jest.Mock;
 const mockOnNotificationOpenedApp = onNotificationOpenedApp as jest.Mock;
@@ -86,7 +88,7 @@ describe('nativePushMessaging', () => {
       expect(drawn()).toEqual([
         expect.objectContaining({
           id: 'n1',
-          title: t('notifications.copy.title.EXPIRY_REMINDER'),
+          title: tNotifications('notifications.copy.title.EXPIRY_REMINDER'),
           body: 'Milk: Expires in 3 days',
           data,
         }),
@@ -131,7 +133,9 @@ describe('nativePushMessaging', () => {
       });
 
       const [shown] = drawn();
-      expect(shown?.body).toBe(t('notifications.copy.message.expiryGeneric'));
+      expect(shown?.body).toBe(
+        tNotifications('notifications.copy.message.expiryGeneric'),
+      );
       expect(shown?.body).not.toContain('{{');
     });
 

@@ -23,7 +23,7 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import type { UnitType } from '#domain/measure';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
@@ -45,12 +45,15 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
+import { inOneBatch } from '#/test-utils/inOneBatch';
 import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import { PantryItemForm } from '../PantryItemForm';
 import {
   editItemSchema,
   type PantryItemFormValues,
 } from '../pantryItemFormConfig';
+
+const t = translateIn('pantry');
 
 /** The stack's detail, which the edit was opened from. */
 const DETAIL = {
@@ -113,7 +116,9 @@ const pantryWith = (stack: PantryItemSeed | null) =>
   aPantry({
     id: 'p1',
     selected: true,
-    locations: [{ id: 'loc-freezer', name: 'Freezer', temperature: 'FROZEN' }],
+    locations: [
+      { id: 'loc-freezer', name: 'Garage freezer', temperature: 'FROZEN' },
+    ],
     items: stack ? [stack] : [],
   });
 
@@ -192,7 +197,7 @@ async function saveEdit() {
 function pickFreezer() {
   goTo('Storage');
   fireEvent.changeText(field(t('itemForm.locationPlaceholder')), 'Fre');
-  fireEvent.press(screen.getByText('Freezer'));
+  fireEvent.press(screen.getByText('Garage freezer'));
 }
 
 beforeEach(() => {
@@ -393,6 +398,28 @@ describe('the quantity', () => {
     ]);
   });
 
+  it('saves the amount in the field when Save follows the typing at once', async () => {
+    openForm();
+    goTo('Inventory');
+
+    await inOneBatch(() => {
+      fireEvent.changeText(
+        screen.getByTestId(pantryTestIDs.editItemQuantityInput),
+        '2',
+      );
+      fireEvent.press(saveButton());
+    });
+    await server.requested(UpdatePantryItemQuantityDocument);
+
+    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          quantity: { value: '2', unit: { id: 'unit-kg' } },
+        }),
+      }),
+    ]);
+  });
+
   // The seeded amount reaches the schema through the resolver's context.
   it('refuses an amount changed to nothing left, on the field', async () => {
     openForm();
@@ -416,6 +443,26 @@ describe('the quantity', () => {
 
     expect(screen.queryByText(t('errors.invalidQuantity'))).toBeNull();
     expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([]);
+  });
+
+  it('previews a change to a known unit typed just before Save', async () => {
+    openForm();
+    goTo('Inventory');
+
+    await inOneBatch(() => {
+      fireEvent.changeText(
+        screen.getByTestId(pantryTestIDs.editItemUnitPicker),
+        'stick',
+      );
+      fireEvent.press(saveButton());
+    });
+    await server.receives(PantryItemUnitChangePreviewDocument);
+
+    expect(
+      server.requestsFor(PantryItemUnitChangePreviewDocument),
+    ).toContainEqual({
+      input: expect.objectContaining({ trackingUnit: { id: 'unit-stick' } }),
+    });
   });
 
   it('previews a change to the unit picked from the search', async () => {

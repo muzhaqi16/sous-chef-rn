@@ -28,6 +28,13 @@ const UNKNOWN_TAB_ICON: TabIconPair = {
   inactive: 'help-circle',
 };
 
+/**
+ * The share of its size a label is measured at. Android enlarges small text
+ * more than large, so a width measured at full size is too small for the label
+ * once shrunk; one measured small is never less than what is drawn.
+ */
+const MEASURED_AT = 0.5;
+
 interface TabItemProps {
   route: {
     key: string;
@@ -40,7 +47,7 @@ interface TabItemProps {
   /** Icons for this tab, from the owning feature's manifest. */
   icon?: TabIconPair;
   /** The label's i18n key, from the owning feature's manifest. */
-  titleKey?: TranslationKey;
+  titleKey?: TranslationKey<'common'>;
   showLabel: boolean;
   /**
    * The share of its size every label is drawn at, so all five match: `null`
@@ -69,7 +76,7 @@ export const TabItem: React.FC<TabItemProps> = ({
   activeTabIndex,
   tabIndex,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const iconScale = useSharedValue(isFocused ? 1.2 : 1);
 
   useAnimatedReaction(
@@ -111,7 +118,7 @@ export const TabItem: React.FC<TabItemProps> = ({
   const measureRoom = (event: LayoutChangeEvent) =>
     onLabelRoom(event.nativeEvent.layout.width);
   const measureLabel = (event: LayoutChangeEvent) =>
-    onLabelWidth(event.nativeEvent.layout.width);
+    onLabelWidth(event.nativeEvent.layout.width / MEASURED_AT);
   // `tone` routes through withUnistyles(Ionicons), so a theme change re-renders
   // only the Icon, not the whole tab.
   const renderIcon = () => (
@@ -150,7 +157,7 @@ export const TabItem: React.FC<TabItemProps> = ({
         </View>
       )}
       {!!showLabel && (
-        // The label at its full size: ten tabs wide, a row lays it out whole
+        // The label measured whole: ten tabs wide, a row lays it out whole
         // where its tab would clip it.
         <View
           style={styles.labelMeasure}
@@ -161,7 +168,7 @@ export const TabItem: React.FC<TabItemProps> = ({
           <Text
             role="caption"
             numberOfLines={1}
-            style={styles.tabLabel}
+            style={[styles.tabLabel, styles.tabLabelSize(MEASURED_AT)]}
             onLayout={measureLabel}
           >
             {label}

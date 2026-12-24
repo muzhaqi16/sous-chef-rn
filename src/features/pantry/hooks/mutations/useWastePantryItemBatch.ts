@@ -26,7 +26,7 @@ interface BatchWasteDetails {
 }
 
 export function useWastePantryItemBatch() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const waste = useWasteBatch({ fallback: t('errors.wasteBatchFailed') });
 
   const wasteBatch = (

@@ -43,7 +43,7 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
   onPasteIngredients,
   error,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   return (
     <View>
       <SectionHeader variant="title" style={styles.sectionTitle}>

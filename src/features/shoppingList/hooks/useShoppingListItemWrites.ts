@@ -22,7 +22,7 @@ export function useShoppingListItemWrites(
   listId: string,
   itemId: string | undefined,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   // The line's row is whole: it opens offline with no read, and an edit made
   // elsewhere flows back in.

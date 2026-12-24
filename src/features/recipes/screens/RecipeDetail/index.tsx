@@ -46,7 +46,7 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 const RecipeDetailScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   useScreenTransition('RecipeDetail');
 
   const { toRecipeEdit } = useAppNavigation();
@@ -270,7 +270,7 @@ export const RecipeDetail: React.FC<
     catalog?: CatalogRecipeHint;
   }>
 > = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

@@ -15,12 +15,14 @@ import type { MembershipRole } from '#entities/home/domain/home';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { createAddToParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   trackInviteShared,
   trackJoined,
 } from '#services/telemetry/growthEvents';
 import { errorService, localizedErrorMessage } from '#services/errorService';
+
+const t = translateIn('home');
 
 const addInviteToHomeCache = createAddToParentConnectionUpdater(
   'Home',

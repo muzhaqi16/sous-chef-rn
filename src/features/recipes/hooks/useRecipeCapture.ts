@@ -73,7 +73,7 @@ function describeRequest(request: CaptureRequest): {
  * Recipes tab until it ends; a refusal is the sheet's to show.
  */
 export function useRecipeCapture() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const client = useApolloClient();
   const [create] = useMutation(CreateRecipeCaptureDocument);
   const { addReading, markAnswered, settle } = useRecipeCaptureActions();

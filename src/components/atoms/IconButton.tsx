@@ -4,7 +4,7 @@ import { StyleSheet, withUnistyles } from 'react-native-unistyles';
 import type { IconLibrary, IconSizeName } from '#components/atoms/Icon';
 import { Icon, type IconTone } from '#components/atoms/Icon';
 import { HapticService } from '#services/haptic/HapticService';
-import { Pressable as GesturePressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import {
   OnPrimaryActivityIndicator,
   Pressable,

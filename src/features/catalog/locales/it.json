@@ -20,9 +20,14 @@
     "parentLabel": "Posizione principale (facoltativa)",
     "parentNone": "Nessuna",
     "parentHint": "Organizza le posizioni in modo gerarchico (es. cassetto dentro al frigo)",
-    "descriptionLabel": "Descrizione (opzionale)",
     "descriptionPlaceholder": "Note su questa posizione...",
     "temperature": "Temperatura",
+    "temperatures": {
+      "AMBIENT": "Temperatura ambiente",
+      "REFRIGERATED": "Refrigerato",
+      "FROZEN": "Congelato",
+      "NONE": "Nessuna"
+    },
     "colorLabel": "Colore (facoltativo)",
     "advancedSettings": "Impostazioni avanzate",
     "climateControlled": "Climatizzato",
@@ -42,17 +47,7 @@
     "typeOutdoor": "Esterno",
     "typeBoatStorage": "Deposito barca",
     "typeRvStorage": "Deposito camper",
-    "typeCustom": "Personalizzato",
-    "tempNone": "Nessuna",
-    "tempAmbient": "Ambiente",
-    "tempRefrigerated": "Refrigerato",
-    "tempFrozen": "Congelato",
-    "colorRed": "Rosso",
-    "colorPink": "Rosa",
-    "colorPurple": "Viola",
-    "colorBlue": "Blu",
     "colorTeal": "Verde acqua",
-    "colorGreen": "Verde",
     "colorOrange": "Arancione",
     "colorBrown": "Marrone",
     "colorGrey": "Grigio",
@@ -68,29 +63,21 @@
     "nameRequired": "Il nome della posizione è obbligatorio",
     "locationName": "Nome posizione",
     "namePlaceholder": "es., Credenza cucina, Scaffale garage",
-    "hintText": "Puoi modificare i dettagli in seguito in Impostazioni > Posizioni di conservazione"
+    "hintText": "Puoi modificare i dettagli in seguito nella tua casa, in Posizioni di archiviazione"
   },
   "addItemSheet": {
     "allAdded": "Tutto aggiunto",
-    "dismiss": "Ignora suggerimento",
     "dismissed": "{{name}} rimosso",
     "dismissFailed": "Impossibile rimuovere il suggerimento",
     "undoFailed": "Impossibile annullare",
+    "addManuallyWithTerm": "Aggiungi «{{term}}» manualmente",
+    "noMatchesAddManually": "Nessun risultato. Aggiungi «{{term}}» manualmente",
     "sections": {
       "lowStock": "Scorte basse",
-      "expiringSoon": "In scadenza",
-      "addAgain": "Aggiungi di nuovo",
-      "favorites": "I tuoi preferiti",
-      "popular": "Popolari"
+      "expiringSoon": "In scadenza"
     },
-    "searchPlaceholder": "Cerca un articolo...",
-    "added": "{{name}} aggiunto",
-    "emptyTitle": "Ancora nessun suggerimento",
     "emptyPantrySubtext": "Aggiungi articoli alla tua dispensa per ricevere suggerimenti personalizzati",
-    "emptyShoppingListSubtext": "Aggiungi articoli alla tua lista e appariranno qui per riaggiungerli rapidamente",
-    "addToPantry": "Aggiungi alla dispensa",
-    "addManuallyWithTerm": "Aggiungi «{{term}}» manualmente",
-    "noMatchesAddManually": "Nessun risultato. Aggiungi «{{term}}» manualmente"
+    "emptyShoppingListSubtext": "Aggiungi articoli alla tua lista e appariranno qui per riaggiungerli rapidamente"
   },
   "storageLocationSheet": {
     "editTitle": "Modifica posizione di conservazione",
@@ -101,10 +88,6 @@
     "duplicateBody": "Hai già suggerito esattamente queste modifiche e sono ancora in attesa di revisione, quindi abbiamo mantenuto l'originale.",
     "pendingCapTitle": "5 suggerimenti in attesa",
     "pendingCapBody": "Hai 5 suggerimenti di modifica in attesa di revisione: è il limite. Quando un amministratore ne esaminerà uno, potrai inviarne un altro.",
-    "loadFailedTitle": "Impossibile caricare questo articolo",
-    "loadFailedBody": "Non siamo riusciti a caricare i dettagli attuali dell'articolo, che ci servono per capire cosa hai modificato. Controlla la connessione e riprova.",
-    "readOnlyTitle": "Questo articolo non può essere modificato",
-    "readOnlyBody": "Non fa parte del catalogo pubblico, quindi non c’è nulla da correggere qui. Solo gli articoli del catalogo pubblico possono essere modificati o proposti per la revisione.",
     "noChangesTitle": "Niente da suggerire",
     "noChangesBody": "Modifica il campo che vuoi correggere, poi invia. La tua nota da sola non può essere esaminata.",
     "photosOnlyBody": "La tua foto è ora sull'articolo. Modifica anche un campo se c'è altro da correggere.",
@@ -149,10 +132,6 @@
         "button": "Crea versione"
       }
     },
-    "tabs": {
-      "basics": "Base",
-      "product": "Prodotto"
-    },
     "scanUpcA11y": "Scansiona UPC con la fotocamera",
     "fields": {
       "name": {
@@ -162,14 +141,14 @@
         "placeholder": "Inserisci la descrizione dell'articolo (facoltativo)"
       },
       "vendor": {
-        "label": "Marchio/Fornitore",
+        "label": "Marchio/fornitore",
         "placeholder": "Inserisci il nome del marchio o del fornitore"
       },
       "type": {
         "label": "Tipo di articolo"
       },
       "upc": {
-        "label": "UPC/Codice a barre",
+        "label": "UPC/codice a barre",
         "placeholder": "Inserisci UPC/codice a barre (facoltativo)"
       },
       "sku": {
@@ -210,7 +189,6 @@
     "FOOD": "Alimenti",
     "FOUNDATION": "Ingredienti base",
     "HOUSEHOLD": "Casalinghi",
-    "OTHER": "Altro",
     "PERSONAL_CARE": "Cura della persona",
     "PET": "Per animali",
     "PRODUCT": "Prodotti non alimentari",
@@ -266,15 +244,6 @@
       "notFoundBody": "Questa foto non è più sull'articolo: potrebbe essere stata rimossa.",
       "failedBody": "Si è verificato un problema durante l'aggiornamento della foto principale. Riprova."
     },
-    "perspective": {
-      "front": "Fronte",
-      "back": "Retro",
-      "left": "Sinistra",
-      "right": "Destra",
-      "top": "Alto",
-      "nutrition_label": "Valori nutrizionali",
-      "ingredient_list": "Ingredienti"
-    },
     "householdPhoto": "La foto della tua casa"
   },
   "entryPhoto": {
@@ -286,59 +255,6 @@
     "saving": "Salvataggio della foto…",
     "failedTitle": "Impossibile cambiare la foto",
     "failedBody": "La foto è rimasta com'era. Controlla la connessione e riprova."
-  },
-  "itemForm": {
-    "itemInformation": "Informazioni articolo",
-    "storageDetails": "Dettagli di conservazione",
-    "noPantrySelected": "Nessuna dispensa selezionata. Seleziona prima una dispensa.",
-    "addFailed": "Impossibile aggiungere l'articolo. Riprova.",
-    "updateFailed": "Impossibile aggiornare l'articolo. Riprova.",
-    "brandOptional": "Marca (opzionale)",
-    "placeholderItemName": "es. riso, pasta",
-    "tagsPlaceholder": "Inserisci i tag separati da virgola",
-    "location": "Posizione",
-    "locationPlaceholder": "es. ripiano alto, cassetto 2",
-    "storageNotes": "Note di conservazione",
-    "addTitle": "Aggiungi articolo alla dispensa",
-    "editTitle": "Modifica articolo della dispensa",
-    "quantityUnit": "Quantità e unità",
-    "quantityStock": "Quantità e scorte",
-    "quantityRequired": "Quantità *",
-    "quantityCurrent": "Quantità attuale",
-    "placeholderBrand": "es., Kellogg’s"
-  },
-  "folderPicker": {
-    "selectFolder": "Seleziona cartella",
-    "loading": "Caricamento cartelle...",
-    "longPressHint": "Tieni premuta una cartella per modificarla o eliminarla",
-    "searchPlaceholder": "Cerca cartelle...",
-    "duplicate": "Esiste già una cartella con il nome \"{{name}}\".",
-    "manageTitle": "Gestisci cartella",
-    "deleteFolder": "Elimina cartella",
-    "deleteHint": "Le ricette verranno spostate in Senza cartella",
-    "renamePlaceholder": "Inserisci il nuovo nome della cartella...",
-    "nameRequired": "Inserisci un nome per la cartella.",
-    "noMatches": "Nessuna cartella corrisponde a \"{{query}}\"",
-    "deleteConfirmBody": "Le ricette in questa cartella verranno spostate in \"{{folder}}\"."
-  },
-  "multiSelectChipSheet": {
-    "noItems": "Nessun elemento disponibile",
-    "searchPlaceholder": "Cerca...",
-    "noMatches": "Nessun elemento corrisponde a \"{{query}}\""
-  },
-  "tagPicker": {
-    "filterByTags": "Filtra per tag",
-    "searchPlaceholder": "Cerca tag...",
-    "noTags": "Nessun tag disponibile",
-    "noMatches": "Nessun tag corrisponde a \"{{query}}\"",
-    "noneSelected": "Nessun tag selezionato",
-    "selectedCount_one": "{{count}} tag selezionato",
-    "selectedCount_other": "{{count}} tag selezionati"
-  },
-  "editableCounter": {
-    "decrease": "Diminuisci quantità",
-    "increase": "Aumenta quantità",
-    "hint": "Tocca per modificare manualmente o usa i pulsanti per regolare"
   },
   "autocomplete": {
     "offlineTitle": "Ricerca non disponibile offline",
@@ -386,46 +302,7 @@
     "capacity_one": "/ {{count}} unità",
     "capacity_other": "/ {{count}} unità"
   },
-  "itemSubtitle": {
-    "percentRemaining": "({{percent}}% rimanente)",
-    "contentUnitCount_one": "{{count}} {{unit}}",
-    "contentUnitCount_other": "{{count}} {{unit}}"
-  },
-  "fractionInput": {
-    "formatsHint": "Formati: 1/4, 1 1/4, 0.75 o 2",
-    "formatsHintDecimal": "Formati: 0.75 o 2"
-  },
-  "tagInput": {
-    "maxTagsReached_one": "Raggiunto il massimo di {{count}} tag",
-    "maxTagsReached_other": "Raggiunto il massimo di {{count}} tag",
-    "placeholder": "Aggiungi un tag..."
-  },
-  "usagePurpose": {
-    "ADJUSTMENT": "Inventario corretto",
-    "COOKING": "Cucinato",
-    "GENERAL": "Consumato",
-    "MEAL_PREP": "Preparazione pasti",
-    "RESTOCK": "Rifornito",
-    "TRANSFER": "Trasferimento",
-    "WASTE": "Sprecato",
-    "GIFT": "Regalo",
-    "SNACK": "Spuntino"
-  },
-  "unitType": {
-    "AREA": "Area",
-    "COUNT": "Quantità",
-    "LENGTH": "Lunghezza",
-    "TIME": "Tempo",
-    "WEIGHT": "Peso",
-    "VOLUME": "Volume"
-  },
-  "multiSelect": {
-    "noneSelected": "Nessun elemento selezionato",
-    "selectedCount_one": "{{count}} elemento selezionato",
-    "selectedCount_other": "{{count}} elementi selezionati"
-  },
   "storeShelfPrices": {
-    "title": "Prezzi nei negozi",
     "cheapest": "Il più economico",
     "sale": "In offerta",
     "listStore": "Negozio di questa lista",
@@ -442,7 +319,6 @@
     "mightBeCheaper": "Potrebbe costare meno"
   },
   "usualStores": {
-    "title": "I tuoi negozi",
     "addStore": "Aggiungi un negozio",
     "pinned": "Fissato",
     "pin": "Fissa",
@@ -477,10 +353,28 @@
     "nearMe": "Negozi vicino a me",
     "nearMeTitle": "Trova negozi vicino a te",
     "nearMeBody": "{{appName}} usa la tua posizione approssimativa per mostrarti i negozi della zona. Non serve la posizione esatta, e va bene anche un CAP.",
-    "locating": "Ricerca dei negozi vicini…",
     "locationOff": "La posizione è disattivata per {{appName}}. Attivala in Impostazioni o inserisci un CAP.",
     "locationFailed": "Impossibile capire dove ti trovi. Inserisci un CAP.",
     "hasPrices": "Prezzi disponibili",
     "takeBackHint": "Lo rimuove dai tuoi negozi"
+  },
+  "barcode": {
+    "upc": "UPC/codice a barre"
+  },
+  "baseDimension": {
+    "none": "Nessuna",
+    "VOLUME": "Volume",
+    "MASS": "Massa",
+    "COUNT": "Conteggio"
+  },
+  "netWeightEntry": {
+    "sectionTitle": "Pesi netti",
+    "weightLabel": "Peso",
+    "weightPlaceholder": "es. 3,4",
+    "unitPlaceholder": "es. oz, g",
+    "addButton": "Aggiungi peso netto"
+  },
+  "nutritionSummary": {
+    "perServing": "Per {{serving}}"
   }
 }

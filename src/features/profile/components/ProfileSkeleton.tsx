@@ -24,7 +24,7 @@ const SECTION_ROWS: readonly number[] = [
 export const ProfileSkeleton: React.FC<{ onBack: () => void }> = ({
   onBack,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   return (
     <Screen
       scroll="none"

@@ -13,11 +13,13 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { Text } from '#components/atoms/Text';
+import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { alertService } from '#services/alertService';
 import { pantrySheetConfig } from '#features/pantry/components/modals/AddToPantrySheet/pantrySheetConfig';
 import type {
   BaseSuggestionItem,
@@ -25,6 +27,8 @@ import type {
 } from '#features/catalog/types';
 import type { AddItemSheetConfig } from '../types';
 import { AddItemSheet, AddItemSheetContent } from '../AddItemSheet';
+
+const t = translateIn('catalog');
 
 const PREFIX = pantrySheetConfig.testIDPrefix;
 
@@ -74,6 +78,12 @@ const finding = (...names: string[]) => {
     })),
   };
   return new EdgeServer().answers(ItemSuggestionsDocument, found);
+};
+
+/** A details step holding input, as a form typed into does. */
+const ChangedForm = () => {
+  useSheetUnsavedInput(true);
+  return <Text role="body">Details step</Text>;
 };
 
 const props = {
@@ -240,6 +250,36 @@ describe('the add-item sheet', () => {
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
   });
 
+  it('closes from its bar, adding nothing', async () => {
+    await openSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: t('labels.close') }));
+
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(props.onQuickAddSuggestion).not.toHaveBeenCalled();
+    expect(props.onQuickAddSearchSuggestion).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<SuggestionsHookResult>]>([
+    ['nothing to suggest', {}],
+    ['suggestions', { state: 'ready', grouped: { lowStock: [item('Milk')] } }],
+  ])('offers manual entry before a search, with %s', async (_, over) => {
+    await openSheet({
+      suggestions: suggestionsOf(over),
+      renderDetails: ({ itemName }) => (
+        <Text role="body">{`[${itemName}]`}</Text>
+      ),
+    });
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: t('labels.addManually') }));
+
+    expect(screen.getByText('[]')).toBeTruthy();
+  });
+
   it('says when there is nothing to suggest', async () => {
     await openSheet();
 
@@ -313,9 +353,6 @@ describe('its search', () => {
     await server.requested(ItemSuggestionsDocument);
 
     expect(screen.getByText('Eggs')).toBe(row);
-    expect(
-      screen.queryByTestId(catalogTestIDs.addManuallyButton(PREFIX)),
-    ).not.toBeOnTheScreen();
   });
 
   it('adds a result picked, and clears for the next, typing not yet searched included', async () => {
@@ -358,6 +395,12 @@ describe('its search', () => {
     );
     await search(server, 'oat milk');
 
+    // One offer, now with the name: `getByTestId` refuses a second.
+    expect(
+      screen.getByText(
+        t('addItemSheet.addManuallyWithTerm', { term: 'oat milk' }),
+      ),
+    ).toBeTruthy();
     await userEvent
       .setup()
       .press(screen.getByTestId(catalogTestIDs.addManuallyButton(PREFIX)));
@@ -367,32 +410,57 @@ describe('its search', () => {
     expect(namesSeen[0]).toBe('oat milk');
   });
 
-  it('comes back from the details to the search it left', async () => {
-    const server = finding('Oat drink');
-    let goBack: () => void = () => undefined;
-    await openSheet(
-      {
-        renderDetails: step => {
-          goBack = step.goBack;
-          return <Text role="body">Details step</Text>;
+  it.each<[string, React.ReactNode, boolean]>([
+    [
+      'at once with nothing typed',
+      <Text role="body">Details step</Text>,
+      false,
+    ],
+    ['once a changed form is let go', <ChangedForm />, true],
+  ])(
+    'comes back from the details to the search it left, %s',
+    async (_, form, asks) => {
+      const server = finding('Oat drink');
+      let goBack: () => void = () => undefined;
+      let leading: string | undefined;
+      await openSheet(
+        {
+          renderDetails: step => {
+            ({ goBack, leading } = step);
+            return form;
+          },
         },
-      },
-      server,
-    );
-    await search(server, 'oat milk');
-    await userEvent
-      .setup()
-      .press(screen.getByTestId(catalogTestIDs.addManuallyButton(PREFIX)));
+        server,
+      );
+      await search(server, 'oat milk');
+      await userEvent
+        .setup()
+        .press(screen.getByTestId(catalogTestIDs.addManuallyButton(PREFIX)));
+      expect(leading).toBe('back');
 
-    act(() => {
-      goBack();
-    });
+      act(() => {
+        goBack();
+      });
 
-    expect(
-      screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)).props
-        .value,
-    ).toBe('oat milk');
-  });
+      expect(jest.mocked(alertService.alert)).toHaveBeenCalledTimes(
+        asks ? 1 : 0,
+      );
+      if (asks) {
+        expect(screen.getByText('Details step')).toBeTruthy();
+        const [, , buttons] =
+          jest.mocked(alertService.alert).mock.calls[0] ?? [];
+        act(() => {
+          buttons
+            ?.find(button => button.text === t('labels.discard'))
+            ?.onPress?.();
+        });
+      }
+      expect(
+        screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
+      ).toHaveDisplayValue('oat milk');
+      expect(props.onClose).not.toHaveBeenCalled();
+    },
+  );
 
   it('turns to a report in place', async () => {
     const server = finding('Milk');
@@ -410,17 +478,19 @@ describe('its search', () => {
 });
 
 describe('opened on its details', () => {
-  it('readies the owner, and closes on back', async () => {
+  it('readies the owner, and offers a close, having no search behind it', async () => {
     let goBack: () => void = () => undefined;
+    let leading: string | undefined;
     await openSheet({
       startStep: 'details',
       renderDetails: step => {
-        goBack = step.goBack;
+        ({ goBack, leading } = step);
         return <Text role="body">Details step</Text>;
       },
     });
 
     expect(props.onAddManually).toHaveBeenCalledWith('');
+    expect(leading).toBe('close');
     act(() => {
       goBack();
     });

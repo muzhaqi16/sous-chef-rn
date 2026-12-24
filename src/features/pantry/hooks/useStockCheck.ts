@@ -13,8 +13,13 @@ import { useIsApiUnavailable } from '#store/useAppStore';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { readingOf, type ReadingSystem } from '#domain/measure';
 import { formatReading } from '#utils/formatQuantity';
-import { stillGoodMove, type StillGoodMove } from '#domain/expiry';
-import { useTranslation } from '#i18n';
+import {
+  stillGoodMove,
+  suggestedFreeze,
+  type FrozenDate,
+  type StillGoodMove,
+} from '#domain/expiry';
+import { useTranslation, type TranslateFn } from '#i18n';
 import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type {
@@ -38,6 +43,8 @@ export interface StockCheckRow {
   pantryId: string;
   /** Where Still good moves its date, offered once the date has come. */
   stillGood: StillGoodMove | null;
+  /** The date freezing would set, near enough its date to suggest it. */
+  freeze: FrozenDate | null;
   /** What the household sees of it: a count found against it fails if it moved. */
   seen: Seen;
   name: string;
@@ -68,7 +75,7 @@ export interface StockCheckAnswered {
 const refusalOf = (
   kind: RefusalKind,
   code: string | null,
-  t: ReturnType<typeof useTranslation>['t'],
+  t: TranslateFn<'pantry'>,
 ): string => {
   if (kind === 'versionConflict') return t('pantryScreen.stockCheckStale');
   return errorService.messageForCode(
@@ -94,6 +101,7 @@ const toStockCheckRow = (
   id: stack.id,
   pantryId: stack.pantryId,
   stillGood: stillGoodMove(stack, today),
+  freeze: suggestedFreeze(stack, today),
   seen: stack.seen,
   name: stack.name,
   amount: formatReading(readingOf(stack.amountLeft, system)),
@@ -138,7 +146,7 @@ export type AnsweredRow = Pick<
  * one check per pantry the rows are in, as a check belongs to one pantry.
  */
 export function useStockCheckAnswer() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const record = useRecordStockCheck();
 
   const answerIn = async (

@@ -28,7 +28,7 @@ import { isRecord } from '#utils/isRecord';
 import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { DEFAULT_CURRENCY } from '#entities/currency/domain/currency';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
@@ -43,6 +43,8 @@ import {
   useRemoveListLines,
 } from '../listWrites';
 import { useRowList } from '../useRowListReads';
+
+const t = translateIn('shoppingList');
 
 type Write = ReturnType<typeof usePurchaseListLine>;
 

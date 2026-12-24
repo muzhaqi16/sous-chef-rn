@@ -103,7 +103,7 @@ export const SearchBar = ({
   testID,
   ...textInputProps
 }: SearchBarProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const resolvedPlaceholder = placeholder ?? t('searchBar.placeholder');
 
   const [text, setText] = useState(value ?? '');

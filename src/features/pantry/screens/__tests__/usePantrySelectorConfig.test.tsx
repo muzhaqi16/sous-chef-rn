@@ -20,7 +20,7 @@ describe('usePantrySelectorConfig', () => {
     const { result } = renderHook(() =>
       usePantrySelectorConfig(defaultOptions),
     );
-    expect(result.current.title).toBe('Select Pantry');
+    expect(result.current.title).toBe('Select pantry');
   });
 
   it('returns data from pantries', () => {

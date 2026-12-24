@@ -4,22 +4,20 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { alertService } from '#services/alertService';
-import { StyleSheet, withUnistyles } from 'react-native-unistyles';
+import { StyleSheet } from 'react-native-unistyles';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useHomeDetailManagement } from '#features/home/screens/useHomeDetailManagement';
 
 import { DetailTemplate } from '#components/templates/DetailTemplate';
 import { EditableField } from '#features/home/components/EditableField';
-import { NavigationRow } from '#features/home/components/NavigationRow';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
+import { DangerZone } from '#components/organisms/DangerZone';
 
-const ThemedNavigationRow = withUnistyles(NavigationRow, theme => ({
-  iconColor: theme.colors.primaryText,
-}));
 import { HomeMembersSection } from '#features/home/components/HomeMembersSection';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { useUser } from '#store/useAppStore';
-import { Button } from '#components/molecules/Button';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { executeWriteWithFinally } from '#utils/finallyHelpers';
@@ -45,7 +43,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
   useScreenTransition('HomeDetailScreen');
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack, toStorageLocations, toHomeDietaryNeeds, toUsualStores } =
     useAppNavigation();
   const { homeId } = route.params;
@@ -301,13 +299,16 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
           {
             title: t('homeDietaryNeeds.title'),
             content: (
-              <ThemedNavigationRow
-                icon="nutrition-outline"
-                title={t('homeDetail.dietaryNeedsRowTitle')}
-                subtitle={t('homeDetail.dietaryNeedsRowSubtitle')}
-                onPress={() => toHomeDietaryNeeds({ homeId })}
-                testID={homeTestIDs.dietaryNeedsRow}
-              />
+              <SettingsSection>
+                <SettingPressRow
+                  icon="nutrition-outline"
+                  title={t('homeDetail.dietaryNeedsRowTitle')}
+                  description={t('homeDetail.dietaryNeedsRowSubtitle')}
+                  onPress={() => toHomeDietaryNeeds({ homeId })}
+                  testID={homeTestIDs.dietaryNeedsRow}
+                  trailingIcon="chevron-forward"
+                />
+              </SettingsSection>
             ),
           },
         ]
@@ -315,24 +316,30 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
     {
       title: t('labels.storage'),
       content: (
-        <ThemedNavigationRow
-          icon="folder-open"
-          title={t('labels.storageLocations')}
-          subtitle={t('homeDetail.storageLocationsSubtitle')}
-          onPress={() => toStorageLocations({ homeId })}
-        />
+        <SettingsSection>
+          <SettingPressRow
+            icon="folder-open"
+            title={t('labels.storageLocations')}
+            description={t('homeDetail.storageLocationsSubtitle')}
+            onPress={() => toStorageLocations({ homeId })}
+            trailingIcon="chevron-forward"
+          />
+        </SettingsSection>
       ),
     },
     {
       title: t('homeDetail.storesSectionTitle'),
       content: (
-        <ThemedNavigationRow
-          icon="storefront-outline"
-          title={t('usualStores.title')}
-          subtitle={t('homeDetail.usualStoresRowSubtitle')}
-          onPress={() => toUsualStores({ homeId })}
-          testID={homeTestIDs.usualStoresRow}
-        />
+        <SettingsSection>
+          <SettingPressRow
+            icon="storefront-outline"
+            title={t('usualStores.title')}
+            description={t('homeDetail.usualStoresRowSubtitle')}
+            onPress={() => toUsualStores({ homeId })}
+            testID={homeTestIDs.usualStoresRow}
+            trailingIcon="chevron-forward"
+          />
+        </SettingsSection>
       ),
     },
     // The server lets only the OWNER delete a home — the role, not the
@@ -340,31 +347,19 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
     {
       title: t('labels.dangerZone'),
       content: isOwner ? (
-        <View style={styles.dangerZone}>
-          <Text role="caption" tone="secondary">
-            {t('homeDetail.deleteHomeDescription')}
-          </Text>
-          <Button
-            title={t('confirmations.deleteHomeTitle')}
-            onPress={handleDeleteHome}
-            variant="danger"
-            loading={deleting}
-            disabled={deleting}
-          />
-        </View>
+        <DangerZone
+          description={t('homeDetail.deleteHomeDescription')}
+          actionLabel={t('confirmations.deleteHomeTitle')}
+          onPress={handleDeleteHome}
+          loading={deleting}
+        />
       ) : (
-        <View style={styles.dangerZone}>
-          <Text role="caption" tone="secondary">
-            {t('homeDetail.leaveHomeDescription')}
-          </Text>
-          <Button
-            title={t('labels.leaveHome')}
-            onPress={handleLeaveHome}
-            variant="danger"
-            loading={leaving}
-            disabled={leaving}
-          />
-        </View>
+        <DangerZone
+          description={t('homeDetail.leaveHomeDescription')}
+          actionLabel={t('labels.leaveHome')}
+          onPress={handleLeaveHome}
+          loading={leaving}
+        />
       ),
     },
   ];
@@ -402,13 +397,10 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: 'transparent',
     borderBottomWidth: theme.borderWidth.none,
   },
-  dangerZone: {
-    gap: theme.layout.stackGap,
-  },
 }));
 
 export const HomeDetailScreen: typeof HomeDetailScreenContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate header={{ title: t('homeDetail.title'), back: goBack }}>

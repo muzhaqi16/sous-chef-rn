@@ -20,6 +20,8 @@ import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
+import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
+import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -82,7 +84,7 @@ const byExpiry = (a: FilteredItem, b: FilteredItem): number =>
   compareExpiry(a.expiresOn, b.expiresOn);
 
 function buildModeConfig(
-  t: Translate,
+  t: Translate<'pantry'>,
   today: string,
 ): Record<FilteredPantryItemsMode, ModeConfig> {
   return {
@@ -162,7 +164,7 @@ const FilteredRenderItemComponent: React.FC<FilteredRenderItemProps> = ({
   showCart,
   onCartMeasure,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { handleAddToList } = useFilteredItemsActions();
   const { ref: cartRef, measure: measureCart } = useMeasuredRect(onCartMeasure);
 
@@ -252,7 +254,7 @@ const FilteredEmpty: React.FC<FilteredEmptyProps> = ({
 const FilteredPantryItemsContent: React.FC<
   StaticScreenProps<FilteredPantryItemsParams | undefined>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const mode = route.params?.mode ?? 'lowStock';
   const today = useToday();
   const config = buildModeConfig(t, today)[mode];
@@ -377,12 +379,19 @@ const FilteredPantryItemsContent: React.FC<
   const listRefusesAdds =
     listPermissions.resolved && !listPermissions.canAddItems;
   const showCart = !listRefusesAdds;
+  const freezeStack = useFreezeStack();
+  const { canEditItems } = usePantryPermissions();
 
   const actions = {
     ...(showCart && { handleAddToList }),
   };
   const rowActions = {
     onItemPress: (id: string) => toPantryItemDetail({ itemId: id }),
+    ...(canEditItems && {
+      onItemFreeze: (id: string) => {
+        void freezeStack(id);
+      },
+    }),
   };
 
   const headerRightActions: HeaderAction[] | undefined = showCart
@@ -496,7 +505,7 @@ const styles = StyleSheet.create(theme => ({
 }));
 
 export const FilteredPantryItems: typeof FilteredPantryItemsContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   const today = useToday();
   const title = buildModeConfig(t, today)[

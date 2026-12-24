@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '#components/atoms/Text';
 import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import type { BaseSuggestionItem } from '#features/catalog/types';
 import { SuggestionList, type SuggestionEntry } from './SuggestionList';
 
@@ -35,7 +36,9 @@ export function SuggestionDrilldown<T extends BaseSuggestionItem>({
 
   return (
     <View style={styles.container}>
-      <SheetHeader title={title} onClose={onBack} leading="back" />
+      <SheetHeaderSlot>
+        <SheetHeader title={title} onClose={onBack} leading="back" />
+      </SheetHeaderSlot>
       <SuggestionList
         entries={entries}
         onQuickAdd={onQuickAdd}

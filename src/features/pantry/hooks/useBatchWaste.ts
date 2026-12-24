@@ -13,7 +13,7 @@ import {
  * All it holds throws the batch out whole; less is a waste drawn from it.
  */
 export function useBatchWaste() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const [wastingBatchId, setWastingBatchId] = useState<string | null>(null);
   const { wasteBatch } = useWastePantryItemBatch();
   const { recordUsage } = useRecordPantryUsage();

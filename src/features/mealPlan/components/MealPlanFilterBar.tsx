@@ -16,7 +16,7 @@ export const MealPlanFilterBar: React.FC<MealPlanFilterBarProps> = ({
   filters,
   onChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
 
   const togglePlanType = (planType: MealPlanType) =>
     onChange({

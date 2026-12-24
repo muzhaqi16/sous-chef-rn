@@ -46,7 +46,7 @@ function formatPlanDateRange(startsOn: string, endsOn: string): string {
 export function useMealPlanSelectorConfig(
   options: UseMealPlanSelectorConfigOptions,
 ): SelectorConfig<ListedPlan> {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const {
     plans,
     filters,

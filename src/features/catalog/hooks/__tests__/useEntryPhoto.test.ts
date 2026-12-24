@@ -17,7 +17,9 @@ import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { useEntryPhoto } from '#features/catalog/hooks/useEntryPhoto';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('catalog');
 
 const FILE = {
   uri: 'file:///photo.jpg',

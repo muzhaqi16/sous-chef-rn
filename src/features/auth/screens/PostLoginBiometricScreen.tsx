@@ -94,7 +94,7 @@ const BiometricStep: React.FC<StepProps> = ({ email, onDone }) => {
 };
 
 const RememberSignInStep: React.FC<StepProps> = ({ email, onDone }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const { isSaving, remember, decline } = useRememberMe(onDone);
 
   return (

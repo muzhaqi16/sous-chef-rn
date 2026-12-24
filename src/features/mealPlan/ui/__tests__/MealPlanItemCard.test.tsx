@@ -14,9 +14,11 @@ import { seedDevice } from '#/test-utils/builders/seed';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { SearchRecipesConnectionDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { useRecipeTextSearch } from '#features/recipes/hooks/useRecipeTextSearch';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { MealPlanItemCard } from '../MealPlanItemCard';
+
+const t = translateIn('mealPlan');
 
 /** A meal of `r-1`. */
 const meal = (fields: Partial<PlannedMeal> = {}) =>

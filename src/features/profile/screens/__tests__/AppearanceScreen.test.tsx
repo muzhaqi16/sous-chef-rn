@@ -1,10 +1,12 @@
 import React from 'react';
 import { screen, within } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { colors } from '#theme/foundations/colors';
 import { useDisplayStore } from '#store/displayStore';
 import AppearanceScreen from '../AppearanceScreen';
+
+const t = translateIn('profile');
 
 const swatch = (labelKey: 'labels.default' | 'storageLocationForm.colorBlue') =>
   within(screen.getByLabelText(t('appearance.brandColor'))).getByRole('radio', {

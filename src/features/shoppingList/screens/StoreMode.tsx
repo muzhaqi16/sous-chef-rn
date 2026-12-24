@@ -36,7 +36,7 @@ const StoreModeBody: React.FC<{
   listId: string;
   storeMode: ReturnType<typeof useStoreMode>;
 }> = ({ listId, storeMode: { state, actions } }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack, toShoppingListItemDetail } = useAppNavigation();
   const { openMoveToAisle, openPurchaseAmount, openQuantityEdit } =
     useShoppingListModalActions();
@@ -65,7 +65,7 @@ const StoreModeBody: React.FC<{
   const moveToAisle = (id: string): SwipeAction => ({
     key: 'aisle',
     icon: 'storefront-outline',
-    labelKey: 'shoppingListScreens.aisles.move',
+    label: t('shoppingListScreens.aisles.move'),
     onPress: () => openMoveToAisle(id),
   });
 
@@ -144,7 +144,7 @@ const StoreModeFrame: React.FC<{
   listId: string;
   storeMode: ReturnType<typeof useStoreMode>;
 }> = ({ listId, storeMode }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   const { openAddItemManually } = useShoppingListModalActions();
   const openScanner = useOpenScanner(openAddItemManually);
@@ -220,7 +220,7 @@ const StoreModeContent: React.FC<StoreModeProps> = ({ route }) => {
 };
 
 export const StoreMode: typeof StoreModeContent = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

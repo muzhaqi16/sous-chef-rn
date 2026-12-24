@@ -23,9 +23,12 @@ import {
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
+import { translateIn } from '#i18n';
 import { Text as AppText } from '#components/atoms/Text';
 import { lightTheme } from '#theme/themes';
 import { PantrySettings } from '../PantrySettings';
+
+const t = translateIn('pantry');
 
 const editing = { params: { pantryId: 'p1' } };
 const creating = { params: undefined };
@@ -45,6 +48,8 @@ interface Opening {
   server?: EdgeServer;
   /** The signed-in person's role in the home; its owner unless said. */
   role?: MembershipRole;
+  /** Whether the device holds the home, and so the person's role in it. */
+  homeHeld?: boolean;
   name?: string;
   /** Whether it is its home's default pantry; not unless said. */
   isDefault?: boolean;
@@ -54,6 +59,7 @@ interface Opening {
 function openSettings({
   server = new EdgeServer(),
   role,
+  homeHeld = true,
   name = 'Kitchen Pantry',
   isDefault,
 }: Opening = {}) {
@@ -67,7 +73,7 @@ function openSettings({
       from: overTheTabs,
       seed: [
         anAccount({ id: 'user-1' }),
-        aHome({ id: 'h1', role }),
+        ...(homeHeld ? [aHome({ id: 'h1', role })] : []),
         aPantry({
           id: 'p1',
           homeId: 'h1',
@@ -139,15 +145,38 @@ describe('editing a pantry', () => {
     expect(screen.getByDisplayValue('Main pantry')).toBeTruthy();
     expect(screen.getByText('Items in pantry:')).toBeTruthy();
     expect(screen.getByText('2 items')).toBeTruthy();
-    expect(screen.getByText('Danger Zone')).toBeTruthy();
+    expect(screen.getByText('Danger zone')).toBeTruthy();
     expect(screen.getByText('Save')).toBeTruthy();
   });
 
-  it('hides the danger zone from someone who cannot delete it', () => {
+  it('says who can delete it to someone who cannot', () => {
     openSettings({ role: MembershipRole.Admin });
 
     expect(screen.getByText('Save')).toBeTruthy();
-    expect(screen.queryByText('Danger Zone')).toBeNull();
+    expect(screen.getByText(t('pantrySettings.deleteNeedsOwner'))).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: new RegExp(`^${t('labels.deletePantry')}`),
+      }),
+    ).toBeDisabled();
+  });
+
+  it('reads as text to a guest, saying why', () => {
+    openSettings({ role: MembershipRole.Guest, isDefault: true });
+
+    expect(screen.queryByDisplayValue('Kitchen Pantry')).toBeNull();
+    expect(screen.getByText('Main pantry')).toBeTruthy();
+    expect(screen.getByText('Yes')).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText(t('pantrySettings.readOnlyNote'))).toBeTruthy();
+    expect(screen.queryByText('Save')).toBeNull();
+  });
+
+  it('stays editable while the role is not known', () => {
+    openSettings({ homeHeld: false });
+
+    expect(screen.getByDisplayValue('Kitchen Pantry')).toBeTruthy();
+    expect(screen.queryByText(t('pantrySettings.readOnlyNote'))).toBeNull();
   });
 
   // The accent says there is something to save; with nothing, Save still saves.
@@ -208,7 +237,7 @@ describe('editing a pantry', () => {
   ])('shows the Default switch %s', (_, isDefault) => {
     openSettings({ isDefault });
 
-    expect(screen.getByLabelText('Default Pantry').props.value).toBe(isDefault);
+    expect(screen.getByLabelText('Default pantry').props.value).toBe(isDefault);
   });
 
   it('puts the Default switch back when the server refuses it', async () => {
@@ -223,9 +252,9 @@ describe('editing a pantry', () => {
           },
         }),
     });
-    const isOn = () => screen.getByLabelText('Default Pantry').props.value;
+    const isOn = () => screen.getByLabelText('Default pantry').props.value;
 
-    fireEvent(screen.getByLabelText('Default Pantry'), 'valueChange', true);
+    fireEvent(screen.getByLabelText('Default pantry'), 'valueChange', true);
     await server.receives(MarkPantryAsDefaultDocument);
     expect(isOn()).toBe(true);
 
@@ -238,7 +267,7 @@ describe('editing a pantry', () => {
     it('asks first, naming the pantry', () => {
       openSettings();
 
-      fireEvent.press(screen.getByText('Delete Pantry'));
+      fireEvent.press(screen.getByText('Delete pantry'));
 
       expect(alertService.alert).toHaveBeenCalledWith(
         'Delete Kitchen Pantry?',
@@ -260,7 +289,7 @@ describe('editing a pantry', () => {
       });
       expect(screen.getByText('Kitchen Pantry')).toBeTruthy();
 
-      fireEvent.press(screen.getByText('Delete Pantry'));
+      fireEvent.press(screen.getByText('Delete pantry'));
       act(() => {
         destructiveButton()?.onPress?.();
       });
@@ -286,7 +315,7 @@ describe('creating a pantry', () => {
 
     expect(screen.getByText('Create')).toBeTruthy();
     expect(screen.queryByText('Information')).toBeNull();
-    expect(screen.queryByText('Danger Zone')).toBeNull();
+    expect(screen.queryByText('Danger zone')).toBeNull();
   });
 
   it('adds it to the home as typed, selects it and goes back', async () => {
@@ -304,10 +333,10 @@ describe('creating a pantry', () => {
     });
 
     fireEvent.changeText(
-      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen Pantry)'),
+      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen pantry)'),
       '  Garage  ',
     );
-    fireEvent(screen.getByLabelText('Default Pantry'), 'valueChange', true);
+    fireEvent(screen.getByLabelText('Default pantry'), 'valueChange', true);
     fireEvent.press(screen.getByText('Create'));
     await server.receives(CreatePantryDocument);
 
@@ -341,7 +370,7 @@ describe('creating a pantry', () => {
     const server = openNewPantry({ homeless: true });
 
     fireEvent.changeText(
-      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen Pantry)'),
+      screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen pantry)'),
       'Garage',
     );
     await settledInAct(() => fireEvent.press(screen.getByText('Create')));

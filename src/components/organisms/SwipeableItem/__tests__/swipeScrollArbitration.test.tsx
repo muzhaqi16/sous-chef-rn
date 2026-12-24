@@ -30,13 +30,13 @@ const renderItem = (props: Record<string, unknown> = {}) =>
         {
           key: 'edit',
           icon: 'create-outline',
-          labelKey: 'labels.edit',
+          label: 'Edit',
           onPress: jest.fn(),
         },
         {
           key: 'delete',
           icon: 'trash-outline',
-          labelKey: 'labels.delete',
+          label: 'Delete',
           onPress: jest.fn(),
         },
       ]}

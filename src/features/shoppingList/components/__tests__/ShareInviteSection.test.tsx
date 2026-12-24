@@ -34,7 +34,7 @@ const renderSection = (
 const sendInvite = async (server: EdgeServer) => {
   const user = userEvent.setup();
   await user.type(screen.getByPlaceholderText('e.g. john@example.com'), EMAIL);
-  await user.press(screen.getByLabelText('Invite Members'));
+  await user.press(screen.getByLabelText('Invite members'));
   await server.answered(AddCollaboratorDocument);
   await act(async () => undefined);
 };

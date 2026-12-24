@@ -101,7 +101,7 @@ export const ListTemplate = <TItem extends { id: string } = { id: string }>({
   customListComponent: CustomListComponent,
   customListProps = {},
 }: ListTemplateProps<TItem>) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const isLoading = loading && items.length === 0 && !CustomListComponent;
 
   // The fallback icon is a NEUTRAL placeholder: `cube-outline` is pantry-shaped,

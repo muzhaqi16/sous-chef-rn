@@ -14,7 +14,7 @@ import { firstNonBlank } from '#domain/firstNonBlank';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export function useShoppingListTemplate() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const currency = usePreferredCurrency();
   const mark = useMarkListTemplate({
     fallback: t('shoppingListScreens.failedToSaveTemplate'),

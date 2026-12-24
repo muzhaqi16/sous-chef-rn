@@ -29,7 +29,7 @@ export function useRecipeShoppingList({
   lines: ingredientNodes,
   linesUnread,
 }: UseRecipeShoppingListOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   // A picker for the List tab's lists: the cache it keeps current answers.
   const {
     lists: shoppingLists,

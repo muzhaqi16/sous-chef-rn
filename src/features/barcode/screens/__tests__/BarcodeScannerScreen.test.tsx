@@ -5,12 +5,14 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { navigationRef } from '#services/NavigationService';
 import { PermissionService } from '#services/permissions/PermissionService';
 import { HapticService } from '#services/haptic/HapticService';
 import type { BarcodeSource } from '#features/barcode/types';
 import { BarcodeScannerScreen } from '../BarcodeScannerScreen';
+
+const t = translateIn('barcode');
 
 interface CameraProps {
   isActive?: boolean;

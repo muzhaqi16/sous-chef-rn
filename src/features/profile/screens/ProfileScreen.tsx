@@ -30,7 +30,7 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import { firstNonBlank } from '#domain/firstNonBlank';
 
 export const ProfileScreen = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   useScreenTransition('ProfileScreen');
   const canAccessDevTools = useCanAccessDevTools();
   const hasUnverifiedEmail = useHasUnverifiedEmail();

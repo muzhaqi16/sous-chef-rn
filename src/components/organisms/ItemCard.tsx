@@ -53,7 +53,7 @@ const SwipeableItemCard: React.FC<ItemCardProps> = ({
   testID,
 }) => {
   return (
-    <RowCard measure={measure} testID={testID}>
+    <RowCard measure={measure}>
       <SwipeableItem
         itemId={id}
         accessibilityLabel={

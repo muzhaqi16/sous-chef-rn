@@ -35,7 +35,9 @@ Settings under one condition each, through `subflows/walk-main-screens.yaml`:
   the system font size; for the worst case run
   `adb shell settings put system font_scale 2.0` first, pass
   `-e OS_FONT_SCALE=200`, and set it back to `1.0` after. Only then
-  does the week strip actually scroll.
+  does the week strip actually scroll. It ends on its side, through
+  `subflows/landscape-short-window.yaml`: the add menu scrolls to its farthest
+  entry and Plan to its last section.
 - `dark-mode.yaml`: the app on System, the device switched to dark while it
   runs.
 

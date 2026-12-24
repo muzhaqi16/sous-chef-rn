@@ -3,7 +3,6 @@ import type { SwipeRowPress } from '#components/molecules/RowFrame';
 import type { SharedValue } from 'react-native-reanimated';
 import type Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { Icon } from '#components/atoms/Icon';
-import type { TranslationKey } from '#i18n';
 
 export type SwipeableRef = React.RefObject<ComponentRef<
   typeof Swipeable
@@ -18,8 +17,8 @@ export interface SwipeAction {
   /** Stable identity. Doubles as the accessibility action name. */
   key: string;
   icon: React.ComponentProps<typeof Icon>['name'];
-  /** i18n KEY for the accessibility label, resolved at render. */
-  labelKey: TranslationKey;
+  /** The accessibility label, already translated: the caller owns the copy. */
+  label: string;
   onPress: () => void;
   testID?: string;
   /**

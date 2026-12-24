@@ -10,10 +10,12 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { ProductDietaryAlertsDocument } from '../useProductDietaryAlerts.generated';
 import { useProductDietaryAlerts } from '../useProductDietaryAlerts';
+
+const t = translateIn('barcode');
 
 /** The person, signed in, and their home, where Tani and `others` are members. */
 const HOUSEHOLD = (others: readonly HomeMemberSeed[] = []): Seed[] => [

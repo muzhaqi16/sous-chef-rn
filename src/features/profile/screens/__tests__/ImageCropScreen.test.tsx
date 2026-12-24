@@ -60,7 +60,7 @@ describe('ImageCropScreen', () => {
 
   it('draws its crop button', () => {
     openCrop();
-    expect(screen.getByText('Crop Photo')).toBeTruthy();
+    expect(screen.getByText('Crop photo')).toBeTruthy();
   });
 
   it('closes rather than goes back, being presented from the bottom', async () => {
@@ -76,7 +76,7 @@ describe('ImageCropScreen', () => {
     openCrop();
     fireEvent(screen.getByTestId(profileTestIDs.cropSourceImage), 'load');
 
-    const cropButton = screen.getAllByText('Crop Photo').at(-1);
+    const cropButton = screen.getAllByText('Crop photo').at(-1);
     if (!cropButton) throw new Error('no crop button');
     await user.press(cropButton);
     const crop = jest.mocked(ImageEditor.cropImage).mock.results.at(-1);

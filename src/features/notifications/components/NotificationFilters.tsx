@@ -22,7 +22,10 @@ type FilterTabId = NotificationCategory | typeof ALL_TAB;
 
 // Static category → locale key map so the label lookup can't drift from the
 // enum (a new category is a compile error until it gets a key).
-const CATEGORY_LABEL_KEYS: Record<NotificationCategory, TranslationKey> = {
+const CATEGORY_LABEL_KEYS: Record<
+  NotificationCategory,
+  TranslationKey<'notifications'>
+> = {
   HOME: 'labels.home',
   PANTRY: 'labels.pantry',
   RECIPE: 'notifications.categoryRecipe',
@@ -35,7 +38,7 @@ export const NotificationFilters: React.FC<NotificationFiltersProps> = ({
   selectedCategory,
   onCategoryChange,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
 
   // Resolve labels at render time so a language switch re-labels the tabs.
   const keys: FilterTabId[] = [ALL_TAB, ...NOTIFICATION_CATEGORIES];

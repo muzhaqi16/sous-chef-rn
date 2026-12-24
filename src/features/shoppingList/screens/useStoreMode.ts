@@ -105,13 +105,11 @@ export function useStoreMode(listId: string) {
   const permissions = useShoppingListPermissions(shoppingList, user?.id);
   const { handleTogglePurchase } = useShoppingListActions({
     currentListId: listId,
-    unpurchasedItems: rawUnpurchasedItems,
-    purchasedItems: rawPurchasedItems,
     toggleItem,
     removeItem,
   });
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const money = useFormatCurrency();
   const { pickStore } = useEditList();
   const chooseStore = async (store: { id: string; name: string }) => {

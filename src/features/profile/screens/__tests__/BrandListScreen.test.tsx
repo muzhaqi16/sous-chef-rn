@@ -10,7 +10,7 @@ import {
   renderScreenOnDevice,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
@@ -23,6 +23,8 @@ import {
   UpdateBrandListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
 import { BrandListScreen } from '../BrandListScreen';
+
+const t = translateIn('profile');
 
 /**
  * A server that holds every list write unanswered, and whose catalog's brand

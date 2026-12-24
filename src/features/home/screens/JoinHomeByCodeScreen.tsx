@@ -10,7 +10,7 @@ import { Icon } from '#components/atoms/Icon';
 import { ErrorState } from '#components/molecules/ErrorState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
-import { SousChefLoader } from '#components/atoms/SousChefLoader';
+import { LoadingBranded } from '#components/molecules/Loading';
 import { useJoinHomeByCode } from '#features/home/hooks/useJoinHomeByCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
@@ -35,7 +35,7 @@ export const JoinHomeByCodeScreen: React.FC<
   // `list`: a household list's join link names the list it invites to.
   StaticScreenProps<{ joinCode?: string; list?: string }>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { toPantryMain, toShoppingListMain } = useAppNavigation();
   const setSelectedHomeId = useSetSelectedHomeId();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
@@ -124,11 +124,7 @@ export const JoinHomeByCodeScreen: React.FC<
 
     // Redirecting to sign-in, or resolving the preview for the chosen code.
     if (gate === 'signingIn' || (!!code && previewLoading && !home)) {
-      return (
-        <View style={styles.loader}>
-          <SousChefLoader size="small" showBrand={false} />
-        </View>
-      );
+      return <LoadingBranded />;
     }
 
     // Manual-entry state — no code chosen yet.
@@ -158,7 +154,7 @@ export const JoinHomeByCodeScreen: React.FC<
             defaultCode={lastCode}
             placeholder={t('labels.enterJoinCode')}
             submitLabel={t('joinHome.findHome')}
-            requiredMessage="labels.pleaseEnterAJoinCode"
+            requiredMessage={() => t('labels.pleaseEnterAJoinCode')}
             onSubmit={setCode}
           />
         </View>
@@ -235,11 +231,6 @@ export const JoinHomeByCodeScreen: React.FC<
 export default JoinHomeByCodeScreen;
 
 const styles = StyleSheet.create(theme => ({
-  loader: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     flex: 1,
     paddingVertical: theme.spacing.xl,

@@ -17,7 +17,7 @@ import { heldEntry } from '#utils/heldEntry';
  * units by region and names catalog items. Needs the API; writes nothing.
  */
 export function useIngredientPaste() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const unavailable = useIsApiUnavailable();
   const units = useUnitIndex();
   const [parse, { loading }] = useLazyQuery(ParsedIngredientLinesDocument, {

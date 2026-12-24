@@ -9,7 +9,7 @@ import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { AddedContext } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { useStore } from '#store';
 import { useSelectedShoppingListId } from '#store/useAppStore';
 import { isRecord } from '#utils/isRecord';
@@ -18,6 +18,8 @@ import { useShoppingListDetails } from '../useShoppingListDetails';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 import { useCreateShoppingList } from '../useCreateShoppingList';
 import { PIECE_REF } from '#entities/unit/domain/unit';
+
+const t = translateIn('shoppingList');
 
 const FALLBACK = 'Failed to create list';
 // The server's id validator: cuid2, or a legacy cuid v1 / 24-char hex.

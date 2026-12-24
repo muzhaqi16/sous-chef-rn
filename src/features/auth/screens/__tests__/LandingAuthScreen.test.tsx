@@ -10,12 +10,14 @@ import {
   standIn,
   standInText,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { recordUpload, uploadTo } from '#store/deviceProfile';
 import { getWebAppUrl } from '#utils/environment';
 import { LandingAuthScreen } from '../LandingAuthScreen';
+
+const t = translateIn('auth');
 
 /** The landing screen, the auth screens it opens a stand-in. */
 const openLanding = (options: Parameters<typeof renderOnDevice>[1] = {}) =>
@@ -44,7 +46,7 @@ describe('LandingAuthScreen', () => {
     openLanding();
 
     expect(screen.getByTestId('landing-auth-screen')).toBeTruthy();
-    expect(screen.getByText('End Waste, Save Time & Money')).toBeTruthy();
+    expect(screen.getByText('End waste, save time & money')).toBeTruthy();
     expect(
       screen.getByText(
         "Know what you have, plan what's next, and shop smarter every time.",
@@ -68,11 +70,11 @@ describe('LandingAuthScreen', () => {
   // Each is its own link to its own page, not one target for the whole line.
   it.each([
     [
-      'Terms & Conditions',
+      'Terms & conditions',
       'https://app.example.com/terms-of-use/?utm_source=app&utm_medium=in-app&utm_campaign=landing',
     ],
     [
-      'Privacy Policy',
+      'Privacy policy',
       'https://app.example.com/privacy-policy/?utm_source=app&utm_medium=in-app&utm_campaign=landing',
     ],
   ])('offers "%s" as its own link to %s', async (name, url) => {

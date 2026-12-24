@@ -66,6 +66,7 @@ fragment notification_row on Notification {
     ... on SharedListChangedNotificationData {
       listName
       actorNames
+      changeCount
     }
     ... on LowStockNotificationData {
       itemName

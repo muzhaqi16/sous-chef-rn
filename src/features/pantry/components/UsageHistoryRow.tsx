@@ -14,7 +14,10 @@ import type { UsageRecord } from '#features/pantry/types';
 import { readingOf, type ReadingSystem } from '#domain/measure';
 
 /** Local copy for the kinds the server writes itself. */
-const SYSTEM_REASON_KEY: Record<AdjustmentKind, TranslationKey | null> = {
+const SYSTEM_REASON_KEY: Record<
+  AdjustmentKind,
+  TranslationKey<'pantry'> | null
+> = {
   // A person's own words; nothing to substitute.
   USER: null,
   STACK_MERGE: 'adjustQuantity.systemReason.stackMerged',
@@ -26,7 +29,10 @@ const SYSTEM_REASON_KEY: Record<AdjustmentKind, TranslationKey | null> = {
  * person's own text for their own correction. Null when there is nothing to
  * say — an unknown kind included, since its reason is then the server's.
  */
-const correctionText = (usage: UsageRecord, t: Translate): string | null => {
+const correctionText = (
+  usage: UsageRecord,
+  t: Translate<'pantry'>,
+): string | null => {
   const kind = usage.adjustmentKind;
   if (!kind) return null;
   const key = SYSTEM_REASON_KEY[kind];
@@ -43,7 +49,7 @@ export const UsageHistoryRow: React.FC<{
   /** The system a recount stated in a unit reads in. */
   readingSystem: ReadingSystem;
 }> = ({ usage, readingSystem }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
 
@@ -62,7 +68,7 @@ export const UsageHistoryRow: React.FC<{
   // `string`: the wire can carry a purpose this client's enum predates;
   // `PURPOSE_LABEL_KEYS` (`analyticsTabs/shared.tsx`) types the ones it knows.
   const purposeKey: string = `usagePurpose.${usage.purpose}`;
-  const purposeLabel = isTranslationKey(purposeKey)
+  const purposeLabel = isTranslationKey(purposeKey, 'pantry')
     ? t(purposeKey)
     : t('labels.unknown');
   const quantityPrefix = isAdjustment

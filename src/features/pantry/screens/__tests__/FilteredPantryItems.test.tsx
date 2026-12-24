@@ -20,7 +20,7 @@ import {
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { EXPIRING_SOON_DAYS } from '#domain/expiry';
 import { alertService } from '#services/alertService';
@@ -32,6 +32,9 @@ import {
   FilteredPantryItems,
   type FilteredPantryItemsMode,
 } from '../FilteredPantryItems';
+
+const t = translateIn('pantry');
+const tShoppingList = translateIn('shoppingList');
 
 const day = (offset: number) => {
   const date = new Date();
@@ -312,11 +315,13 @@ describe('the cart', () => {
     openScreen({ mode: 'lowStock' });
 
     fireEvent.press(headerCart());
-    fireEvent.press(screen.getByText(t('shoppingListPicker.newList')));
+    fireEvent.press(
+      screen.getByText(tShoppingList('shoppingListPicker.newList')),
+    );
 
     expect(
       screen.getByPlaceholderText(
-        t('shoppingListPicker.newListNamePlaceholder'),
+        tShoppingList('shoppingListPicker.newListNamePlaceholder'),
       ),
     ).toHaveDisplayValue(t('filteredPantry.lowStockTitle'));
   });
@@ -325,16 +330,18 @@ describe('the cart', () => {
     openScreen({ mode: 'lowStock' });
 
     fireEvent.press(headerCart());
-    fireEvent.press(screen.getByText(t('shoppingListPicker.newList')));
+    fireEvent.press(
+      screen.getByText(tShoppingList('shoppingListPicker.newList')),
+    );
     fireEvent.changeText(
       screen.getByPlaceholderText(
-        t('shoppingListPicker.newListNamePlaceholder'),
+        tShoppingList('shoppingListPicker.newListNamePlaceholder'),
       ),
       '   ',
     );
     await userEvent.setup().press(
       screen.getByRole('button', {
-        name: t('shoppingListPicker.createAndAddIngredients'),
+        name: tShoppingList('shoppingListPicker.createAndAddIngredients'),
       }),
     );
 
@@ -346,19 +353,23 @@ describe('the cart', () => {
     openScreen({ mode: 'lowStock' });
 
     fireEvent.press(headerCart());
-    fireEvent.press(screen.getByText(t('shoppingListPicker.newList')));
+    fireEvent.press(
+      screen.getByText(tShoppingList('shoppingListPicker.newList')),
+    );
     fireEvent.changeText(
       screen.getByPlaceholderText(
-        t('shoppingListPicker.newListNamePlaceholder'),
+        tShoppingList('shoppingListPicker.newListNamePlaceholder'),
       ),
       'Draft',
     );
     fireEvent.press(screen.getByText(t('labels.cancel')));
-    fireEvent.press(screen.getByText(t('shoppingListPicker.newList')));
+    fireEvent.press(
+      screen.getByText(tShoppingList('shoppingListPicker.newList')),
+    );
 
     expect(
       screen.getByPlaceholderText(
-        t('shoppingListPicker.newListNamePlaceholder'),
+        tShoppingList('shoppingListPicker.newListNamePlaceholder'),
       ),
     ).toHaveDisplayValue(t('filteredPantry.lowStockTitle'));
   });

@@ -105,4 +105,14 @@ describe('ChipScrollRow', () => {
     await user.press(chips[1]!);
     expect(mockOnSelect).toHaveBeenCalledWith('stack-b');
   });
+
+  it('offers chips that act, with none announced as selected', async () => {
+    const user = userEvent.setup();
+    render(<ChipScrollRow options={options} onSelect={mockOnSelect} />);
+
+    const chip = screen.getByRole('button', { name: 'Active' });
+    expect(chip.props.accessibilityState.selected).toBeUndefined();
+    await user.press(chip);
+    expect(mockOnSelect).toHaveBeenCalledWith('active');
+  });
 });

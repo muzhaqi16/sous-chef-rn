@@ -14,6 +14,7 @@ import {
   BatchStatus,
   ExpiryKind,
   ItemCondition,
+  StorageState,
   type WasteReason,
 } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
@@ -64,6 +65,7 @@ import {
   pantryItemBatchRows,
   pantryItemRows,
   pantryRows,
+  type PantryItemBatchRow,
   type PantryItemFields,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
@@ -278,8 +280,22 @@ function expiryOf(variables: OperationVariables): string | null | undefined {
 
 type PantryRowEdits = EntityFieldsInputs<PantryItemRow>['fields'];
 
+type DateFields =
+  | 'expiresOn'
+  | 'expiryKind'
+  | 'ifFrozenExpiresOn'
+  | 'ifFrozenExpiryKind';
+
+/** A stack's dates and its packages', as they were before a freeze. */
+export type DatesBeforeFreeze = {
+  stack: Pick<PantryItemRow, DateFields | 'earliestBatchExpiresOn'>;
+  batches: Pick<PantryItemBatchRow, DateFields | 'id' | 'isExpiryManual'>[];
+};
+
 type PantryRowInputs = EntityFieldsInputs<PantryItemRow> &
   PackageInputs & {
+    /** Undoing a freeze puts these back, as the API does. */
+    datesBefore?: DatesBeforeFreeze;
     /** The day the edit was made: a date not before it has expired nothing. */
     today?: string;
   };
@@ -507,6 +523,40 @@ function repackOwned(
   );
 }
 
+const NO_FREEZER_DATE = { ifFrozenExpiresOn: null, ifFrozenExpiryKind: null };
+
+/**
+ * The dates a stack and its packages take in the freezer, as the API states
+ * them ahead. A package it gives none, or a stack past its date, keeps its own.
+ */
+function frozenRows(
+  edit: RowEdit,
+  before: PantryItemFields,
+  active: readonly PantryItemBatchRow[],
+  today: string | undefined,
+): void {
+  const { expiresOn, ifFrozenExpiresOn, ifFrozenExpiryKind } = before;
+  if (!ifFrozenExpiresOn) return;
+  if (expiresOn && today && expiresOn < today) return;
+  for (const batch of active) {
+    if (!batch.ifFrozenExpiresOn) continue;
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+      expiresOn: batch.ifFrozenExpiresOn,
+      expiryKind: batch.ifFrozenExpiryKind,
+      isExpiryManual: false,
+      ...NO_FREEZER_DATE,
+    });
+  }
+  edit.patch(PANTRY_ITEM_TABLE, before.id, {
+    expiresOn: ifFrozenExpiresOn,
+    expiryKind: ifFrozenExpiryKind,
+    earliestBatchExpiresOn:
+      before.earliestBatchExpiresOn === null ? null : ifFrozenExpiresOn,
+    ...NO_FREEZER_DATE,
+    ...goodAgain(before),
+  });
+}
+
 // A date edit moves every active batch's date with the stack's, and the answer
 // restates the batches.
 const updateItemRows: RowMutator<PantryRowInputs> = {
@@ -520,7 +570,10 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
       ...(stack && { baseline: { ...stack } }),
     };
   },
-  apply: (edit, { variables, inputs: { entity, fields, today, ownsRows } }) => {
+  apply: (
+    edit,
+    { variables, inputs: { entity, fields, today, ownsRows, datesBefore } },
+  ) => {
     const before = entity && edit.read(PANTRY_ITEM_TABLE, entity.id);
     if (!entity || !before) return;
     if (ownsRows) ensurePackaged(edit, entity.id, before.updatedAt);
@@ -549,8 +602,16 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
         minQuantity: stack.minQuantity?.value ?? null,
       }),
     });
+    if (datesBefore) {
+      edit.patch(PANTRY_ITEM_TABLE, entity.id, datesBefore.stack);
+      for (const { id, ...dates } of datesBefore.batches) {
+        edit.patch(PANTRY_ITEM_BATCH_TABLE, id, dates);
+      }
+      return;
+    }
     const expiresOn = expiryOf(variables);
-    if (expiresOn === undefined) return;
+    const freezes = fields.storageState === StorageState.Frozen;
+    if (expiresOn === undefined && !freezes) return;
     const active = edit.select(
       pantryItemBatchRows,
       and(
@@ -558,6 +619,10 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
         eq(pantryItemBatchRows.status, BatchStatus.Active),
       ),
     );
+    if (expiresOn === undefined) {
+      frozenRows(edit, before, active, today);
+      return;
+    }
     for (const batch of active) {
       edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
         expiresOn,

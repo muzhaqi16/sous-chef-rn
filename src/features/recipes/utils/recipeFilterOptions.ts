@@ -28,7 +28,7 @@ export const DEFAULT_FILTERS: RecipeFilters = {
 };
 
 export interface RecipeFilterOption<V extends string> {
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'recipes'>;
   value: V;
 }
 
@@ -89,6 +89,6 @@ export const MEAL_TYPES: RecipeFilterOption<MealTypeCategory>[] = [
 export function filterOptionLabelKey<V extends string>(
   options: readonly RecipeFilterOption<V>[],
   value: V,
-): TranslationKey | undefined {
+): TranslationKey<'recipes'> | undefined {
   return options.find(option => option.value === value)?.labelKey;
 }

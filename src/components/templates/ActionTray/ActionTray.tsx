@@ -11,13 +11,14 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
+import { kitTestIDs } from '#components/testIDs';
 import {
   BottomSheetScrollView,
   BottomSheetFooter,
   type BottomSheetFooterProps,
   type BottomSheetScrollViewMethods,
 } from '@gorhom/bottom-sheet';
-import { Pressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet as UnistylesStyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
@@ -76,7 +77,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
   enableBackdrop = true,
   stackBehavior,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const bottomSheetRef = useRef<BottomSheetModalRef>(null);
   const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
   const [mounted, setMounted] = useState(false);
@@ -181,7 +182,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
         {showCloseButton ? (
           // RNGH's `Pressable`, as `ActionMenuRow`: the handle is gorhom's
           // drag surface, which wins a touch from RN's on Android.
-          <Pressable
+          <GesturePressable
             onPress={handleDismiss}
             style={styles.closeTarget}
             accessibilityRole="button"
@@ -192,7 +193,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
                 <Icon name="close" size="xs" tone="textSecondary" />
               </View>
             )}
-          </Pressable>
+          </GesturePressable>
         ) : null}
       </View>
     ) : null;
@@ -248,6 +249,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
             height and the sheet overflows). */}
       <BottomSheetScrollView
         ref={scrollRef}
+        testID={kitTestIDs.actionTrayScroll}
         onLayout={handleScrollLayout}
         contentContainerStyle={
           footer != null ? styles.contentWithFooter : styles.content

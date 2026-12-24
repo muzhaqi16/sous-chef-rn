@@ -1,10 +1,7 @@
 import React from 'react';
-import { View } from 'react-native';
-import { Pressable } from '#components/atoms/themedComponents';
-import { Icon } from '#components/atoms/Icon';
-import { Text } from '#components/atoms/Text';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
 import { useTranslation } from '#i18n';
-import { commonStyles } from '#styles/commonStyles';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { listSettingsStyles as styles } from './styles';
 
@@ -37,57 +34,46 @@ export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
   reactivating,
   statusDisplay,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   if (!listId || !canEdit) return null;
 
   return (
-    <View>
-      <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-        {t('shoppingListScreens.listStatusSection')}
-      </Text>
-
-      <InfoRow label={t('labels.status')} value={statusDisplay} />
+    <SettingsSection title={t('shoppingListScreens.listStatusSection')}>
+      <InfoRow
+        label={t('labels.status')}
+        value={statusDisplay}
+        containerStyle={styles.infoRow}
+      />
       {!!isCompleted && !!completedAt && (
         <InfoRow
           label={t('shoppingListScreens.completedOn')}
           value={formatDate(completedAt)}
+          containerStyle={styles.infoRow}
         />
       )}
 
       {!isArchived && (
-        <Pressable
-          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+        <SettingPressRow
+          icon={isCompleted ? 'refresh-outline' : 'checkmark-done-outline'}
+          title={
+            isCompleted
+              ? t('shoppingListScreens.reactivateList')
+              : t('shoppingListScreens.markComplete')
+          }
           onPress={handleToggleComplete}
           disabled={completing || reactivating}
-        >
-          <Icon
-            name={isCompleted ? 'refresh-outline' : 'checkmark-done-outline'}
-            size="sm"
-            tone="primary"
-          />
-          <Text role="body" tone="accent" style={styles.actionText}>
-            {isCompleted
-              ? t('shoppingListScreens.reactivateList')
-              : t('shoppingListScreens.markComplete')}
-          </Text>
-        </Pressable>
+        />
       )}
 
-      <Pressable
-        style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
-        onPress={handleArchiveToggle}
-      >
-        <Icon
-          name={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
-          size="sm"
-          tone="primary"
-        />
-        <Text role="body" tone="accent" style={styles.actionText}>
-          {isArchived
+      <SettingPressRow
+        icon={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
+        title={
+          isArchived
             ? t('shoppingListScreens.restoreList')
-            : t('labels.archiveList')}
-        </Text>
-      </Pressable>
-    </View>
+            : t('labels.archiveList')
+        }
+        onPress={handleArchiveToggle}
+      />
+    </SettingsSection>
   );
 };

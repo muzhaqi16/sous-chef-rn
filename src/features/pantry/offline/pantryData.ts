@@ -73,6 +73,7 @@ import {
   type WasteBatchInputs,
   updatePantryItemWrite,
   updatePantryWrite,
+  type DatesBeforeFreeze,
   type SetStockInputs,
 } from './localWrites';
 import type { Typename } from '#apollo/utils/entityKey';
@@ -119,7 +120,7 @@ const takesSize = (stack: PantryItemRow, size: StatedSize): boolean =>
 
 /** A recount: what the stack holds, set absolutely. */
 export function useAdjustPantryItemQuantity() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = { fallback: t('errors.adjustQuantityFailed') };
   const adjust = useLocalWrite(adjustPantryItemQuantityWrite, settle);
 
@@ -214,7 +215,7 @@ export function useAdjustPantryItemQuantity() {
  * is used by: a new one defines it, and the one it has corrects the batch's.
  */
 export function useCorrectPackageSize() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     fallback: t('errors.correctWeightFailed'),
     present: 'none',
@@ -411,7 +412,7 @@ function shownFields(
 
 /** An edit of a stack's own fields; one that changes nothing stands unsent. */
 export function useUpdatePantryItem() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const client = useApolloClient();
   const settle: WriteSettle = {
     fallback: t('errors.updateItemFailed'),
@@ -421,10 +422,14 @@ export function useUpdatePantryItem() {
   };
   const update = useLocalWrite(updatePantryItemWrite, settle);
 
-  /** Resolves whether the edit stands or waits to be sent. */
+  /**
+   * Resolves whether the edit stands or waits to be sent. `datesBefore` is what
+   * undoing a freeze shows until the server restores the same dates.
+   */
   const updatePantryItem = async (
     id: string,
     changes: PantryItemChanges,
+    datesBefore?: DatesBeforeFreeze,
   ): Promise<boolean> => {
     const sizeChanged =
       changes.netWeight !== undefined || changes.netWeightUnitId === null;
@@ -466,6 +471,7 @@ export function useUpdatePantryItem() {
       {
         entity: { __typename: 'PantryItem', id },
         fields: shownFields(changes, size, stack, client.cache),
+        ...(datesBefore && { datesBefore }),
       },
     );
     return settled.status !== 'failed';
@@ -483,7 +489,7 @@ interface TypedQuantity {
 
 /** Sets what a stack holds; its unit changes through a unit change. */
 export function useUpdatePantryItemQuantity() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     fallback: t('errors.updateItemFailed'),
     onConflictRefresh: () => {
@@ -566,7 +572,7 @@ type MoveOutcome =
  * of that item in this unit the device holds is named before anything is sent.
  */
 export function useMovePantryItem() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     title: t('relinkItem.failedTitle'),
     fallback: t('relinkItem.failedBody'),
@@ -631,7 +637,7 @@ export function useMovePantryItem() {
  * the same; a save made elsewhere since is refused, not overwritten.
  */
 export function useSavePantry() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = {
     fallback: t('errors.saveSettingsFailed'),
     onConflictRefresh: () => {
@@ -665,7 +671,7 @@ export function useSavePantry() {
  * when the flag did not stick, so the caller can put its switch back.
  */
 export function useMarkPantryAsDefault() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const settle: WriteSettle = { fallback: t('errors.saveSettingsFailed') };
   const markAsDefault = useLocalWrite(markPantryAsDefaultWrite, settle);
 

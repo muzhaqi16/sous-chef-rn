@@ -8,7 +8,7 @@ import { MetricTable, type MetricColumn } from './MetricTable';
 export const HttpCard: React.FC<{ requests: HttpRequestMetric[] }> = ({
   requests,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('devtools');
   if (requests.length === 0) return null;
 
   const columns: MetricColumn<HttpRequestMetric>[] = [

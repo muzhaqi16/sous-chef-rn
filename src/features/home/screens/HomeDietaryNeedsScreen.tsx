@@ -24,7 +24,7 @@ const HomeDietaryNeedsScreenContent: React.FC<HomeDietaryNeedsScreenProps> = ({
   route,
 }) => {
   const { homeId } = route.params;
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const currentUser = useUser();
   const { members, state, retry } = useHomeDietaryNeeds(homeId);
 
@@ -77,7 +77,7 @@ const HomeDietaryNeedsScreenContent: React.FC<HomeDietaryNeedsScreenProps> = ({
 
 export const HomeDietaryNeedsScreen: typeof HomeDietaryNeedsScreenContent =
   props => {
-    const { t } = useTranslation();
+    const { t } = useTranslation('home');
     const { goBack } = useAppNavigation();
     return (
       <HeldDataGate

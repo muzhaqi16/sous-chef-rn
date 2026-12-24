@@ -1,10 +1,12 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeCard } from '../HomeCard';
+
+const t = translateIn('home');
 
 type CardProps = React.ComponentProps<typeof HomeCard>;
 

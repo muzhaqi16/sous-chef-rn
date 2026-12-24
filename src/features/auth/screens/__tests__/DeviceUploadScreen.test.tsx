@@ -22,7 +22,7 @@ import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { storedDeviceProfile } from '#store/deviceProfile';
@@ -30,6 +30,8 @@ import { storage } from '#store/deviceStorage';
 import { DEVICE_PROFILE_KEY } from '#store/persistedKeys';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { DeviceUploadScreen } from '../DeviceUploadScreen';
+
+const t = translateIn('auth');
 
 const EMAIL = 'ada@example.com';
 

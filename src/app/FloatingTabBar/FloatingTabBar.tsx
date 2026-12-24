@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { PixelRatio, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -36,7 +36,10 @@ import {
 } from '#constants/layout';
 import { kitTestIDs } from '#components/testIDs';
 import { sizes } from '#theme/foundations/sizes';
+import { type } from '#theme/foundations/type';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
+import { useShortWindow } from '#hooks/ui/useShortWindow';
+import { useTextScale } from '#hooks/ui/useTextEnlarged';
 
 export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   state,
@@ -59,6 +62,11 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       return next;
     });
   };
+  const textScale = useTextScale();
+  const isShort = useShortWindow();
+  const maxLabelScale = isShort
+    ? Math.min(1, SHORT_WINDOW_LABEL_SCALE / textScale)
+    : 1;
   // Landscape keeps the chrome to one row: a capped, centred bar with the `+`
   // beside it, inside the side insets a cutout or rounded corner takes.
   const isLandscape = windowWidth > windowHeight;
@@ -85,19 +93,21 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   // A menu of one is its action; of two or more, the `+` opens it.
   const [onlyAction] = addMenu ?? [];
   const hasMenu = !!addMenu && addMenu.length > 1;
+  const isMenuShown = hasMenu && isAddMenuOpen;
   const menuProgress = useSharedValue(0);
   // The scrim fades on its own: the `+`'s under-damped spring would swing its
   // opacity past open and back several times before it settles.
   const menuFade = useSharedValue(0);
   useEffect(() => {
-    const opening = hasMenu && isAddMenuOpen;
-    menuProgress.set(withSpring(opening ? 1 : 0, motion.spring.SNAPPY));
+    menuProgress.set(withSpring(isMenuShown ? 1 : 0, motion.spring.SNAPPY));
     menuFade.set(
-      withTiming(opening ? 1 : 0, {
-        duration: opening ? SHEET.BACKDROP_FADE_IN : SHEET.BACKDROP_FADE_OUT,
+      withTiming(isMenuShown ? 1 : 0, {
+        duration: isMenuShown
+          ? SHEET.BACKDROP_FADE_IN
+          : SHEET.BACKDROP_FADE_OUT,
       }),
     );
-  }, [hasMenu, isAddMenuOpen, menuProgress, menuFade]);
+  }, [isMenuShown, menuProgress, menuFade]);
   const closeAddMenu = () => setAddMenuOpen(false);
 
   const handleAddPress = () => {
@@ -254,6 +264,9 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         animatedStyle,
       ]}
       testID={kitTestIDs.tabBar}
+      // Behind the open add menu, like the screen (`BehindAddMenu`).
+      importantForAccessibility={isMenuShown ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={isMenuShown}
       onLayout={event => {
         setTabBarHeight(Math.round(event.nativeEvent.layout.height));
       }}
@@ -274,7 +287,12 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               icon={tabs[route.name]?.icon}
               titleKey={tabs[route.name]?.titleKey}
               showLabel={showNavigationLabels}
-              labelScale={sharedLabelScale(labelMeasures, state.routes.length)}
+              labelScale={sharedLabelScale(
+                labelMeasures,
+                state.routes.length,
+                maxLabelScale,
+                fontRoundingShare(textScale),
+              )}
               onLabelRoom={room => measureLabel(index, { room })}
               onLabelWidth={width => measureLabel(index, { width })}
               activeTabIndex={activeTabIndex}
@@ -303,7 +321,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         onPress={handleAddPress}
         icon={addButtonConfig.icon}
         iconLibrary={addButtonConfig.iconLibrary}
-        disabled={!hasMenu && !!onlyAction?.disabledReason}
+        disabledReason={hasMenu ? undefined : onlyAction?.disabledReason}
         {...(hasMenu && { menuOpen: isAddMenuOpen, menuProgress })}
       />
     </Animated.View>
@@ -317,6 +335,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         open={isAddMenuOpen}
         fade={menuFade}
         buttonBottom={floatingButtonStyle.bottom}
+        buttonRightStyle={addButtonOffsetStyle}
         onClose={closeAddMenu}
       />
     ) : null;
@@ -333,6 +352,10 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 /** Below this width (dp) the bar trims its side padding. */
 const NARROW_WIDTH = 400;
 
+/** The most times its default size a label is drawn at in a short window, where
+ *  the bar may cover no more than a fifth of the height. */
+const SHORT_WINDOW_LABEL_SCALE = 1.15;
+
 interface LabelMeasure {
   /** The width its tab gives the label. */
   room?: number;
@@ -340,17 +363,24 @@ interface LabelMeasure {
   width?: number;
 }
 
+/** Android rounds a text size up to a whole pixel: how much of a full-size
+ *  label that pixel is, which a label sized to fit has to leave free. */
+const fontRoundingShare = (textScale: number) =>
+  1 / (type.caption.fontSize * textScale * PixelRatio.get());
+
 /** The share of its size every label is drawn at: what the label that fits
- *  least allows, never more than full size. `null` until all are measured. */
+ *  least allows, never more than `maxScale`. `null` until all are measured. */
 function sharedLabelScale(
   measures: readonly (LabelMeasure | undefined)[],
   tabCount: number,
+  maxScale: number,
+  roundingShare: number,
 ): number | null {
-  let scale = 1;
+  let scale = maxScale;
   for (let index = 0; index < tabCount; index++) {
     const { room, width } = measures[index] ?? {};
     if (!room || !width) return null;
-    scale = Math.min(scale, room / width);
+    scale = Math.min(scale, room / width - roundingShare);
   }
   return scale;
 }

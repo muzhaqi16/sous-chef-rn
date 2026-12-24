@@ -24,7 +24,12 @@ import {
   keptIds,
   rowsAmong,
 } from '#apollo/offlineQueue/failedElements';
-import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
+import type { RowEdit, RowKey, RowMutator, RowRead } from '#replica/rowWrites';
+import {
+  elementResultsOf,
+  extractMutationPayload,
+  isRefusedElement,
+} from '#apollo/utils/mutationPayload';
 import {
   reconcileBatchMoveReplay,
   reconcileShoppingAddReplay,
@@ -474,6 +479,21 @@ const listStateBinding = {
 /** What each local-first list write changes in the row store. */
 type CompletedMove = { stackRow?: PantryItemFields; ownsRows?: boolean };
 
+/** A moved line leaves its list, or stays on it bought and stamped. */
+function settleMovedLine(
+  edit: RowEdit,
+  line: Pick<ShoppingListItemRow, 'id' | 'listId' | 'isPurchased'>,
+  now: string,
+  leaves: boolean,
+): void {
+  if (!leaves) {
+    markLineBought(edit, line.id, now, { movedToPantry: true });
+    return;
+  }
+  edit.remove(SHOPPING_LIST_ITEM_TABLE, line.id);
+  moveListCounts(edit, line.listId, -1, line.isPurchased ? -1 : 0);
+}
+
 /**
  * A move to the pantry, one write over two scopes: the stack it makes, and
  * the line, which leaves the list or stays on it bought and stamped, as the
@@ -503,12 +523,7 @@ const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
     if (stackRow) landStack(edit, stackRow, { ownsRows, notes });
     const line = edit.read(SHOPPING_LIST_ITEM_TABLE, moved.lineId);
     if (!line) return;
-    if (moved.shouldRemoveFromList) {
-      edit.remove(SHOPPING_LIST_ITEM_TABLE, line.id);
-      moveListCounts(edit, line.listId, -1, line.isPurchased ? -1 : 0);
-      return;
-    }
-    markLineBought(edit, line.id, now, { movedToPantry: true });
+    settleMovedLine(edit, line, now, !!moved.shouldRemoveFromList);
   },
   removes: ({ variables }) => {
     const moved = movedLineOf(variables);
@@ -702,6 +717,27 @@ function purchasedLinesOf(
     : [];
 }
 
+/** The lines a batch move moves on the phone, each with the stack made for it. */
+function linesMovedBy(
+  variables: OperationVariables,
+  stackRows: readonly PantryItemFields[] = [],
+) {
+  const minted = new Map(stackRows.map(row => [row.id, row]));
+  return purchasedLinesOf(variables).flatMap(({ lineId, pantryItemId }) => {
+    const stackRow = minted.get(pantryItemId);
+    return stackRow ? [{ lineId, stackRow }] : [];
+  });
+}
+
+/** Whether a batch move takes the lines it moves off their list. */
+const leavesList = (variables: OperationVariables): boolean =>
+  inputOf(variables).shouldRemoveFromList === true;
+
+const lineKey = (id: string): RowKey => ({
+  table: SHOPPING_LIST_ITEM_TABLE.name,
+  id,
+});
+
 /** The pantry a list's batch move stocks: its home's default, as the API picks it. */
 function defaultPantryIdOf(read: RowRead, listId: string): string | undefined {
   const homeId = read.read(SHOPPING_LIST_TABLE, listId)?.homeId;
@@ -716,8 +752,8 @@ function defaultPantryIdOf(read: RowRead, listId: string): string | undefined {
 /**
  * A batch move: each line it sends bought and not yet moved goes to the home's
  * default pantry as the single move lands it, its bought amount in its own
- * unit, and stays on the list stamped moved. A line moved before is the
- * server's to answer again, so it changes nothing here.
+ * unit, and leaves the list or stays on it stamped, as the move asks. A line
+ * moved before is the server's to answer again, so it changes nothing here.
  */
 const movePurchasedMutator: RowMutator<
   MovePurchasedInputs & CompletedPurchasedMove
@@ -762,23 +798,31 @@ const movePurchasedMutator: RowMutator<
       ),
     };
   },
-  apply: (edit, { variables, inputs: { stackRows = [], now, ownsRows } }) => {
-    const minted = new Map(stackRows.map(row => [row.id, row]));
-    const moved = purchasedLinesOf(variables).flatMap(
-      ({ lineId, pantryItemId }) => {
-        const stackRow = minted.get(pantryItemId);
-        return stackRow ? [{ lineId, stackRow }] : [];
-      },
-    );
+  apply: (edit, { variables, inputs: { stackRows, now, ownsRows } }) => {
+    const moved = linesMovedBy(variables, stackRows);
     landStacks(
       edit,
       moved.map(({ stackRow }) => stackRow),
       { ownsRows },
     );
+    const leaves = leavesList(variables);
     for (const { lineId } of moved) {
-      markLineBought(edit, lineId, now, { movedToPantry: true });
+      const line = edit.read(SHOPPING_LIST_ITEM_TABLE, lineId);
+      if (line) settleMovedLine(edit, line, now, leaves);
     }
   },
+  // Not every line sent: the server leaves one moved before where it is.
+  removes: ({ variables, inputs: { stackRows } }) =>
+    leavesList(variables)
+      ? linesMovedBy(variables, stackRows).map(({ lineId }) => lineKey(lineId))
+      : [],
+  // A line that failed is still on the server's list.
+  keeps: (_write, data) =>
+    elementResultsOf(extractMutationPayload(data))
+      .filter(isRefusedElement)
+      .flatMap(({ shoppingListItemId: id }) =>
+        typeof id === 'string' ? [lineKey(id)] : [],
+      ),
 };
 
 export const movePurchasedItemsToPantryWrite = defineRowWrite(

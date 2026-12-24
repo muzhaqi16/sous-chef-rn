@@ -1,5 +1,10 @@
 import React from 'react';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { Text } from '#components/atoms/Text';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
@@ -12,7 +17,8 @@ import {
   usePantryItems,
   usePantryItemsIn,
 } from '#entities/pantryItem/pantryItemData';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import {
   ItemSuggestionsDocument,
@@ -26,6 +32,8 @@ import {
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { AddToPantrySheet } from '../AddToPantrySheet';
+
+const t = translateIn('pantry');
 
 type Props = React.ComponentProps<typeof AddToPantrySheet>;
 type Source =
@@ -262,6 +270,14 @@ async function search(server: EdgeServer, text: string) {
 const result = (name: string) =>
   screen.getByLabelText(t('a11y.quickAdd', { name }));
 
+/** Presses `label` on the alert last raised, as the person answers it. */
+const answerAlert = (label: string) => {
+  const [, , buttons] = jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
+  const pressed = buttons?.find(button => button.text === label);
+  if (!pressed) throw new Error(`no ${label} on the last alert`);
+  act(() => pressed.onPress?.());
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   onClose = jest.fn();
@@ -277,10 +293,44 @@ describe('opening', () => {
     expect(shown('Bread')).toBe(true);
   });
 
-  it('opens on the details form when asked to', async () => {
+  it('closes from its bar, adding nothing', async () => {
+    const server = await openSheet();
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.close') }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+  });
+
+  it('opens on the details form when asked to, which then closes the sheet', async () => {
     await openSheet({ props: { startStep: 'details' } });
 
     expect(screen.getByTestId(pantryTestIDs.addDetailsNameInput)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: t('labels.close') }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back from a changed details form to the search, once it is let go', async () => {
+    const server = await openSheet();
+    await search(server, 'Oat');
+
+    fireEvent.press(
+      screen.getByTestId(catalogTestIDs.addManuallyButton(PREFIX)),
+    );
+    const name = () => screen.getByTestId(pantryTestIDs.addDetailsNameInput);
+    await userEvent.setup().type(name(), ' milk');
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.goBack') }));
+    answerAlert(t('labels.cancel'));
+    expect(name()).toHaveDisplayValue('Oat milk');
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.goBack') }));
+    answerAlert(t('labels.discard'));
+    expect(
+      screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
+    ).toHaveDisplayValue('Oat');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
   it('searches for what it was opened with', async () => {

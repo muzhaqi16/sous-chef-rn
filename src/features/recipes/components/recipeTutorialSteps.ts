@@ -14,7 +14,7 @@ interface RecipeTipContext {
  * pantry once it holds something.
  */
 export const getRecipeTutorialSteps = (
-  t: Translate,
+  t: Translate<'recipes'>,
   { hasSaved, hasOwnRecipe, hasPantryItems }: RecipeTipContext,
 ): TutorialStep[] => [
   {

@@ -27,7 +27,7 @@ export const SuggestionListItem = ({
   onDismiss,
   showImage = true,
 }: SuggestionListItemProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const addLabel = t('labels.addNamed', { name: title });
 
   return (

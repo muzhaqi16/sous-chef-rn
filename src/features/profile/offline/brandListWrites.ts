@@ -15,7 +15,7 @@ export type BrandListChanges = { name?: string; enabled?: boolean };
  * not hold fails unsent. Resolves whether the change stands.
  */
 export function useUpdateBrandList() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const settle = { fallback: t('brandLists.errors.updateFailed') };
   const update = useLocalWrite(updateBrandListWrite, settle);
 

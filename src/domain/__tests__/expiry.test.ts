@@ -9,8 +9,10 @@ import {
   expiryFromDays,
   expiryLabel,
   expiryWhen,
+  freezeMove,
   readExpiry,
   stillGoodMove,
+  suggestedFreeze,
 } from '#domain/expiry';
 
 describe('daysUntilExpiry', () => {
@@ -105,7 +107,7 @@ describe('expiryLabel', () => {
     ['it', 'Scade tra 3 giorni', 'Scaduto 1 giorno fa'],
     ['sq', 'Skadon për 3 ditë', 'Skaduar 1 ditë më parë'],
   ])('%s pluralises both counted states', (locale, inThree, oneAgo) => {
-    const translate: Translate = getI18n().getFixedT(locale);
+    const translate: Translate<'common'> = getI18n().getFixedT(locale);
     expect(expiryLabel(expiryFromDays(3, null), translate)).toBe(inThree);
     expect(expiryLabel(expiryFromDays(-1, null), translate)).toBe(oneAgo);
   });
@@ -151,5 +153,57 @@ describe('stillGoodMove', () => {
   it('offers nothing while the date is ahead, or with no date', () => {
     expect(stillGoodMove(yogurt('2026-11-16'), today)).toBeNull();
     expect(stillGoodMove(yogurt(null), today)).toBeNull();
+  });
+});
+
+describe('freezing a stack', () => {
+  const today = '2026-12-23';
+  const frozen = {
+    expiresOn: '2027-03-22',
+    expiryKind: ExpiryKind.LongLifeEstimate,
+  };
+  const beef = {
+    heldQuantity: 2,
+    expiresOn: '2026-12-25',
+    expiryKind: ExpiryKind.PerishableEstimate,
+    ifFrozenExpiresOn: frozen.expiresOn,
+    ifFrozenExpiryKind: frozen.expiryKind,
+  };
+
+  it.each([
+    ['today', '2026-12-23', true],
+    ['3 days away', '2026-12-26', true],
+    ['4 days away', '2026-12-27', false],
+  ])(
+    'can freeze a stack dated %s, and suggests it only when near',
+    (_when, expiresOn, suggested) => {
+      const stack = { ...beef, expiresOn };
+      expect(freezeMove(stack, today)).toEqual(frozen);
+      expect(suggestedFreeze(stack, today)).toEqual(suggested ? frozen : null);
+    },
+  );
+
+  it.each([
+    ['past its date', { expiresOn: '2026-12-22' }],
+    ['used up', { heldQuantity: 0 }],
+    [
+      'with no freezer date',
+      { ifFrozenExpiresOn: null, ifFrozenExpiryKind: null },
+    ],
+  ])('offers nothing for a stack %s', (_why, change) => {
+    const stack = { ...beef, ...change };
+    expect(freezeMove(stack, today)).toBeNull();
+    expect(suggestedFreeze(stack, today)).toBeNull();
+  });
+
+  it('offers freezing without suggesting it while no date alerts', () => {
+    for (const change of [
+      { expiresOn: null, expiryKind: null },
+      { expiryKind: ExpiryKind.LongLifeEstimate },
+    ]) {
+      const stack = { ...beef, ...change };
+      expect(freezeMove(stack, today)).toEqual(frozen);
+      expect(suggestedFreeze(stack, today)).toBeNull();
+    }
   });
 });

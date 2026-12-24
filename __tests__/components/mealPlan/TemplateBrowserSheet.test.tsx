@@ -5,7 +5,9 @@ import { aMealTemplate, noMealTemplates } from '#/test-utils/builders/mealPlan';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('mealPlan');
 
 const openBrowser = (...seed: Seed[]) =>
   renderOnDevice(
@@ -21,7 +23,7 @@ describe('TemplateBrowserSheet', () => {
   it('lists the templates the device holds, under its title and search', () => {
     openBrowser(aMealTemplate({ id: 't1', name: 'Weeknights' }));
 
-    expect(screen.getByText('Browse Templates')).toBeTruthy();
+    expect(screen.getByText('Browse templates')).toBeTruthy();
     expect(screen.getByPlaceholderText('Search templates...')).toBeTruthy();
     expect(screen.getByText('Weeknights')).toBeTruthy();
   });

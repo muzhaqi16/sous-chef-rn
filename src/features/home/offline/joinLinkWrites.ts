@@ -15,7 +15,7 @@ import {
  * Each resolves whether it landed; a refusal is alerted.
  */
 export function useHomeJoinLink(homeId: string) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const client = useApolloClient();
   const [enable] = useMutation(EnableHomeJoinLinkDocument);
   const [disable] = useMutation(DisableHomeJoinLinkDocument);

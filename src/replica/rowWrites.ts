@@ -90,6 +90,11 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
    */
   removes?: (write: PendingWrite<TInputs>) => readonly RowKey[];
   /**
+   * The rows an answer refused to take away, such as a batch's failed lines:
+   * the write took them from view, and the server still holds them.
+   */
+  keeps?: (write: PendingWrite<TInputs>, data: unknown) => readonly RowKey[];
+  /**
    * The held rows an answer stating a whole list leaves out: the server holds
    * none of them, as a response that states the list settles it. A row a
    * pending write still holds is left to that write.
@@ -126,6 +131,7 @@ export interface RegisteredRowMutator {
   ): LocalInputs;
   apply(edit: RowEdit, write: PendingWrite): void;
   removes?(write: PendingWrite): readonly RowKey[];
+  keeps?(write: PendingWrite, data: unknown): readonly RowKey[];
   leftOut?(
     read: RowRead,
     write: PendingWrite,
@@ -153,8 +159,20 @@ export interface ServerRow {
   row: Readonly<Record<string, unknown>> & { id: string };
 }
 
+/** A row whose server copy holds a write of this device's. */
+export interface ReachedRow extends RowKey {
+  writeId: string;
+  /** The version the write left it at: a copy older than it lacks the write. */
+  version?: number | null;
+}
+
 export interface ServerChange {
   rows?: readonly ServerRow[];
+  /**
+   * The rows these copies show a write in already, its answer still to come:
+   * the write leaves them alone, or a relative one would count twice.
+   */
+  reached?: readonly ReachedRow[];
   removed?: readonly { table: string; id: string }[];
   /**
    * When the read that carried these rows was sent. A row read before a
@@ -178,6 +196,9 @@ const uniqueKeys = (keys: readonly RowKey[]): RowKey[] => [
 
 /** How long a removal is kept against older reads: none outlives a day. */
 const TOMBSTONE_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
+/** How long a reached row is kept for a write nothing settled. */
+const REACHED_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 
 /**
  * The writes the row store shows ahead of the server, and the server's rows
@@ -209,12 +230,15 @@ export class RowWrites implements LocalEffects {
       this.byName.set(table.name, table);
       this.byTypename.set(table.typename, table);
     }
-    // No read sent a day ago is still on its way.
-    store.transaction(tx =>
+    store.transaction(tx => {
+      // No read sent a day ago is still on its way.
       tx.read('DELETE FROM row_tombstone WHERE removed_at < ?', [
         Date.now() - TOMBSTONE_LIFETIME_MS,
-      ]),
-    );
+      ]);
+      tx.read('DELETE FROM row_reached WHERE reached_at < ?', [
+        Date.now() - REACHED_LIFETIME_MS,
+      ]);
+    });
   }
 
   get ownsRows(): boolean {
@@ -294,28 +318,43 @@ export class RowWrites implements LocalEffects {
   confirm(id: string, data?: unknown, sentAt?: number): void {
     const answered = this.get(id);
     const mutator = answered ? this.mutators[answered.operationName] : null;
-    const named = answered ? mutator?.removes?.(answered) ?? [] : [];
+    const namedGone = answered ? mutator?.removes?.(answered) ?? [] : [];
     const landed = this.rowsIn(data);
-    // A row the answer states is the server's, whatever the write took away.
+    // A row the answer states is the server's, unless the write names it gone:
+    // a removal may answer the row it removed.
     const stated = new Set(
       landed
         .filter(({ row }) => statesRow(row))
         .map(({ table, row }) => keyOf(table, row.id)),
     );
-    const taken = [
-      ...named,
-      ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),
-    ];
+    for (const { table, id: rowId } of namedGone)
+      stated.delete(keyOf(table, rowId));
+    const kept = new Set(
+      (answered ? mutator?.keeps?.(answered, data) ?? [] : []).map(
+        ({ table, id: rowId }) => keyOf(table, rowId),
+      ),
+    );
     const next = this.writes.filter(write => write.id !== id);
     this.store.transaction(tx => {
+      const reached = this.reachedBy(tx, id);
+      const taken = [
+        ...namedGone,
+        ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),
+        // The copy held is from after the removal: someone put the row back.
+      ].filter(
+        key =>
+          !reached.has(keyOf(key.table, key.id)) ||
+          !this.serverCopy(tx, key.table, key.id),
+      );
       const left = answered
         ? (mutator?.leftOut?.(this.reader(tx), answered, data) ?? []).filter(
             key => !this.written(key.table, key.id),
           )
         : [];
-      const removed = uniqueKeys([...taken, ...left]).filter(
-        key => !stated.has(keyOf(key.table, key.id)),
-      );
+      const removed = uniqueKeys([...taken, ...left]).filter(key => {
+        const rowKey = keyOf(key.table, key.id);
+        return !stated.has(rowKey) && !kept.has(rowKey);
+      });
       this.landRows(tx, landed, [], sentAt);
       this.landRows(tx, [], removed);
       const settled = answered
@@ -333,6 +372,7 @@ export class RowWrites implements LocalEffects {
           [table, rowId, removedAt],
         );
       }
+      this.forgetReached(tx, id);
       this.rebuild(tx, next);
     });
     this.writes = next;
@@ -391,6 +431,7 @@ export class RowWrites implements LocalEffects {
   drop(id: string): void {
     if (!this.holds(id)) return;
     this.replaceWrites(this.writes.filter(write => write.id !== id));
+    this.store.transaction(tx => this.forgetReached(tx, id));
     this.landKept();
   }
 
@@ -482,12 +523,17 @@ export class RowWrites implements LocalEffects {
    */
   applyServer(change: ServerChange): void {
     this.store.transaction(tx => {
+      const removed = change.removed ?? [];
       const shadowed = this.landRows(
         tx,
         change.rows ?? [],
-        change.removed ?? [],
+        removed,
         change.readAt,
       );
+      const taken = new Set(removed.map(({ table, id }) => keyOf(table, id)));
+      for (const row of change.reached ?? []) {
+        if (this.holds(row.writeId)) this.noteReached(tx, row, taken);
+      }
       change.also?.(tx);
       // A write restored before its rows arrived shows once they land.
       if (shadowed || this.writes.length > 0) this.rebuild(tx);
@@ -681,6 +727,49 @@ export class RowWrites implements LocalEffects {
     }
   }
 
+  /** The server's copy of a row, under any pending write; null where it holds none. */
+  private serverCopy(tx: RowWriter, table: string, id: string) {
+    const shadow = this.shadowOf(tx, table, id);
+    return shadow ? shadow.row : this.visibleRow(tx, table, id);
+  }
+
+  /** Keeps that the server's copy shows a write, unless the one held is from before it. */
+  private noteReached(
+    tx: RowWriter,
+    { writeId, table, id, version }: ReachedRow,
+    taken: ReadonlySet<string>,
+  ): void {
+    const copy = this.serverCopy(tx, table, id);
+    if (copy) {
+      // Stated gone, and still held: the removal was older than an answer.
+      if (taken.has(keyOf(table, id))) return;
+      const older =
+        typeof version === 'number' &&
+        typeof copy.version === 'number' &&
+        copy.version < version;
+      if (older) return;
+    }
+    tx.read(
+      'INSERT OR REPLACE INTO row_reached (write_id, table_name, id, reached_at) VALUES (?, ?, ?, ?)',
+      [writeId, table, id, Date.now()],
+    );
+  }
+
+  /** The rows whose server copy holds the write already. */
+  private reachedBy(tx: RowWriter, writeId: string): ReadonlySet<string> {
+    return new Set(
+      tx
+        .read('SELECT table_name, id FROM row_reached WHERE write_id = ?', [
+          writeId,
+        ])
+        .map(row => keyOf(String(row.table_name), String(row.id))),
+    );
+  }
+
+  private forgetReached(tx: RowWriter, writeId: string): void {
+    tx.read('DELETE FROM row_reached WHERE write_id = ?', [writeId]);
+  }
+
   /** The writes become `next`, shown over the server's rows once they commit. */
   private replaceWrites(next: PendingWrite[]): void {
     this.store.transaction(tx => this.rebuild(tx, next));
@@ -731,8 +820,7 @@ export class RowWrites implements LocalEffects {
   private serverReader(tx: RowWriter): ServerRead {
     return {
       read: (table, id) => {
-        const shadow = this.shadowOf(tx, table.name, id);
-        const held = shadow ? shadow.row : this.visibleRow(tx, table.name, id);
+        const held = this.serverCopy(tx, table.name, id);
         return held ? decodeRow(table, { ...held, id }) : null;
       },
     };
@@ -748,6 +836,7 @@ export class RowWrites implements LocalEffects {
     // Rows this write shadows count as touched only once it applied.
     const mine = new Set<string>();
     const removing = new Set<string>();
+    const reached = this.reachedBy(tx, write.id);
     const touch = (table: string, id: string) => {
       const key = keyOf(table, id);
       if (touched.has(key) || mine.has(key)) return;
@@ -759,15 +848,18 @@ export class RowWrites implements LocalEffects {
     const edit: RowEdit = {
       ...this.reader(tx),
       put: (table, row) => {
+        if (reached.has(keyOf(table.name, row.id))) return;
         touch(table.name, row.id);
         tx.put(table.name, encodeRow(table, row));
       },
       patch: (table, id, fields) => {
+        if (reached.has(keyOf(table.name, id))) return;
         if (!this.visibleRow(tx, table.name, id)) return;
         touch(table.name, id);
         tx.patch(table.name, id, encodeColumns(table, fields));
       },
       remove: (table, id) => {
+        if (reached.has(keyOf(table.name, id))) return;
         touch(table.name, id);
         removing.add(keyOf(table.name, id));
         tx.remove(table.name, id);

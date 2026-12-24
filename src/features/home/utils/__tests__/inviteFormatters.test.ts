@@ -4,10 +4,10 @@ import {
   getInviteDisplayName,
   getInviteStatusKey,
 } from '#features/home/utils/inviteFormatters';
-import { getI18n } from '#i18n/config';
+import { translateIn } from '#i18n';
 
 // The real instance, so the assertions read the copy in en.json.
-const t = getI18n().t;
+const t = translateIn('home');
 
 describe('inviteFormatters', () => {
   describe('formatInviteStatus', () => {

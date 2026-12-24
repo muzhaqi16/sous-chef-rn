@@ -21,7 +21,7 @@ import { RowGroup } from '#components/atoms/RowGroup';
  * scans only while it is on.
  */
 const BrandListsContent: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { toBrandList } = useAppNavigation();
   const { lists, state, refetch, createList, setEnabled } = useBrandLists();
   const [naming, setNaming] = useState(false);
@@ -112,7 +112,7 @@ const BrandListsContent: React.FC = () => {
 };
 
 export const BrandListsScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { goBack } = useAppNavigation();
   return (
     <HeldDataGate

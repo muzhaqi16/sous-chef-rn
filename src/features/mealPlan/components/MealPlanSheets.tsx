@@ -50,7 +50,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   items,
   onPlanDinners,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { toShoppingListMain } = useAppNavigation();
   const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const { activePlanId, mealPlan } = plan;

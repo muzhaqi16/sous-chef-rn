@@ -35,7 +35,7 @@ export type BrandListView = BrandList;
  * with no signal.
  */
 export function useBrandLists() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const client = useApolloClient();
   const { lists, held } = useHeldBrandLists();
   const offline = useIsApiUnavailable();

@@ -7,7 +7,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { kitTestIDs } from '#components/testIDs';
@@ -32,6 +32,8 @@ import {
   GetShoppingListInviteByTokenDocument,
 } from '../AcceptInvite.generated';
 import { AcceptInvite } from '../AcceptInvite';
+
+const t = translateIn('shoppingList');
 
 /** The app's tabs on Today, which the link opens the invite over. */
 const OVER = { name: 'Home', params: { screen: 'Today' } } as const;

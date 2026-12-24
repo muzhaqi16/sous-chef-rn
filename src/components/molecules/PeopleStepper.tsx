@@ -23,7 +23,7 @@ export const PeopleStepper = ({
   onChange,
   label,
 }: PeopleStepperProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const change = (delta: number) =>
     onChange(Math.min(max, Math.max(min, value + delta)));
   const valueLabel = t('labels.peopleCount', { count: value });

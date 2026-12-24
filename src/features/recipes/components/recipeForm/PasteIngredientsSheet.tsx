@@ -23,7 +23,7 @@ interface PasteFormProps {
 }
 
 const PasteForm: React.FC<PasteFormProps> = ({ room, onClose, onPasted }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { parseLines, parsing, unavailable } = useIngredientPaste();
   const [text, setText] = useState('');
   // Set by an Add with nothing pasted; typing clears it.

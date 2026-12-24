@@ -30,7 +30,7 @@ describe('NutritionGoalProgress', () => {
 
   it('renders the overall score', () => {
     render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getByText('Overall Score')).toBeTruthy();
+    expect(screen.getByText('Overall score')).toBeTruthy();
     expect(screen.getByText('85/100')).toBeTruthy();
   });
 
@@ -61,7 +61,7 @@ describe('NutritionGoalProgress', () => {
 
   it('shows status labels for each macro', () => {
     render(<NutritionGoalProgress {...defaultProps} />);
-    expect(screen.getAllByText('On Target').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('On target').length).toBeGreaterThan(0);
     expect(screen.getByText('Under')).toBeTruthy();
     expect(screen.getByText('Over')).toBeTruthy();
   });

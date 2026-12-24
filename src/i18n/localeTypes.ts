@@ -1,6 +1,5 @@
 /**
- * The English copy as a TYPE: core plus every feature's namespaces, merged the
- * way `mergeFeatureLocales` merges them at runtime. English is the source
+ * The English copy as a TYPE, one namespace per file. English is the source
  * locale; `Translations` holds each other file to its key set.
  */
 import type { SupportedLanguage } from './config';
@@ -20,21 +19,46 @@ import type recipesCopy from '#features/recipes/locales/en.json';
 import type shoppingListCopy from '#features/shoppingList/locales/en.json';
 import type todayCopy from '#features/today/locales/en.json';
 
-export type TranslationResources = typeof core &
-  typeof authCopy &
-  typeof barcodeCopy &
-  typeof catalogCopy &
-  typeof devtoolsCopy &
-  typeof homeCopy &
-  typeof mealPlanCopy &
-  typeof notificationsCopy &
-  typeof onboardingCopy &
-  typeof pantryCopy &
-  typeof profileCopy &
-  typeof receiptsCopy &
-  typeof recipesCopy &
-  typeof shoppingListCopy &
-  typeof todayCopy;
+/** Each feature's copy, under the namespace named for its folder. */
+interface FeatureNamespaces {
+  auth: typeof authCopy;
+  barcode: typeof barcodeCopy;
+  catalog: typeof catalogCopy;
+  devtools: typeof devtoolsCopy;
+  home: typeof homeCopy;
+  mealPlan: typeof mealPlanCopy;
+  notifications: typeof notificationsCopy;
+  onboarding: typeof onboardingCopy;
+  pantry: typeof pantryCopy;
+  profile: typeof profileCopy;
+  receipts: typeof receiptsCopy;
+  recipes: typeof recipesCopy;
+  shoppingList: typeof shoppingListCopy;
+  today: typeof todayCopy;
+}
+
+/** Every i18next namespace: the shared copy and one per feature. */
+export type Namespaces = { common: typeof core } & FeatureNamespaces;
+
+type Intersection<U> = (U extends unknown ? (of: U) => void : never) extends (
+  of: infer I,
+) => void
+  ? I
+  : never;
+
+/** `Copy`'s keys, none of which another tree may declare. */
+type Unclaimed<Copy> = {
+  [K in keyof Copy]?: Copy[K] extends string ? never : Unclaimed<Copy[K]>;
+};
+
+/**
+ * Core copy holds no key a feature declares: the feature's would be read in its
+ * place there, and no one would see the two differ.
+ */
+export type SharedCopy = Record<
+  SupportedLanguage,
+  Unclaimed<Intersection<FeatureNamespaces[keyof FeatureNamespaces]>>
+>;
 
 /**
  * `L` with exactly the keys `En` has, at every depth: a key English lacks is

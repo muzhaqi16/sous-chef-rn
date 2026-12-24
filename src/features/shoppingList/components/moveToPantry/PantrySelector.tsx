@@ -1,11 +1,10 @@
 import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
+import { RadioRow } from '#components/molecules/RadioRow';
 import type { MoveTarget } from '#features/shoppingList/utils/moveTargets';
 
 interface PantrySelectorProps {
@@ -26,7 +25,7 @@ export const PantrySelector: React.FC<PantrySelectorProps> = ({
   onSelect,
   error,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   if (pantries.length === 0) return null;
 
@@ -38,53 +37,32 @@ export const PantrySelector: React.FC<PantrySelectorProps> = ({
           {t('moveToPantry.requiredAsterisk')}
         </Text>
       </SectionHeader>
-      <View style={styles.pantryList}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('labels.selectPantry')}
+        style={styles.pantryList}
+      >
         {pantries.map(pantry => (
-          <AppPressable
+          <RadioRow
             key={pantry.id}
+            selected={selectedPantryId === pantry.id}
+            onPress={() => onSelect(pantry.id)}
             style={[
               styles.pantryOption,
-              selectedPantryId === pantry.id && styles.pantryOptionActive,
+              selectedPantryId === pantry.id && styles.pantryOptionSelected,
             ]}
-            onPress={() => onSelect(pantry.id)}
           >
-            <Icon
-              name="cube-outline"
-              size="sm"
-              tone={
-                selectedPantryId === pantry.id ? 'onPrimary' : 'textSecondary'
-              }
-            />
-            <Text
-              role="bodyStrong"
-              style={[
-                styles.pantryOptionText,
-                selectedPantryId === pantry.id && styles.pantryOptionTextActive,
-              ]}
-              numberOfLines={1}
-            >
+            <Text role="bodyStrong" style={styles.pantryName}>
               {pantry.name}
             </Text>
             {!!pantry.isDefault && (
-              <View
-                style={[
-                  styles.defaultBadge,
-                  selectedPantryId === pantry.id && styles.defaultBadgeActive,
-                ]}
-              >
-                <Text
-                  role="label"
-                  style={[
-                    styles.defaultBadgeText,
-                    selectedPantryId === pantry.id &&
-                      styles.defaultBadgeTextActive,
-                  ]}
-                >
+              <View style={styles.defaultBadge}>
+                <Text role="label" tone="secondary">
                   {t('moveToPantry.defaultLabel')}
                 </Text>
               </View>
             )}
-          </AppPressable>
+          </RadioRow>
         ))}
       </View>
       {!!error && (
@@ -107,8 +85,6 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.sm,
   },
   pantryOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingVertical: theme.spacing.md,
     paddingHorizontal: theme.spacing.md,
     backgroundColor: theme.colors.surface,
@@ -118,16 +94,11 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     gap: theme.spacing.sm,
   },
-  pantryOptionActive: {
-    backgroundColor: theme.colors.primary,
+  pantryOptionSelected: {
     borderColor: theme.colors.primary,
   },
-  pantryOptionText: {
+  pantryName: {
     flex: 1,
-    color: theme.colors.textPrimary,
-  },
-  pantryOptionTextActive: {
-    color: theme.colors.onPrimary,
   },
   defaultBadge: {
     paddingVertical: theme.spacing.xs / 2,
@@ -135,14 +106,5 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.surfaceVariant,
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
-  },
-  defaultBadgeActive: {
-    backgroundColor: theme.colors.overlays.light,
-  },
-  defaultBadgeText: {
-    color: theme.colors.textSecondary,
-  },
-  defaultBadgeTextActive: {
-    color: theme.colors.onScrim,
   },
 }));

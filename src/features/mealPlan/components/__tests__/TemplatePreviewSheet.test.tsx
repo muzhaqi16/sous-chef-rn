@@ -1,7 +1,12 @@
 'use no memo';
 
 import React from 'react';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { format } from 'date-fns';
 import { aHome } from '#/test-utils/builders/home';
 import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
@@ -12,11 +17,14 @@ import type {
   MealTemplate,
   TemplateMeal,
 } from '#entities/mealPlan/domain/mealTemplate';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { TemplatePreviewSheet } from '../TemplatePreviewSheet';
+
+const t = translateIn('mealPlan');
 
 const WEEKLY_HEALTHY: MealTemplate = {
   id: 'tmpl-1',
@@ -37,8 +45,7 @@ const held = (template: MealTemplate, meals: TemplateMeal[] = []) =>
 const myHome = aHome({ id: 'home-1', name: 'My Home' });
 
 /** The servings counter's field, which starts at the template's. */
-const servings = () =>
-  screen.getByLabelText(t('a11y.valueSuffix', { label: t('labels.servings') }));
+const servings = () => screen.getByLabelText(t('labels.servings'));
 
 type PreviewProps = React.ComponentProps<typeof TemplatePreviewSheet>;
 
@@ -83,12 +90,12 @@ describe('TemplatePreviewSheet', () => {
     renderPreview();
 
     expect(screen.getByText('Configuration')).toBeTruthy();
-    expect(screen.getByText('Plan Name (optional)')).toBeTruthy();
-    expect(screen.getByText(/^Start Date/)).toBeTruthy();
+    expect(screen.getByText('Plan name (optional)')).toBeTruthy();
+    expect(screen.getByText(/^Start date/)).toBeTruthy();
     expect(screen.getByText(formatMonthDayYear(new Date()))).toBeTruthy();
     expect(servings()).toHaveDisplayValue('4');
     expect(screen.getByText('Preview')).toBeTruthy();
-    expect(screen.getByLabelText('Create Meal Plan')).toBeTruthy();
+    expect(screen.getByLabelText('Create meal plan')).toBeTruthy();
   });
 
   it('shows nothing without a template', () => {
@@ -149,7 +156,7 @@ describe('TemplatePreviewSheet', () => {
     const onConfirm = jest.fn();
     renderPreview({ onConfirm });
 
-    await user.press(screen.getByLabelText('Create Meal Plan'));
+    await user.press(screen.getByLabelText('Create meal plan'));
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -172,7 +179,7 @@ describe('TemplatePreviewSheet', () => {
       '  Spring Plan  ',
     );
     fireEvent.changeText(servings(), '6');
-    await user.press(screen.getByLabelText('Create Meal Plan'));
+    await user.press(screen.getByLabelText('Create meal plan'));
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Spring Plan', servings: 6 }),
@@ -247,6 +254,52 @@ describe('TemplatePreviewSheet', () => {
       expect(
         screen.getByTestId(mealPlanTestIDs.templateDuplicateConfirmButton),
       ).toBeEnabled();
+    });
+
+    it('goes back to the plan settings, asking first over a changed copy name', async () => {
+      const user = userEvent.setup();
+      const alert = jest.mocked(alertService.alert);
+      alert.mockClear();
+      const onClose = jest.fn();
+      renderPreview({ onDuplicate: jest.fn(), onClose });
+      const openCopyForm = () =>
+        user.press(
+          screen.getByTestId(mealPlanTestIDs.templatePreviewDuplicateButton),
+        );
+      const goBack = () =>
+        user.press(screen.getByLabelText(t('labels.goBack')));
+      const copyName = () =>
+        screen.queryByTestId(mealPlanTestIDs.templateDuplicateNameInput);
+      fireEvent.changeText(screen.getByPlaceholderText('Weekly Healthy'), 'X');
+
+      await openCopyForm();
+      await goBack();
+      expect(alert).not.toHaveBeenCalled();
+      expect(copyName()).toBeNull();
+
+      await openCopyForm();
+      fireEvent.changeText(
+        screen.getByTestId(mealPlanTestIDs.templateDuplicateNameInput),
+        'Summer',
+      );
+      await goBack();
+      expect(copyName()).toHaveDisplayValue('Summer');
+      const [title, , buttons] = alert.mock.calls.at(-1) ?? [];
+      expect(title).toBe(t('confirmations.discardChangesTitle'));
+      act(() => {
+        buttons
+          ?.find(button => button.text === t('labels.discard'))
+          ?.onPress?.();
+      });
+
+      expect(copyName()).toBeNull();
+      expect(screen.getByPlaceholderText('Weekly Healthy')).toHaveDisplayValue(
+        'X',
+      );
+      // The plan form's own entries are still asked about.
+      await user.press(screen.getByLabelText(t('labels.close')));
+      expect(alert).toHaveBeenCalledTimes(2);
+      expect(onClose).not.toHaveBeenCalled();
     });
 
     it('holds the copy while one is in flight', async () => {

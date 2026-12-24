@@ -9,7 +9,7 @@ export const EmailInput: React.FC<
     'keyboardType' | 'autoCapitalize' | 'autoCorrect' | 'placeholder'
   >
 > = props => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   return (
     <BaseInput
       keyboardType="email-address"

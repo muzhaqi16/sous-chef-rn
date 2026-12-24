@@ -137,11 +137,6 @@ export const commonStyles = StyleSheet.create(theme => ({
     alignItems: 'center',
     backgroundColor: theme.colors.background,
   },
-  loadingText: {
-    marginTop: theme.spacing.md,
-    ...theme.type.body,
-    color: theme.colors.textSecondary,
-  },
 
   bottomSheetScrollView: {
     flex: 1,

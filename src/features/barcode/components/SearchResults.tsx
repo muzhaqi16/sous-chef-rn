@@ -108,7 +108,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
   onOpenBrandLists,
   onOpenNutrition,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const [isAdded, setIsAdded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isEditingAmount, setIsEditingAmount] = useState(false);

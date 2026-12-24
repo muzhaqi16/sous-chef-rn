@@ -14,7 +14,8 @@ import { MAX_MONEY, MAX_QUANTITY, MAX_TAG_LENGTH } from '#domain/entryLimits';
  * yup calls this when the rule fails, after any language change.
  */
 export const lazyMessage =
-  (key: TranslationKey, options?: Record<string, unknown>) => (): string =>
+  (key: TranslationKey<'common'>, options?: Record<string, unknown>) =>
+  (): string =>
     t(key, options);
 
 // --- shared helpers ----------------------------------------------------------
@@ -188,12 +189,12 @@ export const withinQuantityCap = (value: string | null | undefined): boolean =>
 // runs on what `parseFractionalInput` reads — a regex restating its grammar
 // drifts from it (one took only `.`, and `2,5` became unreachable).
 export const quantityRule = (
-  key: TranslationKey,
+  refusal: () => string,
   { allowZero = false }: { allowZero?: boolean } = {},
 ) =>
   string()
     .defined()
-    .test('quantity', lazyMessage(key), value => {
+    .test('quantity', refusal, value => {
       const parsed = parseFractionalInput(value);
       if (parsed === null || Number.isNaN(parsed)) return false;
       return allowZero ? parsed >= 0 : parsed > 0;
@@ -210,14 +211,10 @@ export const parseMoneyInput = (value: string): number | null | undefined => {
   return Number.isNaN(parsed) ? undefined : parsed;
 };
 
-export const optionalMoneyRule = (key: TranslationKey) =>
+export const optionalMoneyRule = (refusal: () => string) =>
   string()
     .defined()
-    .test(
-      'money',
-      lazyMessage(key),
-      value => parseMoneyInput(value) !== undefined,
-    )
+    .test('money', refusal, value => parseMoneyInput(value) !== undefined)
     .test(
       'money-cap',
       () => t('errors.amountTooLarge', { max: formatDecimal(MAX_MONEY) }),
@@ -248,12 +245,12 @@ export const commaTagsRule = (max: number) =>
 
 // A measure such as a package size: a decimal above zero, never a fraction.
 export const positiveDecimalRule = (
-  key: TranslationKey,
+  refusal: () => string,
   { optional = false }: { optional?: boolean } = {},
 ) =>
   string()
     .defined()
-    .test('positive-decimal', lazyMessage(key), value => {
+    .test('positive-decimal', refusal, value => {
       if (optional && !value.trim()) return true;
       const parsed = parseDecimalInput(value);
       return !Number.isNaN(parsed) && parsed > 0;

@@ -124,7 +124,7 @@ export interface CookContext {
  * another cook completed it. Either way the meal is shown as it now stands.
  */
 export const plannedMealSettle = (
-  t: TranslateFn,
+  t: TranslateFn<'recipes'>,
   { plannedMeal, onMealChanged }: CookContext,
 ) =>
   plannedMeal
@@ -315,7 +315,7 @@ export function useRecipeIngredientMatching(
   recipeId: string | undefined,
   { plannedMeal, onMealChanged }: CookContext = {},
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const units = useUnitIndex();
   const readingSystem = useReadingSystem();
   const pantryId = useSelectedPantryId();

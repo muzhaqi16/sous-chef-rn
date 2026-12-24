@@ -16,7 +16,7 @@ const NAMES_SHOWN = 3;
  * names them. A receipt's store is one of them already.
  */
 export const StoresOffer = ({ homeId }: { homeId: string }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const { navigateWithinStep } = useOnboardingNavigation();
   const { stores } = useUsualStores(homeId);
   const names = [

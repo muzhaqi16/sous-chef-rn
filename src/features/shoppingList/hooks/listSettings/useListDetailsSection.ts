@@ -32,7 +32,7 @@ export function useListDetailsSection({
   runSaving,
   openList,
 }: ListDetailsOptions) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [showHomePicker, setShowHomePicker] = useState(false);
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
   // Only the create screen offers "start from template"; an existing list's

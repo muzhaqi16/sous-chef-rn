@@ -8,11 +8,12 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { FlashList } from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
-import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
+import { Loading } from '#components/molecules/Loading';
 import { Icon } from '#components/atoms/Icon';
 import { toastService } from '#services/toastService';
 import { Text } from '#components/atoms/Text';
 import { FolderListItem } from '#features/recipes/components/FolderPicker/FolderListItem';
+import type { FolderAction } from '#features/recipes/utils/folders';
 import { ManageFolderSheet } from '#features/recipes/components/FolderPicker/ManageFolderSheet';
 import { resolveFolderLongPress } from '#features/recipes/utils/folderProtection';
 import { identity, useLocalSearch } from '#hooks/search/useLocalSearch';
@@ -36,7 +37,8 @@ interface FolderPickerBaseProps {
   unavailable?: { state: 'offline' | 'error'; onRetry: () => void };
   /** Default true; false for filter-only mode. */
   allowCreate?: boolean;
-  folderActionLoading?: boolean;
+  /** The folder action running now, if any. */
+  folderAction?: FolderAction | null;
 }
 
 /** Selection only, so there is nothing to protect. */
@@ -81,9 +83,9 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   onDeleteFolder,
   onSelectedFolderMoved,
   protectedFolders,
-  folderActionLoading = false,
+  folderAction = null,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
 
   // One sheet at a time: a long-pressed folder hides the picker, the manage
   // sheet opens once the picker has closed, and the picker returns once the
@@ -91,7 +93,6 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   const [manageVisible, setManageVisible] = useState(false);
 
   const [managingFolder, setManagingFolder] = useState<string | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const hasFolderActions = Boolean(onRenameFolder ?? onDeleteFolder);
 
@@ -110,7 +111,6 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   const handleManageDismiss = () => {
     setManageVisible(false);
     setManagingFolder(null);
-    setShowDeleteConfirm(false);
   };
 
   // The decision lives in `resolveFolderLongPress` so it can be tested — this
@@ -129,7 +129,6 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
     }
 
     setManagingFolder(folder);
-    setShowDeleteConfirm(false);
   };
 
   const handleRenameConfirm = async (newName: string) => {
@@ -186,7 +185,7 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
             loading={loading}
             unavailable={unavailable}
             allowCreate={allowCreate}
-            folderActionLoading={folderActionLoading}
+            folderAction={folderAction}
           />
         ) : null}
       </Sheet>
@@ -195,14 +194,12 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
         onDismiss={handleManageDismiss}
         managingFolder={managingFolder}
         otherFolders={folders.filter(folder => folder !== managingFolder)}
-        showDeleteConfirm={showDeleteConfirm}
-        onShowDeleteConfirm={setShowDeleteConfirm}
         onRenameConfirm={name => {
           void handleRenameConfirm(name);
         }}
         onDeleteConfirm={handleDeleteConfirm}
         onClose={() => setManageVisible(false)}
-        folderActionLoading={folderActionLoading}
+        folderAction={folderAction}
         canRename={Boolean(onRenameFolder)}
         canDelete={Boolean(onDeleteFolder)}
       />
@@ -218,7 +215,7 @@ type FolderPickerContentProps = Pick<
   | 'loading'
   | 'unavailable'
   | 'allowCreate'
-  | 'folderActionLoading'
+  | 'folderAction'
 > & { onLongPress: ((folder: string) => void) | undefined };
 
 /** One opening of the picker: a fresh search and no new-folder form. */
@@ -230,9 +227,9 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
   loading = false,
   unavailable,
   allowCreate = true,
-  folderActionLoading = false,
+  folderAction = null,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -272,6 +269,7 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
         {!!allowCreate &&
           (showNewFolder ? (
             <FolderNameForm
+              label={t('labels.createNewFolder')}
               onSubmit={onSelect}
               actionLabel={t('labels.create')}
               autoFocus
@@ -295,11 +293,7 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
           onRetry={unavailable.onRetry}
         />
       ) : loading ? (
-        <View style={styles.centeredSpinner}>
-          <Text role="body" tone="secondary">
-            {t('folderPicker.loading')}
-          </Text>
-        </View>
+        <Loading layout="inline" message={t('folderPicker.loading')} />
       ) : filteredFolders.length > 0 ? (
         <FlashList
           renderScrollComponent={BottomSheetScrollable}
@@ -329,9 +323,9 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
         </Text>
       )}
 
-      {!!folderActionLoading && (
+      {!!folderAction && (
         <View style={styles.loadingOverlay}>
-          <ThemedActivityIndicator size="large" />
+          <Loading layout="inline" />
         </View>
       )}
     </View>
@@ -354,10 +348,6 @@ const styles = StyleSheet.create(theme => ({
   folderListContent: {
     paddingHorizontal: theme.layout.pageGutter,
     paddingBottom: theme.spacing.sm,
-  },
-  centeredSpinner: {
-    paddingVertical: theme.spacing.lg,
-    alignItems: 'center',
   },
   emptyInset: {
     paddingHorizontal: theme.layout.pageGutter,

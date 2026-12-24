@@ -29,7 +29,7 @@ export const RecipeSearchInput = ({
   initialQuery,
   onClear,
 }: RecipeSearchInputProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [inputQuery, setInputQuery] = useState(initialQuery);
 
   return (

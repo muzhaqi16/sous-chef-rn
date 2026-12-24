@@ -2,6 +2,9 @@
   "shoppingListScreens": {
     "emptyTitle": "Tu lista está vacía",
     "emptyDescription": "Añade artículos para empezar tu lista de compras",
+    "finishedTitle": "No queda nada por comprar",
+    "finishedDescription": "Lo que compraste está en Comprados.",
+    "viewPurchased": "Ver comprados",
     "searchAddPrompt": "¿Quieres añadirlo a tu lista?",
     "purchasedEmptyTitle": "Aún no hay artículos comprados",
     "purchasedEmptyDescription": "Marca los artículos a medida que compras para verlos aquí",
@@ -27,10 +30,12 @@
     "manageMembers": "Gestionar miembros",
     "sharedWithMembers_one": "Esta lista se comparte con {{count}} miembro",
     "sharedWithMembers_other": "Esta lista se comparte con {{count}} miembros",
-    "leaving": "Saliendo...",
     "leaveListTitle": "Abandonar lista",
     "leaveListMessage": "¿Seguro que quieres abandonar \"{{name}}\"? Perderás acceso a todos los artículos compartidos.",
     "leaveDescription": "Abandonar esta lista eliminará tu acceso a los artículos compartidos.",
+    "deleteDescription": "Elimina permanentemente esta lista y todo lo que contiene.",
+    "readOnlyNote": "Puedes ver esta lista, pero no modificarla. Pide a su propietario acceso de edición.",
+    "homeReadOnlyNote": "Puedes ver esta lista, pero no modificarla. Pide acceso de edición al propietario o a un administrador del hogar.",
     "cantLeaveHomeLinkedMessage": "Esta lista está vinculada al hogar \"{{name}}\". Para abandonarla, primero debes abandonar el hogar.",
     "failedToLeave": "No se pudo abandonar la lista",
     "listStatusSection": "Estado de la lista",
@@ -122,7 +127,6 @@
     "sharedWith": "Compartido con",
     "sharing": "Compartir",
     "createdFromSettings": "Creada desde los ajustes",
-    "itemNameRequired": "Nombre del artículo *",
     "itemNamePlaceholder": "p. ej., leche, pan",
     "estimatedPrice": "Precio estimado",
     "estimatedPricePlaceholder": "p. ej., 4,99",
@@ -133,17 +137,12 @@
     "updated": "actualizado",
     "added": "añadido",
     "failedToUpdateAdd": "No se pudo {{action}} el artículo. Comprueba tu conexión a internet e inténtalo de nuevo.",
-    "errorNetwork": "Error de red. Comprueba tu conexión a internet e inténtalo de nuevo.",
-    "errorInvalidInput": "Datos no válidos. Revisa los detalles del artículo.",
-    "errorSessionExpired": "La sesión ha expirado. Inicia sesión de nuevo.",
     "actionUpdate": "actualizar",
     "actionAdd": "añadir",
-    "itemUpdated": "Artículo actualizado",
     "shareTitle": "Compartir lista",
     "shareViaCode": "Compartir por código",
     "shareCodeDescription": "Activa el uso compartido público para generar un código que cualquiera puede usar para unirse a esta lista.",
-    "publicSharingEnabled": "Uso compartido público activado",
-    "publicSharingDisabled": "Uso compartido público desactivado",
+    "publicSharing": "Uso compartido público",
     "currentMembers": "Miembros actuales",
     "manageHome": "Gestionar hogar",
     "shareHomeLinkedNotice": "Esta lista pertenece al hogar \"{{name}}\". Los miembros se gestionan desde los ajustes del hogar.",
@@ -278,18 +277,18 @@
     "tutorialTapAddManually": "Toca \"Añadir manualmente\" para añadir un artículo."
   },
   "shoppingListSelector": {
-    "title": "Selecciona Lista de Compras",
+    "title": "Selecciona lista de compras",
     "deleteModeTitle": "{{count}} seleccionados",
     "emptyMessage": "No hay listas de compras disponibles",
-    "personalLists": "Listas Personales",
+    "personalLists": "Listas personales",
     "shareCurrentList": "Compartir",
     "listSettings": "Ajustes",
     "cannotDeleteShared": "No se puede eliminar (compartida)",
     "sharedBy": "Compartida por {{name}}",
     "sharedBySomeone": "alguien",
     "itemsRemaining": "{{remaining}} de {{total}}",
-    "deleteAlertTitle_one": "Eliminar {{count}} Lista",
-    "deleteAlertTitle_other": "Eliminar {{count}} Listas",
+    "deleteAlertTitle_one": "Eliminar {{count}} lista",
+    "deleteAlertTitle_other": "Eliminar {{count}} listas",
     "deleteAlertMessage_one": "¿Seguro que quieres eliminar esta lista? Esta acción no se puede deshacer.",
     "deleteAlertMessage_other": "¿Seguro que quieres eliminar estas listas? Esta acción no se puede deshacer.",
     "deleteFailed": "No se pudieron eliminar las listas",
@@ -302,7 +301,6 @@
     "expired": "Esta invitación ha caducado"
   },
   "shoppingListScreen": {
-    "label": "Lista de compras",
     "searchPlaceholder": "Busca en la lista de compras...",
     "tabShopping": "Por comprar",
     "tabPurchased": "Comprados",
@@ -327,7 +325,8 @@
     "moveAll": "Mover todo",
     "clearShoppingTitle": "Borrar todos los artículos de la lista",
     "clearShoppingBody_one": "¿Seguro que quieres quitar {{count}} artículo de tu lista de compras?",
-    "clearShoppingBody_other": "¿Seguro que quieres quitar los {{count}} artículos de tu lista de compras?"
+    "clearShoppingBody_other": "¿Seguro que quieres quitar los {{count}} artículos de tu lista de compras?",
+    "clearWhileSearching": "Primero borra la búsqueda"
   },
   "shoppingListTutorial": {
     "addButton": {
@@ -356,12 +355,77 @@
     "loadingItems": "Cargando tus artículos"
   },
   "shoppingList": {
-    "alreadyInPantry": "Ya está en tu despensa"
+    "alreadyInPantry": "Ya está en tu despensa",
+    "removeStockedBody": "Si quitas «{{name}}» de esta lista, seguirá en tu despensa."
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Nombre de la nueva lista",
     "createAndAddIngredients": "Crear y añadir ingredientes",
     "newList": "Nueva lista",
     "noLists": "Aún no hay listas de la compra"
+  },
+  "invitationAcceptance": {
+    "shoppingListAccepted": "¡Invitación a la lista de la compra aceptada!",
+    "homeAccepted": "¡Invitación al hogar aceptada!",
+    "declineConfirm": "¿Seguro que quieres rechazar esta invitación?",
+    "invitedHeading": "¡Has recibido una invitación!",
+    "homeInviteText": "{{inviter}} te ha invitado a unirte",
+    "listInviteText": "{{inviter}} te ha invitado a colaborar en"
+  },
+  "collaboratorRoles": {
+    "permissions": {
+      "viewItems": "Ver artículos",
+      "addItems": "Añadir artículos",
+      "editItems": "Editar artículos",
+      "removeItems": "Quitar artículos",
+      "markPurchased": "Marcar como comprado",
+      "inviteOthers": "Invitar a otros"
+    },
+    "descriptions": {
+      "viewer": "Puede ver la lista de compras",
+      "shopper": "Puede marcar artículos como comprados",
+      "contributor": "Puede añadir y editar artículos y marcarlos como comprados",
+      "editor": "Puede añadir, editar y quitar artículos",
+      "admin": "Control total, incluida la invitación a otros",
+      "owner": "Control total sobre la lista de compras"
+    },
+    "permissionsTitle": "Permisos:"
+  },
+  "collaborators": {
+    "editPermissions": "Editar permisos"
+  },
+  "moveToPantry": {
+    "cannotAddTitle": "No puedes añadir a la despensa de este hogar",
+    "selectPantryError": "Selecciona una despensa",
+    "selectUnitError": "Selecciona una unidad",
+    "title": "Mover a la despensa",
+    "purchasedAmount": "Comprado: {{amount}} {{unit}}",
+    "requestedAmount": "Cantidad en la lista de la compra: {{amount}} {{unit}}",
+    "requiredAsterisk": " *",
+    "defaultLabel": "Predeterminada",
+    "unitPlaceholder": "pcs, kg",
+    "storageType": "Tipo de almacenamiento",
+    "notesPlaceholder": "Añade notas sobre esta compra...",
+    "removeFromShopping": "Quitar de la lista de la compra",
+    "removeFromShoppingDesc": "Desactívalo para mantener el artículo en tu lista de la compra",
+    "noListSelected": "No hay ninguna lista de la compra seleccionada",
+    "movedItems_one": "Se movió {{count}} artículo a la despensa{{skipped}}",
+    "movedItems_other": "Se movieron {{count}} artículos a la despensa{{skipped}}",
+    "noItemsMoved": "No se pudo mover ningún artículo a la despensa",
+    "noPantryTitle": "No hay despensa disponible",
+    "noPantryBody": "Primero crea una despensa en tu hogar.",
+    "queued": "En cola: los artículos se moverán a tu despensa cuando vuelvas a estar en línea",
+    "alreadyThereSuffix_one": " ({{count}} ya estaba)",
+    "alreadyThereSuffix_other": " ({{count}} ya estaban)",
+    "allAlreadyThere_one": "Ese artículo ya está en tu despensa",
+    "allAlreadyThere_other": "Esos {{count}} artículos ya están en tu despensa",
+    "failedItems_one": "No se pudo mover {{names}}",
+    "failedItems_other": "No se pudieron mover {{count}} artículos, incluidos {{names}}",
+    "nothingLeftToMove": "Todo lo comprado ya está en tu despensa",
+    "packageSizeHint": "Solo si este paquete difiere del tamaño habitual, como un frasco de 22 oz. Déjalo vacío para usar el tamaño habitual.",
+    "packageSizeNeedsCount": "El tamaño del paquete va con un número entero de paquetes en una unidad contable, como 2 frascos. Déjalo vacío para una cantidad como 500 g."
+  },
+  "dietary": {
+    "nutritionGoals": "Objetivos nutricionales"
   }
 }

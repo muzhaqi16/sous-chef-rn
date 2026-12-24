@@ -29,11 +29,11 @@ describe('EmptyState', () => {
     render(
       <EmptyState
         title="Empty"
-        action={{ label: 'Add Item', onPress: mockPress }}
+        action={{ label: 'Add item', onPress: mockPress }}
       />,
     );
-    expect(screen.getByText('Add Item')).toBeTruthy();
-    await user.press(screen.getByText('Add Item'));
+    expect(screen.getByText('Add item')).toBeTruthy();
+    await user.press(screen.getByText('Add item'));
     expect(mockPress).toHaveBeenCalledTimes(1);
   });
 
@@ -42,10 +42,10 @@ describe('EmptyState', () => {
     render(
       <EmptyState
         title="Empty"
-        secondaryAction={{ label: 'Go Back', onPress: mockPress }}
+        secondaryAction={{ label: 'Go back', onPress: mockPress }}
       />,
     );
-    expect(screen.getByText('Go Back')).toBeTruthy();
+    expect(screen.getByText('Go back')).toBeTruthy();
   });
 
   it('sets accessibilityRole to summary', () => {

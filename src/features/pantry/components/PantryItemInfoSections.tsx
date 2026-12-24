@@ -19,7 +19,6 @@ import { formatNetWeightDisplay, formatReading } from '#utils/formatQuantity';
 interface PantryItemInfoSectionsProps {
   itemId: string;
   item: PantryItemDetail;
-  quantityText: string | null;
   data: Pick<
     PantryItemDetailData,
     'batches' | 'batchPricing' | 'batchTotalCount' | 'recentUsage'
@@ -32,12 +31,11 @@ interface PantryItemInfoSectionsProps {
 export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   itemId,
   item,
-  quantityText,
   data: { batches, batchPricing, batchTotalCount, recentUsage },
   actions,
   canEdit,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { toNutritionScreen, toPantryBatchHistory, toPantryUsageHistory } =
     useAppNavigation();
   const readingSystem = useReadingSystem();
@@ -96,7 +94,6 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
         <PantryDetailInfo
           item={item}
           brandName={item.brandName}
-          quantityText={quantityText}
           netWeightText={netWeightText}
           packageBreakdownText={formatPackageBreakdownFull(
             item.packageBreakdown,

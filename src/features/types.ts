@@ -17,7 +17,7 @@ export interface TabIconPair {
  */
 export type TabAppearance = Record<
   string,
-  { icon: TabIconPair; mainScreen: string; titleKey: TranslationKey }
+  { icon: TabIconPair; mainScreen: string; titleKey: TranslationKey<'common'> }
 >;
 
 /**
@@ -46,7 +46,7 @@ export interface FeatureManifest {
      * i18n KEY, resolved by `TabItem` at render. A manifest is a module-level
      * constant, so a `t()` here would freeze the label at bootstrap language.
      */
-    titleKey: TranslationKey;
+    titleKey: TranslationKey<'common'>;
     /** Deterministic sort order — lower values render first. */
     order: number;
     /** The focused tab's Ionicons name; unfocused, the tab shows its `-outline`. */

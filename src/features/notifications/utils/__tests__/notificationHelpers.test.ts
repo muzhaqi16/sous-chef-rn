@@ -4,7 +4,7 @@ import {
   NotificationType,
 } from '#graphql/generated/schemaTypes';
 import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
-import { getI18n } from '#i18n/config';
+import { translateIn } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import { toDateKey } from '#domain/dateKey';
 import { getPushTrayCopy } from '#features/notifications/pushCopy';
@@ -12,7 +12,7 @@ import type { NotificationCopyData } from '#features/notifications/domain/notifi
 
 // Real i18n instance (auto-initialized on config import) so the test exercises
 // the actual locale keys + interpolation rather than a stubbed translator.
-const t = getI18n().t;
+const t = translateIn('notifications');
 const today = todayKey();
 
 const makeExpiry = (data: NotificationCopyData) => ({
@@ -36,29 +36,23 @@ describe('notificationHelpers', () => {
   // text that reads as a number; it is still the name.
   describe('a name that is all digits, through the push path', () => {
     it('still names the home', () => {
-      const copy = getPushTrayCopy(
-        {
-          type: NotificationType.HomeInvitation,
-          inviterName: 'Ana',
-          homeName: '1234',
-        },
-        t,
-      );
+      const copy = getPushTrayCopy({
+        type: NotificationType.HomeInvitation,
+        inviterName: 'Ana',
+        homeName: '1234',
+      });
       expect(copy?.body).toContain('1234');
     });
 
     // The push carries each item's kind beside its name, as the feed does.
     it('hedges a pushed reminder whose every date is a guess', () => {
       const push = (kinds: string[]) =>
-        getPushTrayCopy(
-          {
-            type: NotificationType.ExpiryReminder,
-            itemCount: '2',
-            itemNames: JSON.stringify(['Chicken', 'Milk']),
-            expiryKinds: JSON.stringify(kinds),
-          },
-          t,
-        )?.body;
+        getPushTrayCopy({
+          type: NotificationType.ExpiryReminder,
+          itemCount: '2',
+          itemNames: JSON.stringify(['Chicken', 'Milk']),
+          expiryKinds: JSON.stringify(kinds),
+        })?.body;
 
       expect(push(['PERISHABLE_ESTIMATE', 'PERISHABLE_ESTIMATE'])).toBe(
         'Chicken, Milk may expire soon',
@@ -69,14 +63,11 @@ describe('notificationHelpers', () => {
     });
 
     it('still names the expiring item', () => {
-      const copy = getPushTrayCopy(
-        {
-          type: NotificationType.ExpiryReminder,
-          itemName: '7',
-          daysUntilExpiry: '2',
-        },
-        t,
-      );
+      const copy = getPushTrayCopy({
+        type: NotificationType.ExpiryReminder,
+        itemName: '7',
+        daysUntilExpiry: '2',
+      });
       expect(copy?.body).toContain('7');
     });
   });
@@ -184,15 +175,12 @@ describe('notificationHelpers', () => {
       });
 
       it('omits a role value this build cannot name, never showing it raw', () => {
-        const copy = getPushTrayCopy(
-          {
-            type: NotificationType.CollaboratorRoleChanged,
-            changerName: 'Ana',
-            listName: 'Weekly',
-            newRole: 'QUARTERMASTER',
-          },
-          t,
-        );
+        const copy = getPushTrayCopy({
+          type: NotificationType.CollaboratorRoleChanged,
+          changerName: 'Ana',
+          listName: 'Weekly',
+          newRole: 'QUARTERMASTER',
+        });
         expect(copy?.body).toBe('Ana changed your role on Weekly');
         expect(copy?.body).not.toContain('QUARTERMASTER');
       });
@@ -476,7 +464,30 @@ describe('notificationHelpers', () => {
           listName: 'Groceries',
           actorNames: ['Ana', 'Ben', 'Cleo', 'Dan', 'Eve'],
         }),
-      ).toBe('Ana, Ben, Cleo and 2 others made changes to Groceries');
+      ).toBe('Ana, Ben, Cleo and 2 others made changes to "Groceries"');
+    });
+
+    it('says who changed a shared list and how much', () => {
+      const messageFor = (changeCount: number) =>
+        messageOf(NotificationType.SharedListChanged, {
+          kind: 'sharedListChanged',
+          listName: 'Weekly Groceries',
+          actorNames: ['Ana'],
+          changeCount,
+        });
+      expect(messageFor(4)).toBe('Ana made 4 changes to "Weekly Groceries"');
+      expect(messageFor(1)).toBe('Ana made 1 change to "Weekly Groceries"');
+      expect(
+        getPushTrayCopy({
+          type: NotificationType.SharedListChanged,
+          listName: 'Weekly Groceries',
+          actorNames: JSON.stringify(['Ana']),
+          changeCount: '4',
+        }),
+      ).toEqual({
+        title: 'Shopping list updated',
+        body: 'Ana made 4 changes to "Weekly Groceries"',
+      });
     });
 
     it("says how much a list's reminder has left to buy", () => {
@@ -595,14 +606,11 @@ describe('notificationHelpers', () => {
     // Push data is a flat string map: the lists arrive as JSON text.
     it('words the same notification from its push data', () => {
       expect(
-        getPushTrayCopy(
-          {
-            type: NotificationType.RecipeRecommendations,
-            recipeCount: '2',
-            recipeNames: '["Chili","Tacos"]',
-          },
-          t,
-        ),
+        getPushTrayCopy({
+          type: NotificationType.RecipeRecommendations,
+          recipeCount: '2',
+          recipeNames: '["Chili","Tacos"]',
+        }),
       ).toEqual({
         title: 'Recipes for your pantry',
         body: 'Your pantry is ready for Chili and Tacos',

@@ -54,7 +54,7 @@ export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
   canRevoke,
   onRevoke,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const statusKey = getInviteStatusKey(invite.status);
   const statusText = formatInviteStatus(invite.status, t);
 
@@ -98,7 +98,6 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.md,
-    marginVertical: theme.spacing.xs,
     borderWidth: theme.borderWidth.hairline,
     borderStyle: 'dashed',
     backgroundColor: theme.colors.surface,

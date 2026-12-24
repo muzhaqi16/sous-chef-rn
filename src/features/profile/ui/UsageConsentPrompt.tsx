@@ -21,7 +21,7 @@ const stayOpen = () => undefined;
 export const UsageConsentPrompt: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const { needsAnswer, setUsageConsent } = useUsageConsent();
   const titleRef = useRef<ViewInstance>(null);
 

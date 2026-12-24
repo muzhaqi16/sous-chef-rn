@@ -346,7 +346,7 @@ describe('InvitationAcceptanceModal', () => {
       await decline(server, DECLINES[invitation.type]);
 
       expect(alertService.alert).toHaveBeenCalledWith(
-        'Decline Invitation',
+        'Decline invitation',
         expect.stringContaining(invitation.entityName),
         expect.any(Array),
       );
@@ -409,7 +409,7 @@ describe('InvitationAcceptanceModal', () => {
         'Verify your email first',
         expect.any(String),
         expect.arrayContaining([
-          expect.objectContaining({ text: 'Verify Now' }),
+          expect.objectContaining({ text: 'Verify now' }),
         ]),
       );
       expect(server.requestsFor(ACCEPTS[invitation.type])).toEqual([]);

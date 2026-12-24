@@ -26,7 +26,7 @@ export const SavedRecipeMetadataPanel: React.FC<
   updatingFolderTags,
   onUpdateRating,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const folderName = firstNonBlank(savedFolder);
   return (
     <View style={styles.container}>

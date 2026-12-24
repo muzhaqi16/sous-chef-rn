@@ -5,7 +5,7 @@ import {
   screen,
 } from '@testing-library/react-native';
 import { withTiming } from 'react-native-reanimated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
@@ -34,6 +34,9 @@ import {
 import { kitTestIDs } from '#components/testIDs';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { onboardingScreens } from '../registration';
+
+const t = translateIn('onboarding');
+const tCatalog = translateIn('catalog');
 
 jest.mock('#native/share');
 
@@ -346,7 +349,7 @@ describe('the summary', () => {
     ]);
     // The pantry's recipes are on Today, one tap away, so the offers stay
     // above the fold here.
-    expect(screen.queryByText(t('recipes.basedOnPantry'))).toBeNull();
+    expect(screen.queryByText(t('labels.basedOnPantry'))).toBeNull();
   });
 
   it('with nothing set up, says so and lists nothing', async () => {
@@ -481,9 +484,9 @@ describe('the store card', () => {
 
     expect(useStore.getState().user?.isOnboarded).toBe(true);
     expect(storePicker()).toBeNull();
-    expect(screen.queryByText(t('storePicker.zipLabel'))).toBeNull();
-    expect(screen.queryByText(t('storePicker.nearMe'))).toBeNull();
-    expect(screen.queryByText(t('storePicker.nearMeTitle'))).toBeNull();
+    expect(screen.queryByText(tCatalog('storePicker.zipLabel'))).toBeNull();
+    expect(screen.queryByText(tCatalog('storePicker.nearMe'))).toBeNull();
+    expect(screen.queryByText(tCatalog('storePicker.nearMeTitle'))).toBeNull();
   });
 
   it("opens the store picker for the user's home, asking nothing of the device", async () => {

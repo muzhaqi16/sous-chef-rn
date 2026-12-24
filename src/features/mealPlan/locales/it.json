@@ -11,9 +11,7 @@
     "shareWith": "Condividi con",
     "personal": "Personale",
     "orCreateFromTemplate": "O crea da un modello",
-    "nameRequiredTitle": "Nome richiesto",
     "nameRequiredMessage": "Inserisci un nome per il piano dei pasti.",
-    "startDateRequiredTitle": "Data di inizio richiesta",
     "startDateRequiredMessage": "Seleziona una data di inizio.",
     "failedToCreate": "Impossibile creare il piano dei pasti.",
     "needsThePlan": "Questo piano non è ancora su questo dispositivo. Connettiti a internet per caricarlo.",
@@ -31,6 +29,7 @@
     "searchAllRecipes": "Cerca «{{query}}» in tutte le ricette",
     "yourRecipes": "Le tue ricette",
     "noSavedRecipes": "Ancora nessuna ricetta",
+    "typeANameInstead": "Scrivi il nome di un pasto nella casella di ricerca per aggiungerlo senza ricetta.",
     "noResults": "Nessuna ricetta corrisponde alla tua ricerca",
     "addRecipeFailed": "Impossibile aggiungere la ricetta. Riprova."
   },
@@ -76,15 +75,15 @@
     "trackNutritionDesc": "Confronta questo piano con il tuo profilo dietetico",
     "generatedLists": "Liste generate",
     "deletePlanLabel": "Elimina piano",
-    "deletingLabel": "Eliminazione in corso...",
-    "deletePlanDesc": "Rimuovi definitivamente questo piano pasti"
+    "deletePlanDesc": "Rimuovi definitivamente questo piano pasti",
+    "editNeedsRole": "Solo il proprietario, gli amministratori e i membri della casa possono farlo.",
+    "deleteNeedsRole": "Solo il proprietario del piano, oppure il proprietario o un amministratore della casa, può eliminarlo."
   },
   "addToMealPlan": {
     "title": "Aggiungi al piano pasti",
     "dateLabel": "Data"
   },
   "duplicatePlan": {
-    "duplicating": "Duplicazione in corso...",
     "duplicate": "Duplica",
     "currentPlanLabel": "Piano attuale",
     "newNameLabel": "Nome nuovo piano",
@@ -96,7 +95,6 @@
     "someSkipped_other": "{{count}} pasti sono stati esclusi perché non indicano né una ricetta né un nome."
   },
   "generateShoppingList": {
-    "generating": "Generazione in corso...",
     "generate": "Genera",
     "sharedWithHome": "La lista della spesa sarà condivisa con {{name}}",
     "checkPantry": "Verifica disponibilità in dispensa",
@@ -141,8 +139,7 @@
     "title": "Sfoglia modelli",
     "searchPlaceholder": "Cerca modelli...",
     "noTemplates": "Nessun modello trovato",
-    "categoryAll": "Tutti",
-    "offline": "I modelli non sono disponibili offline. Riconnettiti per sfogliarli."
+    "categoryAll": "Tutti"
   },
   "templateCard": {
     "usedTimes": "Usato {{count}} volte"
@@ -176,9 +173,7 @@
     "addMeal": "Aggiungi pasto",
     "updateMeal": "Aggiorna pasto",
     "itemSummary": "Giorno {{day}} · {{meal}} · {{servings}} porzioni",
-    "nameRequiredTitle": "Nome obbligatorio",
     "nameRequiredMessage": "Assegna un nome al modello.",
-    "itemNameRequiredTitle": "Nome del pasto obbligatorio",
     "itemNameRequiredMessage": "Assegna un nome al pasto.",
     "failedToCreate": "Impossibile creare il modello",
     "failedToSave": "Impossibile salvare il modello",
@@ -196,21 +191,6 @@
     "searchPlaceholder": "Cerca piani",
     "filterActive": "Attivi",
     "personalSubtitle": "Personale"
-  },
-  "macroTargets": {
-    "caloriesRange": "Le calorie devono essere tra {{min}} e {{max}}",
-    "proteinRange": "Le proteine devono essere tra {{min}}g e {{max}}g",
-    "carbsRange": "I carboidrati devono essere tra {{min}}g e {{max}}g",
-    "fatRange": "I grassi devono essere tra {{min}}g e {{max}}g",
-    "updateFailed": "Impossibile aggiornare gli obiettivi nutrizionali",
-    "title": "Obiettivi nutrizionali",
-    "subtitle": "Imposta i tuoi obiettivi nutrizionali giornalieri (opzionale)",
-    "dailyCalories": "Calorie giornaliere (kcal)",
-    "caloriesPlaceholder": "es., 2000",
-    "proteinPlaceholder": "es., 150",
-    "carbsPlaceholder": "es., 200",
-    "fat": "Grassi (g)",
-    "fatPlaceholder": "es., 70"
   },
   "mealTemplateActions": {
     "planCreated": "Piano dei pasti creato dal modello!",
@@ -255,5 +235,31 @@
     "reasonWellRated": "Ben valutata",
     "reasonNew": "Qualcosa di nuovo da provare",
     "notChecked": "Ingredienti non controllati"
+  },
+  "nutritionSummary": {
+    "title": "Riepilogo nutrizionale",
+    "kcalPerDay": "{{count}} kcal/giorno",
+    "kcalPerServing": "{{count}} kcal per porzione",
+    "dayUnknown": "Nessun dato nutrizionale",
+    "dayBasis": "Una porzione di ogni pasto",
+    "dayCoverage": "Calorie note per {{known}} pasti su {{total}}",
+    "dailyAverages": "Medie giornaliere del piano",
+    "planTotals": "Totali del piano",
+    "totalMeals": "Pasti totali",
+    "mealsWithNutritionData": "Pasti con dati nutrizionali",
+    "goalProgress": "Progresso obiettivo",
+    "unitKcal": "kcal",
+    "unitGrams": "g",
+    "coverage": "{{count}} ({{percent}}%)"
+  },
+  "nutritionGoal": {
+    "noneSet": "Nessun obiettivo nutrizionale impostato",
+    "setGoals": "Imposta obiettivi",
+    "overallScore": "Punteggio complessivo",
+    "scoreFormat": "{{score}}/100",
+    "statusOnTarget": "In linea",
+    "statusUnder": "Sotto",
+    "statusOver": "Sopra",
+    "labelFatG": "Grassi (g)"
   }
 }

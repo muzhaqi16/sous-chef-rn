@@ -23,10 +23,12 @@ import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { onTutorialEvent } from '#domain/tutorialEvents';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useMoveToPantry } from '../useMoveToPantry';
+
+const t = translateIn('shoppingList');
 
 /** A bought line, as the list hands it to the move sheet. */
 const BOUGHT: SheetLine = {

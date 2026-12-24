@@ -6,7 +6,7 @@ import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { assignRef, type FocusableInputRef } from './inputRef';
-import { useFieldAccessibility } from '#hooks/ui/useFieldAccessibility';
+import { useLabelledField } from '#hooks/ui/useFieldAccessibility';
 
 interface FormInputProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -43,7 +43,7 @@ export const FormInput: React.FC<FormInputProps> = ({
     multiline: !!textInputProps.multiline,
   });
 
-  const fieldAccessibility = useFieldAccessibility({
+  const field = useLabelledField({
     label,
     required,
     error,
@@ -53,7 +53,7 @@ export const FormInput: React.FC<FormInputProps> = ({
   const inputProps = {
     style: [variantStyles.input, inputStyle],
     accessible: true,
-    ...fieldAccessibility,
+    ...field.inputProps,
     accessibilityState: { disabled: textInputProps.editable === false },
     ...textInputProps,
   };
@@ -64,6 +64,7 @@ export const FormInput: React.FC<FormInputProps> = ({
       error={error}
       required={required}
       containerStyle={containerStyle}
+      labelProps={field.labelProps}
     >
       <View style={variantStyles.inputContainer}>
         <ThemedTextInput ref={node => assignRef(ref, node)} {...inputProps} />

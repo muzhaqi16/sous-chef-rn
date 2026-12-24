@@ -34,7 +34,7 @@ export const BarcodeScannerScreen: React.FC<
     | undefined
   >
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const { toSearchResults, goBack, navigation } = useAppNavigation();
   const { source, pantryId, shoppingListId } = route.params ?? {};
   const devices = useCameraDevices();

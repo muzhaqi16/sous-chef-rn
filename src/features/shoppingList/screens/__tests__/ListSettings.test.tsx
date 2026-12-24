@@ -16,7 +16,7 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { settledInAct } from '#/test-utils/settledInAct';
@@ -45,6 +45,8 @@ import {
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { shoppingListDetailScreens } from '../registration';
+
+const t = translateIn('shoppingList');
 
 /** The shopping list tab, which opens the settings. */
 const TAB = { name: 'Home', params: { screen: 'ShoppingList' } } as const;
@@ -255,6 +257,22 @@ describe('an owner’s list', () => {
     ).toBeDisabled();
   });
 
+  it('heads each group of settings, for a reader who moves by headings', () => {
+    openSettings();
+
+    for (const heading of [
+      t('labels.general'),
+      t('shoppingListScreens.listStatusSection'),
+      t('shoppingListScreens.recurringSection'),
+      t('shoppingListScreens.templateSection'),
+      t('shoppingListScreens.reminderSection'),
+      t('shoppingListScreens.sharing'),
+      t('labels.dangerZone'),
+    ]) {
+      expect(screen.getByRole('header', { name: heading })).toBeTruthy();
+    }
+  });
+
   it('manages its members', () => {
     openSettings();
 
@@ -341,7 +359,7 @@ describe('an owner’s list', () => {
 type OnePress = [
   string,
   Partial<ShoppingListSeed>,
-  TranslationKey,
+  TranslationKey<'shoppingList'>,
   DocumentNode,
 ];
 
@@ -537,10 +555,36 @@ describe('a list someone else owns', () => {
     expect(screen.getByText('Alex')).toBeTruthy();
     expect(screen.getByText(t('collaboratorRoles.viewer'))).toBeTruthy();
     expect(
+      screen.getByText(t('shoppingListScreens.listStatusActive')),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t('shoppingListScreens.readOnlyNote')),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('header', {
+        name: t('shoppingListScreens.listInformation'),
+      }),
+    ).toBeTruthy();
+    expect(
       screen.getByText(t('labels.memberCount', { count: 2 })),
     ).toBeTruthy();
     expect(
       screen.queryByText(t('shoppingListScreens.manageMembers')),
+    ).not.toBeOnTheScreen();
+  });
+
+  // A home decides who edits its lists; the list's owner cannot share it.
+  it("sends a home's guest to its owner or an admin", () => {
+    openSettings(
+      { home: FAMILY, owner: ALEX },
+      { also: [inFamilyAs(MembershipRole.Guest)] },
+    );
+
+    expect(
+      screen.getByText(t('shoppingListScreens.homeReadOnlyNote')),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(t('shoppingListScreens.readOnlyNote')),
     ).not.toBeOnTheScreen();
   });
 
@@ -572,10 +616,9 @@ describe('a list someone else owns', () => {
       },
     );
 
-    // The section's title reads the same.
-    const [, leaveButton] = screen.getAllByText(t('labels.leaveList'));
-    if (!leaveButton) throw new Error('no Leave List button');
-    fireEvent.press(leaveButton);
+    fireEvent.press(
+      screen.getByRole('button', { name: t('labels.leaveList') }),
+    );
     answerAlert(t('labels.leaveList'));
     await server.answered(RemoveCollaboratorDocument);
 
@@ -609,11 +652,13 @@ describe('a list someone else owns', () => {
       { also: [inFamilyAs(MembershipRole.Member)] },
     );
 
+    const why = t('shoppingListScreens.cantLeaveHomeLinkedMessage', {
+      name: 'Family',
+    });
+    expect(screen.getByText(why)).toBeTruthy();
     expect(
-      screen.getByText(
-        t('shoppingListScreens.cantLeaveHomeLinkedMessage', { name: 'Family' }),
-      ),
-    ).toBeTruthy();
+      screen.getByRole('button', { name: `${t('labels.leaveList')}, ${why}` }),
+    ).toBeDisabled();
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageHome')));
 
     expect(

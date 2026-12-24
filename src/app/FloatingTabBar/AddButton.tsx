@@ -4,6 +4,7 @@ import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { PressableScale } from '#components/atoms/PressableScale';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import type { AddButtonProps } from './types';
 import { kitTestIDs } from '#components/testIDs';
 
@@ -11,11 +12,12 @@ export const AddButton: React.FC<AddButtonProps> = ({
   onPress,
   icon = 'add',
   iconLibrary,
-  disabled = false,
+  disabledReason,
   menuOpen,
   menuProgress,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
+  const disabled = !!disabledReason;
   const variantStyles = styles.useVariants({ disabled });
 
   const glyphStyle = useAnimatedStyle(() => ({
@@ -31,7 +33,11 @@ export const AddButton: React.FC<AddButtonProps> = ({
       haptic="medium"
       style={variantStyles.addButton}
       accessibilityRole="button"
-      accessibilityLabel={menuOpen ? t('labels.close') : t('labels.add')}
+      accessibilityLabel={
+        menuOpen
+          ? t('labels.close')
+          : accessibilityLabelOf(t('labels.add'), disabledReason)
+      }
       accessibilityHint={
         hasMenu ? t('tabBar.addMenuHint') : t('tabBar.actionButtonHint')
       }

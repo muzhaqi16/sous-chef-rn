@@ -18,7 +18,7 @@ describe('TagPicker', () => {
 
   it('renders the title', () => {
     render(<TagPicker {...defaultProps} />);
-    expect(screen.getByText('Filter by Tags')).toBeTruthy();
+    expect(screen.getByText('Filter by tags')).toBeTruthy();
   });
 
   it('shows no tags selected text when none selected', () => {

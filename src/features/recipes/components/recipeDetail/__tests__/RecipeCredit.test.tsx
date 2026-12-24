@@ -1,7 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { RecipeCredit } from '../RecipeCredit';
+
+const t = translateIn('recipes');
 
 const SOURCE_URL = 'https://example.com/pie';
 const openSource = jest.fn();

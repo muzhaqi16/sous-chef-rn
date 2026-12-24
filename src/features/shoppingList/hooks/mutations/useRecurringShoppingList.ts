@@ -19,7 +19,7 @@ import { readListRow } from '#features/shoppingList/offline/readListRow';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export function useRecurringShoppingList() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const currency = usePreferredCurrency();
   const setup = useListSchedule({
     fallback: t('shoppingListScreens.failedToSetRecurring'),

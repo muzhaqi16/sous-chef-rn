@@ -19,7 +19,7 @@ export const CodeInput: React.FC<{
   onBlur?: () => void;
   error?: string;
 }> = ({ value, onChange, onComplete, onBlur }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const inputRef = useRef<ThemedTextInputRef>(null);
   const [isFocused, setIsFocused] = useState(false);
 

@@ -16,37 +16,3 @@ export const FEATURE_LOCALES: Record<
 for (const { id, locales } of STATIC_FEATURE_REGISTRY) {
   if (locales) FEATURE_LOCALES[id] = locales;
 }
-
-/**
- * Merge locale trees by COMBINING namespaces. A shallow `Object.assign` would
- * let a feature declaring `labels` or `errors` replace core's subtree wholesale,
- * silently taking every key in it. Arrays and scalars are replaced, not merged:
- * a locale value is a namespace or a string, never something to concatenate.
- */
-const deepMergeLocale = (
-  base: LocaleTree,
-  incoming: LocaleTree,
-): LocaleTree => {
-  const merged: LocaleTree = { ...base };
-  for (const [key, value] of Object.entries(incoming)) {
-    const existing = merged[key];
-    const bothAreNamespaces = isNamespace(existing) && isNamespace(value);
-    merged[key] = bothAreNamespaces ? deepMergeLocale(existing, value) : value;
-  }
-  return merged;
-};
-
-const isNamespace = (value: unknown): value is LocaleTree =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Core copy plus every feature's, for one locale. */
-export const mergeFeatureLocales = (
-  locale: SupportedLanguage,
-  core: LocaleTree,
-): LocaleTree => {
-  let merged: LocaleTree = { ...core };
-  for (const byLocale of Object.values(FEATURE_LOCALES)) {
-    merged = deepMergeLocale(merged, byLocale[locale]);
-  }
-  return merged;
-};

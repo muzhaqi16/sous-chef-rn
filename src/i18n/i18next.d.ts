@@ -1,9 +1,10 @@
 import 'i18next';
-import type { TranslationResources } from './localeTypes';
+import type { Namespaces } from './localeTypes';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
-    defaultNS: 'translation';
-    resources: { translation: TranslationResources };
+    defaultNS: 'common';
+    fallbackNS: 'common';
+    resources: Namespaces;
   }
 }

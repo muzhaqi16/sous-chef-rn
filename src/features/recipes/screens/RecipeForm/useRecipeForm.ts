@@ -197,23 +197,30 @@ export function useRecipeForm() {
     setValue('intolerances', intolerances, { shouldDirty: true });
   };
 
+  // The builders read the form itself: `state` is the last render's, which a
+  // save pressed straight after typing outruns.
+
   /** A new recipe from the form, and where a capture read it. */
   const buildNewRecipe = (): NewRecipe => {
-    const content = contentOf(state);
+    const values = getValues();
+    const content = contentOf(values);
     return {
       ...content,
       servings: content.servings ?? DEFAULT_SERVINGS,
-      source: state.capturedFrom?.source ?? null,
-      sourceUrl: state.capturedFrom?.sourceUrl ?? null,
+      source: values.capturedFrom?.source ?? null,
+      sourceUrl: values.capturedFrom?.sourceUrl ?? null,
     };
   };
 
   /** The form's whole content, as an edit of the recipe it loaded. */
-  const buildRecipeEdit = (): RecipeEdit => ({
-    content: contentOf(state),
-    seen: state.seen,
-    linesUnread: state.ingredientsUnread,
-  });
+  const buildRecipeEdit = (): RecipeEdit => {
+    const values = getValues();
+    return {
+      content: contentOf(values),
+      seen: values.seen,
+      linesUnread: values.ingredientsUnread,
+    };
+  };
 
   // Fills the form from the recipe an edit opens.
   const populateFromRecipe = (recipe: EditableRecipe) => {

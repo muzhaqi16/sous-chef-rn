@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { GRAPHQL_ENDPOINT, getAuthTokens } from './tokenProvider';
 
 /** Bounded, as the token fetch is: a stalled request fails as itself. */
@@ -22,6 +23,8 @@ export async function asTestUser<T>(
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
+        // The API refuses a signed-in write without one.
+        'Idempotency-Key': `"${randomUUID()}"`,
       },
       body: JSON.stringify({ query, variables }),
     });

@@ -20,7 +20,7 @@ type RouteParams = {
 export const PantryUsageHistoryScreen: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { pantryItemId, itemName } = route.params;
   const {
     records,

@@ -25,7 +25,7 @@ export const HouseholdAlertLine: React.FC<HouseholdAlertLineProps> = ({
   alert,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const strict = isStrictSeverity(alert.severity);
   const severityKey = alertSeverityLabelKey(alert);
 

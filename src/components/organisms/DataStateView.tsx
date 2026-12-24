@@ -39,7 +39,7 @@ export const DataStateView: React.FC<DataStateViewProps> = ({
   empty,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const withoutAccount = useUsesWithoutAccount();
 
   if (state === 'ready') return null;

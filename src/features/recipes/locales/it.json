@@ -41,7 +41,6 @@
     "rating": "Valutazione",
     "none": "Nessuna",
     "searchPlaceholder": "Cerca ricette...",
-    "basedOnPantry": "In base alla tua dispensa",
     "captureReviewTitle": "Ricetta importata",
     "captureUnlinked_one": "{{count}} ingrediente non è associato a un articolo. Tocca per controllare.",
     "captureUnlinked_other": "{{count}} ingredienti non sono associati ad articoli. Tocca per controllare.",
@@ -133,6 +132,7 @@
     "savedRecipes": "Ricette salvate",
     "savedRecipesSubtitle": "Tutte le tue ricette salvate e preferite in un unico posto",
     "myRecipes": "Le mie ricette",
+    "moreWithAccount": "Trova altre ricette con un account",
     "myRecipesSubtitle": "Crea e gestisci le tue ricette",
     "myRecipesTitle": "Le mie ricette",
     "myRecipesSearchPlaceholder": "Cerca le mie ricette...",
@@ -146,7 +146,6 @@
     "searchByName": "Per nome",
     "searchByIngredients": "Per ingredienti",
     "cookWithPantrySubtitle": "Cerca ricette in base agli ingredienti nella dispensa.",
-    "loadingRecipe": "Caricamento ricetta...",
     "recipeNotFoundDb": "Ricetta non trovata nel database",
     "recipeNotFound": "Ricetta non trovata",
     "loadFailed": "Impossibile caricare la ricetta",
@@ -180,7 +179,6 @@
     "publishA11y": "Invia ricetta per la revisione",
     "unpublishA11y": "Annulla pubblicazione ricetta",
     "withdrawA11y": "Ritira la ricetta dalla revisione",
-    "dairyFree": "Senza lattosio",
     "about": "Informazioni",
     "addAll": "Aggiungi tutto",
     "addMissing_one": "Aggiungi {{count}} mancante",
@@ -188,10 +186,7 @@
     "recipeFrom": "Ricetta da {{source}}",
     "externalSource": "Fonte esterna",
     "viewOriginalRecipe": "Vedi ricetta originale",
-    "addAllIngredients": "Aggiungi tutti gli ingredienti",
-    "addAllIngredientsDesc": "Aggiungi tutti gli ingredienti della ricetta alla lista",
     "selectIngredients": "Seleziona ingredienti",
-    "selectIngredientsDesc": "Scegli gli ingredienti specifici da aggiungere",
     "savedRecipesTitle": "Ricette salvate",
     "savedRecipesSearchPlaceholder": "Cerca ricette salvate...",
     "canMake": "Posso fare",
@@ -222,16 +217,15 @@
     "savedRecipesEmptyWithoutAccount": "Tocca il cuore su una delle tue ricette per vederla qui",
     "removeRecipeFailed": "Impossibile rimuovere la ricetta. Riprova.",
     "folders": "Cartelle",
-    "tagCount_one": "{{count}} Tag",
-    "tagCount_other": "{{count}} Tag",
+    "tagCount_one": "{{count}} tag",
+    "tagCount_other": "{{count}} tag",
     "editRecipeA11y": "Modifica ricetta",
     "deleteRecipeA11y": "Elimina ricetta",
     "editReviewA11y": "Modifica recensione",
     "deleteReviewA11y": "Elimina recensione",
-    "removeFromSavedA11y": "Rimuovi dai salvati",
+    "removeFromSaved": "Rimuovi dai salvati",
     "instructions": "Istruzioni",
     "addToMealPlanA11y": "Aggiungi al piano dei pasti",
-    "noExistingLists": "Nessuna lista esistente",
     "editStep": "Modifica passaggio",
     "addStep": "Aggiungi passaggio",
     "instruction": "Istruzione",
@@ -240,7 +234,6 @@
     "searchIngredientsPlaceholder": "Cerca ingredienti...",
     "noIngredientsMatch": "Nessun ingrediente corrisponde a \"{{query}}\"",
     "noPantryItemsAvailable": "Nessun articolo in dispensa disponibile",
-    "noIngredientsAvailable": "Nessun ingrediente disponibile",
     "addIngredientsCount_one": "Aggiungi {{count}} ingrediente",
     "addIngredientsCount_other": "Aggiungi {{count}} ingredienti",
     "reviews": "Recensioni",
@@ -279,8 +272,6 @@
     "markedCookedNotDeducted": "Ricetta segnata come cucinata. La tua dispensa non è cambiata.",
     "renameFolderFailedRetry": "Impossibile rinominare la cartella. Riprova.",
     "folderRenamed": "Rinominato \"{{oldName}}\" in \"{{newName}}\"",
-    "renameFolderFailed": "Impossibile rinominare la cartella.",
-    "deleteFolderFailedRetry": "Impossibile eliminare la cartella. Riprova.",
     "folderDeleted": "Eliminato \"{{folderName}}\"",
     "deleteFolderFailed": "Impossibile eliminare la cartella.",
     "editRecipe": "Modifica ricetta",
@@ -322,7 +313,6 @@
     "reviewUpdated": "Recensione aggiornata",
     "reviewDeleted": "Recensione eliminata",
     "loadingShoppingLists": "Caricamento liste della spesa...",
-    "couldNotAddIngredients": "Impossibile aggiungere gli ingredienti: {{error}}",
     "addIngredientToListFailed": "Impossibile aggiungere l'ingrediente alla lista della spesa.",
     "addIngredientsToListFailed": "Impossibile aggiungere gli ingredienti alla lista della spesa.",
     "addedToList": "Aggiunto a \"{{listName}}\"",
@@ -330,7 +320,6 @@
     "addedItemsToListUpdated": "Aggiunti {{count}} articoli a \"{{listName}}\", aggiornati {{updated}}",
     "noIngredientsToAdd": "Nessun ingrediente disponibile da aggiungere.",
     "ingredientsOverLimit": "Questa ricetta ha più di {{count}} ingredienti, quindi non si può aggiungere né copiare per intero.",
-    "cannotAddExternalIngredients": "Non è ancora possibile aggiungere ingredienti da ricette esterne. Salva prima la ricetta.",
     "ingredientsCount": "Ingredienti ({{count}})",
     "unnamedIngredient": "Ingrediente senza nome",
     "optionalSuffix": "(facoltativo)",
@@ -339,7 +328,6 @@
     "difficultyLabel": {
       "VERY_EASY": "Molto facile",
       "EASY": "Facile",
-      "MEDIUM": "Media",
       "HARD": "Difficile",
       "EXPERT": "Esperto"
     },
@@ -349,50 +337,17 @@
       "PENDING_REVIEW": "In revisione"
     },
     "diet": {
-      "GLUTEN_FREE": "Senza glutine",
-      "KETO": "Keto",
       "LACTO_VEGETARIAN": "Latto-vegetariano",
       "LOW_FODMAP": "Basso FODMAP",
       "OVO_VEGETARIAN": "Ovo-vegetariano",
-      "PALEO": "Paleo",
       "PESCETARIAN": "Pescetariano",
-      "PRIMAL": "Primal",
-      "VEGAN": "Vegano",
-      "VEGETARIAN": "Vegetariano",
-      "WHOLE30": "Whole30"
-    },
-    "religiousDiet": {
-      "HALAL": "Halal",
-      "KOSHER": "Kosher"
-    },
-    "healthGoal": {
-      "DIABETIC_FRIENDLY": "Adatto ai diabetici",
-      "HEART_HEALTHY": "Salutare per il cuore",
-      "HIGH_PROTEIN": "Ricco di proteine",
-      "LOW_CARB": "Pochi carboidrati",
-      "LOW_SODIUM": "Povero di sodio",
-      "SUGAR_FREE": "Senza zucchero"
+      "PRIMAL": "Primal"
     },
     "intolerance": {
-      "DAIRY": "Latticini",
       "EGG": "Uovo",
-      "FISH": "Pesce",
-      "GLUTEN": "Glutine",
-      "GRAIN": "Cereali",
-      "PEANUT": "Arachidi",
-      "SEAFOOD": "Frutti di mare",
-      "SESAME": "Sesamo",
-      "SHELLFISH": "Crostacei",
-      "SOY": "Soia",
-      "SULFITE": "Solfito",
-      "TREE_NUT": "Frutta a guscio",
-      "WHEAT": "Grano"
+      "SULFITE": "Solfito"
     },
-    "macroCarbohydrates": "Carboidrati",
     "macroFat": "Grassi",
-    "macroFiber": "Fibre",
-    "macroSugar": "Zuccheri",
-    "macroSodium": "Sodio",
     "helpful": "Utile",
     "helpfulWithCount": "Utile ({{count}})",
     "reviewCount_one": "{{count}} recensione",
@@ -414,7 +369,6 @@
     },
     "substitutes": {
       "title": "Al posto di {{name}}",
-      "open": "Sostituti per {{name}}",
       "part": "{{amount}} {{name}}",
       "per": "Per {{amount}} di {{name}}",
       "inPantry": "Nella tua dispensa",
@@ -452,37 +406,15 @@
       "ovoVegetarian": "Ovo-vegetariana"
     }
   },
-  "nutritionSummary": {
-    "title": "Riepilogo nutrizionale",
-    "kcalPerDay": "{{count}} kcal/giorno",
-    "dailyAverages": "Medie giornaliere",
-    "planTotals": "Totali del piano",
-    "totalMeals": "Pasti totali",
-    "mealsWithNutritionData": "Pasti con dati nutrizionali",
-    "totalCalories": "Calorie totali",
-    "goalProgress": "Progresso obiettivo",
-    "macroFat": "Grassi",
-    "unitKcal": "kcal",
-    "unitGrams": "g",
-    "caloriesValue": "{{count}} kcal",
-    "coverage": "{{count}} ({{percent}}%)",
-    "perServing": "Per {{serving}}"
-  },
-  "nutritionGoal": {
-    "overallScore": "Punteggio complessivo",
-    "scoreFormat": "{{score}}/100",
-    "statusOnTarget": "In linea",
-    "statusUnder": "Sotto",
-    "statusOver": "Sopra",
-    "labelFatG": "Grassi (g)"
-  },
   "manageRecipe": {
     "title": "Gestisci ricetta",
     "updating": "Aggiornamento in corso...",
     "yourRating": "La tua valutazione",
     "ratingFormat": "{{rating}}/5",
     "tagsPlaceholder": "Aggiungi tag...",
-    "notes": "Note"
+    "notes": "Note",
+    "removeTitle": "Rimuovere dai salvati?",
+    "removeBody": "La tua valutazione, i tag e le note di questa ricetta verranno eliminati."
   },
   "ingredientMatching": {
     "reviewIngredients": "Rivedi ingredienti",
@@ -498,7 +430,6 @@
     "skipReview": "Salta revisione"
   },
   "markCookedModal": {
-    "title": "L'ho cucinato!",
     "markCooked": "Segna come cucinato",
     "servingsMade": "Porzioni preparate",
     "servingsPlaceholderPrefix": "es., {{count}}",
@@ -514,23 +445,6 @@
     "tagsOptional": "Tag (opzionale)",
     "tagsPlaceholder": "Aggiungi tag...",
     "notesOptional": "Note (opzionale)"
-  },
-  "nutrition": {
-    "noData": "Nessun dato nutrizionale disponibile",
-    "servingSize": "Dimensione porzione",
-    "nutrient": {
-      "totalFat": "Grassi totali",
-      "saturatedFat": "Grassi saturi",
-      "transFat": "Grassi trans",
-      "addedSugars": "Zuccheri aggiunti",
-      "cholesterol": "Colesterolo",
-      "vitaminD": "Vitamina D"
-    },
-    "category": {
-      "macro": "Macronutrienti",
-      "vitamin": "Vitamine",
-      "mineral": "Minerali"
-    }
   },
   "cuisineSelector": {
     "showAll": "Mostra tutte le cucine",
@@ -566,20 +480,43 @@
     "THAI": "Thai",
     "VIETNAMESE": "Vietnamita"
   },
-  "nutritionHighlights": {
-    "lowFat": "Pochi grassi",
-    "goodFiber": "Ricco di fibre",
-    "lowSugar": "Pochi zuccheri",
-    "highSodium": "Molto sodio",
-    "iron": "Ferro",
-    "calcium": "Calcio",
-    "potassium": "Potassio"
-  },
   "ingredientMatch": {
     "optional": "Opzionale",
     "matchedPantryItem": "Abbinato: {{name}} ({{amount}} disponibili)",
     "qtyLabel": "Q.tà:",
     "useInstead": "Usa invece",
     "substitutePart": "{{part}}: da {{name}} ({{amount}} disponibili)"
+  },
+  "folderPicker": {
+    "selectFolder": "Seleziona cartella",
+    "loading": "Caricamento cartelle...",
+    "longPressHint": "Tieni premuta una cartella per modificarla o eliminarla",
+    "searchPlaceholder": "Cerca cartelle...",
+    "duplicate": "Esiste già una cartella con il nome \"{{name}}\".",
+    "manageTitle": "Gestisci cartella",
+    "deleteFolder": "Elimina cartella",
+    "deleteHint": "Le ricette verranno spostate in Senza cartella",
+    "renamePlaceholder": "Inserisci il nuovo nome della cartella...",
+    "nameRequired": "Inserisci un nome per la cartella.",
+    "noMatches": "Nessuna cartella corrisponde a \"{{query}}\"",
+    "deleteConfirmBody": "Le ricette in questa cartella verranno spostate in \"{{folder}}\"."
+  },
+  "tagPicker": {
+    "filterByTags": "Filtra per tag",
+    "searchPlaceholder": "Cerca tag...",
+    "noTags": "Nessun tag disponibile",
+    "noMatches": "Nessun tag corrisponde a \"{{query}}\"",
+    "noneSelected": "Nessun tag selezionato",
+    "selectedCount_one": "{{count}} tag selezionato",
+    "selectedCount_other": "{{count}} tag selezionati"
+  },
+  "tagInput": {
+    "maxTagsReached_one": "Raggiunto il massimo di {{count}} tag",
+    "maxTagsReached_other": "Raggiunto il massimo di {{count}} tag",
+    "placeholder": "Aggiungi un tag..."
+  },
+  "reports": {
+    "reportReview": "Segnala questa recensione",
+    "reportRecipe": "Segnala questa ricetta"
   }
 }

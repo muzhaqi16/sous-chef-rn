@@ -13,7 +13,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
 import { InFormSheet } from '#/test-utils/inFormSheet';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -21,6 +21,9 @@ import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.g
 import { UpdateItemDocument } from '#features/catalog/hooks/useSuggestItemEdit.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { SuggestEditForm } from '../SuggestEditForm';
+
+const t = translateIn('barcode');
+const tCatalog = translateIn('catalog');
 
 interface Rights {
   canEdit?: boolean;
@@ -105,7 +108,7 @@ describe('editing a scanned item', () => {
     await openEdit(answering(rights));
 
     expect(subtitle()).toHaveTextContent(
-      t(`addItemForm.modes.${mode}.subtitle`),
+      tCatalog(`addItemForm.modes.${mode}.subtitle`),
     );
   });
 
@@ -175,7 +178,9 @@ describe("editing the person's own item", () => {
     await server.answered(GetItemForEditDocument, 2);
 
     fireEvent.changeText(
-      screen.getByPlaceholderText(t('addItemForm.fields.name.placeholder')),
+      screen.getByPlaceholderText(
+        tCatalog('addItemForm.fields.name.placeholder'),
+      ),
       'Skim Milk',
     );
     await userEvent

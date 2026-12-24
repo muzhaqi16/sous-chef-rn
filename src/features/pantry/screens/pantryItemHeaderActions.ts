@@ -27,7 +27,7 @@ interface PantryItemHeaderActionsOptions {
   actions: UsePantryItemDetailActionsResult;
   onEdit: () => void;
   openSheet: (sheet: PantryItemSheet) => void;
-  t: TranslateFn;
+  t: TranslateFn<'pantry'>;
 }
 
 /** The pantry item bar's actions, each offered only where the user may act. */

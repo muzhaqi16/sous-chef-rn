@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { Button } from '#components/molecules/Button';
-import { t as tGlobal } from '#i18n';
+import { translateIn } from '#i18n';
 import { useRoute } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
@@ -19,6 +19,8 @@ import { Text } from '#components/atoms/Text';
 import { Screen } from '#components/templates/Screen';
 import { toastService } from '#services/toastService';
 import { authTestIDs } from '#features/auth/testIDs';
+
+const tGlobal = translateIn('auth');
 
 interface EmailVerificationRouteParams {
   token: string;
@@ -99,7 +101,7 @@ async function performVerificationImpl({
 }
 
 export const EmailVerificationDeepLinkScreen: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const route = useRoute();
   // The facade's `goBack` is guarded; the raw one logs "GO_BACK was not handled"
   // when this screen is the only route, the normal shape for a cold link start.

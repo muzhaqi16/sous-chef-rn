@@ -41,7 +41,7 @@ export const AddToBrandListSheet: React.FC<AddToBrandListSheetProps> = ({
   onPick,
   onMakeList,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const opening = useOpening(visible);
 
   return (
@@ -71,7 +71,7 @@ export const AddToBrandListSheet: React.FC<AddToBrandListSheetProps> = ({
 const AddToBrandListContent: React.FC<
   Omit<AddToBrandListSheetProps, 'visible'>
 > = ({ brand, lists, unavailable, onDismiss, onPick, onMakeList }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 

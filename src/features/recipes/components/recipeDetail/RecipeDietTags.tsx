@@ -7,7 +7,10 @@ import type { RecipeDisplayData } from '#features/recipes/hooks/useRecipeData';
 
 type DietFlag = 'vegetarian' | 'vegan' | 'glutenFree' | 'dairyFree';
 
-const DIET_FLAGS: readonly { flag: DietFlag; label: TranslationKey }[] = [
+const DIET_FLAGS: readonly {
+  flag: DietFlag;
+  label: TranslationKey<'recipes'>;
+}[] = [
   { flag: 'vegetarian', label: 'labels.vegetarian' },
   { flag: 'vegan', label: 'labels.vegan' },
   { flag: 'glutenFree', label: 'recipes.diet.GLUTEN_FREE' },
@@ -18,7 +21,7 @@ const DIET_FLAGS: readonly { flag: DietFlag; label: TranslationKey }[] = [
 export const RecipeDietTags: React.FC<{ recipe: RecipeDisplayData }> = ({
   recipe,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const shown = DIET_FLAGS.filter(({ flag }) => recipe[flag] === true);
   if (shown.length === 0) return null;
   return (

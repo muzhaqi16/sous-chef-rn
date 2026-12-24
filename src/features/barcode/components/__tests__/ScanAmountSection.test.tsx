@@ -4,12 +4,14 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ScanAmountSection } from '../ScanAmountSection';
 import {
   scanAmountSchema,
   type ScanAmountFormValues,
 } from '../scanAmountFormConfig';
+
+const t = translateIn('barcode');
 
 // How the section reads, adds and joins on the scan's card is tested there
 // (`SearchResults.test.tsx`); this holds what the card's adds cannot reach.

@@ -52,7 +52,7 @@ const isSpentById = (result: AnswerResult | undefined): boolean =>
  * collaborator record a pending invite is, so it leaves the pending list.
  */
 export function useAnswerListInvite() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const userId = useAccountUser()?.id;
 
   const dropInvite = (

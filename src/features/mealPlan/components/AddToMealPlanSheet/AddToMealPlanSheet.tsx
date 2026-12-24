@@ -37,7 +37,7 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
   recipeId,
   initialMealType,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   // The meal asked for, else the one whose part of the day it is, until one
   // is picked.

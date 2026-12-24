@@ -9,7 +9,6 @@ import { RowCard } from '#components/atoms/RowCard';
 import { Text } from '#components/atoms/Text';
 import { RadioRow } from '#components/molecules/RadioRow';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { COOKS_FOR_MAX, FAMILY_DEFAULT, FAMILY_MIN } from '#domain/servings';
 import { OnboardingStepScaffold } from '#features/onboarding/components/OnboardingStepScaffold';
 import { useHouseholdAnswer } from '#features/onboarding/hooks/useHouseholdAnswer';
@@ -21,41 +20,25 @@ import { useOnboardingNavigation } from './useOnboardingNavigation';
 
 /**
  * The first question: a greeting by name and the home's name, then who the
- * user cooks for, one or two answered in a tap, a family with its count.
+ * user cooks for. Choosing only selects: Continue saves the answer.
  */
 export const HouseholdStepScreen = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   useScreenTransition('HouseholdStepScreen');
   const { navigateToNextStep } = useOnboardingNavigation();
   const greeting = useHouseholdGreeting();
   const [renaming, setRenaming] = useState(false);
   const { answer: saveAnswer, saved } = useHouseholdAnswer();
-  const [family, setFamily] = useState(false);
-  const [familySize, setFamilySize] = useState(FAMILY_DEFAULT);
-  // A saved family count reopens the family answer once, when it arrives.
-  const [seededFromSaved, setSeededFromSaved] = useState(false);
-  if (!seededFromSaved && saved !== null) {
-    setSeededFromSaved(true);
-    if (saved >= FAMILY_MIN) {
-      setFamily(true);
-      setFamilySize(saved);
-    }
-  }
-  // The count being saved: its row reads as chosen until the step moves on.
-  const [saving, setSaving] = useState<number | null>(null);
-  // The row read as chosen: the one being saved, else the saved answer.
-  const chosen = saving ?? (family ? null : saved);
-  // Back on this step, the question is open again.
-  const isFocused = useIsScreenFocused();
-  const [wasFocused, setWasFocused] = useState(isFocused);
-  if (isFocused !== wasFocused) {
-    setWasFocused(isFocused);
-    if (isFocused) setSaving(null);
-  }
+  const [picked, setPicked] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  // The one answer: what is picked here, else what was saved before.
+  const chosen = picked ?? saved;
+  const family = chosen !== null && chosen >= FAMILY_MIN;
 
-  const answer = async (count: number) => {
-    setSaving(count);
+  const saveAndContinue = async (count: number) => {
+    setSaving(true);
     await saveAnswer(count);
+    setSaving(false);
     navigateToNextStep('Household');
   };
 
@@ -66,13 +49,13 @@ export const HouseholdStepScreen = () => {
     <OnboardingStepScaffold
       onSkip={() => navigateToNextStep('Household')}
       primary={
-        family
+        chosen !== null
           ? {
               label: t('labels.continue'),
               onPress: () => {
-                void answer(familySize);
+                void saveAndContinue(chosen);
               },
-              loading: saving !== null,
+              loading: saving,
             }
           : undefined
       }
@@ -137,10 +120,8 @@ export const HouseholdStepScreen = () => {
         <RowCard>
           <RadioRow
             selected={chosen === 1}
-            disabled={saving !== null}
-            onPress={() => {
-              void answer(1);
-            }}
+            disabled={saving}
+            onPress={() => setPicked(1)}
             style={variantStyles.choice}
             testID={onboardingTestIDs.householdChoice('one')}
           >
@@ -150,10 +131,8 @@ export const HouseholdStepScreen = () => {
         <RowCard>
           <RadioRow
             selected={chosen === 2}
-            disabled={saving !== null}
-            onPress={() => {
-              void answer(2);
-            }}
+            disabled={saving}
+            onPress={() => setPicked(2)}
             style={variantStyles.choice}
             testID={onboardingTestIDs.householdChoice('two')}
           >
@@ -163,8 +142,10 @@ export const HouseholdStepScreen = () => {
         <RowCard>
           <RadioRow
             selected={family}
-            disabled={saving !== null}
-            onPress={() => setFamily(true)}
+            disabled={saving}
+            onPress={() => {
+              if (!family) setPicked(FAMILY_DEFAULT);
+            }}
             style={variantStyles.choice}
             testID={onboardingTestIDs.householdChoice('family')}
           >
@@ -173,10 +154,10 @@ export const HouseholdStepScreen = () => {
         </RowCard>
         <Reveal open={family}>
           <PeopleStepper
-            value={familySize}
+            value={family ? chosen : FAMILY_DEFAULT}
             min={FAMILY_MIN}
             max={COOKS_FOR_MAX}
-            onChange={setFamilySize}
+            onChange={setPicked}
             label={t('onBoarding.householdFamily')}
           />
         </Reveal>

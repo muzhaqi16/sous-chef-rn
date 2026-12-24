@@ -6,7 +6,7 @@ import { useUser } from '#store/useAppStore';
 
 /** Profile fields show at once and survive offline; a refusal is alerted. */
 export function useUpdateProfile(profile: object | null) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('profile');
   const userId = useUser()?.id;
   const updateProfileWrite = useLocalWrite(updateUserProfileWrite, {
     fallback: t('errors.updateProfileFailed'),

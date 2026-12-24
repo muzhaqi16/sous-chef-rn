@@ -39,9 +39,9 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
   onSwipeableWillOpen,
   onSwipeableClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   return (
-    <View>
+    <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text role="bodyStrong">{label}</Text>
         {!!onAddMeal && (
@@ -56,20 +56,22 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
         )}
       </View>
 
-      <RowGroup>
-        {items.map(item => (
-          <MealPlanItemCard
-            key={item.id}
-            item={item}
-            pantryUpdated={pantryUpdated?.(item.id)}
-            onToggleCompleted={onToggleCompleted}
-            onPress={onItemPress}
-            onDelete={onDeleteItem}
-            onSwipeableWillOpen={onSwipeableWillOpen}
-            onSwipeableClose={onSwipeableClose}
-          />
-        ))}
-      </RowGroup>
+      {items.length > 0 && (
+        <RowGroup>
+          {items.map(item => (
+            <MealPlanItemCard
+              key={item.id}
+              item={item}
+              pantryUpdated={pantryUpdated?.(item.id)}
+              onToggleCompleted={onToggleCompleted}
+              onPress={onItemPress}
+              onDelete={onDeleteItem}
+              onSwipeableWillOpen={onSwipeableWillOpen}
+              onSwipeableClose={onSwipeableClose}
+            />
+          ))}
+        </RowGroup>
+      )}
     </View>
   );
 };
@@ -77,10 +79,12 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
 MealTypeSection.displayName = 'MealTypeSection';
 
 const styles = StyleSheet.create(theme => ({
+  section: {
+    gap: theme.spacing.sm,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
   },
 }));

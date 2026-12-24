@@ -18,7 +18,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import {
   StorageState,
@@ -42,6 +42,8 @@ import {
   addPantryItemDefaults,
   addPantryItemSchema,
 } from '../addPantryItemFormConfig';
+
+const t = translateIn('pantry');
 
 type Props = React.ComponentProps<typeof AddDetailsSheet>;
 
@@ -90,10 +92,16 @@ function renderSheet(over: Partial<Props> = {}, seed: Seed[] = []) {
   }));
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
   return renderOnDevice(
-    <Sheet visible onDismiss={() => undefined} snapPoints={['90%']}>
+    <Sheet
+      visible
+      headerFromContent
+      onDismiss={() => undefined}
+      snapPoints={['90%']}
+    >
       <AddDetailsSheet
         pantryId="pantry-1"
         storageLocations={LOCATIONS}
+        leading="close"
         onClose={onClose}
         onSuccess={onSuccess}
         {...over}

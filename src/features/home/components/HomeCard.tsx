@@ -32,7 +32,7 @@ export const HomeCard: React.FC<HomeCardProps> = ({
   onSetDefault,
   onInvite,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const home = useHomeCard(homeId);
 
   if (!home) return null;

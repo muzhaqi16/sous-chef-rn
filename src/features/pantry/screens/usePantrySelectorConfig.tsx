@@ -28,7 +28,7 @@ interface UsePantrySelectorConfigOptions {
 export function usePantrySelectorConfig(
   options: UsePantrySelectorConfigOptions,
 ): SelectorConfig<PantrySelectorItem> {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const {
     pantries,
     selectedPantryId,

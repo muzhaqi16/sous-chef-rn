@@ -20,7 +20,7 @@ interface GettingStartedCardProps {
   onHide: () => void;
 }
 
-const LABEL_KEYS: Record<GettingStartedItem, TranslationKey> = {
+const LABEL_KEYS: Record<GettingStartedItem, TranslationKey<'today'>> = {
   stock: 'today.gettingStarted.stock',
   shop: 'today.gettingStarted.shop',
   cook: 'today.gettingStarted.cook',
@@ -38,7 +38,7 @@ export const GettingStartedCard = ({
   onStart,
   onHide,
 }: GettingStartedCardProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('today');
   const progress = t('today.gettingStarted.progress', {
     done: doneCount,
     total: items.length,
@@ -91,17 +91,8 @@ export const GettingStartedCard = ({
         {items.map(({ id, done }) => {
           const label = t(LABEL_KEYS[id]);
           const offered = id === firstUndone;
-          return (
-            <AppPressable
-              key={id}
-              onPress={done ? undefined : () => onStart(id)}
-              disabled={done}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ checked: done, disabled: done }}
-              style={styles.item}
-              testID={todayTestIDs.gettingStartedItem(id)}
-            >
+          const content = (
+            <>
               <Icon
                 name={done ? 'checkmark-circle' : 'ellipse-outline'}
                 size="md"
@@ -114,14 +105,54 @@ export const GettingStartedCard = ({
               >
                 {label}
               </Text>
-              {offered ? (
+            </>
+          );
+          // The offered step's one control is its button.
+          if (offered) {
+            return (
+              <View
+                key={id}
+                style={styles.item}
+                testID={todayTestIDs.gettingStartedItem(id)}
+              >
+                {content}
                 <Button
                   title={t('today.gettingStarted.start')}
+                  accessibilityLabel={t('today.gettingStarted.startStep', {
+                    step: label,
+                  })}
                   size="small"
                   onPress={() => onStart(id)}
                   testID={todayTestIDs.gettingStartedStart}
                 />
-              ) : null}
+              </View>
+            );
+          }
+          if (done) {
+            return (
+              <View
+                key={id}
+                accessible
+                accessibilityLabel={t('today.gettingStarted.stepDone', {
+                  step: label,
+                })}
+                style={styles.item}
+                testID={todayTestIDs.gettingStartedItem(id)}
+              >
+                {content}
+              </View>
+            );
+          }
+          return (
+            <AppPressable
+              key={id}
+              onPress={() => onStart(id)}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              style={styles.item}
+              testID={todayTestIDs.gettingStartedItem(id)}
+            >
+              {content}
             </AppPressable>
           );
         })}

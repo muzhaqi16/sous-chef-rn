@@ -10,7 +10,7 @@ import { useAuthPreferences } from '#hooks/auth/useAuthPreferences';
  * never stored. Either answer ends the step through `onDone`.
  */
 export const useRememberMe = (onDone: () => void) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const { markCredentialPromptDeclined } = useAuthPreferences();
   const [isSaving, setSaving] = useState(false);
 

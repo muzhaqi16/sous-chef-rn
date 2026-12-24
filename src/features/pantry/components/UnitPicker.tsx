@@ -59,7 +59,7 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
   onSelect,
   loading,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const [showingAll, setShowingAll] = useState(false);
 
   // Back to the leading units when a new item's load.

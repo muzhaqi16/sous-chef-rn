@@ -26,6 +26,8 @@ import {
 } from '#domain/dietary';
 import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { logger } from '#utils/environment';
+import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
+import type { DietaryProfileSheet } from './dietaryProfileSheet';
 
 // Diets held one per group (an animal-food diet, an eating style) vs stackable
 // constraints, derived from the shared classification.
@@ -44,19 +46,14 @@ type DietaryRestrictionSelectorProps = {
   onRemove: (item: RestrictionSectionItem) => void;
   /** Adds the diets picked, then removes the rows of those dropped. */
   onChangeDiets: (added: Diet[], removedIds: string[]) => Promise<boolean>;
+  /** The screen's one open sheet, these five among them. */
+  sheets: ActiveSheet<DietaryProfileSheet>;
 };
 
 export const DietaryRestrictionSelector: React.FC<
   DietaryRestrictionSelectorProps
-> = ({ existingRestrictions, onAdd, onRemove, onChangeDiets }) => {
-  const { t } = useTranslation();
-
-  // Sheet visibility states
-  const [isDietSheetVisible, setDietSheetVisible] = useState(false);
-  const [isConstraintSheetVisible, setConstraintSheetVisible] = useState(false);
-  const [isIntoleranceSheetVisible, setIntoleranceSheetVisible] =
-    useState(false);
-  const [isGoalSheetVisible, setGoalSheetVisible] = useState(false);
+> = ({ existingRestrictions, onAdd, onRemove, onChangeDiets, sheets }) => {
+  const { t } = useTranslation('profile');
 
   // Saving states
   const [isSavingDiets, setIsSavingDiets] = useState(false);
@@ -147,13 +144,6 @@ export const DietaryRestrictionSelector: React.FC<
     label: t(h.labelKey),
   }));
 
-  // Handle opening sheets
-  const handleOpenDietSheet = () => setDietSheetVisible(true);
-  const handleOpenConstraintSheet = () => setConstraintSheetVisible(true);
-  const handleOpenIntoleranceSheet = () => setIntoleranceSheetVisible(true);
-
-  const [isAvoidSheetVisible, setAvoidSheetVisible] = useState(false);
-
   const handleAvoidFood = async (
     food: { id: string },
     severity: RestrictionSeverity,
@@ -164,8 +154,6 @@ export const DietaryRestrictionSelector: React.FC<
     }
     return success;
   };
-
-  const handleOpenGoalSheet = () => setGoalSheetVisible(true);
 
   // Each save below already alerts when the mutation RESOLVES unsuccessfully.
   // This covers the other route — a throw — which the finalizer would otherwise
@@ -192,7 +180,7 @@ export const DietaryRestrictionSelector: React.FC<
       r.diet && !selectedDietIds.includes(r.diet) ? [r.id] : [],
     );
     if (added.length === 0 && removedIds.length === 0) {
-      setDietSheetVisible(false);
+      sheets.close('diet');
       return;
     }
 
@@ -201,7 +189,7 @@ export const DietaryRestrictionSelector: React.FC<
         const success = await onChangeDiets(added, removedIds);
 
         if (success) {
-          setDietSheetVisible(false);
+          sheets.close('diet');
         } else {
           alertService.alert(
             t('labels.error'),
@@ -216,7 +204,7 @@ export const DietaryRestrictionSelector: React.FC<
 
   const handleSaveConstraints = (selectedConstraintIds: Diet[]) => {
     if (selectedConstraintIds.length === 0) {
-      setConstraintSheetVisible(false);
+      sheets.close('constraint');
       return;
     }
 
@@ -229,7 +217,7 @@ export const DietaryRestrictionSelector: React.FC<
         const success = await onAdd(restrictions, 'PREFERENCE');
 
         if (success) {
-          setConstraintSheetVisible(false);
+          sheets.close('constraint');
         } else {
           alertService.alert(
             t('labels.error'),
@@ -244,7 +232,7 @@ export const DietaryRestrictionSelector: React.FC<
 
   const handleSaveIntolerances = (selectedIntoleranceIds: Intolerance[]) => {
     if (selectedIntoleranceIds.length === 0) {
-      setIntoleranceSheetVisible(false);
+      sheets.close('intolerance');
       return;
     }
 
@@ -259,7 +247,7 @@ export const DietaryRestrictionSelector: React.FC<
         const success = await onAdd(restrictions, 'INTOLERANCE');
 
         if (success) {
-          setIntoleranceSheetVisible(false);
+          sheets.close('intolerance');
         } else {
           alertService.alert(
             t('labels.error'),
@@ -274,7 +262,7 @@ export const DietaryRestrictionSelector: React.FC<
 
   const handleSaveGoals = (selectedGoalIds: HealthGoal[]) => {
     if (selectedGoalIds.length === 0) {
-      setGoalSheetVisible(false);
+      sheets.close('goal');
       return;
     }
 
@@ -289,7 +277,7 @@ export const DietaryRestrictionSelector: React.FC<
         const success = await onAdd(restrictions, 'GOAL');
 
         if (success) {
-          setGoalSheetVisible(false);
+          sheets.close('goal');
         } else {
           alertService.alert(
             t('labels.error'),
@@ -309,7 +297,7 @@ export const DietaryRestrictionSelector: React.FC<
         title={t('labels.diet')}
         existingItems={existingLifestyleItems}
         onRemove={onRemove}
-        onAddPress={handleOpenDietSheet}
+        onAddPress={() => sheets.open({ type: 'diet' })}
         emptyMessage={t('dietaryProfile.dietEmpty')}
       />
 
@@ -318,7 +306,7 @@ export const DietaryRestrictionSelector: React.FC<
         title={t('dietaryProfile.constraintsTitle')}
         existingItems={existingConstraintItems}
         onRemove={onRemove}
-        onAddPress={handleOpenConstraintSheet}
+        onAddPress={() => sheets.open({ type: 'constraint' })}
         emptyMessage={t('dietaryProfile.constraintsEmpty')}
       />
 
@@ -327,7 +315,7 @@ export const DietaryRestrictionSelector: React.FC<
         title={t('labels.allergiesIntolerances')}
         existingItems={existingIntoleranceItems}
         onRemove={onRemove}
-        onAddPress={handleOpenIntoleranceSheet}
+        onAddPress={() => sheets.open({ type: 'intolerance' })}
         emptyMessage={t('dietaryProfile.intolerancesEmpty')}
       />
 
@@ -336,7 +324,7 @@ export const DietaryRestrictionSelector: React.FC<
         title={t('dietaryProfile.goalsTitle')}
         existingItems={existingGoalItems}
         onRemove={onRemove}
-        onAddPress={handleOpenGoalSheet}
+        onAddPress={() => sheets.open({ type: 'goal' })}
         emptyMessage={t('dietaryProfile.goalsEmpty')}
       />
 
@@ -345,57 +333,57 @@ export const DietaryRestrictionSelector: React.FC<
         title={t('dietaryProfile.avoidTitle')}
         existingItems={existingAvoidItems}
         onRemove={onRemove}
-        onAddPress={() => setAvoidSheetVisible(true)}
+        onAddPress={() => sheets.open({ type: 'avoid' })}
         emptyMessage={t('dietaryProfile.avoidEmpty')}
       />
 
       <MultiSelectChipSheet
-        visible={isDietSheetVisible}
+        visible={sheets.active?.type === 'diet'}
         title={t('dietaryProfile.dietSheetTitle')}
         items={availableLifestyle}
         initialSelected={currentLifestyleDiets}
         toggle={toggleDiet}
-        onClose={() => setDietSheetVisible(false)}
+        onClose={() => sheets.close('diet')}
         onDone={handleSaveDiet}
         loading={isSavingDiets}
       />
 
       {/* Dietary Constraints Selection Sheet */}
       <MultiSelectChipSheet
-        visible={isConstraintSheetVisible}
+        visible={sheets.active?.type === 'constraint'}
         title={t('dietaryProfile.constraintsSheetTitle')}
         items={availableConstraints}
         initialSelected={[]}
-        onClose={() => setConstraintSheetVisible(false)}
+        onClose={() => sheets.close('constraint')}
         onDone={handleSaveConstraints}
         loading={isSavingConstraints}
       />
 
       {/* Intolerance Selection Sheet */}
       <MultiSelectChipSheet
-        visible={isIntoleranceSheetVisible}
+        visible={sheets.active?.type === 'intolerance'}
         title={t('dietaryProfile.intolerancesSheetTitle')}
         items={availableIntolerances}
         initialSelected={[]}
-        onClose={() => setIntoleranceSheetVisible(false)}
+        onClose={() => sheets.close('intolerance')}
         onDone={handleSaveIntolerances}
         loading={isSavingIntolerances}
       />
 
       {/* Health Goal Selection Sheet */}
       <MultiSelectChipSheet
-        visible={isGoalSheetVisible}
+        visible={sheets.active?.type === 'goal'}
         title={t('dietaryProfile.goalsSheetTitle')}
         items={availableGoals}
         initialSelected={[]}
-        onClose={() => setGoalSheetVisible(false)}
+        onClose={() => sheets.close('goal')}
         onDone={handleSaveGoals}
         loading={isSavingGoals}
       />
 
       <AvoidFoodSheet
-        visible={isAvoidSheetVisible}
-        onDismiss={() => setAvoidSheetVisible(false)}
+        visible={sheets.active?.type === 'avoid'}
+        onDismiss={() => sheets.close('avoid')}
         avoided={
           new Set(
             existingRestrictions.flatMap(r => (r.item ? [r.item.id] : [])),

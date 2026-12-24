@@ -13,3 +13,11 @@ export const sortedLabels = (labels: Iterable<string>): string[] =>
   [...new Set(labels)].sort((a, b) =>
     a.toLowerCase().localeCompare(b.toLowerCase()),
   );
+
+/** A recipe sheet's folders, each once: the default first, the rest as given. */
+export const defaultFolderFirst = (folders: readonly string[]): string[] => [
+  ...new Set([DEFAULT_RECIPE_FOLDER, ...folders]),
+];
+
+/** What a person can do to a folder. */
+export type FolderAction = 'rename' | 'delete';

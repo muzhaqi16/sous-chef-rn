@@ -115,7 +115,7 @@ export const usePhotoCapture = ({
   multiple = false,
   onInvalid,
 }: PhotoCaptureOptions = {}) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
 
   const accept = (response: ImagePickerResponse): ImageFile[] => {
     if (response.errorCode === 'camera_unavailable') alertNoCamera();

@@ -85,7 +85,7 @@ type PantryRestockOptions = Stated & {
  * add.
  */
 export function usePantryRestock(pantryId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const inTrackingUnit = useInTrackingUnit();
   const intake = usePantryIntake(pantryId);
 

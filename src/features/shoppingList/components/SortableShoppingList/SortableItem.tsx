@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
+import { IconButton } from '#components/atoms/IconButton';
 import { RowCard } from '#components/atoms/RowCard';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
@@ -16,8 +16,8 @@ import {
 } from '#utils/formatQuantity';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
-import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
+import { alertService } from '#services/alertService';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
 
 import { emitTutorialEvent } from '#domain/tutorialEvents';
@@ -56,7 +56,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   // One list-level useUnistyles, rather than a theme subscription per row.
   const themeColors = useSortableListTheme();
 
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const { actions, permissions } = useSortableListActions();
   const {
@@ -88,9 +88,14 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   const swipeActions = resolveRowActions(itemSwipeActions, itemId, onRemoveRow);
 
   // Already in the pantry. The bulk move filters on the same stamp, so a
-  // "move to pantry" here would do nothing — show it as stocked. Cleared
-  // server-side when the line goes unpurchased again.
+  // "move to pantry" here would do nothing: its button says so and offers to
+  // take the line off. Cleared server-side when the line goes unpurchased again.
   const isStocked = !!line?.purchaseInfo.movedToPantryAt;
+
+  // The swipe's own delete, so both ways off the list run the same write.
+  const removeAction = canRemoveItems
+    ? swipeActions?.right?.find(action => action.key === 'delete')
+    : undefined;
 
   // Defaults until the row is held: the hooks below run before the empty cell
   // returns.
@@ -192,17 +197,37 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
       : undefined,
   );
 
+  const explainStocked = () => {
+    const title = t('shoppingList.alreadyInPantry');
+    if (!removeAction) {
+      alertService.alert(title);
+      return;
+    }
+    alertService.alert(
+      title,
+      t('shoppingList.removeStockedBody', { name: itemName }),
+      [
+        { text: t('labels.cancel'), style: 'cancel' },
+        {
+          text: t('moveToPantry.removeFromShopping'),
+          onPress: removeAction.onPress,
+        },
+      ],
+    );
+  };
+
   const trailingActions = (() => {
-    const stockedIndicator = isPurchased && isStocked && (
-      <View
-        style={styles.stockedIndicator}
+    const stockedButton = isPurchased && isStocked && (
+      <IconButton
+        name="archive"
+        size="md"
+        color={themeColors?.textSecondary}
+        onPress={explainStocked}
         accessibilityLabel={t('shoppingList.alreadyInPantry')}
         testID={shoppingListTestIDs.itemStocked(itemId)}
-      >
-        {/* Colour comes from the list's single theme read, like every other
-            icon in this row — `tone=` would make each cell subscribe. */}
-        <Icon name="archive" size="md" color={themeColors?.textSecondary} />
-      </View>
+        // Laid out as the move button it replaces, so the quantity holds still.
+        pulled="end"
+      />
     );
 
     const archiveIcon = isPurchased && !isStocked && !!onMoveToPantry && (
@@ -243,7 +268,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
           themeColors={themeColors}
         />
         {archiveIcon}
-        {stockedIndicator}
+        {stockedButton}
       </View>
     );
   })();
@@ -368,10 +393,6 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  // Where the move-to-pantry button was, so the quantity holds its place.
-  stockedIndicator: {
-    paddingStart: iconTargetSlack(theme, 'md'),
-  },
   rightElementContainer: {
     flexDirection: 'row',
     alignItems: 'center',

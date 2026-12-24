@@ -29,7 +29,7 @@ export const ClickableInfoPanel: React.FC<ClickableInfoPanelProps> = ({
   onPress,
   emptyMessage,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const hasItems = items.length > 0;
 
   return (

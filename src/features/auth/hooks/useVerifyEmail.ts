@@ -31,7 +31,7 @@ export type ResendVerificationOutcome =
  * account is verified; resend always answers success.
  */
 export function useVerifyEmail() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('auth');
   const [verifyEmail] = useMutation(VerifyEmailDocument);
   const [resendVerificationEmail] = useMutation(
     ResendVerificationEmailDocument,

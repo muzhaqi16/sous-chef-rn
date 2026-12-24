@@ -1,6 +1,7 @@
 import { object, string, type ObjectSchema } from 'yup';
-import { t } from '#i18n';
-import { lazyMessage } from '#utils/validation/common';
+import { translateIn } from '#i18n';
+
+const t = translateIn('recipes');
 
 export interface FolderNameFormValues {
   name: string;
@@ -15,7 +16,7 @@ export interface FolderNameFormContext {
 export const folderNameSchema: ObjectSchema<FolderNameFormValues> = object({
   name: string()
     .trim()
-    .required(lazyMessage('folderPicker.nameRequired'))
+    .required(() => t('folderPicker.nameRequired'))
     .test(
       'unique',
       ({ value }: { value: unknown }) =>

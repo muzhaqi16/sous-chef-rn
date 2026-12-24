@@ -52,7 +52,7 @@ const CaptureForm: React.FC<CaptureFormProps> = ({
   sending,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [kind, setKind] = useState(initialKind);
   const [failure, setFailure] = useState<string | null>(null);
   const {

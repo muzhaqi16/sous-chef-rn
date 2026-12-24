@@ -39,7 +39,7 @@ export const NetWeightEntryList: React.FC<NetWeightEntryListProps> = ({
   disabled = false,
   maxEntries,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const canAddEntry = maxEntries == null || entries.length < maxEntries;
 
   const handleAddEntry = () => {

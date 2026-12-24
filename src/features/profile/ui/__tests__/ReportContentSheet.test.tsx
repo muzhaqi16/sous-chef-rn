@@ -7,10 +7,12 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { ReportType } from '#graphql/generated/schemaTypes';
 import type { ReportReason } from '#features/profile/domain/report';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { CreateUserReportDocument } from '#features/profile/hooks/useReportContent.generated';
 import { ReportContentSheet, type ReportTarget } from '../ReportContentSheet';
+
+const t = translateIn('profile');
 
 const mockToastSuccess = jest.mocked(toastService.success);
 const mockToastInfo = jest.mocked(toastService.info);

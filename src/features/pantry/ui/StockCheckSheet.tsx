@@ -19,6 +19,8 @@ import type {
   StockCheckAnswer,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
+import { frozenDuration } from '#domain/expiry';
+import { useToday } from '#hooks/app/useToday';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
@@ -31,6 +33,8 @@ import {
   useStockCheckOf,
   type StockCheckRow,
 } from '../hooks/useStockCheck';
+import { useFreezeStack } from '../hooks/useFreezeStack';
+import { usePantryPermissions } from '../hooks/usePantryPermissions';
 import { pantryTestIDs } from '../testIDs';
 import {
   stockCheckChoice,
@@ -57,7 +61,7 @@ const heldAnswerOf = (
 const choicesOf = (
   row: StockCheckRow,
   picked: StockCheckAnswer | null,
-): { key: StockCheckAnswer; label: TranslationKey }[] => {
+): { key: StockCheckAnswer; label: TranslationKey<'pantry'> }[] => {
   const held = heldAnswerOf(row, picked);
   return [
     {
@@ -97,7 +101,11 @@ const shownChoice = (
 const refinementOf = (
   row: StockCheckRow,
   picked: StockCheckAnswer | null,
-): { to: StockCheckAnswer; label: TranslationKey; opens: boolean } | null => {
+): {
+  to: StockCheckAnswer;
+  label: TranslationKey<'pantry'>;
+  opens: boolean;
+} | null => {
   switch (picked) {
     case 'STILL_HAVE':
     case 'STILL_GOOD':
@@ -135,7 +143,7 @@ const refinementOf = (
  * confirmed says "not checked in a while" with the time in it, so it stands in
  * for that reason; a stack the server gave no answer for is not known.
  */
-const evidenceOf = (row: StockCheckRow, t: Translate): string[] => {
+const evidenceOf = (row: StockCheckRow, t: Translate<'pantry'>): string[] => {
   const confirmed = row.lastConfirmedAt
     ? t('pantryScreen.stockLastConfirmed', {
         when: formatRelativeToNow(new Date(row.lastConfirmedAt)),
@@ -156,7 +164,9 @@ const evidenceOf = (row: StockCheckRow, t: Translate): string[] => {
 };
 
 /** Why the server doubts a stack, in the app's words; null for one this build predates. */
-const reasonLabel = (reason: StockDoubtReason): TranslationKey | null => {
+const reasonLabel = (
+  reason: StockDoubtReason,
+): TranslationKey<'pantry'> | null => {
   switch (reason) {
     case 'NOT_CONFIRMED_RECENTLY':
       return 'pantryScreen.stockDoubtNotConfirmed';
@@ -203,7 +213,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   onSaved,
   empty,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const {
     control,
     handleSubmit,
@@ -218,6 +228,9 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
   const answers = useWatch({ control, name: 'rows' });
+  const today = useToday();
+  const freezeStack = useFreezeStack();
+  const { canEditItems } = usePantryPermissions();
 
   const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
@@ -358,6 +371,20 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                 />
               </View>
             ) : null}
+            {/* Where the food goes, not how much is left: saved at once, no answer. */}
+            {row.freeze && canEditItems && picked === null ? (
+              <View style={styles.linkRow}>
+                <TextLink
+                  label={t('freeze.suggestion', {
+                    duration: frozenDuration(row.freeze, today, t),
+                  })}
+                  onPress={() => {
+                    void freezeStack(row.id);
+                  }}
+                  testID={pantryTestIDs.stockCheckFreeze(row.id)}
+                />
+              </View>
+            ) : null}
             {picked === 'SOME_LEFT' ? (
               <>
                 <Controller
@@ -467,7 +494,7 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
     ? named
     : doubtful;
   const opening = useOpening(visible);
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   // A reminder's stacks can all be gone by the time it is opened.
   const empty: EmptyStateProps | undefined = pantryItemIds
     ? {

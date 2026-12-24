@@ -7,7 +7,7 @@ import {
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { theReference } from '#/test-utils/builders/reference';
 import { PriceBasis, UnitType } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
 import {
@@ -15,6 +15,8 @@ import {
   StorePriceMemoryDocument,
 } from '../useStorePriceMemory.generated';
 import { useStorePriceMemory } from '../useStorePriceMemory';
+
+const t = translateIn('barcode');
 
 const usd = (amount: number) => formatCurrency(amount, 'USD', 2);
 const PAID_AT = '2026-10-02T15:00:00.000Z';

@@ -1,22 +1,21 @@
 import React from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { useTranslation } from '#i18n';
 import { HapticService } from '#services/haptic/HapticService';
 import { SwipeActionButton } from '#components/organisms/SwipeableItem/SwipeActionButton';
 import { styles } from '#components/organisms/SwipeableItem/styles';
 import type { SwipeActionsProps } from '#components/organisms/SwipeableItem/types';
 
+const MIN_TRAY_WIDTH = 80;
+const WIDTH_PER_BUTTON = 60;
+
 /**
- * Width of the revealed tray, sized in steps rather than measured: the
+ * Width of the revealed tray, sized by count rather than measured: the
  * placeholder in `SwipeableItem` must predict the same number before the real
  * tray mounts, and both read it from here.
  */
-export const swipeTrayWidth = (buttonCount: number): number => {
-  if (buttonCount <= 1) return 80;
-  if (buttonCount === 2) return 120;
-  return 180;
-};
+export const swipeTrayWidth = (buttonCount: number): number =>
+  Math.max(MIN_TRAY_WIDTH, buttonCount * WIDTH_PER_BUTTON);
 
 /** Renders one edge's action tray; only the container style differs by side. */
 export const SwipeActions: React.FC<SwipeActionsProps> = ({
@@ -25,7 +24,6 @@ export const SwipeActions: React.FC<SwipeActionsProps> = ({
   swipeableRef,
   progress,
 }) => {
-  const { t } = useTranslation();
   // Both trays mount once a swipe starts, and the closed one sits under the
   // card: its dark fill bleeds through the card's anti-aliased top and bottom
   // edges as a hairline. Only the tray being revealed paints.
@@ -57,7 +55,7 @@ export const SwipeActions: React.FC<SwipeActionsProps> = ({
               action.onPress();
             }}
             icon={action.icon}
-            accessibilityLabel={t(action.labelKey)}
+            accessibilityLabel={action.label}
             circular={true}
             testID={action.testID}
             progress={progress}

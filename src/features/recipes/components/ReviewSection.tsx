@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { StyleSheet } from 'react-native-unistyles';
 import { alertService } from '#services/alertService';
-import { Icon } from '#components/atoms/Icon';
 import { RatingBreakdown } from './RatingBreakdown';
 import { ReviewCard } from './ReviewCard';
 import { WriteReviewSheet } from './WriteReviewSheet';
@@ -64,7 +63,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   hasVotedHelpful,
   submitting,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const [sheetVisible, setSheetVisible] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const reviewsFailed = reviewsState === 'error' || reviewsState === 'offline';
@@ -128,15 +127,13 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
           />
         </View>
       ) : (
-        <AppPressable
+        <Button
+          variant="outline"
+          icon="create-outline"
+          title={t('recipes.writeReview')}
           onPress={() => setSheetVisible(true)}
           style={styles.writeButton}
-        >
-          <Icon name="create-outline" size="xsPlus" tone="primary" />
-          <Text role="label" tone="accent">
-            {t('recipes.writeReview')}
-          </Text>
-        </AppPressable>
+        />
       )}
       {/* Other reviews */}
       {otherReviews.length > 0 && (
@@ -199,17 +196,7 @@ const styles = StyleSheet.create(theme => ({
     marginBottom: theme.spacing.xs,
   },
   writeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.md,
     marginTop: theme.spacing.md,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.primary,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    borderStyle: 'dashed',
   },
   reviewsList: {
     marginTop: theme.spacing.sm,

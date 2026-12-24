@@ -3,7 +3,7 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   aNotification,
   type StatedNotificationData,
@@ -16,6 +16,8 @@ import type { Notification } from '#features/notifications/domain/notification';
 import { DeleteNotificationDocument } from '#features/notifications/graphql/notificationMutations.generated';
 import { useHeldNotification } from '#features/notifications/offline/notificationData';
 import { NotificationActionHandler } from '../NotificationActionHandler';
+
+const t = translateIn('notifications');
 
 const smithInvite = (token: string): StatedNotificationData => ({
   kind: 'homeInvitation',

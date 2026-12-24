@@ -18,7 +18,7 @@ interface UseAddToShoppingListArgs {
 export function useAddToShoppingList({
   shoppingListId,
 }: UseAddToShoppingListArgs) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
 
   const { addRow } = useAddShoppingRows();
 

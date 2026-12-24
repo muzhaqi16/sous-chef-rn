@@ -47,9 +47,10 @@ module.exports = {
   // Module resolution
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
 
-  // Transform TypeScript (inline, no preset needed)
+  // Transform TypeScript, and the ES-module packages below (inline, no preset
+  // needed)
   transform: {
-    '^.+\\.(ts|tsx)$': [
+    '^.+\\.(ts|tsx|js|mjs)$': [
       'babel-jest',
       {
         presets: [
@@ -59,6 +60,11 @@ module.exports = {
       },
     ],
   },
+
+  // The app's id generator, and what it imports, ship as ES modules only.
+  transformIgnorePatterns: [
+    '/node_modules/(?!(@paralleldrive/cuid2|@noble/hashes)/)',
+  ],
 
   // The app's aliases, from tsconfig's single list.
   moduleNameMapper: {

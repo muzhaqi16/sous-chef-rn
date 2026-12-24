@@ -34,7 +34,7 @@ export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
   state,
   updateField,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const withoutAccount = useUsesWithoutAccount();
   const formatDifficulty = (value: Difficulty) =>
     t(`recipes.difficultyLabel.${value}`);

@@ -61,11 +61,11 @@ describe('QuantitySection', () => {
   it('asks for the amount, its unit and the low-stock settings', () => {
     renderOnDevice(<Wrapper testID="qty-input" unitTestID="unit-picker" />);
 
-    expect(screen.getByText('Quantity & Stock')).toBeTruthy();
-    expect(screen.getByText('Current Quantity')).toBeTruthy();
+    expect(screen.getByText('Quantity & stock')).toBeTruthy();
+    expect(screen.getByText('Current quantity')).toBeTruthy();
     expect(screen.getByText('Unit')).toBeTruthy();
-    expect(screen.getByText('Alert When Below')).toBeTruthy();
-    expect(screen.getByText('Restock To')).toBeTruthy();
+    expect(screen.getByText('Alert when below')).toBeTruthy();
+    expect(screen.getByText('Restock to')).toBeTruthy();
     expect(screen.getByTestId('qty-input')).toBeTruthy();
     expect(screen.getByTestId('unit-picker')).toBeTruthy();
   });

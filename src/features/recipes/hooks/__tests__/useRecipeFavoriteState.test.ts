@@ -58,10 +58,12 @@ function renderFavorite(
       ReturnType<typeof useRecipeFavoriteState>['handleSaveRecipe']
     >
   ) => {
+    let saving: Promise<boolean> | undefined;
     act(() => {
-      rendered.result.current.handleSaveRecipe(...args);
+      saving = rendered.result.current.handleSaveRecipe(...args);
     });
     await server.answered(AddRecipeToFavoritesDocument);
+    return saving;
   };
   const opened = () => server.answered(GetRecipeDocument);
   return { ...rendered, server, save, opened };
@@ -87,7 +89,7 @@ describe('useRecipeFavoriteState', () => {
     const { result, server } = renderFavorite(undefined);
 
     act(() => {
-      result.current.handleSaveRecipe('Dinner');
+      void result.current.handleSaveRecipe('Dinner');
     });
 
     expect(result.current.isSaved).toBe(false);
@@ -102,27 +104,28 @@ describe('useRecipeFavoriteState', () => {
       { folder: 'Dinner', tags: ['quick'], notes: 'tasty' },
     ],
     [
-      'leaving out an empty folder, tags and blank notes',
+      'in no folder, leaving out empty tags and blank notes',
       [null, [], ' '] as const,
-      {},
+      { folder: null },
     ],
   ])(
     'sends the save by the recipe id, %s',
     async (_, [folder, tags, notes], sent) => {
-      const { server, save } = renderFavorite('r1', { seed: [SOUP] });
+      const { result, server, save } = renderFavorite('r1', { seed: [SOUP] });
 
       await save(folder, [...tags], notes);
 
       expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([
         { input: { id: expect.any(String), recipeId: 'r1', ...sent } },
       ]);
+      expect(result.current.saved).toMatchObject([{ folder }]);
     },
   );
 
   it('shows a queued save at once, in Saved and as saved on the recipe, and reports it done', async () => {
     const { result, save } = renderFavorite('r1', { seed: [SOUP] });
 
-    await save('Dinner', ['quick']);
+    await expect(save('Dinner', ['quick'])).resolves.toBe(true);
 
     expect(result.current.isSaved).toBe(true);
     expect(result.current.saved).toEqual([
@@ -165,7 +168,7 @@ describe('useRecipeFavoriteState', () => {
       server,
     });
 
-    await save();
+    await expect(save()).resolves.toBe(false);
 
     expect(result.current.isSaved).toBe(false);
     expect(result.current.saved).toEqual([]);

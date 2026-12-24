@@ -1,5 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { anAccount } from '#/test-utils/builders/account';
@@ -19,6 +19,8 @@ import { UpdateNotificationPreferencesDocument } from '#operations/user/user.gen
 import { GetOnboardingItemsDocument } from '#features/onboarding/hooks/useOnboardingItems.generated';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
+
+const t = translateIn('onboarding');
 
 /** Offers milk as a staple, holds no invitations and completes onboarding. */
 const answering = () =>

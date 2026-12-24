@@ -28,7 +28,7 @@ type AnalyticsTab = 'usage' | 'waste' | 'ledger';
 
 const ANALYTICS_TABS: readonly AnalyticsTab[] = ['usage', 'waste', 'ledger'];
 
-const TAB_LABEL_KEYS: Record<AnalyticsTab, TranslationKey> = {
+const TAB_LABEL_KEYS: Record<AnalyticsTab, TranslationKey<'pantry'>> = {
   usage: 'labels.usage',
   waste: 'pantryAnalytics.tabWaste',
   ledger: 'pantryAnalytics.tabLedger',
@@ -36,7 +36,7 @@ const TAB_LABEL_KEYS: Record<AnalyticsTab, TranslationKey> = {
 
 export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
   useScreenTransition('PantryAnalytics');
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { dateRange: openedOn } = route.params;
   const current = useCurrentPantry();
   const pantryId = route.params.pantryId ?? current.pantry?.id;

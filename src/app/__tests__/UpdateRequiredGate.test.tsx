@@ -42,7 +42,7 @@ const { isWebUrl } = jest.requireActual<typeof import('#native/externalUrl')>(
 
 /** The dialog's title, as a screen reader announces it. */
 const updateRequired = () =>
-  screen.queryByRole('header', { name: 'Update Required' });
+  screen.queryByRole('header', { name: 'Update required' });
 
 const renderGate = () =>
   render(

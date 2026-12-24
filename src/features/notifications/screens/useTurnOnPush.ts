@@ -1,10 +1,12 @@
 import { Linking, Platform } from 'react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { registerDeviceInBackground } from '#services/device/deviceRegistration';
 import { logger } from '#utils/environment';
 import type { NotificationSettings } from '#features/notifications/domain/notificationSettings';
 import { useNotificationPermissions } from './useNotificationPermissions';
+
+const t = translateIn('notifications');
 
 const openSystemSettings = () => {
   const opening =

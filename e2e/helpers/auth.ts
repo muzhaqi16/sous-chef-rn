@@ -6,6 +6,7 @@
 
 import { element, by, waitFor, system, device } from 'detox';
 import {
+  isOnScreen,
   waitForScreen,
   waitIfPresent,
   waitForNetworkIdle,
@@ -89,18 +90,6 @@ let systemPasswordAlertHandled = false;
 export async function dismissBiometricPromptIfPresent() {
   console.log('🔍 Checking for post-login prompts...');
 
-  // The "Remember login info?" prompt is an in-app alert after a fresh UI
-  // login; it blocks the tab bar until dismissed. Button 0 is "Not now".
-  await waitIfPresent(
-    element(by.id(kitTestIDs.alertModal)),
-    async () => {
-      console.log('📱 Dismissing remember-login-info prompt...');
-      await tapByID(kitTestIDs.alertButton(0));
-      console.log('✅ Remember-login prompt dismissed');
-    },
-    3000,
-  );
-
   // iOS's "Save Password?" alert is a SYSTEM alert, outside the app's view tree,
   // so no `by.*` matcher can see it while it blocks every tap with "View is
   // not hittable at its visible point"; Detox's system matcher is the only thing
@@ -126,18 +115,19 @@ export async function dismissBiometricPromptIfPresent() {
     systemPasswordAlertHandled = true;
   }
 
-  // The post-login biometric offer, shown after a password login on any device
-  // with biometrics enrolled and nothing stored for the account.
+  // After a password login with nothing stored for the account, one screen offers
+  // biometric sign-in, or to remember the sign-in where no biometrics are enrolled.
   await waitIfPresent(
     element(by.id(authTestIDs.postLoginBiometricScreen)),
     async () => {
-      console.log('📱 Skipping post-login biometric setup...');
-      await tapByID(
-        kitTestIDs.biometricSkip(authTestIDs.postLoginBiometricView),
-      );
-      console.log('✅ Post-login biometric setup skipped');
+      console.log('📱 Skipping post-login sign-in setup...');
+      const offer = (await isOnScreen(authTestIDs.postLoginRememberView))
+        ? authTestIDs.postLoginRememberView
+        : authTestIDs.postLoginBiometricView;
+      await tapByID(kitTestIDs.biometricSkip(offer));
+      console.log('✅ Post-login sign-in setup skipped');
     },
-    3000,
+    TIMEOUTS.DEFAULT,
   );
 
   console.log('✅ All post-login flows handled');

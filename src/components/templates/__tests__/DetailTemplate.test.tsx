@@ -7,7 +7,7 @@ import { t } from '#i18n';
 
 describe('DetailTemplate', () => {
   const defaultProps = {
-    title: 'Item Details',
+    title: 'Item details',
     onBack: jest.fn(),
     sections: [
       { title: 'Info', content: <Text>Item info here</Text> },
@@ -21,7 +21,7 @@ describe('DetailTemplate', () => {
 
   it('renders the header with title', () => {
     render(<DetailTemplate {...defaultProps} />);
-    expect(screen.getByText('Item Details')).toBeTruthy();
+    expect(screen.getByText('Item details')).toBeTruthy();
   });
 
   it('renders section titles', () => {

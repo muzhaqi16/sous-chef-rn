@@ -18,7 +18,7 @@ export function useNoMatchCopy(
   query: string,
   holdsEverything = false,
 ): NoMatchCopy {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const unavailable = useUnavailableReason();
 
   if (unavailable && !holdsEverything) {

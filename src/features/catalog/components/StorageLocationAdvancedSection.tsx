@@ -47,7 +47,7 @@ export const StorageLocationAdvancedSection: React.FC<
   onCapacityUnitChange,
   onToggleDefault,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
 
   // The header's own padding spaces it from what it reveals.

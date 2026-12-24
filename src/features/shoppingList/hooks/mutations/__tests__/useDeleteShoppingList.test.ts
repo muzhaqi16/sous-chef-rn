@@ -6,9 +6,11 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useDeleteShoppingList } from '../useDeleteShoppingList';
+
+const t = translateIn('shoppingList');
 
 beforeEach(() => {
   jest.clearAllMocks();

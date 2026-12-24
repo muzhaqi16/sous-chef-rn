@@ -1,9 +1,9 @@
 {
   "changePassword": {
     "subtitle": "Enter your current password and choose a new secure password.",
-    "currentPassword": "Current Password",
+    "currentPassword": "Current password",
     "currentPasswordPlaceholder": "Enter your current password",
-    "confirmPassword": "Confirm New Password",
+    "confirmPassword": "Confirm new password",
     "success": "Password changed successfully!",
     "successOtherDevicesSignedOut": "Password changed. Your other devices have been signed out.",
     "successBiometricOff": "Password changed. Your other devices have been signed out, and biometric sign-in is now off. Turn it back on in Settings.",
@@ -11,11 +11,11 @@
     "failedFallback": "Failed to change password. Please try again."
   },
   "account": {
-    "deleteTitle": "Delete Account",
+    "deleteTitle": "Delete account",
     "deleteCheckingStatus": "Checking account status...",
     "deleteUnableToCheck": "Unable to check account status",
     "deleteGenericError": "An error occurred. Please try again.",
-    "deleteBlockedTitle": "Cannot Delete Account",
+    "deleteBlockedTitle": "Cannot delete account",
     "deleteBlockedSubtitle": "Your account cannot be deleted until you resolve the following:",
     "deleteResolveTitle": "To resolve:",
     "deleteBlocker": {
@@ -51,25 +51,23 @@
     "deleteProceedNoRecovery": "Deleted data can't be recovered",
     "deleteTypeConfirm": "Type DELETE to confirm:",
     "deleteTypePlaceholder": "Type DELETE",
-    "deleteInProgress": "Deleting Account...",
-    "deleteForever": "Delete My Account Forever",
-    "deleteFailedAlert": "Failed to delete account: {{error}}",
+    "deleteInProgress": "Deleting account...",
+    "deleteForever": "Delete my account forever",
     "deleteTypeConfirmError": "Please type DELETE to confirm",
-    "deleteFinalConfirmTitle": "Final Confirmation",
+    "deleteFinalConfirmTitle": "Final confirmation",
     "deleteFinalConfirmMessage": "Are you absolutely sure? Deleted data can't be recovered.",
-    "deleteForeverButton": "Delete Forever"
+    "deleteForeverButton": "Delete forever"
   },
   "dietary": {
-    "title": "Dietary Profile",
-    "restrictions": "Dietary Restrictions",
+    "title": "Dietary profile",
+    "restrictions": "Dietary restrictions",
     "removeRestrictionConfirm": "Are you sure you want to remove this dietary restriction?",
     "removeRestrictionFailed": "Failed to remove restriction",
-    "nutritionGoals": "Nutrition Goals",
     "minutes": "minutes",
-    "macroTargets": "Macro Targets (Advanced)",
+    "macroTargets": "Macro targets (advanced)",
     "macroTargetsEmpty": "No targets set yet",
     "cookTimeEmpty": "No time limit set",
-    "dailyCalories": "Daily Calories",
+    "dailyCalories": "Daily calories",
     "protein": "Protein",
     "fat": "Fat",
     "loadingProfile": "Loading dietary profile...",
@@ -78,68 +76,33 @@
     "sharedWithNone": "Turn on a home to let its members see what you can't eat when they scan or cook.",
     "sharingFailed": "Couldn't change who sees your restrictions. Try again."
   },
-  "biometricSetup": {
-    "authRequiredTitle": "Authentication Required",
-    "authRequiredMessage": "Biometric authentication is required to enable this setting.",
-    "setupFailedTitle": "Setup Failed",
-    "setupFailedGenericMessage": "Biometric setup failed. You can enable it later in Settings.",
-    "title": "Enable {{type}} sign-in",
-    "description": "Use {{authType}} to sign in to your account quickly and securely, without entering your password each time.",
-    "setupLater": "Set up later",
-    "benefitQuickAccess": "Quick and secure access",
-    "benefitNoPassword": "No password required",
-    "benefitEnhancedSecurity": "Enhanced security",
-    "footer": "You can always enable this later in Settings"
-  },
-  "postLoginBiometric": {
-    "title": "Set up {{type}} sign-in?",
-    "description": "Use {{authType}} for faster, more secure sign-in next time. You can always enable this later in Settings if you change your mind."
-  },
   "appearance": {
     "themeSection": "Theme",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "brandColor": "Brand Color",
+    "brandColor": "Brand color",
     "density": "Density",
     "fontScale": "Text size",
     "fontScaleDesc": "Adjusts your phone's text size in this app",
-    "highContrast": "High Contrast",
-    "highContrastDesc": "Increases text and border contrast for accessibility",
-    "densityCompact": "Compact",
-    "densityComfortable": "Comfortable",
-    "densitySpacious": "Spacious",
-    "fontSmall": "Smaller",
-    "fontDefault": "Same",
-    "fontLarge": "Larger",
-    "fontExtraLarge": "Largest"
+    "highContrast": "High contrast",
+    "highContrastDesc": "Increases text and border contrast for accessibility"
   },
   "dietaryProfile": {
     "dietEmpty": "No diet selected yet",
-    "dietSheetTitle": "Select Diet",
+    "dietSheetTitle": "Select diet",
     "updateDietFailed": "Failed to update diet",
-    "constraintsTitle": "Dietary Constraints",
+    "constraintsTitle": "Dietary constraints",
     "constraintsEmpty": "No constraints added yet",
-    "constraintsSheetTitle": "Select Dietary Constraints",
+    "constraintsSheetTitle": "Select dietary constraints",
     "addConstraintsFailed": "Failed to add dietary constraints",
     "intolerancesEmpty": "No allergies added yet",
-    "intolerancesSheetTitle": "Select Allergies & Intolerances",
+    "intolerancesSheetTitle": "Select allergies & intolerances",
     "addIntolerancesFailed": "Failed to add intolerances",
-    "goalsTitle": "Health Goals",
+    "goalsTitle": "Health goals",
     "goalsEmpty": "No health goals added yet",
-    "goalsSheetTitle": "Select Health Goals",
+    "goalsSheetTitle": "Select health goals",
     "addGoalsFailed": "Failed to add health goals",
-    "diets": {
-      "pescetarian": "Pescetarian",
-      "lactoVegetarian": "Lacto Vegetarian",
-      "ovoVegetarian": "Ovo Vegetarian",
-      "primal": "Primal"
-    },
-    "intolerances": {
-      "egg": "Egg"
-    },
-    "avoidTitle": "Foods I avoid",
     "avoidEmpty": "Pick foods from the catalog, such as bacon or mushrooms.",
-    "avoidSheetTitle": "Avoid a food",
     "avoidHint": "Every kind of it is flagged, for you and the homes you share with.",
     "avoidSearchPlaceholder": "Search foods",
     "avoidSearchNeedsConnection": "Searching foods needs a connection. Try again when you're back online.",
@@ -147,11 +110,6 @@
     "avoidSuggestionsTitle": "Often avoided",
     "avoidNamed": "Avoid {{name}}",
     "avoidSeverityLabel": "Reason",
-    "avoidSeverity": {
-      "preference": "Avoid",
-      "intolerance": "Intolerance",
-      "allergy": "Allergy"
-    },
     "avoidAllergy": "{{name}} (allergy)",
     "avoidIntolerance": "{{name}} (intolerance)",
     "addAvoidFailed": "Couldn't add that food. Try again.",
@@ -161,28 +119,28 @@
   "cookingPreferences": {
     "cookTimeRange": "Cook time must be between {{min}} and {{max}} minutes",
     "updateFailed": "Failed to update cooking preferences",
-    "maxCookTime": "Max Cook Time (minutes)",
+    "maxCookTime": "Max cook time (minutes)",
     "cookTimePlaceholder": "e.g., 60"
   },
   "profile": {
     "sections": {
-      "appearanceAndLanguage": "Appearance & Language",
-      "dietaryProfile": "Dietary Profile",
+      "appearanceAndLanguage": "Appearance & language",
+      "dietaryProfile": "Dietary profile",
       "developer": "Developer"
     },
     "labels": {
-      "biometricAuthentication": "Biometric Authentication",
+      "biometricAuthentication": "Biometric authentication",
       "logout": "Sign out"
     },
-    "uploadYourPhoto": "Upload Your Photo",
+    "uploadYourPhoto": "Upload your photo",
     "photoReadyToUpload": "Photo cropped and ready to upload!",
     "tapCropToAdjust": "Tap the crop icon below to adjust your photo.",
     "choosePicturePersonalize": "Choose a profile picture to personalize your account.",
-    "uploadPhoto": "Upload Photo",
-    "chooseDifferentPhoto": "Choose Different Photo",
-    "selectPhoto": "Select Photo",
+    "uploadPhoto": "Upload photo",
+    "chooseDifferentPhoto": "Choose different photo",
+    "selectPhoto": "Select photo",
     "updatePhotoFailed": "Failed to update profile photo",
-    "cropPhoto": "Crop Photo",
+    "cropPhoto": "Crop photo",
     "cropping": "Cropping...",
     "loadingImage": "Loading image...",
     "cropInstructions": "Pinch to zoom, drag to move. The circular view area will be your profile photo.",
@@ -207,22 +165,22 @@
     }
   },
   "personalInformation": {
-    "sectionPrivacySettings": "Privacy Settings",
+    "sectionPrivacySettings": "Privacy settings",
     "displayNameSubtitle": "Visible to everyone, whatever your profile visibility",
     "profileVisibilitySubtitle": "Who sees your photo, full name and bio",
     "email": "Email",
-    "firstName": "First Name",
-    "lastName": "Last Name",
-    "displayName": "Display Name",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "displayName": "Display name",
     "bio": "Bio",
     "phone": "Phone",
-    "dateOfBirth": "Date of Birth",
+    "dateOfBirth": "Date of birth",
     "gender": "Gender",
     "genderMale": "Male",
     "genderFemale": "Female",
     "genderNonBinary": "Non-binary",
     "genderPreferNotToSay": "Prefer not to say",
-    "profileVisibility": "Profile Visibility",
+    "profileVisibility": "Profile visibility",
     "visibilityPublic": "Public",
     "visibilityPrivate": "Private",
     "firstNamePlaceholder": "e.g. John",
@@ -236,16 +194,10 @@
     "homeNoLongerShared": "A home is no longer shared with you",
     "addedToHome": "You were added to a new home",
     "shoppingListNoLongerShared": "A shopping list is no longer shared with you",
-    "addedToShoppingList": "You were added to a shopping list",
-    "accountBanned": "Your account has been banned",
-    "accountSuspended": "Your account has been suspended",
-    "accountLockedAttempts_one": "Your account is locked after {{count}} failed sign-in attempt. It unlocks on its own shortly.",
-    "accountLockedAttempts_other": "Your account is locked after {{count}} failed sign-in attempts. It unlocks on its own shortly.",
-    "accountLocked": "Your account is locked after too many failed sign-in attempts. It unlocks on its own shortly.",
-    "warningReceived": "You received a warning from a moderator"
+    "addedToShoppingList": "You were added to a shopping list"
   },
   "biometrics": {
-    "disableTitle": "Disable Biometric Authentication",
+    "disableTitle": "Disable biometric authentication",
     "disableBody": "This will remove your saved credentials. You can re-enable it later.",
     "disable": "Disable",
     "disableFailed": "Failed to disable biometric authentication.",
@@ -254,16 +206,6 @@
     "tapToEnable": "Tap to enable {{method}} sign-in",
     "useToLogin": "Use {{method}} to sign in",
     "genericMethod": "biometric"
-  },
-  "biometricPrompt": {
-    "title": "Unlock your saved credentials",
-    "subtitleBiometric": "Use your biometric or device passcode",
-    "subtitlePasscode": "Enter your device passcode",
-    "description": "Authenticate to access your saved login information",
-    "checkCredentials": "Check credentials",
-    "keychainTitle": "Unlock saved credentials",
-    "saveTitle": "Save your sign-in on this device",
-    "useManualLogin": "Sign in manually"
   },
   "profileValidation": {
     "displayNameMin": "Display name must be at least {{count}} characters",
@@ -283,8 +225,6 @@
     "empty": "None added yet"
   },
   "reports": {
-    "reportReview": "Report this review",
-    "reportRecipe": "Report this recipe",
     "sheetTitle": "Report to moderators",
     "reason": {
       "spam": "Spam",
@@ -384,9 +324,34 @@
   "usageConsent": {
     "title": "Link usage data to this device?",
     "message": "{{appName}} counts which screens are opened and which actions are taken, to see what works and what needs fixing. If you allow it, yours are linked to this device. If you don't, they are counted anonymously.",
-    "changeLater": "You can change this at any time in App Settings.",
-    "privacyLink": "Privacy Policy",
+    "changeLater": "You can change this at any time in App settings.",
+    "privacyLink": "Privacy policy",
     "allow": "Allow",
     "dontAllow": "Don't allow"
+  },
+  "auth": {
+    "verifyEmailBannerSubtitle": "Sharing and collaborating stay locked until you do",
+    "verifyEmailBannerTitle": "Verify your email"
+  },
+  "macroTargets": {
+    "caloriesRange": "Calories must be between {{min}} and {{max}}",
+    "proteinRange": "Protein must be between {{min}}g and {{max}}g",
+    "carbsRange": "Carbs must be between {{min}}g and {{max}}g",
+    "fatRange": "Fat must be between {{min}}g and {{max}}g",
+    "updateFailed": "Failed to update macro targets",
+    "title": "Macro targets",
+    "subtitle": "Set your daily nutrition goals (optional)",
+    "dailyCalories": "Daily calories (kcal)",
+    "caloriesPlaceholder": "e.g., 2000",
+    "proteinPlaceholder": "e.g., 150",
+    "carbsPlaceholder": "e.g., 200",
+    "fat": "Fat (g)",
+    "fatPlaceholder": "e.g., 70"
+  },
+  "receipts": {
+    "photoSetting": {
+      "title": "Send photos of receipts your phone can't read",
+      "description": "They're read more accurately from their photos, and deleted once read. Off, only the receipt's text is sent."
+    }
   }
 }

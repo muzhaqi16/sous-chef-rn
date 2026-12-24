@@ -36,9 +36,11 @@ export const REACH_TABLE = 'reach_read';
 
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
- * how far each scope has been read (with the feed kind it belongs to), the
- * removals kept against older reads, and the scopes the server last said the
- * person reaches, with when it said so for each kind.
+ * how far each scope has been read (with the feed kind it belongs to), how far
+ * one was read before its rows changed shape, the
+ * removals kept against older reads, the rows whose server copy already holds a
+ * pending write, and the scopes the server last said the person reaches, with
+ * when it said so for each kind.
  */
 interface KernelTable {
   table: string;
@@ -49,7 +51,9 @@ interface KernelTable {
 const KERNEL_TABLES: readonly KernelTable[] = [
   { table: 'row_shadow', of: 'table_name' },
   { table: 'sync_cursor', of: 'kind' },
+  { table: 'lapsed_cursor', of: 'kind' },
   { table: 'row_tombstone', of: 'table_name' },
+  { table: 'row_reached', of: 'table_name' },
   { table: 'scope_reach', of: 'kind' },
   { table: REACH_TABLE, of: 'id' },
 ];
@@ -64,7 +68,9 @@ const NOTHING_KEPT: KeptAcrossSessions = { kinds: [], tables: [] };
 const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER, language TEXT)',
+  'CREATE TABLE IF NOT EXISTS lapsed_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT)',
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
+  'CREATE TABLE IF NOT EXISTS row_reached (write_id TEXT NOT NULL, table_name TEXT NOT NULL, id TEXT NOT NULL, reached_at INTEGER NOT NULL, PRIMARY KEY (write_id, table_name, id))',
   'CREATE TABLE IF NOT EXISTS scope_reach (id TEXT PRIMARY KEY, kind TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reach_read (id TEXT PRIMARY KEY, read_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS row_table_shape (table_name TEXT PRIMARY KEY, shape TEXT NOT NULL)',
@@ -145,6 +151,21 @@ function holdTable(
   return exists ? 'changed' : 'made';
 }
 
+/** No scope reads as held, and where each had been read to is kept. */
+function lapseCursors(connection: SqlConnection): void {
+  connection.run('BEGIN');
+  try {
+    connection.run(
+      'INSERT OR REPLACE INTO lapsed_cursor (scope_id, kind, cursor) SELECT scope_id, kind, cursor FROM sync_cursor',
+    );
+    connection.run('DELETE FROM sync_cursor');
+    connection.run('COMMIT');
+  } catch (error) {
+    connection.run('ROLLBACK');
+    throw error;
+  }
+}
+
 /** A table's row by column; `id` is every table's key. */
 export type Row = Readonly<Record<string, SqlValue>> & { readonly id: string };
 
@@ -219,8 +240,8 @@ export class RowStore {
    * Opens `name` with each table brought to its definition, its rows kept while
    * their shape holds, so an update leaves an offline person rows to read. A
    * table that changed shape starts empty unless `ownsRows`, and every position
-   * is dropped, as none covered a table its scope lacked, so it reads in full
-   * once reachable.
+   * lapses, as none covered a table its scope lacked, so it reads in full once
+   * reachable; the lapsed one still tells which writes the server took since.
    * A deleted row is overwritten, so an emptied store leaves none in the file.
    */
   static open(
@@ -247,7 +268,7 @@ export class RowStore {
           held === 'changed' || (held === 'made' && !created) || changed;
         for (const statement of table.indexes) connection.run(statement);
       }
-      if (changed) connection.run('DELETE FROM sync_cursor');
+      if (changed) lapseCursors(connection);
     } catch (error) {
       connection.close();
       throw error;

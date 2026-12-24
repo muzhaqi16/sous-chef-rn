@@ -2,6 +2,9 @@
   "shoppingListScreens": {
     "emptyTitle": "Lista jote është bosh",
     "emptyDescription": "Shto artikuj për të nisur listën tënde të blerjeve",
+    "finishedTitle": "Nuk ka mbetur asgjë për të blerë",
+    "finishedDescription": "Ato që bleve janë te «Të blera».",
+    "viewPurchased": "Shiko të blerat",
     "searchAddPrompt": "Dëshiron ta shtosh në listën tënde?",
     "purchasedEmptyTitle": "Ende asnjë artikull i blerë",
     "purchasedEmptyDescription": "Shëno artikujt ndërsa blen për t'i parë këtu",
@@ -27,10 +30,12 @@
     "manageMembers": "Menaxho anëtarët",
     "sharedWithMembers_one": "Kjo listë është e ndarë me {{count}} anëtar",
     "sharedWithMembers_other": "Kjo listë është e ndarë me {{count}} anëtarë",
-    "leaving": "Po largohesh...",
     "leaveListTitle": "Largohu nga lista",
     "leaveListMessage": "Vërtet dëshiron të largohesh nga \"{{name}}\"? Do humbasësh aksesin te të gjithë artikujt e ndarë.",
     "leaveDescription": "Duke u larguar nga kjo listë, do humbasësh aksesin te artikujt e ndarë.",
+    "deleteDescription": "Heq përgjithmonë këtë listë dhe gjithçka në të.",
+    "readOnlyNote": "Mund ta shohësh këtë listë, por jo ta ndryshosh. Kërkoji pronarit leje për ta ndryshuar.",
+    "homeReadOnlyNote": "Mund ta shohësh këtë listë, por jo ta ndryshosh. Kërkoji pronarit ose një administratori të shtëpisë leje për ta ndryshuar.",
     "cantLeaveHomeLinkedMessage": "Kjo listë është e lidhur me shtëpinë \"{{name}}\". Për t'u larguar, duhet të largohesh më parë nga shtëpia.",
     "failedToLeave": "Nuk u largove dot nga lista",
     "listStatusSection": "Statusi i listës",
@@ -122,7 +127,6 @@
     "sharedWith": "I ndarë me",
     "sharing": "Ndarja",
     "createdFromSettings": "Krijuar nga cilësimet",
-    "itemNameRequired": "Emri i artikullit *",
     "itemNamePlaceholder": "p.sh. qumësht, bukë",
     "estimatedPrice": "Çmimi i parashikuar",
     "estimatedPricePlaceholder": "p.sh. 4,99",
@@ -133,17 +137,12 @@
     "updated": "përditësua",
     "added": "shtua",
     "failedToUpdateAdd": "Nuk u {{action}} dot artikulli. Kontrollo lidhjen e internetit dhe provoje sërish.",
-    "errorNetwork": "Gabim rrjeti. Kontrollo lidhjen dhe provoje sërish.",
-    "errorInvalidInput": "Të dhëna të pavlefshme. Kontrollo detajet e artikullit.",
-    "errorSessionExpired": "Sesioni ka skaduar. Të lutem hyr përsëri.",
     "actionUpdate": "përditësua",
     "actionAdd": "shtua",
-    "itemUpdated": "Artikulli u përditësua",
     "shareTitle": "Ndaj listën",
     "shareViaCode": "Ndaj me kod",
     "shareCodeDescription": "Aktivizo ndarjen publike për të gjeneruar një kod që kushdo mund ta përdorë për t'iu bashkuar listës.",
-    "publicSharingEnabled": "Ndarja publike e aktivizuar",
-    "publicSharingDisabled": "Ndarja publike e çaktivizuar",
+    "publicSharing": "Ndarja publike",
     "currentMembers": "Anëtarët aktualë",
     "manageHome": "Menaxho shtëpinë",
     "shareHomeLinkedNotice": "Kjo listë i përket shtëpisë \"{{name}}\". Anëtarët menaxhohen nga cilësimet e shtëpisë.",
@@ -278,18 +277,18 @@
     "tutorialTapAddManually": "Trokit \"Shto manualisht\" për të shtuar një artikull."
   },
   "shoppingListSelector": {
-    "title": "Zgjidh Listën e Blerjeve",
+    "title": "Zgjidh listën e blerjeve",
     "deleteModeTitle": "{{count}} të zgjedhura",
     "emptyMessage": "Asnjë listë blerjeje në dispozicion",
-    "personalLists": "Listat Personale",
+    "personalLists": "Listat personale",
     "shareCurrentList": "Ndaj",
     "listSettings": "Cilësimet",
     "cannotDeleteShared": "Nuk mund të fshihet (e ndarë)",
     "sharedBy": "Ndarë nga {{name}}",
     "sharedBySomeone": "dikush",
     "itemsRemaining": "{{remaining}} nga {{total}}",
-    "deleteAlertTitle_one": "Fshi {{count}} Listë",
-    "deleteAlertTitle_other": "Fshi {{count}} Lista",
+    "deleteAlertTitle_one": "Fshi {{count}} listë",
+    "deleteAlertTitle_other": "Fshi {{count}} lista",
     "deleteAlertMessage_one": "Vërtet dëshiron ta fshish këtë listë? Ky veprim nuk mund të zhbëhet.",
     "deleteAlertMessage_other": "Vërtet dëshiron t'i fshish këto lista? Ky veprim nuk mund të zhbëhet.",
     "deleteFailed": "Fshirja e listave dështoi",
@@ -302,14 +301,13 @@
     "expired": "Kjo ftesë ka skaduar"
   },
   "shoppingListScreen": {
-    "label": "Lista e blerjeve",
     "searchPlaceholder": "Kërko në listën e blerjeve...",
     "tabShopping": "Për të blerë",
     "tabPurchased": "Të blera",
     "switchListAccessibility": "Ndërro listën e blerjeve",
     "noListsTitle": "Asnjë listë blerjeje",
     "noListsDescription": "Krijo një listë blerjeje për të nisur",
-    "noListsAction": "Krijo Listë",
+    "noListsAction": "Krijo listë",
     "emptyTitle": "Asnjë artikull në këtë listë",
     "emptyDescription": "Shto disa artikuj për të nisur",
     "noAddPermission": "Nuk keni leje për të shtuar artikuj në këtë listë",
@@ -327,7 +325,8 @@
     "moveAll": "Zhvendos të gjitha",
     "clearShoppingTitle": "Pastro të gjithë artikujt e listës",
     "clearShoppingBody_one": "Vërtet dëshiron të heqësh {{count}} artikull nga lista jote e blerjeve?",
-    "clearShoppingBody_other": "Vërtet dëshiron t'i heqësh të gjithë {{count}} artikujt nga lista jote e blerjeve?"
+    "clearShoppingBody_other": "Vërtet dëshiron t'i heqësh të gjithë {{count}} artikujt nga lista jote e blerjeve?",
+    "clearWhileSearching": "Pastro kërkimin më parë"
   },
   "shoppingListTutorial": {
     "addButton": {
@@ -356,12 +355,77 @@
     "loadingItems": "Po ngarkohen artikujt e tu"
   },
   "shoppingList": {
-    "alreadyInPantry": "Tashmë te qilari yt"
+    "alreadyInPantry": "Tashmë te qilari yt",
+    "removeStockedBody": "Nëse e heq “{{name}}” nga kjo listë, mbetet në qilarin tënd."
   },
   "shoppingListPicker": {
     "newListNamePlaceholder": "Emri i listës së re",
     "createAndAddIngredients": "Krijo dhe shto përbërësit",
     "newList": "Listë e re",
     "noLists": "Ende nuk ka lista blerjesh"
+  },
+  "invitationAcceptance": {
+    "shoppingListAccepted": "Ftesa për listën e blerjeve u pranua!",
+    "homeAccepted": "Ftesa për shtëpinë u pranua!",
+    "declineConfirm": "Vërtet dëshiron ta refuzosh këtë ftesë?",
+    "invitedHeading": "Ke marrë një ftesë!",
+    "homeInviteText": "{{inviter}} të ka ftuar të bashkohesh",
+    "listInviteText": "{{inviter}} të ka ftuar të bashkëpunosh në"
+  },
+  "collaboratorRoles": {
+    "permissions": {
+      "viewItems": "Shiko artikujt",
+      "addItems": "Shto artikuj",
+      "editItems": "Modifiko artikuj",
+      "removeItems": "Hiq artikuj",
+      "markPurchased": "Shëno si të blerë",
+      "inviteOthers": "Fto të tjerë"
+    },
+    "descriptions": {
+      "viewer": "Mund të shohë listën e blerjeve",
+      "shopper": "Mund t'i shënojë artikujt si të blerë",
+      "contributor": "Mund të shtojë dhe të modifikojë artikuj dhe t'i shënojë si të blerë",
+      "editor": "Mund të shtojë, të modifikojë dhe të heqë artikuj",
+      "admin": "Kontroll i plotë, përfshirë ftesën e të tjerëve",
+      "owner": "Kontroll i plotë mbi listën e blerjeve"
+    },
+    "permissionsTitle": "Lejet:"
+  },
+  "collaborators": {
+    "editPermissions": "Modifiko lejet"
+  },
+  "moveToPantry": {
+    "cannotAddTitle": "Nuk mund të shtoni në qilarin e kësaj shtëpie",
+    "selectPantryError": "Zgjidh një qilar",
+    "selectUnitError": "Zgjidh një njësi",
+    "title": "Zhvendos te qilari",
+    "purchasedAmount": "Blerë: {{amount}} {{unit}}",
+    "requestedAmount": "Sasia në listën e blerjeve: {{amount}} {{unit}}",
+    "requiredAsterisk": " *",
+    "defaultLabel": "I parazgjedhur",
+    "unitPlaceholder": "pcs, kg",
+    "storageType": "Lloji i ruajtjes",
+    "notesPlaceholder": "Shto shënime për këtë blerje...",
+    "removeFromShopping": "Hiq nga lista e blerjeve",
+    "removeFromShoppingDesc": "Çaktivizoje për ta mbajtur artikullin në listën tënde të blerjeve",
+    "noListSelected": "Asnjë listë blerjesh e zgjedhur",
+    "movedItems_one": "U zhvendos {{count}} artikull te qilari{{skipped}}",
+    "movedItems_other": "U zhvendosën {{count}} artikuj te qilari{{skipped}}",
+    "noItemsMoved": "Asnjë artikull nuk u zhvendos te qilari",
+    "noPantryTitle": "Asnjë qilar i disponueshëm",
+    "noPantryBody": "Krijo më parë një qilar në shtëpinë tënde.",
+    "queued": "Në radhë — artikujt do të zhvendosen te qilari kur të rikthehesh në linjë",
+    "alreadyThereSuffix_one": " ({{count}} ishte tashmë atje)",
+    "alreadyThereSuffix_other": " ({{count}} ishin tashmë atje)",
+    "allAlreadyThere_one": "Ai artikull është tashmë te qilari yt",
+    "allAlreadyThere_other": "Ata {{count}} artikuj janë tashmë te qilari yt",
+    "failedItems_one": "Nuk u zhvendos dot {{names}}",
+    "failedItems_other": "Nuk u zhvendosën dot {{count}} artikuj, përfshirë {{names}}",
+    "nothingLeftToMove": "Gjithçka e blerë është tashmë te qilari yt",
+    "packageSizeHint": "Vetëm nëse ky paketim ndryshon nga madhësia e zakonshme, si një kavanoz 22 oz. Lëreni bosh për të përdorur madhësinë e zakonshme.",
+    "packageSizeNeedsCount": "Madhësia e paketës shkon me një numër të plotë paketash në një njësi numërimi, si 2 kavanoza. Lëre bosh për një sasi si 500 g."
+  },
+  "dietary": {
+    "nutritionGoals": "Synimet ushqyese"
   }
 }

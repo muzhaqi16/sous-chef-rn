@@ -63,7 +63,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
   style,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   // The heading of an error state is not error copy, so it takes `danger`.
   const titleTone: TextTone =
     severity === 'error'

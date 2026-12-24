@@ -229,7 +229,7 @@ export function getInitials(displayName?: string | null): string {
  */
 const ROLE_LABEL_KEYS: Record<
   CollaboratorRole | MembershipRole,
-  TranslationKey
+  TranslationKey<'shoppingList'>
 > = {
   OWNER: 'labels.owner',
   ADMIN: 'labels.admin',
@@ -243,7 +243,7 @@ const ROLE_LABEL_KEYS: Record<
 
 export function formatRoleDisplay(
   role: CollaboratorRole | MembershipRole | null,
-  translate: Translate,
+  translate: Translate<'shoppingList'>,
 ): string {
   return role ? translate(ROLE_LABEL_KEYS[role]) : translate('labels.unknown');
 }

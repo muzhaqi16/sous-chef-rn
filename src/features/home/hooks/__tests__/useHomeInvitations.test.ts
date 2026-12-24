@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import {
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
@@ -13,6 +13,8 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useHomeInvitations } from '../useHomeInvitations';
+
+const t = translateIn('home');
 
 type Invitations = ReturnType<typeof useHomeInvitations>;
 
@@ -70,7 +72,7 @@ describe('inviting someone', () => {
   // Copy for the modal, which keeps itself open; never the server's prose,
   // and no native alert over the modal. Only someone who manages the home
   // brings a removed member back, so the inviter hears about the invitee.
-  it.each<[ErrorCode, TranslationKey]>([
+  it.each<[ErrorCode, TranslationKey<'home'>]>([
     [ErrorCode.Forbidden, 'errors.codes.forbidden'],
     [ErrorCode.HomeMembershipRemoved, 'inviteUser.inviteeRemoved'],
     [ErrorCode.HomeMembershipSuspended, 'inviteUser.inviteeSuspended'],

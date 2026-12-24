@@ -14,7 +14,7 @@ import { StoresOffer } from './StoresOffer';
 
 /** Invites the people the user shares meals with to their home, by its join link. */
 const InviteHousehold = ({ homeId }: { homeId: string }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('onboarding');
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const { inviteLink } = useHouseholdInvite(homeId);
   const [sharing, setSharing] = useState(false);
@@ -70,21 +70,24 @@ export const OnboardingOffers = ({
   const apiUnavailable = useIsApiUnavailable();
   const withoutAccount = useUsesWithoutAccount();
   if (!homeId || withoutAccount) return null;
+  const invites = cooksFor !== null && cooksFor > 1;
+  // Finding stores needs the API.
+  const findsStores = !apiUnavailable;
+  if (!invites && !findsStores) return null;
   return (
-    <>
-      {cooksFor !== null && cooksFor > 1 ? (
-        <InviteHousehold homeId={homeId} />
-      ) : null}
-      {/* Finding stores needs the API. */}
-      {apiUnavailable ? null : <StoresOffer homeId={homeId} />}
-    </>
+    <View style={styles.offers}>
+      {invites ? <InviteHousehold homeId={homeId} /> : null}
+      {findsStores ? <StoresOffer homeId={homeId} /> : null}
+    </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
+  offers: {
+    alignSelf: 'stretch',
+  },
   invite: {
     alignSelf: 'stretch',
-    marginTop: theme.spacing.xl,
     gap: theme.spacing.sm,
   },
 }));

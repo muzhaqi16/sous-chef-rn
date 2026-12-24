@@ -2,7 +2,10 @@ import type { PhotoPerspective } from '#domain/image';
 import type { TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
 
-const PERSPECTIVE_CAPTIONS: Record<PhotoPerspective, TranslationKey> = {
+const PERSPECTIVE_CAPTIONS: Record<
+  PhotoPerspective,
+  TranslationKey<'catalog'>
+> = {
   FRONT: 'itemPhotos.perspective.front',
   BACK: 'itemPhotos.perspective.back',
   LEFT: 'itemPhotos.perspective.left',
@@ -15,7 +18,7 @@ const PERSPECTIVE_CAPTIONS: Record<PhotoPerspective, TranslationKey> = {
 /** The side of the item a photo shows, as captioned; none when it states none. */
 export function photoCaption(
   perspective: PhotoPerspective | null,
-  t: Translate,
+  t: Translate<'catalog'>,
 ): string | null {
   return perspective ? t(PERSPECTIVE_CAPTIONS[perspective]) : null;
 }

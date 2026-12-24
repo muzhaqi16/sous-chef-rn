@@ -11,7 +11,7 @@ import { UpdateMembershipDocument } from '#operations/home/home.generated';
  * version the device holds. Resolves whether it landed; a refusal is alerted.
  */
 export function useUpdateMembership() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const client = useApolloClient();
   // No update callback: the answer normalizes by Membership id. A manual
   // `cache.modify` on a permission-only toggle writes `role: undefined`, which

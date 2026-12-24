@@ -53,7 +53,6 @@
     "deleteTypePlaceholder": "Escribe DELETE",
     "deleteInProgress": "Eliminando cuenta...",
     "deleteForever": "Eliminar mi cuenta para siempre",
-    "deleteFailedAlert": "No se pudo eliminar la cuenta: {{error}}",
     "deleteTypeConfirmError": "Escribe DELETE para confirmar",
     "deleteFinalConfirmTitle": "Confirmación final",
     "deleteFinalConfirmMessage": "¿Seguro que quieres continuar? Los datos eliminados no se pueden recuperar.",
@@ -64,7 +63,6 @@
     "restrictions": "Restricciones alimentarias",
     "removeRestrictionConfirm": "¿Seguro que quieres eliminar esta restricción alimentaria?",
     "removeRestrictionFailed": "No se pudo eliminar la restricción",
-    "nutritionGoals": "Objetivos nutricionales",
     "minutes": "minutos",
     "macroTargets": "Objetivos de macros (avanzado)",
     "macroTargetsEmpty": "Aún no hay objetivos",
@@ -78,23 +76,6 @@
     "sharedWithNone": "Activa un hogar para que sus miembros vean lo que no puedes comer al escanear o cocinar.",
     "sharingFailed": "No se pudo cambiar quién ve tus restricciones. Inténtalo de nuevo."
   },
-  "biometricSetup": {
-    "authRequiredTitle": "Autenticación requerida",
-    "authRequiredMessage": "Se requiere autenticación biométrica para activar este ajuste.",
-    "setupFailedTitle": "Error de configuración",
-    "setupFailedGenericMessage": "Falló la configuración biométrica. Puedes activarla más tarde en Ajustes.",
-    "title": "Activar inicio de sesión con {{type}}",
-    "description": "Usa {{authType}} para iniciar sesión de forma rápida y segura sin tener que introducir tu contraseña cada vez.",
-    "setupLater": "Configurar más tarde",
-    "benefitQuickAccess": "Acceso rápido y seguro",
-    "benefitNoPassword": "Sin contraseña",
-    "benefitEnhancedSecurity": "Seguridad mejorada",
-    "footer": "Siempre puedes activarlo más tarde en Ajustes"
-  },
-  "postLoginBiometric": {
-    "title": "¿Configurar inicio de sesión con {{type}}?",
-    "description": "Usa {{authType}} para un inicio de sesión más rápido y seguro la próxima vez. Siempre puedes activarlo más tarde en Ajustes si cambias de opinión."
-  },
   "appearance": {
     "themeSection": "Tema",
     "themeLight": "Claro",
@@ -104,14 +85,7 @@
     "fontScale": "Tamaño del texto",
     "fontScaleDesc": "Ajusta en esta app el tamaño del texto de tu teléfono",
     "highContrast": "Alto contraste",
-    "highContrastDesc": "Aumenta el contraste de texto y bordes para mejor accesibilidad",
-    "densityCompact": "Compacta",
-    "densityComfortable": "Cómoda",
-    "densitySpacious": "Espaciosa",
-    "fontSmall": "Más pequeño",
-    "fontDefault": "Igual",
-    "fontLarge": "Más grande",
-    "fontExtraLarge": "Máximo"
+    "highContrastDesc": "Aumenta el contraste de texto y bordes para mejor accesibilidad"
   },
   "dietaryProfile": {
     "dietEmpty": "Aún no has seleccionado una dieta",
@@ -128,18 +102,7 @@
     "goalsEmpty": "Aún no hay objetivos de salud",
     "goalsSheetTitle": "Selecciona objetivos de salud",
     "addGoalsFailed": "No se pudieron añadir los objetivos de salud",
-    "diets": {
-      "pescetarian": "Pescetariana",
-      "lactoVegetarian": "Lacto-vegetariana",
-      "ovoVegetarian": "Ovo-vegetariana",
-      "primal": "Primal"
-    },
-    "intolerances": {
-      "egg": "Huevo"
-    },
-    "avoidTitle": "Alimentos que evito",
     "avoidEmpty": "Elige alimentos del catálogo, como beicon o setas.",
-    "avoidSheetTitle": "Evitar un alimento",
     "avoidHint": "Se marca cualquier variedad, para ti y para los hogares con los que compartes.",
     "avoidSearchPlaceholder": "Buscar alimentos",
     "avoidSearchNeedsConnection": "Para buscar alimentos hace falta conexión. Inténtalo de nuevo cuando vuelvas a tenerla.",
@@ -147,11 +110,6 @@
     "avoidSuggestionsTitle": "Evitados con frecuencia",
     "avoidNamed": "Evitar {{name}}",
     "avoidSeverityLabel": "Motivo",
-    "avoidSeverity": {
-      "preference": "Evitar",
-      "intolerance": "Intolerancia",
-      "allergy": "Alergia"
-    },
     "avoidAllergy": "{{name}} (alergia)",
     "avoidIntolerance": "{{name}} (intolerancia)",
     "addAvoidFailed": "No se pudo añadir ese alimento. Inténtalo de nuevo.",
@@ -207,22 +165,22 @@
     }
   },
   "personalInformation": {
-    "sectionPrivacySettings": "Ajustes de Privacidad",
+    "sectionPrivacySettings": "Ajustes de privacidad",
     "displayNameSubtitle": "Visible para todos, sea cual sea la visibilidad de tu perfil",
     "profileVisibilitySubtitle": "Quién ve tu foto, tu nombre completo y tu biografía",
     "email": "Correo",
     "firstName": "Nombre",
     "lastName": "Apellido",
-    "displayName": "Nombre Mostrado",
+    "displayName": "Nombre mostrado",
     "bio": "Biografía",
     "phone": "Teléfono",
-    "dateOfBirth": "Fecha de Nacimiento",
+    "dateOfBirth": "Fecha de nacimiento",
     "gender": "Género",
     "genderMale": "Masculino",
     "genderFemale": "Femenino",
     "genderNonBinary": "No binario",
     "genderPreferNotToSay": "Prefiero no decirlo",
-    "profileVisibility": "Visibilidad del Perfil",
+    "profileVisibility": "Visibilidad del perfil",
     "visibilityPublic": "Público",
     "visibilityPrivate": "Privado",
     "firstNamePlaceholder": "p. ej., Juan",
@@ -236,13 +194,7 @@
     "homeNoLongerShared": "Un hogar ya no se comparte contigo",
     "addedToHome": "Se te ha añadido a un nuevo hogar",
     "shoppingListNoLongerShared": "Una lista de la compra ya no se comparte contigo",
-    "addedToShoppingList": "Se te ha añadido a una lista de la compra",
-    "accountBanned": "Tu cuenta ha sido bloqueada",
-    "accountSuspended": "Tu cuenta ha sido suspendida",
-    "accountLockedAttempts_one": "Tu cuenta está bloqueada tras {{count}} intento de inicio de sesión fallido. Se desbloqueará sola en breve.",
-    "accountLockedAttempts_other": "Tu cuenta está bloqueada tras {{count}} intentos de inicio de sesión fallidos. Se desbloqueará sola en breve.",
-    "accountLocked": "Tu cuenta está bloqueada tras demasiados intentos de inicio de sesión fallidos. Se desbloqueará sola en breve.",
-    "warningReceived": "Has recibido una advertencia de un moderador"
+    "addedToShoppingList": "Se te ha añadido a una lista de la compra"
   },
   "biometrics": {
     "disableTitle": "Desactivar la autenticación biométrica",
@@ -254,16 +206,6 @@
     "tapToEnable": "Toca para activar el inicio de sesión con {{method}}",
     "useToLogin": "Usa {{method}} para iniciar sesión",
     "genericMethod": "biometría"
-  },
-  "biometricPrompt": {
-    "title": "Desbloquea tus credenciales guardadas",
-    "subtitleBiometric": "Usa tu biometría o el código del dispositivo",
-    "subtitlePasscode": "Introduce el código de tu dispositivo",
-    "description": "Autentícate para acceder a tu información de inicio de sesión guardada",
-    "checkCredentials": "Comprobar credenciales",
-    "keychainTitle": "Desbloquear credenciales guardadas",
-    "saveTitle": "Guarda tu inicio de sesión en este dispositivo",
-    "useManualLogin": "Iniciar sesión manualmente"
   },
   "profileValidation": {
     "displayNameMin": "El nombre debe tener al menos {{count}} caracteres",
@@ -283,8 +225,6 @@
     "empty": "Aún no hay ninguno"
   },
   "reports": {
-    "reportReview": "Denunciar esta reseña",
-    "reportRecipe": "Denunciar esta receta",
     "sheetTitle": "Denunciar ante los moderadores",
     "reason": {
       "spam": "Spam",
@@ -388,5 +328,30 @@
     "privacyLink": "Política de privacidad",
     "allow": "Permitir",
     "dontAllow": "No permitir"
+  },
+  "auth": {
+    "verifyEmailBannerSubtitle": "Compartir y colaborar seguirán bloqueados hasta entonces",
+    "verifyEmailBannerTitle": "Verifica tu correo"
+  },
+  "macroTargets": {
+    "caloriesRange": "Las calorías deben estar entre {{min}} y {{max}}",
+    "proteinRange": "Las proteínas deben estar entre {{min}}g y {{max}}g",
+    "carbsRange": "Los carbohidratos deben estar entre {{min}}g y {{max}}g",
+    "fatRange": "Las grasas deben estar entre {{min}}g y {{max}}g",
+    "updateFailed": "No se pudieron actualizar los objetivos de macros",
+    "title": "Objetivos de macros",
+    "subtitle": "Establece tus objetivos nutricionales diarios (opcional)",
+    "dailyCalories": "Calorías diarias (kcal)",
+    "caloriesPlaceholder": "p. ej., 2000",
+    "proteinPlaceholder": "p. ej., 150",
+    "carbsPlaceholder": "p. ej., 200",
+    "fat": "Grasas (g)",
+    "fatPlaceholder": "p. ej., 70"
+  },
+  "receipts": {
+    "photoSetting": {
+      "title": "Enviar fotos de los recibos que tu teléfono no puede leer",
+      "description": "Se leen con más precisión a partir de sus fotos, que se eliminan una vez leídas. Desactivado, solo se envía el texto del recibo."
+    }
   }
 }

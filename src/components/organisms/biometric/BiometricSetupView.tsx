@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { Button } from '#components/molecules/Button';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
@@ -72,29 +72,19 @@ export const BiometricSetupView: React.FC<BiometricSetupViewProps> = ({
     )}
 
     <View style={styles.buttons}>
-      <AppPressable
-        style={styles.primaryButton}
+      <Button
+        title={enableLabel}
         onPress={onEnable}
         disabled={isEnabling}
         testID={testID ? kitTestIDs.biometricEnable(testID) : undefined}
-        accessibilityLabel={enableLabel}
-      >
-        <Text role="bodyStrong" style={styles.primaryButtonText}>
-          {enableLabel}
-        </Text>
-      </AppPressable>
-
-      <AppPressable
-        style={styles.secondaryButton}
+      />
+      <Button
+        variant="secondary"
+        title={skipLabel}
         onPress={onSkip}
         disabled={isEnabling}
         testID={testID ? kitTestIDs.biometricSkip(testID) : undefined}
-        accessibilityLabel={skipLabel}
-      >
-        <Text role="bodyStrong" tone="secondary">
-          {skipLabel}
-        </Text>
-      </AppPressable>
+      />
     </View>
 
     {!!footer && (
@@ -148,26 +138,5 @@ const styles = StyleSheet.create(theme => ({
     alignSelf: 'stretch',
     gap: theme.spacing.md,
     marginBottom: theme.spacing.lg,
-  },
-  primaryButton: {
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radii.xl,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-  },
-  primaryButtonText: {
-    color: theme.colors.background,
-  },
-  secondaryButton: {
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radii.xl,
-    borderCurve: 'continuous',
-    alignItems: 'center',
-    backgroundColor: 'transparent',
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
   },
 }));

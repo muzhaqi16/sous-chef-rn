@@ -18,6 +18,12 @@ export interface LoadingProps {
   /** Secondary line under the spinner (a barcode, an id). */
   submessage?: string;
 
+  /**
+   * `fill` centres in the room its parent has; `inline` takes only its own
+   * height, for a card or overlay that sizes to its content.
+   */
+  layout?: 'fill' | 'inline';
+
   /** Size of the activity indicator. Ignored by the brand spinner. */
   size?: 'small' | 'large';
 
@@ -36,13 +42,18 @@ export interface LoadingProps {
 export const Loading: React.FC<LoadingProps> = ({
   message,
   submessage,
+  layout = 'fill',
   size = 'large',
   spinner: spinnerKind = 'indicator',
   color,
   style,
   testID,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
+  const variantStyles = styles.useVariants({
+    layout,
+    captioned: Boolean(message) || Boolean(submessage),
+  });
   const brand = spinnerKind === 'brand';
   // Without a message the spinner is what a screen reader finds; with one, the
   // message is read and the spinner stays decorative.
@@ -59,7 +70,7 @@ export const Loading: React.FC<LoadingProps> = ({
 
   return (
     <View
-      style={[styles.container, style]}
+      style={[variantStyles.container, style]}
       testID={testID}
       // Android reads what appears here; iOS reads it when focus reaches it.
       accessibilityLiveRegion="polite"
@@ -70,13 +81,13 @@ export const Loading: React.FC<LoadingProps> = ({
         <ActivityIndicator
           size={size}
           color={color}
-          style={styles.spinner}
+          style={variantStyles.spinner}
           {...spinnerAccessibility}
         />
       ) : (
         <ThemedActivityIndicator
           size={size}
-          style={styles.spinner}
+          style={variantStyles.spinner}
           {...spinnerAccessibility}
         />
       )}
@@ -86,7 +97,7 @@ export const Loading: React.FC<LoadingProps> = ({
           role="bodyStrong"
           align="center"
           tone="primary"
-          style={styles.message}
+          style={variantStyles.message}
         >
           {message}
         </Text>
@@ -96,7 +107,7 @@ export const Loading: React.FC<LoadingProps> = ({
           role="caption"
           align="center"
           tone="secondary"
-          style={styles.submessage}
+          style={variantStyles.submessage}
         >
           {submessage}
         </Text>
@@ -112,14 +123,22 @@ export const LoadingBranded: React.FC<
 
 const styles = StyleSheet.create(theme => ({
   container: {
-    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: theme.spacing.lg,
+    variants: {
+      layout: {
+        fill: { flex: 1, padding: theme.spacing.lg },
+        inline: {},
+      },
+    },
   },
 
   spinner: {
-    marginBottom: theme.spacing.md,
+    variants: {
+      captioned: {
+        true: { marginBottom: theme.spacing.md },
+      },
+    },
   },
 
   message: {

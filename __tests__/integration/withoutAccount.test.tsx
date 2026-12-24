@@ -24,10 +24,15 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { todayTestIDs } from '#features/today/testIDs';
-import { t } from '#i18n';
+import { t, translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import App from '../../App';
+
+const tOnboarding = translateIn('onboarding');
+const tShoppingList = translateIn('shoppingList');
+const tRecipes = translateIn('recipes');
+const tMealPlan = translateIn('mealPlan');
 
 /** Presses a button of the last alert raised. */
 async function answerAlert(text: string) {
@@ -76,8 +81,9 @@ async function setUp() {
   await user.press(
     await screen.findByTestId(onboardingTestIDs.householdChoice('two')),
   );
+  await user.press(screen.getByText(t('labels.continue')));
   await user.press(
-    await screen.findByText(t('onBoarding.dietaryNothingToAvoid')),
+    await screen.findByText(tOnboarding('onBoarding.dietaryNothingToAvoid')),
   );
   await screen.findByTestId(onboardingTestIDs.completeScreen);
   await user.press(screen.getByText(t('labels.getStarted')));
@@ -87,8 +93,8 @@ async function setUp() {
 const openTab = (name: string) =>
   userEvent.setup().press(screen.getByTestId(kitTestIDs.tab(name)));
 
-/** Adds an item to the list by hand, and ticks it off. */
-async function buy(name: string) {
+/** Adds an item to the list by hand. */
+async function addToList(name: string) {
   const user = userEvent.setup();
   await openTab('ShoppingList');
   await pressAdd();
@@ -100,7 +106,12 @@ async function buy(name: string) {
   await user.press(
     screen.getByTestId(shoppingListTestIDs.addSheetSubmitButton),
   );
-  await user.press(screen.getByRole('checkbox', { name }));
+}
+
+/** Adds an item to the list by hand, and ticks it off. */
+async function buy(name: string) {
+  await addToList(name);
+  await userEvent.setup().press(screen.getByRole('checkbox', { name }));
 }
 
 /** Puts all that was bought in the pantry. */
@@ -110,7 +121,7 @@ async function putAway() {
   await user.press(
     screen.getByTestId(shoppingListTestIDs.batchMoveToPantryButton),
   );
-  await answerAlert(t('shoppingListTabs.moveAll'));
+  await answerAlert(tShoppingList('shoppingListTabs.moveAll'));
 }
 
 const purchasedTab = () =>
@@ -126,12 +137,12 @@ async function writeRecipe(name: string) {
     user.type(screen.getByPlaceholderText(placeholder), text);
   await openTab('Recipe');
   await pressAdd();
-  await type(t('recipes.namePlaceholder'), name);
-  await press(t('recipes.addIngredient'));
-  await type(t('recipes.ingredientNamePlaceholder'), 'Rice');
+  await type(tRecipes('recipes.namePlaceholder'), name);
+  await press(tRecipes('recipes.addIngredient'));
+  await type(tRecipes('recipes.ingredientNamePlaceholder'), 'Rice');
   await user.press(screen.getByTestId(recipesTestIDs.ingredientEditorSave));
-  await press(t('recipes.addStep'));
-  await type(t('recipes.stepInstructionPlaceholder'), 'Simmer');
+  await press(tRecipes('recipes.addStep'));
+  await type(tRecipes('recipes.stepInstructionPlaceholder'), 'Simmer');
   await user.press(screen.getByTestId(recipesTestIDs.stepEditorSave));
   await press(t('labels.save'));
 }
@@ -142,7 +153,7 @@ async function plan(recipe: string) {
   const press = (button: string) =>
     user.press(screen.getByRole('button', { name: button }));
   await openTab('MealPlan');
-  await press(t('mealPlanEmpty.createFirst'));
+  await press(tMealPlan('mealPlanEmpty.createFirst'));
   await user.type(screen.getByTestId(mealPlanTestIDs.createNameInput), 'Mine');
   await press(t('labels.save'));
   await pressAdd();
@@ -183,7 +194,10 @@ describe('using the app without an account', () => {
 
     await setUp();
 
-    await shows(todayTestIDs.screen, t('onBoarding.defaultHomeNameNoName'));
+    await shows(
+      todayTestIDs.screen,
+      tOnboarding('onBoarding.defaultHomeNameNoName'),
+    );
     await shows(todayTestIDs.screen, t('onBoarding.defaultShoppingListName'));
     await openTab('Pantry');
     await shows(pantryTestIDs.screen, t('onBoarding.defaultPantryName'));
@@ -196,14 +210,20 @@ describe('using the app without an account', () => {
 
     await buy('Milk');
     await putAway();
+    await addToList('Bread');
     await writeRecipe('Rice pudding');
     await plan('Rice pudding');
     await view.relaunch();
 
     await shows(todayTestIDs.screen, 'Rice pudding');
     await openTab('ShoppingList');
+    await shows(shoppingListTestIDs.screen, 'Bread');
     await userEvent.setup().press(purchasedTab());
-    await shows(shoppingListTestIDs.screen, 'Milk');
+    expect(
+      within(screen.getByTestId(shoppingListTestIDs.screen)).queryByText(
+        'Milk',
+      ),
+    ).not.toBeOnTheScreen();
     await openTab('Pantry');
     await shows(pantryTestIDs.screen, 'Milk');
     await openTab('MealPlan');
@@ -211,7 +231,11 @@ describe('using the app without an account', () => {
     await openTab('Recipe');
     await userEvent
       .setup()
-      .press(screen.getByRole('button', { name: t('recipes.myRecipes') }));
+      .press(
+        within(screen.getByTestId(kitTestIDs.stateNeedsAccount)).getByText(
+          tRecipes('recipes.myRecipes'),
+        ),
+      );
     expect(await screen.findByText('Rice pudding')).toBeVisible();
     expect(server.received).toEqual([]);
   });

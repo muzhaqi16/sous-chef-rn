@@ -589,7 +589,7 @@ export const SousChefLoader: React.FC<SousChefLoaderProps> = ({
   message,
   showBrand = true,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('common');
   const [bannerWidth, setBannerWidth] = useState(0);
   const scale = Math.max(SIZES[size], bannerWidth / BANNER_WIDTH);
   const side = ART_SIDE * scale;

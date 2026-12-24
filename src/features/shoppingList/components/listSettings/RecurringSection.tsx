@@ -1,10 +1,7 @@
 import React from 'react';
-import { View } from 'react-native';
-import { Pressable } from '#components/atoms/themedComponents';
-import { Icon } from '#components/atoms/Icon';
-import { Text } from '#components/atoms/Text';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
+import { SettingsSection } from '#components/organisms/SettingsSection';
 import { useTranslation } from '#i18n';
-import { commonStyles } from '#styles/commonStyles';
 import { InfoRow } from '#components/atoms/InfoRow';
 import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import { listSettingsStyles as styles } from './styles';
@@ -38,64 +35,45 @@ export const RecurringSection: React.FC<RecurringSectionProps> = ({
   recurringPattern,
   setShowPatternPicker,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   if (!listId || !canEdit) return null;
 
   return (
-    <View>
-      <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-        {t('shoppingListScreens.recurringSection')}
-      </Text>
-
+    <SettingsSection title={t('shoppingListScreens.recurringSection')}>
       {isRecurring ? (
         <>
           <InfoRow
             label={t('shoppingListScreens.recurringPatternLabel')}
             value={patternLabel(recurringPattern)}
+            containerStyle={styles.infoRow}
           />
           {!!nextRecurringDate && (
             <InfoRow
               label={t('shoppingListScreens.nextOccurrence')}
               value={formatDate(nextRecurringDate)}
+              containerStyle={styles.infoRow}
             />
           )}
-          <Pressable
-            style={({ pressed }) => [
-              styles.actionRow,
-              pressed && styles.pressed,
-            ]}
+          <SettingPressRow
+            icon="add-circle-outline"
+            title={t('shoppingListScreens.generateNextList')}
             onPress={handleGenerateNext}
             disabled={generating}
-          >
-            <Icon name="add-circle-outline" size="sm" tone="primary" />
-            <Text role="body" tone="accent" style={styles.actionText}>
-              {t('shoppingListScreens.generateNextList')}
-            </Text>
-          </Pressable>
-          <Pressable
-            style={({ pressed }) => [
-              styles.actionRow,
-              pressed && styles.pressed,
-            ]}
+          />
+          <SettingPressRow
+            icon="close-circle-outline"
+            title={t('shoppingListScreens.stopRecurring')}
             onPress={handleStopRecurring}
-          >
-            <Icon name="close-circle-outline" size="sm" tone="primary" />
-            <Text role="body" tone="accent" style={styles.actionText}>
-              {t('shoppingListScreens.stopRecurring')}
-            </Text>
-          </Pressable>
+          />
         </>
       ) : (
-        <Pressable
-          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+        <SettingPressRow
+          icon="repeat-outline"
+          title={t('shoppingListScreens.makeRecurring')}
+          trailingIcon="chevron-forward"
           onPress={() => setShowPatternPicker(true)}
-        >
-          <Icon name="repeat-outline" size="sm" tone="primary" />
-          <Text role="body" tone="accent" style={styles.actionText}>
-            {t('shoppingListScreens.makeRecurring')}
-          </Text>
-        </Pressable>
+        />
       )}
-    </View>
+    </SettingsSection>
   );
 };

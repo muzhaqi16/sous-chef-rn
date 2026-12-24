@@ -77,7 +77,7 @@ export function useFirstShopTour({
   rowsMoving = false,
   startDelay,
 }: FirstShopTourInput) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const [rects, setRects] = useState<
     Partial<Record<FirstShopTarget, TargetRect | null>>
   >({});

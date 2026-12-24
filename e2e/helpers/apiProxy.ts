@@ -1,5 +1,6 @@
 import http from 'node:http';
 import net from 'node:net';
+import { device } from 'detox';
 
 const API = { host: 'localhost', port: 4000 };
 // Long enough for the queue's backoff and the reachability probe to come round.
@@ -14,12 +15,12 @@ const RULE_MS = 90_000;
 export interface ApiProxy {
   /** The GraphQL endpoint the app is pointed at. */
   url: string;
-  /** Refuses every connection and drops the open ones, as a lost network does. */
-  goDown(): Promise<void>;
   comeBack(): Promise<void>;
   /**
    * The next request for `operation` reaches the API, which applies it, and
-   * its answer never reaches the app. Resolves once that has happened.
+   * the network goes before its answer reaches the app: every connection is
+   * dropped and refused until `comeBack`. One step, as Android's HTTP client
+   * sends a dropped request again at once. Resolves once it is down.
    */
   loseNextAnswer(operation: string): Promise<void>;
   /** The next request for `operation` reaches the API twice; the app gets the second answer. */
@@ -107,7 +108,7 @@ export async function startApiProxy(port = 4100): Promise<ApiProxy> {
           if (rule) rules = rules.filter(r => r !== rule);
           if (rule?.kind === 'repeat') answer = await forward(req, body);
           if (rule?.kind === 'lose') {
-            req.socket.destroy();
+            await goDown();
             rule.done();
             return;
           }
@@ -146,12 +147,20 @@ export async function startApiProxy(port = 4100): Promise<ApiProxy> {
     upstream.on('close', () => sockets.delete(upstream));
   });
 
+  const goDown = () =>
+    new Promise<void>(resolve => {
+      server.close(() => resolve());
+      for (const socket of sockets) socket.destroy();
+    });
+
   const listen = () =>
     new Promise<void>(resolve => {
       // Every interface: the simulator may reach `localhost` over IPv6.
       server.listen(port, () => resolve());
     });
   await listen();
+  // An Android device's localhost is its own; iOS has nothing to forward.
+  await device.reverseTcpPort(port);
 
   // A rule no request meets fails the spec by name, not by its own timeout.
   const withRule = (operation: string, kind: Rule['kind']) =>
@@ -171,11 +180,6 @@ export async function startApiProxy(port = 4100): Promise<ApiProxy> {
 
   return {
     url: `http://localhost:${port}/graphql`,
-    goDown: () =>
-      new Promise<void>(resolve => {
-        server.close(() => resolve());
-        for (const socket of sockets) socket.destroy();
-      }),
     comeBack: listen,
     loseNextAnswer: operation => withRule(operation, 'lose'),
     repeatNext: operation => withRule(operation, 'repeat'),

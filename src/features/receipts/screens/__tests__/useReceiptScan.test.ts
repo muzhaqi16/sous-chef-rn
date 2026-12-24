@@ -764,7 +764,7 @@ describe('useReceiptScan', () => {
         /Card numbers your phone finds are covered first/,
       );
       expect(dialog.message).toMatch(
-        /Your answer applies on every device signed in to your account, and you can change it in App Settings/,
+        /Your answer applies on every device signed in to your account, and you can change it in App settings/,
       );
       // The scanner presents over the app, never over the dialog's modal.
       expect(dialog.buttons.every(button => button.afterClose)).toBe(true);

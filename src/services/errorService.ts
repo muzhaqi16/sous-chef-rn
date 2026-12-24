@@ -189,7 +189,7 @@ export class ErrorService {
     HOME_MEMBER_LIMIT_REACHED: 'homeMemberLimitReached',
   } satisfies Record<
     ServerErrorCode | ClientErrorCode,
-    Exclude<KeyUnder<'errors.codes'>, 'unexpected'>
+    Exclude<KeyUnder<'errors.codes', 'common'>, 'unexpected'>
   >;
 
   // Codes arrive as plain strings, so these are typed `string`.
@@ -241,7 +241,7 @@ export class ErrorService {
   /** {@link getUserFriendlyMessage} in the language of the caller's `t`. */
   messageForCode(
     errorCode: string,
-    translate: Translate,
+    translate: Translate<'common'>,
     fallbackMessage?: string,
   ): string {
     const table = ErrorService.ERROR_MESSAGE_KEY_SUFFIXES;
@@ -507,7 +507,7 @@ export const localizedErrorMessage = (
  */
 export const errorCopy = (
   error: unknown,
-  translate: Translate,
+  translate: Translate<'common'>,
   fallback?: string,
 ): string => {
   const code = errorService.codeOf(error);

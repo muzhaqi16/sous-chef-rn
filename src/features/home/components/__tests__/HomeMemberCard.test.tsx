@@ -1,11 +1,13 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { MembershipRole } from '#entities/home/domain/home';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { aHome } from '#/test-utils/builders/home';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeMemberCard } from '../HomeMemberCard';
 import type { HomeViewer } from '#features/home/domain/homePermissions';
+
+const t = translateIn('home');
 
 const viewerAs = (
   role: MembershipRole,
@@ -58,21 +60,21 @@ function renderCard(
 const memberRow = () => screen.queryByRole('button', { name: /Jane/ });
 
 describe('HomeMemberCard', () => {
-  it('offers "Make Owner" to the owner when no transfer is running', () => {
+  it('offers "Make owner" to the owner when no transfer is running', () => {
     const onTransfer = jest.fn();
     renderCard(false, onTransfer);
 
-    const makeOwner = screen.getByRole('button', { name: /Make Owner/ });
+    const makeOwner = screen.getByRole('button', { name: /Make owner/ });
     expect(makeOwner).toBeEnabled();
     fireEvent.press(makeOwner);
     expect(onTransfer).toHaveBeenCalledTimes(1);
   });
 
-  it('disables "Make Owner" while another transfer is in flight', () => {
+  it('disables "Make owner" while another transfer is in flight', () => {
     const onTransfer = jest.fn();
     renderCard(true, onTransfer);
 
-    const makeOwner = screen.getByRole('button', { name: /Make Owner/ });
+    const makeOwner = screen.getByRole('button', { name: /Make owner/ });
     expect(makeOwner).toBeDisabled();
     fireEvent.press(makeOwner);
     expect(onTransfer).not.toHaveBeenCalled();

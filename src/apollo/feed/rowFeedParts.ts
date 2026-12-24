@@ -9,7 +9,7 @@ import {
 import { addTypenameToDocument } from '@apollo/client/utilities';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
 import type { RowTable } from '#replica/rowTables';
-import type { RowKey, ServerRow } from '#replica/rowWrites';
+import type { ReachedRow, RowKey, ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import type { FeedApplied } from './types';
 
@@ -93,6 +93,20 @@ export function feedRemovalsOf(
     const table = tableOf.get(String(entry.entityType));
     const id = textOf(entry.id);
     return table && id ? [{ table, id }] : [];
+  });
+}
+
+/** The rows those writes reached, each in its table by its `entityType`. */
+export function feedReachedOf(
+  tables: readonly RowTable<unknown, unknown>[],
+  applied: readonly FeedApplied[],
+): ReachedRow[] {
+  const tableOf = tableNamesOf(tables);
+  return applied.flatMap(({ operationId, entityType, entityId, version }) => {
+    const table = tableOf.get(entityType);
+    return table
+      ? [{ writeId: operationId, table, id: entityId, version }]
+      : [];
   });
 }
 

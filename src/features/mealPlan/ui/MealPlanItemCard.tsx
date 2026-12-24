@@ -43,7 +43,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
   onSwipeableWillOpen,
   onSwipeableClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const {
     card: recipe,
     gone,
@@ -150,7 +150,9 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
         accessibilityLabel={accessibilityLabel}
         onPress={handlePress}
         rightActions={
-          onDelete ? [deleteAction(() => onDelete(item.id))] : undefined
+          onDelete
+            ? [deleteAction(t('labels.delete'), () => onDelete(item.id))]
+            : undefined
         }
         onSwipeableWillOpen={onSwipeableWillOpen}
         onSwipeableClose={onSwipeableClose}

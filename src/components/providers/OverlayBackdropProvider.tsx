@@ -19,7 +19,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
 import { SHEET } from '#constants/animations';
-import { Pressable } from 'react-native-gesture-handler';
+import { GesturePressable } from '#components/atoms/GesturePressable';
 import { kitTestIDs } from '#components/testIDs';
 import { logger } from '#utils/environment';
 
@@ -366,7 +366,7 @@ export const GlobalBackdrop: React.FC = () => {
         <View style={styles.scrim} />
       </Animated.View>
       {isVisible ? (
-        <Pressable
+        <GesturePressable
           testID={kitTestIDs.overlayBackdrop}
           style={StyleSheet.absoluteFill}
           onPress={handlePress}

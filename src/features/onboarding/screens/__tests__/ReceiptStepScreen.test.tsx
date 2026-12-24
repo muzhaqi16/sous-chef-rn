@@ -1,5 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { appConfig } from '#config/appConfig';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
@@ -33,6 +33,8 @@ import {
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
 import { onboardingScreens } from '../registration';
+
+const t = translateIn('onboarding');
 
 const USER = {
   id: 'user-1',

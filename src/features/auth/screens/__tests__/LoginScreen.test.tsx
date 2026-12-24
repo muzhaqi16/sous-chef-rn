@@ -3,7 +3,7 @@ import {
   EdgeServer,
   renderScreenOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
@@ -14,6 +14,8 @@ import { authTestIDs } from '#features/auth/testIDs';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { LoginDocument } from '#operations/auth/auth.generated';
 import { AuthStack } from '#navigation/stacks/AuthStack';
+
+const t = translateIn('auth');
 
 /** The sign-in screen where the app shows it: `Login` in the auth stack. */
 const openLogin = (options: Parameters<typeof renderScreenOnDevice>[2] = {}) =>

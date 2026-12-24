@@ -7,7 +7,9 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { useMarkPrimaryItemImage } from '#features/catalog/hooks/useMarkPrimaryItemImage';
 import { alertService } from '#services/alertService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('catalog');
 
 /** Marks `photo-2` the hero over `server` and returns what the hook answers. */
 async function markPrimaryOver(server: EdgeServer): Promise<boolean> {

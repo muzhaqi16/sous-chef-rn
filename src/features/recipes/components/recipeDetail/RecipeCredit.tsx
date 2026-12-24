@@ -24,7 +24,7 @@ export const RecipeCredit: React.FC<RecipeCreditProps> = ({
   sourceUrl,
   onOpenSource,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const url = firstNonBlank(sourceUrl);
   const source =
     firstNonBlank(sourceName) ??

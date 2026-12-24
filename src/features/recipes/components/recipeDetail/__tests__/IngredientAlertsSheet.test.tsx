@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   DietaryAlertState,
   RestrictionSeverity,
@@ -9,6 +9,8 @@ import type { SubstituteOption } from '#features/recipes/hooks/useRecipeSubstitu
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import type { HouseholdAlert } from '#domain/dietary';
 import { IngredientAlertsSheet } from '../IngredientAlertsSheet';
+
+const t = translateIn('recipes');
 
 const MILK_LEMON: SubstituteOption = {
   id: 's-milk-lemon',
@@ -126,7 +128,9 @@ describe('IngredientAlertsSheet', () => {
         onDismiss={jest.fn()}
       />,
     );
-    expect(screen.getByText(t('labels.added'))).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: t('labels.added') }),
+    ).toBeDisabled();
   });
 
   it('lists each swap with its parts, what the pantry holds, its note and the household notes', () => {

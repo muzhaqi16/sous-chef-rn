@@ -19,6 +19,7 @@ export const shoppingListTestIDs = {
   moveToPantryPackageSizeUnit: 'move-to-pantry-package-size-unit',
   moveToPantryConfirm: 'move-to-pantry-confirm',
   clearAllButton: 'shopping-list-clear-all',
+  viewPurchasedButton: 'shopping-list-view-purchased',
   /** List settings: the store the list is shopped at. */
   listSettingsStore: 'list-settings-store',
   /** Budget & prices: Could you save?, and its link to the household's stores. */

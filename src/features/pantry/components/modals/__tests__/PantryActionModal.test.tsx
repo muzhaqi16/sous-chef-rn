@@ -12,10 +12,12 @@ import type { ReadingSystem } from '#domain/measure';
 import { Text } from '#components/atoms/Text';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import type { PantryActionSharedState } from '#features/pantry/types';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { unitLabel } from '#utils/formatQuantity';
 import { PantryActionHeader, PantryActionModal } from '../PantryActionModal';
+
+const t = translateIn('pantry');
 
 type Props = React.ComponentProps<typeof PantryActionModal>;
 type Stack = Omit<PantryItemSeed, 'id'>;

@@ -53,7 +53,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
   onRestockNeedsAmount,
   initialSearchQuery = '',
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
 
   // Shared state management
   const shouldFetch = useDeferredSheetFetch({
@@ -224,11 +224,12 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
         onAddManually={handleAddManually}
         startStep={startStep}
         initialSearchQuery={initialSearchQuery}
-        renderDetails={({ goBack, itemName }) => (
+        renderDetails={({ goBack, leading, itemName }) => (
           <AddDetailsSheet
             pantryId={pantryId}
             prefilledItemName={itemName}
             storageLocations={storageLocations}
+            leading={leading}
             onClose={goBack}
             onSuccess={handleAddSuccess}
           />

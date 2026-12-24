@@ -1,10 +1,11 @@
 import type { Translate } from '#i18n/types';
+import { formatRating } from '#utils/formatters/number';
 
 /** "25 min", "4 servings": the time only when it is known. */
 export function timeAndServings(
   totalTimeMinutes: number | null | undefined,
   servings: number,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): string[] {
   const parts: string[] = [];
   if (totalTimeMinutes) {
@@ -24,7 +25,7 @@ interface CardRecipe {
 /** A card's title, "25 min • 4 servings" line and image. */
 export function recipeCardBasics(
   recipe: CardRecipe,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): { title: string; subtitle: string; imageUrl: string | undefined } {
   return {
     title: recipe.name,
@@ -49,4 +50,6 @@ export const ratingText = ({
   averageRating: number | null;
   likes: number | null;
 }): string | null =>
-  averageRating === null ? likesText(likes) : `⭐ ${averageRating.toFixed(1)}`;
+  averageRating === null
+    ? likesText(likes)
+    : `⭐ ${formatRating(averageRating)}`;

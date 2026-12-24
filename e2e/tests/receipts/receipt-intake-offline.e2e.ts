@@ -79,11 +79,10 @@ describe('Receipt intake when delivery goes wrong', () => {
       .toHaveLabel(t('receipts.review.add_other', { count: 3 }))
       .withTimeout(WAIT);
 
-    // The API records the check-in; its answer never reaches the app.
+    // The API records the check-in; the network goes before its answer.
     const lost = proxy.loseNextAnswer(CHECK_IN);
     await add.tap();
     await lost;
-    await proxy.goDown();
 
     // Recorded under the ids the app minted for its three stacks.
     const recorded = await pantryStacks(home.pantryId);

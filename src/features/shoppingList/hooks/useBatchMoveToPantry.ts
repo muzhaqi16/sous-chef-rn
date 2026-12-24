@@ -35,7 +35,7 @@ export function useBatchMoveToPantry({
   purchasedItems,
   onSuccess,
 }: UseBatchMoveToPantryOptions): UseBatchMoveToPantryReturn {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const move = useLocalWrite(movePurchasedItemsToPantryWrite, {
     fallback: t('errors.codes.genericRetry'),
   });
@@ -74,7 +74,14 @@ export function useBatchMoveToPantry({
         chunk.map(line => line.shoppingListItemId),
       );
       const settled = await move.send(
-        { input: { shoppingListId: currentListId, lines: chunk, today } },
+        {
+          input: {
+            shoppingListId: currentListId,
+            lines: chunk,
+            today,
+            shouldRemoveFromList: true,
+          },
+        },
         { now },
       );
       if (settled.status === 'failed') {

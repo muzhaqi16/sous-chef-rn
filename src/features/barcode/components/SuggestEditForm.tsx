@@ -40,7 +40,7 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
   scan,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const { snapshot, loading, error, refetch } = useItemForEdit(itemId);
   const { submitEdit, loading: submitting } = useSuggestItemEdit();
   // The item as the form opened on it. The snapshot is live, so a write that

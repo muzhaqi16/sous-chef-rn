@@ -1,17 +1,19 @@
 import { object, string } from 'yup';
-import {
-  lazyMessage,
-  nameRule,
-  normalizeSmartPunctuation,
-} from '#utils/validation/common';
+import { translateIn } from '#i18n';
+import { nameRule, normalizeSmartPunctuation } from '#utils/validation/common';
 import { PROFILE_VISIBILITIES } from '#entities/account/domain/account';
 import type { KeyUnder } from '#i18n';
 import { isOwnKey } from '#domain/isOwnKey';
 
-const msg = (
-  key: KeyUnder<'profileValidation'>,
-  options?: Record<string, unknown>,
-) => lazyMessage(`profileValidation.${key}`, options);
+const t = translateIn('profile');
+
+const msg =
+  (
+    key: KeyUnder<'profileValidation', 'profile'>,
+    options?: Record<string, unknown>,
+  ) =>
+  () =>
+    t(`profileValidation.${key}`, options);
 
 // display name rule
 const displayNameRule = string()

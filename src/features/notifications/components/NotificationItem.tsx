@@ -26,7 +26,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   onPress,
   onDismiss,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('notifications');
   const today = useToday();
 
   const handlePress = () => {

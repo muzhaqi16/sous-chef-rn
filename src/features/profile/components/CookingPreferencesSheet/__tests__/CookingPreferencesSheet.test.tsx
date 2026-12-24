@@ -5,10 +5,12 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { DIETARY_LIMITS } from '#domain/dietary';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
+
+const t = translateIn('profile');
 
 const onClose = jest.fn();
 const onSave = jest.fn(() => Promise.resolve(true));

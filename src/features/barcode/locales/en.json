@@ -5,12 +5,11 @@
     "flashOff": "Turn flash off"
   },
   "barcode": {
-    "itemNotFound": "Item Not Found",
+    "itemNotFound": "Item not found",
     "noItemWithCode": "No item found with barcode: {{barcode}}",
     "addItemHint": "You can add this item to the database by tapping the button below.",
-    "newVersion": "New Version",
+    "newVersion": "New version",
     "barcodeValue": "Barcode: {{barcode}}",
-    "upc": "UPC/Barcode",
     "servingAmount": "One serving: {{amount}}",
     "referenceAmount": "Nutrition per {{amount}}",
     "amount": {
@@ -65,5 +64,9 @@
       "viaParent": "Listed as {{parent}}, its parent company",
       "addToList": "Add {{brand}} to a list"
     }
+  },
+  "suggestItemEdit": {
+    "loadFailedTitle": "Couldn't load this item",
+    "loadFailedBody": "We couldn't load the item's current details, and we need them to work out what you changed. Check your connection and try again."
   }
 }

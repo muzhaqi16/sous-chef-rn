@@ -13,7 +13,7 @@ import {
   aWaitingWrite,
 } from '#/test-utils/builders/waitingWrites';
 import { useStore } from '#store';
-import { changeLanguage, getResolvedLanguage, t } from '#i18n';
+import { changeLanguage, getResolvedLanguage, translateIn } from '#i18n';
 import { Environment } from '#utils/environment';
 import { authService } from '#services/authService';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -23,6 +23,8 @@ import { authoritativeBiometryName } from '#components/organisms/biometric/biome
 import { theReference } from '#/test-utils/builders/reference';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { ProfileScreen } from '../ProfileScreen';
+
+const t = translateIn('profile');
 
 const ME = 'user-1';
 

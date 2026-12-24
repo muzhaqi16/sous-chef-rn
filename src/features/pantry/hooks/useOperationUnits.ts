@@ -86,7 +86,7 @@ function toRankedUnitInfo(
 function buildGroups(
   units: RankedUnitInfo[],
   trackingUnitType: UnitType | undefined,
-  translate: Translate,
+  translate: Translate<'pantry'>,
 ): RankedUnitGroup[] {
   const byType = new Map<UnitType, RankedUnitInfo[]>();
   for (const unit of units) {
@@ -134,7 +134,7 @@ export function useOperationUnits({
   consumeUnitId,
   operation,
 }: UseOperationUnitsOptions): UseOperationUnitsResult {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const isConsumption =
     operation === PantryOperation.Consume ||
     operation === PantryOperation.Waste;

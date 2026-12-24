@@ -82,7 +82,7 @@ describe('CollaboratorPermissionsBottomSheet', () => {
         collaborator={makeCollaborator()}
       />,
     );
-    expect(screen.getByText('Custom Permissions')).toBeTruthy();
+    expect(screen.getByText('Custom permissions')).toBeTruthy();
     expect(screen.getByText('Can add items')).toBeTruthy();
     expect(screen.getByText('Can mark purchased')).toBeTruthy();
   });

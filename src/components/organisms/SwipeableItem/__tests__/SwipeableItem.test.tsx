@@ -6,14 +6,13 @@ import { Text } from '#components/atoms/Text';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 import type { SwipeRowPress } from '#components/molecules/RowFrame';
 import { View } from 'react-native';
-import type { TranslationKey } from '#i18n';
 
 // Actions are descriptors now, so the tests build them the way callers do.
 const action = (
   key: string,
   onPress: () => void = jest.fn(),
-  labelKey: TranslationKey = 'labels.edit',
-): SwipeAction => ({ key, icon: 'create-outline', labelKey, onPress });
+  label = 'Edit',
+): SwipeAction => ({ key, icon: 'create-outline', label, onPress });
 
 type TestInstance = ReturnType<typeof screen.getByTestId>;
 
@@ -306,13 +305,11 @@ describe('SwipeableItem', () => {
       expect(actionNames).toEqual(['edit']);
     });
 
-    // The label now comes from the action's own `labelKey`, so a caller can
-    // vary it (purchased vs unpurchased) without this component knowing.
-    it('resolves each action label from its i18n key', () => {
+    it('names each action to a screen reader by its label', () => {
       render(
         <SwipeableItem
           accessibilityLabel="Row"
-          rightActions={[action('delete', jest.fn(), 'labels.delete')]}
+          rightActions={[action('delete', jest.fn(), 'Delete')]}
         >
           {press => (
             <Row press={press}>

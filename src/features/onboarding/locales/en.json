@@ -3,19 +3,17 @@
     "pendingInvitesTitle": "You have pending home invitations!",
     "pendingInvitesSubtitle": "Open an invitation from your notifications to join an existing home, or create your own",
     "inviteOpenFromNotifications": "Open this invitation from your notifications, or the email we sent you, to accept it.",
-    "createOwnHome": "Create My Own Home",
-    "skipForNow": "Skip for Now",
+    "createOwnHome": "Create my own home",
+    "skipForNow": "Skip for now",
     "finishSetupLater": "You can carry on. We'll finish setting up once you're connected.",
     "setupError": "An error occurred during setup",
     "settingUpTitle": "Setting up your kitchen…",
     "setupFailedTitle": "We couldn't finish setting up",
-    "defaultPantryName": "Kitchen Pantry",
     "defaultHomeName": "{{name}}'s home",
     "defaultHomeNameNoName": "My home",
-    "defaultShoppingListName": "Weekly Groceries",
     "staplesAssumedBasics": "We assume you have salt, pepper, oil, flour and sugar.",
-    "addItemSingular": "Add {{count}} Item",
-    "addItemPlural": "Add {{count}} Items",
+    "addItemSingular": "Add {{count}} item",
+    "addItemPlural": "Add {{count}} items",
     "completeTitle": "You're all set",
     "setupComplete": "Setup complete",
     "completeTitleNamed": "You're all set, {{name}}",
@@ -47,8 +45,8 @@
     "dietarySaveChoices_other": "Save {{count}} choices",
     "dietaryAllergensTitle": "Allergies and intolerances",
     "dietaryDietTitle": "A diet you follow",
-    "dietarySharedWith": "People in {{homes}} see these by name when they scan or cook. You can switch this off for each home in your profile, under Dietary Profile.",
-    "dietarySharingGeneric": "Members of a home you share with see these by name when they scan or cook. You can switch this off for each home in your profile, under Dietary Profile.",
+    "dietarySharedWith": "People in {{homes}} see these by name when they scan or cook. You can switch this off for each home in your profile, under Dietary profile.",
+    "dietarySharingGeneric": "Members of a home you share with see these by name when they scan or cook. You can switch this off for each home in your profile, under Dietary profile.",
     "dietarySaveFailed": "Some choices couldn't be saved. Try again, or skip and add them later in your profile.",
     "receiptTitle": "Add what you already have",
     "receiptSubtitle": "Scan a recent grocery receipt, or tap the foods you keep at home.",
@@ -70,9 +68,10 @@
     "addMoreStores": "Add more stores",
     "yourStores": "Your stores: {{names}}",
     "yourStoresAndMore_one": "Your stores: {{names}} and {{count}} more",
-    "yourStoresAndMore_other": "Your stores: {{names}} and {{count}} more"
-  },
-  "onboarding": {
+    "yourStoresAndMore_other": "Your stores: {{names}} and {{count}} more",
     "progress": "Step {{step}} of {{total}}"
+  },
+  "createHome": {
+    "pantryFailedBody": "Pantry creation failed but you can create it later from settings."
   }
 }

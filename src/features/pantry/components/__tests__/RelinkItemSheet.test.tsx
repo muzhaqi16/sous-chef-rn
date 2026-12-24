@@ -10,11 +10,13 @@ import {
 import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { ItemSuggestionsDocument } from '#operations/item/item.generated';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
+
+const t = translateIn('pantry');
 
 /** Bananas, matched to the baby food they are not. */
 const STACK = { id: 'stack-1', itemId: 'baby-food', itemName: 'Bananas' };

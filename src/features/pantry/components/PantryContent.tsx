@@ -66,6 +66,7 @@ export const PantryContent = ({
   onItemConsume,
   onItemWaste,
   onItemRestock,
+  onItemFreeze,
   onAddItem,
   onRefresh,
   refreshing = false,
@@ -83,7 +84,7 @@ export const PantryContent = ({
   onMomentumScrollEnd,
 }: PantryContentProps) => {
   useCommitTracking('PantryContent');
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { bottom: safeBottom } = useSafeAreaInsets();
   const tabBarHeight = useTabBarHeight();
   const flashListRef = useRef<FlashListRef<PantryListNode>>(null);
@@ -102,6 +103,7 @@ export const PantryContent = ({
     openSortModal,
     closeSortModal,
     handleSortSelect,
+    handleDirectionSelect,
     sortItems,
   } = usePantrySorting<PantryListNode>({
     sortOption,
@@ -161,6 +163,7 @@ export const PantryContent = ({
     onItemConsume,
     onItemWaste,
     onItemRestock,
+    onItemFreeze,
   };
 
   // `hasRealContent` latches `app_fully_drawn_ms` and reads raw
@@ -355,6 +358,7 @@ export const PantryContent = ({
           sortOption={sortOption}
           sortDirection={sortDirection}
           onSelect={handleSortSelect}
+          onSelectDirection={handleDirectionSelect}
           onClose={closeSortModal}
         />
       </View>

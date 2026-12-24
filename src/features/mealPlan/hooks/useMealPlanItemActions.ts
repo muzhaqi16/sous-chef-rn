@@ -12,13 +12,16 @@ import {
 import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
 
 /** The server draws the pantry: queued, nothing is deducted yet. */
-function completionToast(deducts: boolean, queued: boolean): TranslationKey {
+function completionToast(
+  deducts: boolean,
+  queued: boolean,
+): TranslationKey<'mealPlan'> {
   if (!deducts) return 'toasts.mealCompleted';
   return queued ? 'toasts.mealCompletedQueued' : 'toasts.mealCompletedDeducted';
 }
 
 export function useMealPlanItemActions() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('mealPlan');
   const { createMeal, creating } = useCreatePlannedMeal();
   const { toggleCompletion } = usePlannedMealCompletion();
 

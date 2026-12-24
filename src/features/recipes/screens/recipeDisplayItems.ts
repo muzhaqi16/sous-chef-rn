@@ -1,3 +1,4 @@
+import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { BadgeContent } from '#components/atoms/Badge';
 import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
@@ -37,7 +38,7 @@ type CardContent = Omit<DisplayItem, 'id'>;
 /** A recipe the API holds. Its "Saved" badge is the user's own mark. */
 const recipeDisplayItem = (
   recipe: FoundRecipe,
-  translate: Translate,
+  translate: Translate<'recipes'>,
   saved: ReadonlySet<string>,
 ): CardContent => {
   const basics = recipeCardBasics(recipe, translate);
@@ -56,7 +57,7 @@ const recipeDisplayItem = (
 /** A catalog recipe from search, its popularity as the badge. */
 const catalogDisplayItem = (
   hit: CatalogRecipe,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): CardContent => {
   const likes = likesText(hit.likes);
   return {
@@ -68,7 +69,7 @@ const catalogDisplayItem = (
 
 function randomDisplayItem(
   hit: CatalogRecipe,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): CardContent {
   return {
     ...recipeCardBasics(hit, translate),
@@ -80,7 +81,7 @@ function randomDisplayItem(
 /** A catalog recipe matched against what the pantry holds. */
 function pantryDisplayItem(
   { recipe: hit, usedIngredientCount, missedIngredientCount }: CatalogMatch,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): CardContent {
   const basics = recipeCardBasics(hit, translate);
   return {
@@ -105,7 +106,7 @@ function pantryDisplayItem(
 /** A suggestion as its card: where it stands, its rating, the stock it uses up. */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
-  translate: Translate,
+  translate: Translate<'recipes'>,
 ): CardContent {
   const {
     recipe,
@@ -162,7 +163,7 @@ function suggestionDisplayItem(
 
 function cardContent(
   row: RecipeResult,
-  translate: Translate,
+  translate: Translate<'recipes'>,
   saved: ReadonlySet<string>,
 ): CardContent {
   switch (row.source) {
@@ -185,10 +186,17 @@ function cardContent(
  */
 export const toDisplayItems = (
   rows: readonly RecipeResult[],
-  translate: Translate,
+  translate: Translate<'recipes'>,
   saved: ReadonlySet<string>,
 ): DisplayItem[] =>
   rows.map(row => ({
     id: resultKey(row),
     ...cardContent(row, translate, saved),
   }));
+
+/** `toDisplayItems` over this feature's copy, for a screen of another feature. */
+export function useToDisplayItems() {
+  const { t } = useTranslation('recipes');
+  return (rows: readonly RecipeResult[], saved: ReadonlySet<string>) =>
+    toDisplayItems(rows, t, saved);
+}

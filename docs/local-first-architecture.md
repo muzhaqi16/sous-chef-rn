@@ -88,9 +88,14 @@ server lists and pokes only a kind it is asked for.
   links hold it like any request and nothing reaches Apollo's cache. The documents select only stored
   columns, as the feed alone fills the replica. A page's rows, its removals and the scope's position
   land in one transaction (`RowWrites.applyServer`), under the pending writes, which run again over
-  them (§2).
+  them (§2). A row the page's `applied` says a waiting write reached already shows it, so that write
+  leaves that row alone (`row_reached`, kept with the rows through a restart until the write settles):
+  a use is taken off once, and a line someone put back after a removal stays.
 - **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
-  holds, and dates the position.
+  holds, and dates the position. It names no `applied`, so while writes wait it asks a pull from the
+  scope's last cursor which of them its rows hold, before the rows land; one named at a newer version
+  than the row read is not in it. An update that changes a table's shape drops the positions and keeps
+  their cursors for this (`lapsed_cursor`). A scope never read has no cursor to ask from.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
   template names. A session's first `syncScopesConnection` read leaves out the kinds that have it, so a person
   with many recipes still gets the first screen's scopes in one page; their reach is read once the
@@ -1026,6 +1031,8 @@ Worth knowing beyond the pattern:
   stack: a pantry already stocking the item is restocked, and the answer names that stack, which the
   writes queued on the minted one move to. The batch move hints every line it moves, so a resend
   whose first answer was lost is answered again.
+  A moved line leaves the list, though the answer states it: `removes` names it gone. `keeps` names the
+  lines a batch answer failed, which come back.
 - **Home create** writes the home and a placeholder owner membership as rows, until the server's
   answer lands (`createHomeRows`).
 - **Usual stores:** an owner's writes replay in the order they were made (`orderedBy` names the

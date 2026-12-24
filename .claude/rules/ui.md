@@ -45,7 +45,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - `scroll` and `none` pad by the bottom inset plus `pageBottom`; a `list` child reads `useScreenListInset()`.
 - Every scrolling page keeps a focused field above the keyboard; an action that must stay reachable while typing goes in `footer`.
 - `leadIn={false}` only where the first child brings its own lead-in.
-- A tab root's chrome sits above its list, never inside `ListHeaderComponent` and never as an overlay.
+- A tab root's chrome sits above its list, never inside `ListHeaderComponent` and never as an overlay; Plan's calendar scrolls with the meals in a window under 480 dp tall (`useShortWindow`).
 - A tab gives its `+` its add actions with `useTabBarAddMenu(actions)`.
 - Disabled, never hidden: an action that cannot run carries a `disabledReason`.
 - A screen shows each count once.
@@ -104,9 +104,9 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Gestures (§ Pressable & gestures)
 
-- The default `Pressable` comes from `#components/atoms/themedComponents`; inside a `Swipeable`, a `GestureDetector` chain or `RectButton`-style coordination, use RNGH's; RNGH's `ScrollView` only with RNGH gestures inside it, or for a horizontal scroller in a sheet.
+- The default `Pressable` comes from `#components/atoms/themedComponents`; inside a `Swipeable`, a `GestureDetector` chain or `RectButton`-style coordination, use `GesturePressable`, RNGH's with TalkBack's press; RNGH's `ScrollView` only with RNGH gestures inside it, or for a horizontal scroller in a sheet.
 - A horizontal scroller inside a gorhom sheet is RNGH's `ScrollView` (`ChipScrollRow`): RN's does not scroll there. (@gorhom/bottom-sheet 5.2.14, react-native-gesture-handler 3.5.1; seen on a device)
-- An RN `Pressable` inside a gorhom sheet on Android may drop its first tap: reproduce the drop before switching to RNGH's `Pressable`, with the themed row on an inner `View`. (@gorhom/bottom-sheet 5.2.14; not reproduced 2026-12-01)
+- An RN `Pressable` inside a gorhom sheet on Android may drop its first tap: reproduce the drop before switching to `GesturePressable`, with the themed row on an inner `View`. (@gorhom/bottom-sheet 5.2.14; not reproduced 2026-12-01)
 - `SwipeAwareScrollComponent`'s `nestedScrollEnabled={false}` stays until a real-finger A/B measures it. (probe `scrollViewNestedScroll.library.test.tsx`)
 - Never pass `minDistance` beside `activeOffsetX`, and keep `dragOffsetFromRight` non-positive: `validatePanConfig` throws in `__DEV__`. (react-native-gesture-handler 3.5.1)
 
@@ -151,7 +151,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Quantities and money (§ Quantities; § Money)
 
-- An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places and the quantity keypad types one, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
+- An editable quantity is seeded by `formatQuantityForInput`: a cooking fraction only where it equals the value to three places, else the number rounded to three, in the device's decimal separator (`notation: 'decimal'` for a `decimal-pad` field); `quantityInput` is re-formatted, never shown verbatim.
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`).
 - Render code formats money through `useMoney` or `useFormatCurrency`.
 

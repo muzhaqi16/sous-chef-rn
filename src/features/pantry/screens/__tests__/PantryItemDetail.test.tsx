@@ -31,7 +31,7 @@ import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
@@ -40,6 +40,8 @@ import { addDaysToKey } from '#domain/dateKey';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { PantryItemDetail } from '../PantryItemDetail';
 import { clockAt } from '#/test-utils/clockAt';
+
+const t = translateIn('pantry');
 
 /**
  * The screens the detail opens. Its own route stands in too, so a survivor
@@ -194,6 +196,14 @@ describe('what the stack is', () => {
     expect(shown('organic')).toBe(true);
   });
 
+  it('wraps a long category and place inside the page', async () => {
+    await openDetail({ stack: { ...MILK, category: 'Nut & Seed Butters' } });
+
+    expect(screen.getByText('Nut & Seed Butters in Fridge')).toHaveStyle({
+      flexShrink: 1,
+    });
+  });
+
   it.each<
     [
       string,
@@ -241,7 +251,8 @@ describe('what the stack is', () => {
       },
     });
 
-    expect(shown('1 1/4 cups')).toBe(true);
+    // Said once on the page, beside the name.
+    expect(screen.getAllByText('1 1/4 cups')).toHaveLength(1);
   });
 
   // A reading names its unit by id alone: a bare figure would read as a count.
@@ -617,6 +628,46 @@ describe('stopping tracking the date', () => {
   });
 });
 
+describe('freezing the stack', () => {
+  const BEEF: Stack = {
+    ...MILK,
+    expiresOn: day(6),
+    expiryKind: 'PERISHABLE_ESTIMATE',
+    ifFrozenExpiresOn: day(90),
+    ifFrozenExpiryKind: 'PERISHABLE_ESTIMATE',
+  };
+
+  it.each<{ why: string; open: Open; offered: boolean }>([
+    { why: 'freezing keeps it longer', open: { stack: BEEF }, offered: true },
+    { why: 'it freezes badly', open: { stack: MILK }, offered: false },
+    {
+      why: 'its date has passed',
+      open: { stack: { ...BEEF, expiresOn: day(-1) } },
+      offered: false,
+    },
+    {
+      why: 'the person may only view',
+      open: { stack: BEEF, membership: VIEWER },
+      offered: false,
+    },
+  ])('is offered when $why: $offered', async ({ open, offered }) => {
+    await openDetail(open);
+
+    expect(screen.queryByTestId(pantryTestIDs.itemFreezeButton) !== null).toBe(
+      offered,
+    );
+  });
+
+  it('sends the move and is offered no more', async () => {
+    const server = await openDetail({ stack: BEEF });
+
+    fireEvent.press(screen.getByTestId(pantryTestIDs.itemFreezeButton));
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(screen.queryByTestId(pantryTestIDs.itemFreezeButton)).toBeNull();
+  });
+});
+
 // Still good vouches for a stack whose date has come: it moves on by the
 // server's step, through the stock check's write.
 describe('vouching for a stack past its date', () => {
@@ -865,7 +916,7 @@ describe('what the stock cost', () => {
       ],
     });
 
-    expect(shown('Avg Cost/Unit')).toBe(true);
+    expect(shown('Avg cost/unit')).toBe(true);
     expect(shown('$0.74')).toBe(true);
     expect(shown('$5.95')).toBe(true);
     expect(shown('Last purchase')).toBe(true);
@@ -882,8 +933,8 @@ describe('what the stock cost', () => {
       batches: [batch('b1', 5, 0.59, 2.95)],
     });
 
-    expect(shown('Cost/Unit')).toBe(true);
-    expect(shown('Avg Cost/Unit')).toBe(false);
+    expect(shown('Cost/unit')).toBe(true);
+    expect(shown('Avg cost/unit')).toBe(false);
   });
 
   it('hides a rate diluted by stock with no recorded cost', async () => {
@@ -907,7 +958,7 @@ describe('what the stock cost', () => {
       batches: [batch('b1', 5, null)],
     });
 
-    expect(shown('Cost/Unit')).toBe(false);
+    expect(shown('Cost/unit')).toBe(false);
     expect(shown('Stock value')).toBe(false);
   });
 });

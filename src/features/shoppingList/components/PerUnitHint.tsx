@@ -16,7 +16,7 @@ export const PerUnitHint: React.FC<PerUnitHintProps> = ({
   unit,
   style,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   return (
     <Text role="caption" tone="secondary" style={style}>
       {t(

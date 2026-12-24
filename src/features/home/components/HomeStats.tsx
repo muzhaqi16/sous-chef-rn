@@ -20,7 +20,7 @@ export const HomeStats: React.FC<HomeStatsProps> = ({
   totalMembers,
   totalPantries,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
 
   // Each stat carries a recognizable icon so the cards read as a designed
   // dashboard row rather than three bare numbers. The icon sits in a soft

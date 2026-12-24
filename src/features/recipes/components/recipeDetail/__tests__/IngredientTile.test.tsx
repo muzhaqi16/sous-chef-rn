@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dimensions } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import {
   DietaryAlertState,
   RestrictionSeverity,
@@ -10,6 +10,8 @@ import type { HouseholdAlert } from '#domain/dietary';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { IngredientTile } from '../IngredientTile';
+
+const t = translateIn('recipes');
 
 const unitOf = (symbol: string) => ({
   id: `unit-${symbol}`,

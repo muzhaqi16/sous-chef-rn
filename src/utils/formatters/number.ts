@@ -82,6 +82,10 @@ export function formatDecimal(
   return separator === '.' ? trimmed : trimmed.replace('.', separator);
 }
 
+/** A mean rating out of five, to one decimal: `4.5`, `4,0`. */
+export const formatRating = (mean: number): string =>
+  formatDecimal(mean, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 // `undefined` until first built; `null` once Intl rejected the options.
 let percentFormatter: Intl.NumberFormat | null | undefined;
 
@@ -214,7 +218,7 @@ const KM_PER_MILE = 1.609344;
 export function formatDistance(
   km: number,
   readingSystem: ReadingSystem,
-  t: Translate,
+  t: Translate<'common'>,
 ): string {
   const imperial = readingSystem === 'IMPERIAL';
   // A tenth is the least shown: one decimal would round a closer store to 0.

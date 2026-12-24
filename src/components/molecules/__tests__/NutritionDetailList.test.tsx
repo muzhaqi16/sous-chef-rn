@@ -27,15 +27,15 @@ describe('NutritionDetailList', () => {
   it('renders each stored nutrient with its canonical unit', () => {
     render(<NutritionDetailList nutritionFacts={facts} />);
     expect(screen.getByText('Protein')).toBeTruthy();
-    expect(screen.getByText('15g')).toBeTruthy();
+    expect(screen.getByText('15 g')).toBeTruthy();
     expect(screen.getByText('Carbohydrates')).toBeTruthy();
-    expect(screen.getByText('30g')).toBeTruthy();
+    expect(screen.getByText('30 g')).toBeTruthy();
     expect(screen.getByText('Total fat')).toBeTruthy();
-    expect(screen.getByText('10g')).toBeTruthy();
+    expect(screen.getByText('10 g')).toBeTruthy();
     expect(screen.getByText('Calories')).toBeTruthy();
-    expect(screen.getByText('250kcal')).toBeTruthy();
+    expect(screen.getByText('250 kcal')).toBeTruthy();
     expect(screen.getByText('Sodium')).toBeTruthy();
-    expect(screen.getByText('45mg')).toBeTruthy();
+    expect(screen.getByText('45 mg')).toBeTruthy();
   });
 
   it('renders only the categories that have a value', () => {
@@ -47,7 +47,7 @@ describe('NutritionDetailList', () => {
 
   it('renders the serving size header', () => {
     render(<NutritionDetailList nutritionFacts={facts} />);
-    expect(screen.getByText('Serving Size')).toBeTruthy();
+    expect(screen.getByText('Serving size')).toBeTruthy();
     expect(screen.getByText('100 g')).toBeTruthy();
   });
 

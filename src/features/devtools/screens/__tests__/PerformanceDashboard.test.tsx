@@ -188,7 +188,7 @@ const pull = () =>
   pullToRefresh(screen.getByTestId(devtoolsTestIDs.performanceScroll));
 
 const EMPTY = 'No performance data collected yet.';
-const CLEAR = 'Clear Performance Data';
+const CLEAR = 'Clear performance data';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -247,7 +247,7 @@ describe('who may open it', () => {
     viewer({ debugBuild, devTools });
     renderOnDevice(<PerformanceDashboard />);
 
-    expect(screen.queryByText('Performance Tracking') !== null).toBe(opens);
+    expect(screen.queryByText('Performance tracking') !== null).toBe(opens);
     expect(
       screen.queryByText(
         'Performance dashboard is only available to administrators.',
@@ -262,19 +262,19 @@ describe('the tracking switches', () => {
     renderOnDevice(<PerformanceDashboard />);
 
     for (const name of [
-      'Track Component Renders',
-      'Track Memory Usage',
-      'Track Screen Transitions',
+      'Track component renders',
+      'Track memory usage',
+      'Track screen transitions',
     ]) {
       expect(switchNamed(name)).toBeDisabled();
     }
-    expect(switchNamed('Enable Performance Tracking')).toBeEnabled();
+    expect(switchNamed('Enable performance tracking')).toBeEnabled();
   });
 
   it.each([
-    { name: 'Enable Performance Tracking', field: 'isEnabled' },
-    { name: 'Track Component Renders', field: 'trackRenders' },
-    { name: 'Track Screen Transitions', field: 'trackScreens' },
+    { name: 'Enable performance tracking', field: 'isEnabled' },
+    { name: 'Track component renders', field: 'trackRenders' },
+    { name: 'Track screen transitions', field: 'trackScreens' },
   ] as const)('$name saves $field alone', ({ name, field }) => {
     held({ trackRenders: false, trackMemory: false, trackScreens: false });
     renderOnDevice(<PerformanceDashboard />);
@@ -297,31 +297,31 @@ describe('the tracking switches', () => {
     const start = jest.spyOn(MemoryMonitor, 'start');
     renderOnDevice(<PerformanceDashboard />);
 
-    toggle('Track Memory Usage', true);
+    toggle('Track memory usage', true);
     await readingLands('monitor_start');
 
     expect(start).toHaveBeenCalledWith(10000);
     expect(MemoryMonitor.isEnabled()).toBe(true);
-    expect(screen.getByText('Memory Usage')).toBeTruthy();
+    expect(screen.getByText('Memory usage')).toBeTruthy();
     expect(screen.getAllByText('50.0%').length).toBeGreaterThan(0);
   });
 
   it('stop memory sampling when memory tracking goes off', async () => {
     renderOnDevice(<PerformanceDashboard />);
-    toggle('Track Memory Usage', true);
+    toggle('Track memory usage', true);
     await readingLands('monitor_start');
 
-    toggle('Track Memory Usage', false);
+    toggle('Track memory usage', false);
 
     expect(MemoryMonitor.isEnabled()).toBe(false);
   });
 
   it('stop memory sampling when tracking goes off', async () => {
     renderOnDevice(<PerformanceDashboard />);
-    toggle('Track Memory Usage', true);
+    toggle('Track memory usage', true);
     await readingLands('monitor_start');
 
-    toggle('Enable Performance Tracking', false);
+    toggle('Enable performance tracking', false);
 
     expect(MemoryMonitor.isEnabled()).toBe(false);
   });
@@ -351,9 +351,9 @@ describe('what it shows', () => {
   });
 
   it.each([
-    { off: 'trackRenders', card: 'Slowest Components' },
-    { off: 'trackScreens', card: 'Slowest Screen Transitions' },
-    { off: 'trackMemory', card: 'Memory Usage' },
+    { off: 'trackRenders', card: 'Slowest components' },
+    { off: 'trackScreens', card: 'Slowest screen transitions' },
+    { off: 'trackMemory', card: 'Memory usage' },
   ] as const)('hides "$card" while $off is off', ({ off, card }) => {
     held({
       trackRenders: true,

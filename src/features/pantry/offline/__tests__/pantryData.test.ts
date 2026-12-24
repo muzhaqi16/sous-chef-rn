@@ -33,7 +33,7 @@ import {
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import {
@@ -44,6 +44,8 @@ import {
   useUpdatePantryItem,
   useUpdatePantryItemQuantity,
 } from '../pantryData';
+
+const t = translateIn('pantry');
 
 /** Two jars of honey, the open one 16 of its 32 oz, held at version 3. */
 const jars = (over: Partial<PantryItemSeed> = {}) =>

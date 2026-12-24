@@ -1,6 +1,7 @@
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   formatQuantityWithUnit,
@@ -23,17 +24,16 @@ import {
   pantryItemChanges,
   type PantryItemFormDirty,
   type PantryItemFormValues,
-  type UnitSelection,
 } from './pantryItemFormConfig';
 import { runUnitChange, type UnitChangeField } from './unitChangeFlow';
+
+const t = translateIn('pantry');
 
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
   currentPantryId: string | undefined | null;
   existingPantryItem: EditedStack | null;
   dirtyFields: PantryItemFormDirty;
-  trackingUnit: UnitSelection;
-  netWeightUnitId: string | null;
   resolveUnitId: (id: string | null, symbol: string) => Promise<string | null>;
   /** Reports a problem the user can fix on the field it concerns. */
   reportFieldError: (
@@ -83,7 +83,7 @@ async function saveEdit(
   // Against the label the field was seeded with.
   const unitTyped = !!typedUnit && typedUnit !== unitLabel(edited.unit);
   const unitId =
-    params.trackingUnit.id ??
+    firstNonBlank(typed.unitId) ??
     (unitTyped ? await params.resolveUnitId(null, typedUnit) : null);
   if (unitTyped && !unitId) {
     params.reportFieldError('unit', t('errors.unknownUnit'));
@@ -93,7 +93,7 @@ async function saveEdit(
   let netWeightUnitId = typed.netWeightUnitId;
   if (netWeightUnitText) {
     const resolvedNetWeightUnitId =
-      params.netWeightUnitId ??
+      firstNonBlank(typed.netWeightUnitId) ??
       (await params.resolveUnitId(null, netWeightUnitText));
     if (!resolvedNetWeightUnitId) {
       params.reportFieldError('netWeightUnit', t('errors.unknownUnit'));

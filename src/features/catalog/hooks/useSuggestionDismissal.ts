@@ -13,7 +13,7 @@ interface DismissTarget {
  * that offers the item again.
  */
 export function useSuggestionDismissal(surface: SuggestionSurface) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
   const { dismiss } = useDismissSuggestion(surface, {
     dismissFailed: t('addItemSheet.dismissFailed'),
     undoFailed: t('addItemSheet.undoFailed'),

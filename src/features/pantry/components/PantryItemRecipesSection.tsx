@@ -17,7 +17,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 export const PantryItemRecipesSection: React.FC<{ itemName: string }> = ({
   itemName,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const { toRecipeDetail } = useAppNavigation();
   const { suggestedRecipes, loadingRecipes, recipesState, retryRecipes } =
     useRecipeSuggestionsForItem(itemName);

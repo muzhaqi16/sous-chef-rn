@@ -2,33 +2,46 @@ import {
   deleteAction,
   editAction,
 } from '#components/organisms/SwipeableItem/commonActions';
+import type { TranslateFn } from '#i18n';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 
 /**
- * The pantry's swipe vocabulary — left: consume / waste / restock, right:
+ * The pantry's swipe vocabulary — left: freeze (a row that
+ * suggests it) / consume / waste / restock, right:
  * edit / delete. Domain verbs belong to the feature, not the kit's swipe
  * components. `haptic: false` on the left three: each opens its own sheet,
  * which buzzes on its outcome, so only edit and delete buzz on the swipe.
  */
 export const pantrySwipeActions = ({
+  onFreeze,
   onConsume,
   onWaste,
   onRestock,
   onEdit,
   onDelete,
+  t,
 }: {
+  onFreeze?: () => void;
   onConsume?: () => void;
   onWaste?: () => void;
   onRestock?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  t: TranslateFn<'pantry'>;
 }): { left: SwipeAction[]; right: SwipeAction[] } => {
   const left: SwipeAction[] = [];
+  if (onFreeze)
+    left.push({
+      key: 'freeze',
+      icon: 'snow-outline',
+      label: t('freeze.action'),
+      onPress: onFreeze,
+    });
   if (onConsume)
     left.push({
       key: 'consume',
       icon: 'restaurant-outline',
-      labelKey: 'swipeActions.consume',
+      label: t('swipeActions.consume'),
       onPress: onConsume,
       haptic: false,
     });
@@ -36,7 +49,7 @@ export const pantrySwipeActions = ({
     left.push({
       key: 'waste',
       icon: 'warning-outline',
-      labelKey: 'swipeActions.recordWaste',
+      label: t('swipeActions.recordWaste'),
       onPress: onWaste,
       haptic: false,
     });
@@ -44,14 +57,14 @@ export const pantrySwipeActions = ({
     left.push({
       key: 'restock',
       icon: 'add-circle-outline',
-      labelKey: 'labels.restock',
+      label: t('labels.restock'),
       onPress: onRestock,
       haptic: false,
     });
 
   const right: SwipeAction[] = [];
-  if (onEdit) right.push(editAction(onEdit));
-  if (onDelete) right.push(deleteAction(onDelete));
+  if (onEdit) right.push(editAction(t('labels.edit'), onEdit));
+  if (onDelete) right.push(deleteAction(t('labels.delete'), onDelete));
 
   return { left, right };
 };

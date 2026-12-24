@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import { deleteRecipeWrite } from '#features/recipes/offline/localWrites';
 
 export function useDeleteRecipe() {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const removeRecipe = useLocalWrite(deleteRecipeWrite, {
     fallback: t('recipes.deleteRecipeFailed'),
     removal: true,

@@ -1,13 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { ErrorState } from '#components/molecules/ErrorState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { NeedsAccountState } from '#components/organisms/NeedsAccountState';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
-import { SousChefLoader } from '#components/atoms/SousChefLoader';
+import { LoadingBranded } from '#components/molecules/Loading';
 import { useResolveShareLink } from '#features/home/screens/useResolveShareLink';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { SubScreen } from '#components/templates/SubScreen';
@@ -21,7 +19,7 @@ import { SubScreen } from '#components/templates/SubScreen';
 export const JoinByLinkScreen: React.FC<
   StaticScreenProps<{ code?: string } | undefined>
 > = ({ route }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('home');
   const { goBack, replaceWithJoinHomeByCode, replaceWithJoinByShareCode } =
     useAppNavigation();
   const code = route.params?.code ?? '';
@@ -90,20 +88,10 @@ export const JoinByLinkScreen: React.FC<
           }}
         />
       ) : (
-        <View style={styles.loader}>
-          <SousChefLoader size="small" showBrand={false} />
-        </View>
+        <LoadingBranded />
       )}
     </SubScreen>
   );
 };
 
 export default JoinByLinkScreen;
-
-const styles = StyleSheet.create({
-  loader: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

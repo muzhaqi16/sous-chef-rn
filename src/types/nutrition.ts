@@ -24,7 +24,7 @@ export interface MacroSummary {
  */
 export interface NutritionHighlight {
   /** i18n key path — generateHighlights runs in module scope, no hook. */
-  labelKey: TranslationKey;
+  labelKey: TranslationKey<'common'>;
   type: 'positive' | 'neutral' | 'caution';
 }
 

@@ -11,7 +11,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
@@ -19,6 +19,8 @@ import { catalogTestIDs } from '#features/catalog/testIDs';
 import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
 import { CreateItemDocument } from '#operations/item/item.generated';
 import { barcodeScreens } from '../registration';
+
+const t = translateIn('barcode');
 
 /** The scanner the result was pushed over, which shows its route's name. */
 const SCANNER = { name: 'BarcodeScanner' };
@@ -177,7 +179,7 @@ describe('a scan in store mode', () => {
 });
 
 describe('the found product', () => {
-  it.each<[string, Partial<ProductSeed>, TranslationKey | null]>([
+  it.each<[string, Partial<ProductSeed>, TranslationKey<'barcode'> | null]>([
     [
       'is offered to its owner as an edit',
       { canEdit: true, canSuggest: false },

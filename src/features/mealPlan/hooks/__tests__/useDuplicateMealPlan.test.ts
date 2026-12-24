@@ -16,11 +16,13 @@ import {
   CreateMealPlanDocument,
   CreateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { useDuplicateMealPlan } from '../useDuplicateMealPlan';
+
+const t = translateIn('mealPlan');
 
 /**
  * A duplicate is a create plus one create per meal, so these assert on what

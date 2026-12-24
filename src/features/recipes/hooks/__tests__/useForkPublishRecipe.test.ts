@@ -19,7 +19,7 @@ import {
 } from '#features/recipes/graphql/recipe.generated';
 import { useRecipeManagement } from '#features/recipes/screens/useRecipeManagement';
 import { ErrorCode, RecipeStatus } from '#graphql/generated/schemaTypes';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { recordApiReachability } from '#store/networkAccessors';
@@ -27,6 +27,8 @@ import { isRecord } from '#utils/isRecord';
 import { useForkRecipe } from '../useForkRecipe';
 import { usePublishRecipe } from '#features/recipes/offline/recipeEdits';
 import { useRecipeData } from '../useRecipeData';
+
+const t = translateIn('recipes');
 
 const TOMATOES: RecipeLineSeed = { id: 'ri-1', name: 'Tomatoes' };
 
@@ -125,7 +127,7 @@ describe('useForkRecipe', () => {
     expect(rendered.result.current.mine).toEqual([
       {
         id,
-        name: 'Soup (My Version)',
+        name: 'Soup (my version)',
         status: RecipeStatus.Draft,
         forkedFromName: 'Soup',
       },

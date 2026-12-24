@@ -54,7 +54,7 @@ function basisOf(
 
 // A basis not known here: the price alone, never a blank label.
 function perBasis(
-  t: Translate,
+  t: Translate<'barcode'>,
   basis: PriceBasis | null,
   price: string,
 ): string {
@@ -75,7 +75,7 @@ export function useStorePriceMemory(
   unit: { id: string; symbol: string } | undefined,
   recordsIn: string | null,
 ) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const units = useUnitIndex();
   const homeId = useSelectedHomeId();
   const shown = listId && homeId ? { listId, homeId } : null;

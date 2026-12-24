@@ -65,7 +65,7 @@ export function useAddScannedItem({
   pantryId,
   shoppingListId,
 }: UseAddScannedItemArgs) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('barcode');
   const { addItem } = usePantryIntake(pantryId);
 
   const { addRow } = useAddShoppingRows();

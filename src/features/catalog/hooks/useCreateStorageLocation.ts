@@ -12,7 +12,7 @@ import { createStorageLocationWrite } from '#features/catalog/offline/localWrite
  * same primary key.
  */
 export function useCreateStorageLocation(homeId: string | undefined) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('catalog');
 
   const create = useLocalWrite(createStorageLocationWrite, {
     fallback: t('errors.createStorageLocationFailed'),

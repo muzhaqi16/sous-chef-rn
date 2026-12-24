@@ -1,4 +1,3 @@
-import { useTranslation } from '#i18n';
 import { fromDateKey } from '#domain/dateKey';
 import { usePullToRefresh } from '#hooks/app/usePullToRefresh';
 import { refreshedTogether } from '#utils/refreshOutcome';
@@ -11,7 +10,7 @@ import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
 import { usePantrySuggestions } from '#features/recipes/hooks/usePantrySuggestions';
-import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
+import { useToDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
 import { useSavedRecipeIds } from '#entities/recipe/recipeData';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
@@ -35,7 +34,7 @@ const isHeld = (section: DataState): boolean =>
  * rest are the device's rows.
  */
 export function useTodayOverview() {
-  const { t } = useTranslation();
+  const toDisplayItems = useToDisplayItems();
   const savedIds = useSavedRecipeIds();
   const isFocused = useIsScreenFocused();
   const today = useToday();
@@ -163,7 +162,6 @@ export function useTodayOverview() {
       items: suggestions
         ? toDisplayItems(
             suggestions.rows.slice(0, SUGGESTION_PREVIEW),
-            t,
             savedIds,
           )
         : [],

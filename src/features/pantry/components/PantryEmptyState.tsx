@@ -26,7 +26,7 @@ export function PantryEmptyState({
   overallItemCount,
   failure,
 }: PantryEmptyStateProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const displayQuery =
     searchQuery.length > 30 ? searchQuery.slice(0, 30) + '...' : searchQuery;
   const noMatch = useNoMatchCopy(displayQuery, true);

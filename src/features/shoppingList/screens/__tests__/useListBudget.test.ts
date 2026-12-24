@@ -16,10 +16,12 @@ import {
   CollaboratorRole,
   MembershipRole,
 } from '#graphql/generated/schemaTypes';
-import { t, type TranslationKey } from '#i18n';
+import { translateIn, type TranslationKey } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { useListBudget } from '../useListBudget';
+
+const t = translateIn('shoppingList');
 
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
@@ -225,7 +227,7 @@ it('sends a picked store, and shows it at once', async () => {
 type Control = [
   string,
   (budget: ReturnType<typeof useListBudget>) => void,
-  TranslationKey,
+  TranslationKey<'shoppingList'>,
 ];
 
 it.each<Control>([

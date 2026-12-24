@@ -1,8 +1,10 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { IngredientSelectorSheet } from '../IngredientSelectorSheet';
+
+const t = translateIn('recipes');
 
 /** Nine items, so the sheet offers its search. */
 const pantryItems = () =>

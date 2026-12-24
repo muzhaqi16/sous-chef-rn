@@ -52,7 +52,7 @@ export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
   unitRef,
   reserveDropdownSpace,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <FieldRow>
       <FormInput

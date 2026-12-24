@@ -57,7 +57,7 @@ interface RecordWastePantryItemModalProps {
 export const RecordWastePantryItemModal: React.FC<
   RecordWastePantryItemModalProps
 > = ({ visible, pantryItemId, batch = null, onClose, onConfirm }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   return (
     <PantryActionModal
       visible={visible}
@@ -96,7 +96,7 @@ const WasteForm: React.FC<WasteFormProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const {
     control,
     handleSubmit,
@@ -175,7 +175,7 @@ const WasteFields: React.FC<{
   shared: PantryActionSharedState;
   wasteReasonOptions: Array<{ label: string; value: WasteReason }>;
 }> = ({ control, sent, shared, wasteReasonOptions }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pantry');
   const {
     field: { ref: amountRef, ...amount },
     fieldState: amountState,

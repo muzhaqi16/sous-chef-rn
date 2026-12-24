@@ -21,13 +21,15 @@ import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { kitTestIDs } from '#components/testIDs';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
 import { SearchResults, type SearchResultsProps } from '../SearchResults';
+
+const t = translateIn('barcode');
 
 /** The counting units the device holds: a scan is counted in a piece. */
 const COUNT: UnitType = 'COUNT';

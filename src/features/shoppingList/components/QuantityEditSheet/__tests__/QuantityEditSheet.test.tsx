@@ -10,7 +10,9 @@ import {
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { QuantityEditSheet } from '../QuantityEditSheet';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
+
+const t = translateIn('shoppingList');
 
 type QuantityEditSheetProps = React.ComponentProps<typeof QuantityEditSheet>;
 type QuantityEditSheetItem = NonNullable<QuantityEditSheetProps['item']>;
@@ -64,7 +66,7 @@ describe('QuantityEditSheet', () => {
 
   it('renders the header with Edit Quantity title', () => {
     renderOnDevice(<QuantityEditSheet {...defaultProps} />);
-    expect(screen.getByText('Edit Quantity')).toBeTruthy();
+    expect(screen.getByText('Edit quantity')).toBeTruthy();
   });
 
   it('renders Quantity and Unit section labels', () => {
@@ -169,7 +171,7 @@ describe('QuantityEditSheet', () => {
 
   it('shows nothing without a line', () => {
     renderOnDevice(<QuantityEditSheet {...defaultProps} item={null} />);
-    expect(screen.queryByText('Edit Quantity')).toBeNull();
+    expect(screen.queryByText('Edit quantity')).toBeNull();
   });
 
   it('shows 0 when quantityInput is empty', () => {
@@ -180,7 +182,7 @@ describe('QuantityEditSheet', () => {
 
   it('holds Save while the save is in flight', () => {
     renderOnDevice(<QuantityEditSheet {...defaultProps} loading={true} />);
-    expect(screen.getByText('Edit Quantity')).toBeTruthy();
+    expect(screen.getByText('Edit quantity')).toBeTruthy();
     expect(saveButton()).toBeDisabled();
   });
 
@@ -445,7 +447,7 @@ describe('QuantityEditSheet', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.queryByText('Edit Quantity')).toBeNull();
+    expect(screen.queryByText('Edit quantity')).toBeNull();
     view.rerender(<QuantityEditSheet {...defaultProps} visible />);
 
     expect(screen.getByText('2')).toBeTruthy();

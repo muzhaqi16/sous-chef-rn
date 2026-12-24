@@ -15,8 +15,9 @@ import {
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { hardwareBack } from '#/test-utils/hardwareBack';
+import { inOneBatch } from '#/test-utils/inOneBatch';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { ErrorCode, Priority, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -35,6 +36,8 @@ import { SearchStoresDocument } from '#operations/store/store.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
 import { isRecord } from '#utils/isRecord';
+
+const t = translateIn('shoppingList');
 
 const NAME = shoppingListTestIDs.addSheetNameInput;
 const QUANTITY = shoppingListTestIDs.addSheetQuantityInput;
@@ -100,10 +103,16 @@ function renderStep({
 }: Step = {}) {
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
   renderOnDevice(
-    <Sheet visible onDismiss={() => undefined} snapPoints={['90%']}>
+    <Sheet
+      visible
+      headerFromContent
+      onDismiss={() => undefined}
+      snapPoints={['90%']}
+    >
       <ShoppingListDetailsStep
         shoppingListId="list-1"
         prefilledItemName={prefilledItemName}
+        leading="close"
         onClose={onClose}
         onSuccess={onSuccess}
       />
@@ -165,6 +174,23 @@ describe('the details step', () => {
     expect(
       screen.queryByTestId(catalogTestIDs.autocompleteSearch(NAME)),
     ).toBeNull();
+  });
+
+  it('asks for the name, category, amount and package size, then the rest', () => {
+    renderStep();
+
+    const tree = JSON.stringify(screen.toJSON());
+    const at = [
+      t('labels.itemName'),
+      t('labels.category'),
+      t('labels.quantity'),
+      t('labels.unit'),
+      t('labels.netWeight'),
+      t('labels.brand'),
+      t('labels.notes'),
+    ].map(label => tree.indexOf(`"${label}`));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('adds a line with all it was given, and closes', async () => {
@@ -229,6 +255,24 @@ describe('the details step', () => {
       categoryName: 'Dairy',
     });
     expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds what is in the fields when Save follows the typing at once', async () => {
+    const server = renderStep({ server: addTaken() });
+
+    await inOneBatch(() => {
+      fireEvent.changeText(screen.getByTestId(NAME), 'Oat milk');
+      fireEvent.changeText(screen.getByTestId(QUANTITY), '2');
+      fireEvent.press(
+        screen.getByTestId(shoppingListTestIDs.addSheetSubmitButton),
+      );
+    });
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(sentLine(server)).toMatchObject({
+      item: { inline: { name: 'Oat milk' } },
+      quantity: { value: '2' },
+    });
   });
 
   it('sends a unit typed as the unit it names, by id', async () => {

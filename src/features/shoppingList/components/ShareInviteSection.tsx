@@ -22,7 +22,10 @@ import {
 } from './shareInviteFormConfig';
 import { reportValidationErrors } from '#utils/validation/common';
 
-const buildRoleOptions = (t: Translate, roles: readonly CollaboratorRole[]) =>
+const buildRoleOptions = (
+  t: Translate<'shoppingList'>,
+  roles: readonly CollaboratorRole[],
+) =>
   roles.map(role => ({
     key: role,
     icon: ROLE_PERMISSIONS[role].icon,
@@ -40,7 +43,7 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
   listId,
   roles,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('shoppingList');
   const roleOptions = buildRoleOptions(t, roles);
 
   const { control, handleSubmit, resetField } = useForm<ShareInviteFormValues>({

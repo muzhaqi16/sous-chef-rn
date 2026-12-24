@@ -120,7 +120,7 @@ const useVotedReviews = (): ReadonlySet<string> =>
  * a failure is told as a toast.
  */
 export function useRecipeReviewData(recipeId: string) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('recipes');
   const { cache } = useApolloClient();
   const userId = useUserId();
   const held = useHeldReviews(recipeId);

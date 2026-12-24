@@ -6,10 +6,12 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { ConvertExpiredPantryItemToWasteDocument } from '#features/pantry/graphql/pantry.generated';
-import { t } from '#i18n';
+import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import { useConvertExpiredToWaste } from '../useConvertExpiredToWaste';
+
+const t = translateIn('pantry');
 
 const onSuccess = jest.fn();
 
