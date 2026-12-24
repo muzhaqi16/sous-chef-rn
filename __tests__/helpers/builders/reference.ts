@@ -15,6 +15,7 @@ import {
   withoutNamedReference,
 } from '../listRowSeed';
 import { completeRow } from '../scopeRowSeed';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import type { Seed } from './seed';
 
 /** A row as a test states it: its id, and only what the test reads. */
@@ -138,3 +139,12 @@ export const theUnits = (...symbols: readonly string[]): Seed =>
   theReference({
     units: symbols.map(symbol => ({ id: unitIdOf(symbol), symbol })),
   });
+
+/** The device does not hold a unit that seeds before this one named. */
+export const withoutUnit = (symbol: string): Seed => ({
+  land() {
+    heldReplicaWrites()?.applyServer({
+      removed: [{ table: tableOf('Unit'), id: unitIdOf(symbol) }],
+    });
+  },
+});

@@ -310,6 +310,7 @@ const stack = (
   createdAt: '2026-12-01T12:00:00.000Z',
   storageState: 'AMBIENT',
   storageLocationType: null,
+  itemStorageState: 'AMBIENT',
   wasPastDateWhenFrozen: false,
   ...fields,
 });

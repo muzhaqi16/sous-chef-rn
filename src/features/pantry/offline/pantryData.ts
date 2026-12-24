@@ -440,6 +440,9 @@ export function packagesSeenOf(pantryItemId: string): readonly string[] | null {
   return inUse.length > 0 ? inUse.map(({ id }) => id) : null;
 }
 
+/** The API's cap on the packages a date edit names: past it, it dates them all. */
+const PACKAGES_PER_DATE_EDIT = 100;
+
 /** What an edit knows beyond the changes themselves. */
 interface EditContext {
   /** What undoing a freeze shows until the server restores the same dates. */
@@ -506,7 +509,10 @@ export function useUpdatePantryItem() {
         input: {
           ...input,
           ...(changes.expiresOn !== undefined &&
-            packagesSeen && { expiresOnBatchIds: [...packagesSeen] }),
+            packagesSeen &&
+            packagesSeen.length <= PACKAGES_PER_DATE_EDIT && {
+              expiresOnBatchIds: [...packagesSeen],
+            }),
           id,
           version: stack.version,
         },

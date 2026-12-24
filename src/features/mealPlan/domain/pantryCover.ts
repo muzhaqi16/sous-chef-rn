@@ -61,6 +61,7 @@ export type HeldStack = StackContents &
     | 'createdAt'
     | 'storageState'
     | 'storageLocationType'
+    | 'itemStorageState'
     | 'wasPastDateWhenFrozen'
   >;
 

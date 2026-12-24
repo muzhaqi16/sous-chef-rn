@@ -33,9 +33,13 @@ type AmountLeft = StackRow['amountLeft'];
 export const storageOf = ({
   storageState,
   storageLocation,
-}: Pick<StackRow, 'storageState' | 'storageLocation'>): StackStorage => ({
+  item,
+}: Pick<StackRow, 'storageState' | 'storageLocation'> & {
+  item: Pick<StackRow['item'], 'storageState'>;
+}): StackStorage => ({
   storageState,
   storageLocationType: storageLocation?.type ?? null,
+  itemStorageState: item.storageState,
 });
 
 /** Portions left at `left`, in the portion unit the row counts them in. */

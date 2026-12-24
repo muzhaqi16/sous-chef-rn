@@ -37,6 +37,7 @@ const milk = {
   activeBatchCount: 0,
   storageState: 'REFRIGERATED' as const,
   storageLocationType: null,
+  itemStorageState: 'AMBIENT' as const,
   wasPastDateWhenFrozen: false,
 };
 

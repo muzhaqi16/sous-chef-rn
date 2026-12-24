@@ -178,11 +178,15 @@ export interface PantryItemSeed {
   earliestBatchExpiresOn?: string | null;
   /** The name of the location it is kept in. */
   storageLocation?: string | null;
+  /** What kind of place that is; a pantry shelf unless said. */
+  storageLocationType?: StorageType;
   /** The name of the store it was bought at. */
   storeName?: string | null;
   /** The name of its brand. */
   brand?: string | null;
   storageState?: StorageState;
+  /** How its catalog item is normally kept; on a shelf unless said. */
+  itemStorageState?: StorageState;
   condition?: ItemCondition;
   storageNotes?: string | null;
   tags?: readonly string[];
@@ -463,6 +467,7 @@ const itemFields = (stack: PantryItemSeed) => {
         ...rendition,
       })),
       shelfLifeDays: stack.shelfLifeDays ?? null,
+      storageState: stack.itemStorageState ?? 'AMBIENT',
       ...catalogFields(itemId, stack),
     },
   };
@@ -577,6 +582,7 @@ const stackFields = (item: PantryItemSeed) => {
           __typename: 'StorageLocation',
           id: `location-${item.storageLocation}`,
           name: item.storageLocation,
+          type: item.storageLocationType ?? 'PANTRY_SHELF',
         }
       : null,
     ...keptFields(item),

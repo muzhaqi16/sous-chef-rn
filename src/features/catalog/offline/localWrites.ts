@@ -29,14 +29,22 @@ import {
   type UsualStoreFields,
 } from '#entities/store/storeRows.generated';
 import { eq } from 'drizzle-orm';
+import { todayKey } from '#utils/dateUtils';
 import {
+  BatchStatus,
   EntryImageSource,
   ImageKind,
   ItemImageStatus,
   UsualStoreSource,
 } from '#graphql/generated/schemaTypes';
 import { DeleteHomeItemPhotoDocument } from '#features/catalog/hooks/useEntryPhoto.generated';
+import { activePackagesOf } from '#entities/pantryItem/packageRows';
 import {
+  datesOnceMoved,
+  showMovedDates,
+} from '#entities/pantryItem/storageMoves';
+import {
+  PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
   pantryItemRows,
   pantryRows,
@@ -92,6 +100,10 @@ export type LocationFieldsInputs = {
   baseline?: RowFields;
   /** The stacks kept there as the write was made, which show its name. */
   stackIds?: string[];
+  /** Their packages in use, whose dates a new type can move. */
+  packageIds?: string[];
+  /** The day it was made, which food out of a freezer is dated from. */
+  today?: string;
 };
 
 /** The stacks kept in location `id`. */
@@ -358,13 +370,18 @@ const editedLocationRows: RowMutator<LocationFieldsInputs> = {
     const id = inputIdOf(variables);
     const row = id ? read.read(STORAGE_LOCATION_TABLE, id) : null;
     if (!row) return {};
+    const stackIds = stacksIn(read, row.id).map(stack => stack.id);
     return {
       // What the person saw: a stale edit is compared with it (`conflictOutcome`).
       baseline: { ...row },
-      stackIds: stacksIn(read, row.id).map(stack => stack.id),
+      stackIds,
+      packageIds: stackIds.flatMap(stackId =>
+        activePackagesOf(read, stackId).map(batch => batch.id),
+      ),
+      today: todayKey(),
     };
   },
-  apply: (edit, { inputs: { id, fields } }) => {
+  apply: (edit, { inputs: { id, fields, today } }) => {
     edit.patch(
       STORAGE_LOCATION_TABLE,
       id,
@@ -374,21 +391,48 @@ const editedLocationRows: RowMutator<LocationFieldsInputs> = {
     for (const stack of stacksIn(edit, id)) {
       if (showsAsIs(stack.storageLocation, storageLocation)) continue;
       edit.patch(PANTRY_ITEM_TABLE, stack.id, { storageLocation });
+      const moved = datesOnceMoved(
+        stack,
+        { ...stack, storageLocation },
+        activePackagesOf(edit, stack.id),
+        today,
+      );
+      if (moved) showMovedDates(edit, stack.id, moved);
     }
   },
-  // Its answer states the location, not the stacks that show its name.
-  commit: (read, { inputs: { id, stackIds = [] } }) => {
+  // Its answer states the location, not the stacks that show its name, nor the
+  // dates they take as it becomes a freezer or stops being one.
+  commit: (read, { inputs: { id, stackIds = [], packageIds = [], today } }) => {
     const storageLocation = heldStorageLocation(read, id);
+    const packages = packageIds.flatMap(
+      packageId => read.read(PANTRY_ITEM_BATCH_TABLE, packageId) ?? [],
+    );
     return stackIds.flatMap(stackId => {
-      const copy = read.read(PANTRY_ITEM_TABLE, stackId)?.storageLocation;
-      return copy?.id === id && !showsAsIs(copy, storageLocation)
-        ? [
-            {
-              table: PANTRY_ITEM_TABLE.name,
-              row: { id: stackId, storageLocation },
-            },
-          ]
-        : [];
+      const stack = read.read(PANTRY_ITEM_TABLE, stackId);
+      const copy = stack?.storageLocation;
+      if (!stack || copy?.id !== id || showsAsIs(copy, storageLocation)) {
+        return [];
+      }
+      const moved = datesOnceMoved(
+        stack,
+        { ...stack, storageLocation },
+        packages.filter(
+          batch =>
+            batch.pantryItemId === stackId &&
+            batch.status === BatchStatus.Active,
+        ),
+        today,
+      );
+      return [
+        {
+          table: PANTRY_ITEM_TABLE.name,
+          row: { id: stackId, storageLocation, ...moved?.stack },
+        },
+        ...(moved?.packages ?? []).map(({ id: packageId, dates }) => ({
+          table: PANTRY_ITEM_BATCH_TABLE.name,
+          row: { id: packageId, ...dates },
+        })),
+      ];
     });
   },
 };

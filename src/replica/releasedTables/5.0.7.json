@@ -418,6 +418,7 @@
           "shownNutrition.typicalOf.id",
           "shownNutrition.typicalOf.name",
           "shownNutrition.typicalOf.version",
+          "storageState",
           "version"
         ]
       },

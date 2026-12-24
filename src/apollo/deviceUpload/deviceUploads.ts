@@ -26,6 +26,8 @@ export interface UploadAnswer {
 /** One mutation a row is sent as; its pair stays typed inside `run`. */
 export interface UploadSend {
   operation: string;
+  /** The row a detail makes, where it is one of its own: refused, that row isn't added. */
+  makes?: UploadedRowRef;
   run(context: Record<string, unknown>): Promise<UploadAnswer>;
 }
 

@@ -553,16 +553,15 @@ describe('discarding what has expired', () => {
       offered: true,
     },
     {
-      // The server refuses a guess until two days after it.
+      // The server takes a guess on its day of grace, before it marks it.
       why: 'a guessed date passed only yesterday',
       stack: {
         ...MILK,
-        condition: 'EXPIRED',
         expiryKind: 'PERISHABLE_ESTIMATE',
         expiresOn: day(-1),
         earliestBatchExpiresOn: day(-1),
       },
-      offered: false,
+      offered: true,
     },
     {
       why: 'it expires today',
@@ -600,7 +599,7 @@ describe('discarding what has expired', () => {
       when: 'is a guess a day past',
       expiresOn: day(-1),
       expiryKind: 'PERISHABLE_ESTIMATE',
-      offered: false,
+      offered: true,
     },
   ])(
     'is offered when an active batch $when: $offered',

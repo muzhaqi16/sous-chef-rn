@@ -18,6 +18,7 @@ export type DinnerStack = Pick<
   | 'expiryKind'
   | 'storageState'
   | 'storageLocationType'
+  | 'itemStorageState'
   | 'wasPastDateWhenFrozen'
 >;
 

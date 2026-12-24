@@ -57,6 +57,7 @@ interface PantryItemQuantitySectionProps {
     | 'name'
     | 'storageState'
     | 'storageLocationType'
+    | 'itemStorageState'
     | 'expiresOn'
     | 'expiryKind'
     | 'ifFrozenExpiresOn'

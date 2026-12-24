@@ -60,6 +60,8 @@ const ENUM_DEFAULTS = {
   // The API's own answer for a line or item no category places.
   'ShoppingListItem.storeDepartment': 'OTHER',
   'Item.storeDepartment': 'OTHER',
+  // The API's own answer for an item nothing says how to keep.
+  'Item.storageState': 'AMBIENT',
   // "MANUAL unless a flow that adds lines set it"; such a flow states its own.
   'ShoppingListItemSource.addedContext': 'MANUAL',
   // "USER_CREATED when it came from no external source": every local create.

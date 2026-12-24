@@ -87,8 +87,15 @@ export const estimateKindOf = (days: number): ExpiryKind =>
   days <= PERISHABLE_WITHIN_DAYS ? 'PERISHABLE_ESTIMATE' : 'LONG_LIFE_ESTIMATE';
 
 /**
- * Whether a date is past, as the API discards by it: a stated one from the next
- * day, a guess of either kind once its day of grace is over too.
+ * Whether the API discards a package of this date with its stack's expired
+ * stock: a guess goes on its day of grace too, as the person has asked.
+ */
+export const isDiscardedOn = (expiresOn: string, today: string): boolean =>
+  daysUntilExpiry(expiresOn, today) < 0;
+
+/**
+ * Whether a date is past, as the API marks food expired: a stated one from the
+ * next day, a guess of either kind once its day of grace is over too.
  */
 export const hasPassed = (
   expiresOn: string,

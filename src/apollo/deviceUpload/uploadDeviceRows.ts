@@ -236,12 +236,26 @@ export async function uploadDeviceRows(
   const refused = new Set(
     notAdded.filter(({ part }) => part !== 'details').map(keyOf),
   );
+  const nameMissing = (
+    { upload, row, step: { table, id } }: PlannedStep,
+    missing: 'row' | 'details',
+  ) => {
+    const ref = { table, id };
+    if (missing === 'row') refused.add(keyOf(ref));
+    if (isNamed(ref)) return;
+    notAdded.push({
+      ...ref,
+      label: upload.label(row, context),
+      ...(missing === 'details' && { part: missing }),
+    });
+  };
   const report = (answered: number, state: UploadState) =>
     run.onProgress({ answered, total: planned.length, state });
 
   report(resumed, 'sending');
-  for (const [index, { upload, row, step }] of planned.entries()) {
+  for (const [index, planning] of planned.entries()) {
     if (index < resumed) continue;
+    const { upload, row, step } = planning;
     const ref = { table: step.table, id: step.id };
     const finishing = step.phase === 'finish';
     // A row already named isn't finished, nor a part of one sent; a row
@@ -255,21 +269,21 @@ export async function uploadDeviceRows(
       : upload.sends(row, context);
     const leavesOut = sends.create === null && sends.details.length === 0;
     const isSkipped = named || leavesOut;
-    const missing = isSkipped
-      ? null
+    const { missing, notMade }: SentRow = isSkipped
+      ? { missing: null, notMade: [] }
       : blocked
-      ? 'row'
+      ? { missing: 'row', notMade: [] }
       : await sendRow(run, sends, stepKeyOf(step), state =>
           report(index, state),
         );
-    if (missing === 'row') refused.add(keyOf(ref));
-    else if (!isSkipped && !finishing) added += 1;
-    if (missing && !isNamed(ref)) {
-      notAdded.push({
-        ...ref,
-        label: upload.label(row, context),
-        ...(missing === 'details' && { part: missing }),
-      });
+    if (missing !== 'row' && !isSkipped && !finishing) added += 1;
+    if (missing) nameMissing(planning, missing);
+    for (const made of notMade) {
+      const its = planned.find(
+        other =>
+          other.step.phase === 'create' && keyOf(other.step) === keyOf(made),
+      );
+      if (its) nameMissing(its, 'row');
     }
     run.savePosition({ after: step, added, notAdded });
     report(index + 1, 'sending');
@@ -302,20 +316,31 @@ function heldRows(run: UploadRun): {
   };
 }
 
-/** Sends what a row is made of; answers with what the server refused of it for good. */
+/** What the server refused for good of a row, and the rows of their own it would have made. */
+interface SentRow {
+  missing: 'row' | 'details' | null;
+  notMade: readonly UploadedRowRef[];
+}
+
+/** Sends what a row is made of. */
 async function sendRow(
   run: UploadRun,
   { create, details }: RowSends,
   rowKey: string,
   onState: (state: UploadState) => void,
-): Promise<'row' | 'details' | null> {
-  if (create && !(await isTaken(run, create, rowKey, onState))) return 'row';
-  let missing: 'details' | null = null;
+): Promise<SentRow> {
+  if (create && !(await isTaken(run, create, rowKey, onState))) {
+    return { missing: 'row', notMade: [] };
+  }
+  let missing: SentRow['missing'] = null;
+  const notMade: UploadedRowRef[] = [];
   for (const [index, detail] of details.entries()) {
     const taken = await isTaken(run, detail, `${rowKey}:${index + 1}`, onState);
-    if (!taken) missing = 'details';
+    if (taken) continue;
+    if (detail.makes) notMade.push(detail.makes);
+    else missing = 'details';
   }
-  return missing;
+  return { missing, notMade };
 }
 
 /** Sends one mutation until the server takes it, or refuses it for good. */

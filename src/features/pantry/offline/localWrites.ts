@@ -4,8 +4,6 @@
  * it cannot state.
  */
 import type { OperationVariables } from '@apollo/client';
-import { addDaysToKey } from '#domain/dateKey';
-import { daysUntilExpiry, estimateKindOf, hasPassed } from '#domain/expiry';
 import type { Money } from '#domain/money';
 import { and, eq, ne } from 'drizzle-orm';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
@@ -96,6 +94,7 @@ import {
   completeLocalStack,
 } from '#entities/pantryItem/localStackRow';
 import {
+  activePackagesOf,
   addPackage,
   discardExpiredPackages,
   drawPackages,
@@ -106,6 +105,16 @@ import {
   restatePackages,
   wastePackage,
 } from '#entities/pantryItem/packageRows';
+import {
+  datesOnceMoved,
+  freezerDateBeside,
+  goodAgain,
+  NO_STILL_GOOD,
+  NO_THAWED_DATE,
+  packageOnceMoved,
+  showMovedDates,
+  type DateFields,
+} from '#entities/pantryItem/storageMoves';
 import { figureIn, unitRef } from '#entities/unit/unitData';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { soonestDated } from '#entities/pantryItem/domain/packages';
@@ -275,27 +284,19 @@ const packageDates = (
     batches.map(({ id, expiresOn }) => [packageDateName(id), expiresOn]),
   );
 
-const CONFLICT_BATCHES =
-  'batchesConnection' satisfies keyof PantryItemConflict_PantryItemFragment;
-
 /** The packages in use, as the conflict read states them. */
-function batchesStatedIn(row: RowFields) {
-  const page = row[CONFLICT_BATCHES];
-  const edges: unknown = isRecord(page) ? page.edges : null;
-  return Array.isArray(edges)
-    ? edges.flatMap((edge: unknown) => {
-        const node = isRecord(edge) ? edge.node : null;
-        return isRecord(node) && typeof node.id === 'string'
-          ? [{ id: node.id, expiresOn: node.expiresOn }]
-          : [];
-      })
-    : [];
-}
+const batchesStatedIn = ({
+  batchesConnection,
+}: PantryItemConflict_PantryItemFragment) =>
+  batchesConnection.edges.map(({ node }) => node);
 
 const pantryRowConflict: ConflictRead<PantryRowInputs> = {
   typename: 'PantryItem',
   query: PantryItemForConflictDocument,
-  compared: row => ({ ...row, ...packageDates(batchesStatedIn(row)) }),
+  compared: (row: PantryItemConflict_PantryItemFragment) => ({
+    ...row,
+    ...packageDates(batchesStatedIn(row)),
+  }),
   changed: (
     { fields: { packageSize, expiresOn, ...fields }, datedPackages = [] },
     row,
@@ -339,17 +340,6 @@ function datedBatchesOf(
 }
 
 type PantryRowEdits = EntityFieldsInputs<PantryItemRow>['fields'];
-
-type DateFields =
-  | 'expiresOn'
-  | 'expiryKind'
-  | 'ifFrozenExpiresOn'
-  | 'ifFrozenExpiryKind'
-  | 'ifThawedDaysLeft'
-  | 'ifThawedExpiryKind'
-  | 'wasPastDateWhenFrozen'
-  | 'willLoseDateIfFrozen'
-  | 'willLoseDateIfThawed';
 
 /** A stack's dates and its packages', as they were before a freeze. */
 export type DatesBeforeFreeze = {
@@ -531,12 +521,6 @@ const createItemRows: RowMutator<CreateItemInputs & CompletedStack> = {
   },
 };
 
-/** No stock past its date: what had expired is good again, as the server re-reads it. */
-const goodAgain = (stack: PantryItemFields): Partial<PantryItemFields> =>
-  stack.condition === ItemCondition.Expired
-    ? { condition: ItemCondition.Good }
-    : {};
-
 /** A figure and the unit it is in, as an edit states them. */
 const sizeIn = (stated: unknown) =>
   isRecord(stated) &&
@@ -588,142 +572,6 @@ function repackOwned(
     },
     before.updatedAt,
   );
-}
-
-type RowDates = Pick<PantryItemRow, DateFields>;
-
-/** Nothing left to say about the freezer: the date holds wherever it is kept. */
-const NO_FREEZER_DATE = {
-  ifFrozenExpiresOn: null,
-  ifFrozenExpiryKind: null,
-  willLoseDateIfFrozen: false,
-};
-const NO_THAWED_DATE = {
-  ifThawedDaysLeft: null,
-  ifThawedExpiryKind: null,
-  willLoseDateIfThawed: false,
-  wasPastDateWhenFrozen: false,
-};
-/** Out of the freezer, only the API says how far a Still good may go. */
-const NO_STILL_GOOD = { stillGoodStepDays: null, stillGoodKind: null };
-
-/**
- * A row's dates in the freezer, as the API states them ahead; null where the
- * move leaves its date alone. What it had left is kept for when it thaws.
- */
-function datesOnceFrozen(
-  row: RowDates,
-  today: string | undefined,
-): Partial<RowDates> | null {
-  const { expiresOn, expiryKind, ifFrozenExpiresOn, ifFrozenExpiryKind } = row;
-  if (expiresOn && today && hasPassed(expiresOn, expiryKind, today)) {
-    return { wasPastDateWhenFrozen: true };
-  }
-  if (!ifFrozenExpiresOn && !row.willLoseDateIfFrozen) return null;
-  const left = expiresOn && today ? daysUntilExpiry(expiresOn, today) : null;
-  return {
-    expiresOn: ifFrozenExpiresOn,
-    expiryKind: ifFrozenExpiryKind,
-    ...NO_FREEZER_DATE,
-    ifThawedDaysLeft: left,
-    ifThawedExpiryKind: left === null ? null : estimateKindOf(left),
-    willLoseDateIfThawed: !expiresOn && !!ifFrozenExpiresOn,
-  };
-}
-
-/** A package with the date it takes in the freezer. */
-function frozenPackage(
-  edit: RowEdit,
-  batch: PantryItemBatchRow,
-  today: string | undefined,
-): PantryItemBatchRow {
-  const dates = datesOnceFrozen(batch, today);
-  if (!dates) return batch;
-  edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-    ...dates,
-    ...('expiresOn' in dates && { isExpiryManual: false }),
-  });
-  return { ...batch, ...dates };
-}
-
-/** The dates a stack and its packages take in the freezer. */
-function frozenRows(
-  edit: RowEdit,
-  before: PantryItemFields,
-  active: readonly PantryItemBatchRow[],
-  today: string | undefined,
-): void {
-  for (const batch of active) frozenPackage(edit, batch, today);
-  const dates = datesOnceFrozen(before, today);
-  if (!dates) return;
-  edit.patch(PANTRY_ITEM_TABLE, before.id, {
-    ...dates,
-    ...('expiresOn' in dates && {
-      ...(before.earliestBatchExpiresOn !== null && {
-        earliestBatchExpiresOn: dates.expiresOn,
-      }),
-      ...goodAgain(before),
-    }),
-  });
-}
-
-/** A row's dates out of the freezer, counted from the day it leaves. */
-function datesOnceThawed(
-  row: RowDates,
-  today: string,
-): Partial<RowDates> | null {
-  const { ifThawedDaysLeft, ifThawedExpiryKind, willLoseDateIfThawed } = row;
-  if (ifThawedDaysLeft !== null) {
-    return {
-      expiresOn: addDaysToKey(today, ifThawedDaysLeft),
-      expiryKind: ifThawedExpiryKind,
-    };
-  }
-  return willLoseDateIfThawed ? { expiresOn: null, expiryKind: null } : null;
-}
-
-/** A package with the date it takes out of the freezer. */
-function thawedPackage(
-  edit: RowEdit,
-  batch: PantryItemBatchRow,
-  today: string,
-): PantryItemBatchRow {
-  const dates = datesOnceThawed(batch, today);
-  edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-    ...dates,
-    ...(dates && { isExpiryManual: false }),
-    ...NO_THAWED_DATE,
-  });
-  return { ...batch, ...dates, ...NO_THAWED_DATE };
-}
-
-/** The dates a stack and its packages take out of the freezer. */
-function thawedRows(
-  edit: RowEdit,
-  before: PantryItemFields,
-  active: readonly PantryItemBatchRow[],
-  today: string,
-): void {
-  const thawed = active.map(batch => thawedPackage(edit, batch, today));
-  const own = datesOnceThawed(before, today);
-  const soonest = soonestDated(thawed);
-  // The stack's own null says to read its packages.
-  const dates =
-    active.length > 0
-      ? {
-          expiresOn: soonest?.expiresOn ?? null,
-          expiryKind: soonest?.expiryKind ?? null,
-          earliestBatchExpiresOn: soonest?.expiresOn ?? null,
-        }
-      : own;
-  edit.patch(PANTRY_ITEM_TABLE, before.id, {
-    ...dates,
-    ...NO_THAWED_DATE,
-    ...NO_STILL_GOOD,
-    ...(dates &&
-      (!dates.expiresOn || dates.expiresOn >= today) &&
-      goodAgain(before)),
-  });
 }
 
 // A date edit moves the date of the batches it names, else of every active one,
@@ -783,37 +631,29 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
       return;
     }
     const expiresOn = expiryOf(variables);
-    // Moved within the freezer, or never in it, a stack keeps its dates.
-    const wasFrozen = isInFreezer(storageOf(before));
-    const isFrozen = isInFreezer(storageOf(stack));
-    if (expiresOn === undefined && wasFrozen === isFrozen) return;
-    const active = edit.select(
-      pantryItemBatchRows,
-      and(
-        eq(pantryItemBatchRows.pantryItemId, entity.id),
-        eq(pantryItemBatchRows.status, BatchStatus.Active),
-      ),
-    );
+    const active = activePackagesOf(edit, entity.id);
     if (expiresOn === undefined) {
-      if (isFrozen) frozenRows(edit, before, active, today);
-      else if (today) thawedRows(edit, before, active, today);
+      const moved = datesOnceMoved(before, stack, active, today);
+      if (moved) showMovedDates(edit, entity.id, moved);
       return;
     }
+    const wasFrozen = isInFreezer(storageOf(before));
+    const isFrozen = isInFreezer(storageOf(stack));
     const seen = datedBatchesOf(variables);
     const stated = { expiresOn, expiryKind: typedExpiryKind(expiresOn) };
     const dated = active.map(batch => {
-      if (seen && !seen.includes(batch.id)) {
-        // Added since, it takes only the date the move gives it.
-        if (wasFrozen === isFrozen || !today) return batch;
-        return isFrozen
-          ? frozenPackage(edit, batch, today)
-          : thawedPackage(edit, batch, today);
-      }
-      const dates = { ...stated, ...NO_THAWED_DATE };
-      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-        ...dates,
-        isExpiryManual: true,
-      });
+      const isSeen = !seen || seen.includes(batch.id);
+      // Added since, it takes only the date the move gives it.
+      if (!isSeen && (wasFrozen === isFrozen || !today)) return batch;
+      const dates = isSeen
+        ? {
+            ...stated,
+            ...NO_THAWED_DATE,
+            ...freezerDateBeside(batch, expiresOn, isFrozen),
+            isExpiryManual: true,
+          }
+        : packageOnceMoved(batch, isFrozen, today);
+      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, dates);
       return { ...batch, ...dates };
     });
     // A package added since may be the soonest, or frozen past its date.
@@ -824,6 +664,7 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, entity.id, {
       ...now,
       ...NO_THAWED_DATE,
+      ...freezerDateBeside(stack, now.expiresOn, isFrozen),
       ...(wasFrozen && !isFrozen && NO_STILL_GOOD),
       wasPastDateWhenFrozen: dated.some(batch => batch.wasPastDateWhenFrozen),
       ...(active.length > 0 && { earliestBatchExpiresOn: now.expiresOn }),
@@ -893,28 +734,20 @@ function stillGoodRows(
   move: NonNullable<StockCheckInputs['rows'][number]['stillGood']>,
   now: string,
 ): void {
-  const packages = edit
-    .select(
-      pantryItemBatchRows,
-      and(
-        eq(pantryItemBatchRows.pantryItemId, stack.id),
-        eq(pantryItemBatchRows.status, BatchStatus.Active),
-      ),
-    )
-    .map(batch => {
-      if (!batch.expiresOn || batch.expiresOn > move.today) return batch;
-      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-        expiresOn: move.expiresOn,
-        isExpiryManual: false,
-        expiryKind: move.expiryKind,
-        wasPastDateWhenFrozen: false,
-      });
-      return {
-        ...batch,
-        expiresOn: move.expiresOn,
-        expiryKind: move.expiryKind,
-      };
+  const packages = activePackagesOf(edit, stack.id).map(batch => {
+    if (!batch.expiresOn || batch.expiresOn > move.today) return batch;
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+      expiresOn: move.expiresOn,
+      isExpiryManual: false,
+      expiryKind: move.expiryKind,
+      wasPastDateWhenFrozen: false,
     });
+    return {
+      ...batch,
+      expiresOn: move.expiresOn,
+      expiryKind: move.expiryKind,
+    };
+  });
   const dated = soonestDated(packages) ?? move;
   edit.patch(PANTRY_ITEM_TABLE, stack.id, {
     expiresOn: dated.expiresOn,

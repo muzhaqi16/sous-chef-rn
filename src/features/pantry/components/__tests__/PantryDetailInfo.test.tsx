@@ -17,6 +17,7 @@ const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 const LITRES: Item = {
   storageState: 'REFRIGERATED',
   storageLocationType: null,
+  itemStorageState: 'AMBIENT',
   wasPastDateWhenFrozen: false,
   quantity: 2,
   heldQuantity: 2,
@@ -105,6 +106,22 @@ describe('PantryDetailInfo', () => {
       expiryKind: 'LABEL',
       kept: { storageState: 'AMBIENT', storageLocationType: 'FREEZER' },
       said: false,
+    },
+    {
+      days: -1,
+      expiryKind: 'LABEL',
+      kept: { storageState: 'AMBIENT', itemStorageState: 'FROZEN' },
+      said: false,
+    },
+    {
+      days: -1,
+      expiryKind: 'LABEL',
+      kept: {
+        storageState: 'AMBIENT',
+        storageLocationType: 'REFRIGERATOR',
+        itemStorageState: 'FROZEN',
+      },
+      said: true,
     },
     {
       days: 5,

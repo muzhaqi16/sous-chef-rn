@@ -44,7 +44,8 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
       onPress={
         disabledReason ? () => toastService.info(disabledReason) : onPress
       }
-      disabled={disabled}
+      // Pressable writes any non-null `disabled` over the state's own.
+      disabled={disabled || undefined}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={

@@ -4,6 +4,7 @@ import {
   type StorageType,
 } from '#graphql/generated/schemaTypes';
 import { addDaysToKey } from '#domain/dateKey';
+import { EXPIRING_SOON_DAYS } from '#domain/expiry';
 import { isExpired, isExpiringSoon } from './domain/stackExpiry';
 import { isLowOnStock } from './domain/stockDisplay';
 
@@ -11,9 +12,6 @@ import { isLowOnStock } from './domain/stockDisplay';
 // serves them to no one but an admin. They follow the API's
 // (`PantryItemAggregationRepository`, `pantryStatsBatch`) but for a guess a day
 // past its date, which counts as expiring, as its row reads.
-
-/** How far ahead an expiring stack's date may sit: the API's one window. */
-export const EXPIRING_SOON_DAYS = 7;
 
 /** What the counts read of a stack. */
 export interface CountedStack {
