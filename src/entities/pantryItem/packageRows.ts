@@ -4,7 +4,7 @@
  * server does for an account (`domain/packages.ts` has the rules).
  */
 import { and, eq, inArray } from 'drizzle-orm';
-import { hasPassed } from '#domain/expiry';
+import { isDiscardedOn } from '#domain/expiry';
 import type { Money } from '#domain/money';
 import { sameFood } from '#domain/sameFood';
 import { moneyOf } from '#entities/currency/moneyData';
@@ -21,7 +21,7 @@ import {
   UnitType,
   WasteReason,
 } from '#graphql/generated/schemaTypes';
-import type { RowEdit } from '#replica/rowWrites';
+import type { RowEdit, RowRead } from '#replica/rowWrites';
 import {
   countOf,
   drawFrom,
@@ -77,8 +77,12 @@ const batchesOf = (edit: RowEdit, stackId: string): BatchRow[] =>
     eq(pantryItemBatchRows.pantryItemId, stackId),
   );
 
-const activeOf = (edit: RowEdit, stackId: string): BatchRow[] =>
-  edit.select(
+/** A stack's packages in use. */
+export const activePackagesOf = (
+  read: Pick<RowRead, 'select'>,
+  stackId: string,
+): BatchRow[] =>
+  read.select(
     pantryItemBatchRows,
     and(
       eq(pantryItemBatchRows.pantryItemId, stackId),
@@ -262,7 +266,7 @@ function packaged(
   return {
     stack,
     units,
-    packages: activeOf(edit, stackId).map(batch =>
+    packages: activePackagesOf(edit, stackId).map(batch =>
       packageOf(stack, batch, units),
     ),
   };
@@ -277,7 +281,7 @@ function restack(
 ): void {
   const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
   if (!stack) return;
-  const active = activeOf(edit, stackId);
+  const active = activePackagesOf(edit, stackId);
   const packages = active.map(batch => packageOf(stack, batch, units));
   const stock = stackOf(packages);
   const inside: StackRow = {
@@ -640,7 +644,7 @@ export function wastePackage(
 }
 
 /**
- * Throws out the packages past their date by `today`; all of them where none is, but
+ * Throws out the packages dated before `today`; all of them where none is, but
  * the person marked the stack expired. The stack is spoiled once none is left.
  */
 export function discardExpiredPackages(
@@ -654,8 +658,7 @@ export function discardExpiredPackages(
   const { stack, packages, units } = held;
   const passed = packages.filter(
     ({ batch }) =>
-      batch.expiresOn !== null &&
-      hasPassed(batch.expiresOn, batch.expiryKind, today),
+      batch.expiresOn !== null && isDiscardedOn(batch.expiresOn, today),
   );
   const expired =
     passed.length === 0 && stack.condition === ItemCondition.Expired
@@ -733,7 +736,7 @@ export function restatePackages(
   const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
   if (!stack) return;
   const units = unitsReadIn(edit);
-  for (const batch of activeOf(edit, stackId)) {
+  for (const batch of activePackagesOf(edit, stackId)) {
     const held = snapStock(packageOf(stack, batch, units).held * factor);
     const cost = batch.unitPrice && moneyOf(batch.unitPrice.money);
     edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {

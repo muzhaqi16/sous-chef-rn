@@ -487,15 +487,14 @@ describe('discarding what has expired', () => {
 
     await discard(phone);
 
-    // A guess stays for its day of grace.
+    // A guess goes on its day of grace too.
     expect(stackOn(phone)).toMatchObject({
-      quantity: 4,
-      expiresOn: YESTERDAY,
+      quantity: 3,
+      expiresOn: TODAY,
       condition: 'GOOD',
       wasPastDateWhenFrozen: false,
     });
     expect(inUse(phone)).toEqual([
-      [1, YESTERDAY],
       [1, TODAY],
       [2, SOON],
     ]);

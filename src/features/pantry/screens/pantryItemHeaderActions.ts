@@ -1,6 +1,6 @@
 import type { TranslateFn } from '#i18n';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
-import { daysUntilExpiry, hasPassed } from '#domain/expiry';
+import { isDiscardedOn } from '#domain/expiry';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { PantryItemSheet } from '#features/pantry/components/PantryItemDetailSheets';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
@@ -12,11 +12,7 @@ import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDet
 interface PantryItemHeaderActionsOptions {
   item: Pick<
     PantryItemDetail,
-    | 'quantity'
-    | 'condition'
-    | 'earliestBatchExpiresOn'
-    | 'expiresOn'
-    | 'expiryKind'
+    'quantity' | 'condition' | 'earliestBatchExpiresOn' | 'expiresOn'
   >;
   batches: readonly PantryItemBatch[];
   today: string;
@@ -42,20 +38,17 @@ export function pantryItemHeaderActions({
   t,
 }: PantryItemHeaderActionsOptions): HeaderAction[] {
   // The EXPIRED flag can land a day late east of UTC, so the date decides too:
-  // the batches' dates, since the server discards only expired batches. It
-  // refuses a guess on its day of grace, whatever the flag says.
-  const { earliestBatchExpiresOn: earliest, expiryKind } = item;
-  const isStackPast = !!earliest && hasPassed(earliest, expiryKind, today);
-  const isInGrace =
-    !!earliest && !isStackPast && daysUntilExpiry(earliest, today) < 0;
+  // the batches' dates, since the server discards only batches past theirs.
   const hasExpiredBatches =
     (item.quantity > 0 &&
-      (isStackPast || (item.condition === 'EXPIRED' && !isInGrace))) ||
+      (item.condition === 'EXPIRED' ||
+        (!!item.earliestBatchExpiresOn &&
+          isDiscardedOn(item.earliestBatchExpiresOn, today)))) ||
     batches.some(
       batch =>
         batch.status === 'ACTIVE' &&
         !!batch.expiresOn &&
-        hasPassed(batch.expiresOn, batch.expiryKind, today),
+        isDiscardedOn(batch.expiresOn, today),
     );
   const added = actions.addToListStatus === 'success';
 

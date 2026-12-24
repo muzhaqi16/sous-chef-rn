@@ -1952,8 +1952,8 @@ input ConvertExpiredPantryItemToWasteInput {
   """The stack; the caller must be allowed to remove items from its pantry"""
   id: ID!
   """
-  The viewer's calendar date. A batch is expired from the day after a stated
-  expiry date, and from two days after an estimated one.
+  The viewer's calendar date. Every batch whose expiry date is before it is
+  written off, an estimated date's day of grace included.
   """
   today: LocalDate!
 }
@@ -10154,9 +10154,9 @@ type Mutation {
   ): ConfirmProfileImageUploadResult!
   """
   Waste a stack's expired stock, as one WASTE record with wasteReason
-  EXPIRED. A stack held in batches loses the batches whose expiry date has
-  passed by today (an estimate's from two days after it, a stated one's from the
-  next day), and the rest stay; a stack with no batches is wasted whole.
+  EXPIRED. A stack held in batches loses the batches whose expiry date is
+  before today, stated or estimated, and the rest stay; a stack with no batches
+  is wasted whole.
   The stack reads SPOILED once nothing is left of it, and the pantry's waste
   alert is sent either way. With batches and none expired, it is refused.
   """
@@ -12453,9 +12453,10 @@ type PantryItem {
   ifFrozenExpiryKind: ExpiryKind
   """
   The days expiresOn would be from the day the whole stack is moved out of the
-  freezer to the refrigerator: its soonest batch's (PantryItemBatch.ifThawedDaysLeft).
-  Null when the stack is not kept frozen, when the move clears expiresOn
-  (willLoseDateIfThawed), and when a batch keeps the date it has: read the batches.
+  freezer to the refrigerator: its soonest batch's (PantryItemBatch.ifThawedDaysLeft),
+  so -1 when that batch's date had only just passed as it was frozen. Null when the
+  stack is not kept frozen, when the move clears expiresOn (willLoseDateIfThawed), and
+  when a batch keeps the date it has: read the batches.
   """
   ifThawedDaysLeft: Int
   """
@@ -12735,10 +12736,11 @@ type PantryItemBatch {
   The days the batch would have left, counted from the day its stack is moved out
   of the freezer to the refrigerator, whichever day that is: what it had left when it
   was frozen, or its refrigerated life when it was added frozen, and no more than its
-  opened life when it was opened frozen. Moved out within a day of freezing, it gets
-  back the date it had. Null when the stack is not kept frozen, when the batch keeps
-  the date it has (past when frozen, or stated while frozen), when it would have no
-  date (willLoseDateIfThawed), and when it holds no stock.
+  opened life when it was opened frozen. It is -1 when the date had only just passed
+  as it was frozen, such as on an estimate's day of grace. Moved out within a day of
+  freezing, it gets back the date it had. Null when the stack is not kept frozen, when
+  the batch keeps the date it has (past when frozen, or stated while frozen), when it
+  would have no date (willLoseDateIfThawed), and when it holds no stock.
   """
   ifThawedDaysLeft: Int
   """
@@ -16628,8 +16630,8 @@ one.
 type RecipePantryMatch {
   """
   The ingredients covered only by counting expired stock, which a cook still
-  draws. Stock expires the day after its date, package by package; a
-  LONG_LIFE_ESTIMATE never expires it.
+  draws. Stock expires, package by package, the day after a stated date and
+  two days after a PERISHABLE_ESTIMATE; a LONG_LIFE_ESTIMATE never expires it.
   """
   expiredIngredients: [RecipeIngredient!]!
   """
@@ -20075,8 +20077,10 @@ enum SyncScopeKind {
   PANTRY
   """
   One recipe, with its ingredients and every review of it. Its author reaches
-  it whatever its status; while it is published, so does a person who saved
-  it or holds a live meal plan or template naming it.
+  it whatever its status. While it is published, so does a person who saved
+  it or holds a live meal plan or template naming it; while it is not, so do
+  the members of a home whose live plan or template names it, as long as its
+  author is a member there.
   """
   RECIPE
   """
