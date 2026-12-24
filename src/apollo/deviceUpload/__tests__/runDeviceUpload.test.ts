@@ -727,16 +727,38 @@ describe('sending the phone’s rows to an account', () => {
       expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
     });
 
-    it('names a package the account refuses by its food', async () => {
-      signedInWithPackages(
-        { batches: [EGGS_SOON, EGGS_LATER] },
-        refusingLater(accepting(), REFUSED),
-      );
+    it.each<{ kept: string; stack: Partial<PantryItemSeed> }>([
+      { kept: 'on the shelf', stack: {} },
+      {
+        kept: 'in the freezer, past its date when frozen',
+        stack: { storageState: 'FROZEN', wasPastDateWhenFrozen: true },
+      },
+    ])(
+      'names a package the account refuses by its food, $kept',
+      async ({ stack }) => {
+        const { wasPastDateWhenFrozen } = stack;
+        const server = refusingLater(accepting(), REFUSED).answers(
+          PantryItemUploadStateDocument,
+          {
+            pantryItem: { id: 'eggs', version: 2, storageState: 'FROZEN' },
+          },
+        );
+        signedInWithPackages(
+          {
+            ...stack,
+            batches: [
+              { ...EGGS_SOON, wasPastDateWhenFrozen },
+              { ...EGGS_LATER, wasPastDateWhenFrozen },
+            ],
+          },
+          server,
+        );
 
-      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
-        { table: 'pantry_item_batch', id: 'twelve', label: 'Eggs' },
-      ]);
-    });
+        await expect(runDeviceUpload(jest.fn())).resolves.toEqual([
+          { table: 'pantry_item_batch', id: 'twelve', label: 'Eggs' },
+        ]);
+      },
+    );
   });
 
   describe('a list the phone completed', () => {

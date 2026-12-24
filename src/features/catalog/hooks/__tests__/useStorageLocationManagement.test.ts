@@ -1,10 +1,17 @@
-import { act } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemBatchSeed,
+} from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import {
   aStorageLocation,
   storageLocationOnServer,
@@ -16,7 +23,14 @@ import {
   UpdateStorageLocationDocument,
 } from '#features/catalog/graphql/storageLocation.generated';
 import { useStorageLocationManagement } from '#features/catalog/hooks/useStorageLocationManagement';
+import { addDaysToKey } from '#domain/dateKey';
+import {
+  usePantryItem,
+  usePantryItemBatches,
+} from '#entities/pantryItem/pantryItemData';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { toastService } from '#services/toastService';
+import { todayKey } from '#utils/dateUtils';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 
 const HOME_ID = 'home-1';
@@ -28,6 +42,8 @@ const FRIDGE = aStorageLocation({
   sortOrder: 1,
 });
 const PANTRY = aStorageLocation({ id: 'loc-2', name: 'Pantry', sortOrder: 2 });
+
+const day = (days: number) => addDaysToKey(todayKey(), days);
 
 const REFUSAL = 'The server’s own words';
 
@@ -67,16 +83,18 @@ function renderManagement(
     homeId = HOME_ID,
     realLinks = false,
     locations = [FRIDGE, PANTRY],
+    pantries = [],
   }: {
     homeId?: string | null;
     realLinks?: boolean;
     locations?: StorageLocationSeed[];
+    pantries?: Seed[];
   } = {},
 ) {
   const { result } = renderHookOnDevice(
     () => useStorageLocationManagement(homeId ?? undefined),
     {
-      seed: [anAccount(), aHome({ id: HOME_ID, locations })],
+      seed: [anAccount(), aHome({ id: HOME_ID, locations }), ...pantries],
       link: server.link,
       realLinks,
     },
@@ -146,6 +164,84 @@ describe('useStorageLocationManagement', () => {
     });
     expect(location('loc-1')?.name).toBe('Cold room');
   });
+
+  it.each<{
+    from: StorageType;
+    to: StorageType;
+    dated: Partial<PantryItemBatchSeed>;
+    leaves: number;
+  }>([
+    {
+      from: 'REFRIGERATOR',
+      to: 'FREEZER',
+      dated: {
+        expiresOn: day(2),
+        expiryKind: 'PERISHABLE_ESTIMATE',
+        ifFrozenExpiresOn: day(90),
+        ifFrozenExpiryKind: 'LONG_LIFE_ESTIMATE',
+      },
+      leaves: 90,
+    },
+    {
+      from: 'FREEZER',
+      to: 'REFRIGERATOR',
+      dated: {
+        expiresOn: day(90),
+        expiryKind: 'LONG_LIFE_ESTIMATE',
+        ifThawedDaysLeft: 3,
+        ifThawedExpiryKind: 'PERISHABLE_ESTIMATE',
+      },
+      leaves: 3,
+    },
+  ])(
+    'dates the food kept there as it moves from $from to $to, before the server answers and after',
+    async ({ from, to, dated, leaves }) => {
+      const garage = aStorageLocation({
+        id: 'location-Garage',
+        name: 'Garage',
+        type: from,
+      });
+      const server = keepsEdit(new EdgeServer(), { ...garage, type: to }).holds(
+        UpdateStorageLocationDocument,
+      );
+      const { result } = renderManagement(server, {
+        locations: [FRIDGE, garage],
+        pantries: [
+          aPantry({
+            id: 'p1',
+            homeId: HOME_ID,
+            items: [
+              aPantryItem({
+                id: 'peas',
+                storageLocation: 'Garage',
+                storageLocationType: from,
+                ...dated,
+                batches: [aPantryItemBatch({ id: 'bag', ...dated })],
+              }),
+            ],
+          }),
+        ],
+      });
+      const peas = renderHook(() => ({
+        stack: usePantryItem('peas'),
+        packages: usePantryItemBatches('peas'),
+      })).result;
+      const dates = () => [
+        peas.current.stack?.expiresOn,
+        ...peas.current.packages.map(({ expiresOn }) => expiresOn),
+      ];
+
+      let saving: Promise<boolean> = Promise.resolve(false);
+      act(() => {
+        saving = result.current.updateLocation('location-Garage', { type: to });
+      });
+      expect(dates()).toEqual([day(leaves), day(leaves)]);
+
+      await server.release();
+      await act(() => saving);
+      expect(dates()).toEqual([day(leaves), day(leaves)]);
+    },
+  );
 
   it('sends a temperature, and a capacity with its unit, under the names the API takes', async () => {
     const server = keepsEdit(new EdgeServer(), {

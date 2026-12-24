@@ -145,6 +145,12 @@ const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
   pantryId: 'pantry-1',
   itemId: 'item-milk',
   itemName: 'Milk',
+  item: {
+    __typename: 'Item',
+    id: 'item-milk',
+    version: 1,
+    storageState: StorageState.Ambient,
+  },
   quantity: amount(4),
   heldQuantity: amount(4),
   activeBatchCount: 1,
@@ -521,6 +527,59 @@ describe('UpdatePantryItem', () => {
         ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
       });
       expect(stack('s-1')).toMatchObject({ wasPastDateWhenFrozen: true });
+    },
+  );
+
+  it.each([
+    {
+      dated: 'before the freezer would',
+      expiresOn: '2026-12-20',
+      storage: null,
+      ifFrozenExpiresOn: '2027-03-01',
+    },
+    {
+      dated: 'as late as the freezer would',
+      expiresOn: '2027-03-01',
+      storage: null,
+      ifFrozenExpiresOn: null,
+    },
+    {
+      dated: 'not at all',
+      expiresOn: null,
+      storage: null,
+      ifFrozenExpiresOn: null,
+    },
+    {
+      dated: 'as it goes in the freezer',
+      expiresOn: '2026-12-20',
+      storage: { storageState: StorageState.Frozen },
+      ifFrozenExpiresOn: null,
+    },
+  ])(
+    'says what freezing would still do to food the edit dates $dated: $ifFrozenExpiresOn',
+    ({ expiresOn, storage, ifFrozenExpiresOn }) => {
+      const freezes = {
+        ifFrozenExpiresOn: '2027-03-01',
+        ifFrozenExpiryKind: ExpiryKind.LongLifeEstimate,
+        willLoseDateIfFrozen: false,
+      };
+      land(
+        { storageState: StorageState.Refrigerated, ...freezes },
+        { 'b-1': freezes },
+      );
+      const write = writeOf(
+        UpdatePantryItemDocument,
+        { input: { id: 's-1', expiresOn, ...(storage && { storage }) } },
+        {
+          entity: { __typename: 'PantryItem', id: 's-1' },
+          fields: { expiresOn, ...storage },
+        },
+      );
+
+      showsAndHolds(write, () => {
+        expect(stack('s-1')).toMatchObject({ expiresOn, ifFrozenExpiresOn });
+        expect(batch('b-1')).toMatchObject({ expiresOn, ifFrozenExpiresOn });
+      });
     },
   );
 

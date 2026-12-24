@@ -341,7 +341,12 @@ function freezingSends(stack: StackRow, context: UploadContext): UploadSend[] {
   return [
     ...frozenPastDate(stack, packages)
       .filter(({ id }) => id !== opening?.id)
-      .map(pack => packageSendOf(stack, pack, context)),
+      .map(
+        (pack): UploadSend => ({
+          ...packageSendOf(stack, pack, context),
+          makes: { table: 'pantry_item_batch', id: pack.id },
+        }),
+      ),
     sendAtHeldVersion(
       stackState(stack.id),
       UpdatePantryItemDocument,

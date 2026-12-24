@@ -45,6 +45,7 @@ import { useTranslation } from '#i18n';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { heldReplica } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
+import { chunked } from '#utils/chunked';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
@@ -365,6 +366,9 @@ export function useEditLineFields() {
     );
 }
 
+/** The API's cap on the lines one removal names: more go in several. */
+const LINES_PER_REMOVAL = 200;
+
 /**
  * Taking lines off a list. They leave it at once; a refusal puts them back and
  * says why. Unlocked: the server ignores a line already gone, so a replay is
@@ -386,15 +390,16 @@ export function useRemoveListLines() {
         (await removeOne.send({ input: { id: lineId } }, { listId })).status,
       ),
     /** The lines named, never a filter: a replay removes none added since. */
-    removeLines: async (listId: string, lineIds: readonly string[]) =>
-      stands(
-        (
-          await removeMany.send(
-            { input: { shoppingListId: listId, ids: [...lineIds] } },
-            { listId },
-          )
-        ).status,
-      ),
+    removeLines: async (listId: string, lineIds: readonly string[]) => {
+      for (const ids of chunked(lineIds, LINES_PER_REMOVAL)) {
+        const { status } = await removeMany.send(
+          { input: { shoppingListId: listId, ids } },
+          { listId },
+        );
+        if (!stands(status)) return false;
+      }
+      return true;
+    },
   };
 }
 

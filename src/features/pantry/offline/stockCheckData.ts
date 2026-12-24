@@ -19,6 +19,7 @@ import {
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import { storageOf } from '#entities/pantryItem/stockRows';
 import type {
+  DatedStack,
   StackAnswer,
   StackToCheck,
   StockCheckChoice,
@@ -50,25 +51,25 @@ const toStackToCheck = (
   units: UnitIndex,
 ): StackToCheck | null => {
   const unit = unitOfRow(units, stack.trackingUnit);
-  return unit ? checkOf(stack, unit.symbol, units) : null;
+  return (
+    unit && {
+      ...datedStackOf(stack),
+      amountLeft: measureIn(units, stack.amountLeft),
+      unitSymbol: unit.symbol,
+      contents: stack.packageSize
+        ? {
+            unitId: stack.packageSize.unit.id,
+            unitSymbol: units.get(stack.packageSize.unit.id)?.symbol ?? '',
+          }
+        : null,
+    }
+  );
 };
 
-const checkOf = (
-  stack: PantryItemRow,
-  unitSymbol: string,
-  units: UnitIndex,
-): StackToCheck => ({
+const datedStackOf = (stack: PantryItemRow): DatedStack => ({
   id: stack.id,
   pantryId: stack.pantryId,
   name: stack.itemName,
-  amountLeft: measureIn(units, stack.amountLeft),
-  unitSymbol,
-  contents: stack.packageSize
-    ? {
-        unitId: stack.packageSize.unit.id,
-        unitSymbol: units.get(stack.packageSize.unit.id)?.symbol ?? '',
-      }
-    : null,
   expiresOn: stack.expiresOn,
   expiryKind: stack.expiryKind,
   heldQuantity: stack.heldQuantity.value,
@@ -99,14 +100,11 @@ export function useStacksLeftToCheck(
   );
 }
 
-/** Reads a stack as the device holds it now; null when not held whole. */
-export function useReadStackToCheck(): (id: string) => StackToCheck | null {
-  const units = useUnitIndex();
-  return id => {
-    const stack = heldRow(PANTRY_ITEM_TABLE, id);
-    return stack ? toStackToCheck(stack, units) : null;
-  };
-}
+/** What a Still good asks about, as the device holds it now; null when not held whole. */
+export const datedStackNow = (id: string): DatedStack | null => {
+  const stack = heldRow(PANTRY_ITEM_TABLE, id);
+  return stack && datedStackOf(stack);
+};
 
 /**
  * What the server records for an answer: an absolute count, never a delta, and

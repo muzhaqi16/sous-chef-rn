@@ -9,6 +9,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { withoutUnit } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
 import { addDaysToKey } from '#domain/dateKey';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
@@ -23,7 +24,10 @@ const t = translateIn('pantry');
 const day = (days: number) => addDaysToKey(todayKey(), days);
 
 /** Yogurt a day past its date. */
-function pastDate(over: Partial<PantryItemSeed> = {}) {
+function pastDate(
+  over: Partial<PantryItemSeed> = {},
+  lacks: readonly string[] = [],
+) {
   const server = new EdgeServer().answers(RecordPantryStockCheckDocument, {
     recordPantryStockCheck: null,
   });
@@ -54,6 +58,7 @@ function pastDate(over: Partial<PantryItemSeed> = {}) {
             }),
           ],
         }),
+        ...lacks.map(withoutUnit),
       ],
       link: server.link,
     },
@@ -110,21 +115,35 @@ it.each([
   expect(yogurt.alert).not.toHaveBeenCalled();
 });
 
-it.each([
+it.each<{
+  held: string;
+  packages: string[];
+  stated: { stillGoodDays?: number };
+  lacks?: string[];
+}>([
   { held: 'one package, by its own step', packages: ['b1'], stated: {} },
   {
     held: 'two, by the days shown',
     packages: ['b1', 'b2'],
     stated: { stillGoodDays: 4 },
   },
+  {
+    held: 'one, in a unit the device does not hold',
+    packages: ['b1'],
+    stated: {},
+    lacks: ['pc'],
+  },
 ])(
   'moves the date on as a guess, through a stock check, and says so: $held',
-  async ({ packages, stated }) => {
-    const yogurt = pastDate({
-      batches: packages.map(id =>
-        aPantryItemBatch({ id, expiresOn: day(-1), expiryKind: 'LABEL' }),
-      ),
-    });
+  async ({ packages, stated, lacks }) => {
+    const yogurt = pastDate(
+      {
+        batches: packages.map(id =>
+          aPantryItemBatch({ id, expiresOn: day(-1), expiryKind: 'LABEL' }),
+        ),
+      },
+      lacks,
+    );
     await yogurt.pick(YES);
 
     expect(yogurt.stack()?.expiresOn).toBe(day(4));

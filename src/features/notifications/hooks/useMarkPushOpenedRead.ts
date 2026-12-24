@@ -5,15 +5,15 @@ import { useNotificationSync } from './useNotificationSync';
 
 /**
  * Marks read the notification a person opened from its push, once the
- * signed-in app is there to write it, as opening it from the list does.
+ * signed-in app is there to write it.
  */
 export function useMarkPushOpenedRead() {
   const opened = useOpenedFromPush();
-  const { syncMarkAsRead } = useNotificationSync();
+  const { syncMarkPushOpenedRead } = useNotificationSync();
 
   useEffect(() => {
     if (!opened) return;
     clearOpenedFromPush();
-    void syncMarkAsRead(opened);
-  }, [opened, syncMarkAsRead]);
+    void syncMarkPushOpenedRead(opened);
+  }, [opened, syncMarkPushOpenedRead]);
 }

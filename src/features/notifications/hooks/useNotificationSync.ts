@@ -17,6 +17,10 @@ import {
 } from '#features/notifications/offline/localWrites';
 import { heldNotificationNow } from '#features/notifications/offline/notificationData';
 import { unreadCountNow } from '#features/notifications/offline/unreadCount';
+import { chunked } from '#utils/chunked';
+
+/** The API's cap on the notifications one delete names: more go in several. */
+const IDS_PER_CLEAR = 100;
 
 export function useNotificationSync() {
   const { t } = useTranslation('notifications');
@@ -36,14 +40,9 @@ export function useNotificationSync() {
     removal: true,
   });
 
-  const syncMarkAsRead = async (id: string) => {
-    // A push can open one the device does not hold yet, which the answer
-    // lands; only a row held as read is left alone.
-    const held = heldNotificationNow(id);
-    if (held?.isRead) return;
-
+  const markSeenRead = async (id: string, sentAt: string | undefined) => {
     const { failure } = await markRead.send(
-      { input: { id, sentAt: held?.sentAt } },
+      { input: { id, sentAt } },
       { now: new Date().toISOString() },
     );
     if (!failure) return;
@@ -54,6 +53,18 @@ export function useNotificationSync() {
     }
     alertService.alert(failure.title, failure.body);
   };
+
+  /** Marks read the copy the person saw: one updated since stays unread. */
+  const syncMarkAsRead = async (id: string) => {
+    const held = heldNotificationNow(id);
+    if (!held?.isRead) await markSeenRead(id, held?.sentAt);
+  };
+
+  /**
+   * Its push may be newer than the copy held, if one is, so it is read as it
+   * now stands, whatever that copy says.
+   */
+  const syncMarkPushOpenedRead = (id: string) => markSeenRead(id, undefined);
 
   const syncDelete = async (id: string) => {
     await remove.send({
@@ -72,13 +83,15 @@ export function useNotificationSync() {
    * Every removed notification is read, so the unread badge is untouched.
    */
   const syncClearRead = async (ids: string[]) => {
-    if (ids.length === 0) return;
-
-    await removeMultiple.send({ input: { ids } });
+    for (const chunk of chunked(ids, IDS_PER_CLEAR)) {
+      const { status } = await removeMultiple.send({ input: { ids: chunk } });
+      if (status === 'failed') return;
+    }
   };
 
   return {
     syncMarkAsRead,
+    syncMarkPushOpenedRead,
     syncDelete,
     syncMarkAllAsRead,
     syncClearRead,

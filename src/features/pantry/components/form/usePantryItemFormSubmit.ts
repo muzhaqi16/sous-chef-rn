@@ -38,7 +38,11 @@ const t = translateIn('pantry');
 type StackToEdit = EditedStack &
   Pick<
     PantryItem,
-    'name' | 'storageState' | 'storageLocationType' | 'heldQuantity'
+    | 'name'
+    | 'storageState'
+    | 'storageLocationType'
+    | 'itemStorageState'
+    | 'heldQuantity'
   >;
 
 export interface UsePantryItemFormSubmitParams {

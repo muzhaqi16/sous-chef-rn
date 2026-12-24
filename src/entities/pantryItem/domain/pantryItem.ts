@@ -103,6 +103,8 @@ export interface PantryItem {
   readonly remainingPortions: number | null;
   readonly brandName: string | null;
   readonly storageState: StorageState;
+  /** How its item is normally kept, or that item's concept. */
+  readonly itemStorageState: StorageState;
   readonly condition: ItemCondition;
   readonly storageNotes: string | null;
   readonly tags: readonly string[];
@@ -160,19 +162,27 @@ export interface PantryItemChanges {
 /** What says how cold a stack is kept. */
 export type StackStorage = Pick<
   PantryItem,
-  'storageState' | 'storageLocationType'
+  'storageState' | 'storageLocationType' | 'itemStorageState'
 >;
 
 /**
  * Whether a stack is in the freezer, as the API dates it: its own cold state
- * says, else the kind of place it is in.
+ * says, else a cold place it is in, else how its item is kept. Ambient says
+ * nothing, as every stack starts there.
  */
 export const isInFreezer = ({
   storageState,
   storageLocationType,
-}: StackStorage): boolean =>
-  storageState === 'FROZEN' ||
-  (storageState !== 'REFRIGERATED' && storageLocationType === 'FREEZER');
+  itemStorageState,
+}: StackStorage): boolean => {
+  if (storageState === 'FROZEN' || storageState === 'REFRIGERATED') {
+    return storageState === 'FROZEN';
+  }
+  return storageLocationType === 'FREEZER' ||
+    storageLocationType === 'REFRIGERATOR'
+    ? storageLocationType === 'FREEZER'
+    : itemStorageState === 'FROZEN';
+};
 
 /**
  * Whether the freezer is what keeps a stack's food: its date is then when its

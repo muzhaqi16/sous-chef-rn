@@ -34,6 +34,7 @@ interface PantryDetailInfoProps {
     | 'expiryKind'
     | 'storageState'
     | 'storageLocationType'
+    | 'itemStorageState'
     | 'wasPastDateWhenFrozen'
     | 'acquisitionMethod'
     | 'costPerUnit'

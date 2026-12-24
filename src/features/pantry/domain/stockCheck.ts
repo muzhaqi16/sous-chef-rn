@@ -18,20 +18,12 @@ export type StockCheckChoice =
   | { answer: 'USED_UP' }
   | { answer: 'THREW_OUT'; reason: WasteReason };
 
-/** A held stack as a stock check asks about it, and what the person sees of it. */
-export interface StackToCheck {
+/** A held stack and its dates, which "Still good" moves whatever it is counted in. */
+export interface DatedStack {
   readonly id: string;
   /** The pantry its answer is recorded in. */
   readonly pantryId: string;
   readonly name: string;
-  readonly amountLeft: Measure;
-  /** The stack's own unit, which "Some left" is counted in. */
-  readonly unitSymbol: string;
-  /** The unit what a package holds is counted in: "Some left" can count it too. */
-  readonly contents: {
-    readonly unitId: string;
-    readonly unitSymbol: string;
-  } | null;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
   readonly heldQuantity: number;
@@ -45,6 +37,18 @@ export interface StackToCheck {
   readonly shelfLifeDays: number | null;
   readonly isKeptFrozen: boolean;
   readonly seen: Seen;
+}
+
+/** A held stack as a stock check asks about it, and what the person sees of it. */
+export interface StackToCheck extends DatedStack {
+  readonly amountLeft: Measure;
+  /** The stack's own unit, which "Some left" is counted in. */
+  readonly unitSymbol: string;
+  /** The unit what a package holds is counted in: "Some left" can count it too. */
+  readonly contents: {
+    readonly unitId: string;
+    readonly unitSymbol: string;
+  } | null;
 }
 
 /** One stack's answer, judged from what the person saw of it. */

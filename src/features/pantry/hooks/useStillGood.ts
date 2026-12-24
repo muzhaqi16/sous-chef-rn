@@ -10,7 +10,7 @@ import {
   type StillGoodMove,
 } from '#domain/expiry';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
-import { useReadStackToCheck } from '#features/pantry/offline/stockCheckData';
+import { datedStackNow } from '#features/pantry/offline/stockCheckData';
 
 /**
  * Asks whether a stack whose date has come is still good and for how long, and
@@ -22,13 +22,12 @@ export function useStillGood(): ((pantryItemId: string) => void) | undefined {
   const { t } = useTranslation('pantry');
   const enabled = useFeatureFlag('pantryTrackingFoundation');
   const answerStockCheck = useStockCheckAnswer();
-  const readStack = useReadStackToCheck();
   const today = useToday();
 
   if (!enabled) return undefined;
 
   return pantryItemId => {
-    const stack = readStack(pantryItemId);
+    const stack = datedStackNow(pantryItemId);
     const moves = stack ? stillGoodMoves(stack, today) : [];
     if (!stack || moves.length === 0) return;
     const durationOf = ({ expiresOn }: StillGoodMove) =>

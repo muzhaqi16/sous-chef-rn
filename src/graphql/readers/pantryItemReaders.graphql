@@ -94,6 +94,7 @@ fragment PantryItemReaders on PantryItem {
     shownNutrition {
       ...ShownNutritionReaders
     }
+    storageState
     version
   }
   itemId

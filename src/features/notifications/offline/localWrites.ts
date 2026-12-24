@@ -9,14 +9,19 @@ import {
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
-import { deleteRow, settleGone } from '#apollo/pendingWrites/rowRemovals';
+import { settleGone } from '#apollo/pendingWrites/rowRemovals';
 import {
   NOTIFICATION_TABLE,
   notificationRows,
+  type NotificationRow,
 } from '#entities/account/accountRows.generated';
-import { NotificationStatus } from '#graphql/generated/schemaTypes';
+import {
+  type DeleteNotificationInput,
+  type MarkNotificationAsReadInput,
+  NotificationStatus,
+} from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
-import type { RowMutator, RowRead } from '#replica/rowWrites';
+import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import {
   BulkDeleteNotificationsDocument,
@@ -37,15 +42,43 @@ const heldUnreadIds = (read: RowRead): string[] =>
     .select(notificationRows, inArray(notificationRows.status, UNREAD_STATUSES))
     .map(row => row.id);
 
+const SEEN_AT = 'sentAt' satisfies keyof MarkNotificationAsReadInput &
+  keyof DeleteNotificationInput;
+
+/**
+ * The held notification a write is on. None once the server has updated it
+ * since the copy the person saw: it leaves that one as it is.
+ */
+function heldAsSeen(
+  edit: RowEdit,
+  variables: OperationVariables,
+): NotificationRow | null {
+  const id = inputIdOf(variables);
+  const held = id ? edit.read(NOTIFICATION_TABLE, id) : null;
+  const input: unknown = variables.input;
+  const seenAt = isRecord(input) ? input[SEEN_AT] : undefined;
+  return held && typeof seenAt === 'string' && held.sentAt > seenAt
+    ? null
+    : held;
+}
+
 const markReadRows: RowMutator<MarkReadInputs> = {
   apply: (edit, { variables, inputs: { now } }) => {
-    const id = inputIdOf(variables);
-    const held = id ? edit.read(NOTIFICATION_TABLE, id) : null;
-    if (!id || !held || !UNREAD_STATUSES.includes(held.status)) return;
-    edit.patch(NOTIFICATION_TABLE, id, {
+    const held = heldAsSeen(edit, variables);
+    if (!held || !UNREAD_STATUSES.includes(held.status)) return;
+    edit.patch(NOTIFICATION_TABLE, held.id, {
       status: NotificationStatus.Read,
       readAt: now,
     });
+  },
+};
+
+// The answer does not say whether the server kept it, so no `removes`: what
+// the last apply took away is what goes.
+const deleteSeenRow: RowMutator = {
+  apply: (edit, { variables }) => {
+    const held = heldAsSeen(edit, variables);
+    if (held) edit.remove(NOTIFICATION_TABLE, held.id);
   },
 };
 
@@ -105,7 +138,7 @@ export const markAllNotificationsAsReadWrite = defineRowWrite(
 );
 export const deleteNotificationWrite = defineRowWrite(
   DeleteNotificationDocument,
-  { rows: deleteRow(NOTIFICATION_TABLE), gone: settleGoneNotification },
+  { rows: deleteSeenRow, gone: settleGoneNotification },
 );
 export const bulkDeleteNotificationsWrite = defineRowWrite(
   BulkDeleteNotificationsDocument,

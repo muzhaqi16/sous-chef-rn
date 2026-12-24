@@ -41,6 +41,8 @@ fragment localStackRow_item on Item {
   }
   shelfLifeDays
   shelfLifeOpenedDays
+  # Where a stack stating no cold storage of its own is kept.
+  storageState
   # The item's own nutrition, else its concept's, marked as typical.
   shownNutrition {
     facts {

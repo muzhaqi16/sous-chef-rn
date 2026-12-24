@@ -797,6 +797,47 @@ describe('an edit of a stack', () => {
     expect(await edited(writes.current, { name: 'Clover honey' })).toBe(true);
   });
 
+  // Left out, the API dates every package in use.
+  it.each([
+    { packages: 100, named: 100 },
+    { packages: 101, named: undefined },
+  ])(
+    'names the packages a date edit dates, up to as many as the API takes: $packages',
+    async ({ packages, named }) => {
+      const server = new EdgeServer();
+      const writes = onDevice(server, [
+        aPantry({
+          id: 'p1',
+          items: [
+            jars({
+              batches: Array.from({ length: packages }, (_, at) =>
+                aPantryItemBatch({ id: `b${at}` }),
+              ),
+            }),
+          ],
+        }),
+      ]);
+
+      act(() => {
+        void edit(writes.current, { expiresOn: '2026-12-20' });
+      });
+      await server.receives(UpdatePantryItemDocument);
+
+      const [sent] = server.requestsFor(UpdatePantryItemDocument);
+      expect(sent?.input).toMatchObject({ expiresOn: '2026-12-20' });
+      expect(sent).toHaveProperty(
+        'input',
+        named === undefined
+          ? expect.not.objectContaining({
+              expiresOnBatchIds: expect.anything(),
+            })
+          : expect.objectContaining({
+              expiresOnBatchIds: expect.objectContaining({ length: named }),
+            }),
+      );
+    },
+  );
+
   // Stop tracking the date: the date and its kind go at once, as the edit
   // form's cleared date takes them, whatever the server says later.
   it('clears a date and its kind before the server answers', async () => {

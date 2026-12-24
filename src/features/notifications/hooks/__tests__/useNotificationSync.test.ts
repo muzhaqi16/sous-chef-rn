@@ -23,6 +23,8 @@ import { useMarkPushOpenedRead } from '../useMarkPushOpenedRead';
 
 const unread = (id: string) => aNotification({ id });
 const read = (id: string) => aNotification({ id, read: true });
+/** After a notification of the builder's was first sent. */
+const UPDATED_AT = '2026-01-06T12:00:00.000Z';
 
 // How the server refuses a write on a notification another device deleted,
 // and on one this account may not change.
@@ -176,6 +178,28 @@ describe('useNotificationSync', () => {
     expect(result.current.badge).toBe(2);
   });
 
+  // The server leaves one it has updated since the copy the person saw.
+  it('leaves one updated as its delete is sent, as the server does', async () => {
+    const server = new EdgeServer()
+      .answers(DeleteNotificationDocument, deleteAnswer)
+      .holds(DeleteNotificationDocument);
+    const { result } = openNotifications(server, unread('n1'));
+
+    let deleting: Promise<void> = Promise.resolve();
+    act(() => {
+      deleting = result.current.syncDelete('n1');
+    });
+    expect(result.current.readOf('n1')).toBeUndefined();
+    act(() => {
+      seedDevice(aNotification({ id: 'n1', sentAt: UPDATED_AT }));
+    });
+    await server.release();
+    await act(() => deleting);
+
+    expect(result.current.readOf('n1')).toBe(false);
+    expect(result.current.badge).toBe(1);
+  });
+
   it('marks every one read at once, and keeps them read once answered', async () => {
     const server = new EdgeServer()
       .answers(MarkAllNotificationsAsReadDocument, {
@@ -236,6 +260,25 @@ describe('useNotificationSync', () => {
     expect(result.current.readOf('n2')).toBeUndefined();
     expect(result.current.badge).toBe(1);
   });
+
+  it('clears more than the API takes in one delete in several', async () => {
+    const server = new EdgeServer().answers(BulkDeleteNotificationsDocument, {
+      bulkDeleteNotifications: {
+        __typename: 'BulkDeleteNotificationsPayload',
+        summary: { totalCount: 100 },
+      },
+    });
+    const ids = Array.from({ length: 101 }, (_, at) => `n${at}`);
+    const { result } = openNotifications(server, ...ids.map(read));
+
+    await act(() => result.current.syncClearRead(ids));
+
+    expect(server.requestsFor(BulkDeleteNotificationsDocument)).toEqual([
+      { input: { ids: ids.slice(0, 100) } },
+      { input: { ids: ids.slice(100) } },
+    ]);
+    expect(ids.map(result.current.readOf)).toEqual(ids.map(() => undefined));
+  });
 });
 
 // Opened from its push, a notification is read as one opened from the list.
@@ -259,15 +302,24 @@ describe('useMarkPushOpenedRead', () => {
     );
     return {
       result,
+      server,
       answered: server.answered(MarkNotificationAsReadDocument),
     };
   };
 
-  it('marks read the notification a push opened, once', async () => {
-    const { result, answered } = openFromPush(unread('n1'));
+  // Held as read, it may be so only until a read of its older copy is answered.
+  it.each([
+    ['unread', unread('n1')],
+    ['read', read('n1')],
+  ])('marks read, once, one a push opened that is held %s', async (_, held) => {
+    const { result, server, answered } = openFromPush(held);
 
     await answered;
 
+    // No date: the push may be newer than the copy the device holds.
+    expect(server.requestsFor(MarkNotificationAsReadDocument)).toEqual([
+      { input: { id: 'n1' } },
+    ]);
     expect(result.current.readOf('n1')).toBe(true);
     expect(useNotificationStore.getState().openedFromPush).toBeNull();
   });

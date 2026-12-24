@@ -941,6 +941,35 @@ describe('removing lines', () => {
     expect(lines.current.shown).toEqual(['line-2']);
   });
 
+  it('takes more lines than the API takes in one removal off in several', async () => {
+    const server = new EdgeServer().answers(
+      BulkRemoveItemsFromShoppingListDocument,
+      { bulkRemoveItemsFromShoppingList: null },
+    );
+    const lines = onLines(server);
+    const ids = [
+      'line-1',
+      ...Array.from({ length: 199 }, (_, at) => `gone-${at}`),
+      'line-9',
+    ];
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await lines.current.write.removeLines('list-1', ids);
+    });
+
+    expect(stands).toBe(true);
+    expect(
+      server
+        .requestsFor(BulkRemoveItemsFromShoppingListDocument)
+        .map(({ input }) => input),
+    ).toEqual([
+      expect.objectContaining({ ids: ids.slice(0, 200) }),
+      expect.objectContaining({ ids: ['line-9'] }),
+    ]);
+    expect(lines.current.shown).toEqual(['line-2']);
+  });
+
   it('puts refused lines back, and says so once', async () => {
     const lines = onLines(
       new EdgeServer().answers(BulkRemoveItemsFromShoppingListDocument, {

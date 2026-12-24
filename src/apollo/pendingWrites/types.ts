@@ -69,8 +69,11 @@ export interface ConflictRead<TInputs extends LocalInputs = LocalInputs> {
   query: DocumentNode;
   /** What the write changed, by the names `row` states it under. */
   changed: (inputs: TInputs, row: RowFields) => RowFields;
-  /** The server's row to compare, where a write changes more than its fields. */
-  compared?: (row: RowFields) => RowFields;
+  /**
+   * The server's row to compare, where a write changes more than its fields. A
+   * method, so its row can be typed as `query` states it.
+   */
+  compared?(row: RowFields): RowFields;
 }
 
 /** Where a conflict's row is read from, which is all the kernel asks of it. */
