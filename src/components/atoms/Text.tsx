@@ -5,7 +5,8 @@ import {
   type TextStyle,
   type StyleProp,
 } from 'react-native';
-import { StyleSheet, withUnistyles } from 'react-native-unistyles';
+import { StyleSheet } from 'react-native-unistyles';
+import { useFontScaleCeiling } from '#hooks/ui/useTextEnlarged';
 import type { TypeRoleName } from '#theme/foundations/type';
 import type { ThemeColors } from '#theme/themes';
 
@@ -82,15 +83,6 @@ export interface TextProps extends Omit<RNTextProps, 'style' | 'role'> {
   style?: StyleProp<TextStyle>;
 }
 
-/**
- * The OS text size multiplies on top of the app's own font-scale preference,
- * which is already baked into the theme's numbers. The ceiling is the remainder
- * of one documented maximum, so it is set here and nowhere else.
- */
-const ScaledText = withUnistyles(RNText, theme => ({
-  maxFontSizeMultiplier: theme.maxFontScaleMultiplier,
-}));
-
 export const Text: React.FC<TextProps> = ({
   role = 'body',
   tone,
@@ -102,6 +94,9 @@ export const Text: React.FC<TextProps> = ({
   children,
   ...rest
 }) => {
+  const ceiling: Pick<RNTextProps, 'maxFontSizeMultiplier'> = {
+    maxFontSizeMultiplier: useFontScaleCeiling(),
+  };
   const variantStyles = styles.useVariants({
     role,
     tone,
@@ -111,15 +106,16 @@ export const Text: React.FC<TextProps> = ({
     lineHeight,
   });
   return (
-    <ScaledText
+    <RNText
       // An error is read as it appears, on Android; iOS hears a form's first
       // error from its submit (`reportValidationErrors`).
       accessibilityLiveRegion={role === 'error' ? 'polite' : undefined}
       {...rest}
+      {...ceiling}
       style={[variantStyles.text, style]}
     >
       {children}
-    </ScaledText>
+    </RNText>
   );
 };
 

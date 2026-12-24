@@ -11,7 +11,7 @@ import {
   createNativeStackScreen,
   type NativeStackNavigationOptions,
 } from '@react-navigation/native-stack';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet } from 'react-native-unistyles';
 import {
   useDeviceUpload,
   useIsHydrated,
@@ -57,6 +57,7 @@ import {
 import { PostLoginBiometricScreen } from '#features/auth/screens/PostLoginBiometricScreen';
 import { DeviceUploadScreen } from '#features/auth/screens/DeviceUploadScreen';
 import { useDeepLinkRouter } from '#hooks/deepLink/useDeepLinkRouter';
+import { useCurrentTheme } from '#hooks/ui/useCurrentTheme';
 import {
   useIsAuth,
   useIsVerification,
@@ -247,10 +248,8 @@ const INTERACTIVE_GATES = new Set<NavigationState>([
 ]);
 
 export function Navigation() {
-  // React Navigation's `theme` prop must be a plain object, so `useUnistyles()` is
-  // required. Reads are narrowed to `theme.colors.*` so its Proxy subscriptions
-  // fire on color changes only, not on every runtime tick.
-  const { theme, rt } = useUnistyles();
+  // The native headers take their colours from React Navigation's `theme` prop.
+  const { theme, themeName } = useCurrentTheme();
   const isHydrated = useIsHydrated();
   const user = useUser();
   const { navigationState, postLoginCredentials, setNavigationState } =
@@ -339,7 +338,7 @@ export function Navigation() {
     setNavigationState,
   ]);
 
-  const base = rt.themeName === 'dark' ? DarkTheme : DefaultTheme;
+  const base = themeName === 'dark' ? DarkTheme : DefaultTheme;
   const navigationTheme: Theme = {
     ...base,
     colors: {

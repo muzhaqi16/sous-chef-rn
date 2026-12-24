@@ -3,6 +3,7 @@ import {
   FontScalePreference,
 } from '#store/slices/preferenceTypes';
 import type { TranslationKey } from '#i18n';
+import { MAX_FONT_SCALE } from './type';
 
 /**
  * The single source for each density / font-scale option's runtime multiplier and
@@ -48,3 +49,10 @@ export const FONT_SCALE_META: Record<
     labelKey: 'appearance.fontExtraLarge',
   },
 };
+
+/**
+ * How far the phone's text size may still multiply what the app's own already
+ * did: the two multiply, and `MAX_FONT_SCALE` bounds their product.
+ */
+export const fontScaleCeiling = (preference: FontScalePreference): number =>
+  MAX_FONT_SCALE / FONT_SCALE_META[preference].multiplier;
