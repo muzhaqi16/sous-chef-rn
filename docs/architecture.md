@@ -63,8 +63,9 @@ Every production file in `src/` belongs to one of two layers:
 - **mobile** is the React Native app: screens, components, navigation, device
   services and the composition root.
 
-The core runs without React Native, so its flows run in node with no device,
-and a second host could run it. Its hooks have no hand-written `useMemo` or
+The core is this app without React Native, not a kit for any app: it knows
+pantries and recipes. Its flows run in node with no device, and a second host of
+Sous Chef could run it. Its hooks have no hand-written `useMemo` or
 `useCallback` and take stable identities from the React Compiler, so a host
 that skips the compiler changes the core's behaviour
 (`__tests__/core-portability/portabilityTransform.test.ts`). A host defines
@@ -294,6 +295,7 @@ The larger pieces start when something calls for them, each as its own change:
 | The outbox saves commands in the app's words, in SQLite, in the same transaction as the row change; one translator per API sends, pulls and answers online reads | the next API contract change that forces a queue migration, or reuse against a second API |
 | Repository contracts and their injection                                                                                                                         | a second implementation exists                                                            |
 | Online reads leave hooks for the data layer                                                                                                                      | another client or REST is chosen, or a converted hook's online read is in the way         |
+| The kit, the copy engine and start-up apart from Sous Chef, and the native ids generated (§ Starting another app from this code)                                 | a second app is being built                                                               |
 | A feature converted whole                                                                                                                                        | little of it is left to convert                                                           |
 
 Where a decision could go either way, take the one closer to that end state.
@@ -343,15 +345,15 @@ export const pantryFeature: FeatureManifest = {
 There are fourteen: `today`, `pantry`, `shoppingList`, `recipes`, `mealPlan`,
 `home`, `barcode`, `notifications`, `profile`, `catalog`, `receipts`, `auth`,
 `onboarding`, `devtools`. Only the first five declare a `tab`; the rest are
-reached from headers, buttons, push taps or the root navigator's groups. Removing a feature
-from a fork is deleting its folder and its registry entries.
+reached from headers, buttons, push taps or the root navigator's groups. What
+removing one takes: § Starting another app from this code.
 
 ### Five registries
 
 The feature list exists five times, split by who reads it and when:
 
-- `registry.ts` (`FEATURE_REGISTRY`) — the screen-bearing manifests navigation
-  iterates.
+- `registry.ts` (`FEATURE_REGISTRY`) — the screen-bearing manifests, which the
+  tab bar is built from.
 - `registry.static.ts` (`STATIC_FEATURE_REGISTRY`) — every feature as the APP
   SHELL sees it: feature locales for i18n init and push-notification routes,
   declared in each feature's `manifest.static.ts`. Its consumers run on the
@@ -416,13 +418,26 @@ follows from what it RENDERS, not from taste (`src/components/atoms/README.md`):
 `DataStateView` is an organism, because it routes between Loading, Error and
 Empty, which are molecules themselves. UI one feature renders stays in that feature's
 `components/` (the pantry form is `src/features/pantry/components/form/`).
-Shared hooks live in `src/hooks/`. If two features need the same thing, it moves
-up — it doesn't get imported sideways, and it doesn't get imported _downwards_
-either: a hook owned by one feature lives in that feature, and `src/hooks/` holds
-only what more than one feature uses. Both directions are enforced by
-`boundaries/dependencies` policies.
+Shared hooks live in `src/hooks/`, which holds only what more than one feature
+uses. A hook one feature owns lives in that feature, and shared code never
+imports its internals (`boundaries/dependencies`).
 
-The policy matches a feature by CAPTURE — "an element whose captured
+**Features depend one way.** `FEATURE_ORDER` (`eslint/boundaries.js`) lists every
+feature, and each imports only the ones before it, a type included. None is in a
+loop, and a later one changes or goes without touching an earlier one. An import
+the other way has two ways out:
+
+- **Move it down.** What both need goes into the earlier feature, an entity or
+  `src/domain/`.
+- **Take it as a prop.** An earlier screen that shows a later feature's UI takes
+  the component as a required prop, and `src/navigation/` fills it in
+  (`composedScreens.tsx`, `stacks/PantryStack.tsx`). A missing one does not
+  compile.
+
+The order covers imports in production files. A screen opens any route by name
+through `useAppNavigation`, and a test may set up any feature.
+
+The policy on internals matches a feature by CAPTURE — "an element whose captured
 `featureName` differs from the importer's" — so it is one rule rather than a pair
 of zones per feature, a feature is covered the day its directory exists, and a
 directory that does not exist yet is already inside the boundary. A type-only
@@ -430,11 +445,10 @@ import of a generated fragment is `dependency.kind`, not a per-feature
 exception list.
 
 `src/config/appConfig.ts` is the fork-point: identity, deep links, brand colour,
-the keychain namespace, which locales ship, and `features` — a per-feature
-`false` that drops it from `FEATURE_REGISTRY`'s enabled set without touching the
-feature.
+the keychain namespace and the flags below. The languages that ship are
+`SUPPORTED_LANGUAGES` (`src/i18n/config.ts`).
 
-A capability inside a feature is switched by `featureFlags` instead
+A whole feature has no switch. A capability inside one is switched by `featureFlags`
 (`src/config/featureFlags.ts`): a closed `FeatureFlag` union, each flag with a
 default, so deleting a flag fails typecheck at every read. The fork's
 `appConfig.featureFlags` overrides the default, and a build's `FEATURE_FLAGS`
@@ -532,6 +546,40 @@ where their screens live: `src/graphql/operations/auth` is imported by
 has, so a shared module named for one is not by itself evidence of feature
 coupling.
 
+### Starting another app from this code
+
+No second app exists, so nothing is packaged for one. A copy of this repo becomes
+one by deleting features, in this order:
+
+1. **Set the API first.** `src/utils/environment.ts` falls back to Sous Chef's
+   addresses, so an unset variable sends the new app's traffic there.
+2. **Set the identity**: `src/config/appConfig.ts`, `app.json` and
+   `src/assets/appAssets.ts`, then the native projects and the release setup.
+   This finds every other file that names this app or its owner:
+
+   ```bash
+   git grep -IliE 'souschef|sous[ -]chef|muzhaqi' -- . ':!docs'
+   ```
+
+3. **Choose the features.** Keep the start of `FEATURE_ORDER` and delete the
+   folders after it: no kept feature imports a deleted one. A feature from the
+   middle can go too; the later ones that import it are then edited. `profile`
+   and `notifications` need the grocery features before them.
+4. **Edit the wiring** that names them: `FEATURE_ORDER` and the file lists in
+   `eslint/`, the registries in `src/features/`, `src/navigation/`,
+   `src/i18n/localeTypes.ts`, `src/store/sessionScopedStores.ts`, `App.tsx`,
+   `src/bootstrap/`, `src/graphql/operations/` (`item` uses `catalog`'s
+   fragments), and `src/services/` for sign-in and push.
+5. **Remove the links.** Delete each gone route's method in
+   `src/hooks/navigation/`, and the compiler lists its callers. It cannot list a
+   button that opens a part navigation fills in: a recipe's calendar button
+   (`useRecipeHeaderActions`).
+6. **Run `npm run codegen`, then `npm run typecheck`**, and fix what is left.
+7. **Fix the tests.** `__tests__/helpers/` and `e2e/` use features as fixtures.
+8. **Find what no compiler reads.** `git grep 'features/<name>'` lists the
+   scripts and lists that still name a deleted folder, and
+   `npm run check:dead-modules` what nothing uses any more.
+
 ### Import aliases
 
 `tsconfig.json` `paths` is the single source of the `#` aliases.
@@ -578,6 +626,10 @@ const isOnline = useIsOnline();
 Grouped hooks (`usePantryState`, `useHomeState`, `useNavigationUtils`, …) use
 `useShallow` internally, so destructuring several related values costs one
 subscription.
+
+How the app looks (theme, text size, haptics) is read from
+`#store/displaySettings`, in React and outside it. It is its own module so that
+showing text does not load the session's store.
 
 A selection with no named hook gets one, added to `#store/useAppStore`; outside
 React, a named reader or action goes in the store's accessor files. Nothing

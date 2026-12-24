@@ -1,4 +1,3 @@
-import { appConfig } from '#config/appConfig';
 import type { FeatureManifest, TabAppearance, TabbedFeature } from './types';
 import { pantryFeature } from './pantry/manifest';
 import { shoppingListFeature } from './shoppingList/manifest';
@@ -15,11 +14,8 @@ import { devtoolsFeature } from './devtools/manifest';
 import { receiptsFeature } from './receipts/manifest';
 import { todayFeature } from './today/manifest';
 
-/**
- * Canonical list of all features. Navigation consumers iterate this to build
- * tabs and to gate features.
- */
-export const FEATURE_REGISTRY: FeatureManifest[] = [
+/** Every feature. */
+const FEATURE_REGISTRY: FeatureManifest[] = [
   pantryFeature,
   shoppingListFeature,
   recipesFeature,
@@ -36,18 +32,8 @@ export const FEATURE_REGISTRY: FeatureManifest[] = [
   todayFeature,
 ];
 
-/**
- * Two independent switches: the manifest's own `enabled` (the feature owner's)
- * and `appConfig.features[id]` (the app's). Either `false` drops the feature;
- * absent means enabled.
- */
-const isEnabled = (feature: FeatureManifest) =>
-  feature.enabled !== false && appConfig.features[feature.id] !== false;
-
-export const ENABLED_FEATURES = FEATURE_REGISTRY.filter(isEnabled);
-
 /** Features that have a tab in the bottom tab navigator, sorted by order. */
-export const TAB_FEATURES: TabbedFeature[] = ENABLED_FEATURES.filter(
+export const TAB_FEATURES: TabbedFeature[] = FEATURE_REGISTRY.filter(
   (f): f is TabbedFeature => !!f.tab,
 ).sort((a, b) => a.tab.order - b.tab.order);
 

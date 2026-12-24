@@ -37,8 +37,8 @@ import { CreateStorageLocationDocument } from '#features/catalog/graphql/storage
 import { HeldReligiousDietDocument } from '#features/profile/offline/deviceUpload.generated';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
 import { t, translateIn } from '#i18n';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
-  CreatePantryDocument,
   CreatePantryItemDocument,
   RestockPantryItemDocument,
   UpdatePantryItemDocument,

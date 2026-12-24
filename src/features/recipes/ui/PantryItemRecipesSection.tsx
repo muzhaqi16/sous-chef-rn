@@ -9,7 +9,7 @@ import { DetailSection } from '#components/molecules/DetailSection';
 import { HorizontalRail } from '#components/molecules/HorizontalRail';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { catalogKey } from '#domain/catalogRecipes';
-import { useRecipeSuggestionsForItem } from '#features/pantry/hooks/useRecipeSuggestionsForItem';
+import { useRecipeSuggestionsForItem } from '#features/recipes/hooks/useRecipeSuggestionsForItem';
 import { catalogHintOf } from '#features/recipes/hooks/useOpenCatalogRecipe';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
@@ -17,7 +17,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 export const PantryItemRecipesSection: React.FC<{ itemName: string }> = ({
   itemName,
 }) => {
-  const { t } = useTranslation('pantry');
+  const { t } = useTranslation('recipes');
   const { toRecipeDetail } = useAppNavigation();
   const { suggestedRecipes, loadingRecipes, recipesState, retryRecipes } =
     useRecipeSuggestionsForItem(itemName);
@@ -49,7 +49,7 @@ export const PantryItemRecipesSection: React.FC<{ itemName: string }> = ({
         <DataStateView state={recipesState} onRetry={retryRecipes} />
       ) : (
         <Text role="caption" style={styles.none}>
-          {t('pantryItemDetail.noRecipeSuggestions')}
+          {t('recipes.noneForItem')}
         </Text>
       )}
     </DetailSection>

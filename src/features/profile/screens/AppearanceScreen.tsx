@@ -5,7 +5,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
-import { useThemePreferences } from '#store/useAppStore';
+import { useThemePreferences } from '#store/displaySettings';
 import {
   ThemePreference,
   DensityPreference,

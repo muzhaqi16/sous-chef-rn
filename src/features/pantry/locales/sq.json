@@ -24,7 +24,6 @@
     "noShoppingListSelectedTitle": "Asnjë listë blerjesh e zgjedhur",
     "noShoppingListSelectedMessage": "Ju lutemi zgjidhni fillimisht një listë blerjesh.",
     "goToShoppingLists": "Shko te listat e blerjeve",
-    "noRecipeSuggestions": "Nuk ka sugjerime recetash në dispozicion",
     "usageHistory": "Historiku i përdorimit",
     "fields": {
       "shelfLife": "Afati i ruajtjes",
@@ -391,10 +390,7 @@
   },
   "packageSize": {
     "defaultTitle": "Madhësia e paracaktuar e paketimit",
-    "defaultHint": "Stoku i ri merr këtë madhësi kur nuk jepet tjetër. Për të korrigjuar një paketim që e keni tashmë, përdorni Korrigjo madhësinë e paketimit në faqen e artikullit.",
-    "eachHolds": "Secili përmban",
-    "unitPlaceholder": "lb, kanoçe",
-    "sizeInvalid": "Vendos një madhësi më të madhe se 0."
+    "defaultHint": "Stoku i ri merr këtë madhësi kur nuk jepet tjetër. Për të korrigjuar një paketim që e keni tashmë, përdorni Korrigjo madhësinë e paketimit në faqen e artikullit."
   },
   "itemForm": {
     "itemInformation": "Informacioni i artikullit",

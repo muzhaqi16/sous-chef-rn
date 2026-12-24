@@ -5,7 +5,7 @@ import {
   isPickedWhenSized,
   isWholeWhenSized,
   packageContentsFields,
-} from '#features/pantry/ui/packageContentsRules';
+} from '#features/catalog/ui/packageContentsRules';
 import { optionalMoneyRule, quantityRule } from '#utils/validation/common';
 
 const t = translateIn('pantry');

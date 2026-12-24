@@ -1,11 +1,10 @@
-import type { NewPantry } from '#entities/pantryItem/domain/pantry';
-import type { CreatePantryInputs } from '#features/pantry/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
-import { createPantryWrite } from '#features/pantry/offline/localWrites';
+import type { NewPantry } from './domain/pantry';
+import { createPantryWrite, type CreatePantryInputs } from './pantryWrites';
 
 /** A write's verdict. A refusal carries the localized copy the caller shows. */
 export interface PantryWriteOutcome {
@@ -21,12 +20,11 @@ export interface CreatePantryOutcome extends PantryWriteOutcome {
 /**
  * The one pantry create. Local-first: the pantry shows complete under a
  * client-minted id, so a home created offline has a pantry every later write
- * can name as its parent. Public because onboarding and the
- * settings screen both create one before any pantry screen mounts. Presents
- * nothing: each caller decides whether a refusal is worth a message.
+ * can name as its parent. Presents nothing: each caller decides whether a
+ * refusal is worth a message.
  */
 export function useCreatePantry() {
-  const { t } = useTranslation('pantry');
+  const { t } = useTranslation('common');
   const createPantry = useLocalWrite(createPantryWrite, {
     fallback: t('errors.createPantryFailed'),
     present: 'none',

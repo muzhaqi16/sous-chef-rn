@@ -27,7 +27,7 @@ import {
   ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
-import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { isRecord } from '#utils/isRecord';

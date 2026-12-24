@@ -50,7 +50,6 @@
     "dietarySaveFailed": "Some choices couldn't be saved. Try again, or skip and add them later in your profile.",
     "receiptTitle": "Add what you already have",
     "receiptSubtitle": "Scan a recent grocery receipt, or tap the foods you keep at home.",
-    "receiptStaplesOnlySubtitle": "Pick the foods you keep at home and they go into your pantry.",
     "kitchenOffline": "Scanning a receipt and adding staples need a connection. You can skip this and add food later.",
     "receiptAdded_one": "{{count}} item from your receipt is in your pantry.",
     "receiptAdded_other": "{{count}} items from your receipt are in your pantry.",

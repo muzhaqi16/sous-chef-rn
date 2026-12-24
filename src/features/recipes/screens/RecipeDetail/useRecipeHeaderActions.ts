@@ -33,7 +33,6 @@ const PUBLISH_ACTION_LABEL: Readonly<
 export function useRecipeHeaderActions(
   detail: RecipeDetailState,
   openSheet: (sheet: RecipeSheet) => void,
-  openMealPlan: () => void,
 ): HeaderAction[] {
   const { t } = useTranslation('recipes');
   const { toRecipeEdit, toRecipeDetail } = useAppNavigation();
@@ -125,7 +124,7 @@ export function useRecipeHeaderActions(
       ? [
           {
             icon: 'calendar-outline',
-            onPress: openMealPlan,
+            onPress: () => openSheet({ type: 'mealPlan' }),
             accessibilityLabel: t('recipes.addToMealPlanA11y'),
             testID: recipesTestIDs.mealPlanButton,
           } satisfies HeaderAction,

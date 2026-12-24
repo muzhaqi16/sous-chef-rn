@@ -29,11 +29,6 @@ const BrandListsScreen = React.lazy(() =>
 const BrandListScreen = React.lazy(() =>
   import('./BrandListScreen').then(m => ({ default: m.BrandListScreen })),
 );
-// Owned by the notifications feature but only ever reached from Profile's
-// settings rows, so it is registered alongside them.
-const NotificationSettingsScreen = React.lazy(
-  () => import('#features/notifications/screens/NotificationSettingsScreen'),
-);
 // Reached from inside the app, so a sibling of `Home` that PUSHES over it: the
 // root's `verification` group is a gate with no app behind it, and swapping to
 // it strands the user after verifying.
@@ -70,11 +65,6 @@ export const profileScreens = {
   DeleteAccount: createNativeStackScreen({
     screen: DeleteAccountScreen,
     linking: 'delete-account',
-  }),
-  NotificationSettings: createNativeStackScreen({
-    screen: NotificationSettingsScreen,
-    options: settingsScreenOptions,
-    linking: null,
   }),
   VerifyEmail: createNativeStackScreen({
     screen: VerifyEmailScreen,

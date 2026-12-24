@@ -376,5 +376,10 @@
   },
   "nutritionSummary": {
     "perServing": "Per {{serving}}"
+  },
+  "packageSize": {
+    "eachHolds": "Each holds",
+    "unitPlaceholder": "lb, can",
+    "sizeInvalid": "Enter a size greater than 0."
   }
 }

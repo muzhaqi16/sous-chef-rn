@@ -41,7 +41,7 @@ import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useMealTypeNow } from '#features/today/hooks/useMealIsOver';
+import { useMealTypeNow } from '#features/mealPlan/hooks/useMealIsOver';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useUnavailableReason } from '#store/useAppStore';
 

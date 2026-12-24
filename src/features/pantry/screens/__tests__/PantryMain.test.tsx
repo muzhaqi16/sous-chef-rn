@@ -1,6 +1,7 @@
 import {
   act,
   fireEvent,
+  renderHook,
   screen,
   userEvent,
   within,
@@ -19,6 +20,7 @@ import {
   renderTabOnDevice,
 } from '#/test-utils/builders/homeTabs';
 import { standIn, standInText } from '#/test-utils/builders/renderOnDevice';
+import { osNotificationPermission } from '#/test-utils/osNotificationPermission';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import {
   answerReachAgain,
@@ -35,14 +37,20 @@ import { todayKey } from '#utils/dateUtils';
 import { PantrySortOption } from '#features/pantry/domain/pantrySort';
 import type { PantryItemOrder } from '#entities/account/domain/account';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { tutorialSession } from '#hooks/ui/tutorialSession';
+import {
+  startTutorialSession,
+  tutorialSession,
+  useTutorialSession,
+} from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
+import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { translateIn } from '#i18n';
 
 const t = translateIn('pantry');
+const tNotifications = translateIn('notifications');
 
 const kitchen: PantrySeed = {
   id: 'p1',
@@ -52,6 +60,18 @@ const kitchen: PantrySeed = {
     aPantryItem({ id: 'i2', name: 'Beans' }),
   ],
   selected: true,
+};
+
+/** The kitchen, holding milk two days from its date. */
+const datedKitchen: PantrySeed = {
+  ...kitchen,
+  items: [
+    aPantryItem({
+      id: 'i3',
+      name: 'Milk',
+      expiresOn: addDaysToKey(todayKey(), 2),
+    }),
+  ],
 };
 
 /** The routes the pantry tab opens, each standing in for its screen. */
@@ -93,6 +113,7 @@ function renderPantryTab({
   sort,
   progress,
   tipsOn,
+  pushOn,
 }: {
   /** What a link opened the tab with. */
   params?: { homeId?: string };
@@ -115,6 +136,8 @@ function renderPantryTab({
   progress?: string[];
   /** The account's Show tips switch; on unless said. */
   tipsOn?: boolean;
+  /** The account's push choice; unread unless said. */
+  pushOn?: boolean;
 } = {}) {
   const account = anAccount({
     settings: {
@@ -123,6 +146,9 @@ function renderPantryTab({
       ...(tipsOn === false && { isTutorialsEnabled: false }),
     },
     ...(progress && { createdAt: new Date().toISOString() }),
+    ...(pushOn !== undefined && {
+      notifications: { id: 'prefs-1', isPushEnabled: pushOn },
+    }),
   });
   const home = aHome({
     id: 'h1',
@@ -442,18 +468,7 @@ describe('the list', () => {
       progress: [RECIPE_OPENED],
       tipsOn: false,
       writesTo,
-      pantries: [
-        {
-          ...kitchen,
-          items: [
-            aPantryItem({
-              id: 'i3',
-              name: 'Milk',
-              expiresOn: addDaysToKey(todayKey(), 2),
-            }),
-          ],
-        },
-      ],
+      pantries: [datedKitchen],
     });
 
     await writesTo.answered(UpdateUserPreferencesDocument);
@@ -485,6 +500,28 @@ describe('the list', () => {
 });
 
 describe('arriving on the tab', () => {
+  it('asks to turn notifications on where the pantry holds dated food, which holds back the tour', async () => {
+    startTutorialSession();
+    osNotificationPermission({ allowed: false });
+    const alert = jest
+      .spyOn(alertService, 'alert')
+      .mockImplementation(() => undefined);
+    renderPantryTab({ pantries: [datedKitchen], pushOn: false });
+    await act(async () => undefined);
+
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      tNotifications('notifications.expiryAsk.title'),
+      tNotifications('notifications.expiryAsk.message', { item: 'Milk' }),
+      expect.anything(),
+    );
+    // The session's one unasked slot, which a tour shows only while it is free.
+    expect(
+      renderHook(() => useTutorialSession()).result.current.unprompted,
+    ).not.toBeNull();
+    alert.mockRestore();
+  });
+
   it('switches to the home a link names', async () => {
     renderPantryTab({ params: { homeId: 'h2' } });
 

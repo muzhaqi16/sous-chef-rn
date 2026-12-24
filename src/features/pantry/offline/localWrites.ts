@@ -44,7 +44,6 @@ import {
   AdjustPantryItemQuantityDocument,
   ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
-  CreatePantryDocument,
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,
   DeletePantryDocument,
@@ -61,13 +60,17 @@ import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/u
 import { ChangePantryItemUnitDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { openPantryItemBatchWrite } from '#entities/pantryItem/pantryItemWrites';
 import {
+  createPantryWrite,
+  otherDefaults,
+  pantriesOf,
+} from '#entities/pantryItem/pantryWrites';
+import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
   PANTRY_ROW_TABLES,
   PANTRY_TABLE,
   pantryItemBatchRows,
   pantryItemRows,
-  pantryRows,
   type PantryItemBatchRow,
   type PantryItemFields,
   type PantryItemRow,
@@ -122,7 +125,6 @@ import { isInFreezer } from '#entities/pantryItem/domain/pantryItem';
 import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { takingDefault } from '#replica/oneDefault';
-import { NEW_ROW_VERSION } from '#replica/rowDefaults';
 import { columnFieldsOf } from '#replica/rowTables';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 
@@ -255,17 +257,6 @@ export type RelinkInputs = {
   /** The new item's name, as it was picked. */
   itemName: string;
   item?: PantryItemFields['item'];
-};
-
-export type CreatePantryInputs = {
-  pantry: {
-    id: string;
-    homeId: string;
-    name: string;
-    description?: string | null;
-    isDefault?: boolean | null;
-  };
-  today: string;
 };
 
 export type RemovePantryInputs = {
@@ -950,37 +941,12 @@ const removeItemRows: RowMutator<RemoveItemInputs> = {
   },
 };
 
-const pantriesOf = (read: RowRead, homeId: string) =>
-  read.select(pantryRows, eq(pantryRows.homeId, homeId));
-
-/** The other pantries of `homeId` that hold its default. */
-const otherDefaults = (read: RowRead, homeId: string, id: string) =>
-  pantriesOf(read, homeId).filter(
-    pantry => pantry.isDefault && pantry.id !== id,
-  );
-
 const firstByName = <TPantry extends { id: string; name: string }>(
   pantries: readonly TPantry[],
 ): TPantry | undefined =>
   [...pantries].sort(
     (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
   )[0];
-
-const createPantryRows: RowMutator<CreatePantryInputs> = {
-  apply: (edit, { inputs: { pantry } }) => {
-    if (edit.read(PANTRY_TABLE, pantry.id)) return;
-    // A home's first pantry is its default, stated or not.
-    const isFirst = pantriesOf(edit, pantry.homeId).length === 0;
-    edit.put(PANTRY_TABLE, {
-      id: pantry.id,
-      version: NEW_ROW_VERSION,
-      homeId: pantry.homeId,
-      name: pantry.name,
-      description: pantry.description ?? null,
-      isDefault: isFirst || (pantry.isDefault ?? false),
-    });
-  },
-};
 
 const removePantryRows: RowMutator<RemovePantryInputs> = {
   capture: (_read, _variables, { ownsRows }) => ({ ownsRows }),
@@ -1108,14 +1074,6 @@ export const correctPantryItemPackageSizeWrite = defineRowWrite(
   CorrectPantryItemPackageSizeDocument,
   { rows: correctPackageRows },
 );
-export const createPantryWrite = defineRowWrite(CreatePantryDocument, {
-  rows: takingDefault(
-    PANTRY_TABLE,
-    (read, { pantry }) =>
-      pantry?.isDefault ? otherDefaults(read, pantry.homeId, pantry.id) : [],
-    createPantryRows,
-  ),
-});
 export const updatePantryWrite = defineRowWrite(UpdatePantryDocument, {
   rows: fieldRows,
 });

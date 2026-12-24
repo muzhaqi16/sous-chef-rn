@@ -14,7 +14,6 @@ import {
   type ShelfPriceSeed,
   type SimilarPriceSeed,
 } from '#/test-utils/builders/shelfPrice';
-import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -53,14 +52,13 @@ interface Visit {
   /** The currencies the device holds; unstated, none. */
   currencies?: { id: string; currencyCode: string; decimalPlaces: number }[];
   pricesOn?: boolean;
-  /** The store the held list is for; unstated, the list is not held. */
+  /** The store the list is for; unstated, it names none. */
   listStore?: { id: string; name: string };
   similar?: SimilarPriceSeed[];
 }
 
-const seedsOf = ({ pricesOn = true, listStore, currencies }: Visit): Seed[] => [
+const seedsOf = ({ pricesOn = true, currencies }: Visit): Seed[] => [
   anAccount({ id: 'user-1', pricesOn }),
-  ...(listStore ? [aShoppingList({ id: 'list-1', store: listStore })] : []),
   ...(currencies ? [theReference({ currencies })] : []),
 ];
 
@@ -71,7 +69,12 @@ async function pricesFor(prices: ShelfPriceSeed[], visit: Visit = {}) {
     aShelfPricesAnswer('item-1', prices, visit.similar),
   );
   const { result } = renderHookOnDevice(
-    () => useStoreShelfPrices('item-1', visit.listId ?? 'list-1'),
+    () =>
+      useStoreShelfPrices(
+        'item-1',
+        visit.listId ?? 'list-1',
+        visit.listStore?.id,
+      ),
     {
       seed: [...seedsOf(visit), theShelfPriceUnits(prices, visit.similar)],
       link: server.link,
@@ -117,8 +120,12 @@ describe('useStoreShelfPrices', () => {
       () => {
         const [opened, open] = useState(false);
         return {
-          first: useStoreShelfPrices('item-1', 'list-1'),
-          later: useStoreShelfPrices(opened ? 'item-1' : undefined, 'list-1'),
+          first: useStoreShelfPrices('item-1', 'list-1', undefined),
+          later: useStoreShelfPrices(
+            opened ? 'item-1' : undefined,
+            'list-1',
+            undefined,
+          ),
           open: () => {
             open(true);
           },
@@ -251,7 +258,7 @@ describe('useStoreShelfPrices', () => {
     expect(rows.map(row => row.isCheapest)).toEqual([true, false]);
   });
 
-  it('tags the store the held list is for, the cheapest still first', async () => {
+  it('tags the store the list is for, the cheapest still first', async () => {
     const rows = await rowsFor([at(ALDI, { price: 1.99 }), at(GIANT_EAGLE)], {
       listStore: GIANT_EAGLE,
     });
@@ -285,6 +292,7 @@ describe('useStoreShelfPrices', () => {
         useStoreShelfPrices(
           'item-1',
           visit.listId === undefined ? 'list-1' : visit.listId,
+          undefined,
         ),
       {
         seed: seedsOf(visit),
@@ -306,7 +314,7 @@ describe('useStoreShelfPrices', () => {
       new Error('Network request failed'),
     );
     const { result } = renderHookOnDevice(
-      () => useStoreShelfPrices('item-1', 'list-1'),
+      () => useStoreShelfPrices('item-1', 'list-1', undefined),
       { seed: seedsOf({}), link: server.link },
     );
     await server.answered(StoreShelfPricesDocument);

@@ -18,7 +18,7 @@ import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { ItemAutocompleteField } from '#features/catalog/ui/autocomplete/ItemAutocompleteField';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
-import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
+import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import { statesContents, takesContents } from '#domain/stockAmount';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { reportValidationErrors } from '#utils/validation/common';

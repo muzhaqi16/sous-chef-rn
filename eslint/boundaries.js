@@ -120,7 +120,69 @@ const FEATURE_INTERNALS = [
   'feature-graphql',
 ];
 
+// ── Features depend one way ──
+//
+// Each feature imports only the ones before it, so none is in a loop, and a
+// later one changes or goes without touching an earlier one. Reordering the
+// list is a decision about the app: `docs/architecture.md` § The public API
+// boundary.
+const FEATURE_ORDER = [
+  'auth',
+  'devtools',
+  'home',
+  'catalog',
+  'shoppingList',
+  'pantry',
+  'receipts',
+  'profile',
+  'barcode',
+  'recipes',
+  'mealPlan',
+  'notifications',
+  'today',
+  'onboarding',
+];
+
+const featureNamed = featureName => ({
+  types: { anyOf: ['feature', ...FEATURE_INTERNALS] },
+  captured: { featureName },
+});
+
+/** A test may set up any feature its screen is used with. */
+const PRODUCTION_FILE = { path: '!**/__tests__/**' };
+
+const UNLISTED_MESSAGE =
+  'Every feature has a place in FEATURE_ORDER (eslint/boundaries.js), which says what it may import and what may import it. Add this one after the features it imports.';
+
+/**
+ * One policy per feature, then two for a feature the order does not name. The
+ * later features are an ARRAY: micromatch leaves a one-item brace unexpanded,
+ * so a brace would match nothing for the last pair.
+ */
+const featureOrderPolicies = order => {
+  const unlisted = `!{${order.join(',')}}`;
+  return [
+    ...order.slice(0, -1).map((featureName, index) => ({
+      from: { element: featureNamed(featureName), file: PRODUCTION_FILE },
+      disallow: { to: { element: featureNamed(order.slice(index + 1)) } },
+      message:
+        "{{ from.element.captured.featureName }} comes before {{ to.element.captured.featureName }} in FEATURE_ORDER (eslint/boundaries.js), so it cannot import it, a type included. Move what both need down, into this feature, an entity or src/domain/; or take the later feature's component as a required prop that src/navigation/ fills in (composedScreens.tsx).",
+    })),
+    {
+      from: { element: featureNamed(unlisted), file: PRODUCTION_FILE },
+      disallow: { to: { element: featureNamed(order) } },
+      message: UNLISTED_MESSAGE,
+    },
+    {
+      from: { element: featureNamed(order), file: PRODUCTION_FILE },
+      disallow: { to: { element: featureNamed(unlisted) } },
+      message: UNLISTED_MESSAGE,
+    },
+  ];
+};
+
 const BOUNDARY_POLICIES = [
+  ...featureOrderPolicies(FEATURE_ORDER),
   {
     from: {
       element: { types: { anyOf: ['feature', ...FEATURE_INTERNALS] } },
@@ -529,6 +591,8 @@ module.exports = {
   COLOCATED_DATA_HOOKS,
   BOUNDARY_ELEMENTS,
   BOUNDARY_POLICIES,
+  FEATURE_ORDER,
+  featureOrderPolicies,
   ONE_DOOR_POLICIES,
   BOUNDARY_FILES,
   LAYER_POLICIES,

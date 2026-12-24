@@ -13,12 +13,12 @@ import {
 import type { UnitSystem } from '#entities/account/domain/account';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import {
+  setHapticFeedbackOn,
+  setNavigationLabelsShown,
   useHapticFeedbackOn,
   useShowNavigationLabels,
-  useUsesWithoutAccount,
-} from '#store/useAppStore';
-import { setNavigationLabelsShown } from '#store/accessors';
-import { setHapticFeedbackOn } from '#store/preferenceAccessors';
+} from '#store/displaySettings';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import {
   useBudgetAndPricesSwitch,

@@ -31,14 +31,10 @@ export interface FeatureManifest {
   id: string;
 
   /**
-   * Set `false` to drop this feature; absent means enabled. For a TABBED
-   * feature the `HomeTabs` entry must go too — its `screens` has to stay a
-   * literal for per-tab param inference, and `HomeTabs.test.tsx` fails until
-   * both agree. The code still compiles into the bundle either way.
+   * If present, the feature gets a tab in the bottom tab navigator. `HomeTabs`
+   * names the same tabs in a literal, for per-tab param inference, and
+   * `HomeTabs.test.tsx` fails until both agree.
    */
-  enabled?: boolean;
-
-  /** If present, the feature gets a tab in the bottom tab navigator. */
   tab?: {
     /** React Navigation screen name key (e.g. 'Pantry'). */
     screenName: string;

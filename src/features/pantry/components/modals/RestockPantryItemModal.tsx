@@ -17,7 +17,7 @@ import { Link } from '#components/atoms/Link';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { ConversionPreview } from '#features/pantry/components/ConversionPreview';
 import { FractionQuickSelect } from '#features/pantry/components/FractionQuickSelect';
-import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
+import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import {
   useHeldUnitResolver,
   useResolveUnit,

@@ -11,7 +11,7 @@ testRule('test-fakes-edges', {
     "import { ApolloClient } from '@apollo/client';",
     "import { aPantry } from '#/test-utils/builders/pantry';",
     "import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';",
-    "jest.mock('#features/pantry/ui/PackageContentsFields', () => ({}));",
+    "jest.mock('#features/catalog/ui/PackageContentsFields', () => ({}));",
     "const { View } = require('react-native');",
     "const actual = jest.requireActual('#hooks/settings/useMoney');",
     // Off until the config sets `cacheAndRows`.

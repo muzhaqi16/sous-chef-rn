@@ -3,7 +3,7 @@ import type { RemovePantryInputs } from '#features/pantry/offline/localWrites';
 import {
   useCreatePantry,
   type PantryWriteOutcome,
-} from '#features/pantry/hooks/useCreatePantry';
+} from '#entities/pantryItem/pantryData';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';

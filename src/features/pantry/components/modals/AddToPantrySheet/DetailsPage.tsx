@@ -8,7 +8,7 @@ import { EditableCounter } from '#components/molecules/EditableCounter';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { DropdownStack } from '#components/atoms/DropdownStack';
-import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
+import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import type { UnitType } from '#domain/measure';
 
 export interface DetailsPageProps {

@@ -65,7 +65,6 @@ interface Visit {
   /** Whether the device allows notifications; not yet unless said. */
   allowed?: boolean;
   more?: Seed[];
-  nameWanted?: boolean;
   server?: EdgeServer;
 }
 
@@ -75,7 +74,6 @@ async function openPantry({
   isPushEnabled = false,
   allowed = false,
   more = [],
-  nameWanted = false,
   server = new EdgeServer(),
 }: Visit = {}) {
   osNotificationPermission({ allowed });
@@ -84,8 +82,7 @@ async function openPantry({
     isPushEnabled,
   };
   const view = renderHookOnDevice(
-    () =>
-      useExpiryPushAsk({ pantryId: 'pantry-1', isFocused: true, nameWanted }),
+    () => useExpiryPushAsk({ pantryId: 'pantry-1', isFocused: true }),
     {
       seed: [anAccount({ id: 'u1', notifications }), pantry, ...more],
       link: server.link,
@@ -225,21 +222,9 @@ describe('useExpiryPushAsk', () => {
     expect(asked()).toHaveLength(asks);
   });
 
-  it('asks no more once answered, and reads the dated food no more', async () => {
-    const { result } = await openPantry({ more: [answeredBefore] });
+  it('asks no more once answered', async () => {
+    await openPantry({ more: [answeredBefore] });
 
-    expect(asked()).toEqual([]);
-    expect(result.current).toBeNull();
-  });
-
-  it('reads the dated food for a caller that wants its name, with push on', async () => {
-    const { result } = await openPantry({
-      allowed: true,
-      isPushEnabled: true,
-      nameWanted: true,
-    });
-
-    expect(result.current).toBe('Milk');
     expect(asked()).toEqual([]);
   });
 });

@@ -11,11 +11,11 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import { referenceRowTables } from '#/test-utils/listRowSeed';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
   AdjustPantryItemQuantityDocument,
   ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
-  CreatePantryDocument,
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,
   DeletePantryDocument,

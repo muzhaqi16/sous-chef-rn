@@ -1,5 +1,5 @@
 import { useWindowDimensions } from 'react-native';
-import { useFontScalePreference } from '#store/useAppStore';
+import { useFontScalePreference } from '#store/displaySettings';
 import {
   FONT_SCALE_META,
   fontScaleCeiling,

@@ -19,18 +19,15 @@ const EXPIRY_PUSH_ASK = 'expiry_push_ask';
  * the pantry holds dated food: never with push on or during onboarding. It
  * names the food expiring first; the system prompt follows a yes. Unasked, it
  * takes the session's one slot and waits out a sheet or dialog. The food is
- * read only while the ask can still show or the caller wants it, and returned.
+ * read only while the ask can still show.
  */
 export function useExpiryPushAsk({
   pantryId,
   isFocused,
-  nameWanted,
 }: {
   pantryId: string | null | undefined;
   isFocused: boolean;
-  /** The caller reads the returned name too. */
-  nameWanted: boolean;
-}): string | null {
+}): void {
   const user = useAccountUser();
   const userId = user?.id;
   const answered = usePushAskAnswered(userId);
@@ -53,7 +50,7 @@ export function useExpiryPushAsk({
     known &&
     !pushOn;
   const datedItemName = useSoonestDatedItem(pantryId, {
-    skip: !isFocused || !(mayAsk || nameWanted),
+    skip: !isFocused || !mayAsk,
   });
   const shouldAsk =
     mayAsk && isFocused && datedItemName !== null && slot.free && !overlayOpen;
@@ -83,6 +80,4 @@ export function useExpiryPushAsk({
   useEffect(() => {
     if (shouldAsk && datedItemName && userId) ask(datedItemName, userId);
   }, [shouldAsk, datedItemName, userId]);
-
-  return datedItemName;
 }

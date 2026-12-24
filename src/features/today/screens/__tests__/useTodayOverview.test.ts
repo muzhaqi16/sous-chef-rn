@@ -40,7 +40,7 @@ import {
 import { FeatureFlagName, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
-import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
+import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { navigationRef } from '#services/NavigationService';
 import { useTodayOverview } from '../useTodayOverview';
 

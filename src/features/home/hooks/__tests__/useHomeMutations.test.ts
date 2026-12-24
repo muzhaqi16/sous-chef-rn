@@ -1,6 +1,6 @@
 import type { DocumentNode } from 'graphql';
 import { act } from '@testing-library/react-native';
-import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { translateIn } from '#i18n';
 import { CreateHomeDocument } from '#operations/home/home.generated';

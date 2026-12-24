@@ -50,7 +50,6 @@
     "dietarySaveFailed": "Disa zgjedhje nuk u ruajtën. Provo përsëri, ose kaloje dhe shtoji më vonë te profili yt.",
     "receiptTitle": "Shto atë që ke tashmë",
     "receiptSubtitle": "Skano një faturë të fundit pazari ose prek ushqimet që mban në shtëpi.",
-    "receiptStaplesOnlySubtitle": "Zgjidh ushqimet që mban në shtëpi dhe ato shkojnë në qilarin tënd.",
     "kitchenOffline": "Skanimi i një fature dhe shtimi i ushqimeve bazë kërkojnë lidhje. Mund ta kalosh këtë hap dhe të shtosh ushqime më vonë.",
     "receiptAdded_one": "{{count}} artikull nga fatura është në qilarin tënd.",
     "receiptAdded_other": "{{count}} artikuj nga fatura janë në qilarin tënd.",

@@ -43,9 +43,9 @@ import {
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { CreatePantryDocument } from '#entities/pantryItem/pantryWrites.generated';
 import {
   AdjustPantryItemQuantityDocument,
-  CreatePantryDocument,
   CreatePantryItemDocument,
   DeletePantryItemDocument,
   UpdatePantryItemDocument,

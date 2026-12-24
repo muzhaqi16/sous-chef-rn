@@ -22,13 +22,13 @@ import {
   theReference,
   unitIdOf,
 } from '#/test-utils/builders/reference';
+import { Text } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import type { ReadingSystem } from '#domain/measure';
 import type { Money } from '#domain/money';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { translateIn } from '#i18n';
@@ -90,6 +90,11 @@ const EDITS_NOT_REMOVES: Membership = {
 };
 const VIEWER: Membership = { role: 'GUEST' };
 
+/** Stands in for the recipes that use the item, which navigation fills in. */
+const RecipesSection = ({ itemName }: { itemName: string }) => (
+  <Text>{`Recipes with ${itemName}`}</Text>
+);
+
 interface Open {
   /** The milk as the device holds it; not held at all when null. */
   stack?: Stack | null;
@@ -106,8 +111,8 @@ interface Open {
 }
 
 /**
- * A server that still holds the milk, with no usage of it recorded, no
- * recipe to suggest for it, and no flag of the person's own.
+ * A server that still holds the milk, with no usage of it recorded and no
+ * flag of the person's own.
  */
 const holdingIt = () =>
   new EdgeServer()
@@ -117,9 +122,6 @@ const holdingIt = () =>
         version: 1,
         usageRecordsConnection: { totalCount: 0, edges: [] },
       },
-    })
-    .answers(CatalogRecipesForItemDocument, {
-      catalogRecipesByIngredients: { matches: [] },
     })
     .answers(MyFeatureFlagsDocument, {
       me: { id: 'user-1', featureFlags: [] },
@@ -143,17 +145,23 @@ function renderDetail({
     selected: true,
     items: stack ? [aPantryItem({ id: 'pi1', ...stack, batches })] : [],
   });
-  renderOnDevice(<PantryItemDetail route={{ params: { itemId } }} />, {
-    screens: reached,
-    ...(fromTabs && { from: { name: 'Home' } }),
-    seed: [
-      anAccount({ readsIn, pricesOn: true }),
-      aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
-      aheadOfReference ? beforeTheReference(pantry) : pantry,
-    ],
-    link: server.link,
-    buildFlags: { pantryTrackingFoundation: stockChecks },
-  });
+  renderOnDevice(
+    <PantryItemDetail
+      route={{ params: { itemId } }}
+      RecipesSection={RecipesSection}
+    />,
+    {
+      screens: reached,
+      ...(fromTabs && { from: { name: 'Home' } }),
+      seed: [
+        anAccount({ readsIn, pricesOn: true }),
+        aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
+        aheadOfReference ? beforeTheReference(pantry) : pantry,
+      ],
+      link: server.link,
+      buildFlags: { pantryTrackingFoundation: stockChecks },
+    },
+  );
   return server;
 }
 
@@ -508,7 +516,7 @@ describe('what a member may do', () => {
 
     expect(headerAction(pantryTestIDs.itemEditButton)).not.toBeNull();
     expect(headerAction(pantryTestIDs.itemRelinkButton)).toBeNull();
-    expect(shown(t('labels.recipesToTry'))).toBe(false);
+    expect(shown('Recipes with Milk')).toBe(false);
   });
 
   it('opens the edit form from Edit', async () => {
@@ -816,51 +824,10 @@ describe('using one batch', () => {
 });
 
 describe('recipes to try', () => {
-  it('opens a suggestion with what its card shows', async () => {
-    const server = holdingIt().answers(CatalogRecipesForItemDocument, {
-      catalogRecipesByIngredients: {
-        matches: [
-          {
-            recipe: {
-              __typename: 'CatalogRecipeHit',
-              provider: 'SPOONACULAR',
-              providerRecipeId: '42',
-              name: 'Tomato soup',
-              imageUrl: 'https://img.example.com/42.jpg',
-            },
-          },
-        ],
-      },
-    });
-    await openDetail({ server });
-    await server.answered(CatalogRecipesForItemDocument);
+  it('shows the recipes that use the item', async () => {
+    await openDetail();
 
-    fireEvent.press(screen.getByText('Tomato soup'));
-
-    expect(
-      screen.getByText(
-        standInText('RecipeDetail', {
-          catalog: {
-            provider: 'SPOONACULAR',
-            externalId: '42',
-            name: 'Tomato soup',
-            imageUrl: 'https://img.example.com/42.jpg',
-          },
-        }),
-      ),
-    ).toBeVisible();
-  });
-
-  it('says the suggestions could not be read, never that there are none', async () => {
-    const server = holdingIt().fails(
-      CatalogRecipesForItemDocument,
-      new Error('500'),
-    );
-    await openDetail({ server });
-    await server.answered(CatalogRecipesForItemDocument);
-
-    expect(shown(t('pantryItemDetail.noRecipeSuggestions'))).toBe(false);
-    expect(shown(t('labels.tryAgain'))).toBe(true);
+    expect(shown('Recipes with Milk')).toBe(true);
   });
 });
 

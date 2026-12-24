@@ -89,7 +89,6 @@ model in `domain/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealPlanItemActions`                                          | Local-first create / toggle-completed / delete of meals                                      |
 | `useMealPlanActions`                                              | Local-first create / update / delete of plans                                                |
 | `useAddRecipeToMealPlan`                                          | Adds a recipe to a chosen or current plan on a date clamped into its range                   |
-| `useAddToMealPlanSheet`                                           | Public entry point to `AddToMealPlanSheet`, used by `RecipeDetail`                           |
 | `useDuplicateMealPlan`                                            | Recreates a held plan under new dates                                                        |
 | `useGenerateShoppingList`                                         | Derives a shopping list from the plan, its recipes and the pantry, and writes it local-first |
 | `useMealTemplates` / `useMealTemplate` / `useMealTemplateForEdit` | Held templates (search + category), one template grouped by day, the builder's edit read     |
@@ -200,7 +199,7 @@ template, new template).
 ### Adding a recipe from RecipeDetail
 
 `RecipeDetail` has an "Add to meal plan" header action that opens
-`AddToMealPlanSheet` via `useAddToMealPlanSheet`. The sheet shows a plan chip row when
+`AddToMealPlanSheet`, which `src/navigation/composedScreens.tsx` passes it. The sheet shows a plan chip row when
 there is more than one plan, a `WeekStrip` limited to the chosen plan's range and
 meal-type chips, and adds through `useAddRecipeToMealPlan`. Without a plan it shows a
 warning and disables Add.
@@ -409,30 +408,30 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 
 ## Key files
 
-| File                                                                         | Role                                                     |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `src/features/mealPlan/screens/MealPlanMain.tsx`                             | Tab root: calendar, day list, every sheet, plan selector |
-| `src/features/mealPlan/screens/CreateMealPlanScreen.tsx`                     | Create-plan form                                         |
-| `src/features/mealPlan/screens/MealTemplateBuilderScreen.tsx`                | Create / edit a template                                 |
-| `src/features/mealPlan/components/AddMealSheet.tsx`                          | Saved recipes, custom meal, recipe search                |
-| `src/features/mealPlan/components/AddToMealPlanSheet/AddToMealPlanSheet.tsx` | Add a given recipe to a plan, date and meal type         |
-| `src/features/mealPlan/components/DayMealList.tsx`                           | Day view grouped by meal type                            |
-| `src/features/mealPlan/ui/MealPlanItemCard.tsx`                              | Meal row: completion, delete, nutrition and pantry badge |
-| `src/features/mealPlan/screens/WeekPlannerScreen.tsx`                        | The week planner: answers, proposed week, accept         |
-| `src/features/mealPlan/hooks/useWeekPlanner.ts`                              | The planner's state, reads and writes                    |
-| `src/features/mealPlan/domain/planDinners.ts`                                | Chooses a varied week from scored dinners                |
-| `src/features/mealPlan/domain/acceptedWeek.ts`                               | The plans and meals an accepted week writes              |
-| `src/features/mealPlan/hooks/useMealPlanItemActions.ts`                      | Local-first meal writes                                  |
-| `src/features/mealPlan/hooks/useMealPlanActions.ts`                          | Local-first plan writes                                  |
-| `src/features/mealPlan/screens/useActiveMealPlan.ts`                         | Active plan resolution                                   |
-| `src/features/mealPlan/hooks/useGenerateShoppingList.ts`                     | Client-derived shopping list                             |
-| `src/features/mealPlan/hooks/useMealTemplateActions.ts`                      | Plan ↔ template conversions                              |
-| `src/features/mealPlan/graphql/mealPlan.graphql`                             | Plan and meal mutations                                  |
-| `src/features/mealPlan/graphql/mealTemplate.graphql`                         | Template mutations                                       |
-| `src/features/mealPlan/offline/localWrites.ts`                               | One `defineRowWrite` per plan and template write         |
-| `src/features/mealPlan/offline/mealPlanRowFeed.ts`                           | The plan and template feeds over the rows                |
-| `src/features/mealPlan/offline/useRowMealPlans.ts`                           | Row reads of plans, templates and their meals            |
-| `src/features/mealPlan/hooks/useMealPlanFigures.ts`                          | The plan's figures, read online                          |
-| `src/features/recipes/screens/useSavedRecipes.ts`                            | Saved recipes (paginated), read by `AddMealSheet`        |
-| `src/features/recipes/screens/RecipeMain.tsx`                                | Recipe discovery and search                              |
-| `src/features/recipes/screens/RecipeDetail/index.tsx`                        | Recipe detail, incl. "Add to meal plan"                  |
+| File                                                                 | Role                                                     |
+| -------------------------------------------------------------------- | -------------------------------------------------------- |
+| `src/features/mealPlan/screens/MealPlanMain.tsx`                     | Tab root: calendar, day list, every sheet, plan selector |
+| `src/features/mealPlan/screens/CreateMealPlanScreen.tsx`             | Create-plan form                                         |
+| `src/features/mealPlan/screens/MealTemplateBuilderScreen.tsx`        | Create / edit a template                                 |
+| `src/features/mealPlan/components/AddMealSheet.tsx`                  | Saved recipes, custom meal, recipe search                |
+| `src/features/mealPlan/ui/AddToMealPlanSheet/AddToMealPlanSheet.tsx` | Add a given recipe to a plan, date and meal type         |
+| `src/features/mealPlan/components/DayMealList.tsx`                   | Day view grouped by meal type                            |
+| `src/features/mealPlan/ui/MealPlanItemCard.tsx`                      | Meal row: completion, delete, nutrition and pantry badge |
+| `src/features/mealPlan/screens/WeekPlannerScreen.tsx`                | The week planner: answers, proposed week, accept         |
+| `src/features/mealPlan/hooks/useWeekPlanner.ts`                      | The planner's state, reads and writes                    |
+| `src/features/mealPlan/domain/planDinners.ts`                        | Chooses a varied week from scored dinners                |
+| `src/features/mealPlan/domain/acceptedWeek.ts`                       | The plans and meals an accepted week writes              |
+| `src/features/mealPlan/hooks/useMealPlanItemActions.ts`              | Local-first meal writes                                  |
+| `src/features/mealPlan/hooks/useMealPlanActions.ts`                  | Local-first plan writes                                  |
+| `src/features/mealPlan/screens/useActiveMealPlan.ts`                 | Active plan resolution                                   |
+| `src/features/mealPlan/hooks/useGenerateShoppingList.ts`             | Client-derived shopping list                             |
+| `src/features/mealPlan/hooks/useMealTemplateActions.ts`              | Plan ↔ template conversions                              |
+| `src/features/mealPlan/graphql/mealPlan.graphql`                     | Plan and meal mutations                                  |
+| `src/features/mealPlan/graphql/mealTemplate.graphql`                 | Template mutations                                       |
+| `src/features/mealPlan/offline/localWrites.ts`                       | One `defineRowWrite` per plan and template write         |
+| `src/features/mealPlan/offline/mealPlanRowFeed.ts`                   | The plan and template feeds over the rows                |
+| `src/features/mealPlan/offline/useRowMealPlans.ts`                   | Row reads of plans, templates and their meals            |
+| `src/features/mealPlan/hooks/useMealPlanFigures.ts`                  | The plan's figures, read online                          |
+| `src/features/recipes/screens/useSavedRecipes.ts`                    | Saved recipes (paginated), read by `AddMealSheet`        |
+| `src/features/recipes/screens/RecipeMain.tsx`                        | Recipe discovery and search                              |
+| `src/features/recipes/screens/RecipeDetail/index.tsx`                | Recipe detail, incl. "Add to meal plan"                  |

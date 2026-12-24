@@ -48,7 +48,7 @@ import type { LaidOut } from '#/test-utils/builders/layout';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
-import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
+import { MealTimesDocument } from '#features/mealPlan/hooks/useMealIsOver.generated';
 import { todayTestIDs } from '#features/today/testIDs';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';

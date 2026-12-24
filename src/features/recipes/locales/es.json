@@ -1,5 +1,6 @@
 {
   "recipes": {
+    "noneForItem": "No hay sugerencias de recetas disponibles",
     "name": "Nombre de la receta",
     "namePlaceholder": "p. ej., Pollo Tikka Masala",
     "descriptionPlaceholder": "Una breve descripción de la receta...",

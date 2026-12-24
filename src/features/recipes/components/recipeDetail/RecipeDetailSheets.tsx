@@ -18,16 +18,23 @@ import { IngredientAlertsSheet } from './IngredientAlertsSheet';
 export type RecipeSheet =
   | { type: 'save' }
   | { type: 'manage' }
+  | { type: 'mealPlan' }
   | { type: 'report'; target: ReportTarget }
   | { type: 'ingredient'; ingredient: RecipeIngredient };
+
+/** The meal plan's sheet for a recipe: a later feature's, filled in by navigation. */
+export type MealPlanSheet = React.ComponentType<{
+  visible: boolean;
+  onClose: () => void;
+  recipeId: string;
+}>;
 
 interface RecipeDetailSheetsProps {
   detail: RecipeDetailState;
   sheets: ActiveSheet<RecipeSheet>;
   household: ReturnType<typeof useRecipeDietaryAlerts>;
   title: string;
-  /** The meal plan's own sheet, reached through its public hook. */
-  mealPlanSheet: React.ReactNode;
+  AddToMealPlanSheet: MealPlanSheet;
 }
 
 /** Every sheet the recipe screen opens. */
@@ -36,7 +43,7 @@ export const RecipeDetailSheets: React.FC<RecipeDetailSheetsProps> = ({
   sheets,
   household,
   title,
-  mealPlanSheet,
+  AddToMealPlanSheet,
 }) => {
   const { folders } = useRecipeFolders();
   const { tags: availableTags } = useRecipeTags();
@@ -71,7 +78,13 @@ export const RecipeDetailSheets: React.FC<RecipeDetailSheetsProps> = ({
         recipeName={title}
       />
 
-      {mealPlanSheet}
+      {detail.recipeId ? (
+        <AddToMealPlanSheet
+          visible={active?.type === 'mealPlan'}
+          onClose={() => close('mealPlan')}
+          recipeId={detail.recipeId}
+        />
+      ) : null}
 
       <ManageRecipeSheet
         visible={active?.type === 'manage'}

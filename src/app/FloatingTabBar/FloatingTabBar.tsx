@@ -24,7 +24,7 @@ import type { FloatingTabBarProps } from './types';
 import { AddButton } from './AddButton';
 import { AddMenu } from './AddMenu';
 import { TabItem } from './TabItem';
-import { useShowNavigationLabels } from '#store/useAppStore';
+import { useShowNavigationLabels } from '#store/displaySettings';
 import { HapticService } from '#services/haptic/HapticService';
 import { SHEET, TAB_BAR } from '#constants/animations';
 import { GlassSurface, supportsGlass } from '#components/atoms/GlassSurface';

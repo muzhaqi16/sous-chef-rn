@@ -4,7 +4,7 @@ import {
   UnistyleDependency,
   UnistylesRuntime,
 } from 'react-native-unistyles';
-import { useThemePreferences } from '#store/useAppStore';
+import { useThemePreferences } from '#store/displaySettings';
 import { ThemePreference } from '#store/slices/preferenceTypes';
 import { darkTheme, lightTheme } from '#theme/themes';
 import { useCurrentTheme } from '../useCurrentTheme';

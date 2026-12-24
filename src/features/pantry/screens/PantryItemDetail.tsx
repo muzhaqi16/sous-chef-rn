@@ -32,18 +32,21 @@ import { useToday } from '#hooks/app/useToday';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
 import { PantryItemQuantitySection } from '#features/pantry/components/PantryItemQuantitySection';
 import { PantryItemInfoSections } from '#features/pantry/components/PantryItemInfoSections';
-import { PantryItemRecipesSection } from '#features/pantry/components/PantryItemRecipesSection';
 import {
   PantryItemDetailSheets,
   type PantryItemSheet,
 } from '#features/pantry/components/PantryItemDetailSheets';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
-const PantryItemDetailContent: React.FC<
-  StaticScreenProps<{
-    itemId: string;
-  }>
-> = ({ route }) => {
+type PantryItemDetailProps = StaticScreenProps<{ itemId: string }> & {
+  /** Recipes that use the item: a later feature's, filled in by navigation. */
+  RecipesSection: React.ComponentType<{ itemName: string }>;
+};
+
+const PantryItemDetailContent: React.FC<PantryItemDetailProps> = ({
+  route,
+  RecipesSection,
+}) => {
   const { t } = useTranslation('pantry');
   useScreenTransition('PantryItemDetail');
   const itemId = route.params.itemId;
@@ -259,9 +262,7 @@ const PantryItemDetailContent: React.FC<
           actions={actions}
           canEdit={permissions.canEditItems}
         />
-        {withoutAccount ? null : (
-          <PantryItemRecipesSection itemName={item.name} />
-        )}
+        {withoutAccount ? null : <RecipesSection itemName={item.name} />}
       </CollapsingHeroDetail>
 
       <PantryItemDetailSheets
@@ -278,7 +279,7 @@ const PantryItemDetailContent: React.FC<
   );
 };
 
-export const PantryItemDetail: typeof PantryItemDetailContent = props => {
+export const PantryItemDetail: React.FC<PantryItemDetailProps> = props => {
   const { t } = useTranslation('pantry');
   const { goBack } = useAppNavigation();
   return (

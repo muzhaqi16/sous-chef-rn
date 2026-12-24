@@ -1,4 +1,5 @@
 import { createNativeStackScreen } from '@react-navigation/native-stack';
+import { settingsScreenOptions } from '#navigation/detailScreenOptions';
 import { NotificationListScreen } from './NotificationListScreen';
 import { NotificationDetailScreen } from './NotificationDetailScreen';
 import { NotificationSettingsScreen } from './NotificationSettingsScreen';
@@ -20,5 +21,17 @@ export const notificationScreens = {
   NotificationSettings: createNativeStackScreen({
     screen: NotificationSettingsScreen,
     linking: 'notifications/settings',
+  }),
+};
+
+/**
+ * The settings as App Settings opens them: a root screen that pushes over the
+ * tabs. The link belongs to the stack's own entry.
+ */
+export const notificationSettingsScreens = {
+  NotificationSettings: createNativeStackScreen({
+    screen: NotificationSettingsScreen,
+    options: settingsScreenOptions,
+    linking: null,
   }),
 };

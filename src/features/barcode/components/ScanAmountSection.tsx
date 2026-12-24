@@ -17,7 +17,7 @@ import { DatePickerField } from '#components/molecules/DatePickerField';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
-import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
+import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
 import { takesContents } from '#domain/stockAmount';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import {

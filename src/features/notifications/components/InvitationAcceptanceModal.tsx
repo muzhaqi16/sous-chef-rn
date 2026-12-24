@@ -13,7 +13,6 @@ import {
   useInvitationActions,
   type InvitationFailure,
 } from '#features/notifications/hooks/useInvitationActions';
-import { useAccountUser } from '#store/useAppStore';
 import type { InvitationData } from '#features/notifications/types';
 import { useToday } from '#hooks/app/useToday';
 import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
@@ -66,13 +65,11 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
   const { t } = useTranslation('notifications');
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const today = useToday();
-  const user = useAccountUser();
-  const userId = user?.id ?? null;
   const [accepting, setAccepting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
 
   const { token, acceptHome, acceptList, declineHome, declineList } =
-    useInvitationActions(invitation, userId);
+    useInvitationActions(invitation);
 
   const reportFailure = (failure: InvitationFailure) => {
     onClose();

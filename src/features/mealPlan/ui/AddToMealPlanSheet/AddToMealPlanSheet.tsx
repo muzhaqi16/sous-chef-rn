@@ -20,7 +20,7 @@ import {
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { useOpening } from '#hooks/ui/useOpening';
-import { useMealTypeNow } from '#features/today/hooks/useMealIsOver';
+import { useMealTypeNow } from '#features/mealPlan/hooks/useMealIsOver';
 
 interface AddToMealPlanSheetProps {
   visible: boolean;

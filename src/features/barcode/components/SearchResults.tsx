@@ -41,6 +41,7 @@ import { StoreShelfPriceSection } from './StoreShelfPriceSection';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useListAsksPrice } from '#features/shoppingList/hooks/useListAsksPrice';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useProductOrigin } from '#features/barcode/hooks/useProductOrigin';
 import { ProductOriginSection } from './ProductOriginSection';
 import { useProductBrandListings } from '#features/barcode/hooks/useProductBrandListings';
@@ -180,7 +181,14 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     sheetUnit ?? item.trackingUnit,
     listCurrency,
   );
-  const shelfPrices = useStoreShelfPrices(item.id, storeModeListId);
+  const { shoppingList: storeModeList } = useShoppingListDetails(
+    storeModeListId ?? undefined,
+  );
+  const shelfPrices = useStoreShelfPrices(
+    item.id,
+    storeModeListId,
+    storeModeList?.targetStore?.id,
+  );
 
   const onPantryAdded = () => {
     setIsAdded(true);

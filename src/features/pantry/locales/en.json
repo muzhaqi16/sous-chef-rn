@@ -24,7 +24,6 @@
     "noShoppingListSelectedTitle": "No shopping list selected",
     "noShoppingListSelectedMessage": "Please select a shopping list first.",
     "goToShoppingLists": "Go to shopping lists",
-    "noRecipeSuggestions": "No recipe suggestions available",
     "usageHistory": "Usage history",
     "fields": {
       "shelfLife": "Shelf life",
@@ -391,10 +390,7 @@
   },
   "packageSize": {
     "defaultTitle": "Default package size",
-    "defaultHint": "New stock takes this size when none is given. To fix a package you already have, use Correct package size on the item's page.",
-    "eachHolds": "Each holds",
-    "unitPlaceholder": "lb, can",
-    "sizeInvalid": "Enter a size greater than 0."
+    "defaultHint": "New stock takes this size when none is given. To fix a package you already have, use Correct package size on the item's page."
   },
   "itemForm": {
     "itemInformation": "Item information",

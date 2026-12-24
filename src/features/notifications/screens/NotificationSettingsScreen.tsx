@@ -395,5 +395,3 @@ const styles = StyleSheet.create(theme => ({
     marginBottom: theme.spacing.xs,
   },
 }));
-
-export default NotificationSettingsScreen;

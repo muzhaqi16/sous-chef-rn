@@ -28,6 +28,7 @@ import { localizeNumericHint } from '#utils/formatters/number';
 import { CorrectPackageSizeModal } from '../CorrectPackageSizeModal';
 
 const t = translateIn('pantry');
+const tCatalog = translateIn('catalog');
 
 /** The stack's screen as far as a correction goes: its control, its sheet. */
 function Correcting() {
@@ -128,7 +129,7 @@ const typeSize = (size: string) =>
 
 const typeUnit = (text: string) =>
   fireEvent.changeText(
-    screen.getByPlaceholderText(t('packageSize.unitPlaceholder')),
+    screen.getByPlaceholderText(tCatalog('packageSize.unitPlaceholder')),
     text,
   );
 
@@ -362,7 +363,9 @@ describe('CorrectPackageSizeModal as it opens', () => {
     expect(screen.getByText('Pasta sauce')).toBeOnTheScreen();
     expect(screen.getByText('Package size: 32 oz')).toBeOnTheScreen();
     expect(screen.getByText('Remaining: 16 oz')).toBeOnTheScreen();
-    expect(screen.getByText(t('packageSize.eachHolds'))).toBeOnTheScreen();
+    expect(
+      screen.getByText(tCatalog('packageSize.eachHolds')),
+    ).toBeOnTheScreen();
     expect(
       screen.getByPlaceholderText(t('correctWeight.reasonPlaceholder')),
     ).toBeOnTheScreen();

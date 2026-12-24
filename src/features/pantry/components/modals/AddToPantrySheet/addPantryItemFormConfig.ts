@@ -16,7 +16,7 @@ import {
   isPickedWhenSized,
   isWholeWhenSized,
   packageContentsFields,
-} from '#features/pantry/ui/packageContentsRules';
+} from '#features/catalog/ui/packageContentsRules';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 
 const t = translateIn('pantry');
