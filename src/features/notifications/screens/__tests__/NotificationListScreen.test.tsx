@@ -32,6 +32,9 @@ const t = translateIn('notifications');
 
 type More = Omit<NotificationSeed, 'id'>;
 
+/** When the report was sent, as the list shows it. */
+const REPORT_SENT_AT = new Date().toISOString();
+
 /** A monthly report, sent now. */
 const report = (more: More = {}) =>
   aNotification({
@@ -44,7 +47,7 @@ const report = (more: More = {}) =>
       recipesCooked: 4,
       wastedItemCount: 1,
     },
-    sentAt: new Date().toISOString(),
+    sentAt: REPORT_SENT_AT,
     ...more,
   });
 
@@ -299,7 +302,7 @@ describe('pressing a notification', () => {
     ).toBeVisible();
     await server.release();
     expect(server.requestsFor(MarkNotificationAsReadDocument)).toEqual([
-      { input: { id: 'report' } },
+      { input: { id: 'report', sentAt: REPORT_SENT_AT } },
     ]);
   });
 
@@ -470,7 +473,7 @@ describe('the list actions', () => {
     await server.answered(DeleteNotificationDocument);
 
     expect(server.requestsFor(DeleteNotificationDocument)).toEqual([
-      { input: { id: 'report' } },
+      { input: { id: 'report', sentAt: REPORT_SENT_AT } },
     ]);
   });
 
