@@ -250,11 +250,11 @@ describe('what the stack is', () => {
   });
 
   it.each([
-    [90, 'LONG_LIFE_ESTIMATE', 'labels.bestQuality', '≈ 3 months'],
-    [-3, 'PERISHABLE_ESTIMATE', 'labels.pastItsBest', '≈ 3 days ago'],
+    [90, 'LONG_LIFE_ESTIMATE', 'labels.bestQuality', '≈ 3 months', false],
+    [-3, 'LABEL', 'labels.expired', '3 days ago', true],
   ] as const)(
-    'dates a frozen stack %i days away by quality, not expiry',
-    async (days, expiryKind, header, when) => {
+    'dates a frozen stack %i days away, %s, under %s',
+    async (days, expiryKind, header, when, expired) => {
       await openDetail({
         stack: {
           ...MILK,
@@ -265,7 +265,7 @@ describe('what the stack is', () => {
       });
 
       expect([shown(t(header)), shown(when)]).toEqual([true, true]);
-      expect(shown(t('labels.expired'))).toBe(false);
+      expect(shown(t('labels.expired'))).toBe(expired);
     },
   );
 
@@ -714,6 +714,11 @@ describe('vouching for a stack past its date', () => {
       offered: false,
     },
     { why: 'it has no date', stack: MILK, offered: false },
+    {
+      why: 'the server gave no step',
+      stack: { ...YOGURT, stillGoodStepDays: null, stillGoodKind: null },
+      offered: false,
+    },
   ])('is offered when $why: $offered', async ({ stack, offered }) => {
     await openDetail({ stack });
 
@@ -738,10 +743,8 @@ describe('vouching for a stack past its date', () => {
 
     const asked = jest.spyOn(alertService, 'alert').mockImplementation();
     fireEvent.press(screen.getByTestId(pantryTestIDs.itemStillGoodButton));
-    const suggested = t('stillGood.suggested', { duration: '4 days' });
-    asked.mock.lastCall?.[2]
-      ?.find(({ text }) => text === suggested)
-      ?.onPress?.();
+    const yes = t('stillGood.confirm', { duration: '4 days' });
+    asked.mock.lastCall?.[2]?.find(({ text }) => text === yes)?.onPress?.();
     await server.answered(RecordPantryStockCheckDocument);
 
     expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([

@@ -85,8 +85,8 @@ export const isDueCheck = ({ state, estimate, days }: ExpiryReading): boolean =>
   (state === 'passed' && estimate && days >= -ESTIMATE_GRACE_DAYS);
 
 /**
- * What a date raises: danger once passed, a warning today and soon. Frozen food
- * and a guess that has only just passed stay at a warning.
+ * What a date raises: danger once passed, a warning today and soon. A guess
+ * that has only just passed stays at a warning.
  */
 export type ExpiryAlert = 'danger' | 'warning';
 
@@ -94,9 +94,9 @@ export const expiryAlert = (
   reading: ExpiryReading | null,
 ): ExpiryAlert | null => {
   if (!reading) return null;
-  const { state, frozen } = reading;
+  const { state } = reading;
   if (state === 'passed') {
-    return frozen || isDueCheck(reading) ? 'warning' : 'danger';
+    return isDueCheck(reading) ? 'warning' : 'danger';
   }
   return state === 'today' || state === 'soon' ? 'warning' : null;
 };
@@ -122,11 +122,11 @@ export const expiryLabel = (
 ): string => {
   const { days, state } = reading;
   if (state === 'check') return t('labels.expiryDueCheck');
-  if (reading.frozen) {
+  // Frozen food past a date reads as any other: freezing leaves a date that had
+  // already passed alone, and nothing tells the two apart.
+  if (reading.frozen && days >= 0) {
     const text =
-      days < 0
-        ? t('labels.pastItsBest')
-        : days === 0
+      days === 0
         ? t('labels.bestToday')
         : t('labels.bestWithin', { duration: spanOf(days, t) });
     return estimated(reading, text, t);
@@ -145,6 +145,22 @@ export const expiryLabel = (
       ? t('labels.expiresTomorrow')
       : t('labels.expiresInDays', { count: days });
   return estimated(reading, text, t);
+};
+
+/**
+ * A package's phrase: beside other packages of its stack, a guess close to its
+ * date says about when on a second line, or two of them would read alike.
+ */
+export const packageExpiryLabel = (
+  reading: ExpiryReading,
+  t: Translate<'common'>,
+): string => {
+  const label = expiryLabel(reading, t);
+  const isNearGuess =
+    reading.estimate && (reading.state === 'today' || reading.state === 'soon');
+  return isNearGuess && !reading.frozen
+    ? `${label}\n${expiryWhen(reading, t)}`
+    : label;
 };
 
 /** When the date falls, for a heading that names the state; an estimate marked. */

@@ -103,6 +103,8 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   expiryKind: row.expiryKind,
   ifFrozenExpiresOn: row.ifFrozenExpiresOn,
   ifFrozenExpiryKind: row.ifFrozenExpiryKind,
+  stillGoodStepDays: row.stillGoodStepDays,
+  stillGoodKind: row.stillGoodKind,
   storageLocationId: row.storageLocation?.id ?? null,
   storageLocationName: row.storageLocation?.name ?? null,
   fullPackages: row.stockBreakdown.fullPackages,
@@ -183,8 +185,6 @@ const toPantryItemDetail = (
   },
   storeName: row.store?.name ?? null,
   earliestBatchExpiresOn: row.earliestBatchExpiresOn,
-  stillGoodStepDays: row.stillGoodStepDays,
-  stillGoodKind: row.stillGoodKind,
   packageSize: measureOrNull(row.packageSize, units),
   packageBreakdown: breakdownOf(row.packageBreakdown, units),
   entryImage: row.image && {

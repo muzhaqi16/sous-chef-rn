@@ -20,6 +20,7 @@ import {
   expiryLabel,
   frozenDuration,
   readExpiry,
+  stillGoodMove,
   suggestedFreeze,
 } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
@@ -128,11 +129,15 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     : null;
 
   const { onItemDelete, onItemFreeze, onItemStillGood } = actions;
-  const isPastDate = !isOutOfStock && !!expiry && expiry.days < 0;
+  const canVouch =
+    !isOutOfStock &&
+    !!expiry &&
+    expiry.days < 0 &&
+    stillGoodMove(pantryItem, today) !== null;
   const swipe = pantrySwipeActions({
     onFreeze: freeze && onItemFreeze ? () => onItemFreeze(id) : undefined,
     onStillGood:
-      isPastDate && onItemStillGood ? () => onItemStillGood(id) : undefined,
+      canVouch && onItemStillGood ? () => onItemStillGood(id) : undefined,
     onConsume: itemActions.onConsume,
     onWaste: itemActions.onWaste,
     onRestock: itemActions.onRestock,

@@ -1,8 +1,8 @@
 {
   "stillGood": {
-    "title": "¿Cuánto tiempo más aguanta?",
-    "body": "Primero comprueba su aspecto y olor. Nunca alargues la fórmula infantil ni una fecha de caducidad de seguridad.",
-    "suggested": "{{duration}} (sugerido)",
+    "title": "¿Sigue en buen estado?",
+    "body": "Comprueba su aspecto y olor. La carne y el pescado crudos pueden no ser seguros aunque parezcan estar bien. Nunca cambies la fecha de la leche infantil ni una fecha de caducidad de seguridad.",
+    "confirm": "Sí, {{duration}} más",
     "done": "{{name}} aguanta {{duration}} más"
   },
   "freeze": {
@@ -10,7 +10,7 @@
     "suggestion": "Congela para conservar unos {{duration}}",
     "done": "{{name}} está en el congelador",
     "thawed": "{{name}} ya no está en el congelador",
-    "thawedTip": "Tras descongelar, consumir en un día"
+    "thawedTip": "Descongelar en la nevera y consumir pronto"
   },
   "pantryItemDetail": {
     "inLocation": " en {{location}}",

@@ -404,14 +404,21 @@ describe('PantryItemCard', () => {
     );
 
     it.each([
-      { days: -1, quantity: 1, offered: true },
-      { days: 0, quantity: 1, offered: false },
-      { days: -1, quantity: 0, offered: false },
+      { days: -1, quantity: 1, step: 4, offered: true },
+      { days: 0, quantity: 1, step: 4, offered: false },
+      { days: -1, quantity: 0, step: 4, offered: false },
+      { days: -1, quantity: 1, step: null, offered: false },
     ])(
-      'offers Still good $days days from its date, holding $quantity: $offered',
-      ({ days, quantity, offered }) => {
+      'offers Still good $days days from its date, holding $quantity, step $step: $offered',
+      ({ days, quantity, step, offered }) => {
         renderCard(
-          { expiresOn: inDays(days), expiryKind: 'LABEL', quantity },
+          {
+            expiresOn: inDays(days),
+            expiryKind: 'LABEL',
+            quantity,
+            stillGoodStepDays: step,
+            stillGoodKind: step === null ? null : 'PERISHABLE_ESTIMATE',
+          },
           { actions: { ...defaultActions, onItemStillGood: jest.fn() } },
         );
         expect(rowActions().includes('stillGood')).toBe(offered);

@@ -1,8 +1,8 @@
 {
   "stillGood": {
-    "title": "How much longer is it good for?",
-    "body": "Check how it looks and smells first. Never extend baby formula or a safety “use by” date.",
-    "suggested": "{{duration}} (suggested)",
+    "title": "Is it still good?",
+    "body": "Check how it looks and smells. Raw meat and fish can be unsafe even when they seem fine. Never move the date on baby formula or a safety “use by” date.",
+    "confirm": "Yes, for {{duration}} more",
     "done": "{{name}} is good for {{duration}} more"
   },
   "freeze": {
@@ -10,7 +10,7 @@
     "suggestion": "Freeze to keep about {{duration}}",
     "done": "{{name}} moved to the freezer",
     "thawed": "{{name}} is out of the freezer",
-    "thawedTip": "Once thawed, eat it within a day"
+    "thawedTip": "Thaw it in the fridge and use it soon"
   },
   "pantryItemDetail": {
     "inLocation": " in {{location}}",

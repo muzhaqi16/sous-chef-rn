@@ -14,6 +14,7 @@ import {
   frozenDuration,
   isDueCheck,
   readExpiry,
+  stillGoodMove,
   type ExpiryReading,
 } from '#domain/expiry';
 import {
@@ -39,16 +40,13 @@ function expiryColumnOf(
       value: t('pantryItemDetail.noExpiry'),
     };
   }
-  const header =
-    expiry.state === 'passed' && expiry.frozen
-      ? t('labels.pastItsBest')
-      : isDueCheck(expiry)
-      ? t('labels.expiryDueCheck')
-      : expiry.state === 'passed'
-      ? t('labels.expired')
-      : expiry.frozen
-      ? t('labels.bestQuality')
-      : t('pantryItemDetail.expiring');
+  const header = isDueCheck(expiry)
+    ? t('labels.expiryDueCheck')
+    : expiry.state === 'passed'
+    ? t('labels.expired')
+    : expiry.frozen
+    ? t('labels.bestQuality')
+    : t('pantryItemDetail.expiring');
   return { header, value: expiryWhen(expiry, t) };
 }
 
@@ -61,6 +59,8 @@ interface PantryItemQuantitySectionProps {
     | 'expiryKind'
     | 'ifFrozenExpiresOn'
     | 'ifFrozenExpiryKind'
+    | 'stillGoodStepDays'
+    | 'stillGoodKind'
     | 'heldQuantity'
     | 'createdAt'
     | 'catalogItem'
@@ -68,7 +68,7 @@ interface PantryItemQuantitySectionProps {
   quantityText: string | null;
   /** Moves the stack to the freezer; absent for someone who may not edit it. */
   onFreeze?: () => void;
-  /** Asks how much longer the stack is good for; absent as `onFreeze` is. */
+  /** Asks whether the stack is still good; absent as `onFreeze` is. */
   onStillGood?: () => void;
 }
 
@@ -143,7 +143,7 @@ export const PantryItemQuantitySection: React.FC<
           </View>
         </View>
       </DetailSection>
-      {reading && reading.days <= 0 && item.heldQuantity > 0 && onStillGood ? (
+      {stillGoodMove(item, today) && item.heldQuantity > 0 && onStillGood ? (
         <Button
           title={t('pantryScreen.stockCheckStillGood')}
           icon="checkmark-done-outline"

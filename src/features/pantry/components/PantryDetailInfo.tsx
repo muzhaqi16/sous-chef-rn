@@ -21,12 +21,16 @@ import {
 } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import type { BatchPricingSummary } from '#features/pantry/utils/summarizeBatchPricing';
+import { isDueCheck, readExpiry } from '#domain/expiry';
+import { useToday } from '#hooks/app/useToday';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PantryDetailInfoProps {
   item: Pick<
     PantryItemDetail,
     | 'condition'
+    | 'expiresOn'
+    | 'expiryKind'
     | 'acquisitionMethod'
     | 'costPerUnit'
     | 'totalCost'
@@ -70,7 +74,14 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const { t } = useTranslation('pantry');
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
-  const conditionLabel = formatCondition(item.condition, t);
+  const expiry = readExpiry(item.expiresOn, item.expiryKind, useToday());
+  // The server calls a guess expired from its first day past; the page asks for
+  // a check that day.
+  const isOnlyDueCheck =
+    item.condition === 'EXPIRED' && expiry !== null && isDueCheck(expiry);
+  const conditionLabel = isOnlyDueCheck
+    ? null
+    : formatCondition(item.condition, t);
   const acquisitionLabel = formatAcquisitionMethod(item.acquisitionMethod, t);
   const isCriticalCondition =
     item.condition === 'SPOILED' || item.condition === 'EXPIRED';

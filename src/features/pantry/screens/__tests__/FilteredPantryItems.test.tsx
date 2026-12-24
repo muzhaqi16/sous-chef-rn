@@ -181,6 +181,19 @@ describe('which rows each view lists', () => {
     expect(names()).toEqual(['Salmon']);
   });
 
+  it.each<[number, FilteredPantryItemsMode]>([
+    [-1, 'expiring'],
+    [-2, 'expired'],
+  ])('lists a guess %i days from its date under %s', (days, mode) => {
+    const guess = row('milk', 'Milk', {
+      expiresOn: day(days),
+      expiryKind: 'PERISHABLE_ESTIMATE',
+    });
+    openScreen({ mode, held: [guess] });
+
+    expect(names()).toEqual(['Milk']);
+  });
+
   it('says all is stocked when nothing held is low', async () => {
     openScreen({ mode: 'lowStock', held: [rice] });
 

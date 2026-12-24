@@ -12,7 +12,6 @@ import {
 import { anAccount } from '#/test-utils/builders/account';
 import { addDaysToKey } from '#domain/dateKey';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { translateIn } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -23,11 +22,11 @@ import { useStillGood } from '../useStillGood';
 const t = translateIn('pantry');
 const day = (days: number) => addDaysToKey(todayKey(), days);
 
-/** Yogurt a day past its date, in packages dated as given. */
-function pastDate(over: Partial<PantryItemSeed> = {}, packageDays = [-1]) {
-  const server = new EdgeServer()
-    .answers(UpdatePantryItemDocument, { updatePantryItem: null })
-    .answers(RecordPantryStockCheckDocument, { recordPantryStockCheck: null });
+/** Yogurt a day past its date. */
+function pastDate(over: Partial<PantryItemSeed> = {}) {
+  const server = new EdgeServer().answers(RecordPantryStockCheckDocument, {
+    recordPantryStockCheck: null,
+  });
   const alert = jest.spyOn(alertService, 'alert').mockImplementation();
   const { result } = renderHookOnDevice(
     () => ({ ask: useStillGood(), stack: usePantryItem('yogurt') }),
@@ -44,13 +43,13 @@ function pastDate(over: Partial<PantryItemSeed> = {}, packageDays = [-1]) {
               expiryKind: 'LABEL',
               stillGoodStepDays: 4,
               stillGoodKind: 'PERISHABLE_ESTIMATE',
-              batches: packageDays.map((days, at) =>
+              batches: [
                 aPantryItemBatch({
-                  id: `b${at}`,
-                  expiresOn: day(days),
+                  id: 'b1',
+                  expiresOn: day(-1),
                   expiryKind: 'LABEL',
                 }),
-              ),
+              ],
               ...over,
             }),
           ],
@@ -78,70 +77,43 @@ function pastDate(over: Partial<PantryItemSeed> = {}, packageDays = [-1]) {
   };
 }
 
-const SUGGESTED = t('stillGood.suggested', { duration: '4 days' });
+const YES = t('stillGood.confirm', { duration: '4 days' });
 
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(toastService, 'success').mockImplementation();
 });
 
-it.each<{ why: string; over?: Partial<PantryItemSeed>; packages?: number[] }>([
-  { why: 'one package' },
-  { why: 'every package due', packages: [-1, -3] },
-])('offers a few days, the suggestion and a week: $why', ({ packages }) => {
+it('asks whether it is still good for the step the server gives', () => {
   expect(
-    pastDate({}, packages)
+    pastDate()
       .ask()
       .map(({ text }) => text),
-  ).toEqual(['3 days', SUGGESTED, '7 days', t('labels.cancel')]);
+  ).toEqual([YES, t('labels.cancel')]);
 });
 
-it('offers only the suggestion beside a later package, whose date it keeps', () => {
-  expect(
-    pastDate({}, [-1, 20])
-      .ask()
-      .map(({ text }) => text),
-  ).toEqual([SUGGESTED, t('labels.cancel')]);
-});
-
-it('offers the day counts where the server suggested none', () => {
-  expect(
-    pastDate({ stillGoodStepDays: null, stillGoodKind: null })
-      .ask()
-      .map(({ text }) => text),
-  ).toEqual(['3 days', '7 days', t('labels.cancel')]);
-});
-
-it('asks nothing while the date is ahead', () => {
-  const yogurt = pastDate({ expiresOn: day(2) }, [2]);
+it.each([
+  { why: 'the date is ahead', over: { expiresOn: day(2) } },
+  {
+    why: 'the server gave no step',
+    over: { stillGoodStepDays: null, stillGoodKind: null },
+  },
+])('asks nothing while $why', ({ over }) => {
+  const yogurt = pastDate(over);
   yogurt.ask();
   expect(yogurt.alert).not.toHaveBeenCalled();
 });
 
-it('moves the date a week on, and says so', async () => {
+it('moves the date on as a guess, through a stock check, and says so', async () => {
   const yogurt = pastDate();
-  await yogurt.pick('7 days');
-
-  expect(yogurt.stack()?.expiresOn).toBe(day(7));
-  expect(yogurt.server.requestsFor(UpdatePantryItemDocument)).toEqual([
-    expect.objectContaining({
-      input: expect.objectContaining({ id: 'yogurt', expiresOn: day(7) }),
-    }),
-  ]);
-  expect(yogurt.server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
-  expect(toastService.success).toHaveBeenCalledWith(
-    t('stillGood.done', { name: 'Yogurt', duration: '7 days' }),
-  );
-});
-
-it('records the suggestion as a stock check, moving the date by its step', async () => {
-  const yogurt = pastDate();
-  await yogurt.pick(SUGGESTED);
+  await yogurt.pick(YES);
 
   expect(yogurt.stack()?.expiresOn).toBe(day(4));
   expect(yogurt.stack()?.expiryKind).toBe('PERISHABLE_ESTIMATE');
   expect(
     yogurt.server.requestsFor(RecordPantryStockCheckDocument),
   ).toHaveLength(1);
-  expect(yogurt.server.requestsFor(UpdatePantryItemDocument)).toEqual([]);
+  expect(toastService.success).toHaveBeenCalledWith(
+    t('stillGood.done', { name: 'Yogurt', duration: '4 days' }),
+  );
 });

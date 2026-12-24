@@ -1,4 +1,3 @@
-import type { ExpiryKind } from '#domain/expiry';
 import type { EntryImage, ItemPhoto } from '#domain/image';
 import type { Measure } from '#domain/measure';
 import type { Money } from '#domain/money';
@@ -50,9 +49,6 @@ export interface PantryItemDetail extends PantryItem {
   readonly purchase: StackPurchase | null;
   readonly storeName: string | null;
   readonly earliestBatchExpiresOn: string | null;
-  /** How far a "still good" answer moves its date, in days, and as what. */
-  readonly stillGoodStepDays: number | null;
-  readonly stillGoodKind: ExpiryKind | null;
   readonly packageSize: Measure | null;
   readonly packageBreakdown: PackageBreakdown | null;
   readonly entryImage: EntryImage | null;

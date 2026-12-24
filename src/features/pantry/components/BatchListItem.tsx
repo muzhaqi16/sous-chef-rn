@@ -2,7 +2,7 @@ import React from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
-import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
+import { expiryAlert, packageExpiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
@@ -128,7 +128,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
         {expiry ? (
           <View style={styles.expiryRow}>
             <Text role="caption" tone={expiryAlert(expiry) ?? 'tertiary'}>
-              {expiryLabel(expiry, t)}
+              {packageExpiryLabel(expiry, t)}
             </Text>
             {!!batch.isExpiryManual && (
               <Icon name="lock-closed-outline" size="2xs" tone="textTertiary" />

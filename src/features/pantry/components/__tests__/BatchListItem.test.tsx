@@ -9,9 +9,11 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { addDaysToKey } from '#domain/dateKey';
 import type { ExpiryKind } from '#domain/expiry';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { translateIn } from '#i18n';
+import { todayKey } from '#utils/dateUtils';
 import { BatchListItem } from '../BatchListItem';
 
 const t = translateIn('pantry');
@@ -52,6 +54,19 @@ describe('BatchListItem', () => {
     });
 
     expect(screen.queryByText(/^≈ /) !== null).toBe(estimated);
+  });
+
+  it('says about when a guess close to its date runs out', () => {
+    renderOnDevice(<HeldBatch />, {
+      seed: [
+        held({
+          expiresOn: addDaysToKey(todayKey(), 6),
+          expiryKind: 'PERISHABLE_ESTIMATE',
+        }),
+      ],
+    });
+
+    expect(screen.getByText('May expire soon ≈ 6 days')).toBeTruthy();
   });
 
   it('asks for a check, never "expired", on a passed long-life estimate', () => {

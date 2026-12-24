@@ -10,6 +10,7 @@ import {
   expiryLabel,
   expiryWhen,
   freezeMove,
+  packageExpiryLabel,
   readExpiry,
   stillGoodMove,
   suggestedFreeze,
@@ -119,6 +120,22 @@ describe('expiryLabel', () => {
   });
 });
 
+describe('packageExpiryLabel', () => {
+  const { Label, PerishableEstimate } = ExpiryKind;
+
+  it.each([
+    [0, PerishableEstimate, false, 'May expire soon\n≈ Today'],
+    [6, PerishableEstimate, false, 'May expire soon\n≈ 6 days'],
+    [6, PerishableEstimate, true, '≈ Best within 6 days'],
+    [-1, PerishableEstimate, false, 'Due a check'],
+    [6, Label, false, 'Expires in 6 days'],
+  ])('%i days away, %s, frozen %s, reads "%s"', (days, kind, frozen, text) => {
+    expect(packageExpiryLabel(expiryFromDays(days, kind, frozen), t)).toBe(
+      text,
+    );
+  });
+});
+
 describe('expiryWhen', () => {
   it.each([
     [-3, ExpiryKind.Label, '3 days ago'],
@@ -138,7 +155,9 @@ describe('a frozen stack', () => {
     [6, Label, 'Best within 6 days', 'warning'],
     [1, Label, 'Best within 1 day', 'warning'],
     [0, PerishableEstimate, '≈ Best eaten today', 'warning'],
-    [-3, PerishableEstimate, '≈ Past its best', 'warning'],
+    [-1, PerishableEstimate, 'Due a check', 'warning'],
+    [-3, PerishableEstimate, '≈ Expired 3 days ago', 'danger'],
+    [-5, Label, 'Expired 5 days ago', 'danger'],
     [-3, LongLifeEstimate, 'Due a check', null],
   ])(
     '%i days from its date, %s, reads "%s" and raises %s',
@@ -146,8 +165,6 @@ describe('a frozen stack', () => {
       const reading = expiryFromDays(days, kind, true);
       expect(expiryLabel(reading, t)).toBe(text);
       expect(expiryAlert(reading)).toBe(alert);
-      // The counts are the API's, so the state is the date's own.
-      expect(reading.state).toBe(expiryFromDays(days, kind).state);
     },
   );
 

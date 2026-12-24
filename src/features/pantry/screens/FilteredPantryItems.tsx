@@ -49,7 +49,11 @@ import {
   useFilteredItemsActions,
 } from '#features/pantry/context/FilteredItemsActionsContext';
 import type { Translate } from '#i18n/types';
-import { compareExpiry, readExpiry } from '#domain/expiry';
+import { compareExpiry } from '#domain/expiry';
+import {
+  isExpired,
+  isExpiringSoon,
+} from '#entities/pantryItem/domain/stackExpiry';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
@@ -123,11 +127,7 @@ function buildModeConfig(
       // is always a 7-day window, so widening it here would list items the badge
       // never counted.
       serverFilters: { expiringSoon: true, today },
-      // Mirrors `PantryStats.expiringCount`: an alerting date today or soon.
-      filter: item => {
-        const state = readExpiry(item.expiresOn, item.expiryKind, today)?.state;
-        return item.quantity > 0 && (state === 'today' || state === 'soon');
-      },
+      filter: item => isExpiringSoon(item, today),
       sort: byExpiry,
       tutorialSteps: [],
     },
@@ -137,10 +137,7 @@ function buildModeConfig(
       emptyIcon: 'alert-circle-outline',
       // Same unbounded superset as `expiring`; the predicate keeps the past-dated.
       serverFilters: { expiringSoon: true, today },
-      // Mirrors `PantryStats.expiredCount`: an alerting date passed, quantity > 0.
-      filter: item =>
-        item.quantity > 0 &&
-        readExpiry(item.expiresOn, item.expiryKind, today)?.state === 'passed',
+      filter: item => isExpired(item, today),
       // Longest-expired first.
       sort: byExpiry,
       tutorialSteps: [],

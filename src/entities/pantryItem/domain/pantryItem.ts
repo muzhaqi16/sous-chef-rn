@@ -81,6 +81,9 @@ export interface PantryItem {
   /** The date a move to the freezer sets; null where freezing does not help. */
   readonly ifFrozenExpiresOn: string | null;
   readonly ifFrozenExpiryKind: ExpiryKind | null;
+  /** How far a "still good" answer moves its date, in days, and as what. */
+  readonly stillGoodStepDays: number | null;
+  readonly stillGoodKind: ExpiryKind | null;
   /** The location it is kept in, when it has one, and its name. */
   readonly storageLocationId: string | null;
   readonly storageLocationName: string | null;

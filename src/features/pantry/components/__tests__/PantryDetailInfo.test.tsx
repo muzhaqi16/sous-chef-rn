@@ -2,7 +2,9 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { addDaysToKey } from '#domain/dateKey';
 import type { Money } from '#domain/money';
+import { todayKey } from '#utils/dateUtils';
 import { PantryDetailInfo } from '../PantryDetailInfo';
 
 type Props = React.ComponentProps<typeof PantryDetailInfo>;
@@ -26,6 +28,8 @@ const LITRES: Item = {
   storageLocationName: null,
   storeName: null,
   condition: 'GOOD',
+  expiresOn: null,
+  expiryKind: null,
   acquisitionMethod: 'PURCHASED',
   costPerUnit: null,
   totalCost: null,
@@ -81,6 +85,23 @@ describe('PantryDetailInfo', () => {
     expect(shown('$0.59')).toBe(true);
     expect(shown('$2.95')).toBe(true);
   });
+
+  it.each([
+    { days: -1, expiryKind: 'PERISHABLE_ESTIMATE', said: false },
+    { days: -2, expiryKind: 'PERISHABLE_ESTIMATE', said: true },
+    { days: -1, expiryKind: 'LABEL', said: true },
+  ] as const)(
+    'says a $expiryKind date $days days away has expired: $said',
+    ({ days, expiryKind, said }) => {
+      showDetail({
+        condition: 'EXPIRED',
+        expiresOn: addDaysToKey(todayKey(), days),
+        expiryKind,
+      });
+
+      expect(shown('Expired')).toBe(said);
+    },
+  );
 
   describe('with budget & prices off', () => {
     it('shows no cost rows, and the last purchase day with no total', () => {

@@ -6,9 +6,9 @@ import {
 import { pantryCountsOf, type CountedStack } from '../pantryCounts';
 
 /**
- * A pantry's counts by the API's rules: expiring is a date from today to a
- * week on, expired before today, both only for stock you still have and never
- * for a long-life guess; low stock is empty or at or under the minimum.
+ * A pantry's counts: expiring is a date from today to a week on, or a guess a
+ * day past, expired any earlier one, both only for stock you still have and
+ * never for a long-life guess; low stock is empty or at or under the minimum.
  */
 
 const TODAY = '2026-12-01';
@@ -44,6 +44,18 @@ it('counts expiring from today to a week on, and expired before today', () => {
   expect(counts.totalItems).toBe(6);
   expect(counts.expiringCount).toBe(2);
   expect(counts.expiredCount).toBe(1);
+});
+
+it('counts a guess as expired from its second day past, as its row reads', () => {
+  const guess = (expiresOn: string) =>
+    stack({ expiresOn, expiryKind: ExpiryKind.PerishableEstimate });
+  const counted = (expiresOn: string) => {
+    const counts = pantryCountsOf([guess(expiresOn)], TODAY, []);
+    return [counts.expiringCount, counts.expiredCount];
+  };
+
+  expect(counted('2026-11-30')).toEqual([1, 0]);
+  expect(counted('2026-11-29')).toEqual([0, 1]);
 });
 
 it('counts low stock as empty or at or under the minimum', () => {

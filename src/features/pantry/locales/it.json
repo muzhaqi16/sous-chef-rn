@@ -1,16 +1,16 @@
 {
   "stillGood": {
-    "title": "Per quanto è ancora buono?",
-    "body": "Controlla prima aspetto e odore. Mai prolungare il latte in polvere per neonati o una data “da consumare entro”.",
-    "suggested": "{{duration}} (consigliato)",
-    "done": "{{name}} dura altri {{duration}}"
+    "title": "È ancora buono?",
+    "body": "Controlla aspetto e odore. Carne e pesce crudi possono non essere sicuri anche se sembrano a posto. Non spostare mai la data del latte in polvere per neonati o una data “da consumare entro”.",
+    "confirm": "Sì, ancora per {{duration}}",
+    "done": "{{name}} è buono ancora per {{duration}}"
   },
   "freeze": {
     "action": "Congela",
     "suggestion": "Congela per conservare circa {{duration}}",
     "done": "{{name}} è nel congelatore",
     "thawed": "{{name}} non è più nel congelatore",
-    "thawedTip": "Dopo lo scongelamento, consumare entro un giorno"
+    "thawedTip": "Scongelare in frigorifero e consumare presto"
   },
   "pantryItemDetail": {
     "inLocation": " in {{location}}",

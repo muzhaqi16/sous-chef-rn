@@ -4,11 +4,13 @@ import {
   type StorageType,
 } from '#graphql/generated/schemaTypes';
 import { addDaysToKey } from '#domain/dateKey';
+import { isExpired, isExpiringSoon } from './domain/stackExpiry';
 import { isLowOnStock } from './domain/stockDisplay';
 
-// A pantry's counts as the API counts them (`PantryItemAggregationRepository`,
-// `pantryStatsBatch`), derived on the device from the stacks it holds: the API
-// serves them to no one but an admin.
+// A pantry's counts, derived on the device from the stacks it holds: the API
+// serves them to no one but an admin. They follow the API's
+// (`PantryItemAggregationRepository`, `pantryStatsBatch`) but for a guess a day
+// past its date, which counts as expiring, as its row reads.
 
 /** How far ahead an expiring stack's date may sit: the API's one window. */
 export const EXPIRING_SOON_DAYS = 7;
@@ -28,21 +30,6 @@ export interface CountedStack {
 const alerts = (stack: CountedStack) =>
   stack.expiryKind !== ExpiryKind.LongLifeEstimate;
 
-/** Dated on or after `today` and no later than the window's end; you still have some. */
-export const isExpiringSoon = (stack: CountedStack, today: string): boolean =>
-  stack.quantity > 0 &&
-  stack.expiresOn !== null &&
-  stack.expiresOn >= today &&
-  stack.expiresOn <= expiringHorizon(today) &&
-  alerts(stack);
-
-/** Dated before `today`; you still have some. A date of today is expiring, not expired. */
-export const isExpired = (stack: CountedStack, today: string): boolean =>
-  stack.quantity > 0 &&
-  stack.expiresOn !== null &&
-  stack.expiresOn < today &&
-  alerts(stack);
-
 /**
  * The `expiringSoon` filter's stacks: dated on or before the window's end,
  * with no lower bound, so the expired come too; you still have some.
@@ -56,10 +43,6 @@ export const isDueBy = (
   stack.expiresOn !== null &&
   stack.expiresOn <= addDaysToKey(today, days) &&
   alerts(stack);
-
-/** The last day an expiring stack's date may fall on. */
-export const expiringHorizon = (today: string): string =>
-  addDaysToKey(today, EXPIRING_SOON_DAYS);
 
 export interface LocationNaming {
   id: string;
