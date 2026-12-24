@@ -13,6 +13,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { theReference } from '#/test-utils/builders/reference';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import type { AlertButton } from '#platform/presenters';
 import { translateIn } from '#i18n';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
@@ -704,4 +705,48 @@ it('stands an amount and a notes edit made together, with no version conflict', 
   ]);
   expect(alertService.alert).not.toHaveBeenCalled();
   expect(form.onSuccess).toHaveBeenCalledTimes(1);
+});
+
+describe('taking food out of the freezer', () => {
+  it.each<{
+    why: string;
+    from: 'FROZEN' | 'REFRIGERATED';
+    to: 'AMBIENT' | 'FROZEN' | 'REFRIGERATED';
+    quantity?: number;
+    told: boolean;
+  }>([
+    { why: 'into the fridge', from: 'FROZEN', to: 'REFRIGERATED', told: true },
+    { why: 'onto the shelf', from: 'FROZEN', to: 'AMBIENT', told: true },
+    { why: 'never frozen', from: 'REFRIGERATED', to: 'AMBIENT', told: false },
+    {
+      why: 'nothing left',
+      from: 'FROZEN',
+      to: 'REFRIGERATED',
+      quantity: 0,
+      told: false,
+    },
+  ])(
+    'says to eat it soon after thawing, $why: $told',
+    async ({ from, to, quantity = 2, told }) => {
+      const info = jest.spyOn(toastService, 'info').mockImplementation();
+      const form = renderSave({
+        stack: { storageState: from, quantity },
+        dirtyFields: { storageState: true },
+      });
+
+      await form.save({ storageState: to });
+
+      expect(form.onSuccess).toHaveBeenCalledTimes(1);
+      expect(info.mock.calls).toEqual(
+        told
+          ? [
+              [
+                t('freeze.thawed', { name: 'Milk' }),
+                { detail: t('freeze.thawedTip') },
+              ],
+            ]
+          : [],
+      );
+    },
+  );
 });

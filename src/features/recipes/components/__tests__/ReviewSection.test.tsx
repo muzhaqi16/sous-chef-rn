@@ -191,6 +191,30 @@ describe('a recipe the device holds', () => {
     expect(screen.queryByText(t('recipes.reviews'))).toBeNull();
   });
 
+  it('takes no first review while unpublished, says why, and shows those it has', () => {
+    const draft = aRecipe({ id: 'r1', name: 'Soup', status: 'DRAFT' });
+    openReviews([draft, theReviews(BOS)]);
+
+    expect(reviewers()).toEqual(['Bo']);
+    expect(
+      screen.getByRole('button', {
+        name: `${t('recipes.writeReview')}, ${t(
+          'recipes.reviewOncePublished',
+        )}`,
+      }),
+    ).toBeDisabled();
+    expect(screen.getByText(t('recipes.reviewOncePublished'))).toBeVisible();
+  });
+
+  it('shows nothing while unpublished with no reviews', () => {
+    openReviews([
+      aRecipe({ id: 'r1', name: 'Soup', status: 'DRAFT' }),
+      theReviews(),
+    ]);
+
+    expect(screen.queryByText(t('recipes.reviews'))).toBeNull();
+  });
+
   it('writes a review: a rating is asked for on the field, then it shows at once', async () => {
     const server = new EdgeServer().answers(CreateRecipeReviewDocument, {
       createRecipeReview: null,

@@ -7,11 +7,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Button } from '#components/molecules/Button';
-import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { requirePlatform } from '#platform/install';
@@ -85,17 +84,6 @@ export const SpotlightTooltip: React.FC<SpotlightTooltipProps> = ({
     if (announce) requirePlatform('screenReader').announce(spoken);
   }, [spoken, announce]);
 
-  const animatedTheme = useAnimatedTheme();
-  const surfaceStyle = useAnimatedStyle(() => {
-    const theme = animatedTheme.get();
-    return {
-      padding: theme.spacing.lg,
-      borderRadius: theme.radii.lg,
-      backgroundColor: theme.colors.surface,
-      ...theme.shadows.lg,
-    };
-  });
-
   const primary = waitsForAction
     ? null
     : isLast
@@ -114,7 +102,7 @@ export const SpotlightTooltip: React.FC<SpotlightTooltipProps> = ({
           position's while unmeasured, would be overwritten. */}
       <Animated.View entering={entering} exiting={exiting} collapsable={false}>
         <Animated.View
-          style={[styles.card, surfaceStyle, animatedStyle]}
+          style={[styles.card, animatedStyle]}
           onAccessibilityEscape={onClose}
         >
           {arrowStyle ? <View style={[styles.arrow, arrowStyle]} /> : null}
@@ -181,9 +169,12 @@ const styles = StyleSheet.create(theme => ({
   position: {
     position: 'absolute',
   },
-  // Themed surface values are in `surfaceStyle`.
   card: {
     borderCurve: 'continuous',
+    padding: theme.spacing.lg,
+    borderRadius: theme.radii.lg,
+    backgroundColor: theme.colors.surface,
+    ...theme.shadows.lg,
   },
   arrow: {
     position: 'absolute',

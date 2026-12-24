@@ -87,6 +87,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - `withUnistyles(Component)` themes a third-party component's props; a wrapper 2+ files use lives in `src/components/atoms/themedComponents.tsx`, a single-use one beside its user.
 - Never wrap a `Pressable`, RN's or RNGH's, with `withUnistyles`: it replaces a function `style` with `{}`. (react-native-unistyles 3.9.1)
 - `useUnistyles()` only for runtime metadata (`rt.*`): a `theme.*` read re-renders on every theme change; the exceptions are listed in § Unistyles. (react-native-unistyles 3.9.1)
+- A native view coloured through React, such as a navigation header, reads `useCurrentTheme`, never `useUnistyles()`, which reports a theme change after the page has changed. (react-native-unistyles 3.9.1)
+- A kit component that renders RN's `Text` or `View` gives it its stylesheet style directly, never through `withUnistyles`. (react-native-unistyles 3.9.1)
 - A `ScopedTheme` pins a fixed theme; never use it to follow the current one. (react-native-unistyles 3.9.1)
 - `role` on `Text` is the typography role and shadows RN's ARIA `role`: the accessibility role is `accessibilityRole`. (react-native 0.88.2)
 - `size`, `weight` and `lineHeight` on `Text` are kit-only escape hatches; a stylesheet sets type properties itself only for a responsive map, a badge or a Skia call.

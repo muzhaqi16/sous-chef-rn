@@ -44,4 +44,18 @@ fragment PantryItemConflict_pantryItem on PantryItem {
   consumeUnit {
     id
   }
+  # A date edit names the packages it dates, so theirs are what it is compared with.
+  batchesConnection(first: 100, status: ACTIVE) {
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    edges {
+      node {
+        version
+        id
+        expiresOn
+      }
+    }
+  }
 }

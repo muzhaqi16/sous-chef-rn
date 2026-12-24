@@ -20,6 +20,7 @@ export type ReviewedRecipe = Pick<
   | 'rating4Count'
   | 'rating5Count'
   | 'createdBy'
+  | 'status'
 >;
 
 interface UseRecipeReviewsOptions {
@@ -91,6 +92,7 @@ export function useRecipeReviews({
       userReview,
       hasReviewed: !!userReview,
       isOwnRecipe: !!userId && recipe?.createdBy?.id === userId,
+      canReview: recipe?.status === 'PUBLISHED',
       submitting: data.sending,
     },
     actions: {

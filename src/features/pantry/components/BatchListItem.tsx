@@ -2,11 +2,14 @@ import React from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
-import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
+import { expiryAlert, packageExpiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
+import {
+  isKeptFrozen,
+  type PantryItemBatch,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   usePantryItem,
   usePantryItemBatch,
@@ -85,7 +88,16 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
     ? formatQuantityWithUnit(batch.netWeight, netWeightUnit)
     : null;
 
-  const expiry = readExpiry(batch.expiresOn, batch.expiryKind, today);
+  const expiry = readExpiry(
+    batch.expiresOn,
+    batch.expiryKind,
+    today,
+    !!stack &&
+      isKeptFrozen({
+        ...stack,
+        wasPastDateWhenFrozen: batch.wasPastDateWhenFrozen,
+      }),
+  );
   const isActive = batch.status === 'ACTIVE';
 
   return (
@@ -123,7 +135,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
         {expiry ? (
           <View style={styles.expiryRow}>
             <Text role="caption" tone={expiryAlert(expiry) ?? 'tertiary'}>
-              {expiryLabel(expiry, t)}
+              {packageExpiryLabel(expiry, t)}
             </Text>
             {!!batch.isExpiryManual && (
               <Icon name="lock-closed-outline" size="2xs" tone="textTertiary" />

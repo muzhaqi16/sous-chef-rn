@@ -33,6 +33,7 @@ import {
   BatchStatus,
   ExpiryKind,
   ItemCondition,
+  StorageState,
   StorageType,
   UnitType,
 } from '#graphql/generated/schemaTypes';
@@ -309,6 +310,219 @@ describe('UpdatePantryItem', () => {
       });
     });
   });
+
+  const land = (
+    stackOver: Record<string, unknown>,
+    batches: Record<string, Record<string, unknown>>,
+  ) =>
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item',
+          row: serverStack('s-1', { version: 2, ...stackOver }),
+        },
+        ...Object.entries(batches).map(([id, over]) => ({
+          table: 'pantry_item_batch',
+          row: serverBatch(id, { version: 2, ...over }),
+        })),
+      ],
+    });
+
+  const moveTo = (storageState: StorageState) => {
+    const write = writeOf(
+      UpdatePantryItemDocument,
+      { input: { id: 's-1', storage: { storageState } } },
+      {
+        entity: { __typename: 'PantryItem', id: 's-1' },
+        fields: { storageState },
+      },
+    );
+    return { ...write, inputs: { ...write.inputs, today: '2026-12-10' } };
+  };
+
+  /** A move to a location of the home's, which is kept as cold as its kind. */
+  const putIn = (type: StorageType) => {
+    const location = { id: `loc-${type}`, name: type, type };
+    rows.applyServer({
+      rows: [
+        {
+          table: 'storage_location',
+          row: {
+            __typename: 'StorageLocation',
+            version: 3,
+            homeId: 'home-1',
+            ...location,
+          },
+        },
+      ],
+    });
+    const write = writeOf(
+      UpdatePantryItemDocument,
+      { input: { id: 's-1', storageLocationId: location.id } },
+      {
+        entity: { __typename: 'PantryItem', id: 's-1' },
+        fields: { storageLocation: localStorageLocation(location, '') },
+      },
+    );
+    return { ...write, inputs: { ...write.inputs, today: '2026-12-10' } };
+  };
+
+  it.each([
+    {
+      how: 'where it is',
+      from: {},
+      other: { expiresOn: '2026-12-12' },
+      storage: null,
+    },
+    {
+      how: 'taken out of the freezer, which dates the rest',
+      from: { storageState: StorageState.Frozen },
+      other: {
+        expiresOn: '2027-03-01',
+        ifThawedDaysLeft: 2,
+        ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
+        willLoseDateIfThawed: false,
+      },
+      storage: { storageState: StorageState.Refrigerated },
+    },
+  ])(
+    'dates only the batches a date edit names, and the stack by the soonest: $how',
+    ({ from, other, storage }) => {
+      land({ activeBatchCount: 2, ...from }, { 'b-1': {}, 'b-2': other });
+      const write = writeOf(
+        UpdatePantryItemDocument,
+        {
+          input: {
+            id: 's-1',
+            expiresOn: '2026-12-20',
+            expiresOnBatchIds: ['b-1'],
+            ...(storage && { storage }),
+          },
+        },
+        {
+          entity: { __typename: 'PantryItem', id: 's-1' },
+          fields: { expiresOn: '2026-12-20', ...storage },
+        },
+      );
+      showsAndHolds(
+        { ...write, inputs: { ...write.inputs, today: '2026-12-10' } },
+        () => {
+          expect(batch('b-1')).toMatchObject({ expiresOn: '2026-12-20' });
+          expect(batch('b-2')).toMatchObject({ expiresOn: '2026-12-12' });
+          expect(stack('s-1')).toMatchObject({
+            expiresOn: '2026-12-12',
+            earliestBatchExpiresOn: '2026-12-12',
+          });
+        },
+      );
+    },
+  );
+
+  it.each([
+    {
+      how: 'taken out of the frozen state',
+      from: { storageState: StorageState.Frozen },
+      move: () => moveTo(StorageState.Refrigerated),
+    },
+    {
+      how: 'moved from a freezer to a fridge',
+      from: {
+        storageState: StorageState.Ambient,
+        storageLocation: {
+          __typename: 'StorageLocation',
+          id: 'loc-1',
+          name: 'Freezer',
+          type: StorageType.Freezer,
+        },
+      },
+      move: () => putIn(StorageType.Refrigerator),
+    },
+  ])(
+    'dates thawed food from the day it leaves the freezer, by what each batch had left: $how',
+    ({ from, move }) => {
+      const frozen = {
+        expiresOn: '2027-03-01',
+        expiryKind: ExpiryKind.LongLifeEstimate,
+      };
+      land(
+        {
+          ...frozen,
+          ...from,
+          ifThawedDaysLeft: null,
+          willLoseDateIfThawed: false,
+          stillGoodStepDays: 40,
+          stillGoodKind: ExpiryKind.LongLifeEstimate,
+        },
+        {
+          'b-1': {
+            ...frozen,
+            ifThawedDaysLeft: 2,
+            ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
+            willLoseDateIfThawed: false,
+          },
+          'b-2': {
+            ...frozen,
+            ifThawedDaysLeft: null,
+            willLoseDateIfThawed: true,
+          },
+          // Past its date when frozen: it keeps that date.
+          'b-3': {
+            expiresOn: '2026-12-11',
+            ifThawedDaysLeft: null,
+            willLoseDateIfThawed: false,
+          },
+        },
+      );
+      showsAndHolds(move(), () => {
+        expect(batch('b-1')).toMatchObject({
+          expiresOn: '2026-12-12',
+          expiryKind: ExpiryKind.PerishableEstimate,
+        });
+        expect(batch('b-2')).toMatchObject({
+          expiresOn: null,
+          expiryKind: null,
+        });
+        expect(batch('b-3')).toMatchObject({ expiresOn: '2026-12-11' });
+        expect(stack('s-1')).toMatchObject({
+          expiresOn: '2026-12-11',
+          expiryKind: ExpiryKind.Label,
+          // The freezer's step is not this food's: none until the API answers.
+          stillGoodStepDays: null,
+          stillGoodKind: null,
+        });
+      });
+    },
+  );
+
+  it.each([
+    { how: 'as its state', move: () => moveTo(StorageState.Frozen) },
+    { how: 'in a freezer', move: () => putIn(StorageType.Freezer) },
+  ])(
+    'marks food frozen past its date, and gives back what food frozen in time had left: $how',
+    ({ move }) => {
+      const freezes = {
+        ifFrozenExpiresOn: '2027-03-01',
+        ifFrozenExpiryKind: ExpiryKind.LongLifeEstimate,
+        willLoseDateIfFrozen: false,
+      };
+      land(
+        { storageState: StorageState.Ambient },
+        { 'b-1': freezes, 'b-2': { ...freezes, expiresOn: '2026-12-13' } },
+      );
+      rows.begin(move());
+
+      expect(batch('b-1')).toMatchObject({
+        expiresOn: '2026-12-05',
+        wasPastDateWhenFrozen: true,
+      });
+      expect(batch('b-2')).toMatchObject({
+        expiresOn: '2027-03-01',
+        ifThawedDaysLeft: 3,
+        ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
+      });
+      expect(stack('s-1')).toMatchObject({ wasPastDateWhenFrozen: true });
+    },
+  );
 
   it('shows a picked location as its row holds it', () => {
     rows.applyServer({

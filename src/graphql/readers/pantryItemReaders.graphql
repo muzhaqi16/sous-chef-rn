@@ -57,6 +57,8 @@ fragment PantryItemReaders on PantryItem {
   }
   ifFrozenExpiresOn
   ifFrozenExpiryKind
+  ifThawedDaysLeft
+  ifThawedExpiryKind
   image {
     catalogImageId
     source
@@ -217,6 +219,7 @@ fragment PantryItemReaders on PantryItem {
     }
   }
   stillGoodKind
+  stillGoodMaxDays
   stillGoodStepDays
   stockBreakdown {
     fullPackages
@@ -253,4 +256,7 @@ fragment PantryItemReaders on PantryItem {
   }
   updatedAt
   version
+  wasPastDateWhenFrozen
+  willLoseDateIfFrozen
+  willLoseDateIfThawed
 }

@@ -1,16 +1,21 @@
+import { requireApolloClient } from '#apollo/clientRegistry';
 import {
   NOTHING_SENT,
   rowNamed,
+  sendAtHeldVersion,
   sendOf,
   uploadOf,
   type DeviceUploads,
+  type HeldRead,
   type UploadContext,
   type UploadSend,
 } from '#apollo/deviceUpload/deviceUploads';
+import { rawQuery } from '#apollo/feed/rowFeedParts';
 import {
   heldQuantityInputOf,
   heldUnitPriceInputOf,
 } from '#entities/currency/moneyInput';
+import { isInFreezer } from '#entities/pantryItem/domain/pantryItem';
 import { snapStock } from '#entities/pantryItem/domain/stockDisplay';
 import { batchHeld } from '#entities/pantryItem/packageRows';
 import {
@@ -20,6 +25,7 @@ import {
   type PantryItemBatchFields,
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
+import { storageOf } from '#entities/pantryItem/stockRows';
 import { lineOfPackage } from '#entities/shoppingList/movedLines';
 import { isTypedLocation } from '#entities/storageLocation/localStorageLocation';
 import { PIECE_REF } from '#entities/unit/domain/unit';
@@ -27,6 +33,7 @@ import {
   CreatePantryDocument,
   CreatePantryItemDocument,
   RestockPantryItemDocument,
+  UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import {
   BatchStatus,
@@ -34,7 +41,12 @@ import {
   type QuantityInput,
   type RestockPantryItemInput,
   type StockAmountInput,
+  StorageState,
 } from '#graphql/generated/schemaTypes';
+import {
+  PantryItemUploadStateDocument,
+  type PantryItemUploadStateQuery,
+} from './deviceUpload.generated';
 
 type StackRow = PantryItemFields;
 type PackageRow = PantryItemBatchFields;
@@ -64,11 +76,17 @@ function stockOf(
   return { packages: { count, ...(statesPerUnit && { unit: PIECE_REF }) } };
 }
 
-function storageOf(stack: PantryItemFields): CreatePantryItemInput['storage'] {
+function storageInputOf(
+  stack: StackRow,
+  packages: readonly PackageRow[],
+): CreatePantryItemInput['storage'] {
   const location = stack.storageLocation;
   return {
     condition: stack.condition,
-    storageState: stack.storageState,
+    // Its own cold state comes before its location's: it is not frozen yet.
+    storageState: wasFrozenPastDate(stack, packages)
+      ? StorageState.Refrigerated
+      : stack.storageState,
     storageNotes: stack.storageNotes,
     storageLocation:
       location &&
@@ -98,12 +116,36 @@ const needsRestock = (stack: StackRow, pack: PackageRow): boolean =>
   Boolean(pack.notes) ||
   pack.portionsPerTrackingUnit !== stack.portionsPerTrackingUnit;
 
+/**
+ * The packages that were past their date when their stack was frozen. The API
+ * notes it only as a stack goes in the freezer, so the stack is made with these
+ * out of it, then frozen, and its others are added after, under their own dates.
+ */
+const frozenPastDate = (
+  stack: StackRow,
+  packages: readonly PackageRow[],
+): readonly PackageRow[] =>
+  isInFreezer(storageOf(stack))
+    ? packages.filter(pack => pack.wasPastDateWhenFrozen)
+    : [];
+
+const wasFrozenPastDate = (
+  stack: StackRow,
+  packages: readonly PackageRow[],
+): boolean =>
+  packages.length > 0
+    ? frozenPastDate(stack, packages).length > 0
+    : isInFreezer(storageOf(stack)) && stack.wasPastDateWhenFrozen;
+
 /** The package a stack's create carries: one it states whole, or none. */
 const openingPackage = (
   stack: StackRow,
   packages: readonly PackageRow[],
 ): PackageRow | undefined =>
-  packages.find(pack => isStackSize(stack, pack) && !needsRestock(stack, pack));
+  (wasFrozenPastDate(stack, packages)
+    ? frozenPastDate(stack, packages)
+    : packages
+  ).find(pack => isStackSize(stack, pack) && !needsRestock(stack, pack));
 
 /** What a create states of the stock it brings. */
 type StatedStock = Required<
@@ -194,7 +236,7 @@ function stackInputOf(
       },
     },
     ...openingStock(stack, packages, context),
-    storage: storageOf(stack),
+    storage: storageInputOf(stack, packages),
     lastUsedAt: stack.lastUsedAt,
     tags: stack.tags,
     brand: stack.brand && { name: stack.brand.name },
@@ -278,6 +320,45 @@ function packageSendOf(
       });
 }
 
+/** The account's copy of a stack the upload has created. */
+const stackState =
+  (id: string): HeldRead<PantryItemUploadStateQuery> =>
+  () => {
+    const client = requireApolloClient();
+    return rawQuery(client, PantryItemUploadStateDocument, { id });
+  };
+
+/**
+ * What freezes a stack holding food frozen past its date: the rest of that food,
+ * then the move itself. One that joined a stack of the account's is not found,
+ * and stays as that stack is kept.
+ */
+function freezingSends(stack: StackRow, context: UploadContext): UploadSend[] {
+  const packages = packagesOf(stack.id, context);
+  if (!wasFrozenPastDate(stack, packages)) return [];
+  const opening = openingPackage(stack, packages);
+  const { storageState } = stack;
+  return [
+    ...frozenPastDate(stack, packages)
+      .filter(({ id }) => id !== opening?.id)
+      .map(pack => packageSendOf(stack, pack, context)),
+    sendAtHeldVersion(
+      stackState(stack.id),
+      UpdatePantryItemDocument,
+      ({ pantryItem }) =>
+        pantryItem && pantryItem.storageState !== storageState
+          ? {
+              input: {
+                id: pantryItem.id,
+                version: pantryItem.version,
+                storage: { storageState },
+              },
+            }
+          : null,
+    ),
+  ];
+}
+
 const stackOf = (
   { pantryItemId }: PackageRow,
   { rowsOf }: UploadContext,
@@ -321,6 +402,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       remainingPortions: 'The server works it out',
       restockUnits: 'The server works it out',
       stillGoodKind: 'The server works it out',
+      stillGoodMaxDays: 'The server works it out',
       stillGoodStepDays: 'The server works it out',
       stockBreakdown: 'The server works it out',
       totalCost: 'The server works it out',
@@ -328,6 +410,10 @@ export const PANTRY_DEVICE_UPLOADS = {
       expiryKind: 'No create says how a date was judged',
       ifFrozenExpiresOn: 'The server works it out',
       ifFrozenExpiryKind: 'The server works it out',
+      ifThawedDaysLeft: 'The server works it out',
+      ifThawedExpiryKind: 'The server works it out',
+      willLoseDateIfFrozen: 'The server works it out',
+      willLoseDateIfThawed: 'The server works it out',
       image: 'A photo needs an account',
       isLowStockAlertEnabled: 'Notifications need an account',
       purchase:
@@ -350,7 +436,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       create: sendOf(CreatePantryItemDocument, {
         input: stackInputOf(stack, context),
       }),
-      details: [],
+      details: freezingSends(stack, context),
     }),
     needs: ({ pantryId, storageLocation: location, store }) => [
       { table: 'pantry', id: pantryId },
@@ -370,6 +456,10 @@ export const PANTRY_DEVICE_UPLOADS = {
       expiryKind: 'No create says how a date was judged',
       ifFrozenExpiresOn: 'The server works it out',
       ifFrozenExpiryKind: 'The server works it out',
+      ifThawedDaysLeft: 'The server works it out',
+      ifThawedExpiryKind: 'The server works it out',
+      willLoseDateIfFrozen: 'The server works it out',
+      willLoseDateIfThawed: 'The server works it out',
       isExpiryManual: 'No create says how a date was judged',
       isOpened: 'No create or restock states it',
       openedAt: 'No create or restock states it',
@@ -383,9 +473,13 @@ export const PANTRY_DEVICE_UPLOADS = {
       const stack = stackOf(pack, context);
       if (!stack) return NOTHING_SENT;
       const packages = packagesOf(stack.id, context);
+      const sentWithStack = [
+        openingPackage(stack, packages),
+        ...frozenPastDate(stack, packages),
+      ];
       const isSentHere =
         packages.some(({ id }) => id === pack.id) &&
-        openingPackage(stack, packages)?.id !== pack.id;
+        !sentWithStack.some(sent => sent?.id === pack.id);
       return isSentHere
         ? { create: packageSendOf(stack, pack, context), details: [] }
         : NOTHING_SENT;

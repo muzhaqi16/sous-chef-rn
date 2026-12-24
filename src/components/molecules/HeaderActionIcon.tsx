@@ -44,6 +44,8 @@ interface HeaderActionLook {
   /** Beats `variant`. */
   tone?: IconTone;
   disabled?: boolean;
+  /** Why it can't run: it dims, is read with the name, and a tap says it. */
+  disabledReason?: string;
   loading?: boolean;
   /**
    * REQUIRED, like `SwipeAction.label`: a header action is an icon with no
@@ -142,11 +144,8 @@ export const HeaderActionIcon: React.FC<HeaderActionIconProps> = ({
     );
   }
 
-  const tone = action.disabled
-    ? 'textTertiary'
-    : action.color
-    ? undefined
-    : action.tone;
+  const dimmed = !!action.disabled || !!action.disabledReason;
+  const tone = dimmed ? 'textTertiary' : action.color ? undefined : action.tone;
 
   return (
     <ThemedIcon
@@ -156,7 +155,7 @@ export const HeaderActionIcon: React.FC<HeaderActionIconProps> = ({
       tone={tone}
       uniProps={t => ({
         color:
-          action.disabled || tone
+          dimmed || tone
             ? undefined
             : action.color ?? resolveVariantColor(action.variant, t),
       })}

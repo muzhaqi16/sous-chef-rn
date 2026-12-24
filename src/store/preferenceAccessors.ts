@@ -18,6 +18,10 @@ export const watchHapticFeedback = (
 ): (() => void) =>
   useDisplayStore.subscribe(state => state.hapticFeedbackEnabled, listener);
 
+/** Calls `listener` after each display setting is written and applied. */
+export const watchDisplaySettings = (listener: () => void): (() => void) =>
+  useDisplayStore.subscribe(listener);
+
 /** The currency money is shown in. */
 export const preferredCurrency = (): string =>
   useStore.getState().preferredCurrency;

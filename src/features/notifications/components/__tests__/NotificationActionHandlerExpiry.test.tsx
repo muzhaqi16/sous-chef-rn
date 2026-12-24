@@ -49,11 +49,13 @@ const chickenAndBeef = reminder({
         name: 'Chicken Breast',
         pantryItemId: 'chicken',
         expiryKind: null,
+        isFrozen: null,
       },
       {
         name: 'Ground Beef',
         pantryItemId: 'beef',
         expiryKind: null,
+        isFrozen: null,
       },
     ],
   },

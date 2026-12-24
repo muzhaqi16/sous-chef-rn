@@ -103,10 +103,6 @@ const SegmentedTab = <T extends string>({
     };
   });
 
-  const labelTypeStyle = useAnimatedStyle(() => ({
-    ...animatedTheme.get().type.label,
-  }));
-
   const variantStyles = styles.useVariants({
     compact: isCompact,
     stacked,
@@ -123,7 +119,7 @@ const SegmentedTab = <T extends string>({
       testID={testID}
     >
       <Animated.Text
-        style={[variantStyles.segmentText, labelTypeStyle, textAnimatedStyle]}
+        style={[variantStyles.segmentText, textAnimatedStyle]}
         numberOfLines={2}
         onTextLayout={onLabelLayout}
       >
@@ -300,6 +296,7 @@ const styles = StyleSheet.create(theme => ({
     ],
   },
   segmentText: {
+    ...theme.type.label,
     textAlign: 'center',
   },
 }));

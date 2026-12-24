@@ -199,6 +199,8 @@ export const useVerificationSkipped = () =>
 export const useHasUnverifiedEmail = () =>
   useAppStore(selectHasUnverifiedEmail);
 export const useTheme = () => useDisplayStore(state => state.theme);
+export const useFontScalePreference = () =>
+  useDisplayStore(state => state.fontScalePreference);
 export const useShowNavigationLabels = () =>
   useDisplayStore(state => state.showNavigationLabels);
 export const useShowTutorials = () => useAppStore(selectShowTutorials);

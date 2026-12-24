@@ -57,8 +57,6 @@ export function useRecipeHeaderActions(
   const isInFavorites = isSaved && savedFolder === DEFAULT_RECIPE_FOLDER;
   const isInOtherFolder =
     isSaved && !!savedFolder && savedFolder !== DEFAULT_RECIPE_FOLDER;
-  const showHeartIcon = !isSaved || isInFavorites || !savedFolder;
-  const showFolderIcon = !isSaved || isInOtherFolder || !savedFolder;
 
   // A catalog recipe has no author, so nobody owns it and it offers a fork,
   // once fetched: a fork of a stub copies only its name and image.
@@ -76,6 +74,14 @@ export function useRecipeHeaderActions(
         }
       : null;
   const status: RecipeStatus = displayData?.status ?? 'DRAFT';
+
+  // A home's meal plan shows its members each other's unpublished recipes; the
+  // API refuses to save one, and a save made before stays manageable.
+  const canSave =
+    isSaved || !reportTarget || backendRecipe?.status === 'PUBLISHED';
+  const saveRefusal = canSave ? undefined : t('recipes.saveOncePublished');
+  const showHeartIcon = isInFavorites || !savedFolder;
+  const showFolderIcon = isInOtherFolder || !savedFolder;
 
   // Saved in Favorites: manage it. Otherwise one press files it there, a move
   // for one saved in no folder, as saving it again keeps the save it has.
@@ -110,6 +116,7 @@ export function useRecipeHeaderActions(
             onPress: handleHeartPress,
             tone: isInFavorites ? 'favorite' : undefined,
             loading: busy,
+            disabledReason: saveRefusal,
             testID: recipesTestIDs.heartButton,
           } satisfies HeaderAction,
         ]
@@ -170,6 +177,7 @@ export function useRecipeHeaderActions(
             accessibilityLabel: t('folderPicker.selectFolder'),
             onPress: handleFolderPress,
             disabled: busy,
+            disabledReason: saveRefusal,
             testID: recipesTestIDs.folderButton,
           } satisfies HeaderAction,
         ]

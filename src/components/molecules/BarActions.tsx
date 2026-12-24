@@ -113,6 +113,7 @@ const BarActionButton: React.FC<{
       onPress={action.onPress}
       menu={isText ? undefined : action.menu}
       disabled={!!action.disabled || (!isText && !!action.loading)}
+      disabledReason={isText ? undefined : action.disabledReason}
       testID={action.testID}
       accessibilityLabel={action.accessibilityLabel}
     >

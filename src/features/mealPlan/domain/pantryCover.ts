@@ -4,7 +4,10 @@ import {
   stacksOfFood,
   type FoodMatching,
 } from '#entities/pantryItem/domain/foodStacks';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import {
+  isKeptFrozen,
+  type PantryItem,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   stackHeldIn,
   type StackContents,
@@ -21,6 +24,7 @@ export interface ServingStack {
   readonly available: number | null;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
+  readonly isKeptFrozen: boolean;
 }
 
 /** What the pantry has for one ingredient of a planned meal. */
@@ -49,7 +53,15 @@ export type PantryCover = (asked: IngredientAsked) => IngredientCover;
 export type HeldStack = StackContents &
   Pick<
     PantryItem,
-    'id' | 'itemId' | 'name' | 'expiresOn' | 'expiryKind' | 'createdAt'
+    | 'id'
+    | 'itemId'
+    | 'name'
+    | 'expiresOn'
+    | 'expiryKind'
+    | 'createdAt'
+    | 'storageState'
+    | 'storageLocationType'
+    | 'wasPastDateWhenFrozen'
   >;
 
 /** How the server matched one line of a recipe to the pantry. */
@@ -84,9 +96,15 @@ const inNeededUnit = (
   needed ? quantityIn(held, needed.unitId, units) : held.quantity;
 
 const servingStack = (
-  { id, expiresOn, expiryKind }: HeldStack,
+  stack: HeldStack,
   available: number | null,
-): ServingStack => ({ id, available, expiresOn, expiryKind });
+): ServingStack => ({
+  id: stack.id,
+  available,
+  expiresOn: stack.expiresOn,
+  expiryKind: stack.expiryKind,
+  isKeptFrozen: isKeptFrozen(stack),
+});
 
 /** A pantry nobody looked in: everything is to buy. */
 export const uncheckedCover: PantryCover = () => NOTHING;

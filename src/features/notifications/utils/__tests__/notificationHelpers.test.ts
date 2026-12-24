@@ -62,6 +62,25 @@ describe('notificationHelpers', () => {
       );
     });
 
+    // Frozen food's date is when quality drops, so its reminder says that.
+    it.each([
+      [[true, true], 'Best eaten soon', 'Chicken, Milk are best eaten soon'],
+      [[true, false], 'Expiring soon', 'Chicken, Milk expire soon'],
+    ])(
+      'words a pushed reminder of frozen food %j by quality',
+      (flags, title, body) => {
+        expect(
+          getPushTrayCopy({
+            type: NotificationType.ExpiryReminder,
+            itemCount: '2',
+            itemNames: JSON.stringify(['Chicken', 'Milk']),
+            expiryKinds: JSON.stringify(['LABEL', 'LABEL']),
+            frozenFlags: JSON.stringify(flags),
+          }),
+        ).toMatchObject({ title, body });
+      },
+    );
+
     it('still names the expiring item', () => {
       const copy = getPushTrayCopy({
         type: NotificationType.ExpiryReminder,

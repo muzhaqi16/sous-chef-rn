@@ -221,6 +221,13 @@ describe('what the stack is', () => {
       [],
     ],
     [
+      'asks for a check on a perishable guess that has only just passed',
+      -1,
+      'PERISHABLE_ESTIMATE',
+      [t('labels.expiryDueCheck'), '≈ 1 day ago'],
+      [t('labels.expired')],
+    ],
+    [
       'asks for a check, never "expired", on a passed long-life estimate',
       -21,
       'LONG_LIFE_ESTIMATE',
@@ -241,6 +248,28 @@ describe('what the stack is', () => {
     for (const text of never)
       expect([text, shown(text)]).toEqual([text, false]);
   });
+
+  it.each([
+    [90, 'LONG_LIFE_ESTIMATE', 'labels.bestQuality', '≈ 3 months', false],
+    [-3, 'LABEL', 'labels.pastBest', '3 days ago', false],
+    [-3, 'LABEL', 'labels.expired', '3 days ago', true],
+  ] as const)(
+    'dates a frozen stack %i days away, %s, under %s',
+    async (days, expiryKind, header, when, expired) => {
+      await openDetail({
+        stack: {
+          ...MILK,
+          storageState: 'FROZEN',
+          wasPastDateWhenFrozen: expired,
+          expiresOn: day(days),
+          expiryKind,
+        },
+      });
+
+      expect([shown(t(header)), shown(when)]).toEqual([true, true]);
+      expect(shown(t('labels.expired'))).toBe(expired);
+    },
+  );
 
   it('reads a fractional amount as a cooking fraction', async () => {
     await openDetail({
@@ -524,6 +553,18 @@ describe('discarding what has expired', () => {
       offered: true,
     },
     {
+      // The server refuses a guess until two days after it.
+      why: 'a guessed date passed only yesterday',
+      stack: {
+        ...MILK,
+        condition: 'EXPIRED',
+        expiryKind: 'PERISHABLE_ESTIMATE',
+        expiresOn: day(-1),
+        earliestBatchExpiresOn: day(-1),
+      },
+      offered: false,
+    },
+    {
       why: 'it expires today',
       stack: { ...MILK, expiresOn: TODAY, earliestBatchExpiresOn: TODAY },
       offered: false,
@@ -547,14 +588,25 @@ describe('discarding what has expired', () => {
     );
   });
 
-  it.each([
+  it.each<{
+    when: string;
+    expiresOn: string;
+    expiryKind?: 'PERISHABLE_ESTIMATE';
+    offered: boolean;
+  }>([
     { when: 'is past its date', expiresOn: day(-2), offered: true },
     { when: 'expires today', expiresOn: TODAY, offered: false },
+    {
+      when: 'is a guess a day past',
+      expiresOn: day(-1),
+      expiryKind: 'PERISHABLE_ESTIMATE',
+      offered: false,
+    },
   ])(
     'is offered when an active batch $when: $offered',
-    async ({ expiresOn, offered }) => {
+    async ({ expiresOn, expiryKind, offered }) => {
       await openDetail({
-        batches: [{ id: 'b1', status: 'ACTIVE', expiresOn }],
+        batches: [{ id: 'b1', status: 'ACTIVE', expiresOn, expiryKind }],
       });
 
       expect(headerAction(pantryTestIDs.itemDiscardButton) !== null).toBe(
@@ -687,18 +739,23 @@ describe('vouching for a stack past its date', () => {
       offered: false,
     },
     { why: 'it has no date', stack: MILK, offered: false },
+    {
+      why: 'the server gave no step',
+      stack: { ...YOGURT, stillGoodStepDays: null, stillGoodKind: null },
+      offered: false,
+    },
   ])('is offered when $why: $offered', async ({ stack, offered }) => {
     await openDetail({ stack });
 
-    expect(headerAction(pantryTestIDs.itemStillGoodButton) !== null).toBe(
-      offered,
-    );
+    expect(
+      screen.queryByTestId(pantryTestIDs.itemStillGoodButton) !== null,
+    ).toBe(offered);
   });
 
   it('is not offered with stock checks off', async () => {
     await openDetail({ stack: YOGURT, stockChecks: false });
 
-    expect(headerAction(pantryTestIDs.itemStillGoodButton)).toBeNull();
+    expect(screen.queryByTestId(pantryTestIDs.itemStillGoodButton)).toBeNull();
   });
 
   it('sends Still good on the household day, at the version seen', async () => {
@@ -709,7 +766,10 @@ describe('vouching for a stack past its date', () => {
       }),
     });
 
-    pressHeaderAction(pantryTestIDs.itemStillGoodButton);
+    const asked = jest.spyOn(alertService, 'alert').mockImplementation();
+    fireEvent.press(screen.getByTestId(pantryTestIDs.itemStillGoodButton));
+    const yes = t('stillGood.confirm', { duration: '4 days' });
+    asked.mock.lastCall?.[2]?.find(({ text }) => text === yes)?.onPress?.();
     await server.answered(RecordPantryStockCheckDocument);
 
     expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([
@@ -722,6 +782,7 @@ describe('vouching for a stack past its date', () => {
               pantryItemId: 'pi1',
               answer: 'STILL_GOOD',
               version: 3,
+              stillGoodDays: 4,
             },
           ],
         }),

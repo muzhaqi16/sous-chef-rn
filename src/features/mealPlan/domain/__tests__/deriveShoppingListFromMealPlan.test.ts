@@ -308,6 +308,9 @@ const stack = (
   expiresOn: null,
   expiryKind: null,
   createdAt: '2026-12-01T12:00:00.000Z',
+  storageState: 'AMBIENT',
+  storageLocationType: null,
+  wasPastDateWhenFrozen: false,
   ...fields,
 });
 
@@ -417,19 +420,36 @@ describe.each<
     ).toEqual(['mince 200 g']);
   });
 
-  it('still counts long-life food past an estimated date', () => {
-    expect(
-      make(
-        [200, 200],
-        [
-          pack(500, {
-            expiresOn: '2026-12-01',
-            expiryKind: 'LONG_LIFE_ESTIMATE',
-          }),
-        ],
-      ).lines,
-    ).toEqual([]);
-  });
+  it.each<{ food: string; stack: Partial<HeldStack>; toBuy: string[] }>([
+    {
+      food: 'long-life, past an estimate',
+      stack: { expiryKind: 'LONG_LIFE_ESTIMATE' },
+      toBuy: [],
+    },
+    {
+      food: 'kept frozen, past its best',
+      stack: { expiryKind: 'LABEL', storageState: 'FROZEN' },
+      toBuy: [],
+    },
+    {
+      food: 'frozen past its date',
+      stack: {
+        expiryKind: 'LABEL',
+        storageState: 'FROZEN',
+        wasPastDateWhenFrozen: true,
+      },
+      toBuy: ['mince 400 g'],
+    },
+  ])(
+    'counts food past its date only while it keeps: $food',
+    ({ stack: over, toBuy }) => {
+      expect(
+        read(
+          make([200, 200], [pack(500, { expiresOn: '2026-12-01', ...over })]),
+        ),
+      ).toEqual(toBuy);
+    },
+  );
 
   it('counts nothing for a stack that is used up', () => {
     expect(read(make([200, 200], [pack(0)]))).toEqual(['mince 400 g']);
@@ -520,7 +540,7 @@ describe('food whose amount cannot be compared', () => {
       [cook('r')],
       bread,
       deviceCover(
-        [{ ...loaf, expiresOn: TODAY, expiryKind: 'PERISHABLE_ESTIMATE' }],
+        [{ ...loaf, expiresOn: TODAY, expiryKind: 'LABEL' }],
         UNITS,
         BY_ITEM,
       ),

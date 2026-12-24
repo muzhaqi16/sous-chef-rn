@@ -158,9 +158,6 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   );
 
   const animatedTheme = useAnimatedTheme();
-  const overlayLayerStyle = useAnimatedStyle(() => ({
-    zIndex: animatedTheme.get().zIndex.overlay,
-  }));
   const barSurfaceStyle = useAnimatedStyle(() => {
     const theme = animatedTheme.get();
     const row = isLandscape
@@ -259,7 +256,6 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         containerStyle,
         styles.container,
         isNarrow && styles.containerNarrow,
-        overlayLayerStyle,
         barSurfaceStyle,
         animatedStyle,
       ]}
@@ -311,7 +307,6 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       style={[
         floatingButtonStyle,
         styles.floatingAddButton,
-        overlayLayerStyle,
         addButtonOffsetStyle,
         animatedStyle,
       ]}
@@ -414,12 +409,13 @@ function landscapeRow(
 }
 
 const styles = StyleSheet.create(theme => ({
-  // Themed values are in `barSurfaceStyle` and `overlayLayerStyle`.
+  // Its offsets and surface are in `barSurfaceStyle`.
   container: {
     // Grows past this with enlarged text.
     minHeight: TAB_BAR_HEIGHT,
     borderCurve: 'continuous',
     position: 'absolute',
+    zIndex: theme.zIndex.overlay,
     paddingHorizontal: '5%',
   },
   // A 360 dp phone gives each tab too little for a long label at 5%.
@@ -457,5 +453,6 @@ const styles = StyleSheet.create(theme => ({
   },
   floatingAddButton: {
     position: 'absolute',
+    zIndex: theme.zIndex.overlay,
   },
 }));

@@ -403,6 +403,28 @@ describe('PantryItemCard', () => {
       },
     );
 
+    it.each([
+      { days: -1, quantity: 1, step: 4, offered: true },
+      { days: 0, quantity: 1, step: 4, offered: false },
+      { days: -1, quantity: 0, step: 4, offered: false },
+      { days: -1, quantity: 1, step: null, offered: false },
+    ])(
+      'offers Still good $days days from its date, holding $quantity, step $step: $offered',
+      ({ days, quantity, step, offered }) => {
+        renderCard(
+          {
+            expiresOn: inDays(days),
+            expiryKind: 'LABEL',
+            quantity,
+            stillGoodStepDays: step,
+            stillGoodKind: step === null ? null : 'PERISHABLE_ESTIMATE',
+          },
+          { actions: { ...defaultActions, onItemStillGood: jest.fn() } },
+        );
+        expect(rowActions().includes('stillGood')).toBe(offered);
+      },
+    );
+
     it('marks no item expiring past the badge window', () => {
       renderCard({ expiresOn: inDays(8) });
       expect(statusLine()).not.toBeOnTheScreen();
@@ -442,7 +464,7 @@ describe('PantryItemCard', () => {
 
     it('warns of chicken on its perishable estimate, as an estimate', () => {
       renderCard({ expiresOn: inDays(0), expiryKind: 'PERISHABLE_ESTIMATE' });
-      expect(screen.getByText('≈ Expires today')).toBeTruthy();
+      expect(screen.getByText(t('labels.mayExpireSoon'))).toBeTruthy();
       readsIn('warning');
     });
 

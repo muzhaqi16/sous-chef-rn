@@ -1,26 +1,13 @@
 import React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
-  useAnimatedStyle,
   type CSSTransitionProperties,
 } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
-import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
 import { motion } from '#theme/motion';
 
 type Tone = 'accent' | 'success' | 'warning' | 'error' | 'rating';
-
-const TONE_COLOR: Record<
-  Tone,
-  'primary' | 'success' | 'warning' | 'error' | 'rating'
-> = {
-  accent: 'primary',
-  success: 'success',
-  warning: 'warning',
-  error: 'error',
-  rating: 'rating',
-};
 
 // Attached from the fill's first commit, so the first value shows at once and
 // every later one slides: a transition attached in the commit that changes
@@ -62,17 +49,9 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   testID,
 }) => {
   const ratio = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
-  const variantStyles = styles.useVariants({ size });
+  const variantStyles = styles.useVariants({ size, tone });
   // Reanimated's CSS transitions ignore reduce motion.
   const motionEnabled = useMotionEnabled();
-  const animatedTheme = useAnimatedTheme();
-  const fillThemeStyle = useAnimatedStyle(() => {
-    const theme = animatedTheme.get();
-    return {
-      borderRadius: theme.radii.full,
-      backgroundColor: theme.colors[TONE_COLOR[tone]],
-    };
-  });
   return (
     <View
       accessibilityRole="progressbar"
@@ -82,7 +61,11 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
       testID={testID}
     >
       <Animated.View
-        style={[fillThemeStyle, filled(ratio), motionEnabled ? SLIDE : null]}
+        style={[
+          variantStyles.fill,
+          filled(ratio),
+          motionEnabled ? SLIDE : null,
+        ]}
       />
     </View>
   );
@@ -98,6 +81,18 @@ const styles = StyleSheet.create(theme => ({
       size: {
         sm: { height: theme.spacing.xs },
         md: { height: theme.spacing.sm },
+      },
+    },
+  },
+  fill: {
+    borderRadius: theme.radii.full,
+    variants: {
+      tone: {
+        accent: { backgroundColor: theme.colors.primary },
+        success: { backgroundColor: theme.colors.success },
+        warning: { backgroundColor: theme.colors.warning },
+        error: { backgroundColor: theme.colors.error },
+        rating: { backgroundColor: theme.colors.rating },
       },
     },
   },

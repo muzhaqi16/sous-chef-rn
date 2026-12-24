@@ -2395,7 +2395,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNPermissions (5.7.0):
+  - RNPermissions (5.7.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2544,7 +2544,7 @@ PODS:
     - ReactNativeDependencies
     - RNWorklets
     - Yoga
-  - RNScreens (4.30.1):
+  - RNScreens (4.31.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2567,9 +2567,9 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNScreens/common (= 4.30.1)
+    - RNScreens/common (= 4.31.0)
     - Yoga
-  - RNScreens/common (4.30.1):
+  - RNScreens/common (4.31.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3265,10 +3265,10 @@ SPEC CHECKSUMS:
   RNGestureHandler: 6ec9cfd9ba92f4938fdfb617b1e40fe341badf79
   RNKeychain: 990ea9078621f2617a9cdabdb4cfb485a8c1560d
   RNNotifee: 6897327ad2dedeb67e5d066f2cbe6bd114f5e736
-  RNPermissions: 33ade2dae56136ae9f1f48f6b3afa71c6ed2e9f0
+  RNPermissions: 7962765c05dff25a4b9a334775c299ca4986159e
   RNReactNativeHapticFeedback: f9106d4d7ede0ac5feb10f23b564ffb57d1c2361
   RNReanimated: 08f6ce73ef191c072d3e5333b220876a2729ac43
-  RNScreens: f15a5bda1ddeff8575b8ce41d83885b67129f84b
+  RNScreens: 18f97792774f5a95f9fccd4f9d39573cac31ccb4
   RNSVG: 0851af4352d2e692b44aada9dd7a1d361c18fcfc
   RNWorklets: 663695ae0dae2677f11c213a80dc75c6e47d2f74
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
@@ -3279,4 +3279,4 @@ SPEC CHECKSUMS:
 
 PODFILE CHECKSUM: c90f7594ca504cca1ffcb600ee06688bb6f4dada
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0

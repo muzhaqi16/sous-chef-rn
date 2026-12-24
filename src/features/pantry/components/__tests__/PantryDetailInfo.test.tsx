@@ -2,7 +2,9 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { addDaysToKey } from '#domain/dateKey';
 import type { Money } from '#domain/money';
+import { todayKey } from '#utils/dateUtils';
 import { PantryDetailInfo } from '../PantryDetailInfo';
 
 type Props = React.ComponentProps<typeof PantryDetailInfo>;
@@ -13,6 +15,9 @@ const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
 /** Two litres, bought, added on New Year's Day. */
 const LITRES: Item = {
+  storageState: 'REFRIGERATED',
+  storageLocationType: null,
+  wasPastDateWhenFrozen: false,
   quantity: 2,
   heldQuantity: 2,
   unit: {
@@ -26,6 +31,8 @@ const LITRES: Item = {
   storageLocationName: null,
   storeName: null,
   condition: 'GOOD',
+  expiresOn: null,
+  expiryKind: null,
   acquisitionMethod: 'PURCHASED',
   costPerUnit: null,
   totalCost: null,
@@ -81,6 +88,43 @@ describe('PantryDetailInfo', () => {
     expect(shown('$0.59')).toBe(true);
     expect(shown('$2.95')).toBe(true);
   });
+
+  // The server marks frozen food past its date too, which is only past its best.
+  it.each([
+    { days: -1, expiryKind: 'PERISHABLE_ESTIMATE', kept: {}, said: true },
+    { days: -2, expiryKind: 'PERISHABLE_ESTIMATE', kept: {}, said: true },
+    { days: -1, expiryKind: 'LABEL', kept: {}, said: true },
+    {
+      days: -1,
+      expiryKind: 'LABEL',
+      kept: { storageState: 'FROZEN' },
+      said: false,
+    },
+    {
+      days: -1,
+      expiryKind: 'LABEL',
+      kept: { storageState: 'AMBIENT', storageLocationType: 'FREEZER' },
+      said: false,
+    },
+    {
+      days: 5,
+      expiryKind: 'LABEL',
+      kept: { storageState: 'FROZEN' },
+      said: true,
+    },
+  ] as const)(
+    'says food marked expired, $kept, its $expiryKind date $days days away, has expired: $said',
+    ({ days, expiryKind, kept, said }) => {
+      showDetail({
+        condition: 'EXPIRED',
+        expiresOn: addDaysToKey(todayKey(), days),
+        expiryKind,
+        ...kept,
+      });
+
+      expect(shown('Expired')).toBe(said);
+    },
+  );
 
   describe('with budget & prices off', () => {
     it('shows no cost rows, and the last purchase day with no total', () => {

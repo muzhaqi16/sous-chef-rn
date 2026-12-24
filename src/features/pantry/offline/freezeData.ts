@@ -50,6 +50,11 @@ export function readFreeze(pantryItemId: string): FreezeOfStack | null {
         expiryKind: stack.expiryKind,
         ifFrozenExpiresOn: stack.ifFrozenExpiresOn,
         ifFrozenExpiryKind: stack.ifFrozenExpiryKind,
+        ifThawedDaysLeft: stack.ifThawedDaysLeft,
+        ifThawedExpiryKind: stack.ifThawedExpiryKind,
+        wasPastDateWhenFrozen: stack.wasPastDateWhenFrozen,
+        willLoseDateIfFrozen: stack.willLoseDateIfFrozen,
+        willLoseDateIfThawed: stack.willLoseDateIfThawed,
         earliestBatchExpiresOn: stack.earliestBatchExpiresOn,
       },
       batches: rowDb(store)
@@ -59,6 +64,11 @@ export function readFreeze(pantryItemId: string): FreezeOfStack | null {
           expiryKind: pantryItemBatchRows.expiryKind,
           ifFrozenExpiresOn: pantryItemBatchRows.ifFrozenExpiresOn,
           ifFrozenExpiryKind: pantryItemBatchRows.ifFrozenExpiryKind,
+          ifThawedDaysLeft: pantryItemBatchRows.ifThawedDaysLeft,
+          ifThawedExpiryKind: pantryItemBatchRows.ifThawedExpiryKind,
+          wasPastDateWhenFrozen: pantryItemBatchRows.wasPastDateWhenFrozen,
+          willLoseDateIfFrozen: pantryItemBatchRows.willLoseDateIfFrozen,
+          willLoseDateIfThawed: pantryItemBatchRows.willLoseDateIfThawed,
           isExpiryManual: pantryItemBatchRows.isExpiryManual,
         })
         .from(pantryItemBatchRows)

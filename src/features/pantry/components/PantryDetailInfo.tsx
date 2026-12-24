@@ -11,6 +11,7 @@ import {
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#domain/dateKey';
+import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { useMoney } from '#hooks/settings/useMoney';
 import {
@@ -21,12 +22,19 @@ import {
 } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import type { BatchPricingSummary } from '#features/pantry/utils/summarizeBatchPricing';
+import { expiryAlert, readExpiry } from '#domain/expiry';
+import { useToday } from '#hooks/app/useToday';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PantryDetailInfoProps {
   item: Pick<
     PantryItemDetail,
     | 'condition'
+    | 'expiresOn'
+    | 'expiryKind'
+    | 'storageState'
+    | 'storageLocationType'
+    | 'wasPastDateWhenFrozen'
     | 'acquisitionMethod'
     | 'costPerUnit'
     | 'totalCost'
@@ -70,7 +78,16 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const { t } = useTranslation('pantry');
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
-  const conditionLabel = formatCondition(item.condition, t);
+  const expiry = readExpiry(item.expiresOn, item.expiryKind, useToday());
+  // The server marks a stack by its date alone, and frozen food past it is only
+  // past its best. A mark its date does not explain is a person's, and shows.
+  const isOnlyPastBest =
+    item.condition === 'EXPIRED' &&
+    isKeptFrozen(item) &&
+    expiryAlert(expiry) === 'danger';
+  const conditionLabel = isOnlyPastBest
+    ? null
+    : formatCondition(item.condition, t);
   const acquisitionLabel = formatAcquisitionMethod(item.acquisitionMethod, t);
   const isCriticalCondition =
     item.condition === 'SPOILED' || item.condition === 'EXPIRED';

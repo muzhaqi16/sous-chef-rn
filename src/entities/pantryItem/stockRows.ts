@@ -10,6 +10,7 @@ import type { RowRead } from '#replica/rowWrites';
 import { statedFraction } from '#utils/formatQuantity';
 import { stackAmountIn } from './domain/stackAmount';
 import { stackMeasureOf } from './stackMeasure';
+import type { StackStorage } from './domain/pantryItem';
 import type { PantryItemFields } from './pantryRows.generated';
 import {
   amountLeftOf,
@@ -27,6 +28,15 @@ import {
 type StackRow = PantryItemFields;
 type ShownAmount = StackRow['displayAmount'];
 type AmountLeft = StackRow['amountLeft'];
+
+/** How cold a stack's row says it is kept. */
+export const storageOf = ({
+  storageState,
+  storageLocation,
+}: Pick<StackRow, 'storageState' | 'storageLocation'>): StackStorage => ({
+  storageState,
+  storageLocationType: storageLocation?.type ?? null,
+});
 
 /** Portions left at `left`, in the portion unit the row counts them in. */
 function portionsAt(

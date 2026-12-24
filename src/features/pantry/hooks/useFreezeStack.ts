@@ -17,7 +17,7 @@ export function useFreezeStack(): (pantryItemId: string) => Promise<void> {
       action: {
         label: t('labels.undo'),
         onPress: () => {
-          void updatePantryItem(pantryItemId, back, datesBefore);
+          void updatePantryItem(pantryItemId, back, { datesBefore });
         },
       },
     });

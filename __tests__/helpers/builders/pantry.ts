@@ -74,6 +74,13 @@ export interface PantryItemBatchSeed {
   /** The date a move to the freezer sets; none unless said. */
   ifFrozenExpiresOn?: string | null;
   ifFrozenExpiryKind?: ExpiryKind | null;
+  willLoseDateIfFrozen?: boolean;
+  /** What a move out of the freezer sets, counted from that day. */
+  ifThawedDaysLeft?: number | null;
+  ifThawedExpiryKind?: ExpiryKind | null;
+  willLoseDateIfThawed?: boolean;
+  /** Frozen when its date had already passed. */
+  wasPastDateWhenFrozen?: boolean;
   isExpiryManual?: boolean;
   netWeight?: number | null;
   packageSize?: MeasureSeed | null;
@@ -139,8 +146,19 @@ export interface PantryItemSeed {
   /** The date a move to the freezer sets; none unless said. */
   ifFrozenExpiresOn?: string | null;
   ifFrozenExpiryKind?: ExpiryKind | null;
+  willLoseDateIfFrozen?: boolean;
+  /** What a move out of the freezer sets, counted from that day. */
+  ifThawedDaysLeft?: number | null;
+  ifThawedExpiryKind?: ExpiryKind | null;
+  willLoseDateIfThawed?: boolean;
+  /** Frozen when its date had already passed. */
+  wasPastDateWhenFrozen?: boolean;
   /** How far Still good moves a passed date, and the kind of date it makes. */
   stillGoodStepDays?: number | null;
+  /** The most days a Still good may give; unstated, the API's own ceiling. */
+  stillGoodMaxDays?: number;
+  /** How long the catalog says it keeps unopened. */
+  shelfLifeDays?: number | null;
   stillGoodKind?: ExpiryKind | null;
   image?: Partial<ImageSet>;
   /** The catalog photo its own image is, by id; none (its own upload) unless said. */
@@ -444,6 +462,7 @@ const itemFields = (stack: PantryItemSeed) => {
         id: `image-${id}-${index}`,
         ...rendition,
       })),
+      shelfLifeDays: stack.shelfLifeDays ?? null,
       ...catalogFields(itemId, stack),
     },
   };
@@ -543,7 +562,13 @@ const stackFields = (item: PantryItemSeed) => {
     expiryKind: item.expiryKind ?? null,
     ifFrozenExpiresOn: item.ifFrozenExpiresOn ?? null,
     ifFrozenExpiryKind: item.ifFrozenExpiryKind ?? null,
+    willLoseDateIfFrozen: item.willLoseDateIfFrozen ?? false,
+    ifThawedDaysLeft: item.ifThawedDaysLeft ?? null,
+    ifThawedExpiryKind: item.ifThawedExpiryKind ?? null,
+    willLoseDateIfThawed: item.willLoseDateIfThawed ?? false,
+    wasPastDateWhenFrozen: item.wasPastDateWhenFrozen ?? false,
     stillGoodStepDays: item.stillGoodStepDays ?? null,
+    stillGoodMaxDays: item.stillGoodMaxDays ?? 365,
     stillGoodKind: item.stillGoodKind ?? null,
     ...itemFields(item),
     ...(item.storeName !== undefined && { store: storeRow(item.storeName) }),
@@ -584,6 +609,11 @@ const batchRow = (
   expiryKind: null,
   ifFrozenExpiresOn: null,
   ifFrozenExpiryKind: null,
+  willLoseDateIfFrozen: false,
+  ifThawedDaysLeft: null,
+  ifThawedExpiryKind: null,
+  willLoseDateIfThawed: false,
+  wasPastDateWhenFrozen: false,
   portionsPerTrackingUnit: null,
   depletedAt: null,
   notes: null,

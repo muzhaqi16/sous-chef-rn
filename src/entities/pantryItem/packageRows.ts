@@ -4,6 +4,7 @@
  * server does for an account (`domain/packages.ts` has the rules).
  */
 import { and, eq, inArray } from 'drizzle-orm';
+import { hasPassed } from '#domain/expiry';
 import type { Money } from '#domain/money';
 import { sameFood } from '#domain/sameFood';
 import { moneyOf } from '#entities/currency/moneyData';
@@ -276,9 +277,8 @@ function restack(
 ): void {
   const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
   if (!stack) return;
-  const packages = activeOf(edit, stackId).map(batch =>
-    packageOf(stack, batch, units),
-  );
+  const active = activeOf(edit, stackId);
+  const packages = active.map(batch => packageOf(stack, batch, units));
   const stock = stackOf(packages);
   const inside: StackRow = {
     ...stack,
@@ -304,6 +304,7 @@ function restack(
     expiresOn: stock.expiresOn,
     expiryKind: stock.expiryKind,
     earliestBatchExpiresOn: stock.expiresOn,
+    wasPastDateWhenFrozen: active.some(batch => batch.wasPastDateWhenFrozen),
     totalCost: stock.value && totalOf(stock.value),
     // Over every package held, one part used counted whole, as the server's.
     unitCost:
@@ -639,7 +640,7 @@ export function wastePackage(
 }
 
 /**
- * Throws out the packages dated before `today`; all of them where none is, but
+ * Throws out the packages past their date by `today`; all of them where none is, but
  * the person marked the stack expired. The stack is spoiled once none is left.
  */
 export function discardExpiredPackages(
@@ -652,7 +653,9 @@ export function discardExpiredPackages(
   if (!held) return;
   const { stack, packages, units } = held;
   const passed = packages.filter(
-    ({ expiresOn }) => expiresOn !== null && expiresOn < today,
+    ({ batch }) =>
+      batch.expiresOn !== null &&
+      hasPassed(batch.expiresOn, batch.expiryKind, today),
   );
   const expired =
     passed.length === 0 && stack.condition === ItemCondition.Expired

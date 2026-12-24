@@ -39,10 +39,11 @@ export function useNotificationSync() {
   const syncMarkAsRead = async (id: string) => {
     // A push can open one the device does not hold yet, which the answer
     // lands; only a row held as read is left alone.
-    if (heldNotificationNow(id)?.isRead) return;
+    const held = heldNotificationNow(id);
+    if (held?.isRead) return;
 
     const { failure } = await markRead.send(
-      { input: { id } },
+      { input: { id, sentAt: held?.sentAt } },
       { now: new Date().toISOString() },
     );
     if (!failure) return;
@@ -55,7 +56,9 @@ export function useNotificationSync() {
   };
 
   const syncDelete = async (id: string) => {
-    await remove.send({ input: { id } });
+    await remove.send({
+      input: { id, sentAt: heldNotificationNow(id)?.sentAt },
+    });
   };
 
   const syncMarkAllAsRead = async () => {

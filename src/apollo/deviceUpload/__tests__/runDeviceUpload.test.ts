@@ -41,6 +41,7 @@ import {
   CreatePantryDocument,
   CreatePantryItemDocument,
   RestockPantryItemDocument,
+  UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { UpdateUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import {
@@ -72,8 +73,10 @@ import {
   PANTRY_ITEM_DEFAULTS,
   PANTRY_ITEM_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { PANTRY_DEVICE_UPLOADS } from '#features/pantry/offline/deviceUpload';
+import { PantryItemUploadStateDocument } from '#features/pantry/offline/deviceUpload.generated';
 import { localLineQuantity } from '#entities/shoppingList/lineQuantity';
 import {
   SHOPPING_LIST_ITEM_DEFAULTS,
@@ -435,64 +438,118 @@ describe('sending the phone’s rows to an account', () => {
   describe('a stack held in packages', () => {
     const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
 
-    it('opens with its first package, and each other one joins it under its own id', async () => {
-      const server = signedInWithPackages({
-        expiresOn: '2027-01-05',
-        storeName: 'Market',
-        batches: [
-          { ...EGGS_SOON, costPerUnit: dollars(0.5) },
+    // The account notes food as frozen past its date only as it is frozen, so
+    // that stack goes in the freezer once it is made, before its other packages.
+    it.each<{
+      kept: string;
+      stack: Partial<PantryItemSeed>;
+      madeAs: StorageState;
+      freezes: OperationVariables[];
+    }>([
+      {
+        kept: 'on the shelf',
+        stack: { storageState: 'AMBIENT' },
+        madeAs: 'AMBIENT',
+        freezes: [],
+      },
+      {
+        kept: 'in the freezer, its first past its date when frozen',
+        stack: { storageState: 'FROZEN', wasPastDateWhenFrozen: true },
+        madeAs: 'REFRIGERATED',
+        freezes: [
           {
-            ...EGGS_LATER,
-            costPerUnit: dollars(0.25),
-            storeName: 'Deli',
+            input: {
+              id: 'eggs',
+              version: 2,
+              storage: { storageState: 'FROZEN' },
+            },
           },
-          aPantryItemBatch({
-            id: 'used-up',
-            batchNumber: 3,
-            quantity: 0,
-            status: 'DEPLETED',
-          }),
         ],
-      });
-
-      await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
-
-      expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
-        {
-          input: expect.objectContaining({
-            id: 'eggs',
-            stockAmount: amountOf(6),
-            expiresOn: '2027-01-05',
-            purchase: expect.objectContaining({
-              // Its own package names none: the stack's store stays with it.
-              storeId: 'store-Market',
-              unitPrice: {
-                money: { amount: '0.5', currencyCode: 'USD' },
-                per: { value: 1, unit: { id: 'unit-pc' } },
-              },
+      },
+    ])(
+      'opens with its first package, and each other one joins it under its own id, $kept',
+      async ({ stack, madeAs, freezes }) => {
+        const server = signedInWithPackages({
+          ...stack,
+          expiresOn: '2027-01-05',
+          storeName: 'Market',
+          batches: [
+            {
+              ...EGGS_SOON,
+              costPerUnit: dollars(0.5),
+              wasPastDateWhenFrozen: stack.wasPastDateWhenFrozen,
+            },
+            {
+              ...EGGS_LATER,
+              costPerUnit: dollars(0.25),
+              storeName: 'Deli',
+            },
+            aPantryItemBatch({
+              id: 'used-up',
+              batchNumber: 3,
+              quantity: 0,
+              status: 'DEPLETED',
             }),
-          }),
-        },
-        {
-          input: expect.objectContaining({
-            id: 'twelve',
-            pantryId: PANTRY_ID,
-            item: { inline: { id: 'item-eggs', name: 'Eggs' } },
-            stockAmount: amountOf(12),
-            expiresOn: '2027-01-20',
-            purchase: expect.objectContaining({
-              storeId: 'store-Deli',
-              unitPrice: {
-                money: { amount: '0.25', currencyCode: 'USD' },
-                per: { value: 1, unit: { id: 'unit-pc' } },
-              },
+          ],
+        });
+        server.answers(PantryItemUploadStateDocument, {
+          pantryItem: { id: 'eggs', version: 2, storageState: madeAs },
+        });
+
+        await expect(runDeviceUpload(jest.fn())).resolves.toEqual([]);
+
+        expect(
+          server.requestsFor(UpdatePantryItemDocument).map(({ input }) => ({
+            input,
+          })),
+        ).toEqual(freezes);
+        expect(
+          sent(server).filter(operation =>
+            ['CreatePantryItem', 'UpdatePantryItem'].includes(operation),
+          ),
+        ).toEqual([
+          'CreatePantryItem',
+          ...freezes.map(() => 'UpdatePantryItem'),
+          'CreatePantryItem',
+        ]);
+        expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+          {
+            input: expect.objectContaining({
+              id: 'eggs',
+              stockAmount: amountOf(6),
+              expiresOn: '2027-01-05',
+              storage: expect.objectContaining({ storageState: madeAs }),
+              purchase: expect.objectContaining({
+                // Its own package names none: the stack's store stays with it.
+                storeId: 'store-Market',
+                unitPrice: {
+                  money: { amount: '0.5', currencyCode: 'USD' },
+                  per: { value: 1, unit: { id: 'unit-pc' } },
+                },
+              }),
             }),
-            shouldForceAdd: true,
-          }),
-        },
-      ]);
-      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
-    });
+          },
+          {
+            input: expect.objectContaining({
+              id: 'twelve',
+              pantryId: PANTRY_ID,
+              item: { inline: { id: 'item-eggs', name: 'Eggs' } },
+              stockAmount: amountOf(12),
+              expiresOn: '2027-01-20',
+              purchase: expect.objectContaining({
+                storeId: 'store-Deli',
+                unitPrice: {
+                  money: { amount: '0.25', currencyCode: 'USD' },
+                  per: { value: 1, unit: { id: 'unit-pc' } },
+                },
+              }),
+              shouldForceAdd: true,
+            }),
+          },
+        ]);
+        expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
+      },
+    );
 
     it('takes a package with notes as a restock, which states them', async () => {
       const server = signedInWithPackages({

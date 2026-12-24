@@ -35,6 +35,9 @@ const milk = {
   itemId: 'catalog-1',
   name: 'Milk',
   activeBatchCount: 0,
+  storageState: 'REFRIGERATED' as const,
+  storageLocationType: null,
+  wasPastDateWhenFrozen: false,
 };
 
 /** Milk in its pantry, jam in another, and the list things are added to. */

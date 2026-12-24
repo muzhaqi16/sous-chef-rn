@@ -43,31 +43,6 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   const { t } = useTranslation('profile');
   const animatedTheme = useAnimatedTheme();
 
-  const avatarSurfaceStyle = useAnimatedStyle(() => {
-    const theme = animatedTheme.get();
-    return {
-      borderRadius: theme.radii.full,
-      backgroundColor: theme.colors.surface,
-      borderWidth: theme.borderWidth.medium,
-      borderColor: theme.colors.primary,
-    };
-  });
-  const badgeLayoutStyle = useAnimatedStyle(() => {
-    const theme = animatedTheme.get();
-    const side = theme.sizes.icon.lg - theme.spacing.xs;
-    return {
-      right: -theme.spacing.xs,
-      bottom: -theme.spacing.xs,
-      width: side,
-      height: side,
-      borderRadius: theme.radii.full,
-    };
-  });
-  const infoLayoutStyle = useAnimatedStyle(() => {
-    const theme = animatedTheme.get();
-    return { gap: theme.spacing['2xs'], marginTop: theme.spacing.md };
-  });
-
   const avatarStyle = useAnimatedStyle(() => ({
     transform: [
       {
@@ -106,10 +81,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
         onPress={onAvatarPress}
         accessibilityLabel={t('a11y.changePhoto')}
       >
-        <Animated.View
-          collapsable={false}
-          style={[styles.avatar, avatarSurfaceStyle, avatarStyle]}
-        >
+        <Animated.View collapsable={false} style={[styles.avatar, avatarStyle]}>
           {avatarUrl ? (
             <CachedImage
               uri={avatarUrl}
@@ -124,18 +96,12 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             <Icon name="person" size="lg" tone="textSecondary" />
           )}
         </Animated.View>
-        <Animated.View
-          collapsable={false}
-          style={[styles.badge, badgeLayoutStyle, badgeStyle]}
-        >
+        <Animated.View collapsable={false} style={[styles.badge, badgeStyle]}>
           <Icon tone="iconOnPrimary" name="create" size="2xsPlus" />
         </Animated.View>
       </AppPressable>
       {(!!name || !!subtitle) && (
-        <Animated.View
-          collapsable={false}
-          style={[styles.info, infoLayoutStyle, infoStyle]}
-        >
+        <Animated.View collapsable={false} style={[styles.info, infoStyle]}>
           {!!name && (
             <Text role="heading" align="center">
               {name}
@@ -152,14 +118,18 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = StyleSheet.create(theme => ({
   hero: {
     alignItems: 'center',
   },
   avatar: {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
+    borderRadius: theme.radii.full,
     borderCurve: 'continuous',
+    borderWidth: theme.borderWidth.medium,
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.surface,
     overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
@@ -170,10 +140,17 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
+    right: -theme.spacing.xs,
+    bottom: -theme.spacing.xs,
+    width: theme.sizes.icon.lg - theme.spacing.xs,
+    height: theme.sizes.icon.lg - theme.spacing.xs,
+    borderRadius: theme.radii.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   info: {
     alignItems: 'center',
+    gap: theme.spacing['2xs'],
+    marginTop: theme.spacing.md,
   },
-});
+}));

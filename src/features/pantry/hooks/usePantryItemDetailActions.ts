@@ -1,3 +1,8 @@
+import {
+  isKeptFrozen,
+  type PantryItem,
+  type StackStorage,
+} from '#entities/pantryItem/domain/pantryItem';
 import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -12,8 +17,7 @@ import {
   useUpdatePantryItem,
 } from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
-import { useStillGood } from '#features/pantry/hooks/useStillGood';
-import { readExpiry } from '#domain/expiry';
+import { isDueCheck, readExpiry } from '#domain/expiry';
 import type { ExpiryKind } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
@@ -34,7 +38,7 @@ import type {
 const t = translateIn('pantry');
 
 type PantryItemForActions =
-  | {
+  | (StackStorage & {
       id: string;
       /**
        * The item's OWN pantry, from its row, authoritative whatever pantry
@@ -55,7 +59,8 @@ type PantryItemForActions =
       activeBatchCount?: number | null;
       expiresOn?: string | null;
       expiryKind?: ExpiryKind | null;
-    }
+      wasPastDateWhenFrozen: PantryItem['wasPastDateWhenFrozen'];
+    })
   | null
   | undefined;
 
@@ -92,11 +97,6 @@ export interface UsePantryItemDetailActionsResult {
   handleDiscardExpired: () => void;
   /** Clears the stack's date: no reminder, count or list includes it after. */
   handleStopTrackingDate: () => void;
-  /**
-   * Vouches for a stack whose date has come: the date moves on, as a guess.
-   * Absent with `pantryTrackingFoundation` off, as it is a stock check.
-   */
-  handleStillGood: (() => void) | undefined;
   handleConfirmAdjust: (
     newQuantity: number,
     reason: string,
@@ -163,7 +163,6 @@ export function usePantryItemDetailActions({
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
-  const handleStillGood = useStillGood(itemId);
   const today = useToday();
 
   const confirmDelete = () => {
@@ -237,9 +236,9 @@ export function usePantryItemDetailActions({
     if (!item) return;
 
     const hasBatches = (item.activeBatchCount ?? 0) > 0;
-    // A passed long-life estimate is due a check, never expired.
+    const reading = readExpiry(item.expiresOn, item.expiryKind, today);
     const dueCheck =
-      readExpiry(item.expiresOn, item.expiryKind, today)?.state === 'check';
+      reading !== null && (isDueCheck(reading) || isKeptFrozen(item));
     const notation = resolveQuantityNotation(item.unit?.isDisplayedAsFraction);
     const amount = {
       quantity: formatQuantityForDisplay(item.quantity, { notation }),
@@ -350,7 +349,6 @@ export function usePantryItemDetailActions({
     handleAddToShoppingList,
     handleDiscardExpired,
     handleStopTrackingDate,
-    handleStillGood,
     handleConfirmAdjust,
     handleCorrectPackageSize,
   };

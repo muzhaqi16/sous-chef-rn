@@ -2,6 +2,7 @@ import type { ExpiryKind } from '#domain/expiry';
 import type { ImageSet } from '#domain/image';
 import type { Amount, Measure } from '#domain/measure';
 import type { Money } from '#domain/money';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import type { CountedUnit, Unit } from '#entities/unit/domain/unit';
 
 /** Where a batch stands: still in use, used up, or thrown out. */
@@ -81,9 +82,15 @@ export interface PantryItem {
   /** The date a move to the freezer sets; null where freezing does not help. */
   readonly ifFrozenExpiresOn: string | null;
   readonly ifFrozenExpiryKind: ExpiryKind | null;
-  /** The location it is kept in, when it has one, and its name. */
+  /** A package was already past its date when frozen: the freezer kept nothing. */
+  readonly wasPastDateWhenFrozen: boolean;
+  /** How far a "still good" answer moves its date, in days, and as what. */
+  readonly stillGoodStepDays: number | null;
+  readonly stillGoodKind: ExpiryKind | null;
+  /** The location it is kept in, when it has one, its name and its kind. */
   readonly storageLocationId: string | null;
   readonly storageLocationName: string | null;
+  readonly storageLocationType: StorageType | null;
   /** The unopened packages among what it holds. */
   readonly fullPackages: number;
   readonly activeBatchCount: number;
@@ -150,6 +157,31 @@ export interface PantryItemChanges {
   readonly netWeightUnitId?: string | null;
 }
 
+/** What says how cold a stack is kept. */
+export type StackStorage = Pick<
+  PantryItem,
+  'storageState' | 'storageLocationType'
+>;
+
+/**
+ * Whether a stack is in the freezer, as the API dates it: its own cold state
+ * says, else the kind of place it is in.
+ */
+export const isInFreezer = ({
+  storageState,
+  storageLocationType,
+}: StackStorage): boolean =>
+  storageState === 'FROZEN' ||
+  (storageState !== 'REFRIGERATED' && storageLocationType === 'FREEZER');
+
+/**
+ * Whether the freezer is what keeps a stack's food: its date is then when its
+ * quality drops. Food frozen past its date is read as if it were not.
+ */
+export const isKeptFrozen = (
+  stack: StackStorage & Pick<PantryItem, 'wasPastDateWhenFrozen'>,
+): boolean => isInFreezer(stack) && !stack.wasPastDateWhenFrozen;
+
 /** One purchase of a stack, used and dated on its own. */
 export interface PantryItemBatch {
   readonly id: string;
@@ -160,6 +192,8 @@ export interface PantryItemBatch {
   readonly isOpened: boolean;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
+  /** It was already past its date when it was frozen. */
+  readonly wasPastDateWhenFrozen: boolean;
   readonly isExpiryManual: boolean;
   readonly netWeight: number | null;
   /** The unit its own package size is in; null until the device holds it. */

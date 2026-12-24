@@ -8,6 +8,8 @@ fragment PantryItemBatchReaders on PantryItemBatch {
   expiryKind
   ifFrozenExpiresOn
   ifFrozenExpiryKind
+  ifThawedDaysLeft
+  ifThawedExpiryKind
   isExpiryManual
   isOpened
   notes
@@ -67,5 +69,8 @@ fragment PantryItemBatchReaders on PantryItemBatch {
   }
   updatedAt
   version
+  wasPastDateWhenFrozen
   wasteReason
+  willLoseDateIfFrozen
+  willLoseDateIfThawed
 }

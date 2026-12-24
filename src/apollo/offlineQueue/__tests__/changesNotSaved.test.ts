@@ -68,8 +68,26 @@ const ROW = {
   version: 3,
   itemName: 'Milk',
   storageNotes: 'top shelf',
+  expiresOn: '2027-01-10',
   minQuantity: { __typename: 'Quantity', value: 1, unitId: 'unit-pc' },
 } as const;
+/** The one package the device holds of it. */
+const PACKAGE = {
+  __typename: 'PantryItemBatch',
+  id: 'batch-1',
+  version: 1,
+  pantryItemId: ITEM_ID,
+  status: 'ACTIVE',
+  expiresOn: '2027-01-10',
+} as const;
+/** The stack's packages in use as the server holds them, by their dates. */
+const packagesOn = (dates: Record<string, string>) => ({
+  batchesConnection: {
+    edges: Object.entries(dates).map(([id, expiresOn]) => ({
+      node: { id, version: 1, expiresOn },
+    })),
+  },
+});
 
 const stale = () =>
   recordMock(UpdatePantryItemDocument, {
@@ -117,7 +135,7 @@ const serverRow = (fields: Record<string, unknown>) =>
 function serverAnswers(...answers: RecordedMock[]): ApolloClient {
   const cache = makeCache();
   attachReplicaForSeeds(cache);
-  landListSeed([{ ...ROW, pantryId: 'pantry-1' }]);
+  landListSeed([{ ...ROW, pantryId: 'pantry-1' }, PACKAGE]);
   const client = new ApolloClient({
     cache,
     dataMasking: true,
@@ -128,19 +146,22 @@ function serverAnswers(...answers: RecordedMock[]): ApolloClient {
   return client;
 }
 
-/** An edit of the notes, made offline at version 3 and queued. */
+/** An edit of the notes unless stated, made offline at version 3 and queued. */
 function queueEdit(
   client: ApolloClient,
   id: string,
-  storageNotes = 'my notes',
+  fields: { storageNotes: string } | { expiresOn: string } = {
+    storageNotes: 'my notes',
+  },
+  dated: { expiresOnBatchIds?: string[] } = {},
 ): void {
   const writes = pendingWritesOf(client.cache);
   const variables = {
-    input: { id: ITEM_ID, version: 3, storageNotes },
+    input: { id: ITEM_ID, version: 3, ...fields, ...dated },
   };
   const write = writes.begin(UpdatePantryItemDocument, variables, {
     entity: { __typename: 'PantryItem', id: ITEM_ID },
-    fields: { storageNotes, updatedAt: '2026-11-01T10:00:00.000Z' },
+    fields: { ...fields, updatedAt: '2026-11-01T10:00:00.000Z' },
   });
   writes.markQueued(write.id);
   queueStore.addMutation(
@@ -196,35 +217,53 @@ afterEach(async () => {
 });
 
 describe('a version conflict', () => {
-  it('sends the edit again when another member changed a different field', async () => {
-    const first = stale();
-    const row = serverRow({ version: 4, itemName: 'Oat milk' });
-    const second = accepted(5, {
-      itemName: 'Oat milk',
-      storageNotes: 'my notes',
-    });
-    const client = serverAnswers(first, row, second);
-    queueEdit(client, EDIT);
+  it.each<{
+    changed: string;
+    theirs: Record<string, unknown>;
+    edit: Parameters<typeof queueEdit>[2];
+    dated?: Parameters<typeof queueEdit>[3];
+  }>([
+    {
+      changed: 'a different field',
+      theirs: { itemName: 'Oat milk' },
+      edit: { storageNotes: 'my notes' },
+    },
+    {
+      changed: 'the soonest date, by a package the edit does not name',
+      theirs: {
+        itemName: 'Oat milk',
+        expiresOn: '2027-01-02',
+        ...packagesOn({ 'batch-1': '2027-01-10', 'batch-2': '2027-01-02' }),
+      },
+      edit: { expiresOn: '2027-01-20' },
+      dated: { expiresOnBatchIds: ['batch-1'] },
+    },
+  ])(
+    'sends the edit again when another member changed $changed',
+    async ({ theirs, edit, dated }) => {
+      const first = stale();
+      const row = serverRow({ version: 4, ...theirs });
+      const second = accepted(5, { itemName: 'Oat milk', ...edit });
+      const client = serverAnswers(first, row, second);
+      queueEdit(client, EDIT, edit, dated);
 
-    await drain();
+      await drain();
 
-    expect(first.fired).toEqual([
-      expect.objectContaining({
-        input: expect.objectContaining({ version: 3 }),
-      }),
-    ]);
-    expect(second.fired).toEqual([
-      expect.objectContaining({
-        input: expect.objectContaining({ version: 4 }),
-      }),
-    ]);
-    expect(toastError).not.toHaveBeenCalled();
-    expect(queueStore.getRefused()).toEqual([]);
-    expect(shownRow()).toMatchObject({
-      itemName: 'Oat milk',
-      storageNotes: 'my notes',
-    });
-  });
+      expect(first.fired).toEqual([
+        expect.objectContaining({
+          input: expect.objectContaining({ version: 3 }),
+        }),
+      ]);
+      expect(second.fired).toEqual([
+        expect.objectContaining({
+          input: expect.objectContaining({ version: 4 }),
+        }),
+      ]);
+      expect(toastError).not.toHaveBeenCalled();
+      expect(queueStore.getRefused()).toEqual([]);
+      expect(shownRow()).toMatchObject({ itemName: 'Oat milk', ...edit });
+    },
+  );
 
   it('settles a lost reply without sending or reporting anything more', async () => {
     const first = stale();
@@ -250,7 +289,7 @@ describe('a version conflict', () => {
     const later = accepted(5, { storageNotes: 'later notes' });
     const client = serverAnswers(first, row, later);
     queueEdit(client, EDIT);
-    queueEdit(client, `${EDIT}-later`, 'later notes');
+    queueEdit(client, `${EDIT}-later`, { storageNotes: 'later notes' });
 
     await drain();
 
@@ -262,25 +301,50 @@ describe('a version conflict', () => {
     ]);
   });
 
-  it('keeps the change for the person when both changed the same field', async () => {
-    const onOpen = jest.fn();
-    setChangesNotSavedOpener(onOpen);
-    const first = stale();
-    const row = serverRow({ version: 4, storageNotes: 'their notes' });
-    const client = serverAnswers(first, row);
-    queueEdit(client, EDIT);
+  it.each<{
+    what: string;
+    theirs: Record<string, unknown>;
+    edit?: Parameters<typeof queueEdit>[2];
+    dated?: Parameters<typeof queueEdit>[3];
+    shown: Record<string, unknown>;
+  }>([
+    {
+      what: 'field',
+      theirs: { storageNotes: 'their notes' },
+      shown: { storageNotes: 'their notes' },
+    },
+    {
+      what: 'package’s date',
+      theirs: {
+        expiresOn: '2027-01-15',
+        ...packagesOn({ 'batch-1': '2027-01-15' }),
+      },
+      edit: { expiresOn: '2027-01-20' },
+      dated: { expiresOnBatchIds: ['batch-1'] },
+      shown: { expiresOn: '2027-01-15' },
+    },
+  ])(
+    'keeps the change for the person when both changed the same $what',
+    async ({ theirs, edit, dated, shown }) => {
+      const onOpen = jest.fn();
+      setChangesNotSavedOpener(onOpen);
+      const first = stale();
+      const row = serverRow({ version: 4, ...theirs });
+      const client = serverAnswers(first, row);
+      queueEdit(client, EDIT, edit, dated);
 
-    await drain();
+      await drain();
 
-    expect(first.fired).toHaveLength(1);
-    expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
-    expect(shownRow()).toMatchObject({ storageNotes: 'their notes' });
-    const [[, options]] = toastError.mock.calls as [
-      [string, { action: { onPress(): void } }],
-    ];
-    options.action.onPress();
-    expect(onOpen).toHaveBeenCalledTimes(1);
-  });
+      expect(first.fired).toHaveLength(1);
+      expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
+      expect(shownRow()).toMatchObject(shown);
+      const [[, options]] = toastError.mock.calls as [
+        [string, { action: { onPress(): void } }],
+      ];
+      options.action.onPress();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('leaves the write queued and on screen when the row cannot be read', async () => {
     const first = stale();

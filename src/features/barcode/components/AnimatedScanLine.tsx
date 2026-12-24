@@ -1,10 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import Animated, {
   css,
-  useAnimatedStyle,
   type CSSAnimationProperties,
 } from 'react-native-reanimated';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
@@ -45,11 +43,6 @@ const AnimatedScanLine: React.FC<AnimatedScanLineProps> = ({
   // animations ignore reduce motion: the line rests at the top instead.
   const motionEnabled = useMotionEnabled();
 
-  const animatedTheme = useAnimatedTheme();
-  const lineThicknessStyle = useAnimatedStyle(() => ({
-    height: animatedTheme.get().borderWidth.medium,
-  }));
-
   // The frame's inner height, less the line itself.
   const travel = height - cornerOffset * 2 - 2;
 
@@ -68,7 +61,6 @@ const AnimatedScanLine: React.FC<AnimatedScanLineProps> = ({
       <Animated.View
         style={[
           styles.line,
-          lineThicknessStyle,
           {
             backgroundColor: color,
             boxShadow: [
@@ -88,7 +80,7 @@ const AnimatedScanLine: React.FC<AnimatedScanLineProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const styles = StyleSheet.create(theme => ({
   // Positioned over the camera preview; the frame's geometry comes from the
   // detected barcode bounds, so only the positioning mode is a style.
   frame: {
@@ -96,7 +88,8 @@ const styles = StyleSheet.create({
   },
   line: {
     width: '100%',
+    height: theme.borderWidth.medium,
   },
-});
+}));
 
 export default AnimatedScanLine;

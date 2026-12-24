@@ -1,6 +1,6 @@
-import { addDays, differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import type { Translate } from '#i18n/types';
-import { fromDateKey, toDateKey } from '#domain/dateKey';
+import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 
 /** Where a date came from: the label, or a shelf-life guess. */
 export type ExpiryKind = 'LABEL' | 'LONG_LIFE_ESTIMATE' | 'PERISHABLE_ESTIMATE';
@@ -32,6 +32,8 @@ export interface ExpiryReading {
   state: ExpiryState;
   /** A shelf-life guess, never the label's date. */
   estimate: boolean;
+  /** Kept frozen: the date is when quality drops, never when food is unsafe. */
+  frozen: boolean;
 }
 
 /** Whether a date of this kind is a shelf-life guess, never the label's date. */
@@ -40,15 +42,17 @@ export const isEstimateKind = (kind: ExpiryKind | null | undefined): boolean =>
 
 /**
  * A date `days` away, read by its kind. No kind (a date older than kinds, or a
- * reminder that names none) reads as stated, as the API counts it.
+ * reminder that names none) reads as stated, as the API counts it. Freezing
+ * changes the words, never the state or the tone, so the counts still agree.
  */
 export const expiryFromDays = (
   days: number,
   kind: ExpiryKind | null | undefined,
+  frozen = false,
 ): ExpiryReading => {
   const estimate = isEstimateKind(kind);
   if (kind === 'LONG_LIFE_ESTIMATE') {
-    return { days, estimate, state: days < 0 ? 'check' : 'later' };
+    return { days, estimate, frozen, state: days < 0 ? 'check' : 'later' };
   }
   const state: ExpiryState =
     days < 0
@@ -58,7 +62,7 @@ export const expiryFromDays = (
       : days <= EXPIRING_SOON_DAYS
       ? 'soon'
       : 'later';
-  return { days, estimate, state };
+  return { days, estimate, frozen, state };
 };
 
 /** The one reading of a stack's or package's date; null with no date. */
@@ -66,19 +70,59 @@ export const readExpiry = (
   expiresOn: string | null | undefined,
   kind: ExpiryKind | null | undefined,
   today: string,
+  frozen = false,
 ): ExpiryReading | null =>
-  expiresOn ? expiryFromDays(daysUntilExpiry(expiresOn, today), kind) : null;
+  expiresOn
+    ? expiryFromDays(daysUntilExpiry(expiresOn, today), kind, frozen)
+    : null;
 
-/** What a date raises: danger once passed, a warning today and soon. */
+/** How far past a guessed date food is checked, not called expired. */
+const ESTIMATE_GRACE_DAYS = 1;
+
+/** The longest span, in days, a guess counts as perishable over, as the API's. */
+const PERISHABLE_WITHIN_DAYS = 30;
+
+/** The kind a guess `days` ahead is. */
+export const estimateKindOf = (days: number): ExpiryKind =>
+  days <= PERISHABLE_WITHIN_DAYS ? 'PERISHABLE_ESTIMATE' : 'LONG_LIFE_ESTIMATE';
+
+/**
+ * Whether a date is past, as the API discards by it: a stated one from the next
+ * day, a guess of either kind once its day of grace is over too.
+ */
+export const hasPassed = (
+  expiresOn: string,
+  kind: ExpiryKind | null | undefined,
+  today: string,
+): boolean =>
+  daysUntilExpiry(expiresOn, today) <
+  (isEstimateKind(kind) ? -ESTIMATE_GRACE_DAYS : 0);
+
+/** A guess that has only just passed, or a long-life one that has at all. */
+export const isDueCheck = ({ state, estimate, days }: ExpiryReading): boolean =>
+  state === 'check' ||
+  (state === 'passed' && estimate && days >= -ESTIMATE_GRACE_DAYS);
+
+/**
+ * What a date raises: danger once passed, a warning today and soon. A guess
+ * that has only just passed stays at a warning.
+ */
 export type ExpiryAlert = 'danger' | 'warning';
 
 export const expiryAlert = (
   reading: ExpiryReading | null,
 ): ExpiryAlert | null => {
-  const state = reading?.state;
-  if (state === 'passed') return 'danger';
+  if (!reading) return null;
+  const { state } = reading;
+  if (state === 'passed') {
+    return isDueCheck(reading) ? 'warning' : 'danger';
+  }
   return state === 'today' || state === 'soon' ? 'warning' : null;
 };
+
+/** Whether food may still be cooked: kept frozen, a passed date is only its best. */
+export const isStillUsable = (reading: ExpiryReading | null): boolean =>
+  reading?.frozen === true || expiryAlert(reading) !== 'danger';
 
 const estimated = (
   reading: ExpiryReading,
@@ -86,13 +130,33 @@ const estimated = (
   t: Translate<'common'>,
 ) => (reading.estimate ? t('labels.expiryEstimate', { text }) : text);
 
+const DAYS_PER_MONTH = 30;
+
+/** A span of days as a sentence says it, in months from two on. */
+export const spanOf = (days: number, t: Translate<'common'>): string =>
+  days < 2 * DAYS_PER_MONTH
+    ? t('labels.durationDays', { count: days })
+    : t('labels.durationMonths', { count: Math.round(days / DAYS_PER_MONTH) });
+
 /** The one phrase for a date, an estimate marked as one. */
 export const expiryLabel = (
   reading: ExpiryReading,
   t: Translate<'common'>,
 ): string => {
-  const { days } = reading;
-  if (reading.state === 'check') return t('labels.expiryDueCheck');
+  const { days, state } = reading;
+  if (reading.frozen) {
+    if (days < 0) return t('labels.pastBest');
+    const text =
+      days === 0
+        ? t('labels.bestToday')
+        : t('labels.bestWithin', { duration: spanOf(days, t) });
+    return estimated(reading, text, t);
+  }
+  if (isDueCheck(reading)) return t('labels.expiryDueCheck');
+  // A guess never names the day it runs out.
+  if (reading.estimate && (state === 'today' || state === 'soon')) {
+    return t('labels.mayExpireSoon');
+  }
   const text =
     days < 0
       ? t('labels.expiredDaysAgo', { count: -days })
@@ -102,6 +166,22 @@ export const expiryLabel = (
       ? t('labels.expiresTomorrow')
       : t('labels.expiresInDays', { count: days });
   return estimated(reading, text, t);
+};
+
+/**
+ * A package's phrase: beside other packages of its stack, a guess close to its
+ * date says about when on a second line, or two of them would read alike.
+ */
+export const packageExpiryLabel = (
+  reading: ExpiryReading,
+  t: Translate<'common'>,
+): string => {
+  const label = expiryLabel(reading, t);
+  const isNearGuess =
+    reading.estimate && (reading.state === 'today' || reading.state === 'soon');
+  return isNearGuess && !reading.frozen
+    ? `${label}\n${expiryWhen(reading, t)}`
+    : label;
 };
 
 /** When the date falls, for a heading that names the state; an estimate marked. */
@@ -117,6 +197,8 @@ export const expiryWhen = (
       ? t('labels.today')
       : days === 1
       ? t('labels.tomorrow')
+      : reading.frozen
+      ? spanOf(days, t)
       : t('labels.durationDays', { count: days });
   return estimated(reading, text, t);
 };
@@ -125,28 +207,82 @@ export const expiryWhen = (
 export interface StillGoodMove {
   expiresOn: string;
   expiryKind: ExpiryKind;
+  /** The days the person gives it; null for the API's own step. */
+  statedDays: number | null;
+}
+
+interface VouchedStack {
+  expiresOn?: string | null;
+  stillGoodStepDays?: number | null;
+  stillGoodKind?: ExpiryKind | null;
+}
+
+/** Whether a Still good would move this stack's date: it has come, and has a step. */
+export const isStillGoodDue = (stack: VouchedStack, today: string): boolean =>
+  !!stack.expiresOn &&
+  stack.stillGoodStepDays != null &&
+  !!stack.stillGoodKind &&
+  daysUntilExpiry(stack.expiresOn, today) <= 0;
+
+/** A few days, and another week: offered beside the API's step. */
+const STILL_GOOD_DAYS = [3, 7];
+
+interface StackToVouch extends VouchedStack {
+  /** The most days the API lets one answer give: few for food that spoils fast. */
+  stillGoodMaxDays: number;
+  /** How long the food keeps unopened; null when unknown. */
+  shelfLifeDays: number | null;
+  /** Kept frozen, where only its quality is at stake. */
+  isKeptFrozen: boolean;
 }
 
 /**
- * The date a Still good would set, once the date has come (today or past); null
- * while it is ahead, or with no date. The step and its kind are the API's
- * (`PantryItem.stillGoodStepDays`, `stillGoodKind`).
+ * The most days offered: what the API allows and, where the shelf life is
+ * known, no more than half of it or the step, whichever is longer.
  */
+const stillGoodLimit = (
+  step: number,
+  { shelfLifeDays, stillGoodMaxDays }: StackToVouch,
+): number =>
+  shelfLifeDays === null
+    ? stillGoodMaxDays
+    : Math.min(Math.max(step, Math.ceil(shelfLifeDays / 2)), stillGoodMaxDays);
+
+/**
+ * The dates a Still good may set once the date has come, soonest first; none
+ * while it is ahead. The step, its kind and the most days are the API's
+ * (`PantryItem.stillGoodStepDays`, `stillGoodKind`, `stillGoodMaxDays`).
+ */
+export const stillGoodMoves = (
+  stack: StackToVouch,
+  today: string,
+): StillGoodMove[] => {
+  const { stillGoodStepDays: step, stillGoodKind } = stack;
+  if (!isStillGoodDue(stack, today) || step == null || !stillGoodKind) {
+    return [];
+  }
+  const limit = stillGoodLimit(step, stack);
+  const own = Math.min(step, limit);
+  // One within a day of the step is no other choice.
+  const others = stack.isKeptFrozen
+    ? []
+    : STILL_GOOD_DAYS.filter(days => days <= limit && Math.abs(days - own) > 1);
+  return [own, ...others]
+    .sort((a, b) => a - b)
+    .map(days => ({
+      expiresOn: addDaysToKey(today, days),
+      expiryKind: days === step ? stillGoodKind : estimateKindOf(days),
+      statedDays: days === step ? null : days,
+    }));
+};
+
+/** The one a check that offers no choice sets: the API's step, within the limit. */
 export const stillGoodMove = (
-  stack: {
-    expiresOn?: string | null;
-    stillGoodStepDays?: number | null;
-    stillGoodKind?: ExpiryKind | null;
-  },
+  stack: StackToVouch,
   today: string,
 ): StillGoodMove | null => {
-  const { expiresOn, stillGoodStepDays, stillGoodKind } = stack;
-  if (!expiresOn || stillGoodStepDays == null || !stillGoodKind) return null;
-  if (daysUntilExpiry(expiresOn, today) > 0) return null;
-  return {
-    expiresOn: toDateKey(addDays(fromDateKey(today), stillGoodStepDays)),
-    expiryKind: stillGoodKind,
-  };
+  const moves = stillGoodMoves(stack, today);
+  return moves.find(move => move.statedDays === null) ?? moves.at(-1) ?? null;
 };
 
 /** The date a stack has once frozen, and the kind it is then. */
@@ -195,19 +331,12 @@ export const suggestedFreeze = (
     : null;
 };
 
-const DAYS_PER_MONTH = 30;
-
 /** About how long freezing would keep a stack from today, as a sentence says it. */
 export const frozenDuration = (
   { expiresOn }: FrozenDate,
   today: string,
   t: Translate<'common'>,
-): string => {
-  const days = daysUntilExpiry(expiresOn, today);
-  return days < 2 * DAYS_PER_MONTH
-    ? t('labels.durationDays', { count: days })
-    : t('labels.durationMonths', { count: Math.round(days / DAYS_PER_MONTH) });
-};
+): string => spanOf(daysUntilExpiry(expiresOn, today), t);
 
 /** Earliest date first, an undated one last. */
 export const compareExpiry = (

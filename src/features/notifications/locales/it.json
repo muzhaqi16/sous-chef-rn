@@ -103,6 +103,7 @@
         "test": "Notifica di prova",
         "listCompleted": "Lista della spesa completata",
         "expiryDigest": "In scadenza a breve",
+        "expiryDigestFrozen": "Meglio consumare presto",
         "authored": "Annuncio",
         "unknown": "Notifica"
       },
@@ -147,6 +148,10 @@
         "expiryDigestEstimate_other": "{{names}} potrebbero scadere a breve",
         "expiryDigestEstimateMore_one": "{{names}} e un altro potrebbero scadere a breve",
         "expiryDigestEstimateMore_other": "{{names}} e altri {{count}} potrebbero scadere a breve",
+        "expiryDigestFrozen_one": "Meglio consumare presto: {{names}}",
+        "expiryDigestFrozen_other": "Meglio consumare presto: {{names}}",
+        "expiryDigestFrozenMore_one": "Meglio consumare presto: {{names}} e un altro",
+        "expiryDigestFrozenMore_other": "Meglio consumare presto: {{names}} e altri {{count}}",
         "expiryDigestCount_one": "{{count}} articolo scade a breve",
         "expiryDigestCount_other": "{{count}} articoli scadono a breve",
         "HOME_JOINED": "Un nuovo membro si è unito alla tua casa",

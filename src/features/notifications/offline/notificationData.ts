@@ -86,11 +86,14 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
       return {
         kind: 'expiryDigest',
         itemCount: data.itemCount,
-        items: data.items.map(({ expiryKind, name, pantryItemId }) => ({
-          expiryKind,
-          name,
-          pantryItemId,
-        })),
+        items: data.items.map(
+          ({ expiryKind, isFrozen, name, pantryItemId }) => ({
+            expiryKind,
+            isFrozen,
+            name,
+            pantryItemId,
+          }),
+        ),
       };
     case 'ExpiryReminderNotificationData':
       return {

@@ -67,14 +67,6 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
     }
   }
 
-  const boxShapeStyle = useAnimatedStyle(() => {
-    const theme = animatedTheme.get();
-    return {
-      borderRadius: theme.radii.smPlus,
-      borderWidth: theme.borderWidth.medium,
-    };
-  });
-
   const animatedStyle = useAnimatedStyle(() => {
     const baseScale = visuallyChecked ? 1.05 : 1;
     const pressScale = isPressed.get() ? 0.9 : 1;
@@ -142,7 +134,6 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
         style={[
           variantStyles.container,
           { width: size, height: size },
-          boxShapeStyle,
           animatedStyle,
         ]}
       >
@@ -185,5 +176,7 @@ const styles = StyleSheet.create(theme => ({
   container: {
     justifyContent: 'center',
     alignItems: 'center',
+    borderRadius: theme.radii.smPlus,
+    borderWidth: theme.borderWidth.medium,
   },
 }));

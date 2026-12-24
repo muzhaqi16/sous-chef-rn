@@ -37,6 +37,7 @@ import { Telemetry } from '#services/telemetry';
 import { takePantryScrollToTop } from '#store/accessors';
 import { useSetSelectedHomeId, useUnavailableReason } from '#store/useAppStore';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
+import { useStillGood } from '#features/pantry/hooks/useStillGood';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -280,6 +281,7 @@ function PantryMainContent({
 
   const permissions = usePantryPermissions();
   const freezeStack = useFreezeStack();
+  const askStillGood = useStillGood();
   const handleFreezeItem = (id: string) => {
     void freezeStack(id);
   };
@@ -483,6 +485,7 @@ function PantryMainContent({
         onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
         onItemFreeze={permissions.canEditItems ? handleFreezeItem : undefined}
+        onItemStillGood={permissions.canEditItems ? askStillGood : undefined}
         noHomeSelected={screen.noHomeSelected}
         noHomes={screen.noHomes}
         noPantries={screen.noPantries}

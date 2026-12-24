@@ -31,7 +31,7 @@ import {
   useUpdatePantryItem,
   useUpdatePantryItemQuantity,
 } from '../pantryData';
-import { useRecordStockCheck, useStacksToCheck } from '../stockCheckData';
+import { useRecordStockCheck, useStacksLeftToCheck } from '../stockCheckData';
 
 /**
  * Without an account no server keeps a stack's packages, so the phone does:
@@ -92,7 +92,7 @@ function onThePhone(...items: PantryItemSeed[]) {
       ...useWastePantryItemBatch(),
       ...useOpenPantryItemBatch(),
       recordCheck: useRecordStockCheck(),
-      toCheck: useStacksToCheck(['eggs']),
+      toCheck: useStacksLeftToCheck(['eggs']),
       stacks: usePantryItemsIn('p1') ?? [],
       detail: usePantryItemDetail('eggs'),
       packages: usePantryBatchHistory('eggs').batches,
@@ -466,22 +466,36 @@ describe('discarding what has expired', () => {
     const phone = onThePhone(
       eggs(
         [
-          { id: 'old', quantity: 1, expiresOn: YESTERDAY },
+          {
+            id: 'old',
+            quantity: 1,
+            expiresOn: YESTERDAY,
+            wasPastDateWhenFrozen: true,
+          },
+          {
+            id: 'guess',
+            quantity: 1,
+            expiresOn: YESTERDAY,
+            expiryKind: 'PERISHABLE_ESTIMATE',
+          },
           { id: 'today', quantity: 1, expiresOn: TODAY },
           { id: 'fresh', quantity: 2, expiresOn: SOON },
         ],
-        { condition: 'EXPIRED' },
+        { condition: 'EXPIRED', wasPastDateWhenFrozen: true },
       ),
     );
 
     await discard(phone);
 
+    // A guess stays for its day of grace.
     expect(stackOn(phone)).toMatchObject({
-      quantity: 3,
-      expiresOn: TODAY,
+      quantity: 4,
+      expiresOn: YESTERDAY,
       condition: 'GOOD',
+      wasPastDateWhenFrozen: false,
     });
     expect(inUse(phone)).toEqual([
+      [1, YESTERDAY],
       [1, TODAY],
       [2, SOON],
     ]);

@@ -84,9 +84,7 @@ describe('RecipeEnrichment', () => {
   // there would claim a visibility the recipe does not have.
   it('says a recipe waiting for a moderator is in review', () => {
     render(<RecipeEnrichment status={RecipeStatus.PendingReview} />);
-    expect(
-      screen.getByText("In review — only you can see it until it's approved"),
-    ).toBeTruthy();
+    expect(screen.getByText('In review — not published yet')).toBeTruthy();
     expect(screen.queryByText('Draft — not published')).toBeNull();
   });
 

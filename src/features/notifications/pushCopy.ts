@@ -63,6 +63,12 @@ const readKinds = (value: string | undefined): (ExpiryKind | undefined)[] => {
     : [];
 };
 
+/** One flag for each item, in `itemNames`' order. */
+const readFlags = (value: string | undefined): boolean[] => {
+  const flags = value ? parseJson(value) : null;
+  return Array.isArray(flags) ? flags.map(flag => flag === true) : [];
+};
+
 const readNames = (value: string | undefined): string[] => {
   const names = value ? parseJson(value) : null;
   return Array.isArray(names)
@@ -158,6 +164,7 @@ const readCopyData = (
             items: readNames(data.itemNames).map((name, at) => ({
               name,
               expiryKind: readKinds(data.expiryKinds)[at],
+              isFrozen: readFlags(data.frozenFlags)[at],
             })),
           }
         : {

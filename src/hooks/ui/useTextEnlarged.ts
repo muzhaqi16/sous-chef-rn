@@ -1,6 +1,9 @@
 import { useWindowDimensions } from 'react-native';
-import { useThemePreferences } from '#store/useAppStore';
-import { FONT_SCALE_META } from '#theme/foundations/appearanceConfig';
+import { useFontScalePreference } from '#store/useAppStore';
+import {
+  FONT_SCALE_META,
+  fontScaleCeiling,
+} from '#theme/foundations/appearanceConfig';
 import { MAX_FONT_SCALE } from '#theme/foundations/type';
 
 /**
@@ -9,11 +12,20 @@ import { MAX_FONT_SCALE } from '#theme/foundations/type';
  */
 export function useTextScale(): number {
   const { fontScale } = useWindowDimensions();
-  const { fontScalePreference } = useThemePreferences();
+  const preference = useFontScalePreference();
   return Math.min(
-    fontScale * FONT_SCALE_META[fontScalePreference].multiplier,
+    fontScale * FONT_SCALE_META[preference].multiplier,
     MAX_FONT_SCALE,
   );
+}
+
+/**
+ * The cap `Text` puts on the phone's text size. Read from the preference, not
+ * the theme: a theme read re-renders every text on a theme change, and each
+ * keeps its old colour until it has.
+ */
+export function useFontScaleCeiling(): number {
+  return fontScaleCeiling(useFontScalePreference());
 }
 
 /**

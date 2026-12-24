@@ -1,3 +1,4 @@
+import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
@@ -106,27 +107,32 @@ export function usePantryItemSuggestions({
     ({ pantryItemId }) => (pantryItemId ? [pantryItemId] : []),
   );
   // A stack the device does not hold reads as stated, as a date with no kind does.
-  const expiryKinds = new Map(
-    usePantryItems(expiringIds).map(stack => [stack.id, stack.expiryKind]),
+  const expiringStacks = new Map(
+    usePantryItems(expiringIds).map(stack => [stack.id, stack]),
   );
   const grouped = {
     lowStock: visibleInAlert(sections?.lowStock ?? [], leftOut).map(row =>
       toRow(row, amountLeft(row, units, t)),
     ),
     expiringSoon: visibleInAlert(sections?.expiringSoon ?? [], leftOut).map(
-      row =>
-        toRow(
+      row => {
+        const stack = row.pantryItemId
+          ? expiringStacks.get(row.pantryItemId)
+          : null;
+        return toRow(
           row,
           row.daysUntilExpiry === null
             ? null
             : expiryLabel(
                 expiryFromDays(
                   row.daysUntilExpiry,
-                  row.pantryItemId ? expiryKinds.get(row.pantryItemId) : null,
+                  stack?.expiryKind,
+                  !!stack && isKeptFrozen(stack),
                 ),
                 t,
               ),
-        ),
+        );
+      },
     ),
     recentlyDeleted: visibleInCatalog(
       sections?.recentlyDeleted ?? [],

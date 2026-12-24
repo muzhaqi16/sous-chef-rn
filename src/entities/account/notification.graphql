@@ -91,6 +91,8 @@ fragment notification_row on Notification {
         pantryItemId
         # Whether its date is a guess, which the message hedges.
         expiryKind
+        # Kept frozen, its date is when quality drops.
+        isFrozen
       }
     }
     ... on PantryChangeNotificationData {

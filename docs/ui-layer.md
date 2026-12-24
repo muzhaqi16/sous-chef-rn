@@ -375,7 +375,7 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
 - **A node Reanimated animates takes a themed style like any other.** Its
   Unistyles values follow a theme change, as do its descendants'
   (react-native-unistyles 3.9.1, react-native-reanimated 4.8.1; Android
-  emulator, iOS unchecked; no probe). A worklet reads the theme through
+  emulator and iOS simulator; no probe). A worklet reads the theme through
   `useAnimatedTheme` only when it animates between theme values.
 - **`useAnimatedTheme` from `#hooks/ui/useAnimatedTheme`.** Unistyles' own
   hook stops listening while a paused screen is hidden and never reads the
@@ -387,9 +387,8 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
   own, which runs the function. Unistyles' guide suggests
   `withUnistyles(GHPressable)` for RNGH's, which drops the same style.
 - **`useUnistyles()`** reading `theme.*` re-renders the whole component on
-  every theme change. The components that read it are each a cross-library
-  hand-off:
-  - `RootNavigator`, which builds React Navigation's `Theme`;
+  every theme change, in a later JS task than the one that set the theme. The
+  components that read it are each a cross-library hand-off:
   - `TrendLineChart` and `SpotlightCoachMark`, which pass colours into Skia
     draw calls;
   - `BreakdownPieChart`, which hands colours to the chart library as data;
@@ -397,6 +396,16 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
   - `EdgeFade`, which passes colours into SVG gradient stops;
   - `FilteredPantryItems`' loading skeleton, which counts a screenful of rows
     from `theme.layout` and `theme.sizes` in JS.
+- **`useCurrentTheme` from `#hooks/ui/useCurrentTheme`** colours a native view
+  through React in step with the page. `UnistylesRuntime.setTheme` changes the
+  runtime's theme at once and queues the rest: a later task recolours the
+  stylesheets, then tells React, so a `useUnistyles()` reader is always last
+  (`HybridStyleSheet.cpp`, react-native-unistyles 3.9.1). The hook reads the
+  runtime in the task that wrote the setting. `RootNavigator` builds React
+  Navigation's `Theme` from it, which colours every native header.
+- **`Text` takes its stylesheet style directly, with no `withUnistyles`**, so
+  its colour changes with the other stylesheets and a theme change re-renders no
+  text.
 - **The Metro integration** (`withUnistylesConfig`, outermost in
   `metro.config.js`) needs no Babel plugin, so Unistyles has no order against
   the React Compiler. A StyleSheet records its dependencies at runtime, and
@@ -430,9 +439,10 @@ always shows as one stale reader: it reads only `rt`.
   exists.
 - **The font-scale ceiling is global.** The OS text size multiplies on top of the
   app's own 0.9–1.3 preference, which is already baked into the theme's numbers.
-  So `theme.maxFontScaleMultiplier` is the remainder of `MAX_FONT_SCALE`, and the
-  `Text` atom applies it. A per-element cap bounds only the OS half and leaves
-  the product unbounded.
+  So `fontScaleCeiling` is the remainder of `MAX_FONT_SCALE`: the `Text` atom
+  applies it through `useFontScaleCeiling`, and the themed inputs through
+  `theme.maxFontScaleMultiplier`. A per-element cap bounds only the OS half and
+  leaves the product unbounded.
 
 ## Elevation & on-fill colour
 

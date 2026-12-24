@@ -9,7 +9,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
-import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { alertService } from '#services/alertService';
 import type { AlertButton, AlertEntry } from '#platform/presenters';
 import { ALERT } from '#constants/animations';
@@ -75,18 +74,6 @@ const AlertCard: React.FC<AlertCardProps> = ({
   const depthTranslateY = isTop ? 0 : ALERT.DEPTH_TRANSLATE_Y;
   const depthOpacity = isTop ? 1 : ALERT.DEPTH_OPACITY;
 
-  const animatedTheme = useAnimatedTheme();
-  const cardSurfaceStyle = useAnimatedStyle(() => {
-    const theme = animatedTheme.get();
-    return {
-      margin: theme.spacing.mdPlus,
-      padding: theme.spacing.mdPlus,
-      borderRadius: theme.radii.lg,
-      backgroundColor: theme.colors.surface,
-      ...theme.shadows.lg,
-    };
-  });
-
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.get() * depthOpacity,
     transform: [
@@ -104,7 +91,6 @@ const AlertCard: React.FC<AlertCardProps> = ({
       testID={isTop ? kitTestIDs.alertModal : kitTestIDs.alertModalBehind}
       style={[
         styles.card,
-        cardSurfaceStyle,
         animatedStyle,
         { zIndex: zIndex.modal - stackIndex },
       ]}
@@ -344,12 +330,16 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
     backgroundColor: theme.colors.black,
   },
-  // Themed surface values are in `cardSurfaceStyle`.
   card: {
     position: 'absolute',
     borderCurve: 'continuous',
     minWidth: 300,
     maxWidth: '85%',
+    margin: theme.spacing.mdPlus,
+    padding: theme.spacing.mdPlus,
+    borderRadius: theme.radii.lg,
+    backgroundColor: theme.colors.surface,
+    ...theme.shadows.lg,
   },
   title: {
     marginBottom: theme.spacing.sm,

@@ -19,6 +19,7 @@ import {
   type ReportTarget,
 } from '#features/profile/ui/ReportContentSheet';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface ReviewSectionProps {
   reviews: readonly RecipeReview[];
@@ -34,6 +35,8 @@ interface ReviewSectionProps {
   userReview: RecipeReview | null;
   hasReviewed: boolean;
   isOwnRecipe: boolean;
+  /** Whether a first review is taken: the API refuses one until it is published. */
+  canReview: boolean;
   createReview: (rating: number, comment?: string) => Promise<void>;
   updateReview: (reviewId: string, changes: ReviewChanges) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
@@ -56,6 +59,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   userReview,
   hasReviewed,
   isOwnRecipe,
+  canReview,
   createReview,
   updateReview,
   deleteReview,
@@ -66,6 +70,9 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   const { t } = useTranslation('recipes');
   const [sheetVisible, setSheetVisible] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const reviewRefusal = canReview
+    ? undefined
+    : t('recipes.reviewOncePublished');
   const reviewsFailed = reviewsState === 'error' || reviewsState === 'offline';
 
   // Other reviews (excluding user's own)
@@ -92,7 +99,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
     );
   };
 
-  if (isOwnRecipe) return null;
+  if (isOwnRecipe || (!canReview && reviews.length === 0)) return null;
 
   return (
     <View>
@@ -127,13 +134,24 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
           />
         </View>
       ) : (
-        <Button
-          variant="outline"
-          icon="create-outline"
-          title={t('recipes.writeReview')}
-          onPress={() => setSheetVisible(true)}
-          style={styles.writeButton}
-        />
+        <View style={styles.writeSection}>
+          <Button
+            variant="outline"
+            icon="create-outline"
+            title={t('recipes.writeReview')}
+            onPress={() => setSheetVisible(true)}
+            disabled={!canReview}
+            accessibilityLabel={accessibilityLabelOf(
+              t('recipes.writeReview'),
+              reviewRefusal,
+            )}
+          />
+          {reviewRefusal ? (
+            <Text role="caption" tone="secondary" align="center">
+              {reviewRefusal}
+            </Text>
+          ) : null}
+        </View>
       )}
       {/* Other reviews */}
       {otherReviews.length > 0 && (
@@ -195,8 +213,9 @@ const styles = StyleSheet.create(theme => ({
   ownReviewLabel: {
     marginBottom: theme.spacing.xs,
   },
-  writeButton: {
+  writeSection: {
     marginTop: theme.spacing.md,
+    gap: theme.spacing.xs,
   },
   reviewsList: {
     marginTop: theme.spacing.sm,

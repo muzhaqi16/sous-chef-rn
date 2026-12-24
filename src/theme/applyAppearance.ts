@@ -12,11 +12,7 @@ import {
 } from './foundations/spacing';
 import { typography as baseTypography } from './foundations/typography';
 import { sizes as baseSizes } from './foundations/sizes';
-import {
-  MAX_FONT_SCALE,
-  type as baseType,
-  type TypeRole,
-} from './foundations/type';
+import { type as baseType, type TypeRole } from './foundations/type';
 import { brand } from './foundations/brand';
 import { colors } from './foundations/colors';
 import { lightTheme, darkTheme } from './themes';
@@ -26,7 +22,11 @@ import {
 } from '#store/slices/preferenceTypes';
 import type { AppearanceSettings } from '#platform/ports';
 import { logger } from '#utils/environment';
-import { DENSITY_META, FONT_SCALE_META } from './foundations/appearanceConfig';
+import {
+  DENSITY_META,
+  FONT_SCALE_META,
+  fontScaleCeiling,
+} from './foundations/appearanceConfig';
 
 /** Scales every role's size and leading, leaving weight and tracking alone. */
 function scaleTypeRoles<T extends Record<string, TypeRole>>(
@@ -68,9 +68,8 @@ export function applyAppearanceToRuntime(prefs: AppearanceSettings): void {
   const densityMul =
     DENSITY_META[prefs.densityPreference ?? PREFERENCE_DEFAULTS.density]
       .multiplier;
-  const fontMul =
-    FONT_SCALE_META[prefs.fontScalePreference ?? PREFERENCE_DEFAULTS.fontScale]
-      .multiplier;
+  const fontScale = prefs.fontScalePreference ?? PREFERENCE_DEFAULTS.fontScale;
+  const fontMul = FONT_SCALE_META[fontScale].multiplier;
   // A saved colour no content reads on (Teal, before it was withdrawn) falls
   // back to the default brand.
   const picked = prefs.primaryColorOverride;
@@ -98,10 +97,7 @@ export function applyAppearanceToRuntime(prefs: AppearanceSettings): void {
         size: scaleObject(baseTypography.fontSize, fontMul),
       },
       type: scaleTypeRoles(baseType, fontMul),
-      // The OS text size multiplies on TOP of the app's own preference, so the
-      // ceiling that keeps the product bounded is the remainder — applied once,
-      // in the `Text` atom, rather than per element.
-      maxFontScaleMultiplier: MAX_FONT_SCALE / fontMul,
+      maxFontScaleMultiplier: fontScaleCeiling(fontScale),
     };
 
     if (override) {

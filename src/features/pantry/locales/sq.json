@@ -1,8 +1,16 @@
 {
+  "stillGood": {
+    "title": "A është ende i mirë?",
+    "body": "Kontrolloni pamjen dhe erën. Mishi dhe peshku i papjekur mund të mos jenë të sigurt edhe kur duken mirë. Mos e ndryshoni kurrë datën e qumështit për foshnja ose datën e fundit të sigurt të konsumit.",
+    "confirm": "Po, edhe për {{duration}}",
+    "done": "{{name}} mbahet edhe {{duration}}"
+  },
   "freeze": {
     "action": "Ngrije",
     "suggestion": "Ngrije që të ruhet rreth {{duration}}",
-    "done": "{{name}} kaloi në ngrirje"
+    "done": "{{name}} kaloi në ngrirje",
+    "thawed": "{{name}} doli nga ngrirja",
+    "thawedTip": "Shkrijeni në frigorifer dhe përdoreni së shpejti"
   },
   "pantryItemDetail": {
     "inLocation": " në {{location}}",
