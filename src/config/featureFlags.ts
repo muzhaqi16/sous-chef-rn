@@ -1,7 +1,7 @@
 /**
  * Capabilities that ship inside a feature and can be switched off per fork, per
  * build, or per user by the server, so the feature around them works as it did
- * without them. A whole feature is switched by `appConfig.features` instead.
+ * without them.
  */
 export type FeatureFlag =
   | 'budgetAndPrices'

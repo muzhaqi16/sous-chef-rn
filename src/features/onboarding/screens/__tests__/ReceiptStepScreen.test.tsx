@@ -1,6 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { translateIn } from '#i18n';
-import { appConfig } from '#config/appConfig';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
@@ -136,7 +135,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   useOnboardingProgressStore.setState({ ...initialOnboardingProgress });
   setupIs({ kind: 'reading' });
-  delete appConfig.features.receipts;
 });
 
 afterEach(() => {
@@ -217,17 +215,6 @@ describe('ReceiptStepScreen', () => {
       screen.getByText(t('onBoarding.receiptAdded', { count: 7 })),
     ).toBeTruthy();
     expect(screen.getByText(t('receipts.saved.scanAnother'))).toBeTruthy();
-  });
-
-  it('offers staples only without the receipts feature', async () => {
-    appConfig.features.receipts = false;
-    await arriveWithStaples();
-
-    expect(screen.queryByText(t('labels.scanReceipt'))).toBeNull();
-    expect(
-      screen.getByText(t('onBoarding.receiptStaplesOnlySubtitle')),
-    ).toBeTruthy();
-    expect(screen.getByText('Milk')).toBeTruthy();
   });
 
   it('offers to read the staples again when they failed', async () => {

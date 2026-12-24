@@ -36,18 +36,10 @@ export interface AppConfig {
     };
   };
   /**
-   * Which features ship; absent means shipped. The FORK-level switch, where a
-   * manifest's own `enabled` is the feature-owner's. A tabbed feature also needs
-   * removing from `HomeTabs`' literal — `HomeTabs.test.tsx` says so if not.
-   */
-  features: Partial<Record<string, boolean>>;
-  /**
    * Capabilities inside a feature (`src/config/featureFlags.ts`); absent takes
    * the default there. A build's `FEATURE_FLAGS` overrides this.
    */
   featureFlags: Partial<Record<FeatureFlag, boolean>>;
-  /** In menu order; must match the JSON files `src/i18n/config.ts` registers. */
-  locales: string[];
   branding: {
     /**
      * Hex; `src/theme/foundations/brand.ts` derives the 11-stop palette from it,
@@ -76,11 +68,11 @@ type HexLength<S extends string, N extends 0[] = []> = S extends ''
   ? HexLength<Rest, [...N, 0]>
   : never;
 
-/** `C` when it is `#` and 3 to 8 hex digits, else `never`. */
+/** `C` when it is `#` and 3, 4, 6 or 8 hex digits, else `never`. */
 type HexColor<C extends string> = C extends `#${infer Digits}`
   ? [HexLength<Digits>] extends [never]
     ? never
-    : HexLength<Digits> extends 3 | 4 | 5 | 6 | 7 | 8
+    : HexLength<Digits> extends 3 | 4 | 6 | 8
     ? C
     : never
   : never;
@@ -108,9 +100,7 @@ export const appConfig: AppConfig = {
       android: 'https://play.google.com/store/apps/details?id=dev.souschef.app',
     },
   },
-  features: {},
   featureFlags: {},
-  locales: ['en', 'it', 'es', 'sq'],
   branding: {
     primaryColor: PRIMARY_COLOR satisfies HexColor<typeof PRIMARY_COLOR>,
   },

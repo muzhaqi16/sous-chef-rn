@@ -50,7 +50,6 @@
     "dietarySaveFailed": "No se pudieron guardar algunas opciones. Inténtalo de nuevo, u omite este paso y añádelas más tarde en tu perfil.",
     "receiptTitle": "Añade lo que ya tienes",
     "receiptSubtitle": "Escanea un recibo reciente de la compra o toca los alimentos que tienes en casa.",
-    "receiptStaplesOnlySubtitle": "Elige los alimentos que tienes en casa y pasarán a tu despensa.",
     "kitchenOffline": "Escanear un recibo y añadir alimentos básicos necesitan conexión. Puedes saltar este paso y añadir alimentos más tarde.",
     "receiptAdded_one": "{{count}} artículo del recibo está en tu despensa.",
     "receiptAdded_other": "{{count}} artículos del recibo están en tu despensa.",

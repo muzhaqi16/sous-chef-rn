@@ -350,8 +350,8 @@ from a fork is deleting its folder and its registry entries.
 
 The feature list exists five times, split by who reads it and when:
 
-- `registry.ts` (`FEATURE_REGISTRY`) — the screen-bearing manifests navigation
-  iterates.
+- `registry.ts` (`FEATURE_REGISTRY`) — the screen-bearing manifests, which the
+  tab bar is built from.
 - `registry.static.ts` (`STATIC_FEATURE_REGISTRY`) — every feature as the APP
   SHELL sees it: feature locales for i18n init and push-notification routes,
   declared in each feature's `manifest.static.ts`. Its consumers run on the
@@ -430,11 +430,10 @@ import of a generated fragment is `dependency.kind`, not a per-feature
 exception list.
 
 `src/config/appConfig.ts` is the fork-point: identity, deep links, brand colour,
-the keychain namespace, which locales ship, and `features` — a per-feature
-`false` that drops it from `FEATURE_REGISTRY`'s enabled set without touching the
-feature.
+the keychain namespace and the flags below. The languages that ship are
+`SUPPORTED_LANGUAGES` (`src/i18n/config.ts`).
 
-A capability inside a feature is switched by `featureFlags` instead
+A whole feature has no switch. A capability inside one is switched by `featureFlags`
 (`src/config/featureFlags.ts`): a closed `FeatureFlag` union, each flag with a
 default, so deleting a flag fails typecheck at every read. The fork's
 `appConfig.featureFlags` overrides the default, and a build's `FEATURE_FLAGS`

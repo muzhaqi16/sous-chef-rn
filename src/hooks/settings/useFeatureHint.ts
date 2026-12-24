@@ -2,8 +2,9 @@ import { trackFunnelStep } from '#services/telemetry/growthEvents';
 import { currentViewer } from '#store/sessionAccessors';
 import {
   ACTIVATION_REACHED,
-  RECIPE_OPENED,
+  activationKeys,
   hintKey,
+  type ActivationStep,
 } from '#entities/account/domain/tutorialProgress';
 import {
   heldTutorialProgress,
@@ -31,37 +32,23 @@ export const featureHintsSuppressed = (): boolean => suppressedForE2E;
 export const hasFeatureHintBeenShown = (featureId: string): boolean =>
   suppressedForE2E || heldTutorialProgress().keys.has(hintKey(featureId));
 
-/** One half of a new account's activation, seen now. */
-export type ActivationStep = 'recipeOpened' | 'datedFood';
-
-/** How soon after sign-up both first steps count as activation. */
-const ACTIVATION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
-
 /**
- * Notes a step of a new account's activation: an account that has dated food
- * in its pantry and has opened a recipe within three days of sign-up has
- * reached it, sent once. Dated food is read from the pantries held.
+ * Notes a step of a new account's activation, sent once it is reached. Dated
+ * food is read from the pantries held.
  */
 export function useNoteActivationStep(): (step: ActivationStep) => void {
   const changeProgress = useChangeTutorialProgress();
   return step => {
     const user = currentViewer();
     if (!user) return;
-    const { keys } = heldTutorialProgress();
-    const add =
-      step === 'recipeOpened' && !keys.has(RECIPE_OPENED)
-        ? [RECIPE_OPENED]
-        : [];
-    const createdAt = user.createdAt ? Date.parse(user.createdAt) : NaN;
-    const reached =
-      !keys.has(ACTIVATION_REACHED) &&
-      (step === 'recipeOpened' || keys.has(RECIPE_OPENED)) &&
-      (step === 'datedFood' || holdsDatedFood()) &&
-      Date.now() - createdAt <= ACTIVATION_WINDOW_MS;
-    if (reached) {
-      add.push(ACTIVATION_REACHED);
-      trackFunnelStep('activation_reached');
-    }
+    const add = activationKeys({
+      step,
+      keys: heldTutorialProgress().keys,
+      signedUpAt: user.createdAt,
+      now: Date.now(),
+      holdsDatedFood,
+    });
+    if (add.includes(ACTIVATION_REACHED)) trackFunnelStep('activation_reached');
     if (add.length > 0) changeProgress({ add });
   };
 }

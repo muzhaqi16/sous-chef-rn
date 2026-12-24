@@ -30,6 +30,41 @@ export const GETTING_STARTED_RETIRED = 'mobile:getting-started:retired';
 export const RECIPE_OPENED = 'mobile:fact:recipe-opened';
 export const ACTIVATION_REACHED = 'mobile:fact:activation-reached';
 
+/** One half of a new account's activation, seen now. */
+export type ActivationStep = 'recipeOpened' | 'datedFood';
+
+/** How soon after sign-up both first steps count as activation. */
+const ACTIVATION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * The keys a first step adds: that a recipe was opened, and that activation is
+ * reached, for an account with dated food in its pantry and a recipe opened
+ * within three days of sign-up. Each is added once.
+ */
+export const activationKeys = ({
+  step,
+  keys,
+  signedUpAt,
+  now,
+  holdsDatedFood,
+}: {
+  step: ActivationStep;
+  keys: ReadonlySet<string>;
+  signedUpAt: string | null | undefined;
+  now: number;
+  /** Asked only where the answer decides. */
+  holdsDatedFood: () => boolean;
+}): string[] => {
+  const add =
+    step === 'recipeOpened' && !keys.has(RECIPE_OPENED) ? [RECIPE_OPENED] : [];
+  const reached =
+    !keys.has(ACTIVATION_REACHED) &&
+    (step === 'recipeOpened' || keys.has(RECIPE_OPENED)) &&
+    (step === 'datedFood' || holdsDatedFood()) &&
+    now - (signedUpAt ? Date.parse(signedUpAt) : NaN) <= ACTIVATION_WINDOW_MS;
+  return reached ? [...add, ACTIVATION_REACHED] : add;
+};
+
 /**
  * Replay tips: every hint held shows again, a hidden Getting started card comes
  * back unless every item is done, and the unasked tip may show this session.

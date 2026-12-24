@@ -2,7 +2,6 @@ import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import { appConfig } from '#config/appConfig';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { Loading } from '#components/molecules/Loading';
@@ -110,7 +109,6 @@ const KitchenChoices = ({
   const offline = useIsApiUnavailable();
   const receiptItems = useOnboardingReceiptItems();
   const staples = useStaplesSelection();
-  const canScan = appConfig.features.receipts !== false;
   const added = receiptItems > 0;
 
   const primary: StepPrimary =
@@ -135,11 +133,7 @@ const KitchenChoices = ({
   return (
     <OnboardingStepScaffold
       title={t('onBoarding.receiptTitle')}
-      question={
-        canScan
-          ? t('onBoarding.receiptSubtitle')
-          : t('onBoarding.receiptStaplesOnlySubtitle')
-      }
+      question={t('onBoarding.receiptSubtitle')}
       onBack={onBack}
       onSkip={onNext}
       primary={primary}
@@ -161,19 +155,15 @@ const KitchenChoices = ({
               {t('onBoarding.receiptAdded', { count: receiptItems })}
             </Text>
           ) : null}
-          {canScan ? (
-            <Button
-              title={
-                added
-                  ? t('receipts.saved.scanAnother')
-                  : t('labels.scanReceipt')
-              }
-              icon="receipt-outline"
-              onPress={onScan}
-              variant="outline"
-              testID={onboardingTestIDs.receiptScan}
-            />
-          ) : null}
+          <Button
+            title={
+              added ? t('receipts.saved.scanAnother') : t('labels.scanReceipt')
+            }
+            icon="receipt-outline"
+            onPress={onScan}
+            variant="outline"
+            testID={onboardingTestIDs.receiptScan}
+          />
           <StaplesSection staples={staples} />
         </View>
       )}
