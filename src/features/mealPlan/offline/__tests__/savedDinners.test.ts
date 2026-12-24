@@ -105,11 +105,13 @@ describe('the saved recipes a week is chosen from', () => {
     seedDevice(
       aRecipe({
         id: 'pie',
-        lines: ['spinach', 'feta', 'milk', 'pastry'].map(id => ({
-          id: `line-${id}`,
-          name: id,
-          item: { id },
-        })),
+        lines: ['spinach', 'feta', 'milk', 'pastry', 'yogurt', 'peas'].map(
+          id => ({
+            id: `line-${id}`,
+            name: id,
+            item: { id },
+          }),
+        ),
       }),
       theSaves({ recipeId: 'pie' }),
       aPantry({
@@ -139,12 +141,31 @@ describe('the saved recipes a week is chosen from', () => {
             name: 'Pastry',
             heldQuantity: 0,
           }),
+          // A guess, still good to use the day after.
+          aPantryItem({
+            id: 's5',
+            item: { id: 'yogurt' },
+            name: 'Yogurt',
+            expiresOn: '2026-12-16',
+            expiryKind: 'PERISHABLE_ESTIMATE',
+          }),
+          aPantryItem({
+            id: 's6',
+            item: { id: 'peas' },
+            name: 'Peas',
+            expiresOn: '2026-12-01',
+            storageState: 'FROZEN',
+          }),
         ],
       }),
     );
 
     expect(savedDinners()).toMatchObject([
-      { coverage: 0.5, expiringItemNames: ['Spinach'], mainKindId: null },
+      {
+        coverage: 4 / 6,
+        expiringItemNames: ['Spinach', 'Yogurt'],
+        mainKindId: null,
+      },
     ]);
     expect(savedDinners(null)).toMatchObject([
       { coverage: 0, expiringItemNames: [] },

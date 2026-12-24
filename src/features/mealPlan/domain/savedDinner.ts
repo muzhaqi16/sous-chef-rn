@@ -1,6 +1,9 @@
 import { toDateKey } from '#domain/dateKey';
-import { expiryAlert, readExpiry } from '#domain/expiry';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { expiryAlert, isStillUsable, readExpiry } from '#domain/expiry';
+import {
+  isKeptFrozen,
+  type PantryItem,
+} from '#entities/pantryItem/domain/pantryItem';
 import type { SavedDish } from '#entities/recipe/domain/recipe';
 import type { DinnerCandidate } from './dinnerCandidate';
 import { mainKindIdOf } from './mainIngredient';
@@ -8,7 +11,14 @@ import { mainKindIdOf } from './mainIngredient';
 /** The held food a dinner may use, as the pantry's rows state it. */
 export type DinnerStack = Pick<
   PantryItem,
-  'itemId' | 'name' | 'heldQuantity' | 'expiresOn' | 'expiryKind'
+  | 'itemId'
+  | 'name'
+  | 'heldQuantity'
+  | 'expiresOn'
+  | 'expiryKind'
+  | 'storageState'
+  | 'storageLocationType'
+  | 'wasPastDateWhenFrozen'
 >;
 
 /** Food this close to its date is worth cooking first, as the server counts it. */
@@ -32,8 +42,13 @@ export function savedDinner(
 ): DinnerCandidate {
   const required = lines.filter(line => !line.isOptional);
   const usable = stacks.flatMap(stack => {
-    const expiry = readExpiry(stack.expiresOn, stack.expiryKind, today);
-    return stack.heldQuantity > 0 && expiryAlert(expiry) !== 'danger'
+    const expiry = readExpiry(
+      stack.expiresOn,
+      stack.expiryKind,
+      today,
+      isKeptFrozen(stack),
+    );
+    return stack.heldQuantity > 0 && isStillUsable(expiry)
       ? [{ ...stack, expiry }]
       : [];
   });
@@ -52,7 +67,8 @@ export function savedDinner(
         used
           .filter(
             ({ expiry }) =>
-              (expiry?.state === 'today' || expiry?.state === 'soon') &&
+              expiry !== null &&
+              expiryAlert(expiry) === 'warning' &&
               expiry.days <= USE_WITHIN_DAYS,
           )
           .map(stack => stack.name),

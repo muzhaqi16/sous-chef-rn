@@ -1,4 +1,4 @@
-import { expiryAlert, readExpiry } from '#domain/expiry';
+import { isStillUsable, readExpiry } from '#domain/expiry';
 import type { Amount } from '#domain/measure';
 import { foodNameKey } from '#domain/sameFood';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
@@ -140,10 +140,8 @@ function takeFrom(
   day: string,
   free: Map<string, number>,
 ): LeftToBuy {
-  const good = stacks.filter(
-    stack =>
-      expiryAlert(readExpiry(stack.expiresOn, stack.expiryKind, day)) !==
-      'danger',
+  const good = stacks.filter(({ expiresOn, expiryKind, isKeptFrozen }) =>
+    isStillUsable(readExpiry(expiresOn, expiryKind, day, isKeptFrozen)),
   );
   if (!needed) {
     return { isCovered: good.length > 0, amount: null, mayBeAtHome: false };
