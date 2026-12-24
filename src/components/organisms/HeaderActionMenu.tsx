@@ -49,6 +49,7 @@ const menuItemOf = (action: PressAction): MenuItem => ({
   onPress: action.onPress,
   destructive: action.variant === 'error',
   disabled: !!action.disabled || !!action.loading,
+  disabledReason: action.disabledReason,
   testID: action.testID,
 });
 

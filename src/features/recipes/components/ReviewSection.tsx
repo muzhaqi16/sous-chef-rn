@@ -19,6 +19,7 @@ import {
   type ReportTarget,
 } from '#features/profile/ui/ReportContentSheet';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface ReviewSectionProps {
   reviews: readonly RecipeReview[];
@@ -69,6 +70,9 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   const { t } = useTranslation('recipes');
   const [sheetVisible, setSheetVisible] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const reviewRefusal = canReview
+    ? undefined
+    : t('recipes.reviewOncePublished');
   const reviewsFailed = reviewsState === 'error' || reviewsState === 'offline';
 
   // Other reviews (excluding user's own)
@@ -129,15 +133,26 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
             onDelete={handleDelete}
           />
         </View>
-      ) : canReview ? (
-        <Button
-          variant="outline"
-          icon="create-outline"
-          title={t('recipes.writeReview')}
-          onPress={() => setSheetVisible(true)}
-          style={styles.writeButton}
-        />
-      ) : null}
+      ) : (
+        <View style={styles.writeSection}>
+          <Button
+            variant="outline"
+            icon="create-outline"
+            title={t('recipes.writeReview')}
+            onPress={() => setSheetVisible(true)}
+            disabled={!canReview}
+            accessibilityLabel={accessibilityLabelOf(
+              t('recipes.writeReview'),
+              reviewRefusal,
+            )}
+          />
+          {reviewRefusal ? (
+            <Text role="caption" tone="secondary" align="center">
+              {reviewRefusal}
+            </Text>
+          ) : null}
+        </View>
+      )}
       {/* Other reviews */}
       {otherReviews.length > 0 && (
         <View style={styles.reviewsList}>
@@ -198,8 +213,9 @@ const styles = StyleSheet.create(theme => ({
   ownReviewLabel: {
     marginBottom: theme.spacing.xs,
   },
-  writeButton: {
+  writeSection: {
     marginTop: theme.spacing.md,
+    gap: theme.spacing.xs,
   },
   reviewsList: {
     marginTop: theme.spacing.sm,

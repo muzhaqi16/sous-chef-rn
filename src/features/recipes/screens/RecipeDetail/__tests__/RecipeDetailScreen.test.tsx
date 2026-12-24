@@ -407,17 +407,27 @@ describe("someone else's recipe", () => {
   });
 
   it.each([
-    { status: 'PUBLISHED', saved: null, offered: true },
-    { status: 'DRAFT', saved: null, offered: false },
-    { status: 'PENDING_REVIEW', saved: null, offered: false },
-    { status: 'DRAFT', saved: { folder: null }, offered: true },
+    { status: 'PUBLISHED', saved: null, taken: true },
+    { status: 'DRAFT', saved: null, taken: false },
+    { status: 'PENDING_REVIEW', saved: null, taken: false },
+    { status: 'DRAFT', saved: { folder: null }, taken: true },
   ] as const)(
-    'offers saving when $status and saved as $saved: $offered',
-    async ({ status, saved, offered }) => {
+    'takes a save when $status and saved as $saved, else says why not: $taken',
+    async ({ status, saved, taken }) => {
+      const info = jest.spyOn(toastService, 'info').mockImplementation();
       await openRecipe({ recipe: answerOf({ status }), saved });
+      const refusal = t('recipes.saveOncePublished');
+      const heart = screen.getByTestId(recipesTestIDs.heartButton);
 
-      expect(headerOffers(recipesTestIDs.heartButton)).toBe(offered);
-      expect(headerOffers(recipesTestIDs.folderButton)).toBe(offered);
+      expect(heart).toHaveAccessibleName(
+        taken
+          ? t('recipes.favoriteA11y')
+          : `${t('recipes.favoriteA11y')}, ${refusal}`,
+      );
+      // The heart last: a save to Favorites takes the folder's place.
+      await pressHeaderAction(recipesTestIDs.folderButton);
+      await pressHeaderAction(recipesTestIDs.heartButton);
+      expect(info.mock.calls).toEqual(taken ? [] : [[refusal], [refusal]]);
       expect(headerOffers(recipesTestIDs.forkButton)).toBe(true);
     },
   );

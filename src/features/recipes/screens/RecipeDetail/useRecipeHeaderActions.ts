@@ -79,8 +79,9 @@ export function useRecipeHeaderActions(
   // API refuses to save one, and a save made before stays manageable.
   const canSave =
     isSaved || !reportTarget || backendRecipe?.status === 'PUBLISHED';
-  const showHeartIcon = canSave && (isInFavorites || !savedFolder);
-  const showFolderIcon = canSave && (isInOtherFolder || !savedFolder);
+  const saveRefusal = canSave ? undefined : t('recipes.saveOncePublished');
+  const showHeartIcon = isInFavorites || !savedFolder;
+  const showFolderIcon = isInOtherFolder || !savedFolder;
 
   // Saved in Favorites: manage it. Otherwise one press files it there, a move
   // for one saved in no folder, as saving it again keeps the save it has.
@@ -115,6 +116,7 @@ export function useRecipeHeaderActions(
             onPress: handleHeartPress,
             tone: isInFavorites ? 'favorite' : undefined,
             loading: busy,
+            disabledReason: saveRefusal,
             testID: recipesTestIDs.heartButton,
           } satisfies HeaderAction,
         ]
@@ -175,6 +177,7 @@ export function useRecipeHeaderActions(
             accessibilityLabel: t('folderPicker.selectFolder'),
             onPress: handleFolderPress,
             disabled: busy,
+            disabledReason: saveRefusal,
             testID: recipesTestIDs.folderButton,
           } satisfies HeaderAction,
         ]

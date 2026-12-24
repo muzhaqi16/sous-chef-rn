@@ -12,6 +12,7 @@ import {
   type MenuComponentProps,
 } from '@react-native-menu/menu';
 import type { IconName } from '#components/atoms/Icon';
+import { toastService } from '#services/toastService';
 import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
 
 /** One choice in an `ActionMenu`. */
@@ -21,6 +22,8 @@ export interface MenuItem {
   icon?: IconName;
   destructive?: boolean;
   disabled?: boolean;
+  /** Why it can't run. A tap says it: Android's menu has no room beside a choice. */
+  disabledReason?: string;
   testID?: string;
 }
 
@@ -146,9 +149,11 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
       onOpenMenu={() => setOpen(true)}
       onCloseMenu={() => setOpen(false)}
       onPressAction={({ nativeEvent }) => {
-        items
-          .find((item, index) => idOf(item, index) === nativeEvent.event)
-          ?.onPress();
+        const chosen = items.find(
+          (item, index) => idOf(item, index) === nativeEvent.event,
+        );
+        if (chosen?.disabledReason) toastService.info(chosen.disabledReason);
+        else chosen?.onPress();
       }}
     >
       {children}

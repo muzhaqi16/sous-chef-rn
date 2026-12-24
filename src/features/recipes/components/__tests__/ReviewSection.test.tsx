@@ -191,12 +191,19 @@ describe('a recipe the device holds', () => {
     expect(screen.queryByText(t('recipes.reviews'))).toBeNull();
   });
 
-  it('takes no first review while unpublished, and shows those it has', () => {
+  it('takes no first review while unpublished, says why, and shows those it has', () => {
     const draft = aRecipe({ id: 'r1', name: 'Soup', status: 'DRAFT' });
     openReviews([draft, theReviews(BOS)]);
 
     expect(reviewers()).toEqual(['Bo']);
-    expect(screen.queryByText(t('recipes.writeReview'))).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: `${t('recipes.writeReview')}, ${t(
+          'recipes.reviewOncePublished',
+        )}`,
+      }),
+    ).toBeDisabled();
+    expect(screen.getByText(t('recipes.reviewOncePublished'))).toBeVisible();
   });
 
   it('shows nothing while unpublished with no reviews', () => {
