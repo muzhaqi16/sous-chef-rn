@@ -155,6 +155,8 @@ export interface PantryItemSeed {
   wasPastDateWhenFrozen?: boolean;
   /** How far Still good moves a passed date, and the kind of date it makes. */
   stillGoodStepDays?: number | null;
+  /** The most days a Still good may give; unstated, the API's own ceiling. */
+  stillGoodMaxDays?: number;
   /** How long the catalog says it keeps unopened. */
   shelfLifeDays?: number | null;
   stillGoodKind?: ExpiryKind | null;
@@ -566,6 +568,7 @@ const stackFields = (item: PantryItemSeed) => {
     willLoseDateIfThawed: item.willLoseDateIfThawed ?? false,
     wasPastDateWhenFrozen: item.wasPastDateWhenFrozen ?? false,
     stillGoodStepDays: item.stillGoodStepDays ?? null,
+    stillGoodMaxDays: item.stillGoodMaxDays ?? 365,
     stillGoodKind: item.stillGoodKind ?? null,
     ...itemFields(item),
     ...(item.storeName !== undefined && { store: storeRow(item.storeName) }),

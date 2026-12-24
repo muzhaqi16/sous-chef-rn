@@ -402,6 +402,7 @@ export const PANTRY_DEVICE_UPLOADS = {
       remainingPortions: 'The server works it out',
       restockUnits: 'The server works it out',
       stillGoodKind: 'The server works it out',
+      stillGoodMaxDays: 'The server works it out',
       stillGoodStepDays: 'The server works it out',
       stockBreakdown: 'The server works it out',
       totalCost: 'The server works it out',

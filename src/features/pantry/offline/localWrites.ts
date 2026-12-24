@@ -604,6 +604,8 @@ const NO_THAWED_DATE = {
   willLoseDateIfThawed: false,
   wasPastDateWhenFrozen: false,
 };
+/** Out of the freezer, only the API says how far a Still good may go. */
+const NO_STILL_GOOD = { stillGoodStepDays: null, stillGoodKind: null };
 
 /**
  * A row's dates in the freezer, as the API states them ahead; null where the
@@ -629,6 +631,21 @@ function datesOnceFrozen(
   };
 }
 
+/** A package with the date it takes in the freezer. */
+function frozenPackage(
+  edit: RowEdit,
+  batch: PantryItemBatchRow,
+  today: string | undefined,
+): PantryItemBatchRow {
+  const dates = datesOnceFrozen(batch, today);
+  if (!dates) return batch;
+  edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+    ...dates,
+    ...('expiresOn' in dates && { isExpiryManual: false }),
+  });
+  return { ...batch, ...dates };
+}
+
 /** The dates a stack and its packages take in the freezer. */
 function frozenRows(
   edit: RowEdit,
@@ -636,14 +653,7 @@ function frozenRows(
   active: readonly PantryItemBatchRow[],
   today: string | undefined,
 ): void {
-  for (const batch of active) {
-    const dates = datesOnceFrozen(batch, today);
-    if (!dates) continue;
-    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-      ...dates,
-      ...('expiresOn' in dates && { isExpiryManual: false }),
-    });
-  }
+  for (const batch of active) frozenPackage(edit, batch, today);
   const dates = datesOnceFrozen(before, today);
   if (!dates) return;
   edit.patch(PANTRY_ITEM_TABLE, before.id, {
@@ -672,6 +682,21 @@ function datesOnceThawed(
   return willLoseDateIfThawed ? { expiresOn: null, expiryKind: null } : null;
 }
 
+/** A package with the date it takes out of the freezer. */
+function thawedPackage(
+  edit: RowEdit,
+  batch: PantryItemBatchRow,
+  today: string,
+): PantryItemBatchRow {
+  const dates = datesOnceThawed(batch, today);
+  edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+    ...dates,
+    ...(dates && { isExpiryManual: false }),
+    ...NO_THAWED_DATE,
+  });
+  return { ...batch, ...dates, ...NO_THAWED_DATE };
+}
+
 /** The dates a stack and its packages take out of the freezer. */
 function thawedRows(
   edit: RowEdit,
@@ -679,15 +704,7 @@ function thawedRows(
   active: readonly PantryItemBatchRow[],
   today: string,
 ): void {
-  const thawed = active.map(batch => {
-    const dates = datesOnceThawed(batch, today);
-    edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-      ...dates,
-      ...(dates && { isExpiryManual: false }),
-      ...NO_THAWED_DATE,
-    });
-    return { ...batch, ...dates };
-  });
+  const thawed = active.map(batch => thawedPackage(edit, batch, today));
   const own = datesOnceThawed(before, today);
   const soonest = soonestDated(thawed);
   // The stack's own null says to read its packages.
@@ -702,6 +719,7 @@ function thawedRows(
   edit.patch(PANTRY_ITEM_TABLE, before.id, {
     ...dates,
     ...NO_THAWED_DATE,
+    ...NO_STILL_GOOD,
     ...(dates &&
       (!dates.expiresOn || dates.expiresOn >= today) &&
       goodAgain(before)),
@@ -784,15 +802,21 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     const seen = datedBatchesOf(variables);
     const stated = { expiresOn, expiryKind: typedExpiryKind(expiresOn) };
     const dated = active.map(batch => {
-      if (seen && !seen.includes(batch.id)) return batch;
+      if (seen && !seen.includes(batch.id)) {
+        // Added since, it takes only the date the move gives it.
+        if (wasFrozen === isFrozen || !today) return batch;
+        return isFrozen
+          ? frozenPackage(edit, batch, today)
+          : thawedPackage(edit, batch, today);
+      }
+      const dates = { ...stated, ...NO_THAWED_DATE };
       edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-        ...stated,
-        ...NO_THAWED_DATE,
+        ...dates,
         isExpiryManual: true,
       });
-      return { ...batch, ...stated };
+      return { ...batch, ...dates };
     });
-    // A package added since keeps its date, and may be the soonest.
+    // A package added since may be the soonest, or frozen past its date.
     const soonest = soonestDated(dated);
     const now = soonest
       ? { expiresOn: soonest.expiresOn, expiryKind: soonest.expiryKind }
@@ -800,6 +824,8 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, entity.id, {
       ...now,
       ...NO_THAWED_DATE,
+      ...(wasFrozen && !isFrozen && NO_STILL_GOOD),
+      wasPastDateWhenFrozen: dated.some(batch => batch.wasPastDateWhenFrozen),
       ...(active.length > 0 && { earliestBatchExpiresOn: now.expiresOn }),
       ...((now.expiresOn === null || (today && now.expiresOn >= today)) &&
         goodAgain(stack)),

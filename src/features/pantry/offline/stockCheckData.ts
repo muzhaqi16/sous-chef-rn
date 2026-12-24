@@ -76,6 +76,7 @@ const checkOf = (
   ifFrozenExpiryKind: stack.ifFrozenExpiryKind,
   stillGoodStepDays: stack.stillGoodStepDays,
   stillGoodKind: stack.stillGoodKind,
+  stillGoodMaxDays: stack.stillGoodMaxDays,
   shelfLifeDays: stack.item.shelfLifeDays,
   isKeptFrozen: isKeptFrozen({
     ...storageOf(stack),

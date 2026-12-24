@@ -219,6 +219,7 @@ fragment PantryItemReaders on PantryItem {
     }
   }
   stillGoodKind
+  stillGoodMaxDays
   stillGoodStepDays
   stockBreakdown {
     fullPackages

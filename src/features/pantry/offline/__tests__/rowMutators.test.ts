@@ -367,36 +367,56 @@ describe('UpdatePantryItem', () => {
     return { ...write, inputs: { ...write.inputs, today: '2026-12-10' } };
   };
 
-  it('dates only the batches a date edit names, and the stack by the soonest', () => {
-    land(
-      { activeBatchCount: 2 },
-      { 'b-1': {}, 'b-2': { expiresOn: '2026-12-12' } },
-    );
-    showsAndHolds(
-      writeOf(
+  it.each([
+    {
+      how: 'where it is',
+      from: {},
+      other: { expiresOn: '2026-12-12' },
+      storage: null,
+    },
+    {
+      how: 'taken out of the freezer, which dates the rest',
+      from: { storageState: StorageState.Frozen },
+      other: {
+        expiresOn: '2027-03-01',
+        ifThawedDaysLeft: 2,
+        ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
+        willLoseDateIfThawed: false,
+      },
+      storage: { storageState: StorageState.Refrigerated },
+    },
+  ])(
+    'dates only the batches a date edit names, and the stack by the soonest: $how',
+    ({ from, other, storage }) => {
+      land({ activeBatchCount: 2, ...from }, { 'b-1': {}, 'b-2': other });
+      const write = writeOf(
         UpdatePantryItemDocument,
         {
           input: {
             id: 's-1',
             expiresOn: '2026-12-20',
             expiresOnBatchIds: ['b-1'],
+            ...(storage && { storage }),
           },
         },
         {
           entity: { __typename: 'PantryItem', id: 's-1' },
-          fields: { expiresOn: '2026-12-20' },
+          fields: { expiresOn: '2026-12-20', ...storage },
         },
-      ),
-      () => {
-        expect(batch('b-1')).toMatchObject({ expiresOn: '2026-12-20' });
-        expect(batch('b-2')).toMatchObject({ expiresOn: '2026-12-12' });
-        expect(stack('s-1')).toMatchObject({
-          expiresOn: '2026-12-12',
-          earliestBatchExpiresOn: '2026-12-12',
-        });
-      },
-    );
-  });
+      );
+      showsAndHolds(
+        { ...write, inputs: { ...write.inputs, today: '2026-12-10' } },
+        () => {
+          expect(batch('b-1')).toMatchObject({ expiresOn: '2026-12-20' });
+          expect(batch('b-2')).toMatchObject({ expiresOn: '2026-12-12' });
+          expect(stack('s-1')).toMatchObject({
+            expiresOn: '2026-12-12',
+            earliestBatchExpiresOn: '2026-12-12',
+          });
+        },
+      );
+    },
+  );
 
   it.each([
     {
@@ -430,6 +450,8 @@ describe('UpdatePantryItem', () => {
           ...from,
           ifThawedDaysLeft: null,
           willLoseDateIfThawed: false,
+          stillGoodStepDays: 40,
+          stillGoodKind: ExpiryKind.LongLifeEstimate,
         },
         {
           'b-1': {
@@ -464,6 +486,9 @@ describe('UpdatePantryItem', () => {
         expect(stack('s-1')).toMatchObject({
           expiresOn: '2026-12-11',
           expiryKind: ExpiryKind.Label,
+          // The freezer's step is not this food's: none until the API answers.
+          stillGoodStepDays: null,
+          stillGoodKind: null,
         });
       });
     },

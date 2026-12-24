@@ -227,27 +227,9 @@ export const isStillGoodDue = (stack: VouchedStack, today: string): boolean =>
 /** A few days, and another week: offered beside the API's step. */
 const STILL_GOOD_DAYS = [3, 7];
 
-/** Food that keeps at most this long unopened (raw meat, fish) spoils fast. */
-const FAST_SPOILING_DAYS = 4;
-
-/**
- * The most days one answer may give: half the food's shelf life or the step,
- * whichever is more. The step doubles on each repeat, so food that spoils fast
- * is held to the half. The API takes any number of days.
- */
-const stillGoodLimit = (
-  step: number,
-  shelfLifeDays: number | null,
-  frozen: boolean,
-): number => {
-  if (frozen || shelfLifeDays === null) return step;
-  const half = Math.max(1, Math.ceil(shelfLifeDays / 2));
-  return shelfLifeDays <= FAST_SPOILING_DAYS
-    ? Math.min(step, half)
-    : Math.max(step, half);
-};
-
 interface StackToVouch extends VouchedStack {
+  /** The most days the API lets one answer give: few for food that spoils fast. */
+  stillGoodMaxDays: number;
   /** How long the food keeps unopened; null when unknown. */
   shelfLifeDays: number | null;
   /** Kept frozen, where only its quality is at stake. */
@@ -255,9 +237,21 @@ interface StackToVouch extends VouchedStack {
 }
 
 /**
+ * The most days offered: what the API allows and, where the shelf life is
+ * known, no more than half of it or the step, whichever is longer.
+ */
+const stillGoodLimit = (
+  step: number,
+  { shelfLifeDays, stillGoodMaxDays }: StackToVouch,
+): number =>
+  shelfLifeDays === null
+    ? stillGoodMaxDays
+    : Math.min(Math.max(step, Math.ceil(shelfLifeDays / 2)), stillGoodMaxDays);
+
+/**
  * The dates a Still good may set once the date has come, soonest first; none
- * while it is ahead. The step and its kind are the API's
- * (`PantryItem.stillGoodStepDays`, `stillGoodKind`).
+ * while it is ahead. The step, its kind and the most days are the API's
+ * (`PantryItem.stillGoodStepDays`, `stillGoodKind`, `stillGoodMaxDays`).
  */
 export const stillGoodMoves = (
   stack: StackToVouch,
@@ -267,7 +261,7 @@ export const stillGoodMoves = (
   if (!isStillGoodDue(stack, today) || step == null || !stillGoodKind) {
     return [];
   }
-  const limit = stillGoodLimit(step, stack.shelfLifeDays, stack.isKeptFrozen);
+  const limit = stillGoodLimit(step, stack);
   const own = Math.min(step, limit);
   // One within a day of the step is no other choice.
   const others = stack.isKeptFrozen

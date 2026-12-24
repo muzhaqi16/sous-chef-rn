@@ -84,13 +84,19 @@ beforeEach(() => {
   jest.spyOn(toastService, 'success').mockImplementation();
 });
 
-it('asks whether it is still good for the step the server gives', () => {
-  expect(
-    pastDate()
-      .ask()
-      .map(({ text }) => text),
-  ).toEqual([YES, t('labels.cancel')]);
-});
+it.each([
+  { most: 4, others: [] },
+  { most: 365, others: [t('stillGood.confirm', { duration: '7 days' })] },
+])(
+  'asks whether it is still good for the step the server gives, and another week where it allows $most days',
+  ({ most, others }) => {
+    expect(
+      pastDate({ stillGoodMaxDays: most })
+        .ask()
+        .map(({ text }) => text),
+    ).toEqual([YES, ...others, t('labels.cancel')]);
+  },
+);
 
 it.each([
   { why: 'the date is ahead', over: { expiresOn: day(2) } },

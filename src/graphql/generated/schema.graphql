@@ -3247,8 +3247,9 @@ input CreateRecipeInput {
   """Calories and nutrition per serving"""
   nutrition: NutritionInfoInput
   """
-  DRAFT keeps the recipe private. PUBLISHED or PENDING_REVIEW submits it for
-  admin review: it is PENDING_REVIEW until an admin approves it.
+  DRAFT keeps the recipe to its author and the homes it is planned in.
+  PUBLISHED or PENDING_REVIEW submits it for admin review: it is
+  PENDING_REVIEW until an admin approves it.
   """
   status: RecipeStatus
   """
@@ -9102,7 +9103,11 @@ request is rejected before any resolver runs if zero or both are provided.
 input MealRefInput @oneOf {
   """The name of a meal that is not a recipe"""
   customMealName: String
-  """The recipe to plan; one the caller cannot see is a NotFoundError"""
+  """
+  The recipe to plan; one the caller cannot see is a NotFoundError. In a home's
+  plan or template, someone else's unpublished recipe must already be shared with
+  that home by a meal there (ValidationError).
+  """
   recipeId: ID
 }
 
@@ -12582,7 +12587,14 @@ type PantryItem {
   """
   stillGoodKind: ExpiryKind
   """
-  The days a STILL_GOOD stock check would move expiresOn's package on, once its date has come: half its span, doubling on each repeat; null exactly when there is no date
+  The most days one STILL_GOOD may give the stack, by its step or by the entry's
+  stillGoodDays: half the shelf life of food that keeps four days or fewer where the
+  stack is kept, 1 for raw meat, poultry or seafood of unknown shelf life, else 365.
+  Food kept frozen reads 365.
+  """
+  stillGoodMaxDays: Int!
+  """
+  The days a STILL_GOOD stock check would move expiresOn's package on, once its date has come: half its span, doubling on each repeat, never past stillGoodMaxDays; null exactly when there is no date
   """
   stillGoodStepDays: Int
   """How many whole packages the stack holds."""
@@ -12910,8 +12922,9 @@ input PantryItemFilters {
   
   Has NO lower bound, so ALREADY-EXPIRED items are included.
   Clients that want both an Expiring and an Expired section split this one
-  page by date: expired is an expiry date before today. A stack dated by a LONG_LIFE_ESTIMATE is
-  never selected.
+  page by date and kind: expired is a LABEL date before today, or a
+  PERISHABLE_ESTIMATE date before yesterday. A stack dated by a
+  LONG_LIFE_ESTIMATE is never selected.
   """
   isExpiringSoon: Boolean
   """
@@ -13248,7 +13261,8 @@ input PantryStockCheckEntryInput {
   """
   STILL_GOOD only: how many more days the person gives it, 1 to 365. Each package
   the answer moves is dated today plus these days instead of its own step, still
-  an estimate; a repeat's step is as many days again. The step if omitted.
+  an estimate; a repeat's step is as many days again. More than the stack's
+  stillGoodMaxDays gives that many. The step if omitted.
   """
   stillGoodDays: Int
   """
@@ -15712,7 +15726,8 @@ type Recipe {
   """
   statedCategory: RecipeCategory
   """
-  Publication state. A DRAFT is visible only to its author and admins; a
+  Publication state. A DRAFT is visible to its author, to admins and to a home
+  whose meal plan or template names it while its author is a member; a
   PUBLISHED recipe is visible to everyone, including anonymous viewers. New
   recipes start as DRAFT.
   """
@@ -16856,11 +16871,14 @@ type RecipeSourceMapping {
 Who can see a recipe. Admins see every recipe and its author always sees it.
 """
 enum RecipeStatus {
-  """Visible to its author only."""
+  """
+  Visible to its author, and to the members of a home whose meal plan or
+  template names it while its author is a member there.
+  """
   DRAFT
   """
-  Submitted for publication and waiting for an admin; still visible to its
-  author only. Publishing a recipe, or editing a published one, lands here.
+  Submitted for publication and waiting for an admin; still visible as a DRAFT
+  is. Publishing a recipe, or editing a published one, lands here.
   """
   PENDING_REVIEW
   """Approved by an admin and visible to everyone."""
@@ -19141,8 +19159,9 @@ enum StockCheckAnswer {
   """
   The stack holds what it records, and what has passed its date is still good:
   each package dated the check's today or earlier moves to today plus its step
-  (half its span, doubling on each repeat) or the days the entry gives, an estimate. A stack with nothing
-  due is confirmed as STILL_HAVE confirms it
+  (half its span, doubling on each repeat) or the days the entry gives, neither past
+  the stack's stillGoodMaxDays, an estimate. A stack with nothing due is confirmed
+  as STILL_HAVE confirms it
   """
   STILL_GOOD
   """The stack holds what it records; confirms it and changes nothing"""
@@ -21713,7 +21732,8 @@ input UpdatePantryItemInput {
   """
   The expiry date as YYYY-MM-DD, with no time and no timezone. Null clears it
   where the field may be cleared. It dates every active batch, or only those
-  expiresOnBatchIds names.
+  expiresOnBatchIds names; when the update also moves the stack to other storage,
+  the rest are redated for it as a move redates them.
   """
   expiresOn: LocalDate
   """
@@ -22012,8 +22032,9 @@ input UpdateRecipeInput {
   """Calories and nutrition per serving; a field left out is unchanged"""
   nutrition: NutritionInfoInput
   """
-  DRAFT keeps the recipe private. PUBLISHED or PENDING_REVIEW submits it for
-  admin review: it is PENDING_REVIEW until an admin approves it.
+  DRAFT keeps the recipe to its author and the homes it is planned in.
+  PUBLISHED or PENDING_REVIEW submits it for admin review: it is
+  PENDING_REVIEW until an admin approves it.
   """
   status: RecipeStatus
   """

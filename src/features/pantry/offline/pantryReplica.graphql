@@ -293,8 +293,9 @@ fragment pantryReplica_pantryItem on PantryItem {
   willLoseDateIfThawed
   # Frozen too late to keep: its date is still one that has passed.
   wasPastDateWhenFrozen
-  # Where Still good moves the date once it has come.
+  # Where Still good moves the date once it has come, and the most it may.
   stillGoodKind
+  stillGoodMaxDays
   stillGoodStepDays
   stockBreakdown {
     fullPackages

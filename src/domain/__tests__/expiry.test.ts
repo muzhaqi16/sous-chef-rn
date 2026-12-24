@@ -212,14 +212,21 @@ describe('stillGoodMove', () => {
     expiresOn,
     stillGoodStepDays: 4,
     stillGoodKind: ExpiryKind.PerishableEstimate,
+    stillGoodMaxDays: 365,
     shelfLifeDays: null,
     isKeptFrozen: false,
   });
 
-  // Food that spoils fast never gets more than half its shelf life at once,
-  // however far the step has doubled; the days are stated where not the step.
+  // Never more than the API allows, however long the food keeps elsewhere; the
+  // days are stated where not the step.
   it.each([
-    { food: 'of unknown shelf life', shelfLifeDays: null, step: 4, days: [4] },
+    {
+      food: 'of unknown shelf life',
+      shelfLifeDays: null,
+      step: 4,
+      days: [4, 7],
+    },
+    { food: 'that keeps 5 days', shelfLifeDays: 5, step: 3, days: [3] },
     {
       food: 'that keeps 21 days',
       shelfLifeDays: 21,
@@ -227,13 +234,32 @@ describe('stillGoodMove', () => {
       days: [3, 7, 11],
     },
     { food: 'that keeps 7 days', shelfLifeDays: 7, step: 4, days: [4] },
-    { food: 'after a short answer', shelfLifeDays: 21, step: 3, days: [3, 7] },
-    { food: 'that keeps 2 days', shelfLifeDays: 2, step: 1, days: [1] },
     {
-      food: 'that keeps 4 days, asked again',
+      food: 'after a short answer',
+      shelfLifeDays: null,
+      step: 3,
+      days: [3, 7],
+    },
+    {
+      food: 'allowed 1 day, of unknown shelf life',
+      shelfLifeDays: null,
+      step: 1,
+      most: 1,
+      days: [1],
+    },
+    {
+      food: 'allowed 2 days, asked again',
       shelfLifeDays: 4,
       step: 8,
+      most: 2,
       days: [2],
+    },
+    {
+      food: 'allowed 1 day, sold frozen',
+      shelfLifeDays: 90,
+      step: 1,
+      most: 1,
+      days: [1],
     },
     {
       food: 'kept frozen',
@@ -247,6 +273,7 @@ describe('stillGoodMove', () => {
       {
         ...yogurt(today),
         stillGoodStepDays: row.step,
+        stillGoodMaxDays: row.most ?? 365,
         shelfLifeDays: row.shelfLifeDays,
         isKeptFrozen: row.frozen ?? false,
       },

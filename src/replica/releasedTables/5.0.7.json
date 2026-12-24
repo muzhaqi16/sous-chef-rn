@@ -538,6 +538,7 @@
         ]
       },
       { "name": "stillGoodKind", "kind": "text" },
+      { "name": "stillGoodMaxDays", "kind": "integer" },
       { "name": "stillGoodStepDays", "kind": "integer" },
       { "name": "stockBreakdown", "kind": "json", "nested": ["fullPackages"] },
       {
