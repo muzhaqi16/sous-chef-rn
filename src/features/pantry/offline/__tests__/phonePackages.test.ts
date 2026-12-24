@@ -31,7 +31,7 @@ import {
   useUpdatePantryItem,
   useUpdatePantryItemQuantity,
 } from '../pantryData';
-import { useRecordStockCheck, useStacksToCheck } from '../stockCheckData';
+import { useRecordStockCheck, useStacksLeftToCheck } from '../stockCheckData';
 
 /**
  * Without an account no server keeps a stack's packages, so the phone does:
@@ -92,7 +92,7 @@ function onThePhone(...items: PantryItemSeed[]) {
       ...useWastePantryItemBatch(),
       ...useOpenPantryItemBatch(),
       recordCheck: useRecordStockCheck(),
-      toCheck: useStacksToCheck(['eggs']),
+      toCheck: useStacksLeftToCheck(['eggs']),
       stacks: usePantryItemsIn('p1') ?? [],
       detail: usePantryItemDetail('eggs'),
       packages: usePantryBatchHistory('eggs').batches,

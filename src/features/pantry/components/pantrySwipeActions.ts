@@ -7,13 +7,14 @@ import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 
 /**
  * The pantry's swipe vocabulary — left: freeze (a row that
- * suggests it) / consume / waste / restock, right:
+ * suggests it) or still good (one past its date) / consume / waste / restock, right:
  * edit / delete. Domain verbs belong to the feature, not the kit's swipe
  * components. `haptic: false` on the left three: each opens its own sheet,
  * which buzzes on its outcome, so only edit and delete buzz on the swipe.
  */
 export const pantrySwipeActions = ({
   onFreeze,
+  onStillGood,
   onConsume,
   onWaste,
   onRestock,
@@ -22,6 +23,7 @@ export const pantrySwipeActions = ({
   t,
 }: {
   onFreeze?: () => void;
+  onStillGood?: () => void;
   onConsume?: () => void;
   onWaste?: () => void;
   onRestock?: () => void;
@@ -36,6 +38,14 @@ export const pantrySwipeActions = ({
       icon: 'snow-outline',
       label: t('freeze.action'),
       onPress: onFreeze,
+    });
+  if (onStillGood)
+    left.push({
+      key: 'stillGood',
+      icon: 'checkmark-done-outline',
+      label: t('pantryScreen.stockCheckStillGood'),
+      onPress: onStillGood,
+      haptic: false,
     });
   if (onConsume)
     left.push({

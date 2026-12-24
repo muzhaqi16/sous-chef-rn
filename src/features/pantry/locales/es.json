@@ -1,8 +1,16 @@
 {
+  "stillGood": {
+    "title": "¿Cuánto tiempo más aguanta?",
+    "body": "Primero comprueba su aspecto y olor. Nunca alargues la fórmula infantil ni una fecha de caducidad de seguridad.",
+    "suggested": "{{duration}} (sugerido)",
+    "done": "{{name}} aguanta {{duration}} más"
+  },
   "freeze": {
     "action": "Congelar",
     "suggestion": "Congela para conservar unos {{duration}}",
-    "done": "{{name}} está en el congelador"
+    "done": "{{name}} está en el congelador",
+    "thawed": "{{name}} ya no está en el congelador",
+    "thawedTip": "Tras descongelar, consumir en un día"
   },
   "pantryItemDetail": {
     "inLocation": " en {{location}}",

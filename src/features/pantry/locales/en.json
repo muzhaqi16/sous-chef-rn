@@ -1,8 +1,16 @@
 {
+  "stillGood": {
+    "title": "How much longer is it good for?",
+    "body": "Check how it looks and smells first. Never extend baby formula or a safety “use by” date.",
+    "suggested": "{{duration}} (suggested)",
+    "done": "{{name}} is good for {{duration}} more"
+  },
   "freeze": {
     "action": "Freeze",
     "suggestion": "Freeze to keep about {{duration}}",
-    "done": "{{name}} moved to the freezer"
+    "done": "{{name}} moved to the freezer",
+    "thawed": "{{name}} is out of the freezer",
+    "thawedTip": "Once thawed, eat it within a day"
   },
   "pantryItemDetail": {
     "inLocation": " in {{location}}",

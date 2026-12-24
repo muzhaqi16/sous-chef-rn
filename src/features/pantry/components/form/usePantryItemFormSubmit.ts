@@ -1,6 +1,7 @@
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
+import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
@@ -16,6 +17,10 @@ import {
   type EditedStack,
 } from '#entities/pantryItem/domain/editedAmount';
 import {
+  leavesFreezer,
+  type PantryItem,
+} from '#entities/pantryItem/domain/pantryItem';
+import {
   useUpdatePantryItem,
   useUpdatePantryItemQuantity,
 } from '#features/pantry/offline/pantryData';
@@ -29,10 +34,13 @@ import { runUnitChange, type UnitChangeField } from './unitChangeFlow';
 
 const t = translateIn('pantry');
 
+type StackToEdit = EditedStack &
+  Pick<PantryItem, 'name' | 'storageState' | 'heldQuantity'>;
+
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
   currentPantryId: string | undefined | null;
-  existingPantryItem: EditedStack | null;
+  existingPantryItem: StackToEdit | null;
   dirtyFields: PantryItemFormDirty;
   resolveUnitId: (id: string | null, symbol: string) => Promise<string | null>;
   /** Reports a problem the user can fix on the field it concerns. */
@@ -63,7 +71,7 @@ interface EditWrites {
 interface EditInput {
   params: UsePantryItemFormSubmitParams;
   typed: PantryItemFormValues;
-  currentItem: EditedStack;
+  currentItem: StackToEdit;
   itemId: string;
   edited: ReturnType<typeof editedAmount>;
 }
@@ -151,6 +159,11 @@ async function saveEdit(
   // After the amount: the edit locks at the version its answer left.
   const changes = pantryItemChanges(values, params.dirtyFields);
   if (!(await updatePantryItem(itemId, changes))) return;
+  if (leavesFreezer(currentItem, changes)) {
+    toastService.info(t('freeze.thawed', { name: currentItem.name }), {
+      detail: t('freeze.thawedTip'),
+    });
+  }
   params.onSuccess?.();
 }
 

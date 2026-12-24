@@ -1,6 +1,6 @@
 import type { TranslateFn } from '#i18n';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
-import { daysUntilExpiry, stillGoodMove } from '#domain/expiry';
+import { daysUntilExpiry } from '#domain/expiry';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { PantryItemSheet } from '#features/pantry/components/PantryItemDetailSheets';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
@@ -12,12 +12,7 @@ import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDet
 interface PantryItemHeaderActionsOptions {
   item: Pick<
     PantryItemDetail,
-    | 'quantity'
-    | 'condition'
-    | 'earliestBatchExpiresOn'
-    | 'expiresOn'
-    | 'stillGoodStepDays'
-    | 'stillGoodKind'
+    'quantity' | 'condition' | 'earliestBatchExpiresOn' | 'expiresOn'
   >;
   batches: readonly PantryItemBatch[];
   today: string;
@@ -101,18 +96,6 @@ export function pantryItemHeaderActions({
             accessibilityLabel: t('relinkItem.action'),
             onPress: () => openSheet({ type: 'relink' }),
             testID: pantryTestIDs.itemRelinkButton,
-          },
-        ] satisfies HeaderAction[])
-      : []),
-    ...(actions.handleStillGood &&
-    stillGoodMove(item, today) &&
-    permissions.canEditItems
-      ? ([
-          {
-            icon: 'checkmark-done-outline',
-            accessibilityLabel: t('pantryScreen.stockCheckStillGood'),
-            onPress: actions.handleStillGood,
-            testID: pantryTestIDs.itemStillGoodButton,
           },
         ] satisfies HeaderAction[])
       : []),

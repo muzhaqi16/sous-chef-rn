@@ -1,8 +1,16 @@
 {
+  "stillGood": {
+    "title": "Edhe sa kohë mund të mbahet?",
+    "body": "Kontrolloni më parë pamjen dhe erën. Mos e zgjatni kurrë qumështin për foshnja ose një datë sigurie.",
+    "suggested": "{{duration}} (e sugjeruar)",
+    "done": "{{name}} mbahet edhe {{duration}}"
+  },
   "freeze": {
     "action": "Ngrije",
     "suggestion": "Ngrije që të ruhet rreth {{duration}}",
-    "done": "{{name}} kaloi në ngrirje"
+    "done": "{{name}} kaloi në ngrirje",
+    "thawed": "{{name}} doli nga ngrirja",
+    "thawedTip": "Pas shkrirjes, hajeni brenda një dite"
   },
   "pantryItemDetail": {
     "inLocation": " në {{location}}",

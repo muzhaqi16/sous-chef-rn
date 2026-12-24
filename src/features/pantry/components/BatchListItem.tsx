@@ -85,7 +85,12 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
     ? formatQuantityWithUnit(batch.netWeight, netWeightUnit)
     : null;
 
-  const expiry = readExpiry(batch.expiresOn, batch.expiryKind, today);
+  const expiry = readExpiry(
+    batch.expiresOn,
+    batch.expiryKind,
+    today,
+    stack?.storageState === 'FROZEN',
+  );
   const isActive = batch.status === 'ACTIVE';
 
   return (

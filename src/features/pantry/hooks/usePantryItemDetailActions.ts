@@ -12,8 +12,7 @@ import {
   useUpdatePantryItem,
 } from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
-import { useStillGood } from '#features/pantry/hooks/useStillGood';
-import { readExpiry } from '#domain/expiry';
+import { isDueCheck, readExpiry } from '#domain/expiry';
 import type { ExpiryKind } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
@@ -92,11 +91,6 @@ export interface UsePantryItemDetailActionsResult {
   handleDiscardExpired: () => void;
   /** Clears the stack's date: no reminder, count or list includes it after. */
   handleStopTrackingDate: () => void;
-  /**
-   * Vouches for a stack whose date has come: the date moves on, as a guess.
-   * Absent with `pantryTrackingFoundation` off, as it is a stock check.
-   */
-  handleStillGood: (() => void) | undefined;
   handleConfirmAdjust: (
     newQuantity: number,
     reason: string,
@@ -163,7 +157,6 @@ export function usePantryItemDetailActions({
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
-  const handleStillGood = useStillGood(itemId);
   const today = useToday();
 
   const confirmDelete = () => {
@@ -237,9 +230,8 @@ export function usePantryItemDetailActions({
     if (!item) return;
 
     const hasBatches = (item.activeBatchCount ?? 0) > 0;
-    // A passed long-life estimate is due a check, never expired.
-    const dueCheck =
-      readExpiry(item.expiresOn, item.expiryKind, today)?.state === 'check';
+    const reading = readExpiry(item.expiresOn, item.expiryKind, today);
+    const dueCheck = reading !== null && isDueCheck(reading);
     const notation = resolveQuantityNotation(item.unit?.isDisplayedAsFraction);
     const amount = {
       quantity: formatQuantityForDisplay(item.quantity, { notation }),
@@ -350,7 +342,6 @@ export function usePantryItemDetailActions({
     handleAddToShoppingList,
     handleDiscardExpired,
     handleStopTrackingDate,
-    handleStillGood,
     handleConfirmAdjust,
     handleCorrectPackageSize,
   };

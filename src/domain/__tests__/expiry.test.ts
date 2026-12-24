@@ -40,16 +40,28 @@ describe('the expiry ladder', () => {
     [7, 'soon', 'warning'],
     [8, 'later', null],
   ])('a stated date %i days away is %s, raising %s', (days, state, alert) => {
-    for (const kind of [
-      ExpiryKind.Label,
-      ExpiryKind.PerishableEstimate,
-      null,
-    ]) {
+    for (const kind of [ExpiryKind.Label, null]) {
       const reading = expiryFromDays(days, kind);
       expect(reading.state).toBe(state);
       expect(expiryAlert(reading)).toBe(alert);
     }
   });
+
+  it.each([
+    [-2, 'passed', 'danger', '≈ Expired 2 days ago'],
+    [-1, 'passed', 'warning', 'Due a check'],
+    [0, 'today', 'warning', 'May expire soon'],
+    [7, 'soon', 'warning', 'May expire soon'],
+    [8, 'later', null, '≈ Expires in 8 days'],
+  ])(
+    'a perishable guess %i days away is %s, raises %s and reads "%s"',
+    (days, state, alert, text) => {
+      const reading = expiryFromDays(days, ExpiryKind.PerishableEstimate);
+      expect(reading.state).toBe(state);
+      expect(expiryAlert(reading)).toBe(alert);
+      expect(expiryLabel(reading, t)).toBe(text);
+    },
+  );
 
   // The bug in one line: today has not expired.
   it('does not call an item expiring today expired', () => {
@@ -90,12 +102,6 @@ describe('expiryLabel', () => {
     );
   });
 
-  it('marks an estimate as one', () => {
-    expect(
-      expiryLabel(expiryFromDays(0, ExpiryKind.PerishableEstimate), t),
-    ).toBe('≈ Expires today');
-  });
-
   it('asks for a check on a passed long-life estimate', () => {
     expect(
       expiryLabel(expiryFromDays(-21, ExpiryKind.LongLifeEstimate), t),
@@ -121,6 +127,34 @@ describe('expiryWhen', () => {
     [5, ExpiryKind.PerishableEstimate, '≈ 5 days'],
   ])('%i days away, %s, reads "%s"', (days, kind, expected) => {
     expect(expiryWhen(expiryFromDays(days, kind), t)).toBe(expected);
+  });
+});
+
+describe('a frozen stack', () => {
+  const { Label, PerishableEstimate, LongLifeEstimate } = ExpiryKind;
+
+  it.each([
+    [90, LongLifeEstimate, '≈ Best within 3 months', null],
+    [6, Label, 'Best within 6 days', 'warning'],
+    [1, Label, 'Best within 1 day', 'warning'],
+    [0, PerishableEstimate, '≈ Best eaten today', 'warning'],
+    [-3, PerishableEstimate, '≈ Past its best', 'warning'],
+    [-3, LongLifeEstimate, 'Due a check', null],
+  ])(
+    '%i days from its date, %s, reads "%s" and raises %s',
+    (days, kind, text, alert) => {
+      const reading = expiryFromDays(days, kind, true);
+      expect(expiryLabel(reading, t)).toBe(text);
+      expect(expiryAlert(reading)).toBe(alert);
+      // The counts are the API's, so the state is the date's own.
+      expect(reading.state).toBe(expiryFromDays(days, kind).state);
+    },
+  );
+
+  it('says when in months from two on', () => {
+    const when = (days: number) =>
+      expiryWhen(expiryFromDays(days, LongLifeEstimate, true), t);
+    expect([when(59), when(90)]).toEqual(['≈ 59 days', '≈ 3 months']);
   });
 });
 

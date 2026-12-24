@@ -14,6 +14,7 @@ export interface PantryItemActions {
   onItemWaste?: (id: string) => void;
   onItemRestock?: (id: string) => void;
   onItemFreeze?: (id: string) => void;
+  onItemStillGood?: (id: string) => void;
 }
 
 export interface SwipeableCoordination {

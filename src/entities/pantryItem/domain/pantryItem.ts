@@ -150,6 +150,15 @@ export interface PantryItemChanges {
   readonly netWeightUnitId?: string | null;
 }
 
+/** Whether an edit takes food out of the freezer to thaw. */
+export const leavesFreezer = (
+  stack: Pick<PantryItem, 'storageState' | 'heldQuantity'>,
+  { storageState }: PantryItemChanges,
+): boolean =>
+  stack.storageState === 'FROZEN' &&
+  stack.heldQuantity > 0 &&
+  (storageState === 'REFRIGERATED' || storageState === 'AMBIENT');
+
 /** One purchase of a stack, used and dated on its own. */
 export interface PantryItemBatch {
   readonly id: string;

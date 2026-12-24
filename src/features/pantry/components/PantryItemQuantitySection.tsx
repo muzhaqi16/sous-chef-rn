@@ -12,6 +12,7 @@ import {
   expiryWhen,
   freezeMove,
   frozenDuration,
+  isDueCheck,
   readExpiry,
   type ExpiryReading,
 } from '#domain/expiry';
@@ -39,10 +40,14 @@ function expiryColumnOf(
     };
   }
   const header =
-    expiry.state === 'passed'
-      ? t('labels.expired')
-      : expiry.state === 'check'
+    expiry.state === 'passed' && expiry.frozen
+      ? t('labels.pastItsBest')
+      : isDueCheck(expiry)
       ? t('labels.expiryDueCheck')
+      : expiry.state === 'passed'
+      ? t('labels.expired')
+      : expiry.frozen
+      ? t('labels.bestQuality')
       : t('pantryItemDetail.expiring');
   return { header, value: expiryWhen(expiry, t) };
 }
@@ -63,15 +68,22 @@ interface PantryItemQuantitySectionProps {
   quantityText: string | null;
   /** Moves the stack to the freezer; absent for someone who may not edit it. */
   onFreeze?: () => void;
+  /** Asks how much longer the stack is good for; absent as `onFreeze` is. */
+  onStillGood?: () => void;
 }
 
 /** The item's name and amount, where it is kept, and how long it has left. */
 export const PantryItemQuantitySection: React.FC<
   PantryItemQuantitySectionProps
-> = ({ item, quantityText, onFreeze }) => {
+> = ({ item, quantityText, onFreeze, onStillGood }) => {
   const { t } = useTranslation('pantry');
   const today = useToday();
-  const reading = readExpiry(item.expiresOn, item.expiryKind, today);
+  const reading = readExpiry(
+    item.expiresOn,
+    item.expiryKind,
+    today,
+    item.storageState === 'FROZEN',
+  );
   const expiry = expiryColumnOf(reading, t);
   const freeze = freezeMove(item, today);
   const storageState = formatStorageState(item.storageState, t);
@@ -131,6 +143,15 @@ export const PantryItemQuantitySection: React.FC<
           </View>
         </View>
       </DetailSection>
+      {reading && reading.days <= 0 && item.heldQuantity > 0 && onStillGood ? (
+        <Button
+          title={t('pantryScreen.stockCheckStillGood')}
+          icon="checkmark-done-outline"
+          variant="outline"
+          onPress={onStillGood}
+          testID={pantryTestIDs.itemStillGoodButton}
+        />
+      ) : null}
       {freeze && onFreeze ? (
         <Button
           title={t('freeze.suggestion', {

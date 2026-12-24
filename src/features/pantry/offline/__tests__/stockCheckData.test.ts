@@ -7,7 +7,7 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import type { StackAnswer } from '#features/pantry/domain/stockCheck';
-import { useRecordStockCheck, useStacksToCheck } from '../stockCheckData';
+import { useRecordStockCheck, useStacksLeftToCheck } from '../stockCheckData';
 import type { RecordedCheck } from '../stockCheckData';
 
 /** The kitchen's eggs, as the server holds them at `version`. */
@@ -21,7 +21,7 @@ const kitchen = (version: number) =>
 const checkOn = (server: EdgeServer) =>
   renderHookOnDevice(
     () => ({
-      stacks: useStacksToCheck(['eggs']),
+      stacks: useStacksLeftToCheck(['eggs']),
       record: useRecordStockCheck(),
     }),
     { seed: [kitchen(4)], link: server.link },

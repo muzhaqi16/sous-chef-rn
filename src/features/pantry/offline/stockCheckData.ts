@@ -3,6 +3,7 @@
  * what the person sees of it, and the write that records what was found
  * against the version each was answered at.
  */
+import { and, eq, gt, isNull, or } from 'drizzle-orm';
 import { openSeen, see } from '#apollo/pendingWrites/seen';
 import {
   useLocalWrite,
@@ -13,6 +14,7 @@ import { refusalOfMember } from '#apollo/utils/refusal';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import {
   PANTRY_ITEM_TABLE,
+  pantryItemBatchRows,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import type {
@@ -23,10 +25,15 @@ import type {
 import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { heldRow, useRows } from '#replica/useRow';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import { unnamedUnit } from '#apollo/utils/unnamedUnit';
-import type { PantryStockCheckEntryInput } from '#graphql/generated/schemaTypes';
+import {
+  BatchStatus,
+  type PantryStockCheckEntryInput,
+} from '#graphql/generated/schemaTypes';
 import {
   measureIn,
   type UnitIndex,
@@ -88,14 +95,34 @@ export function useStacksLeftToCheck(
   );
 }
 
-/** The stacks of `ids`, live, in that order; null where the device holds none whole. */
-export function useStacksToCheck(
-  ids: readonly string[],
-): (StackToCheck | null)[] {
-  const units = useUnitIndex();
-  return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
-    stack ? toStackToCheck(stack, units) : null,
+/** Whether a stack holds an active package that has no date, or one to come. */
+export function holdsLaterPackage(pantryItemId: string, today: string) {
+  const store = heldReplica();
+  if (!store) return false;
+  const { expiresOn, status } = pantryItemBatchRows;
+  return (
+    rowDb(store)
+      .select({ id: pantryItemBatchRows.id })
+      .from(pantryItemBatchRows)
+      .where(
+        and(
+          eq(pantryItemBatchRows.pantryItemId, pantryItemId),
+          eq(status, BatchStatus.Active),
+          or(isNull(expiresOn), gt(expiresOn, today)),
+        ),
+      )
+      .limit(1)
+      .all().length > 0
   );
+}
+
+/** Reads a stack as the device holds it now; null when not held whole. */
+export function useReadStackToCheck(): (id: string) => StackToCheck | null {
+  const units = useUnitIndex();
+  return id => {
+    const stack = heldRow(PANTRY_ITEM_TABLE, id);
+    return stack ? toStackToCheck(stack, units) : null;
+  };
 }
 
 /**

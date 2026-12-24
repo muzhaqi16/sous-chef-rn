@@ -21,6 +21,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useFreezeStack } from '#features/pantry/hooks/useFreezeStack';
+import { useStillGood } from '#features/pantry/hooks/useStillGood';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
@@ -380,6 +381,7 @@ const FilteredPantryItemsContent: React.FC<
     listPermissions.resolved && !listPermissions.canAddItems;
   const showCart = !listRefusesAdds;
   const freezeStack = useFreezeStack();
+  const askStillGood = useStillGood();
   const { canEditItems } = usePantryPermissions();
 
   const actions = {
@@ -391,6 +393,7 @@ const FilteredPantryItemsContent: React.FC<
       onItemFreeze: (id: string) => {
         void freezeStack(id);
       },
+      onItemStillGood: askStillGood,
     }),
   };
 

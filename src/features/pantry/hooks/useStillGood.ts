@@ -1,45 +1,84 @@
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useToday } from '#hooks/app/useToday';
 import { alertService } from '#services/alertService';
-import { translateIn } from '#i18n';
-import { stillGoodMove } from '#domain/expiry';
+import { toastService } from '#services/toastService';
+import { useTranslation } from '#i18n';
+import { addDaysToKey } from '#domain/dateKey';
+import { daysUntilExpiry, spanOf, stillGoodMove } from '#domain/expiry';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
-import { useStacksToCheck } from '#features/pantry/offline/stockCheckData';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
+import {
+  holdsLaterPackage,
+  useReadStackToCheck,
+} from '#features/pantry/offline/stockCheckData';
 
-const t = translateIn('pantry');
+/** A few more days, or another week. */
+const EXTRA_DAYS = [3, 7];
 
 /**
- * Vouches for a stack whose date has come, answering it as a stock check reads
- * it, from the same row the screen shows: the date moves on, as a guess.
- * Absent with `pantryTrackingFoundation` off.
+ * Asks how much longer a stack whose date has come is good for, and moves the
+ * date on. The API's step moves only the packages that are due; a day count is
+ * a date edit, which moves them all, so a stack with a later package has only
+ * the step. Absent with `pantryTrackingFoundation` off.
  */
-export function useStillGood(itemId: string): (() => void) | undefined {
+export function useStillGood(): ((pantryItemId: string) => void) | undefined {
+  const { t } = useTranslation('pantry');
   const enabled = useFeatureFlag('pantryTrackingFoundation');
   const answerStockCheck = useStockCheckAnswer();
-  const [shown] = useStacksToCheck([itemId]);
+  const { updatePantryItem } = useUpdatePantryItem();
+  const readStack = useReadStackToCheck();
   const today = useToday();
 
-  const confirmStillGood = async () => {
-    const move = shown ? stillGoodMove(shown, today) : null;
-    if (!shown || !move) return;
-    const { refused } = await answerStockCheck([
-      {
-        row: {
-          id: shown.id,
-          pantryId: shown.pantryId,
-          seen: shown.seen,
-          name: shown.name,
-          stillGood: move,
-        },
-        choice: { answer: 'STILL_GOOD' },
-      },
-    ]);
-    const [first] = refused;
-    if (first) alertService.alert(t('labels.error'), first.why);
-  };
-
   if (!enabled) return undefined;
-  return () => {
-    void confirmStillGood();
+
+  return pantryItemId => {
+    const stack = readStack(pantryItemId);
+    if (!stack?.expiresOn || daysUntilExpiry(stack.expiresOn, today) > 0) {
+      return;
+    }
+    const { name } = stack;
+    const move = stillGoodMove(stack, today);
+    const step = move && daysUntilExpiry(move.expiresOn, today);
+
+    const vouch = async (): Promise<boolean> => {
+      const { refused, unsent } = await answerStockCheck([
+        {
+          row: { ...stack, stillGood: move },
+          choice: { answer: 'STILL_GOOD' },
+        },
+      ]);
+      const [first] = refused;
+      if (first) alertService.alert(t('labels.error'), first.why);
+      return !first && unsent.length === 0;
+    };
+    const extend = async (days: number) => {
+      const stands =
+        days === step
+          ? await vouch()
+          : await updatePantryItem(pantryItemId, {
+              expiresOn: addDaysToKey(today, days),
+            });
+      if (!stands) return;
+      toastService.success(
+        t('stillGood.done', { name, duration: spanOf(days, t) }),
+      );
+    };
+
+    const extra = holdsLaterPackage(pantryItemId, today) ? [] : EXTRA_DAYS;
+    const choices = [...new Set([...extra, ...(step ? [step] : [])])].sort(
+      (a, b) => a - b,
+    );
+    alertService.alert(t('stillGood.title'), t('stillGood.body'), [
+      ...choices.map(days => ({
+        text:
+          days === step
+            ? t('stillGood.suggested', { duration: spanOf(days, t) })
+            : spanOf(days, t),
+        onPress: () => {
+          void extend(days);
+        },
+      })),
+      { text: t('labels.cancel'), style: 'cancel' },
+    ]);
   };
 }
