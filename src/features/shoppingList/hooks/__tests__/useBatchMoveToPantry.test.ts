@@ -91,6 +91,8 @@ interface Move {
   respond?: (server: EdgeServer) => EdgeServer;
   /** The bought lines on screen. */
   onScreen?: string[];
+  /** Whether the person may take lines off the list. */
+  canRemoveItems?: boolean;
   listId?: string;
 }
 
@@ -105,6 +107,7 @@ async function moveAll({
       },
     }),
   onScreen = ['line-1'],
+  canRemoveItems = true,
   listId = 'list-1',
 }: Move = {}) {
   const server = respond(new EdgeServer());
@@ -114,6 +117,7 @@ async function moveAll({
       useBatchMoveToPantry({
         currentListId: listId || undefined,
         purchasedItems: onScreen.map(id => ({ id })),
+        canRemoveItems,
         onSuccess,
       }),
     { seed: [anAccount({ id: 'user-1' })], link: server.link },
@@ -145,27 +149,36 @@ describe('moving every bought line to the pantry', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('sends the list, the day, and a pantry id of its own for each line on screen', async () => {
-    const { sent } = await moveAll({ onScreen: ['line-1', 'line-2'] });
+  it.each([
+    { may: 'may', canRemoveItems: true },
+    { may: 'may not', canRemoveItems: false },
+  ])(
+    'sends the list, the day, and a pantry id of its own for each line on screen, for a person who $may take lines off',
+    async ({ canRemoveItems }) => {
+      const { sent } = await moveAll({
+        onScreen: ['line-1', 'line-2'],
+        canRemoveItems,
+      });
 
-    const [variables] = sent;
-    expect(variables).toMatchObject({
-      input: {
-        shoppingListId: 'list-1',
-        today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        shouldRemoveFromList: true,
-        lines: [
-          expect.objectContaining({ shoppingListItemId: 'line-1' }),
-          expect.objectContaining({ shoppingListItemId: 'line-2' }),
-        ],
-      },
-    });
-    const input: unknown = variables?.input;
-    const ids = new Set(
-      (isMoveInput(input) ? input.lines : []).map(line => line.pantryItemId),
-    );
-    expect(ids.size).toBe(2);
-  });
+      const [variables] = sent;
+      expect(variables).toMatchObject({
+        input: {
+          shoppingListId: 'list-1',
+          today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          shouldRemoveFromList: canRemoveItems,
+          lines: [
+            expect.objectContaining({ shoppingListItemId: 'line-1' }),
+            expect.objectContaining({ shoppingListItemId: 'line-2' }),
+          ],
+        },
+      });
+      const input: unknown = variables?.input;
+      const ids = new Set(
+        (isMoveInput(input) ? input.lines : []).map(line => line.pantryItemId),
+      );
+      expect(ids.size).toBe(2);
+    },
+  );
 
   it.each([
     [
@@ -404,6 +417,7 @@ describe('the lines and the pantry, as the move shows them', () => {
         mover: useBatchMoveToPantry({
           currentListId: 'list-1',
           purchasedItems: [{ id: 'line-1' }, { id: 'line-2' }],
+          canRemoveItems: true,
         }),
         stacks: usePantryItemsIn('pantry-1'),
         lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
@@ -458,6 +472,7 @@ describe('the lines and the pantry, as the move shows them', () => {
         mover: useBatchMoveToPantry({
           currentListId: 'list-1',
           purchasedItems: [{ id: 'line-1' }, { id: 'line-3' }],
+          canRemoveItems: true,
         }),
         stacks: usePantryItemsIn('pantry-1'),
         lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
@@ -494,6 +509,7 @@ describe('the lines and the pantry, as the move shows them', () => {
         mover: useBatchMoveToPantry({
           currentListId: 'list-1',
           purchasedItems: [{ id: 'line-1' }, { id: 'line-2' }],
+          canRemoveItems: true,
         }),
         stacks: usePantryItemsIn('pantry-1'),
         lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
@@ -528,6 +544,7 @@ describe('the lines and the pantry, as the move shows them', () => {
         mover: useBatchMoveToPantry({
           currentListId: 'list-1',
           purchasedItems: [{ id: 'line-1' }],
+          canRemoveItems: true,
         }),
         stacks: usePantryItemsIn('pantry-1'),
         packages: usePantryItemBatches('milk'),
@@ -588,6 +605,7 @@ describe('the lines and the pantry, as the move shows them', () => {
         useBatchMoveToPantry({
           currentListId: 'list-2',
           purchasedItems: [{ id: 'line-9' }],
+          canRemoveItems: true,
         }),
       {
         seed: [

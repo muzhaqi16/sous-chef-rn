@@ -187,6 +187,7 @@ export const ShoppingListMainContent: React.FC<
 
   // Get current user for permission calculations
   const user = useUser();
+  const permissions = useShoppingListPermissions(currentListDetails, user?.id);
 
   // --- Actions Hook ---
   const { handleTogglePurchase, handleDeleteItem, handleClearLines } =
@@ -216,7 +217,11 @@ export const ShoppingListMainContent: React.FC<
   // --- Batch Move to Pantry Hook ---
   const toPutAway = rawPurchasedItems.filter(awaitsPantry);
   const { batchMoveToPantry, loading: batchMoveToPantryLoading } =
-    useBatchMoveToPantry({ currentListId, purchasedItems: toPutAway });
+    useBatchMoveToPantry({
+      currentListId,
+      purchasedItems: toPutAway,
+      canRemoveItems: permissions.canRemoveItems,
+    });
 
   // --- Selector Hook ---
   const {
@@ -263,7 +268,6 @@ export const ShoppingListMainContent: React.FC<
     rawUnpurchasedItems.length > 0 || rawPurchasedItems.length > 0,
   );
 
-  const permissions = useShoppingListPermissions(currentListDetails, user?.id);
   const networkWithheld = useIsApiUnavailable();
 
   // One declaration of this screen's tab header. The no-lists branch has no list

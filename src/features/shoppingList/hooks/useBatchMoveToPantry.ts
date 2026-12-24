@@ -22,6 +22,8 @@ interface UseBatchMoveToPantryOptions {
    * exactly the lines the confirmation counts.
    */
   purchasedItems: readonly { id: string }[];
+  /** Whether the person may take lines off the list; else the moved ones stay. */
+  canRemoveItems: boolean;
   onSuccess?: () => void;
 }
 
@@ -33,6 +35,7 @@ interface UseBatchMoveToPantryReturn {
 export function useBatchMoveToPantry({
   currentListId,
   purchasedItems,
+  canRemoveItems,
   onSuccess,
 }: UseBatchMoveToPantryOptions): UseBatchMoveToPantryReturn {
   const { t } = useTranslation('shoppingList');
@@ -79,7 +82,7 @@ export function useBatchMoveToPantry({
             shoppingListId: currentListId,
             lines: chunk,
             today,
-            shouldRemoveFromList: true,
+            shouldRemoveFromList: canRemoveItems,
           },
         },
         { now },
