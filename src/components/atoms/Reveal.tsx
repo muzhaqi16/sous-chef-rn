@@ -45,6 +45,9 @@ export const Reveal: React.FC<RevealProps> = ({ open, onRest, children }) => {
   // Laid-out content stays through the close, so it shrinks away rather than
   // vanishing; the close's timer releases it, and the next open grows anew.
   const [laidOut, setLaidOut] = useState(open);
+  // Each close ends the content's mount, even one an open lands with: a view
+  // that stays reports no layout again, and would stay at no height.
+  const [closes, setCloses] = useState(0);
   const [resting, setResting] = useState(open);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -63,6 +66,7 @@ export const Reveal: React.FC<RevealProps> = ({ open, onRest, children }) => {
       setLaidOut(false);
       setContentHeight(null);
       setStartedOpen(false);
+      setCloses(count => count + 1);
     }, motion.timing.STANDARD);
     return () => clearTimeout(timer);
   }, [open]);
@@ -92,7 +96,7 @@ export const Reveal: React.FC<RevealProps> = ({ open, onRest, children }) => {
       ]}
       pointerEvents={open ? 'auto' : 'none'}
     >
-      <View style={sizing} onLayout={measure}>
+      <View key={closes} style={sizing} onLayout={measure}>
         {children}
       </View>
     </Animated.View>
