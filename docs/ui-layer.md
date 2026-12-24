@@ -375,7 +375,7 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
 - **A node Reanimated animates takes a themed style like any other.** Its
   Unistyles values follow a theme change, as do its descendants'
   (react-native-unistyles 3.9.1, react-native-reanimated 4.8.1; Android
-  emulator, iOS unchecked; no probe). A worklet reads the theme through
+  emulator and iOS simulator; no probe). A worklet reads the theme through
   `useAnimatedTheme` only when it animates between theme values.
 - **`useAnimatedTheme` from `#hooks/ui/useAnimatedTheme`.** Unistyles' own
   hook stops listening while a paused screen is hidden and never reads the

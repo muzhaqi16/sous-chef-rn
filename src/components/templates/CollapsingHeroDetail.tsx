@@ -17,7 +17,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
-import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { commonStyles } from '#styles/commonStyles';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
@@ -48,10 +47,6 @@ const BarFill: React.FC<{
   scrollY: SharedValue<number>;
   solidAt: number | null;
 }> = ({ scrollY, solidAt }) => {
-  const animatedTheme = useAnimatedTheme();
-  const surfaceStyle = useAnimatedStyle(() => ({
-    backgroundColor: animatedTheme.get().colors.background,
-  }));
   const fadeStyle = useAnimatedStyle(() => {
     if (solidAt === null) return { opacity: 1 };
     return {
@@ -64,10 +59,7 @@ const BarFill: React.FC<{
     };
   });
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.barFill, surfaceStyle, fadeStyle]}
-    />
+    <Animated.View pointerEvents="none" style={[styles.barFill, fadeStyle]} />
   );
 };
 
@@ -262,14 +254,13 @@ const styles = StyleSheet.create(theme => ({
   contentCardNoHero: {
     marginTop: 0,
   },
-
-  // Themed values are in `BarFill`'s own animated style.
   barFill: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
+    backgroundColor: theme.colors.background,
   },
   refreshRow: {
     position: 'absolute',

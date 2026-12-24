@@ -456,10 +456,6 @@ const BannerLetter: React.FC<BannerLetterProps> = ({
   letterClock,
   animatedTheme,
 }) => {
-  const typeStyle = useAnimatedStyle(() => ({
-    ...animatedTheme.get().type[role],
-  }));
-
   const motionStyle = useAnimatedStyle(() => {
     const time = letterClock.get();
     const half = time >= HALF_MS ? 1 : 0;
@@ -488,7 +484,9 @@ const BannerLetter: React.FC<BannerLetterProps> = ({
   });
 
   return (
-    <Animated.Text style={[componentStyles.letter, typeStyle, motionStyle]}>
+    <Animated.Text
+      style={[componentStyles.letter, componentStyles[role], motionStyle]}
+    >
       {char}
     </Animated.Text>
   );
@@ -738,4 +736,7 @@ const componentStyles = StyleSheet.create(theme => ({
   letter: {
     color: COLORS.bannerText,
   },
+  // Keyed by `LetterRole`.
+  label: { ...theme.type.label },
+  bodyStrong: { ...theme.type.bodyStrong },
 }));

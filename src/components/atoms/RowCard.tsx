@@ -6,11 +6,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
-  useAnimatedStyle,
   type CSSTransitionProperties,
 } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
-import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
 import { createValueContext } from '#hooks/utils/createValueContext';
 import { motion } from '#theme/motion';
@@ -49,19 +47,10 @@ const FADE: CSSTransitionProperties = {
 const HighlightTint: React.FC<{ lit: boolean }> = ({ lit }) => {
   // Reanimated's CSS transitions ignore reduce motion.
   const motionEnabled = useMotionEnabled();
-  const animatedTheme = useAnimatedTheme();
-  const tintThemeStyle = useAnimatedStyle(() => ({
-    backgroundColor: animatedTheme.get().colors.primaryLight,
-  }));
   return (
     <Animated.View
       testID={kitTestIDs.rowCardTint}
-      style={[
-        tintStyles.tint,
-        tintThemeStyle,
-        lit ? LIT : UNLIT,
-        motionEnabled ? FADE : null,
-      ]}
+      style={[styles.tint, lit ? LIT : UNLIT, motionEnabled ? FADE : null]}
     />
   );
 };
@@ -98,7 +87,7 @@ export const RowCard: React.FC<RowCardProps> = ({
   </View>
 );
 
-const tintStyles = StyleSheet.create({
+const styles = StyleSheet.create(theme => ({
   tint: {
     position: 'absolute',
     top: 0,
@@ -106,10 +95,8 @@ const tintStyles = StyleSheet.create({
     right: 0,
     bottom: 0,
     pointerEvents: 'none',
+    backgroundColor: theme.colors.primaryLight,
   },
-});
-
-const styles = StyleSheet.create(theme => ({
   card: {
     marginBottom: theme.layout.rowGap,
     backgroundColor: theme.colors.surface,
