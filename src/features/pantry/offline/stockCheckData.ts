@@ -12,15 +12,18 @@ import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { refusalOfMember } from '#apollo/utils/refusal';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import {
+  PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
+import { storageOf } from '#entities/pantryItem/stockRows';
 import type {
   StackAnswer,
   StackToCheck,
   StockCheckChoice,
 } from '#features/pantry/domain/stockCheck';
+import { daysUntilExpiry, type StillGoodMove } from '#domain/expiry';
 import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
@@ -39,6 +42,7 @@ import {
   recordPantryStockCheckWrite,
   type StockCheckInputs,
 } from './localWrites';
+import { packagesSeenOf } from './pantryData';
 
 /** A stack to ask about; null until the device holds the unit it is in. */
 const toStackToCheck = (
@@ -73,7 +77,10 @@ const checkOf = (
   stillGoodStepDays: stack.stillGoodStepDays,
   stillGoodKind: stack.stillGoodKind,
   shelfLifeDays: stack.item.shelfLifeDays,
-  isKeptFrozen: isKeptFrozen(stack),
+  isKeptFrozen: isKeptFrozen({
+    ...storageOf(stack),
+    wasPastDateWhenFrozen: stack.wasPastDateWhenFrozen,
+  }),
   seen: see(stack),
 });
 
@@ -119,19 +126,48 @@ const heldAfter = (choice: StockCheckChoice): number | null => {
   }
 };
 
+/** Whether a Still good moves one package alone, whose own step is the stack's. */
+function movesOnePackage(id: string, today: string): boolean {
+  if (heldRow(PANTRY_ITEM_TABLE, id)?.activeBatchCount === 1) return true;
+  const due = (packagesSeenOf(id) ?? []).filter(batchId => {
+    const expiresOn = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId)?.expiresOn;
+    return !!expiresOn && expiresOn <= today;
+  });
+  return due.length === 1;
+}
+
+/** The most days the API lets one answer give. */
+const MAX_STILL_GOOD_DAYS = 365;
+
+/**
+ * The days a Still good states, null for the API's own step. That doubles on
+ * each repeat, but each package moves by its own: with several due, the days
+ * the person read are stated for them all.
+ */
+function stillGoodDaysOf(
+  id: string,
+  { statedDays, expiresOn }: StillGoodMove,
+  today: string,
+): number | null {
+  if (statedDays !== null || movesOnePackage(id, today)) return statedDays;
+  const days = daysUntilExpiry(expiresOn, today);
+  return days <= MAX_STILL_GOOD_DAYS ? days : null;
+}
+
 /**
  * What one answer sends, against the version its stack was answered at. "Some
  * left" is counted in the stack's own unit, what its packages hold in theirs;
  * null where the device holds no unit to state the count in.
  */
-function entryOf({
-  id,
-  version,
-  stillGood,
-  choice,
-}: Pick<StackAnswer, 'id' | 'stillGood' | 'choice'> & {
-  version: number;
-}): PantryStockCheckEntryInput | null {
+function entryOf(
+  {
+    id,
+    version,
+    stillGood,
+    choice,
+  }: Pick<StackAnswer, 'id' | 'stillGood' | 'choice'> & { version: number },
+  today: string,
+): PantryStockCheckEntryInput | null {
   const entry = { pantryItemId: id, answer: choice.answer, version };
   switch (choice.answer) {
     case 'SOME_LEFT': {
@@ -149,10 +185,10 @@ function entryOf({
     }
     case 'THREW_OUT':
       return { ...entry, wasteReason: choice.reason };
-    case 'STILL_GOOD':
-      return stillGood?.statedDays
-        ? { ...entry, stillGoodDays: stillGood.statedDays }
-        : entry;
+    case 'STILL_GOOD': {
+      const days = stillGood && stillGoodDaysOf(id, stillGood, today);
+      return days === null ? entry : { ...entry, stillGoodDays: days };
+    }
     case 'STILL_HAVE':
     case 'USED_UP':
     default:
@@ -197,7 +233,7 @@ export function useRecordStockCheck() {
       );
       return { sent: false, refused: [] };
     }
-    const entries = locked.flatMap(answer => entryOf(answer) ?? []);
+    const entries = locked.flatMap(answer => entryOf(answer, today) ?? []);
     if (entries.length < locked.length) {
       await unnamedUnit({
         ...settle,

@@ -4,7 +4,7 @@
  */
 import type { ApolloCache } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   useLocalWrite,
@@ -35,6 +35,7 @@ import { localStorageLocation } from '#entities/storageLocation/localStorageLoca
 import { figureIn, unitIndexIn, unitRef } from '#entities/unit/unitData';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
+import { serverRowOf } from '#replica/serverState';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import type {
   PackageSizeCorrectionInput,
@@ -415,28 +416,36 @@ function shownFields(
 }
 
 /**
- * The packages a date edit dates: those the person sees, so one added since
- * keeps its own. Unnamed, so every one, where the device does not hold them all.
+ * The packages in use a person sees of a stack, for a date edit to date, so one
+ * added since keeps its own. Null, so every one, where the device does not hold
+ * them all: judged by the server's copies, as a use or restock still waiting
+ * moves the stack's count and makes no package.
  */
-function datedPackagesOf({
-  id,
-  activeBatchCount,
-}: PantryItemRow): Pick<FieldsInput, 'expiresOnBatchIds'> {
+export function packagesSeenOf(pantryItemId: string): readonly string[] | null {
   const store = heldReplica();
-  if (!store) return {};
+  const stated = store && serverRowOf(store, PANTRY_ITEM_TABLE, pantryItemId);
+  if (!stated) return null;
   const held = rowDb(store)
-    .select({ id: pantryItemBatchRows.id })
+    .select({ id: pantryItemBatchRows.id, status: pantryItemBatchRows.status })
     .from(pantryItemBatchRows)
-    .where(
-      and(
-        eq(pantryItemBatchRows.pantryItemId, id),
-        eq(pantryItemBatchRows.status, BatchStatus.Active),
-      ),
-    )
+    .where(eq(pantryItemBatchRows.pantryItemId, pantryItemId))
     .all();
-  return held.length > 0 && held.length === activeBatchCount
-    ? { expiresOnBatchIds: held.map(batch => batch.id) }
-    : {};
+  const statedInUse = held.filter(
+    ({ id }) =>
+      serverRowOf(store, PANTRY_ITEM_BATCH_TABLE, id)?.status ===
+      BatchStatus.Active,
+  );
+  if (statedInUse.length !== stated.activeBatchCount) return null;
+  const inUse = held.filter(({ status }) => status === BatchStatus.Active);
+  return inUse.length > 0 ? inUse.map(({ id }) => id) : null;
+}
+
+/** What an edit knows beyond the changes themselves. */
+interface EditContext {
+  /** What undoing a freeze shows until the server restores the same dates. */
+  readonly datesBefore?: DatesBeforeFreeze;
+  /** `packagesSeenOf` as a form opened; read as the edit is made unless given. */
+  readonly packagesSeen?: readonly string[] | null;
 }
 
 /** An edit of a stack's own fields; one that changes nothing stands unsent. */
@@ -451,14 +460,11 @@ export function useUpdatePantryItem() {
   };
   const update = useLocalWrite(updatePantryItemWrite, settle);
 
-  /**
-   * Resolves whether the edit stands or waits to be sent. `datesBefore` is what
-   * undoing a freeze shows until the server restores the same dates.
-   */
+  /** Resolves whether the edit stands or waits to be sent. */
   const updatePantryItem = async (
     id: string,
     changes: PantryItemChanges,
-    datesBefore?: DatesBeforeFreeze,
+    { datesBefore, packagesSeen = packagesSeenOf(id) }: EditContext = {},
   ): Promise<boolean> => {
     const sizeChanged =
       changes.netWeight !== undefined || changes.netWeightUnitId === null;
@@ -499,7 +505,8 @@ export function useUpdatePantryItem() {
       {
         input: {
           ...input,
-          ...(changes.expiresOn !== undefined && datedPackagesOf(stack)),
+          ...(changes.expiresOn !== undefined &&
+            packagesSeen && { expiresOnBatchIds: [...packagesSeen] }),
           id,
           version: stack.version,
         },

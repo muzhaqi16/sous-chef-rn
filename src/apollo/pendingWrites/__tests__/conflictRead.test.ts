@@ -145,9 +145,10 @@ describe('conflictOutcome', () => {
 
 describe('the changed fields of a shopping edit', () => {
   it('states a tick in the row’s own shape', () => {
-    const changed = updateShoppingListItemWrite.write.conflict?.changed({
-      purchase: { listId: 'list-1', isPurchased: true, now: 'now' },
-    });
+    const changed = updateShoppingListItemWrite.write.conflict?.changed(
+      { purchase: { listId: 'list-1', isPurchased: true, now: 'now' } },
+      {},
+    );
 
     expect(
       conflictOutcome(

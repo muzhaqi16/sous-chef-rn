@@ -17,9 +17,10 @@ import {
   type EditedStack,
 } from '#entities/pantryItem/domain/editedAmount';
 import {
-  leavesFreezer,
+  isInFreezer,
   type PantryItem,
 } from '#entities/pantryItem/domain/pantryItem';
+import { storageNowOf } from '#entities/pantryItem/pantryItemData';
 import {
   useUpdatePantryItem,
   useUpdatePantryItemQuantity,
@@ -35,12 +36,17 @@ import { runUnitChange, type UnitChangeField } from './unitChangeFlow';
 const t = translateIn('pantry');
 
 type StackToEdit = EditedStack &
-  Pick<PantryItem, 'name' | 'storageState' | 'heldQuantity'>;
+  Pick<
+    PantryItem,
+    'name' | 'storageState' | 'storageLocationType' | 'heldQuantity'
+  >;
 
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
   currentPantryId: string | undefined | null;
   existingPantryItem: StackToEdit | null;
+  /** The packages the form opened on, which a date set in it is for. */
+  packagesSeen?: readonly string[] | null | undefined;
   dirtyFields: PantryItemFormDirty;
   resolveUnitId: (id: string | null, symbol: string) => Promise<string | null>;
   /** Reports a problem the user can fix on the field it concerns. */
@@ -59,6 +65,17 @@ function packageSizeOf(values: PantryItemFormValues) {
   if (isNaN(netWeight) || netWeight <= 0 || !netWeightUnitId) return undefined;
   return { netWeight, netWeightUnitId };
 }
+
+/** Whether the save just made took food out of the freezer. */
+const takenOutToThaw = (itemId: string, before: StackToEdit): boolean => {
+  const now = storageNowOf(itemId);
+  return (
+    before.heldQuantity > 0 &&
+    isInFreezer(before) &&
+    now !== null &&
+    !isInFreezer(now)
+  );
+};
 
 interface EditWrites {
   updatePantryItem: ReturnType<typeof useUpdatePantryItem>['updatePantryItem'];
@@ -158,8 +175,9 @@ async function saveEdit(
 
   // After the amount: the edit locks at the version its answer left.
   const changes = pantryItemChanges(values, params.dirtyFields);
-  if (!(await updatePantryItem(itemId, changes))) return;
-  if (leavesFreezer(currentItem, changes)) {
+  const { packagesSeen } = params;
+  if (!(await updatePantryItem(itemId, changes, { packagesSeen }))) return;
+  if (takenOutToThaw(itemId, currentItem)) {
     toastService.info(t('freeze.thawed', { name: currentItem.name }), {
       detail: t('freeze.thawedTip'),
     });

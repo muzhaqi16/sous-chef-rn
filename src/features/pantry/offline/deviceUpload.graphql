@@ -1,0 +1,8 @@
+# A stack's cold as the account holds it, read before the upload freezes it.
+query PantryItemUploadState($id: ID!) {
+  pantryItem(id: $id) {
+    id
+    version
+    storageState
+  }
+}

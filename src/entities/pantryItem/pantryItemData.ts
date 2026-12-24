@@ -43,6 +43,7 @@ import type {
   PantryItem,
   PantryItemBatch,
   RankedUnit,
+  StackStorage,
   StackUnits,
 } from './domain/pantryItem';
 import type {
@@ -60,6 +61,7 @@ import {
 } from './pantryRows.generated';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
 import { inTrackingUnit } from './stock';
+import { storageOf } from './stockRows';
 import { todayKey } from '#utils/dateUtils';
 
 const measureOrNull = (
@@ -108,6 +110,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   stillGoodKind: row.stillGoodKind,
   storageLocationId: row.storageLocation?.id ?? null,
   storageLocationName: row.storageLocation?.name ?? null,
+  ...storageOf(row),
   fullPackages: row.stockBreakdown.fullPackages,
   activeBatchCount: row.activeBatchCount,
   netWeight: row.packageSize?.value ?? null,
@@ -116,7 +119,6 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   portionsPerTrackingUnit: row.portionsPerTrackingUnit,
   remainingPortions: row.remainingPortions?.value ?? null,
   brandName: row.brand?.name ?? null,
-  storageState: row.storageState,
   condition: row.condition,
   storageNotes: row.storageNotes,
   tags: row.tags,
@@ -585,6 +587,12 @@ export function pantryItemNamesNow(
 /** Whether the device holds the stack, read once with no watcher. */
 export const holdsPantryItem = (id: string): boolean =>
   heldRow(PANTRY_ITEM_TABLE, id) !== null;
+
+/** How cold a held stack is kept, read once with no watcher. */
+export const storageNowOf = (id: string): StackStorage | null => {
+  const row = heldRow(PANTRY_ITEM_TABLE, id);
+  return row && storageOf(row);
+};
 
 /** The stacks with a package opened, read once with no watcher. */
 export const heldOpenedStackIds = (): ReadonlySet<string> => {

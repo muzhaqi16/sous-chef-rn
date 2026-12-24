@@ -18,8 +18,9 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { RECIPE_TABLE } from '#entities/recipe/recipeRows.generated';
 import { FEATURE_DEVICE_UPLOADS } from '#features/registry.data';
+import { PantryItemUploadStateDocument } from '#features/pantry/offline/deviceUpload.generated';
 import { ShoppingListUploadStateDocument } from '#features/shoppingList/offline/deviceUpload.generated';
-import { ListStatus } from '#graphql/generated/schemaTypes';
+import { ListStatus, StorageState } from '#graphql/generated/schemaTypes';
 import type { SqlRow } from '#platform/ports';
 import { decodeRow, encodeRow, type RowTable } from '#replica/rowTables';
 import {
@@ -152,8 +153,9 @@ const SAMPLES: Partial<Record<PhoneMadeTable, readonly Sample[]>> = {
   ],
   meal_plan_item: [{}, { stated: { recipe: null } }],
   meal_template_item: [{}, { stated: { recipe: null } }],
+  pantry_item: [{}, { stated: { storageState: StorageState.Frozen } }],
   // One a restock states; one of another size, half used; one that joins the
-  // stack another package opened.
+  // stack another package opened; one in the freezer.
   pantry_item_batch: [
     { beside: { pantry_item: [rowOf(PANTRY_ITEM_TABLE)] } },
     {
@@ -169,6 +171,13 @@ const SAMPLES: Partial<Record<PhoneMadeTable, readonly Sample[]>> = {
             ...rowOf(PANTRY_ITEM_BATCH_TABLE, { ...NO_NOTES, batchNumber: 1 }),
             id: 'opening',
           },
+        ],
+      },
+    },
+    {
+      beside: {
+        pantry_item: [
+          rowOf(PANTRY_ITEM_TABLE, { storageState: StorageState.Frozen }),
         ],
       },
     },
@@ -200,6 +209,9 @@ const NEW_LIST = {
   budgetAmount: null,
 };
 
+/** The account's copy of a stack just created with food frozen past its date. */
+const NEW_STACK = { version: 1, storageState: StorageState.Refrigerated };
+
 /** The paths of `table`'s details that change what the upload sends. */
 async function pathsSent(
   name: PhoneMadeTable,
@@ -216,7 +228,8 @@ async function pathsSent(
       () => true,
       () => ({}),
     )
-    .answers(ShoppingListUploadStateDocument, { shoppingList: NEW_LIST });
+    .answers(ShoppingListUploadStateDocument, { shoppingList: NEW_LIST })
+    .answers(PantryItemUploadStateDocument, { pantryItem: NEW_STACK });
   deviceClient({ server, seed: [signedInFromThePhone()] });
 
   const requestsFor = async (

@@ -466,7 +466,12 @@ describe('discarding what has expired', () => {
     const phone = onThePhone(
       eggs(
         [
-          { id: 'old', quantity: 1, expiresOn: YESTERDAY },
+          {
+            id: 'old',
+            quantity: 1,
+            expiresOn: YESTERDAY,
+            wasPastDateWhenFrozen: true,
+          },
           {
             id: 'guess',
             quantity: 1,
@@ -476,7 +481,7 @@ describe('discarding what has expired', () => {
           { id: 'today', quantity: 1, expiresOn: TODAY },
           { id: 'fresh', quantity: 2, expiresOn: SOON },
         ],
-        { condition: 'EXPIRED' },
+        { condition: 'EXPIRED', wasPastDateWhenFrozen: true },
       ),
     );
 
@@ -487,6 +492,7 @@ describe('discarding what has expired', () => {
       quantity: 4,
       expiresOn: YESTERDAY,
       condition: 'GOOD',
+      wasPastDateWhenFrozen: false,
     });
     expect(inUse(phone)).toEqual([
       [1, YESTERDAY],

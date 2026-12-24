@@ -813,12 +813,13 @@ export class QueueManager {
     // The screen shows the server's row from here, whatever the outcome.
     pendingWrites.landRead({ ...row, __typename: conflict.typename });
 
+    const compared = conflict.compared?.(row) ?? row;
     const outcome = mutation.overwrites
       ? 'merge'
       : conflictOutcome(
-          conflict.changed(write.inputs),
+          conflict.changed(write.inputs, compared),
           write.inputs.baseline,
-          row,
+          compared,
         );
     if (outcome === 'clash') return undefined;
 

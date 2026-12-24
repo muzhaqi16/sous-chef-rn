@@ -104,19 +104,43 @@ it.each([
   expect(yogurt.alert).not.toHaveBeenCalled();
 });
 
-it('moves the date on as a guess, through a stock check, and says so', async () => {
-  const yogurt = pastDate();
-  await yogurt.pick(YES);
+it.each([
+  { held: 'one package, by its own step', packages: ['b1'], stated: {} },
+  {
+    held: 'two, by the days shown',
+    packages: ['b1', 'b2'],
+    stated: { stillGoodDays: 4 },
+  },
+])(
+  'moves the date on as a guess, through a stock check, and says so: $held',
+  async ({ packages, stated }) => {
+    const yogurt = pastDate({
+      batches: packages.map(id =>
+        aPantryItemBatch({ id, expiresOn: day(-1), expiryKind: 'LABEL' }),
+      ),
+    });
+    await yogurt.pick(YES);
 
-  expect(yogurt.stack()?.expiresOn).toBe(day(4));
-  expect(yogurt.stack()?.expiryKind).toBe('PERISHABLE_ESTIMATE');
-  expect(
-    yogurt.server.requestsFor(RecordPantryStockCheckDocument),
-  ).toHaveLength(1);
-  expect(toastService.success).toHaveBeenCalledWith(
-    t('stillGood.done', { name: 'Yogurt', duration: '4 days' }),
-  );
-});
+    expect(yogurt.stack()?.expiresOn).toBe(day(4));
+    expect(yogurt.stack()?.expiryKind).toBe('PERISHABLE_ESTIMATE');
+    const [check] = yogurt.server.requestsFor(RecordPantryStockCheckDocument);
+    expect(check?.input).toEqual(
+      expect.objectContaining({
+        entries: [
+          {
+            pantryItemId: 'yogurt',
+            answer: 'STILL_GOOD',
+            version: expect.any(Number),
+            ...stated,
+          },
+        ],
+      }),
+    );
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('stillGood.done', { name: 'Yogurt', duration: '4 days' }),
+    );
+  },
+);
 
 it('offers a few days or another week too, and sends the days picked', async () => {
   const cheese = pastDate({

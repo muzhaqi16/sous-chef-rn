@@ -43,7 +43,7 @@ export const isEstimateKind = (kind: ExpiryKind | null | undefined): boolean =>
 /**
  * A date `days` away, read by its kind. No kind (a date older than kinds, or a
  * reminder that names none) reads as stated, as the API counts it. Freezing
- * changes the words and tone, never the state, so the counts still agree.
+ * changes the words, never the state or the tone, so the counts still agree.
  */
 export const expiryFromDays = (
   days: number,
@@ -119,6 +119,10 @@ export const expiryAlert = (
   }
   return state === 'today' || state === 'soon' ? 'warning' : null;
 };
+
+/** Whether food may still be cooked: kept frozen, a passed date is only its best. */
+export const isStillUsable = (reading: ExpiryReading | null): boolean =>
+  reading?.frozen === true || expiryAlert(reading) !== 'danger';
 
 const estimated = (
   reading: ExpiryReading,

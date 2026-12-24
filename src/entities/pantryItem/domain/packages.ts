@@ -177,6 +177,23 @@ const KIND_ORDER = {
 const kindRank = (kind: ExpiryKind | null): number =>
   kind ? KIND_ORDER[kind] : KIND_ORDER.LONG_LIFE_ESTIMATE;
 
+/**
+ * The package a stack takes its date from: the soonest, of the surest kind
+ * where some share a date. Undefined when none is dated.
+ */
+export const soonestDated = <
+  T extends Pick<StockPackage, 'expiresOn' | 'expiryKind'>,
+>(
+  packages: readonly T[],
+): T | undefined =>
+  packages
+    .filter(pack => pack.expiresOn !== null)
+    .sort(
+      (a, b) =>
+        compareExpiry(a.expiresOn, b.expiresOn) ||
+        kindRank(a.expiryKind) - kindRank(b.expiryKind),
+    )[0];
+
 /** Their sum, or null when one of them has no figure. */
 const sumOf = (figures: readonly (number | null)[]): number | null => {
   let sum = 0;
@@ -209,13 +226,7 @@ function valueOf(packages: readonly StockPackage[]): Money | null {
 
 /** The stack its packages make: what it holds, its earliest date and its worth. */
 export function stackOf(packages: readonly StockPackage[]): PackagedStock {
-  const [earliest] = packages
-    .filter(pack => pack.expiresOn !== null)
-    .sort(
-      (a, b) =>
-        compareExpiry(a.expiresOn, b.expiresOn) ||
-        kindRank(a.expiryKind) - kindRank(b.expiryKind),
-    );
+  const earliest = soonestDated(packages);
   const total = (figure: (pack: StockPackage) => number) =>
     snapStock(packages.reduce((sum, pack) => sum + figure(pack), 0));
   return {

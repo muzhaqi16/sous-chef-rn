@@ -22,7 +22,7 @@ import {
 } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import type { BatchPricingSummary } from '#features/pantry/utils/summarizeBatchPricing';
-import { isDueCheck, readExpiry } from '#domain/expiry';
+import { expiryAlert, readExpiry } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
@@ -33,6 +33,7 @@ interface PantryDetailInfoProps {
     | 'expiresOn'
     | 'expiryKind'
     | 'storageState'
+    | 'storageLocationType'
     | 'wasPastDateWhenFrozen'
     | 'acquisitionMethod'
     | 'costPerUnit'
@@ -78,13 +79,13 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
   const expiry = readExpiry(item.expiresOn, item.expiryKind, useToday());
-  // Not said of a guess the page asks to check, or of frozen food only past its
-  // best.
-  const isOnlyDueCheck =
+  // The server marks a stack by its date alone, and frozen food past it is only
+  // past its best. A mark its date does not explain is a person's, and shows.
+  const isOnlyPastBest =
     item.condition === 'EXPIRED' &&
-    expiry !== null &&
-    (isDueCheck(expiry) || isKeptFrozen(item));
-  const conditionLabel = isOnlyDueCheck
+    isKeptFrozen(item) &&
+    expiryAlert(expiry) === 'danger';
+  const conditionLabel = isOnlyPastBest
     ? null
     : formatCondition(item.condition, t);
   const acquisitionLabel = formatAcquisitionMethod(item.acquisitionMethod, t);

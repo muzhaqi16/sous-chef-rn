@@ -277,9 +277,8 @@ function restack(
 ): void {
   const stack = edit.read(PANTRY_ITEM_TABLE, stackId);
   if (!stack) return;
-  const packages = activeOf(edit, stackId).map(batch =>
-    packageOf(stack, batch, units),
-  );
+  const active = activeOf(edit, stackId);
+  const packages = active.map(batch => packageOf(stack, batch, units));
   const stock = stackOf(packages);
   const inside: StackRow = {
     ...stack,
@@ -305,6 +304,7 @@ function restack(
     expiresOn: stock.expiresOn,
     expiryKind: stock.expiryKind,
     earliestBatchExpiresOn: stock.expiresOn,
+    wasPastDateWhenFrozen: active.some(batch => batch.wasPastDateWhenFrozen),
     totalCost: stock.value && totalOf(stock.value),
     // Over every package held, one part used counted whole, as the server's.
     unitCost:

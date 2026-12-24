@@ -6,7 +6,10 @@ import { expiryAlert, packageExpiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
+import {
+  isKeptFrozen,
+  type PantryItemBatch,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   usePantryItem,
   usePantryItemBatch,
@@ -89,7 +92,11 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
     batch.expiresOn,
     batch.expiryKind,
     today,
-    stack?.storageState === 'FROZEN' && !batch.wasPastDateWhenFrozen,
+    !!stack &&
+      isKeptFrozen({
+        ...stack,
+        wasPastDateWhenFrozen: batch.wasPastDateWhenFrozen,
+      }),
   );
   const isActive = batch.status === 'ACTIVE';
 

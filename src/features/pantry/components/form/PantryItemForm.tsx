@@ -83,6 +83,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
 
   const {
     existingPantryItem,
+    packagesSeen,
     isUnconfirmed,
     currentPantryId,
     storageLocations,
@@ -156,6 +157,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({ itemId }) => {
     itemId,
     currentPantryId,
     existingPantryItem,
+    packagesSeen,
     dirtyFields: dirtyFields,
     resolveUnitId,
     reportFieldError: (field, message) => {

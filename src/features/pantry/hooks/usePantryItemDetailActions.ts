@@ -1,4 +1,8 @@
-import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import {
+  isKeptFrozen,
+  type PantryItem,
+  type StackStorage,
+} from '#entities/pantryItem/domain/pantryItem';
 import { useState, useEffect } from 'react';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -34,7 +38,7 @@ import type {
 const t = translateIn('pantry');
 
 type PantryItemForActions =
-  | {
+  | (StackStorage & {
       id: string;
       /**
        * The item's OWN pantry, from its row, authoritative whatever pantry
@@ -55,9 +59,8 @@ type PantryItemForActions =
       activeBatchCount?: number | null;
       expiresOn?: string | null;
       expiryKind?: ExpiryKind | null;
-      storageState?: StorageState;
-      wasPastDateWhenFrozen?: boolean;
-    }
+      wasPastDateWhenFrozen: PantryItem['wasPastDateWhenFrozen'];
+    })
   | null
   | undefined;
 
@@ -235,9 +238,7 @@ export function usePantryItemDetailActions({
     const hasBatches = (item.activeBatchCount ?? 0) > 0;
     const reading = readExpiry(item.expiresOn, item.expiryKind, today);
     const dueCheck =
-      reading !== null &&
-      (isDueCheck(reading) ||
-        (item.storageState === 'FROZEN' && !item.wasPastDateWhenFrozen));
+      reading !== null && (isDueCheck(reading) || isKeptFrozen(item));
     const notation = resolveQuantityNotation(item.unit?.isDisplayedAsFraction);
     const amount = {
       quantity: formatQuantityForDisplay(item.quantity, { notation }),

@@ -782,6 +782,7 @@ describe('vouching for a stack past its date', () => {
               pantryItemId: 'pi1',
               answer: 'STILL_GOOD',
               version: 3,
+              stillGoodDays: 4,
             },
           ],
         }),

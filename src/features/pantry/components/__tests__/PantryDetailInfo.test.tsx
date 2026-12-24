@@ -16,6 +16,7 @@ const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 /** Two litres, bought, added on New Year's Day. */
 const LITRES: Item = {
   storageState: 'REFRIGERATED',
+  storageLocationType: null,
   wasPastDateWhenFrozen: false,
   quantity: 2,
   heldQuantity: 2,
@@ -88,17 +89,37 @@ describe('PantryDetailInfo', () => {
     expect(shown('$2.95')).toBe(true);
   });
 
+  // The server marks frozen food past its date too, which is only past its best.
   it.each([
-    { days: -1, expiryKind: 'PERISHABLE_ESTIMATE', said: false },
-    { days: -2, expiryKind: 'PERISHABLE_ESTIMATE', said: true },
-    { days: -1, expiryKind: 'LABEL', said: true },
+    { days: -1, expiryKind: 'PERISHABLE_ESTIMATE', kept: {}, said: true },
+    { days: -2, expiryKind: 'PERISHABLE_ESTIMATE', kept: {}, said: true },
+    { days: -1, expiryKind: 'LABEL', kept: {}, said: true },
+    {
+      days: -1,
+      expiryKind: 'LABEL',
+      kept: { storageState: 'FROZEN' },
+      said: false,
+    },
+    {
+      days: -1,
+      expiryKind: 'LABEL',
+      kept: { storageState: 'AMBIENT', storageLocationType: 'FREEZER' },
+      said: false,
+    },
+    {
+      days: 5,
+      expiryKind: 'LABEL',
+      kept: { storageState: 'FROZEN' },
+      said: true,
+    },
   ] as const)(
-    'says a $expiryKind date $days days away has expired: $said',
-    ({ days, expiryKind, said }) => {
+    'says food marked expired, $kept, its $expiryKind date $days days away, has expired: $said',
+    ({ days, expiryKind, kept, said }) => {
       showDetail({
         condition: 'EXPIRED',
         expiresOn: addDaysToKey(todayKey(), days),
         expiryKind,
+        ...kept,
       });
 
       expect(shown('Expired')).toBe(said);

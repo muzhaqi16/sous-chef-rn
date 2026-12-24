@@ -2,6 +2,7 @@ import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 import type { Typename } from '#apollo/utils/entityKey';
+import type { RowFields } from './conflictRead';
 
 /**
  * The row a write's input names, where it is not `input.id` as a
@@ -66,8 +67,10 @@ export interface ConflictRead<TInputs extends LocalInputs = LocalInputs> {
   typename: Typename;
   /** Asks the server for the row, by `id`: its one root field is the row. */
   query: DocumentNode;
-  /** What the write changed, in the row's own field names. */
-  changed: (inputs: TInputs) => Readonly<Record<string, unknown>>;
+  /** What the write changed, by the names `row` states it under. */
+  changed: (inputs: TInputs, row: RowFields) => RowFields;
+  /** The server's row to compare, where a write changes more than its fields. */
+  compared?: (row: RowFields) => RowFields;
 }
 
 /** Where a conflict's row is read from, which is all the kernel asks of it. */
@@ -92,7 +95,8 @@ export interface RegisteredWrite {
 
 /** A conflict read as the kernel holds it, whatever its inputs. */
 export interface RegisteredConflict extends ConflictRow {
-  changed(inputs: LocalInputs): Readonly<Record<string, unknown>>;
+  changed(inputs: LocalInputs, row: RowFields): RowFields;
+  compared?(row: RowFields): RowFields;
 }
 
 export type LocalWriteTable = Record<string, RegisteredWrite>;

@@ -12,6 +12,7 @@ import { theReference } from '#/test-utils/builders/reference';
 import {
   aPantry,
   aPantryItem,
+  aPantryItemBatch,
   type PantryItemSeed,
   type UnitSeed,
 } from '#/test-utils/builders/pantry';
@@ -245,13 +246,23 @@ describe('opening the form', () => {
 
 // A newer copy of the stack can land while the form is open. Re-seeding
 // during render updated every mounted field mid-render, which React refuses.
-it('re-seeds from a newer copy, keeping what the user typed', () => {
-  openForm({ stack: flour({ brand: 'Acme' }) });
+it('re-seeds from a newer copy, keeping what the user typed and the packages a date is for', async () => {
+  const dated = { expiresOn: '2099-01-10' };
+  const opened = aPantryItemBatch({ id: 'b1', ...dated });
+  openForm({ stack: flour({ brand: 'Acme', ...dated, batches: [opened] }) });
   fireEvent.changeText(field(t('itemForm.placeholderItemName')), 'Rye flour');
 
   act(() =>
     seedDevice(
-      pantryWith(flour({ version: 2, name: 'Bread flour', brand: 'Bakers' })),
+      pantryWith(
+        flour({
+          version: 2,
+          name: 'Bread flour',
+          brand: 'Bakers',
+          ...dated,
+          batches: [opened, aPantryItemBatch({ id: 'b2', ...dated })],
+        }),
+      ),
     ),
   );
 
@@ -265,6 +276,21 @@ it('re-seeds from a newer copy, keeping what the user typed', () => {
       String(message).includes('Cannot update a component'),
     );
   expect(renderPhaseUpdates).toEqual([]);
+
+  goTo('Storage');
+  fireEvent.press(
+    screen.getByLabelText(
+      t('a11y.clearField', { label: t('labels.expirationDate') }),
+    ),
+  );
+  await saveEdit();
+  expect(edits()).toEqual([
+    expect.objectContaining({
+      itemName: 'Rye flour',
+      expiresOn: null,
+      expiresOnBatchIds: ['b1'],
+    }),
+  ]);
 });
 
 describe('where it is kept', () => {
