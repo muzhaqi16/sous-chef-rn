@@ -117,3 +117,27 @@ it('moves the date on as a guess, through a stock check, and says so', async () 
     t('stillGood.done', { name: 'Yogurt', duration: '4 days' }),
   );
 });
+
+it('offers a few days or another week too, and sends the days picked', async () => {
+  const cheese = pastDate({
+    shelfLifeDays: 21,
+    stillGoodStepDays: 11,
+    stillGoodKind: 'PERISHABLE_ESTIMATE',
+  });
+  const offered = (days: string) => t('stillGood.confirm', { duration: days });
+  expect(cheese.ask().map(({ text }) => text)).toEqual([
+    offered('3 days'),
+    offered('7 days'),
+    offered('11 days'),
+    t('labels.cancel'),
+  ]);
+
+  await cheese.pick(offered('7 days'));
+
+  expect(cheese.stack()?.expiresOn).toBe(day(7));
+  expect(
+    cheese.server.requestsFor(RecordPantryStockCheckDocument),
+  ).toMatchObject([
+    { input: { entries: [{ answer: 'STILL_GOOD', stillGoodDays: 7 }] } },
+  ]);
+});

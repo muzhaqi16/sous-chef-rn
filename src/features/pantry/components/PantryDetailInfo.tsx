@@ -11,6 +11,7 @@ import {
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#domain/dateKey';
+import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { useMoney } from '#hooks/settings/useMoney';
 import {
@@ -31,6 +32,8 @@ interface PantryDetailInfoProps {
     | 'condition'
     | 'expiresOn'
     | 'expiryKind'
+    | 'storageState'
+    | 'wasPastDateWhenFrozen'
     | 'acquisitionMethod'
     | 'costPerUnit'
     | 'totalCost'
@@ -75,10 +78,12 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
   const expiry = readExpiry(item.expiresOn, item.expiryKind, useToday());
-  // The server calls a guess expired from its first day past; the page asks for
-  // a check that day.
+  // Not said of a guess the page asks to check, or of frozen food only past its
+  // best.
   const isOnlyDueCheck =
-    item.condition === 'EXPIRED' && expiry !== null && isDueCheck(expiry);
+    item.condition === 'EXPIRED' &&
+    expiry !== null &&
+    (isDueCheck(expiry) || isKeptFrozen(item));
   const conditionLabel = isOnlyDueCheck
     ? null
     : formatCondition(item.condition, t);

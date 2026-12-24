@@ -141,6 +141,10 @@ export interface NotificationCopySource {
 /** The names a digest shows before summarising the rest as a count. */
 const DIGEST_NAME_CAP = 3;
 
+/** Frozen food's date is when its quality drops: it never "expires". */
+const isAllFrozen = (digest: CopyMember<'expiryDigest'> | null): boolean =>
+  !!digest?.items?.length && digest.items.every(item => item.isFrozen);
+
 const buildDigestMessage = (
   data: NotificationCopyData | null,
   t: Translate<'notifications'>,
@@ -152,11 +156,22 @@ const buildDigestMessage = (
   if (names.length === 0) {
     return t('notifications.copy.message.expiryDigestCount', { count });
   }
+  const { shown, remainder } = cappedNames(names, count);
+  if (isAllFrozen(digest)) {
+    return remainder > 0
+      ? t('notifications.copy.message.expiryDigestFrozenMore', {
+          names: shown,
+          count: remainder,
+        })
+      : t('notifications.copy.message.expiryDigestFrozen', {
+          names: shown,
+          count,
+        });
+  }
   // A guessed date is never stated as fact; one label date among them is.
   const items = digest?.items ?? [];
   const guessed =
     items.length > 0 && items.every(item => isEstimateKind(item.expiryKind));
-  const { shown, remainder } = cappedNames(names, count);
   if (remainder > 0) {
     return t(
       guessed
@@ -690,7 +705,14 @@ export const getNotificationCopy = (
       if (single) return { title, message: single };
       const digest = buildDigestMessage(data, t);
       return digest
-        ? { title: t('notifications.copy.title.expiryDigest'), message: digest }
+        ? {
+            title: t(
+              isAllFrozen(memberOf(data, 'expiryDigest'))
+                ? 'notifications.copy.title.expiryDigestFrozen'
+                : 'notifications.copy.title.expiryDigest',
+            ),
+            message: digest,
+          }
         : { title, message: t('notifications.copy.message.expiryGeneric') };
     }
     case 'NEW_ITEM_ADDED':

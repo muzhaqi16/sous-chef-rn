@@ -286,6 +286,13 @@ fragment pantryReplica_pantryItem on PantryItem {
   # The date a move to the freezer sets; null where freezing does not help.
   ifFrozenExpiresOn
   ifFrozenExpiryKind
+  willLoseDateIfFrozen
+  # What a move out of the freezer sets: days from the move, or no date.
+  ifThawedDaysLeft
+  ifThawedExpiryKind
+  willLoseDateIfThawed
+  # Frozen too late to keep: its date is still one that has passed.
+  wasPastDateWhenFrozen
   # Where Still good moves the date once it has come.
   stillGoodKind
   stillGoodStepDays
@@ -334,6 +341,13 @@ fragment pantryReplica_batch on PantryItemBatch {
   expiryKind
   ifFrozenExpiresOn
   ifFrozenExpiryKind
+  willLoseDateIfFrozen
+  # What a move out of the freezer sets: days from the move, or no date.
+  ifThawedDaysLeft
+  ifThawedExpiryKind
+  willLoseDateIfThawed
+  # Frozen too late to keep: its date is still one that has passed.
+  wasPastDateWhenFrozen
   unitPrice {
     money {
       amount

@@ -97,6 +97,8 @@ export type NotificationData =
       readonly itemCount: number;
       readonly items: readonly {
         readonly expiryKind: ExpiryKind | null;
+        /** Kept frozen when it was sent; null where the reminder does not say. */
+        readonly isFrozen: boolean | null;
         readonly name: string;
         /** The stack the reminder named, which opening it checks. */
         readonly pantryItemId: string | null;

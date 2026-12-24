@@ -432,7 +432,7 @@ it('moves a due stack on by its step when it is answered Still good', async () =
     expiresOn: addDaysToKey(TODAY, 4),
     expiryKind: 'PERISHABLE_ESTIMATE',
   };
-  expect(yogurtRow.stillGood).toEqual(movedOn);
+  expect(yogurtRow.stillGood).toEqual({ ...movedOn, statedDays: null });
   expect(riceRow?.stillGood).toBeNull();
 
   await answer(result.current.check, [

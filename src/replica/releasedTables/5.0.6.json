@@ -348,6 +348,8 @@
       { "name": "heldQuantity", "kind": "json", "nested": ["unitId", "value"] },
       { "name": "ifFrozenExpiresOn", "kind": "text" },
       { "name": "ifFrozenExpiryKind", "kind": "text" },
+      { "name": "ifThawedDaysLeft", "kind": "integer" },
+      { "name": "ifThawedExpiryKind", "kind": "text" },
       {
         "name": "image",
         "kind": "json",
@@ -566,7 +568,10 @@
         ]
       },
       { "name": "updatedAt", "kind": "text" },
-      { "name": "version", "kind": "integer" }
+      { "name": "version", "kind": "integer" },
+      { "name": "wasPastDateWhenFrozen", "kind": "boolean" },
+      { "name": "willLoseDateIfFrozen", "kind": "boolean" },
+      { "name": "willLoseDateIfThawed", "kind": "boolean" }
     ]
   },
   {
@@ -580,6 +585,8 @@
       { "name": "expiryKind", "kind": "text" },
       { "name": "ifFrozenExpiresOn", "kind": "text" },
       { "name": "ifFrozenExpiryKind", "kind": "text" },
+      { "name": "ifThawedDaysLeft", "kind": "integer" },
+      { "name": "ifThawedExpiryKind", "kind": "text" },
       { "name": "isExpiryManual", "kind": "boolean" },
       { "name": "isOpened", "kind": "boolean" },
       { "name": "notes", "kind": "text" },
@@ -641,7 +648,10 @@
       },
       { "name": "updatedAt", "kind": "text" },
       { "name": "version", "kind": "integer" },
-      { "name": "wasteReason", "kind": "text" }
+      { "name": "wasPastDateWhenFrozen", "kind": "boolean" },
+      { "name": "wasteReason", "kind": "text" },
+      { "name": "willLoseDateIfFrozen", "kind": "boolean" },
+      { "name": "willLoseDateIfThawed", "kind": "boolean" }
     ]
   },
   {

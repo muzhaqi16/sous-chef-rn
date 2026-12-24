@@ -4,6 +4,7 @@
  */
 import type { ApolloCache } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
+import { and, eq } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   useLocalWrite,
@@ -26,12 +27,14 @@ import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
   PANTRY_TABLE,
+  pantryItemBatchRows,
   type PantryItemFields,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { figureIn, unitIndexIn, unitRef } from '#entities/unit/unitData';
 import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import type {
   PackageSizeCorrectionInput,
@@ -47,6 +50,7 @@ import type {
 } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldRow } from '#replica/useRow';
+import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { usesWithoutAccount } from '#store/accessors';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
@@ -410,6 +414,31 @@ function shownFields(
   };
 }
 
+/**
+ * The packages a date edit dates: those the person sees, so one added since
+ * keeps its own. Unnamed, so every one, where the device does not hold them all.
+ */
+function datedPackagesOf({
+  id,
+  activeBatchCount,
+}: PantryItemRow): Pick<FieldsInput, 'expiresOnBatchIds'> {
+  const store = heldReplica();
+  if (!store) return {};
+  const held = rowDb(store)
+    .select({ id: pantryItemBatchRows.id })
+    .from(pantryItemBatchRows)
+    .where(
+      and(
+        eq(pantryItemBatchRows.pantryItemId, id),
+        eq(pantryItemBatchRows.status, BatchStatus.Active),
+      ),
+    )
+    .all();
+  return held.length > 0 && held.length === activeBatchCount
+    ? { expiresOnBatchIds: held.map(batch => batch.id) }
+    : {};
+}
+
 /** An edit of a stack's own fields; one that changes nothing stands unsent. */
 export function useUpdatePantryItem() {
   const { t } = useTranslation('pantry');
@@ -467,7 +496,14 @@ export function useUpdatePantryItem() {
     }
     const input = fieldsInputOf(changes, size, tracking);
     const settled = await update.send(
-      { input: { ...input, id, version: stack.version } },
+      {
+        input: {
+          ...input,
+          ...(changes.expiresOn !== undefined && datedPackagesOf(stack)),
+          id,
+          version: stack.version,
+        },
+      },
       {
         entity: { __typename: 'PantryItem', id },
         fields: shownFields(changes, size, stack, client.cache),

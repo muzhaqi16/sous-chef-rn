@@ -14,13 +14,14 @@ import {
   frozenDuration,
   isDueCheck,
   readExpiry,
-  stillGoodMove,
+  isStillGoodDue,
   type ExpiryReading,
 } from '#domain/expiry';
 import {
   formatDaysInPantry,
   formatStorageState,
 } from '#features/pantry/hooks/usePantryItemTransformation';
+import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { daysInPantry } from '#features/pantry/domain/timeInPantry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -40,12 +41,12 @@ function expiryColumnOf(
       value: t('pantryItemDetail.noExpiry'),
     };
   }
-  const header = isDueCheck(expiry)
+  const header = expiry.frozen
+    ? t(expiry.days < 0 ? 'labels.pastBest' : 'labels.bestQuality')
+    : isDueCheck(expiry)
     ? t('labels.expiryDueCheck')
     : expiry.state === 'passed'
     ? t('labels.expired')
-    : expiry.frozen
-    ? t('labels.bestQuality')
     : t('pantryItemDetail.expiring');
   return { header, value: expiryWhen(expiry, t) };
 }
@@ -59,6 +60,7 @@ interface PantryItemQuantitySectionProps {
     | 'expiryKind'
     | 'ifFrozenExpiresOn'
     | 'ifFrozenExpiryKind'
+    | 'wasPastDateWhenFrozen'
     | 'stillGoodStepDays'
     | 'stillGoodKind'
     | 'heldQuantity'
@@ -82,7 +84,7 @@ export const PantryItemQuantitySection: React.FC<
     item.expiresOn,
     item.expiryKind,
     today,
-    item.storageState === 'FROZEN',
+    isKeptFrozen(item),
   );
   const expiry = expiryColumnOf(reading, t);
   const freeze = freezeMove(item, today);
@@ -143,7 +145,7 @@ export const PantryItemQuantitySection: React.FC<
           </View>
         </View>
       </DetailSection>
-      {stillGoodMove(item, today) && item.heldQuantity > 0 && onStillGood ? (
+      {isStillGoodDue(item, today) && item.heldQuantity > 0 && onStillGood ? (
         <Button
           title={t('pantryScreen.stockCheckStillGood')}
           icon="checkmark-done-outline"

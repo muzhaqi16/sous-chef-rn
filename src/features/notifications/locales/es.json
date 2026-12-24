@@ -103,6 +103,7 @@
         "test": "Notificación de prueba",
         "listCompleted": "Lista de compras completada",
         "expiryDigest": "Vencen pronto",
+        "expiryDigestFrozen": "Mejor consumir pronto",
         "authored": "Anuncio",
         "unknown": "Notificación"
       },
@@ -147,6 +148,10 @@
         "expiryDigestEstimate_other": "{{names}} podrían vencer pronto",
         "expiryDigestEstimateMore_one": "{{names}} y {{count}} más podrían vencer pronto",
         "expiryDigestEstimateMore_other": "{{names}} y {{count}} más podrían vencer pronto",
+        "expiryDigestFrozen_one": "Mejor consumir pronto: {{names}}",
+        "expiryDigestFrozen_other": "Mejor consumir pronto: {{names}}",
+        "expiryDigestFrozenMore_one": "Mejor consumir pronto: {{names}} y {{count}} más",
+        "expiryDigestFrozenMore_other": "Mejor consumir pronto: {{names}} y {{count}} más",
         "expiryDigestCount_one": "{{count}} artículo vence pronto",
         "expiryDigestCount_other": "{{count}} artículos vencen pronto",
         "HOME_JOINED": "Un nuevo miembro se unió a tu hogar",

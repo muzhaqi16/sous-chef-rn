@@ -89,7 +89,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
     batch.expiresOn,
     batch.expiryKind,
     today,
-    stack?.storageState === 'FROZEN',
+    stack?.storageState === 'FROZEN' && !batch.wasPastDateWhenFrozen,
   );
   const isActive = batch.status === 'ACTIVE';
 

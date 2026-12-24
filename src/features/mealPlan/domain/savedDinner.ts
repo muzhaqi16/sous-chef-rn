@@ -1,5 +1,5 @@
 import { toDateKey } from '#domain/dateKey';
-import { readExpiry } from '#domain/expiry';
+import { expiryAlert, readExpiry } from '#domain/expiry';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import type { SavedDish } from '#entities/recipe/domain/recipe';
 import type { DinnerCandidate } from './dinnerCandidate';
@@ -33,7 +33,7 @@ export function savedDinner(
   const required = lines.filter(line => !line.isOptional);
   const usable = stacks.flatMap(stack => {
     const expiry = readExpiry(stack.expiresOn, stack.expiryKind, today);
-    return stack.heldQuantity > 0 && expiry?.state !== 'passed'
+    return stack.heldQuantity > 0 && expiryAlert(expiry) !== 'danger'
       ? [{ ...stack, expiry }]
       : [];
   });

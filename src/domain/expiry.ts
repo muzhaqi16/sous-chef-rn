@@ -1,6 +1,6 @@
-import { addDays, differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import type { Translate } from '#i18n/types';
-import { fromDateKey, toDateKey } from '#domain/dateKey';
+import { addDaysToKey, fromDateKey } from '#domain/dateKey';
 
 /** Where a date came from: the label, or a shelf-life guess. */
 export type ExpiryKind = 'LABEL' | 'LONG_LIFE_ESTIMATE' | 'PERISHABLE_ESTIMATE';
@@ -79,6 +79,25 @@ export const readExpiry = (
 /** How far past a guessed date food is checked, not called expired. */
 const ESTIMATE_GRACE_DAYS = 1;
 
+/** The longest span, in days, a guess counts as perishable over, as the API's. */
+const PERISHABLE_WITHIN_DAYS = 30;
+
+/** The kind a guess `days` ahead is. */
+export const estimateKindOf = (days: number): ExpiryKind =>
+  days <= PERISHABLE_WITHIN_DAYS ? 'PERISHABLE_ESTIMATE' : 'LONG_LIFE_ESTIMATE';
+
+/**
+ * Whether a date is past, as the API discards by it: a stated one from the next
+ * day, a guess of either kind once its day of grace is over too.
+ */
+export const hasPassed = (
+  expiresOn: string,
+  kind: ExpiryKind | null | undefined,
+  today: string,
+): boolean =>
+  daysUntilExpiry(expiresOn, today) <
+  (isEstimateKind(kind) ? -ESTIMATE_GRACE_DAYS : 0);
+
 /** A guess that has only just passed, or a long-life one that has at all. */
 export const isDueCheck = ({ state, estimate, days }: ExpiryReading): boolean =>
   state === 'check' ||
@@ -121,10 +140,8 @@ export const expiryLabel = (
   t: Translate<'common'>,
 ): string => {
   const { days, state } = reading;
-  if (state === 'check') return t('labels.expiryDueCheck');
-  // Frozen food past a date reads as any other: freezing leaves a date that had
-  // already passed alone, and nothing tells the two apart.
-  if (reading.frozen && days >= 0) {
+  if (reading.frozen) {
+    if (days < 0) return t('labels.pastBest');
     const text =
       days === 0
         ? t('labels.bestToday')
@@ -186,28 +203,88 @@ export const expiryWhen = (
 export interface StillGoodMove {
   expiresOn: string;
   expiryKind: ExpiryKind;
+  /** The days the person gives it; null for the API's own step. */
+  statedDays: number | null;
+}
+
+interface VouchedStack {
+  expiresOn?: string | null;
+  stillGoodStepDays?: number | null;
+  stillGoodKind?: ExpiryKind | null;
+}
+
+/** Whether a Still good would move this stack's date: it has come, and has a step. */
+export const isStillGoodDue = (stack: VouchedStack, today: string): boolean =>
+  !!stack.expiresOn &&
+  stack.stillGoodStepDays != null &&
+  !!stack.stillGoodKind &&
+  daysUntilExpiry(stack.expiresOn, today) <= 0;
+
+/** A few days, and another week: offered beside the API's step. */
+const STILL_GOOD_DAYS = [3, 7];
+
+/** Food that keeps at most this long unopened (raw meat, fish) spoils fast. */
+const FAST_SPOILING_DAYS = 4;
+
+/**
+ * The most days one answer may give: half the food's shelf life or the step,
+ * whichever is more. The step doubles on each repeat, so food that spoils fast
+ * is held to the half. The API takes any number of days.
+ */
+const stillGoodLimit = (
+  step: number,
+  shelfLifeDays: number | null,
+  frozen: boolean,
+): number => {
+  if (frozen || shelfLifeDays === null) return step;
+  const half = Math.max(1, Math.ceil(shelfLifeDays / 2));
+  return shelfLifeDays <= FAST_SPOILING_DAYS
+    ? Math.min(step, half)
+    : Math.max(step, half);
+};
+
+interface StackToVouch extends VouchedStack {
+  /** How long the food keeps unopened; null when unknown. */
+  shelfLifeDays: number | null;
+  /** Kept frozen, where only its quality is at stake. */
+  isKeptFrozen: boolean;
 }
 
 /**
- * The date a Still good would set, once the date has come (today or past); null
- * while it is ahead, or with no date. The step and its kind are the API's
+ * The dates a Still good may set once the date has come, soonest first; none
+ * while it is ahead. The step and its kind are the API's
  * (`PantryItem.stillGoodStepDays`, `stillGoodKind`).
  */
+export const stillGoodMoves = (
+  stack: StackToVouch,
+  today: string,
+): StillGoodMove[] => {
+  const { stillGoodStepDays: step, stillGoodKind } = stack;
+  if (!isStillGoodDue(stack, today) || step == null || !stillGoodKind) {
+    return [];
+  }
+  const limit = stillGoodLimit(step, stack.shelfLifeDays, stack.isKeptFrozen);
+  const own = Math.min(step, limit);
+  // One within a day of the step is no other choice.
+  const others = stack.isKeptFrozen
+    ? []
+    : STILL_GOOD_DAYS.filter(days => days <= limit && Math.abs(days - own) > 1);
+  return [own, ...others]
+    .sort((a, b) => a - b)
+    .map(days => ({
+      expiresOn: addDaysToKey(today, days),
+      expiryKind: days === step ? stillGoodKind : estimateKindOf(days),
+      statedDays: days === step ? null : days,
+    }));
+};
+
+/** The one a check that offers no choice sets: the API's step, within the limit. */
 export const stillGoodMove = (
-  stack: {
-    expiresOn?: string | null;
-    stillGoodStepDays?: number | null;
-    stillGoodKind?: ExpiryKind | null;
-  },
+  stack: StackToVouch,
   today: string,
 ): StillGoodMove | null => {
-  const { expiresOn, stillGoodStepDays, stillGoodKind } = stack;
-  if (!expiresOn || stillGoodStepDays == null || !stillGoodKind) return null;
-  if (daysUntilExpiry(expiresOn, today) > 0) return null;
-  return {
-    expiresOn: toDateKey(addDays(fromDateKey(today), stillGoodStepDays)),
-    expiryKind: stillGoodKind,
-  };
+  const moves = stillGoodMoves(stack, today);
+  return moves.find(move => move.statedDays === null) ?? moves.at(-1) ?? null;
 };
 
 /** The date a stack has once frozen, and the kind it is then. */

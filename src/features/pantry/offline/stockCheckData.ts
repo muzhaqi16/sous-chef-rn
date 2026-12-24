@@ -15,6 +15,7 @@ import {
   PANTRY_ITEM_TABLE,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
+import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import type {
   StackAnswer,
   StackToCheck,
@@ -71,6 +72,8 @@ const checkOf = (
   ifFrozenExpiryKind: stack.ifFrozenExpiryKind,
   stillGoodStepDays: stack.stillGoodStepDays,
   stillGoodKind: stack.stillGoodKind,
+  shelfLifeDays: stack.item.shelfLifeDays,
+  isKeptFrozen: isKeptFrozen(stack),
   seen: see(stack),
 });
 
@@ -124,11 +127,10 @@ const heldAfter = (choice: StockCheckChoice): number | null => {
 function entryOf({
   id,
   version,
+  stillGood,
   choice,
-}: {
-  id: string;
+}: Pick<StackAnswer, 'id' | 'stillGood' | 'choice'> & {
   version: number;
-  choice: StockCheckChoice;
 }): PantryStockCheckEntryInput | null {
   const entry = { pantryItemId: id, answer: choice.answer, version };
   switch (choice.answer) {
@@ -147,8 +149,11 @@ function entryOf({
     }
     case 'THREW_OUT':
       return { ...entry, wasteReason: choice.reason };
-    case 'STILL_HAVE':
     case 'STILL_GOOD':
+      return stillGood?.statedDays
+        ? { ...entry, stillGoodDays: stillGood.statedDays }
+        : entry;
+    case 'STILL_HAVE':
     case 'USED_UP':
     default:
       return entry;
@@ -211,7 +216,13 @@ export function useRecordStockCheck() {
         ...(choice.answer === 'SOME_LEFT' &&
           choice.contents && { remainingNetWeight: choice.contents.amount }),
         ...(choice.answer === 'STILL_GOOD' &&
-          stillGood && { stillGood: { ...stillGood, today } }),
+          stillGood && {
+            stillGood: {
+              today,
+              expiresOn: stillGood.expiresOn,
+              expiryKind: stillGood.expiryKind,
+            },
+          }),
       })),
     };
     const settled = await record.send(

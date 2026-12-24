@@ -328,6 +328,7 @@
     "mayExpireSoon": "Mund të skadojë së shpejti",
     "expiryDueCheck": "Për t'u kontrolluar",
     "bestQuality": "Cilësia më e mirë",
+    "pastBest": "Jo më në cilësinë më të mirë",
     "bestToday": "Më mirë hahet sot",
     "bestWithin": "Më mirë hahet brenda {{duration}}",
     "failedToUpdateRecipe": "Receta nuk u përditësua",

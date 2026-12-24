@@ -33,6 +33,7 @@ import {
   BatchStatus,
   ExpiryKind,
   ItemCondition,
+  StorageState,
   StorageType,
   UnitType,
 } from '#graphql/generated/schemaTypes';
@@ -308,6 +309,136 @@ describe('UpdatePantryItem', () => {
         isExpiryManual: true,
       });
     });
+  });
+
+  const land = (
+    stackOver: Record<string, unknown>,
+    batches: Record<string, Record<string, unknown>>,
+  ) =>
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item',
+          row: serverStack('s-1', { version: 2, ...stackOver }),
+        },
+        ...Object.entries(batches).map(([id, over]) => ({
+          table: 'pantry_item_batch',
+          row: serverBatch(id, { version: 2, ...over }),
+        })),
+      ],
+    });
+
+  const moveTo = (storageState: StorageState) => {
+    const write = writeOf(
+      UpdatePantryItemDocument,
+      { input: { id: 's-1', storage: { storageState } } },
+      {
+        entity: { __typename: 'PantryItem', id: 's-1' },
+        fields: { storageState },
+      },
+    );
+    return { ...write, inputs: { ...write.inputs, today: '2026-12-10' } };
+  };
+
+  it('dates only the batches a date edit names, and the stack by the soonest', () => {
+    land(
+      { activeBatchCount: 2 },
+      { 'b-1': {}, 'b-2': { expiresOn: '2026-12-12' } },
+    );
+    showsAndHolds(
+      writeOf(
+        UpdatePantryItemDocument,
+        {
+          input: {
+            id: 's-1',
+            expiresOn: '2026-12-20',
+            expiresOnBatchIds: ['b-1'],
+          },
+        },
+        {
+          entity: { __typename: 'PantryItem', id: 's-1' },
+          fields: { expiresOn: '2026-12-20' },
+        },
+      ),
+      () => {
+        expect(batch('b-1')).toMatchObject({ expiresOn: '2026-12-20' });
+        expect(batch('b-2')).toMatchObject({ expiresOn: '2026-12-12' });
+        expect(stack('s-1')).toMatchObject({
+          expiresOn: '2026-12-12',
+          earliestBatchExpiresOn: '2026-12-12',
+        });
+      },
+    );
+  });
+
+  it('dates thawed food from the day it leaves the freezer, by what each batch had left', () => {
+    const frozen = {
+      expiresOn: '2027-03-01',
+      expiryKind: ExpiryKind.LongLifeEstimate,
+    };
+    land(
+      {
+        ...frozen,
+        storageState: StorageState.Frozen,
+        ifThawedDaysLeft: null,
+        willLoseDateIfThawed: false,
+      },
+      {
+        'b-1': {
+          ...frozen,
+          ifThawedDaysLeft: 2,
+          ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
+          willLoseDateIfThawed: false,
+        },
+        'b-2': {
+          ...frozen,
+          ifThawedDaysLeft: null,
+          willLoseDateIfThawed: true,
+        },
+        // Past its date when frozen: it keeps that date.
+        'b-3': {
+          expiresOn: '2026-12-11',
+          ifThawedDaysLeft: null,
+          willLoseDateIfThawed: false,
+        },
+      },
+    );
+    showsAndHolds(moveTo(StorageState.Refrigerated), () => {
+      expect(batch('b-1')).toMatchObject({
+        expiresOn: '2026-12-12',
+        expiryKind: ExpiryKind.PerishableEstimate,
+      });
+      expect(batch('b-2')).toMatchObject({ expiresOn: null, expiryKind: null });
+      expect(batch('b-3')).toMatchObject({ expiresOn: '2026-12-11' });
+      expect(stack('s-1')).toMatchObject({
+        expiresOn: '2026-12-11',
+        expiryKind: ExpiryKind.Label,
+      });
+    });
+  });
+
+  it('marks food frozen past its date, and gives back what food frozen in time had left', () => {
+    const freezes = {
+      ifFrozenExpiresOn: '2027-03-01',
+      ifFrozenExpiryKind: ExpiryKind.LongLifeEstimate,
+      willLoseDateIfFrozen: false,
+    };
+    land(
+      { storageState: StorageState.Refrigerated },
+      { 'b-1': freezes, 'b-2': { ...freezes, expiresOn: '2026-12-13' } },
+    );
+    rows.begin(moveTo(StorageState.Frozen));
+
+    expect(batch('b-1')).toMatchObject({
+      expiresOn: '2026-12-05',
+      wasPastDateWhenFrozen: true,
+    });
+    expect(batch('b-2')).toMatchObject({
+      expiresOn: '2027-03-01',
+      ifThawedDaysLeft: 3,
+      ifThawedExpiryKind: ExpiryKind.PerishableEstimate,
+    });
+    expect(stack('s-1')).toMatchObject({ wasPastDateWhenFrozen: true });
   });
 
   it('shows a picked location as its row holds it', () => {

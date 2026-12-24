@@ -1,4 +1,4 @@
-import { readExpiry } from '#domain/expiry';
+import { expiryAlert, readExpiry } from '#domain/expiry';
 import type { Amount } from '#domain/measure';
 import { foodNameKey } from '#domain/sameFood';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
@@ -142,7 +142,8 @@ function takeFrom(
 ): LeftToBuy {
   const good = stacks.filter(
     stack =>
-      readExpiry(stack.expiresOn, stack.expiryKind, day)?.state !== 'passed',
+      expiryAlert(readExpiry(stack.expiresOn, stack.expiryKind, day)) !==
+      'danger',
   );
   if (!needed) {
     return { isCovered: good.length > 0, amount: null, mayBeAtHome: false };

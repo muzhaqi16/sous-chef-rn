@@ -328,6 +328,7 @@
     "mayExpireSoon": "Potrebbe scadere presto",
     "expiryDueCheck": "Da controllare",
     "bestQuality": "Qualità ottimale",
+    "pastBest": "Non più al meglio",
     "bestToday": "Meglio consumare oggi",
     "bestWithin": "Meglio consumare entro {{duration}}",
     "failedToUpdateRecipe": "Impossibile aggiornare la ricetta",

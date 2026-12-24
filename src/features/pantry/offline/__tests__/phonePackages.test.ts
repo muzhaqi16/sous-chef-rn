@@ -467,6 +467,12 @@ describe('discarding what has expired', () => {
       eggs(
         [
           { id: 'old', quantity: 1, expiresOn: YESTERDAY },
+          {
+            id: 'guess',
+            quantity: 1,
+            expiresOn: YESTERDAY,
+            expiryKind: 'PERISHABLE_ESTIMATE',
+          },
           { id: 'today', quantity: 1, expiresOn: TODAY },
           { id: 'fresh', quantity: 2, expiresOn: SOON },
         ],
@@ -476,12 +482,14 @@ describe('discarding what has expired', () => {
 
     await discard(phone);
 
+    // A guess stays for its day of grace.
     expect(stackOn(phone)).toMatchObject({
-      quantity: 3,
-      expiresOn: TODAY,
+      quantity: 4,
+      expiresOn: YESTERDAY,
       condition: 'GOOD',
     });
     expect(inUse(phone)).toEqual([
+      [1, YESTERDAY],
       [1, TODAY],
       [2, SOON],
     ]);

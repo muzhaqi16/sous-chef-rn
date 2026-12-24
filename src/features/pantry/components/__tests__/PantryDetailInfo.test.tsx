@@ -15,6 +15,8 @@ const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
 /** Two litres, bought, added on New Year's Day. */
 const LITRES: Item = {
+  storageState: 'REFRIGERATED',
+  wasPastDateWhenFrozen: false,
   quantity: 2,
   heldQuantity: 2,
   unit: {

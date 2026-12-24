@@ -520,7 +520,7 @@ describe('food whose amount cannot be compared', () => {
       [cook('r')],
       bread,
       deviceCover(
-        [{ ...loaf, expiresOn: TODAY, expiryKind: 'PERISHABLE_ESTIMATE' }],
+        [{ ...loaf, expiresOn: TODAY, expiryKind: 'LABEL' }],
         UNITS,
         BY_ITEM,
       ),

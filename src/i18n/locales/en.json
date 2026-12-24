@@ -328,6 +328,7 @@
     "mayExpireSoon": "May expire soon",
     "expiryDueCheck": "Due a check",
     "bestQuality": "Best quality",
+    "pastBest": "Past its best",
     "bestToday": "Best eaten today",
     "bestWithin": "Best within {{duration}}",
     "failedToUpdateRecipe": "Failed to update recipe",

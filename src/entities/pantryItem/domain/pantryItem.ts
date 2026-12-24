@@ -81,6 +81,8 @@ export interface PantryItem {
   /** The date a move to the freezer sets; null where freezing does not help. */
   readonly ifFrozenExpiresOn: string | null;
   readonly ifFrozenExpiryKind: ExpiryKind | null;
+  /** A package was already past its date when frozen: the freezer kept nothing. */
+  readonly wasPastDateWhenFrozen: boolean;
   /** How far a "still good" answer moves its date, in days, and as what. */
   readonly stillGoodStepDays: number | null;
   readonly stillGoodKind: ExpiryKind | null;
@@ -153,6 +155,14 @@ export interface PantryItemChanges {
   readonly netWeightUnitId?: string | null;
 }
 
+/**
+ * Whether the freezer is what keeps a stack's food: its date is then when its
+ * quality drops. Food frozen past its date is read as if it were not.
+ */
+export const isKeptFrozen = (
+  stack: Pick<PantryItem, 'storageState' | 'wasPastDateWhenFrozen'>,
+): boolean => stack.storageState === 'FROZEN' && !stack.wasPastDateWhenFrozen;
+
 /** Whether an edit takes food out of the freezer to thaw. */
 export const leavesFreezer = (
   stack: Pick<PantryItem, 'storageState' | 'heldQuantity'>,
@@ -172,6 +182,8 @@ export interface PantryItemBatch {
   readonly isOpened: boolean;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
+  /** It was already past its date when it was frozen. */
+  readonly wasPastDateWhenFrozen: boolean;
   readonly isExpiryManual: boolean;
   readonly netWeight: number | null;
   /** The unit its own package size is in; null until the device holds it. */

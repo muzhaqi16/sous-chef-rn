@@ -4,6 +4,7 @@
  * server does for an account (`domain/packages.ts` has the rules).
  */
 import { and, eq, inArray } from 'drizzle-orm';
+import { hasPassed } from '#domain/expiry';
 import type { Money } from '#domain/money';
 import { sameFood } from '#domain/sameFood';
 import { moneyOf } from '#entities/currency/moneyData';
@@ -639,7 +640,7 @@ export function wastePackage(
 }
 
 /**
- * Throws out the packages dated before `today`; all of them where none is, but
+ * Throws out the packages past their date by `today`; all of them where none is, but
  * the person marked the stack expired. The stack is spoiled once none is left.
  */
 export function discardExpiredPackages(
@@ -652,7 +653,9 @@ export function discardExpiredPackages(
   if (!held) return;
   const { stack, packages, units } = held;
   const passed = packages.filter(
-    ({ expiresOn }) => expiresOn !== null && expiresOn < today,
+    ({ batch }) =>
+      batch.expiresOn !== null &&
+      hasPassed(batch.expiresOn, batch.expiryKind, today),
   );
   const expired =
     passed.length === 0 && stack.condition === ItemCondition.Expired

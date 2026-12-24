@@ -1952,8 +1952,8 @@ input ConvertExpiredPantryItemToWasteInput {
   """The stack; the caller must be allowed to remove items from its pantry"""
   id: ID!
   """
-  The viewer's calendar date. A batch is expired when its expiry date is
-  before it.
+  The viewer's calendar date. A batch is expired from the day after a stated
+  expiry date, and from two days after an estimated one.
   """
   today: LocalDate!
 }
@@ -4228,6 +4228,11 @@ input DeleteNotificationInput {
   success with converged true.
   """
   id: ID!
+  """
+  The notification's sentAt as the user saw it. One updated since is kept, and the
+  answer is a success with converged false. Absent, it is deleted whatever it now says.
+  """
+  sentAt: DateTime
 }
 
 """What the deleteNotification mutation returns when it succeeds"""
@@ -8472,6 +8477,12 @@ input MarkNotificationAsReadInput {
   The notification's id; it must be one of the caller's, else NotFoundError
   """
   id: ID!
+  """
+  The notification's sentAt as the user saw it. A change notification is updated in
+  place while unread, moving its sentAt: one updated since stays unread and is
+  returned as it is. Absent, it is marked read whatever it now says.
+  """
+  sentAt: DateTime
 }
 
 """What the markNotificationAsRead mutation returns when it succeeds"""
@@ -8483,7 +8494,7 @@ type MarkNotificationAsReadPayload implements MutationPayload {
   """
   converged: Boolean!
   """
-  The notification, READ with its readAt set; one already READ is returned as it was
+  The notification, READ with its readAt set; one already READ, or updated since the input's sentAt, is returned as it was
   """
   notification: Notification!
   """The caller's badge after this write"""
@@ -8941,7 +8952,7 @@ type MealPlanItem {
   """
   plannedOn: LocalDate!
   """
-  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs. When it is published, unpublished or deleted, the meal is recorded again in its scope.
+  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one. In a home's plan or template every member reaches it, published or not, while its author is a member. When a member's reach of it turns, the meal is recorded again in its scope.
   """
   recipe: Recipe
   """
@@ -9206,7 +9217,7 @@ type MealTemplateItem {
   """Free text about the meal; null when none"""
   notes: String
   """
-  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs. When it is published, unpublished or deleted, the meal is recorded again in its scope.
+  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one. In a home's plan or template every member reaches it, published or not, while its author is a member. When a member's reach of it turns, the meal is recorded again in its scope.
   """
   recipe: Recipe
   """
@@ -9759,7 +9770,8 @@ input MovePurchasedItemsToPantryInput {
   """
   Whether to remove each line from the list as it moves. A line that fails, or
   that another request already moved, is left as it is. Default false: the lines
-  stay on the list, stamped as moved.
+  stay on the list, stamped as moved. Removing needs the right to remove the
+  list's items, else ForbiddenError.
   """
   shouldRemoveFromList: Boolean
   """
@@ -9865,7 +9877,8 @@ input MoveShoppingItemToPantryInput {
   receipt: ReceiptRefInput
   """
   Whether to remove the item from the shopping list after moving. Default false:
-  the line stays on the list, stamped as moved.
+  the line stays on the list, stamped as moved. Removing needs the right to remove
+  the list's items, else ForbiddenError.
   """
   shouldRemoveFromList: Boolean
   """What was bought: an amount in a unit, or a count of packages."""
@@ -10008,7 +10021,9 @@ type Mutation {
   ): AddItemsToShoppingListResult!
   """
   Add a recipe to the user's favorites (creates a saved recipe with optional
-  folder/tags/notes).
+  folder/tags/notes). The recipe must be the caller's own or published: a
+  housemate's unpublished recipe, read through a shared meal plan, answers a
+  ValidationError on recipeId.
   """
   addRecipeToFavorites(
     """The recipe to save, and how to file it"""
@@ -10134,8 +10149,9 @@ type Mutation {
   ): ConfirmProfileImageUploadResult!
   """
   Waste a stack's expired stock, as one WASTE record with wasteReason
-  EXPIRED. A stack held in batches loses the batches whose expiry date is
-  before today, and the rest stay; a stack with no batches is wasted whole.
+  EXPIRED. A stack held in batches loses the batches whose expiry date has
+  passed by today (an estimate's from two days after it, a stated one's from the
+  next day), and the rest stay; a stack with no batches is wasted whole.
   The stack reads SPOILED once nothing is left of it, and the pantry's waste
   alert is sent either way. With batches and none expired, it is refused.
   """
@@ -10739,7 +10755,8 @@ type Mutation {
   Record a household's answers about stacks of one pantry it was asked to
   check (Pantry.stockToConfirm). Every entry that applies confirms its stack
   at checkedAt. STILL_HAVE changes nothing else and advances no version. STILL_GOOD
-  moves each package dated today or earlier on (StockCheckAnswer). SOME_LEFT and
+  moves each package dated today or earlier on, by its step or the entry's
+  stillGoodDays (StockCheckAnswer). SOME_LEFT and
   USED_UP correct the stack to the count found, as adjustPantryItemQuantity
   does, with the reason "Stock check": counted neither as consumption nor as
   waste. THREW_OUT records everything held as waste. A stack holding nothing
@@ -11467,6 +11484,10 @@ type NotificationPantryItem {
   reminders, and on a reminder sent before kinds were recorded.
   """
   expiryKind: ExpiryKind
+  """
+  Whether an expiry reminder's item was kept frozen when it was sent; null outside expiry reminders, and on one sent before this was recorded.
+  """
+  isFrozen: Boolean
   """Its name when the notification was sent."""
   name: String!
   """
@@ -12271,7 +12292,7 @@ type Pantry {
 }
 
 """
-Other members changed pantry items (NEW_ITEM_ADDED, ITEM_UPDATED, ITEM_DELETED; the type says which).
+Other members changed pantry items (NEW_ITEM_ADDED, ITEM_UPDATED, ITEM_DELETED; the type says which). While unread it is updated under its id, covering everything since the first change it reports.
 """
 type PantryChangeNotificationData {
   """The display names of who made the changes."""
@@ -12398,7 +12419,7 @@ type PantryItem {
   """The soonest expiry date among the active batches."""
   earliestBatchExpiresOn: LocalDate
   """
-  The expiry date, with no time and no timezone. An item is not expired on this date: it expires today. It is expired from the next day on, judged on the viewer's calendar.
+  The expiry date, with no time and no timezone, judged on the viewer's calendar. An item is not expired on this date: it expires today. It is expired from the next day on when the date was stated (LABEL, or no kind), and from two days after it when it is an estimate.
   """
   expiresOn: LocalDate
   """
@@ -12416,14 +12437,26 @@ type PantryItem {
   """
   The date expiresOn would become if the whole stack were moved to the freezer: what
   updatePantryItem writes for a move made on or before expiresOn, whichever day that
-  is. Null when the stack is already kept frozen, when the food should not be frozen
-  or its freezer life is unknown, and when freezing gives no later date.
+  is. Null when the move leaves expiresOn as it is (the stack is already kept frozen,
+  or freezing gives no later date) and when it clears it (the food should not be
+  frozen, or its freezer life is unknown); willLoseDateIfFrozen tells the two apart.
   """
   ifFrozenExpiresOn: LocalDate
   """
   The kind ifFrozenExpiresOn would have; null exactly when there is no such date
   """
   ifFrozenExpiryKind: ExpiryKind
+  """
+  The days expiresOn would be from the day the whole stack is moved out of the
+  freezer to the refrigerator: its soonest batch's (PantryItemBatch.ifThawedDaysLeft).
+  Null when the stack is not kept frozen, when the move clears expiresOn
+  (willLoseDateIfThawed), and when a batch keeps the date it has: read the batches.
+  """
+  ifThawedDaysLeft: Int
+  """
+  The kind the date ifThawedDaysLeft gives would have; null exactly when there is no such date
+  """
+  ifThawedExpiryKind: ExpiryKind
   """
   The photo this entry shows (EntryImage gives the order). Null when there is none.
   """
@@ -12634,9 +12667,21 @@ type PantryItem {
   """
   version: Int!
   """
+  Whether any active batch was already past its expiry date when it was frozen, so the freezer kept nothing of its life; false once it leaves the freezer or is dated anew
+  """
+  wasPastDateWhenFrozen: Boolean!
+  """
   The reason given with the most recent waste recorded on this stack; null when none has been recorded
   """
   wasteReason: WasteReason
+  """
+  Whether moving the whole stack to the freezer would clear expiresOn; false when there is no date
+  """
+  willLoseDateIfFrozen: Boolean!
+  """
+  Whether moving the whole stack out of the freezer would clear expiresOn; false when there is no date
+  """
+  willLoseDateIfThawed: Boolean!
 }
 
 """
@@ -12674,6 +12719,20 @@ type PantryItemBatch {
   The kind ifFrozenExpiresOn would have; null exactly when there is no such date
   """
   ifFrozenExpiryKind: ExpiryKind
+  """
+  The days the batch would have left, counted from the day its stack is moved out
+  of the freezer to the refrigerator, whichever day that is: what it had left when it
+  was frozen, or its refrigerated life when it was added frozen, and no more than its
+  opened life when it was opened frozen. Moved out within a day of freezing, it gets
+  back the date it had. Null when the stack is not kept frozen, when the batch keeps
+  the date it has (past when frozen, or stated while frozen), when it would have no
+  date (willLoseDateIfThawed), and when it holds no stock.
+  """
+  ifThawedDaysLeft: Int
+  """
+  The kind the date ifThawedDaysLeft gives would have; null exactly when there is no such date
+  """
+  ifThawedExpiryKind: ExpiryKind
   """
   True when a person stated expiresOn (typed it, or it was read from what was
   bought). Opening never moves a stated date; an estimated one is brought
@@ -12757,9 +12816,21 @@ type PantryItemBatch {
   """
   version: Int!
   """
+  Whether the batch was already past its expiry date when it was frozen, so the freezer kept nothing of its life; false once it leaves the freezer or is dated anew
+  """
+  wasPastDateWhenFrozen: Boolean!
+  """
   Why a WASTED batch was written off (EXPIRED for expired stock written off); null when none was given and on every other batch
   """
   wasteReason: WasteReason
+  """
+  Whether moving the batch's stack to the freezer would clear expiresOn; false when there is no date
+  """
+  willLoseDateIfFrozen: Boolean!
+  """
+  Whether moving the batch's stack out of the freezer would clear expiresOn; false when there is no date
+  """
+  willLoseDateIfThawed: Boolean!
 }
 
 """
@@ -13174,6 +13245,12 @@ input PantryStockCheckEntryInput {
   SOME_LEFT only: the stack's remaining contents, as AdjustPantryItemQuantityInput.remaining
   """
   remaining: QuantityInput
+  """
+  STILL_GOOD only: how many more days the person gives it, 1 to 365. Each package
+  the answer moves is dated today plus these days instead of its own step, still
+  an estimate; a repeat's step is as many days again. The step if omitted.
+  """
+  stillGoodDays: Int
   """
   The stack's version as the person saw it. An entry whose stack has changed
   since fails alone with VERSION_CONFLICT and writes nothing: a count is
@@ -18018,7 +18095,7 @@ type SharedDietaryRestriction {
 }
 
 """
-Other participants changed a shared list's items (SHARED_LIST_CHANGED). While unread it is updated under its id, covering everything since it was first sent.
+Other participants changed a shared list's items (SHARED_LIST_CHANGED). While unread it is updated under its id, covering everything since the first change it reports.
 """
 type SharedListChangedNotificationData {
   """The display names of who made the changes."""
@@ -19064,7 +19141,7 @@ enum StockCheckAnswer {
   """
   The stack holds what it records, and what has passed its date is still good:
   each package dated the check's today or earlier moves to today plus its step
-  (half its span, doubling on each repeat), an estimate. A stack with nothing
+  (half its span, doubling on each repeat) or the days the entry gives, an estimate. A stack with nothing
   due is confirmed as STILL_HAVE confirms it
   """
   STILL_GOOD
@@ -21635,9 +21712,17 @@ input UpdatePantryItemInput {
   consumeUnit: UnitRefInput
   """
   The expiry date as YYYY-MM-DD, with no time and no timezone. Null clears it
-  where the field may be cleared.
+  where the field may be cleared. It dates every active batch, or only those
+  expiresOnBatchIds names.
   """
   expiresOn: LocalDate
+  """
+  The batches expiresOn dates: those the person saw, so one added since keeps its
+  own date. Send it with every date set or cleared offline. A batch no longer
+  active is skipped, and the update is refused when none is left, or when it is
+  sent without expiresOn. Every active batch if omitted or null.
+  """
+  expiresOnBatchIds: [ID!]
   """
   The stack to update; the caller must be allowed to edit items in its pantry
   """

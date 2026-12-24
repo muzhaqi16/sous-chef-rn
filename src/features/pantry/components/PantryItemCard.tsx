@@ -20,11 +20,12 @@ import {
   expiryLabel,
   frozenDuration,
   readExpiry,
-  stillGoodMove,
+  isStillGoodDue,
   suggestedFreeze,
 } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
+import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import { usePreservedPantryItem } from '#entities/pantryItem/pantryItemData';
 
 interface PantryItemCardProps {
@@ -65,7 +66,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     pantryItem.expiresOn,
     pantryItem.expiryKind,
     today,
-    pantryItem.storageState === 'FROZEN',
+    isKeptFrozen(pantryItem),
   );
   const alert = expiryAlert(expiry);
   // A date the badge and the lists count shows, and a passed long-life
@@ -133,7 +134,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     !isOutOfStock &&
     !!expiry &&
     expiry.days < 0 &&
-    stillGoodMove(pantryItem, today) !== null;
+    isStillGoodDue(pantryItem, today);
   const swipe = pantrySwipeActions({
     onFreeze: freeze && onItemFreeze ? () => onItemFreeze(id) : undefined,
     onStillGood:

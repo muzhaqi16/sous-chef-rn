@@ -814,6 +814,8 @@ describe('an edit of a stack', () => {
           id: 'jars',
           version: 3,
           expiresOn: null,
+          // Those the person saw: one added since keeps its own date.
+          expiresOnBatchIds: ['b1'],
         },
         batchesFirst: 100,
       },

@@ -1,3 +1,4 @@
+import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
@@ -126,7 +127,7 @@ export function usePantryItemSuggestions({
                 expiryFromDays(
                   row.daysUntilExpiry,
                   stack?.expiryKind,
-                  stack?.storageState === 'FROZEN',
+                  !!stack && isKeptFrozen(stack),
                 ),
                 t,
               ),

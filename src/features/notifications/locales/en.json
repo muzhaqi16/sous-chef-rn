@@ -103,6 +103,7 @@
         "test": "Test notification",
         "listCompleted": "Shopping list completed",
         "expiryDigest": "Expiring soon",
+        "expiryDigestFrozen": "Best eaten soon",
         "authored": "Announcement",
         "unknown": "Notification"
       },
@@ -147,6 +148,10 @@
         "expiryDigestEstimate_other": "{{names}} may expire soon",
         "expiryDigestEstimateMore_one": "{{names}} and {{count}} more may expire soon",
         "expiryDigestEstimateMore_other": "{{names}} and {{count}} more may expire soon",
+        "expiryDigestFrozen_one": "{{names}} is best eaten soon",
+        "expiryDigestFrozen_other": "{{names}} are best eaten soon",
+        "expiryDigestFrozenMore_one": "{{names}} and {{count}} more are best eaten soon",
+        "expiryDigestFrozenMore_other": "{{names}} and {{count}} more are best eaten soon",
         "expiryDigestCount_one": "{{count}} item expires soon",
         "expiryDigestCount_other": "{{count}} items expire soon",
         "HOME_JOINED": "A new member joined your home",

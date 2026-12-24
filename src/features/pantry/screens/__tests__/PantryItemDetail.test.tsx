@@ -251,6 +251,7 @@ describe('what the stack is', () => {
 
   it.each([
     [90, 'LONG_LIFE_ESTIMATE', 'labels.bestQuality', '≈ 3 months', false],
+    [-3, 'LABEL', 'labels.pastBest', '3 days ago', false],
     [-3, 'LABEL', 'labels.expired', '3 days ago', true],
   ] as const)(
     'dates a frozen stack %i days away, %s, under %s',
@@ -259,6 +260,7 @@ describe('what the stack is', () => {
         stack: {
           ...MILK,
           storageState: 'FROZEN',
+          wasPastDateWhenFrozen: expired,
           expiresOn: day(days),
           expiryKind,
         },
@@ -551,6 +553,18 @@ describe('discarding what has expired', () => {
       offered: true,
     },
     {
+      // The server refuses a guess until two days after it.
+      why: 'a guessed date passed only yesterday',
+      stack: {
+        ...MILK,
+        condition: 'EXPIRED',
+        expiryKind: 'PERISHABLE_ESTIMATE',
+        expiresOn: day(-1),
+        earliestBatchExpiresOn: day(-1),
+      },
+      offered: false,
+    },
+    {
       why: 'it expires today',
       stack: { ...MILK, expiresOn: TODAY, earliestBatchExpiresOn: TODAY },
       offered: false,
@@ -574,14 +588,25 @@ describe('discarding what has expired', () => {
     );
   });
 
-  it.each([
+  it.each<{
+    when: string;
+    expiresOn: string;
+    expiryKind?: 'PERISHABLE_ESTIMATE';
+    offered: boolean;
+  }>([
     { when: 'is past its date', expiresOn: day(-2), offered: true },
     { when: 'expires today', expiresOn: TODAY, offered: false },
+    {
+      when: 'is a guess a day past',
+      expiresOn: day(-1),
+      expiryKind: 'PERISHABLE_ESTIMATE',
+      offered: false,
+    },
   ])(
     'is offered when an active batch $when: $offered',
-    async ({ expiresOn, offered }) => {
+    async ({ expiresOn, expiryKind, offered }) => {
       await openDetail({
-        batches: [{ id: 'b1', status: 'ACTIVE', expiresOn }],
+        batches: [{ id: 'b1', status: 'ACTIVE', expiresOn, expiryKind }],
       });
 
       expect(headerAction(pantryTestIDs.itemDiscardButton) !== null).toBe(

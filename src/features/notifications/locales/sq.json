@@ -103,6 +103,7 @@
         "test": "Njoftim provë",
         "listCompleted": "Lista e blerjeve u përfundua",
         "expiryDigest": "Skadojnë së shpejti",
+        "expiryDigestFrozen": "Më mirë hahen së shpejti",
         "authored": "Njoftim",
         "unknown": "Njoftim"
       },
@@ -147,6 +148,10 @@
         "expiryDigestEstimate_other": "{{names}} mund të skadojnë së shpejti",
         "expiryDigestEstimateMore_one": "{{names}} dhe një tjetër mund të skadojnë së shpejti",
         "expiryDigestEstimateMore_other": "{{names}} dhe {{count}} të tjerë mund të skadojnë së shpejti",
+        "expiryDigestFrozen_one": "{{names}} hahet më mirë së shpejti",
+        "expiryDigestFrozen_other": "{{names}} hahen më mirë së shpejti",
+        "expiryDigestFrozenMore_one": "{{names}} dhe një tjetër hahen më mirë së shpejti",
+        "expiryDigestFrozenMore_other": "{{names}} dhe {{count}} të tjerë hahen më mirë së shpejti",
         "expiryDigestCount_one": "{{count}} artikull skadon së shpejti",
         "expiryDigestCount_other": "{{count}} artikuj skadojnë së shpejti",
         "HOME_JOINED": "Një anëtar i ri u bashkua me shtëpinë tënde",

@@ -39,6 +39,9 @@ export interface StackToCheck {
   readonly ifFrozenExpiryKind: ExpiryKind | null;
   readonly stillGoodStepDays: number | null;
   readonly stillGoodKind: ExpiryKind | null;
+  /** How long the food keeps unopened; null when unknown. */
+  readonly shelfLifeDays: number | null;
+  readonly isKeptFrozen: boolean;
   readonly seen: Seen;
 }
 

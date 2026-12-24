@@ -1,3 +1,4 @@
+import { addDaysToKey } from '#domain/dateKey';
 import { getI18n } from '#i18n/config';
 import { t } from '#i18n';
 import type { Translate } from '#i18n/types';
@@ -12,7 +13,9 @@ import {
   freezeMove,
   packageExpiryLabel,
   readExpiry,
+  hasPassed,
   stillGoodMove,
+  stillGoodMoves,
   suggestedFreeze,
 } from '#domain/expiry';
 
@@ -155,10 +158,10 @@ describe('a frozen stack', () => {
     [6, Label, 'Best within 6 days', 'warning'],
     [1, Label, 'Best within 1 day', 'warning'],
     [0, PerishableEstimate, '≈ Best eaten today', 'warning'],
-    [-1, PerishableEstimate, 'Due a check', 'warning'],
-    [-3, PerishableEstimate, '≈ Expired 3 days ago', 'danger'],
-    [-5, Label, 'Expired 5 days ago', 'danger'],
-    [-3, LongLifeEstimate, 'Due a check', null],
+    [-1, PerishableEstimate, 'Past its best', 'warning'],
+    [-3, PerishableEstimate, 'Past its best', 'danger'],
+    [-5, Label, 'Past its best', 'danger'],
+    [-3, LongLifeEstimate, 'Past its best', null],
   ])(
     '%i days from its date, %s, reads "%s" and raises %s',
     (days, kind, text, alert) => {
@@ -185,18 +188,83 @@ describe('compareExpiry', () => {
   });
 });
 
+describe('hasPassed', () => {
+  const { Label, PerishableEstimate, LongLifeEstimate } = ExpiryKind;
+
+  it.each([
+    [Label, 0, false],
+    [Label, 1, true],
+    [null, 1, true],
+    [PerishableEstimate, 1, false],
+    [PerishableEstimate, 2, true],
+    [LongLifeEstimate, 1, false],
+    [LongLifeEstimate, 2, true],
+  ])('a %s date %i days ago: %s', (kind, daysAgo, passed) => {
+    expect(
+      hasPassed(addDaysToKey('2026-11-15', -daysAgo), kind, '2026-11-15'),
+    ).toBe(passed);
+  });
+});
+
 describe('stillGoodMove', () => {
   const today = '2026-11-15';
   const yogurt = (expiresOn: string | null) => ({
     expiresOn,
     stillGoodStepDays: 4,
     stillGoodKind: ExpiryKind.PerishableEstimate,
+    shelfLifeDays: null,
+    isKeptFrozen: false,
+  });
+
+  // Food that spoils fast never gets more than half its shelf life at once,
+  // however far the step has doubled; the days are stated where not the step.
+  it.each([
+    { food: 'of unknown shelf life', shelfLifeDays: null, step: 4, days: [4] },
+    {
+      food: 'that keeps 21 days',
+      shelfLifeDays: 21,
+      step: 11,
+      days: [3, 7, 11],
+    },
+    { food: 'that keeps 7 days', shelfLifeDays: 7, step: 4, days: [4] },
+    { food: 'after a short answer', shelfLifeDays: 21, step: 3, days: [3, 7] },
+    { food: 'that keeps 2 days', shelfLifeDays: 2, step: 1, days: [1] },
+    {
+      food: 'that keeps 4 days, asked again',
+      shelfLifeDays: 4,
+      step: 8,
+      days: [2],
+    },
+    {
+      food: 'kept frozen',
+      shelfLifeDays: 2,
+      step: 60,
+      frozen: true,
+      days: [60],
+    },
+  ])('gives food $food $days days', row => {
+    const moves = stillGoodMoves(
+      {
+        ...yogurt(today),
+        stillGoodStepDays: row.step,
+        shelfLifeDays: row.shelfLifeDays,
+        isKeptFrozen: row.frozen ?? false,
+      },
+      today,
+    );
+    expect(moves.map(move => daysUntilExpiry(move.expiresOn, today))).toEqual(
+      row.days,
+    );
+    expect(moves.map(move => move.statedDays)).toEqual(
+      row.days.map(days => (days === row.step ? null : days)),
+    );
   });
 
   it('moves a date that has come on by the step, as a guess', () => {
     expect(stillGoodMove(yogurt('2026-11-13'), today)).toEqual({
       expiresOn: '2026-11-19',
       expiryKind: ExpiryKind.PerishableEstimate,
+      statedDays: null,
     });
     expect(stillGoodMove(yogurt(today), today)?.expiresOn).toBe('2026-11-19');
   });
