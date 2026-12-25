@@ -143,7 +143,7 @@ export const NutritionSummary: React.FC<NutritionSummaryProps> = ({
 
   const content = (
     <Card padding="none" style={[variantStyles.container, style]}>
-      {/* Serving size label */}
+      {/* The amount the figures are for */}
       {!!macros.servingSize && (
         <Text
           role="caption"
@@ -151,7 +151,7 @@ export const NutritionSummary: React.FC<NutritionSummaryProps> = ({
           align="center"
           style={variantStyles.servingSize}
         >
-          {t('nutritionSummary.perServing', { serving: macros.servingSize })}
+          {t('nutrition.perAmount', { amount: macros.servingSize })}
         </Text>
       )}
 

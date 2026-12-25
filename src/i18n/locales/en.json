@@ -2059,7 +2059,7 @@
   },
   "nutrition": {
     "noData": "No nutrition data available",
-    "servingSize": "Serving size",
+    "perAmount": "Per {{amount}}",
     "nutrient": {
       "totalFat": "Total fat",
       "saturatedFat": "Saturated fat",

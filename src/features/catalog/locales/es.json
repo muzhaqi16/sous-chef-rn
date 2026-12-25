@@ -374,9 +374,6 @@
     "unitPlaceholder": "p. ej., oz, g",
     "addButton": "Añadir peso neto"
   },
-  "nutritionSummary": {
-    "perServing": "Por {{serving}}"
-  },
   "packageSize": {
     "eachHolds": "Cada uno contiene",
     "unitPlaceholder": "lb, lata",

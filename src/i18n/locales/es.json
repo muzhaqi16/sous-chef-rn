@@ -2059,7 +2059,7 @@
   },
   "nutrition": {
     "noData": "No hay datos nutricionales disponibles",
-    "servingSize": "Tamaño de la ración",
+    "perAmount": "Por {{amount}}",
     "nutrient": {
       "totalFat": "Grasas totales",
       "saturatedFat": "Grasas saturadas",
