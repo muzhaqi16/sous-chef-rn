@@ -2059,7 +2059,7 @@
   },
   "nutrition": {
     "noData": "Nuk ka të dhëna ushqyese",
-    "servingSize": "Madhësia e racionit",
+    "perAmount": "Për {{amount}}",
     "nutrient": {
       "totalFat": "Yndyrna gjithsej",
       "saturatedFat": "Yndyrna të ngopura",

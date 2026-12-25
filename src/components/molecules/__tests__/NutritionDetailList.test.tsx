@@ -45,10 +45,9 @@ describe('NutritionDetailList', () => {
     expect(screen.queryByText('Vitamins')).toBeNull();
   });
 
-  it('renders the serving size header', () => {
+  it('states the amount the figures are for', () => {
     render(<NutritionDetailList nutritionFacts={facts} />);
-    expect(screen.getByText('Serving size')).toBeTruthy();
-    expect(screen.getByText('100 g')).toBeTruthy();
+    expect(screen.getByText('Per 100 g')).toBeTruthy();
   });
 
   it('renders empty state when no nutrition data', () => {

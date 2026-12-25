@@ -42,20 +42,19 @@ export const NutritionDetailList: React.FC<NutritionDetailListProps> = ({
   const groupedEntries = groupNutrientsByCategory(
     getNutrientEntries(nutritionFacts, t),
   );
-  const displayServingSize = formatServing(nutritionFacts);
+  const statedPer = formatServing(nutritionFacts);
 
   // Order categories for display
   const categoryOrder: NutrientCategory[] = ['macro', 'vitamin', 'mineral'];
 
   return (
     <View style={[styles.container, style]}>
-      {/* Serving size header */}
-      {!!displayServingSize && (
-        <View style={styles.servingHeader}>
-          <Text role="label" tone="secondary">
-            {t('nutrition.servingSize')}
+      {/* What the figures are for: 100 g, or a store label's own serving. */}
+      {!!statedPer && (
+        <View style={styles.basisHeader}>
+          <Text role="label">
+            {t('nutrition.perAmount', { amount: statedPer })}
           </Text>
-          <Text role="label">{displayServingSize}</Text>
         </View>
       )}
 
@@ -106,10 +105,7 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.border,
     overflow: 'hidden',
   },
-  servingHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  basisHeader: {
     padding: theme.spacing.md,
     backgroundColor: theme.colors.primaryLight,
     borderBottomWidth: theme.borderWidth.hairline,
