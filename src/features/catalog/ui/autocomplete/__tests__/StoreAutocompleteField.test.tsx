@@ -6,7 +6,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { aStore } from '#/test-utils/builders/store';
+import { aStore, aUsualStore } from '#/test-utils/builders/store';
 import { useStore } from '#store';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
@@ -65,12 +65,14 @@ function renderField(
   variant: 'inline' | 'modal',
   server: EdgeServer,
   seed = [aStore({ id: 'label-1', name: 'Corner Grocer' })],
+  opensOnFocus = false,
 ) {
   const onChangeText = jest.fn();
   const onStoreSelected = jest.fn();
   renderOnDevice(
     <StoreAutocompleteField
       variant={variant}
+      opensOnFocus={opensOnFocus}
       value=""
       onChangeText={onChangeText}
       onStoreSelected={onStoreSelected}
@@ -117,6 +119,47 @@ afterEach(() => {
 });
 
 describe('StoreAutocompleteField', () => {
+  it.each([
+    ['online', true],
+    ['offline', false],
+  ])(
+    '%s, opens on the usual stores first, with nothing typed',
+    (_when, isOnline) => {
+      useStore.setState({ isOnline, apiReachable: null });
+      const server = api({});
+      const field = renderField(
+        'modal',
+        server,
+        [
+          anAccount({ id: 'user-1' }),
+          aHome({ id: 'home-1' }),
+          aStore({ id: 'label-1', name: 'Corner Grocer' }),
+          aUsualStore({ store: { id: 'usual-1', name: 'Giant Eagle' } }),
+          // Kept as any of its stores, which the field can't take as one store.
+          aUsualStore({ chain: { id: 'chain-1', name: 'ALDI' } }),
+        ],
+        true,
+      );
+
+      fireEvent(screen.getByTestId(FIELD), 'focus');
+
+      expect(
+        screen
+          .getAllByText(/^(Giant Eagle|Corner Grocer|ALDI)$/)
+          .map(row => row.props.children),
+      ).toEqual(['Giant Eagle', 'Corner Grocer']);
+      expect(server.requestsFor(SearchStoresDocument)).toEqual([]);
+
+      fireEvent.press(screen.getByText('Giant Eagle'));
+
+      expect(field.onStoreSelected).toHaveBeenLastCalledWith(
+        'usual-1',
+        'Giant Eagle',
+      );
+      expect(pickerShown()).toBe(false);
+    },
+  );
+
   it('offers a name no store has, adds it as the pick and closes', async () => {
     // A blank term lists the held stores, so a list left open shows this one.
     const server = api({ 'East End': [] });

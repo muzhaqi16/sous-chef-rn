@@ -50,6 +50,8 @@ interface ModalVariantProps<TItem> extends SharedProps<TItem> {
   emptySubtext?: string;
   snapPoint?: string;
   minSearchLength?: number;
+  /** See `BottomSheetAutocompleteInput`. */
+  opensOnFocus?: boolean;
   onSearchChange?: (text: string) => void;
   onModalOpen?: () => void;
   onModalClose?: () => void;
@@ -145,6 +147,7 @@ export function AutocompleteField<TItem>(props: AutocompleteFieldProps<TItem>) {
       title={props.title}
       searchPlaceholder={props.searchPlaceholder}
       minSearchLength={props.minSearchLength}
+      opensOnFocus={props.opensOnFocus}
       snapPoint={props.snapPoint}
       data={props.items}
       loading={props.loading}

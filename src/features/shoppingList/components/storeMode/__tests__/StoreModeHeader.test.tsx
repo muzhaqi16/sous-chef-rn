@@ -18,6 +18,7 @@ const props = (overrides: Partial<Props> = {}): Props => ({
   totalCount: 5,
   estimate: null,
   storeName: 'Costco',
+  homeId: null,
   canChooseStore: true,
   onChooseStore: jest.fn(),
   routeNote: null,

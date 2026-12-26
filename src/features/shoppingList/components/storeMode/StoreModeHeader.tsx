@@ -1,17 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { ProgressBar } from '#components/atoms/ProgressBar';
-import { Reveal } from '#components/atoms/Reveal';
-import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
 import { kitTestIDs } from '#components/testIDs';
 import {
   ChipScrollRow,
   type ChipOption,
 } from '#components/molecules/ChipScrollRow';
-import { Icon, type IconName } from '#components/atoms/Icon';
+import { DetailLine } from '#features/shoppingList/components/DetailLine';
+import { StorePickLine } from '#features/shoppingList/components/StorePickLine';
 import { useTranslation } from '#i18n';
 import type { AisleHeaderRow } from '#features/shoppingList/components/SortableShoppingList/types';
 import type { AisleRouteNote } from '#features/shoppingList/screens/useLearnedRouteNote';
@@ -27,6 +25,8 @@ interface StoreModeHeaderProps {
   totalCount: number;
   estimate: StoreModeEstimate | null;
   storeName: string | null;
+  /** The list's household, whose usual stores the picker lists first. */
+  homeId: string | null;
   canChooseStore: boolean;
   onChooseStore: (store: { id: string; name: string }) => void;
   routeNote: AisleRouteNote | null;
@@ -46,6 +46,7 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
   totalCount,
   estimate,
   storeName,
+  homeId,
   canChooseStore,
   onChooseStore,
   routeNote,
@@ -55,8 +56,6 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
   onTabChange,
 }) => {
   const { t } = useTranslation('shoppingList');
-  const [choosingStore, setChoosingStore] = useState(false);
-  const [storeText, setStoreText] = useState<string | null>(null);
   const storeLine = storeName
     ? t('shoppingListScreens.storeMode.atStore', { store: storeName })
     : t('shoppingListScreens.storeMode.chooseStore');
@@ -116,40 +115,15 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
       {hasDetails ? (
         <View style={styles.details}>
           {canChooseStore ? (
-            // The field carries its own spacing: the column's gap would pop
-            // in as it opens.
-            <View>
-              <AppPressable
-                onPress={() => setChoosingStore(open => !open)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: choosingStore }}
-                testID={shoppingListTestIDs.storeModeChooseStore}
-              >
-                <DetailLine icon="storefront-outline" accent={!storeName}>
-                  {storeLine}
-                </DetailLine>
-              </AppPressable>
-              <Reveal open={choosingStore}>
-                <View style={styles.storeField}>
-                  <StoreAutocompleteField
-                    variant="modal"
-                    label={t('labels.store')}
-                    value={storeText ?? storeName ?? ''}
-                    onChangeText={setStoreText}
-                    // Kept by id, from the pick: typed text alone is no store.
-                    onStoreSelected={(id, name) => {
-                      if (!id || !name) return;
-                      onChooseStore({ id, name });
-                      setStoreText(null);
-                      setChoosingStore(false);
-                    }}
-                    placeholder={t('shoppingListScreens.storePlaceholder')}
-                    helperText={t('labels.storeSelectHint')}
-                    testID={shoppingListTestIDs.storeModeStoreField}
-                  />
-                </View>
-              </Reveal>
-            </View>
+            <StorePickLine
+              storeName={storeName}
+              homeId={homeId}
+              onPick={onChooseStore}
+              testID={shoppingListTestIDs.storeModeChooseStore}
+              fieldTestID={shoppingListTestIDs.storeModeStoreField}
+            >
+              {storeLine}
+            </StorePickLine>
           ) : storeName ? (
             <DetailLine icon="storefront-outline">{storeLine}</DetailLine>
           ) : null}
@@ -181,41 +155,11 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
   );
 };
 
-/** One fact about the trip, behind the icon that names its kind. */
-const DetailLine: React.FC<{
-  icon: IconName;
-  accent?: boolean;
-  testID?: string;
-  children: string;
-}> = ({ icon, accent = false, testID, children }) => (
-  <View style={styles.detailLine} testID={testID}>
-    <Icon name={icon} size="xs" tone={accent ? 'primary' : 'textSecondary'} />
-    <Text
-      role="footnote"
-      tone={accent ? 'accent' : 'secondary'}
-      style={styles.detailText}
-    >
-      {children}
-    </Text>
-  </View>
-);
-
 const styles = StyleSheet.create(theme => ({
   progress: {
     gap: theme.spacing.sm,
   },
   details: {
     gap: theme.spacing.xsPlus,
-  },
-  storeField: {
-    paddingTop: theme.spacing.xsPlus,
-  },
-  detailLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xsPlus,
-  },
-  detailText: {
-    flexShrink: 1,
   },
 }));
