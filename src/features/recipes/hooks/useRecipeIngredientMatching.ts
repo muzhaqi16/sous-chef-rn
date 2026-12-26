@@ -9,7 +9,9 @@ import { phoneUses } from '#features/recipes/offline/phoneCook';
 import { RecipeCookUsesDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   drawsOf,
+  droppedChoices,
   isLeftOut,
+  type ChoiceReach,
   type CookUsage,
 } from '#features/recipes/domain/cookReview';
 import type { CookConfirmOutcome } from '#features/recipes/types';
@@ -31,6 +33,7 @@ import { useInTrackingUnit } from '#entities/pantryItem/pantryItemData';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import {
   ErrorCode,
+  IngredientChoiceScope,
   type IngredientUsageInput,
 } from '#graphql/generated/schemaTypes';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -128,13 +131,20 @@ const recordedUses = (
       : [],
   );
 
+const CHOICE_SCOPES: Record<ChoiceReach, IngredientChoiceScope> = {
+  cook: IngredientChoiceScope.ThisCook,
+  household: IngredientChoiceScope.Household,
+};
+
 /** A reviewed draw as the cook sends it, its amount in the unit it names. */
 const usageInputOf = ({
   actualQuantity,
   actualUnitId,
+  reach,
   ...usage
 }: CookUsage): IngredientUsageInput => ({
   ...usage,
+  ...(reach && { choice: CHOICE_SCOPES[reach] }),
   actualQuantity: { value: actualQuantity, unit: { id: actualUnitId } },
 });
 
@@ -158,6 +168,7 @@ export function useRecipeIngredientMatching(
   const client = useApolloClient();
   const { lines, status, change, holdQuestions, reread, isEdited } =
     useCookLines(recipeId, servings);
+  const dropped = droppedChoices(lines);
   const toStackUnit = useInTrackingUnit();
 
   // The reviewed cook is the quick cook's own write with `shouldUseExactStacks`: one
@@ -273,6 +284,7 @@ export function useRecipeIngredientMatching(
         // ingredient with no entry is left alone.
         shouldUseExactStacks: true,
         ingredientsUsed: ingredientsUsed.map(usageInputOf),
+        ...(dropped.length > 0 && { droppedChoiceIngredientIds: dropped }),
         servingsCooked: cook.servings,
         notes: cook.notes,
       },
@@ -389,6 +401,10 @@ export function useRecipeIngredientMatching(
       toastService.info(t('recipes.cookedUnconfirmed'));
       return;
     }
+    if (count === 0 && failed === 0) {
+      toastService.success(t('recipes.markedCookedNotDeducted'));
+      return;
+    }
     const drawn =
       failed > 0
         ? t('recipes.deductedFromPantryFailed', { count, failed })
@@ -428,12 +444,15 @@ export function useRecipeIngredientMatching(
     reread,
     isEdited,
     /**
-     * Whether the cook has lines to report: one it takes from, or, with no
-     * server to say, one it takes nothing for.
+     * Whether the cook has lines to report: one it takes from, one whose
+     * remembered choice it drops, or, with no server to say, one it takes
+     * nothing for.
      */
-    reportsLines: lines.some(
-      line => drawsOf(line).length > 0 || (withoutAccount && isLeftOut(line)),
-    ),
+    reportsLines:
+      dropped.length > 0 ||
+      lines.some(
+        line => drawsOf(line).length > 0 || (withoutAccount && isLeftOut(line)),
+      ),
     cookLines,
   };
 }

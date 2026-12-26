@@ -1,4 +1,6 @@
 import type { Amount, Measure } from '#domain/measure';
+import { nameKey } from '#domain/nameKey';
+import { foodNameKey } from '#domain/sameFood';
 import {
   stacksOfFood,
   type FoodStack,
@@ -27,7 +29,12 @@ export interface CookUsage {
   readonly actualUnitId: string;
   /** The swap it is a part of, drawn in place of the line. */
   readonly substituteId?: string;
+  /** Set where the person picked another food than the pantry proposed. */
+  readonly reach?: ChoiceReach;
 }
+
+/** Whom a food picked for a line serves it for: this cook, or the household from now on. */
+export type ChoiceReach = 'cook' | 'household';
 
 /** A swap the cook can use instead of a missing ingredient. */
 export interface CookSubstitute {
@@ -48,11 +55,18 @@ export interface CookSubstitute {
 export interface LineStack {
   readonly id: string;
   readonly held: Amount | null;
+  /** It serves the line only because the household chose its food before. */
+  readonly isChosen: boolean;
 }
 
 /** How the pantry serves one of a recipe's lines. */
 export interface LineMatch {
   readonly ingredientId: string;
+  /**
+   * Its food, which every brand and pack size of it shares where the server
+   * says; null for a line matched to none.
+   */
+  readonly foodId: string | null;
   /** Null when the recipe states no amount. */
   readonly needed: Amount | null;
   /** Every stack that serves it, in the order a cook draws them. */
@@ -65,7 +79,10 @@ export interface LineMatch {
 
 /** What the person set on a line; what is left out follows the pantry. */
 export interface LineChoice {
-  readonly stackId?: string;
+  /** Null once they said the pantry has none of it. */
+  readonly stackId?: string | null;
+  /** False for a food picked for this cook alone. */
+  readonly isRemembered?: boolean;
   /** Null once they cleared it: the line then takes nothing. */
   readonly amount?: Amount | null;
   readonly isIncluded?: boolean;
@@ -74,16 +91,16 @@ export interface LineChoice {
 
 /** One thing the person sets on a line. */
 export type LineChange =
-  | { readonly stackId: string }
+  | { readonly stackId: string | null }
+  | { readonly isRemembered: boolean }
   /** Undefined takes the choice back: the line follows the pantry again. */
   | { readonly amount: Amount | null | undefined }
   | { readonly isIncluded: boolean }
   | { readonly substituteId: string | null };
 
 /** A stack a line can be drawn from, as the pantry holds it now. */
-export interface StackOption {
+export interface StackOption extends Pick<LineStack, 'held' | 'isChosen'> {
   readonly stack: PantryItem;
-  readonly held: Amount | null;
 }
 
 /**
@@ -95,11 +112,16 @@ export type LinePlace = 'look' | 'ready' | 'aside';
 /** A line of the cook sheet: the pantry's proposal with the person's choice on it. */
 export interface CookLine {
   readonly ingredient: RecipeIngredient;
+  readonly foodId: string | null;
   readonly needed: Amount | null;
   /** By the pantry's proposal alone, so a line stays put while it is edited. */
   readonly place: LinePlace;
   readonly options: readonly StackOption[];
   readonly option: StackOption | null;
+  /** How far a food picked in place of the proposal reaches; null where none was. */
+  readonly reach: ChoiceReach | null;
+  /** They said the pantry has none of it. */
+  readonly isNone: boolean;
   /** What it takes from `option`; null while nobody can say. */
   readonly amount: Amount | null;
   readonly isIncluded: boolean;
@@ -186,6 +208,7 @@ export function matchesOnPhone(
           held === null
             ? null
             : { quantity: snapStock(held * shareOf(stack.id)), unitId },
+        isChosen: false,
       };
     });
     const drawn = firstDrawn(serving);
@@ -196,6 +219,7 @@ export function matchesOnPhone(
     }
     return {
       ingredientId: id,
+      foodId: item?.id ?? null,
       needed,
       stacks: serving,
       // `held` is already what the lines before it left.
@@ -211,13 +235,32 @@ export const stackOptionsOf = (
   { stacks }: Pick<LineMatch, 'stacks'>,
   stackOf: (id: string) => PantryItem | undefined,
 ): StackOption[] =>
-  stacks.flatMap(({ id, held }) => {
+  stacks.flatMap(({ id, ...serving }) => {
     const stack = stackOf(id);
-    const holdsSome = held === null || held.quantity > 0;
+    const holdsSome = serving.held === null || serving.held.quantity > 0;
     return stack && stack.heldQuantity > 0 && holdsSome
-      ? [{ stack, held }]
+      ? [{ stack, ...serving }]
       : [];
   });
+
+/**
+ * A stack picked by hand for a line the pantry did not propose it for: what it
+ * holds in the line's unit is read from what its packages record.
+ */
+export function pickedOption(
+  stack: PantryItem | undefined,
+  needed: Amount | null,
+  units: MeasuringUnits,
+): StackOption | null {
+  if (!stack || stack.heldQuantity <= 0) return null;
+  const unitId = needed?.unitId ?? stack.unitId;
+  const quantity = stackHeldIn(stack, unitId, units);
+  return {
+    stack,
+    held: quantity === null ? null : { quantity, unitId },
+    isChosen: false,
+  };
+}
 
 /** Where a line shows, by the stack the pantry proposes for it. */
 export function placeOf(
@@ -229,18 +272,27 @@ export function placeOf(
   return proposed?.held ? 'ready' : 'look';
 }
 
-/** A line as the sheet shows it, on the stacks the pantry holds now. */
+/**
+ * A line as the sheet shows it, on the stacks the pantry holds now: `matched`
+ * serve it, and `picked` is the one the person's `choice` names beside them.
+ */
 export function cookLineOf(
   match: LineMatch,
   ingredient: RecipeIngredient,
-  options: readonly StackOption[],
+  matched: readonly StackOption[],
   substitutes: readonly CookSubstitute[],
   choice: LineChoice = {},
+  picked: StackOption | null = null,
 ): CookLine {
   const { needed } = match;
-  const proposed = firstDrawn(options);
-  const option =
-    options.find(({ stack }) => stack.id === choice.stackId) ?? proposed;
+  const proposed = firstDrawn(matched);
+  const options =
+    picked && !matched.some(({ stack }) => stack.id === picked.stack.id)
+      ? [...matched, picked]
+      : matched;
+  const named = options.find(({ stack }) => stack.id === choice.stackId);
+  const isNone = choice.stackId === null;
+  const option = isNone ? null : named ?? proposed;
   const substitute =
     substitutes.find(({ id }) => id === choice.substituteId) ?? null;
   // An amount in the recipe's unit stands only on a stack that unit can measure.
@@ -249,10 +301,19 @@ export function cookLineOf(
   const stated = choice.amount === undefined ? needed : choice.amount;
   return {
     ingredient,
+    foodId: match.foodId,
     needed,
     place: placeOf(match, ingredient, proposed),
     options,
     option,
+    // Another package of the food proposed is no other food.
+    reach:
+      named && named.stack.itemId !== proposed?.stack.itemId
+        ? choice.isRemembered === false
+          ? 'cook'
+          : 'household'
+        : null,
+    isNone,
     amount: measures(stated) ? stated : null,
     isIncluded:
       substitute !== null ||
@@ -270,16 +331,21 @@ export function withChange(
   change: LineChange,
   needed: Amount | null,
 ): LineChoice {
-  if ('substituteId' in change) return { ...choice, ...change };
+  if ('substituteId' in change || 'isRemembered' in change) {
+    return { ...choice, ...change };
+  }
   if ('isIncluded' in change) {
     return { ...choice, ...change, substituteId: null };
   }
   const included = { isIncluded: true, substituteId: null };
   if ('amount' in change) return { ...choice, ...change, ...included };
+  if (change.stackId === null) {
+    return { ...change, isIncluded: false, substituteId: null };
+  }
   // A quarter of the jar left behind says nothing about the bag picked.
-  const { amount, ...rest } = choice;
+  const { amount } = choice;
   const carries = amount && amount.unitId === needed?.unitId;
-  return { ...rest, ...(carries && { amount }), ...change, ...included };
+  return { ...(carries && { amount }), ...change, ...included };
 }
 
 /** What a line takes from the pantry: nothing until its stack and amount are known. */
@@ -289,6 +355,7 @@ export function drawsOf({
   amount,
   isIncluded,
   substitute,
+  reach,
 }: CookLine): CookUsage[] {
   if (!isIncluded) return [];
   if (substitute) {
@@ -307,6 +374,7 @@ export function drawsOf({
       pantryItemId: option.stack.id,
       actualQuantity: amount.quantity,
       actualUnitId: amount.unitId,
+      ...(reach && { reach }),
     },
   ];
 }
@@ -318,7 +386,97 @@ export function drawsOf({
 export const isLeftOut = (line: CookLine): boolean =>
   line.place !== 'aside' &&
   drawsOf(line).length === 0 &&
-  (!line.option || (line.isIncluded && !line.option.held));
+  (line.option ? line.isIncluded && !line.option.held : !line.isNone);
+
+const isRemembered = ({ options }: Pick<CookLine, 'options'>): boolean =>
+  options.some(({ isChosen }) => isChosen);
+
+/**
+ * Whether a line can be told that the pantry has none of it. Where the pantry
+ * matched it, leaving it out of the cook says so, unless a choice is dropped.
+ */
+export const canHaveNone = (line: CookLine): boolean =>
+  line.isNone ||
+  isRemembered(line) ||
+  (line.place === 'look' && line.option !== null);
+
+/** Lines a household's choice covers together: those of one food. */
+const choiceKey = ({
+  foodId,
+  ingredient: { name },
+}: Pick<CookLine, 'foodId' | 'ingredient'>): string =>
+  foodId ?? foodNameKey(name);
+
+/**
+ * The lines with one food remembered for each ingredient, the first picked: a
+ * cook that names two for one is refused.
+ */
+export function rememberedOnce(lines: readonly CookLine[]): CookLine[] {
+  const remembered = new Map<string, string>();
+  return lines.map(line => {
+    const picked = line.option?.stack.itemId;
+    if (line.reach !== 'household' || !picked) return line;
+    const key = choiceKey(line);
+    const first = remembered.get(key) ?? picked;
+    remembered.set(key, first);
+    return first === picked ? line : { ...line, reach: 'cook' };
+  });
+}
+
+/**
+ * The ingredients whose remembered food the person says the pantry has none
+ * of: the cook drops it, unless another line of theirs is remembered anew.
+ */
+export function droppedChoices(lines: readonly CookLine[]): string[] {
+  const remembered = new Set(
+    lines.filter(({ reach }) => reach === 'household').map(choiceKey),
+  );
+  return lines.flatMap(line =>
+    line.isNone && isRemembered(line) && !remembered.has(choiceKey(line))
+      ? [line.ingredient.id]
+      : [],
+  );
+}
+
+/**
+ * The pantry's stacks for a line to pick from, the likeliest first: those the
+ * pantry matched, those sharing a word with the ingredient, then the rest, each
+ * by name. One used up is not offered.
+ */
+export function stacksToPick<
+  S extends Pick<PantryItem, 'id' | 'name' | 'heldQuantity'>,
+>(
+  stacks: readonly S[],
+  {
+    ingredient,
+    options,
+  }: {
+    readonly ingredient: Pick<RecipeIngredient, 'name'>;
+    readonly options: readonly { readonly stack: Pick<PantryItem, 'id'> }[];
+  },
+): S[] {
+  const matched = new Set(options.map(({ stack }) => stack.id));
+  const asked = wordsOf(ingredient.name);
+  const rankOf = ({ id, name }: S) => {
+    if (matched.has(id)) return 0;
+    const isAlike = wordsOf(name).some(word =>
+      asked.some(other => word.startsWith(other) || other.startsWith(word)),
+    );
+    return isAlike ? 1 : 2;
+  };
+  return stacks
+    .filter(({ heldQuantity }) => heldQuantity > 0)
+    .map(stack => ({ stack, rank: rankOf(stack) }))
+    .sort((a, b) => a.rank - b.rank || a.stack.name.localeCompare(b.stack.name))
+    .map(({ stack }) => stack);
+}
+
+/** A name's words, "of" and shorter left out: they say nothing of a food. */
+const wordsOf = (name: string): string[] =>
+  name
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .map(nameKey)
+    .filter(word => word.length > 2);
 
 /** Whether a line asks its stack for more than it holds: it takes what is left. */
 export const takesAllLeft = ({

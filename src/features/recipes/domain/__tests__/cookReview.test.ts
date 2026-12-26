@@ -6,6 +6,7 @@ import {
   matchesOnPhone,
   placeOf,
   sharesOf,
+  stacksToPick,
   type LinePlace,
   type PhonePantry,
 } from '../cookReview';
@@ -234,5 +235,38 @@ describe('where the cook sheet shows a line', () => {
         ]),
       ),
     ).toEqual(shares);
+  });
+});
+
+describe('the pantry items to pick for a line', () => {
+  it.each([
+    [
+      'matched, then alike by a word, then the rest, each by name',
+      'coconut milk',
+      ['Whole Milk', 'Rice', 'Coconuts', 'Eggs', 'Kokosmilch'],
+      ['Kokosmilch'],
+      ['Kokosmilch', 'Coconuts', 'Whole Milk', 'Eggs', 'Rice'],
+    ],
+    [
+      'no likeness in a short word',
+      'cream of tartar',
+      ['Tin of beans', 'Sour Cream'],
+      [],
+      ['Sour Cream', 'Tin of beans'],
+    ],
+    ['no item used up', 'rice', ['Rice (empty)', 'Oats'], [], ['Oats']],
+  ])('%s', (_order, name, held, serving, picks) => {
+    const stacks = held.map(item => ({
+      id: item,
+      name: item,
+      heldQuantity: item.endsWith('(empty)') ? 0 : 1,
+    }));
+
+    expect(
+      stacksToPick(stacks, {
+        ingredient: { name },
+        options: serving.map(id => ({ stack: { id } })),
+      }).map(({ id }) => id),
+    ).toEqual(picks);
   });
 });

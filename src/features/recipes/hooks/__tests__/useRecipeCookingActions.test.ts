@@ -26,6 +26,7 @@ import {
 } from '#features/recipes/graphql/recipe.generated';
 import {
   ErrorCode,
+  IngredientChoiceScope,
   RecipeIngredientStockState,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
@@ -103,6 +104,8 @@ interface MatchSeed {
   amount?: number | null;
   /** The unit of the amount, by symbol; a line's default unless stated. */
   unit?: string;
+  /** The line's food; its own unless stated. */
+  food?: string;
 }
 
 /** The server's match for a line: two of it, from the stack named. */
@@ -113,6 +116,7 @@ const aMatch = ({
   available = stack !== null,
   amount = 2,
   unit = LINE_UNIT,
+  food = `food-${line}`,
   stacks = [
     ...(stack === null
       ? []
@@ -123,7 +127,7 @@ const aMatch = ({
     ? RecipeIngredientStockState.Covered
     : RecipeIngredientStockState.Short,
 }: MatchSeed) => ({
-  ingredient: { id: line },
+  ingredient: { id: line, item: { id: `item-${line}`, rootId: food } },
   suggestedQuantity: amount === null ? null : figure(amount, unit),
   stock: {
     state,
@@ -131,6 +135,7 @@ const aMatch = ({
       pantryItem: { id },
       heldQuantity:
         held === null ? null : { value: held, unitId: `unit-${unit}` },
+      isChosen: false,
     })),
   },
 });
@@ -734,7 +739,41 @@ describe('a cook of the lines shown', () => {
           recipeIngredientId: 'ing-oil',
           pantryItemId: 'pi-evoo',
           actualQuantity: { value: 2, unit: { id: 'unit-mL' } },
+          choice: IngredientChoiceScope.Household,
         },
+      ],
+    ]);
+  });
+
+  // A cook that remembers two foods for one ingredient is refused.
+  it('remembers one food for two lines of an ingredient, the first picked', async () => {
+    const food = 'food-oil';
+    const server = taking(
+      matching({ line: 'ing-fry', food }, { line: 'ing-drizzle', food }),
+    );
+    const cooking = await cookingOn(server, [
+      theRecipe(aLine('ing-fry'), aLine('ing-drizzle')),
+      thePantry(aStack('pi-canola'), aStack('pi-evoo')),
+    ]);
+
+    change(cooking, 'ing-fry', { stackId: 'pi-canola' });
+    change(cooking, 'ing-fry', { amount: { quantity: 1, unitId: 'unit-pc' } });
+    change(cooking, 'ing-drizzle', { stackId: 'pi-evoo' });
+    change(cooking, 'ing-drizzle', {
+      amount: { quantity: 1, unitId: 'unit-pc' },
+    });
+    await cook(cooking);
+
+    expect(drawsSent(server)).toEqual([
+      [
+        expect.objectContaining({
+          pantryItemId: 'pi-canola',
+          choice: IngredientChoiceScope.Household,
+        }),
+        expect.objectContaining({
+          pantryItemId: 'pi-evoo',
+          choice: IngredientChoiceScope.ThisCook,
+        }),
       ],
     ]);
   });
