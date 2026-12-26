@@ -5,13 +5,14 @@ import {
   createNativeStackScreen,
 } from '@react-navigation/native-stack';
 import { stackScreenOptions } from '#navigation/stackScreenOptions';
+import { ListLeftOff } from '#features/mealPlan/ui/ListLeftOff';
 import { GoneOffer } from '#features/pantry/ui/GoneOffer';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
 import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
 
-/** The list with the pantry's offer, as a prop: see `composedScreens.tsx`. */
+/** The list with the pantry's offer and the plan's row, as props: see `composedScreens.tsx`. */
 const ShoppingListMainScreen: React.FC = () => (
-  <ShoppingListMain AddOffer={GoneOffer} />
+  <ShoppingListMain AddOffer={GoneOffer} LeftOff={ListLeftOff} />
 );
 
 // Single-screen stack — see PantryStack for why detail screens live at the

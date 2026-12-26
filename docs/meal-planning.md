@@ -327,15 +327,13 @@ and one with no catalog item is listed by its name.
   estimate never passes. Meals take their share of each stack in day order, so one pack
   covers an amount once.
 - A stack whose amount neither the server nor the device can compare with the need
-  covers nothing, and the line carries the note "You have some at home", which its row
-  shows.
+  covers nothing.
   A few spoons of such food (olive oil from a bottle) are named to check instead,
   unless a meal needs them after the bottle's date.
 - A stack the server has `LOW` confidence in (`stockConfidence`, for the person's date)
-  covers nothing either, under the same rule for a few spoons, and its line's note is
-  "You may have some at home". A passed date as the only reason does not count against a
-  long-life estimate or frozen food. The device's own match holds no confidence, so there
-  every stack counts.
+  covers nothing either, under the same rule for a few spoons. A passed date as the only
+  reason does not count against a long-life estimate or frozen food. The device's own
+  match holds no confidence, so there every stack counts.
 - With the check off, or no pantry held, everything is listed.
 
 **What is listed**: an item is one line, summed over units that convert by their own
@@ -345,9 +343,34 @@ item when their names match, as in the pantry. `buyableAmount` then rounds once,
 measure to a readable step, and 15 g, 4 tbsp or less to no measure: the line is sent
 with no amount, which the app and the API both read as one to buy.
 
-The derive answers three groups: the lines to buy, the ingredients at home and those to
+**Why it is listed** (`domain/whyListed.ts`): a line for a food the pantry holds some of
+carries one sentence as its note, with the amounts, and its row shows it on up to two
+lines. The first that applies is said:
+
+| Why it is on the list                       | Note                                         |
+| ------------------------------------------- | -------------------------------------------- |
+| an amount that doesn't compare              | Have 1 loaf, may not be enough               |
+| doubted, enough if it is still there        | May have 1 lb, enough if still there         |
+| past its date                               | Have 500 g, but it's past its date           |
+| good today, past its date on the meal's day | Have 500 g, but it won't keep until the meal |
+| doubted, too little even so                 | May have 2.21 lb of the 3 lb needed          |
+| too little                                  | Have 100 g of the 400 g needed               |
+| all of it goes to another ingredient        | Have 100 g, needed for another ingredient    |
+
+"Needed" is what every meal needs, not what is left to buy. An amount reads as the
+pantry holds it, with what it converts to beside it when the decision rests on that
+("1 loaf (about 510 g)"), and stacks that don't compare are joined by a plus. The note is
+text in the maker's language and units, which every member of the list reads.
+
+**What was left off**: the derive also answers the ingredients at home and those to
 check. The list opens on the Shopping tab under one toast with the two counts and, below
-them, what to check and, when the check was partial, that it was. The counts are of
+them, what to check and, when the check was partial, that it was. What the toast says in
+passing stays as the last row of the list, "3 already at home" (`ui/ListLeftOff.tsx`),
+while the list has some of that plan's food to buy. It opens each food by name with what
+is held and needed, and an add for when the pantry is wrong. `store/madeLists.ts` keeps
+this per list on the device that made it, for the 20 made last, until the session ends.
+The shopping list draws the row through `ListLeftOffContext`, as navigation hands it over
+(`ShoppingListStack.tsx`): it may not import the meal plan. The counts are of
 ingredients: one in two units is two lines, which the API merges into one with the
 second amount in its note, as the phone does without an account.
 

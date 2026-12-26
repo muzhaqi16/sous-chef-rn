@@ -20,13 +20,18 @@ import {
   uncheckedCover,
   type PantryCover,
 } from '#features/mealPlan/domain/pantryCover';
+import { madeListAfter } from '#features/mealPlan/domain/madeList';
+import { updateMadeList } from '#features/mealPlan/store/madeLists';
+import { whyListedText } from '#features/mealPlan/utils/heldFoodText';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
+import { heldLinesToBuy } from '#entities/shoppingList/shoppingListData';
 import { useUnitIndex } from '#entities/unit/unitData';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { usePantryQuery } from '#features/pantry/hooks/usePantryQuery';
 import { useToday } from '#hooks/app/useToday';
+import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import {
   useIsApiUnavailable,
   useSelectedHomeId,
@@ -103,6 +108,7 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
   const homeId = useSelectedHomeId();
   const today = useToday();
   const units = useUnitIndex();
+  const system = useReadingSystem();
   const withoutAccount = useUsesWithoutAccount();
   const setSelectedShoppingListId = useSetSelectedShoppingListId();
   const readPantryMatches = usePlanPantryMatches();
@@ -141,11 +147,12 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
     const answers = apiUnavailable
       ? null
       : await readPantryMatches({ pantryId, homeId, today }, meals);
+    const held = { stacks: pantryItems, units, system };
     return answers
-      ? { check: 'matched', coverOf: serverCover(answers, pantryItems, units) }
+      ? { check: 'matched', coverOf: serverCover(answers, held) }
       : {
           check: withoutAccount ? 'matched' : 'partial',
-          coverOf: deviceCover(pantryItems, units, {
+          coverOf: deviceCover(held, {
             byName: withoutAccount,
             opened: heldOpenedStackIds(),
           }),
@@ -203,10 +210,8 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
         units,
         coverOf,
         byName: withoutAccount,
-        notes: {
-          uncompared: t('generateShoppingList.someAtHomeNote'),
-          doubted: t('generateShoppingList.maybeAtHomeNote'),
-        },
+        today,
+        noteOf: why => whyListedText(why, { t, units }),
         mintId: generateEntityId,
       }),
     };
@@ -250,6 +255,14 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
     );
     if (!listId) return null;
 
+    await updateMadeList(listId, earlier =>
+      madeListAfter(
+        earlier,
+        derived,
+        check === 'partial',
+        heldLinesToBuy(listId),
+      ),
+    );
     setSelectedShoppingListId(listId);
     toastService.success(
       [
@@ -312,13 +325,15 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
  */
 function summaryDetail(
   t: TranslateFn<'mealPlan'>,
-  toCheck: readonly string[],
+  toCheck: readonly { name: string }[],
   check: PantryCheck,
 ): string | undefined {
   const parts: string[] = [];
   if (toCheck.length > 0) {
     parts.push(
-      t('generateShoppingList.checkYouHave', { names: toCheck.join(', ') }),
+      t('generateShoppingList.checkYouHave', {
+        names: toCheck.map(({ name }) => name).join(', '),
+      }),
     );
   }
   if (check === 'none') parts.push(t('generateShoppingList.pantryNotChecked'));

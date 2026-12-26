@@ -61,6 +61,19 @@ export function hydrateWhenStarted(store: PersistedStore): void {
   waiting.add(store);
 }
 
+/**
+ * Resolves once the store's device copy has loaded. A write before then is
+ * saved over it, and a read sees the defaults: with inline requires a store's
+ * module first loads at its first use, so its hydration is still running then.
+ */
+export async function storeLoaded({
+  persist: stored,
+}: PersistedStore & {
+  persist: { hasHydrated: () => boolean };
+}): Promise<void> {
+  if (!stored.hasHydrated()) await stored.rehydrate();
+}
+
 /** Called once by the host, right after it installs the platform. */
 export function startPersistedStores(): void {
   if (registry[STARTED]) return;

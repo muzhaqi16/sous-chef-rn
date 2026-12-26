@@ -4,6 +4,7 @@ import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
@@ -21,6 +22,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
@@ -41,7 +43,10 @@ import {
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
-import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  AddItemToShoppingListDocument,
+  CreateShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
 import { navigationRef } from '#services/NavigationService';
@@ -242,6 +247,98 @@ describe('the meal plan tab', () => {
       t('generateShoppingList.toBuy', { count: 1 }),
       expect.anything(),
     );
+  });
+
+  it('ends the list it makes with the food left off, which can be added after all', async () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    // The offline queue takes each write and answers nothing.
+    const server = new EdgeServer()
+      .answers(CreateShoppingListDocument, { createShoppingList: null })
+      .answers(AddItemToShoppingListDocument, { addItemsToShoppingList: null })
+      .fails(AddItemToShoppingListDocument, aRefusal('FORBIDDEN'), {
+        times: 1,
+      });
+    await openPlans(server, {
+      seed: [
+        theKitchenUnits(),
+        noShoppingLists,
+        aRecipe({
+          id: 'recipe-1',
+          name: 'Lasagna',
+          servings: 3,
+          lines: [
+            {
+              id: 'ri-1',
+              name: 'Rice',
+              quantity: 300,
+              unit: 'g',
+              item: { id: 'item-rice' },
+            },
+            {
+              id: 'ri-2',
+              name: 'Stock',
+              quantity: 1,
+              unit: 'L',
+              item: { id: 'item-stock' },
+            },
+          ],
+        }),
+        aHome({ id: 'h1', pantries: ['pantry-1'] }),
+        aPantry({
+          id: 'pantry-1',
+          selected: true,
+          items: [
+            aPantryItem({
+              id: 'stack-rice',
+              item: { id: 'item-rice' },
+              quantity: 1,
+              unit: { symbol: 'kg', type: 'WEIGHT' },
+            }),
+          ],
+        }),
+      ],
+    });
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByLabelText(t('mealPlanMain.generateShoppingListLabel')),
+    );
+    await user.press(
+      screen.getByRole('button', { name: t('generateShoppingList.generate') }),
+    );
+
+    const openAtHome = async () =>
+      user.press(
+        await screen.findByRole('button', { name: /1 already at home, Rice/ }),
+      );
+    const addRice = () =>
+      user.press(
+        screen.getByRole('button', {
+          name: t('labels.addNamed', { name: 'Rice' }),
+        }),
+      );
+    await openAtHome();
+    expect(screen.getByText('Have 1 kg, need 300 g')).toBeVisible();
+
+    // Refused, it is among the food at home again.
+    await addRice();
+    expect(toastService.error).toHaveBeenCalled();
+    await openAtHome();
+
+    await addRice();
+    expect(inputsSent(server, AddItemToShoppingListDocument).at(-1)).toEqual(
+      expect.objectContaining({
+        items: [
+          expect.objectContaining({
+            item: { itemId: 'item-rice' },
+            quantity: { value: 300, unit: { id: 'unit-g' } },
+          }),
+        ],
+      }),
+    );
+    expect(screen.queryByText('Have 1 kg, need 300 g')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /already at home/ }),
+    ).toBeNull();
   });
 
   describe('with no plan', () => {

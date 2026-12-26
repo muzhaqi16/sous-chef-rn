@@ -85,6 +85,9 @@ const HOLIDAY_INVITE = {
 /** How the server answers the switcher's writes. */
 type Answer = (server: EdgeServer) => EdgeServer;
 
+/** No plan made these lists on this device. */
+const NothingLeftOff = () => null;
+
 /** The list tab, on Groceries, its switcher opened. */
 async function openSwitcher(
   answer: Answer = server => server,
@@ -104,7 +107,7 @@ async function openSwitcher(
   renderOnDevice(
     <TabBarActionsProvider>
       <OverlayProbe />
-      <ShoppingListMain AddOffer={GoneOffer} />
+      <ShoppingListMain AddOffer={GoneOffer} LeftOff={NothingLeftOff} />
     </TabBarActionsProvider>,
     {
       screens: { ListSettings: standIn, ShareList: standIn },

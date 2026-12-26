@@ -1,5 +1,5 @@
-import type { ExpiryKind } from '#domain/expiry';
-import type { Amount } from '#domain/measure';
+import { isStillUsable, readExpiry, type ExpiryKind } from '#domain/expiry';
+import { readingOf, type Amount, type ReadingSystem } from '#domain/measure';
 import {
   stacksOfFood,
   type FoodMatching,
@@ -24,6 +24,8 @@ import {
 /** A stack holding food that could serve an ingredient. */
 export interface ServingStack {
   readonly id: string;
+  /** What it holds, as the pantry shows it. */
+  readonly shown: Amount;
   /** What it holds in the unit needed; null when nothing says how the two compare. */
   readonly available: number | null;
   readonly expiresOn: string | null;
@@ -32,6 +34,12 @@ export interface ServingStack {
   /** Probably gone, as the server judges it: it covers nothing. */
   readonly isInDoubt: boolean;
 }
+
+/** Whether a stack may still be cooked on `day`. */
+export const isGoodOn = (
+  { expiresOn, expiryKind, isKeptFrozen: frozen }: ServingStack,
+  day: string,
+): boolean => isStillUsable(readExpiry(expiresOn, expiryKind, day, frozen));
 
 /** What the pantry has for one ingredient of a planned meal. */
 export interface IngredientCover {
@@ -62,6 +70,7 @@ export type HeldStack = StackContents &
     | 'id'
     | 'itemId'
     | 'name'
+    | 'amountLeft'
     | 'expiresOn'
     | 'expiryKind'
     | 'createdAt'
@@ -70,6 +79,14 @@ export type HeldStack = StackContents &
     | 'itemStorageState'
     | 'wasPastDateWhenFrozen'
   >;
+
+/** The pantry a cover is read from. */
+export interface HeldPantry {
+  readonly stacks: readonly HeldStack[];
+  readonly units: MeasuringUnits;
+  /** The system the person reads its amounts in. */
+  readonly system: ReadingSystem;
+}
 
 /** How sure the server is that a stack holds what it records, and why not. */
 interface JudgedStock {
@@ -126,15 +143,20 @@ function isInDoubt(stack: HeldStack, confidence: JudgedStock | null): boolean {
 const servingStack = (
   stack: HeldStack,
   available: number | null,
+  system: ReadingSystem,
   confidence: JudgedStock | null = null,
-): ServingStack => ({
-  id: stack.id,
-  available,
-  expiresOn: stack.expiresOn,
-  expiryKind: stack.expiryKind,
-  isKeptFrozen: isKeptFrozen(stack),
-  isInDoubt: isInDoubt(stack, confidence),
-});
+): ServingStack => {
+  const { value: quantity, unitId } = readingOf(stack.amountLeft, system);
+  return {
+    id: stack.id,
+    shown: { quantity, unitId },
+    available,
+    expiresOn: stack.expiresOn,
+    expiryKind: stack.expiryKind,
+    isKeptFrozen: isKeptFrozen(stack),
+    isInDoubt: isInDoubt(stack, confidence),
+  };
+};
 
 /** A pantry nobody looked in: everything is to buy. */
 export const uncheckedCover: PantryCover = () => NOTHING;
@@ -142,8 +164,7 @@ export const uncheckedCover: PantryCover = () => NOTHING;
 /** The device's own match: the stacks of the food a line names. */
 export const deviceCover =
   (
-    stacks: readonly HeldStack[],
-    units: MeasuringUnits,
+    { stacks, units, system }: HeldPantry,
     matching: FoodMatching,
   ): PantryCover =>
   ({ needed, ...food }) => ({
@@ -151,6 +172,7 @@ export const deviceCover =
       servingStack(
         stack,
         stackHeldIn(stack, needed?.unitId ?? stack.unitId, units),
+        system,
       ),
     ),
     isUnheldBasic: false,
@@ -163,8 +185,7 @@ export const deviceCover =
  */
 export function serverCover(
   answers: readonly RecipeMatches[],
-  stacks: readonly HeldStack[],
-  units: MeasuringUnits,
+  { stacks, units, system }: HeldPantry,
 ): PantryCover {
   const held = new Map(stacks.map(stack => [stack.id, stack]));
   return ({ recipeId, servings, ingredientId, needed }) => {
@@ -181,7 +202,7 @@ export function serverCover(
       const stack = held.get(id);
       if (!stack || stack.heldQuantity <= 0) return [];
       const available = amount && inNeededUnit(amount, needed, units);
-      return [servingStack(stack, available, confidence)];
+      return [servingStack(stack, available, system, confidence)];
     });
     return {
       stacks: serving,

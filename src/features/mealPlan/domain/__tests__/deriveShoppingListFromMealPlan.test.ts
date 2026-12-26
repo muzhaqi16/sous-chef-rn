@@ -4,6 +4,7 @@ import {
   GRAM,
   KILOGRAM,
   PIECE,
+  POUND,
   TABLESPOON,
   TEASPOON,
   UNITS,
@@ -11,6 +12,7 @@ import {
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import {
   deriveShoppingListFromMealPlan,
+  linesForLeftOff,
   mealsToShopFor,
   type MealToShopFor,
   type PlannedIngredient,
@@ -20,19 +22,20 @@ import {
   deviceCover,
   serverCover,
   uncheckedCover,
+  type HeldPantry,
   type HeldStack,
   type LineMatch,
   type PantryCover,
   type RecipeMatches,
 } from '#features/mealPlan/domain/pantryCover';
+import type { WhyListed } from '#features/mealPlan/domain/whyListed';
+import type { Amount } from '#domain/measure';
 import { quantityIn } from '#entities/unit/domain/conversion';
 import type { StockDoubtReason } from '#entities/pantryItem/domain/stockCheck';
 
 const TODAY = '2026-12-17';
 const TOMORROW = '2026-12-18';
 const DAY_AFTER = '2026-12-19';
-const NOTE = 'You have some at home';
-const MAYBE_NOTE = 'You may have some at home';
 
 /** A required line of the item it is named for, in pieces unless stated. */
 const line = (
@@ -74,20 +77,40 @@ beforeEach(() => {
   minted = 0;
 });
 
+const amounts = (each: readonly Amount[]) =>
+  each.map(({ quantity, unitId }) => `${quantity} ${unitId}`).join(' + ');
+
+/** Why a food is listed, with its amounts, whatever the wording. */
+const reason = (listed: WhyListed) => {
+  const { counted, about, uncounted } = listed.held;
+  const compared = amounts(counted) + (about ? ` = ${amounts([about])}` : '');
+  const held = [compared, amounts(uncounted)].filter(Boolean).join(' + ');
+  const needed = 'needed' in listed ? ` of ${amounts(listed.needed)}` : '';
+  return `${listed.why}: ${held}${needed}`;
+};
+
+/** The list, its foods left off by name. */
 const derive = (
   meals: readonly MealToShopFor[],
   recipes: readonly PlannedRecipe[],
   coverOf: PantryCover = uncheckedCover,
   { byName = false }: { byName?: boolean } = {},
-) =>
-  deriveShoppingListFromMealPlan(meals, {
+) => {
+  const { atHome, toCheck, ...listed } = deriveShoppingListFromMealPlan(meals, {
     recipes: new Map(recipes.map(each => [each.id, each])),
     units: UNITS,
     coverOf,
     byName,
-    notes: { uncompared: NOTE, doubted: MAYBE_NOTE },
+    today: TODAY,
+    noteOf: reason,
     mintId: () => `minted-${++minted}`,
   });
+  return {
+    ...listed,
+    atHome: atHome.map(({ name }) => name),
+    toCheck: toCheck.map(({ name }) => name),
+  };
+};
 
 /** What a person reads of each line. */
 const read = ({ lines }: ReturnType<typeof derive>) =>
@@ -290,6 +313,19 @@ describe('what a plan asks for', () => {
   });
 });
 
+/** An amount both systems read alike. */
+const measured = (value: number, unitId: string) => {
+  const reading = { value, unitId, symbol: unitId };
+  return { value, unitId, metric: reading, imperial: reading };
+};
+
+/** The pantry holding `stacks`, read in metric. */
+const holding = (stacks: readonly HeldStack[]): HeldPantry => ({
+  stacks,
+  units: UNITS,
+  system: 'METRIC',
+});
+
 /** A stack of an item, undated and held in pieces unless stated. */
 const stack = (
   name: string,
@@ -304,6 +340,7 @@ const stack = (
   name,
   unitId: unit.id,
   heldQuantity,
+  amountLeft: measured(heldQuantity, fields.unitId ?? unit.id),
   remaining: null,
   remainingPortions: null,
   portionUnitId: null,
@@ -380,11 +417,10 @@ describe.each<
             ['mince'],
           ),
         ),
-        stacks,
-        UNITS,
+        holding(stacks),
       ),
   ],
-  ['the device’s match', (_, stacks) => deviceCover(stacks, UNITS, BY_ITEM)],
+  ['the device’s match', (_, stacks) => deviceCover(holding(stacks), BY_ITEM)],
 ])('what the pantry covers, by %s', (_, coverFrom) => {
   const twoMeals = [cook('a'), cook('b', { plannedOn: DAY_AFTER })];
   const mince = (id: string, quantity: number) =>
@@ -473,7 +509,7 @@ describe('food the recipe and the pantry each name', () => {
   const typed = (name: string, held: number, fields: Partial<HeldStack> = {}) =>
     stack(name, held, { itemId: `typed-${name}`, ...fields });
   const toBuy = (stacks: readonly HeldStack[], matching: typeof BY_ITEM) =>
-    read(derive([cook('r')], eggs, deviceCover(stacks, UNITS, matching)));
+    read(derive([cook('r')], eggs, deviceCover(holding(stacks), matching)));
 
   it('is found by its name where the phone alone can say, and only then', () => {
     const held = [typed('Eggs ', 2), typed('Eggplant', 6)];
@@ -485,12 +521,11 @@ describe('food the recipe and the pantry each name', () => {
   it('is taken from the opened stack, then the one that expires first', () => {
     const drawnFrom = (opened: readonly string[]) =>
       deviceCover(
-        [
+        holding([
           typed('Eggs', 1, { id: 'undated' }),
           typed('eggs', 1, { id: 'later', expiresOn: DAY_AFTER }),
           typed('EGGS', 1, { id: 'sooner', expiresOn: TOMORROW }),
-        ],
-        UNITS,
+        ]),
         { ...BY_NAME, opened: new Set(opened) },
       )({
         recipeId: 'r',
@@ -512,11 +547,10 @@ describe('food the recipe and the pantry each name', () => {
           [cook('a'), cook('b', { plannedOn: DAY_AFTER })],
           [recipe('a', [line('milk', 1)]), recipe('b', [line('milk', 1)])],
           deviceCover(
-            [
+            holding([
               typed('Milk', 1, { id: 'opened', expiresOn: '2026-12-30' }),
               typed('milk', 1, { id: 'closed', expiresOn: TOMORROW }),
-            ],
-            UNITS,
+            ]),
             { ...BY_NAME, opened: new Set(opened) },
           ),
           BY_NAME,
@@ -536,28 +570,18 @@ describe('food whose amount cannot be compared', () => {
       'the server',
       serverCover(
         [matched('r', { bread: { stacks: [{ id: loaf.id, held: null }] } })],
-        [loaf],
-        UNITS,
+        holding([loaf]),
       ),
     ],
-    ['the device', deviceCover([loaf], UNITS, BY_ITEM)],
-  ])('is bought with a note, as %s matches it', (_, coverOf) => {
+    ['the device', deviceCover(holding([loaf]), BY_ITEM)],
+  ])('is bought, saying what is held, as %s matches it', (_, coverOf) => {
     expect(derive([cook('r')], bread, coverOf).lines).toEqual([
-      expect.objectContaining({ name: 'bread', quantity: 200, notes: NOTE }),
+      expect.objectContaining({
+        name: 'bread',
+        quantity: 200,
+        notes: 'uncompared: 1 pc',
+      }),
     ]);
-  });
-
-  it('carries no note once its date has passed', () => {
-    const [bought] = derive(
-      [cook('r')],
-      bread,
-      deviceCover(
-        [{ ...loaf, expiresOn: TODAY, expiryKind: 'LABEL' }],
-        UNITS,
-        BY_ITEM,
-      ),
-    ).lines;
-    expect(bought).not.toHaveProperty('notes');
   });
 });
 
@@ -565,7 +589,7 @@ describe('a few spoons of food held by the bottle', () => {
   const dressing = (id: string) =>
     recipe(id, [line('olive oil', 1, { unit: TABLESPOON })]);
   const bottle = (fields: Partial<HeldStack> = {}) =>
-    deviceCover([stack('olive oil', 1, fields)], UNITS, BY_ITEM);
+    deviceCover(holding([stack('olive oil', 1, fields)]), BY_ITEM);
   const twoDays = [cook('a'), cook('b', { plannedOn: DAY_AFTER })];
   const both = [dressing('a'), dressing('b')];
 
@@ -596,7 +620,7 @@ describe('a few spoons of food held by the bottle', () => {
         bottle(),
       ),
     ).toMatchObject({
-      lines: [{ name: 'olive oil', quantity: 1, notes: NOTE }],
+      lines: [{ name: 'olive oil', quantity: 1, notes: 'uncompared: 1 pc' }],
       toCheck: [],
     });
   });
@@ -623,8 +647,7 @@ describe('what only the server matches', () => {
           'olive oil': {},
         }),
       ],
-      [otherProduct],
-      UNITS,
+      holding([otherProduct]),
     );
 
     expect(derive([cook('r')], soup, cover)).toEqual({
@@ -643,8 +666,7 @@ describe('what only the server matches', () => {
           flour: { stacks: [{ id: 'gone', held: grams(500) }] },
         }),
       ],
-      [],
-      UNITS,
+      holding([]),
     );
     expect(
       read(
@@ -671,8 +693,7 @@ describe('what only the server matches', () => {
           },
         }),
       ],
-      [sliced, loaf],
-      UNITS,
+      holding([sliced, loaf]),
     );
 
     expect(
@@ -690,7 +711,7 @@ describe('what only the server matches', () => {
         derive(
           [cook('r')],
           [recipe('r', [line('leek', 1)])],
-          serverCover([matched('r', {})], [], UNITS),
+          serverCover([matched('r', {})], holding([])),
         ),
       ),
     ).toEqual(['leek 1 pc']);
@@ -722,8 +743,7 @@ describe('stock the server judges', () => {
             [needed.name],
           ),
         ],
-        held,
-        UNITS,
+        holding(held),
       ),
     );
   const judged = (
@@ -784,21 +804,8 @@ describe('stock the server judges', () => {
 
     expect(atHome).toEqual(isAtHome ? ['rice'] : []);
     expect(lines).toEqual(
-      isAtHome
-        ? []
-        : [expect.objectContaining({ quantity: 300, notes: MAYBE_NOTE })],
+      isAtHome ? [] : [expect.objectContaining({ quantity: 300 })],
     );
-  });
-
-  it('is counted beside a doubted pack, which only the note names', () => {
-    const { lines } = listOver(line('rice', 400, { unit: GRAM }), [
-      judged({ heldQuantity: 200 }, 'HIGH'),
-      judged({ id: 'doubted' }, 'LOW', ['PAST_PREDICTED_RUN_OUT']),
-    ]);
-
-    expect(lines).toEqual([
-      expect.objectContaining({ quantity: 200, notes: MAYBE_NOTE }),
-    ]);
   });
 
   it.each([
@@ -811,12 +818,192 @@ describe('stock the server judges', () => {
   });
 });
 
+describe('why a food the pantry holds some of is listed', () => {
+  type Judged = HeldStack & { readonly isDoubted?: boolean };
+  const listed = (
+    needs: readonly PlannedIngredient[],
+    held: readonly Judged[],
+  ) =>
+    derive(
+      [cook('r')],
+      [recipe('r', needs)],
+      serverCover(
+        [
+          matched(
+            'r',
+            Object.fromEntries(
+              needs.map(({ name, itemId }) => [
+                name,
+                {
+                  stacks: held
+                    .filter(each => each.itemId === itemId)
+                    .map(each => ({
+                      ...inGrams(each),
+                      confidence: each.isDoubted
+                        ? {
+                            level: 'LOW' as const,
+                            reasons: ['NOT_CONFIRMED_RECENTLY' as const],
+                          }
+                        : null,
+                    })),
+                },
+              ]),
+            ),
+            needs.map(({ name }) => name),
+          ),
+        ],
+        holding(held),
+      ),
+    ).lines.map(({ quantity, unitId, notes }) => [
+      `${quantity} ${unitId}`,
+      notes,
+    ]);
+  const food = (quantity: number) => [line('food', quantity, { unit: GRAM })];
+  const pack = (held: number, fields: Parameters<typeof stack>[2] = {}) =>
+    stack('food', held, { unit: GRAM, ...fields });
+  const doubted = (...args: Parameters<typeof pack>): Judged => ({
+    ...pack(...args),
+    isDoubted: true,
+  });
+
+  it.each<{
+    held: string;
+    stacks: readonly Judged[];
+    needed: number;
+    says: [toBuy: string, why: string | undefined];
+  }>([
+    { held: 'none', stacks: [], needed: 400, says: ['400 g', undefined] },
+    {
+      held: 'too little',
+      stacks: [pack(100)],
+      needed: 400,
+      says: ['300 g', 'tooLittle: 100 g of 400 g'],
+    },
+    {
+      held: 'too little, in a unit of another system',
+      stacks: [pack(0.5, { unit: POUND })],
+      needed: 400,
+      says: ['200 g', 'tooLittle: 0.5 lb = 227 g of 400 g'],
+    },
+    {
+      held: 'too little, some of it in doubt',
+      stacks: [pack(100), doubted(100, { id: 'doubted' })],
+      needed: 400,
+      says: ['300 g', 'tooLittleEvenIfThere: 200 g of 400 g'],
+    },
+    {
+      held: 'enough, if what is in doubt is there',
+      stacks: [pack(100), doubted(500, { id: 'doubted' })],
+      needed: 400,
+      says: ['300 g', 'enoughIfThere: 500 g'],
+    },
+    {
+      held: 'enough, past its date today',
+      stacks: [pack(500, { expiresOn: '2026-12-15', expiryKind: 'LABEL' })],
+      needed: 250,
+      says: ['250 g', 'pastDate: 500 g'],
+    },
+    {
+      held: "enough, past its date by the meal's day",
+      stacks: [pack(500, { expiresOn: TODAY, expiryKind: 'LABEL' })],
+      needed: 250,
+      says: ['250 g', 'pastDateByThen: 500 g'],
+    },
+    {
+      held: 'too little good, and more past its date',
+      stacks: [
+        pack(100),
+        pack(500, {
+          id: 'old',
+          expiresOn: '2026-12-15',
+          expiryKind: 'LABEL',
+        }),
+      ],
+      needed: 400,
+      says: ['300 g', 'tooLittle: 100 g of 400 g'],
+    },
+  ])('says so with its amounts: $held', ({ stacks, needed, says }) => {
+    expect(listed(food(needed), stacks)).toEqual([says]);
+  });
+
+  it('counts only what an earlier ingredient left of it', () => {
+    // Two lines of one item under two names, as a recipe may write it.
+    const twice = [
+      line('food', 400, { unit: GRAM }),
+      line('more food', 400, { unit: GRAM, itemId: 'item-food-2' }),
+    ];
+    const shared = (held: number) =>
+      derive(
+        [cook('r')],
+        [recipe('r', twice)],
+        serverCover(
+          [
+            matched('r', {
+              food: { stacks: [{ id: 'stack-food', held: grams(held) }] },
+              'more food': {
+                stacks: [{ id: 'stack-food', held: grams(held) }],
+              },
+            }),
+          ],
+          holding([pack(held)]),
+        ),
+      ).lines.map(({ quantity, notes }) => [quantity, notes]);
+
+    expect(shared(500)).toEqual([[300, 'tooLittle: 100 g of 400 g']]);
+    expect(shared(400)).toEqual([[400, 'usedElsewhere: 400 g']]);
+  });
+});
+
 it('counts an amount the recipe does not state as at home with any of it held', () => {
   expect(
     derive(
       [cook('r')],
       [recipe('r', [line('salt', null)])],
-      deviceCover([stack('salt', 0.5, { unit: GRAM })], UNITS, BY_ITEM),
+      deviceCover(holding([stack('salt', 0.5, { unit: GRAM })]), BY_ITEM),
     ),
   ).toMatchObject({ lines: [], atHome: ['salt'] });
+});
+
+it('names a food left off with what is held and needed, and lists it for all of that', () => {
+  const { atHome } = deriveShoppingListFromMealPlan([cook('a'), cook('b')], {
+    recipes: new Map(
+      ['a', 'b'].map(id => [
+        id,
+        recipe(id, [line('rice', 150, { unit: GRAM })]),
+      ]),
+    ),
+    units: UNITS,
+    coverOf: deviceCover(
+      holding([stack('rice', 1, { unit: KILOGRAM })]),
+      BY_ITEM,
+    ),
+    byName: false,
+    today: TODAY,
+    noteOf: reason,
+    mintId: () => `minted-${++minted}`,
+  });
+
+  expect(atHome).toEqual([
+    expect.objectContaining({
+      name: 'rice',
+      held: {
+        counted: [{ quantity: 1, unitId: KILOGRAM.id }],
+        about: null,
+        uncounted: [],
+      },
+      needed: [grams(300)],
+    }),
+  ]);
+  expect(
+    atHome.flatMap(food =>
+      linesForLeftOff(food, { units: UNITS, mintId: () => 'added' }),
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      id: 'added',
+      name: 'rice',
+      quantity: 300,
+      unitId: GRAM.id,
+    }),
+  ]);
 });

@@ -24,6 +24,10 @@ import {
   ListAddOfferContext,
   type ListAddOfferSource,
 } from '#features/shoppingList/context/ListAddOfferContext';
+import {
+  ListLeftOffContext,
+  type ListLeftOffSource,
+} from '#features/shoppingList/context/ListLeftOffContext';
 import { FirstShopTourProvider } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTabBarState } from '#context/TabBarActionsContext';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
@@ -179,9 +183,10 @@ const ShoppingListMainFallback: React.FC = () => {
 };
 
 // Screen-level error boundary prevents full app reset on mutation failures
-export const ShoppingListMain: React.FC<{ AddOffer: ListAddOfferSource }> = ({
-  AddOffer,
-}) => {
+export const ShoppingListMain: React.FC<{
+  AddOffer: ListAddOfferSource;
+  LeftOff: ListLeftOffSource;
+}> = ({ AddOffer, LeftOff }) => {
   const { t } = useTranslation('shoppingList');
   return (
     <ShoppingListErrorBoundary>
@@ -192,10 +197,14 @@ export const ShoppingListMain: React.FC<{ AddOffer: ListAddOfferSource }> = ({
         <AddOffer>
           {offer => (
             <ListAddOfferContext.Provider value={offer}>
-              <DeferredScreen
-                fallback={<ShoppingListMainFallback />}
-                component={ShoppingListMainInner}
-              />
+              <ListLeftOffContext.Provider
+                value={props => <LeftOff {...props} />}
+              >
+                <DeferredScreen
+                  fallback={<ShoppingListMainFallback />}
+                  component={ShoppingListMainInner}
+                />
+              </ListLeftOffContext.Provider>
             </ListAddOfferContext.Provider>
           )}
         </AddOffer>
