@@ -269,6 +269,7 @@ function journalWrite(operation: ApolloLink.Operation): QueuedMutation | null {
   const startedAt = performance.now();
   try {
     const entry = entryFor(operation, userId);
+    if (entry.pendingWrite) entry.sentUnder = entry.pendingWrite.id;
     if (queueStore.journal(entry)) return entry;
   } catch (error) {
     logger.error('Queue Link: could not save a write before sending it', error);
