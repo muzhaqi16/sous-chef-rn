@@ -44,6 +44,8 @@ interface StaggeredTabContentProps {
   scrollEventThrottle?: number;
   // Scrollable header content
   listHeaderComponent?: React.ReactElement | null;
+  /** The list's last row, after its items. */
+  listFooterComponent?: React.ReactElement | null;
   /** First FlashList layout commit with rows visible — see SortableShoppingListProps. */
   onFirstContentLayout?: () => void;
 }
@@ -71,18 +73,22 @@ export const StaggeredTabContent: React.FC<StaggeredTabContentProps> = ({
   onMomentumScrollEnd,
   scrollEventThrottle,
   listHeaderComponent,
+  listFooterComponent,
   onFirstContentLayout,
 }) => {
   const networkWithheld = useIsApiUnavailable();
   const footerComponent = (
-    <PaginationFooter
-      hasMore={!!hasMore}
-      isFetchingMore={!!isLoadingMore}
-      itemCount={items.length}
-      SkeletonComponent={ShoppingListItemSkeleton}
-      skeletonCount={3}
-      networkWithheld={networkWithheld}
-    />
+    <>
+      {listFooterComponent}
+      <PaginationFooter
+        hasMore={!!hasMore}
+        isFetchingMore={!!isLoadingMore}
+        itemCount={items.length}
+        SkeletonComponent={ShoppingListItemSkeleton}
+        skeletonCount={3}
+        networkWithheld={networkWithheld}
+      />
+    </>
   );
 
   return (

@@ -40,6 +40,7 @@ import {
 import { recipeRowText } from '#features/recipes/ui/RecipeRowText';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
+import { PlannedMealCook } from '#features/mealPlan/ui/PlannedMealCook';
 import { todayTestIDs } from '#features/today/testIDs';
 import { useMarkFullyDrawn } from './useMarkFullyDrawn';
 import { useReportTodayReady } from './useReportTodayReady';
@@ -309,6 +310,7 @@ export const TodayMain: React.FC = () => {
                   <MealPlanItemCard
                     item={item}
                     mealTypeLabel={mealTypeLabel}
+                    onToggleCompleted={overview.toggleMeal}
                     onPress={
                       recipeId ? () => toRecipeDetail({ recipeId }) : undefined
                     }
@@ -389,6 +391,7 @@ export const TodayMain: React.FC = () => {
           </RowGroup>
         </View>
       ) : null}
+      <PlannedMealCook {...overview.cook} />
       {tutorial.currentStep ? (
         <SpotlightCoachMark
           targetRect={tutorial.currentStep.targetRect}

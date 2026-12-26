@@ -77,6 +77,11 @@ export interface QueuedMutation {
   replayInputs?: ReplayInputs;
   /** The pending write it carries, for an operation with a local write. */
   pendingWrite?: { id: string; inputs: LocalInputs };
+  /**
+   * The key it went out under as it was made, until the server refuses it: the
+   * server may hold that key with that input.
+   */
+  sentUnder?: string;
   /** What the person calls what it changes, named when it was made. */
   name?: string;
   /** What it stays in order behind, beyond the rows it names (`LocalWrite.orderedBy`). */

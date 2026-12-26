@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import React from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { View } from 'react-native';
@@ -14,92 +14,57 @@ import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
-import type { CookConfirmOutcome } from '#features/recipes/types';
 import {
   cookedServings,
   plannedMealCookedSchema,
-  recipeCookedSchema,
   type MarkCookedFormValues,
 } from './markCookedFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { requirePlatform } from '#platform/install';
-import { useUsesWithoutAccount } from '#store/useAppStore';
 
 interface MarkCookedModalProps {
   visible: boolean;
   recipeName: string;
   defaultServings: number;
   onClose: () => void;
-  /** Closes the sheet unless the cook answers that it stays open. */
   onConfirm: (input: {
     servings: number;
     shouldDeductFromPantry: boolean;
-    useGranularDeduction: boolean;
     notes?: string;
-  }) => void | Promise<CookConfirmOutcome>;
-  hasPantry?: boolean;
-  /** A planned meal records whole servings; a recipe cook scales by any amount. */
-  wholeServings?: boolean;
+  }) => void;
 }
 
 type MarkCookedFormProps = Omit<MarkCookedModalProps, 'visible'>;
 
-/** One opening, on the recipe's servings with the pantry deducted. */
+/** One opening, on the planned servings with the pantry deducted. */
 const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
   recipeName,
   defaultServings,
   onClose,
   onConfirm,
-  hasPantry = false,
-  wholeServings = false,
 }) => {
   const { t } = useTranslation('recipes');
-  const withoutAccount = useUsesWithoutAccount();
 
   const {
     control,
     handleSubmit,
-    setValue,
     formState: { isSubmitting, isDirty },
   } = useForm<MarkCookedFormValues>({
-    resolver: yupResolver(
-      wholeServings ? plannedMealCookedSchema : recipeCookedSchema,
-    ),
+    resolver: yupResolver(plannedMealCookedSchema),
     defaultValues: {
       servings: String(defaultServings),
       shouldDeductFromPantry: true,
-      useGranularDeduction: true,
       notes: '',
     },
     mode: 'onTouched',
   });
   useSheetUnsavedInput(isDirty);
-  const [shouldDeductFromPantry, useGranularDeduction] = useWatch({
-    control,
-    name: ['shouldDeductFromPantry', 'useGranularDeduction'],
-  });
-  const [reviewUnavailable, setReviewUnavailable] = useState(false);
 
-  const onValid = async (values: MarkCookedFormValues) => {
-    const outcome = await onConfirm({
+  const onValid = (values: MarkCookedFormValues) => {
+    onConfirm({
       servings: cookedServings(values, defaultServings),
       shouldDeductFromPantry: values.shouldDeductFromPantry,
-      useGranularDeduction:
-        values.shouldDeductFromPantry &&
-        hasPantry &&
-        values.useGranularDeduction,
       notes: values.notes || undefined,
     });
-    if (outcome === 'retry') return;
-    if (outcome === 'reviewUnavailable') {
-      // Confirmed again, the cook deducts what the recipe uses, unreviewed.
-      setValue('useGranularDeduction', false);
-      setReviewUnavailable(true);
-      requirePlatform('screenReader').announce(
-        t('markCookedModal.reviewUnavailable'),
-      );
-      return;
-    }
     onClose();
   };
 
@@ -170,42 +135,6 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         />
       </View>
 
-      {/* Only a server deducts unreviewed, so without an account there is no choice. */}
-      {!!shouldDeductFromPantry && !!hasPantry && !withoutAccount && (
-        <View style={styles.toggleSection}>
-          <View style={styles.toggleInfo}>
-            <Text role="bodyStrong">{t('markCookedModal.smartDeduction')}</Text>
-            <Text
-              role="caption"
-              tone="secondary"
-              style={styles.toggleDescription}
-            >
-              {t('markCookedModal.smartDeductionDesc')}
-            </Text>
-          </View>
-          <Controller
-            control={control}
-            name="useGranularDeduction"
-            render={({ field }) => (
-              <BaseSwitch
-                accessibilityLabel={t('markCookedModal.smartDeduction')}
-                value={field.value}
-                onValueChange={field.onChange}
-              />
-            )}
-          />
-        </View>
-      )}
-      {reviewUnavailable && shouldDeductFromPantry && !useGranularDeduction ? (
-        <Text
-          role="caption"
-          tone="warning"
-          testID={recipesTestIDs.cookReviewUnavailable}
-        >
-          {t('markCookedModal.reviewUnavailable')}
-        </Text>
-      ) : null}
-
       {/* Notes (Optional) */}
       <Controller
         control={control}
@@ -227,6 +156,10 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
   );
 };
 
+/**
+ * Completing a planned recipe meal where the cook sheet is off: its servings,
+ * and whether the server deducts what the recipe uses.
+ */
 export const MarkCookedModal: React.FC<MarkCookedModalProps> = ({
   visible,
   ...form

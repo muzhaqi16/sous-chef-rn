@@ -50,12 +50,27 @@ export const recipesTestIDs = {
   /** The recipe page's hero photo. */
   heroImage: 'recipe-hero-image',
   mealPlanButton: 'recipe-mealplan-button',
-  /** The sheets a cook goes through. */
+  /** The cook sheet, and the completion that stands in for it. */
   cookServings: 'recipe-cook-servings',
   cookConfirm: 'recipe-cook-confirm',
-  cookReviewConfirm: 'recipe-cook-review-confirm',
-  /** Why the cook sheet stayed open with Smart Deduction turned off. */
+  cookRecordOnly: 'recipe-cook-record-only',
+  /** Why the cook sheet shows no ingredients. */
   cookReviewUnavailable: 'recipe-cook-review-unavailable',
+  cookLine: (ingredientId: string) => `cook-line-${ingredientId}`,
+  cookLineAmount: (ingredientId: string) => `cook-line-amount-${ingredientId}`,
+  cookShare: (ingredientId: string, share: string) =>
+    `cook-share-${share}-${ingredientId}`,
+  cookEnterSize: (ingredientId: string) => `cook-enter-size-${ingredientId}`,
+  cookChooseItem: (ingredientId: string) => `cook-choose-item-${ingredientId}`,
+  cookUseNextTime: (ingredientId: string) =>
+    `cook-use-next-time-${ingredientId}`,
+  /** The pantry's items to pick from, and the row for having none of it. */
+  cookItemSearch: 'cook-item-search',
+  cookItem: (stackId: string) => `cook-item-${stackId}`,
+  cookItemNone: 'cook-item-none',
+  cookSizeInput: 'cook-size-input',
+  cookSizeUnit: 'cook-size-unit',
+  cookSizeSave: 'cook-size-save',
   editButton: 'recipe-edit-button',
   publishButton: 'recipe-publish-button',
   forkButton: 'recipe-fork-button',
@@ -76,7 +91,7 @@ export const recipesTestIDs = {
   ingredientSheetAdd: 'recipe-ingredient-sheet-add',
   substituteOption: (substituteId: string) =>
     `recipe-substitute-${substituteId}`,
-  /** A swap offered for a missing ingredient in the cook review. */
+  /** A swap offered for a missing ingredient in the cook sheet. */
   cookSubstitute: (substituteId: string) => `cook-substitute-${substituteId}`,
   /** `DataAttributionNotices`: a notice's link and its licence link, by source. */
   dataAttributionSource: (source: string) =>

@@ -19,6 +19,7 @@ import {
   recordMock,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
+import { theReference } from '#/test-utils/builders/reference';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
@@ -32,7 +33,10 @@ import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
-import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  AddItemToShoppingListDocument,
+  CreateShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import { registerQueueFailureHandler } from '../queueFailureHandler';
 import { createQueueLink } from '../queueLink';
 import { queueManager } from '../queueManager';
@@ -304,6 +308,94 @@ describe('the app killed while a write is on its way', () => {
       }),
     ]);
     expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
+  });
+
+  describe('with an input its replay would restate', () => {
+    const answeringAdd = () =>
+      recordMock(AddItemToShoppingListDocument, {
+        data: {
+          addItemsToShoppingList: {
+            __typename: 'AddItemsToShoppingListPayload',
+            converged: true,
+          },
+        },
+      });
+    const addedLine = {
+      input: {
+        shoppingListId: 'list-1',
+        items: [
+          {
+            id: 'line-new',
+            item: { itemId: 'item-milk' },
+            quantity: { value: 1, unit: { id: 'unit-1' } },
+          },
+        ],
+      },
+    };
+    const addKilledMidSend = async () => {
+      theReference({ units: [{ id: 'unit-1', symbol: 'btl' }] }).land();
+      const lost = lostConnection();
+      const client = clientOver(lost.link);
+      void pendingWritesOf(client.cache).send(
+        AddItemToShoppingListDocument,
+        addedLine,
+        write =>
+          settleMutation(
+            () =>
+              client.mutate({
+                mutation: AddItemToShoppingListDocument,
+                ...write,
+              }),
+            { document: AddItemToShoppingListDocument, fallback: 'failed' },
+          ),
+        { rows: [] },
+      );
+      await lost.reached;
+    };
+
+    it('resends the input its key went out with', async () => {
+      await addKilledMidSend();
+      const add = answeringAdd();
+      restart(answering(add));
+
+      await queueManager.processQueue();
+
+      expect(add.fired).toEqual([addedLine]);
+      expect(queueStore.getRefusedCount()).toBe(0);
+    });
+
+    it('restates it once the server refuses that, which leaves the key unspent', async () => {
+      await addKilledMidSend();
+      const refusal = recordMock(AddItemToShoppingListDocument, {
+        data: {
+          addItemsToShoppingList: {
+            __typename: 'ValidationError',
+            code: ErrorCode.ValidationFailed,
+            message: 'refused',
+          },
+        },
+        maxUsageCount: 1,
+      });
+      const add = answeringAdd();
+      restart(answering(refusal, add));
+
+      await queueManager.processQueue();
+
+      expect(refusal.fired).toEqual([addedLine]);
+      expect(add.fired).toEqual([
+        {
+          input: {
+            shoppingListId: 'list-1',
+            items: [
+              expect.objectContaining({
+                quantity: { value: 1, unit: { symbol: 'btl' } },
+              }),
+            ],
+          },
+        },
+      ]);
+      expect(queueStore.getRefusedCount()).toBe(0);
+    });
   });
 
   it('replays it under the key its first send went under', async () => {

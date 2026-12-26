@@ -112,6 +112,7 @@ beforeEach(() => {
 afterEach(() => {
   logout.mockRestore();
   signedIn(false);
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('ResetPasswordScreen', () => {
@@ -155,19 +156,42 @@ describe('ResetPasswordScreen', () => {
     ).toBeNull();
   });
 
-  it.each<[string, Status | Error]>([
-    ['a spent token', 'INVALID_OR_EXPIRED'],
-    // An unreachable server is not proof the link is good: fail closed.
-    ['a token that cannot be checked at all', new Error('network down')],
-  ])(
-    'keeps the session and shows the invalid-link view for %s',
-    async (_case, token) => {
-      await open(ruling(token));
+  it('keeps the session and shows the invalid-link view for a spent token', async () => {
+    await open(ruling('INVALID_OR_EXPIRED'));
 
-      expect(screen.getByText('Invalid reset link')).toBeTruthy();
-      expect(logout).not.toHaveBeenCalled();
-    },
-  );
+    expect(screen.getByText('Invalid reset link')).toBeTruthy();
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  // No ruling is proof of neither: no form to fill in, and no verdict on the link.
+  it('says a link it could not check needs a connection, and checks it again on a retry', async () => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+    const server = ruling();
+    showLink({ link: server.link, realLinks: true });
+
+    expect(
+      await screen.findByText(t('errors.codes.needsConnection')),
+    ).toBeTruthy();
+    expect(server.received).toEqual([]);
+    expect(screen.queryByText('Invalid reset link')).toBeNull();
+    expect(screen.queryByText('Reset your password')).toBeNull();
+    expect(logout).not.toHaveBeenCalled();
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
+
+    expect(await screen.findByText('Reset your password')).toBeTruthy();
+  });
+
+  it('gives no verdict on a link whose check the network lost', async () => {
+    await open(ruling(new Error('network down')));
+
+    expect(screen.getByText(t('errors.networkError'))).toBeTruthy();
+    expect(screen.queryByText('Invalid reset link')).toBeNull();
+    expect(logout).not.toHaveBeenCalled();
+  });
 
   it('keeps the session and asks nothing of the server when the link carries no token', () => {
     linkTo(undefined);

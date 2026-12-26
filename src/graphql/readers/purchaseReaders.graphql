@@ -17,6 +17,7 @@ fragment PurchaseReaders on Purchase {
     }
     value
   }
+  storeName
   totalPrice {
     amount
     currencyCode

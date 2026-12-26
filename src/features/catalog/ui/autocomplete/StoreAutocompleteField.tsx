@@ -13,6 +13,11 @@ interface StoreAutocompleteFieldProps {
   variant: 'inline' | 'modal';
   label?: string;
   value: string;
+  /**
+   * The household whose usual stores it lists first; with none named, the
+   * person's only household, else their own stores.
+   */
+  homeId?: string | null;
   onChangeText: (text: string) => void;
   placeholder?: string;
   required?: boolean;
@@ -29,12 +34,15 @@ interface StoreAutocompleteFieldProps {
   onEndEditing?: () => void;
   /** Inline only: the input's ref, and where the return key moves on to. */
   chaining?: FieldChaining;
+  /** Modal only. See `BottomSheetAutocompleteInput`. */
+  opensOnFocus?: boolean;
 }
 
 export const StoreAutocompleteField: React.FC<StoreAutocompleteFieldProps> = ({
   variant,
   label,
   value,
+  homeId = null,
   onChangeText,
   placeholder,
   required,
@@ -44,10 +52,11 @@ export const StoreAutocompleteField: React.FC<StoreAutocompleteFieldProps> = ({
   helperText,
   onEndEditing,
   chaining,
+  opensOnFocus,
 }) => {
   const { t } = useTranslation('catalog');
   const readingSystem = useReadingSystem();
-  const search = useStoreSearch();
+  const search = useStoreSearch({ household: { homeId } });
   const { createStore } = useCreateStore();
   // Any name can be a store: the typed one is offered once its search answers.
   const term = search.term.trim();
@@ -101,6 +110,7 @@ export const StoreAutocompleteField: React.FC<StoreAutocompleteFieldProps> = ({
         term.length < 2 ? t('autocomplete.typeAtLeastTwo') : undefined
       }
       modalMinSearchLength={2}
+      opensOnFocus={opensOnFocus}
       onSearchChange={search.setTerm}
       onEndEditing={onEndEditing}
     />

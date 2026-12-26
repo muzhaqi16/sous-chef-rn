@@ -45,6 +45,7 @@ const ShoppingTabComponent: React.FC = () => {
     onMomentumScrollEnd,
     scrollEventThrottle,
     listHeaderComponent,
+    listFooterComponent,
     onViewPurchased,
   } = useShoppingListData('shopping');
   // Defers the heavy list render past the navigation animation.
@@ -146,6 +147,7 @@ const ShoppingTabComponent: React.FC = () => {
           onMomentumScrollEnd={onMomentumScrollEnd}
           scrollEventThrottle={scrollEventThrottle}
           listHeaderComponent={listHeaderComponent}
+          listFooterComponent={listFooterComponent}
           onFirstContentLayout={handleFirstContentLayout}
         />
       </View>

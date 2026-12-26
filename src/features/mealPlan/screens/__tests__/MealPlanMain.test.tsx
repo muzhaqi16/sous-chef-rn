@@ -4,6 +4,7 @@ import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
 import { aDeviceProfile } from '#/test-utils/builders/deviceProfile';
+import { aRefusal } from '#/test-utils/builders/edgeServer';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
@@ -21,6 +22,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { pressAdd, renderTabOnDevice } from '#/test-utils/builders/homeTabs';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { noShoppingLists } from '#/test-utils/builders/shoppingList';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
@@ -41,7 +43,10 @@ import {
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
-import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  AddItemToShoppingListDocument,
+  CreateShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanDetailScreens } from '#features/mealPlan/screens/registration';
 import { navigationRef } from '#services/NavigationService';
@@ -94,8 +99,8 @@ interface Visit {
   plans?: Seed | 'unread';
   /** What else the device holds. */
   seed?: readonly Seed[];
-  /** Whether the build ships the reviewed cook. */
-  reviewedCook?: boolean;
+  /** Whether the build ships the cook sheet. */
+  cookSheet?: boolean;
   /** Whether the build ships the week planner; left out, as builds do by default. */
   weekPlanner?: boolean;
   /** The change feed runs, reading what the account reaches. */
@@ -107,7 +112,7 @@ async function openPlans(
   {
     plans = planOf('own'),
     seed = [],
-    reviewedCook = false,
+    cookSheet = false,
     weekPlanner,
     feed = false,
   }: Visit = {},
@@ -130,7 +135,7 @@ async function openPlans(
       ],
       link: server.link,
       buildFlags: {
-        pantryTrackingFoundation: reviewedCook,
+        pantryTrackingFoundation: cookSheet,
         ...(weekPlanner === undefined ? {} : { weekPlanner }),
       },
       feed,
@@ -168,16 +173,10 @@ const addMealSearch = () =>
   screen.queryByPlaceholderText(t('addMealSheet.searchPlaceholder'));
 
 /** The cook sheet's confirm, shown while the sheet is open. */
-const cookConfirm = () =>
-  screen.queryByRole('button', {
-    name: tRecipes('markCookedModal.markCooked'),
-  });
+const cookConfirm = () => screen.queryByTestId(recipesTestIDs.cookConfirm);
 
-/** The cook sheet's servings field, which offers the meal's three. */
-const cookServings = () =>
-  screen.getByPlaceholderText(
-    tRecipes('markCookedModal.servingsPlaceholderPrefix', { count: 3 }),
-  );
+/** The cook sheet's servings field, which opens on the meal's three. */
+const cookServings = () => screen.getByTestId(recipesTestIDs.cookServings);
 
 /** Opens the plan's settings from its header. */
 const openSettings = () =>
@@ -248,6 +247,98 @@ describe('the meal plan tab', () => {
       t('generateShoppingList.toBuy', { count: 1 }),
       expect.anything(),
     );
+  });
+
+  it('ends the list it makes with the food left off, which can be added after all', async () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    // The offline queue takes each write and answers nothing.
+    const server = new EdgeServer()
+      .answers(CreateShoppingListDocument, { createShoppingList: null })
+      .answers(AddItemToShoppingListDocument, { addItemsToShoppingList: null })
+      .fails(AddItemToShoppingListDocument, aRefusal('FORBIDDEN'), {
+        times: 1,
+      });
+    await openPlans(server, {
+      seed: [
+        theKitchenUnits(),
+        noShoppingLists,
+        aRecipe({
+          id: 'recipe-1',
+          name: 'Lasagna',
+          servings: 3,
+          lines: [
+            {
+              id: 'ri-1',
+              name: 'Rice',
+              quantity: 300,
+              unit: 'g',
+              item: { id: 'item-rice' },
+            },
+            {
+              id: 'ri-2',
+              name: 'Stock',
+              quantity: 1,
+              unit: 'L',
+              item: { id: 'item-stock' },
+            },
+          ],
+        }),
+        aHome({ id: 'h1', pantries: ['pantry-1'] }),
+        aPantry({
+          id: 'pantry-1',
+          selected: true,
+          items: [
+            aPantryItem({
+              id: 'stack-rice',
+              item: { id: 'item-rice' },
+              quantity: 1,
+              unit: { symbol: 'kg', type: 'WEIGHT' },
+            }),
+          ],
+        }),
+      ],
+    });
+    const user = userEvent.setup();
+    await user.press(
+      screen.getByLabelText(t('mealPlanMain.generateShoppingListLabel')),
+    );
+    await user.press(
+      screen.getByRole('button', { name: t('generateShoppingList.generate') }),
+    );
+
+    const openAtHome = async () =>
+      user.press(
+        await screen.findByRole('button', { name: /1 already at home, Rice/ }),
+      );
+    const addRice = () =>
+      user.press(
+        screen.getByRole('button', {
+          name: t('labels.addNamed', { name: 'Rice' }),
+        }),
+      );
+    await openAtHome();
+    expect(screen.getByText('Have 1 kg, need 300 g')).toBeVisible();
+
+    // Refused, it is among the food at home again.
+    await addRice();
+    expect(toastService.error).toHaveBeenCalled();
+    await openAtHome();
+
+    await addRice();
+    expect(inputsSent(server, AddItemToShoppingListDocument).at(-1)).toEqual(
+      expect.objectContaining({
+        items: [
+          expect.objectContaining({
+            item: { itemId: 'item-rice' },
+            quantity: { value: 300, unit: { id: 'unit-g' } },
+          }),
+        ],
+      }),
+    );
+    expect(screen.queryByText('Have 1 kg, need 300 g')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /already at home/ }),
+    ).toBeNull();
   });
 
   describe('with no plan', () => {
@@ -788,7 +879,7 @@ describe('a meal', () => {
 
   // COOK-02: the cook and the meal's completion are one write, so a lost
   // answer or another member's completion cannot deduct the meal twice.
-  it('with the reviewed cook, completes the meal in the cook itself', async () => {
+  it('with the cook sheet, completes the meal in the cook itself', async () => {
     const server = await openPlans(
       new EdgeServer()
         .holds(MarkRecipeAsCookedDocument)
@@ -817,7 +908,7 @@ describe('a meal', () => {
             },
           },
         }),
-      { reviewedCook: true },
+      { cookSheet: true },
     );
     const user = userEvent.setup();
     await user.press(
@@ -861,7 +952,7 @@ describe('a meal', () => {
 });
 
 describe('a planned meal, without an account', () => {
-  it('is cooked from what the phone holds, once reviewed', async () => {
+  it('is cooked from what the phone holds, in two taps', async () => {
     const server = new EdgeServer();
     renderTabOnDevice(
       'MealPlan',
@@ -904,12 +995,6 @@ describe('a planned meal, without an account', () => {
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')),
     );
     await user.press(cookConfirm()!);
-    expect(
-      screen.queryByRole('button', {
-        name: tRecipes('ingredientMatching.skipReview'),
-      }),
-    ).toBeNull();
-    await user.press(screen.getByTestId(recipesTestIDs.cookReviewConfirm));
 
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props

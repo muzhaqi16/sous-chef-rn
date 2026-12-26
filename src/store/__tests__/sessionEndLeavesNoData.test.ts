@@ -45,6 +45,10 @@ import {
   recordCatalogFetch,
 } from '#features/recipes/store/catalogFetchTimes';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
+import {
+  updateMadeList,
+  useMadeList,
+} from '#features/mealPlan/store/madeLists';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
 import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
 import {
@@ -142,8 +146,21 @@ describe('a session end leaves no data belonging to the previous person', () => 
     const seen = renderHook(() => ({
       seen: useSeenItems(),
       note: useNoteSeenItems(),
+      madeList: useMadeList('list-1'),
     }));
-    act(() => seen.result.current.note([{ id: 'i1', as: 'suggestion' }]));
+    await act(async () =>
+      seen.result.current.note([{ id: 'i1', as: 'suggestion' }]),
+    );
+    await act(() =>
+      updateMadeList('list-1', () => ({
+        lineIds: ['line-1'],
+        atHome: [],
+        toCheck: [],
+        isPartlyChecked: false,
+      })),
+    );
+    expect(seen.result.current.seen).toHaveLength(1);
+    expect(seen.result.current.madeList).toBeDefined();
     useStore.setState({
       selectedHomeId: 'home-1',
       selectedPantryId: 'pantry-1',
@@ -155,6 +172,7 @@ describe('a session end leaves no data belonging to the previous person', () => 
     await act(() => useStore.getState().endSession('signed_out'));
 
     expect(seen.result.current.seen).toEqual([]);
+    expect(seen.result.current.madeList).toBeUndefined();
     const state = useStore.getState();
     expect(state.selectedHomeId).toBeNull();
     expect(state.selectedPantryId).toBeNull();

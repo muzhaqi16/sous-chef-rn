@@ -369,6 +369,12 @@ query RecipeIngredientMatches(
   ) {
     ingredient {
       id
+      # Its food, which a household's choice is kept by.
+      item {
+        id
+        version
+        rootId
+      }
     }
     suggestedQuantity {
       value
@@ -384,6 +390,12 @@ query RecipeIngredientMatches(
           value
           unitId
         }
+        # About what the line takes, where the units don't convert.
+        estimatedUse {
+          value
+          unitId
+        }
+        isChosen
         pantryItem {
           version
           id

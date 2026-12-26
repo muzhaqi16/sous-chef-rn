@@ -317,7 +317,9 @@ and the write path are the app's own.
   decorative, so a glyph that alone carries a meaning is an accessibility gap
   in its component. A pull is `pullToRefresh(scrollView)`, RNTL 14.1's
   `user.pullToRefresh`; what a sheet was handed is `modalsPresented()`
-  (`gorhomEdge.ts`), read as what the server received. A native stack's bar
+  (`gorhomEdge.ts`), read as what the server received; a sheet's content
+  renders through the installed portal, so it sees only what the app mounts
+  above its host. A native stack's bar
   title is drawn by the platform, so a test tells screens apart by what they
   show, never by the navigator's state (`navigatorStateRead`).
 - **What the server received**: `await server.receives(Document)` waits inside

@@ -40,6 +40,7 @@ import {
   useShoppingListModalActions,
   useAnyShoppingListSheetVisible,
 } from '#features/shoppingList/context/ShoppingListModalsContext';
+import { ListLeftOffContext } from '#features/shoppingList/context/ListLeftOffContext';
 import { useUser, useIsApiUnavailable } from '#store/useAppStore';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
@@ -128,6 +129,7 @@ export const ShoppingListMainContent: React.FC<
     openMoveToPantry,
   } = useShoppingListModalActions();
   const anySheetVisible = useAnyShoppingListSheetVisible();
+  const drawLeftOff = ListLeftOffContext.useValue();
 
   const {
     toReceiptScan,
@@ -361,6 +363,13 @@ export const ShoppingListMainContent: React.FC<
     </View>
   );
 
+  // Only a KNOWN refusal says there is no permission: while the answer is
+  // unresolved that is a claim the app cannot make yet, even to the list's owner.
+  const addRefusal = permissions.resolved
+    ? t('shoppingListScreen.noAddPermission')
+    : t('labels.loading');
+  const addDisabledReason = permissions.canAddItems ? undefined : addRefusal;
+
   const customListProps = {
     leadingControls,
     // Actions
@@ -388,6 +397,14 @@ export const ShoppingListMainContent: React.FC<
     // Data
     unpurchasedItems,
     purchasedItems,
+    toBuyFooter:
+      currentListId && !searchQuery.trim()
+        ? drawLeftOff({
+            listId: currentListId,
+            toBuyIds: unpurchasedItems.map(({ id }) => id),
+            addDisabledReason,
+          })
+        : null,
     showImages,
     totalCountUnpurchased,
     totalCountPurchased,
@@ -409,13 +426,7 @@ export const ShoppingListMainContent: React.FC<
     scrollEventThrottle: 16,
   };
 
-  // Only a KNOWN refusal says there is no permission: while the answer is
-  // unresolved that is a claim the app cannot make yet, even to the list's owner.
-  const addRefusal = permissions.resolved
-    ? t('shoppingListScreen.noAddPermission')
-    : t('labels.loading');
   // Every way to add is one tap from here, as on Recipes.
-  const addDisabledReason = permissions.canAddItems ? undefined : addRefusal;
   // An add handed over from Today waits for this, not for the refusal.
   const addPending = !permissions.resolved;
   // With no list to add to, the + makes one, as the empty state offers: its

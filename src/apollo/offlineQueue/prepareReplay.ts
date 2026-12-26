@@ -34,12 +34,23 @@ export function captureReplayInputs(
   return Object.keys(inputs).length > 0 ? inputs : undefined;
 }
 
+/**
+ * Whether its key may stand at the server with the input it went out with: the
+ * API refuses other input under a key (`OPERATION_ID_REUSED`). A write given a
+ * new key, as a narrowed one is, never went out under it.
+ */
+const mayBeHeldAsSent = ({ sentUnder, pendingWrite }: QueuedMutation) =>
+  sentUnder !== undefined && sentUnder === pendingWrite?.id;
+
 /** The variables a queued write replays with, against its own document. */
 export async function prepareReplay(
   mutation: QueuedMutation,
   context: ReplayContext,
 ): Promise<OperationVariables> {
-  const prepare = REPLAY_PREPARATIONS[mutation.operationName] ?? asQueued;
+  const prepare =
+    (mayBeHeldAsSent(mutation) && !context.unitsRefreshed
+      ? undefined
+      : REPLAY_PREPARATIONS[mutation.operationName]) ?? asQueued;
   return withReplayDay(mutation, await prepare(mutation, context));
 }
 

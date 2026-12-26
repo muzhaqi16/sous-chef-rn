@@ -685,6 +685,16 @@ export function findHeldPantryItemDuplicate(
   return null;
 }
 
+/** A pantry's stacks of `itemId` that hold some of it, oldest first, read once with no watcher. */
+export const heldStackIdsOf = (
+  pantryId: string | null | undefined,
+  itemId: string,
+): string[] =>
+  heldStacksIn(pantryId)
+    .filter(stack => stack.itemId === itemId && stack.heldQuantity.value > 0)
+    .sort(byOldest)
+    .map(stack => stack.id);
+
 const unitOf = (stack: PantryItemRow, units: UnitIndex): HeldUnit | null => {
   const unit = units.get(stack.trackingUnit.id);
   return unit ? { id: unit.id, type: unit.type } : null;

@@ -39,6 +39,11 @@ interface BottomSheetAutocompleteInputProps<T> {
   title: string;
   searchPlaceholder: string;
   minSearchLength?: number;
+  /**
+   * Focusing the field opens the picker on what it lists before a term is
+   * typed. Not for a field that is cleared in place, which it would cover.
+   */
+  opensOnFocus?: boolean;
   snapPoint?: string;
 
   // Data and rendering
@@ -81,6 +86,7 @@ export function BottomSheetAutocompleteInput<T>({
   title,
   searchPlaceholder,
   minSearchLength = 2,
+  opensOnFocus = false,
   // Taller than the ~70% hosts this is usually pushed over, so it reads as a
   // separate stacked surface. It cannot clear every host (several reach 85-95%),
   // hence the prop: override `snapPoint` at those call sites.
@@ -142,7 +148,7 @@ export function BottomSheetAutocompleteInput<T>({
   // already had. Connectivity gates the network leg, inside the search hook.
   const shouldAutoOpen =
     (data.length > 0 || !!footer) &&
-    searchTerm.length >= minSearchLength &&
+    (opensOnFocus || searchTerm.length >= minSearchLength) &&
     !userDismissed &&
     hasInteracted;
   if (shouldAutoOpen && !showAutocomplete) {
@@ -159,9 +165,13 @@ export function BottomSheetAutocompleteInput<T>({
 
   // The modal closes only on explicit user action: select, backdrop tap, or return.
 
-  const handleTextChange = (text: string) => {
+  const startSearch = () => {
     setHasInteracted(true);
     setUserDismissed(false);
+  };
+
+  const handleTextChange = (text: string) => {
+    startSearch();
     onChangeText(text);
     setSearchTerm(text);
   };
@@ -282,6 +292,7 @@ export function BottomSheetAutocompleteInput<T>({
         style={[styles.fieldInput, error && styles.fieldInputError]}
         value={value}
         onChangeText={handleTextChange}
+        onFocus={opensOnFocus ? startSearch : undefined}
         onEndEditing={onEndEditing}
         placeholder={placeholder}
         testID={testID}

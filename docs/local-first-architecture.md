@@ -509,8 +509,8 @@ row's absolute count ahead of the answer:
   A confirmation does not force the level HIGH: the answer reads the stack's confidence again. The sheet
   keeps its answers in component state only, so a session end leaves nothing behind (REL-03).
 
-**Cooking.** A recipe is cooked one way, from its page or a planned meal: `useRecipeCookingActions`
-under `RecipeCookFlow`. The review scales each draw once, by servings / `Recipe.servings`, and the
+**Cooking.** A recipe is cooked one way, from its planned meal: `useRecipeCookingActions`
+under `CookMealSheet`. The sheet scales each draw once, by servings / `Recipe.servings`, and the
 confirm sends one `markRecipeAsCooked` with `shouldUseExactStacks`, the stacks drawn and a cooking-log id minted
 once and queued with it, so a replay converges on that log and draws nothing twice. Its row mutator
 (`cookRows`) draws what the device can prove at once, as a use does; a draw only the server can
@@ -771,12 +771,14 @@ A queued write replays as the canonical mutation it was queued as — the API's 
 What a replay restates is only what the device knows better by then. `prepareReplay`
 (`src/apollo/offlineQueue/prepareReplay.ts`) looks the operation up in `REPLAY_PREPARATIONS`
 (`preparationRegistry.ts`), which also names the writes `queueLink` takes offline without the caller's
-`localFirst` opt-in:
+`localFirst` opt-in. A write that went out before it queued (`sentUnder`) is resent as it was sent: the
+API refuses other input under a key it may hold. It is restated once the server refuses it, which
+leaves the key unspent.
 
 - **Units** (`withCurrentUnits`, `replayPreparation.ts`): every `UnitRefInput` the input holds, however
   deep (each sits under a field named `unit` or `…Unit`), has its symbol captured when the write is
   queued (`replayInputs['unit:<id>']`, else read from the held units), since an id the vocabulary repair
-  retired cannot be re-resolved and a symbol can. A batch line always sends its units by symbol. A single
+  retired cannot be re-resolved and a symbol can. A batch line's replay names its units by symbol. A single
   row whose symbol was captured keeps its ids until a refusal names one retired, since an id still names
   a unit renamed since, which its captured symbol no longer does.
 - **A shopping line's unit** (`inTheLineUnit`, `features/shoppingList/offline/`): an add with no

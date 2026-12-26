@@ -20,6 +20,14 @@ import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEn
 import { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { useListShareOffer } from '#features/shoppingList/hooks/useListShareOffer';
 import { ShoppingListModalsProvider } from '#features/shoppingList/context/ShoppingListModalsContext';
+import {
+  ListAddOfferContext,
+  type ListAddOfferSource,
+} from '#features/shoppingList/context/ListAddOfferContext';
+import {
+  ListLeftOffContext,
+  type ListLeftOffSource,
+} from '#features/shoppingList/context/ListLeftOffContext';
 import { FirstShopTourProvider } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTabBarState } from '#context/TabBarActionsContext';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
@@ -175,7 +183,10 @@ const ShoppingListMainFallback: React.FC = () => {
 };
 
 // Screen-level error boundary prevents full app reset on mutation failures
-export const ShoppingListMain: React.FC = () => {
+export const ShoppingListMain: React.FC<{
+  AddOffer: ListAddOfferSource;
+  LeftOff: ListLeftOffSource;
+}> = ({ AddOffer, LeftOff }) => {
   const { t } = useTranslation('shoppingList');
   return (
     <ShoppingListErrorBoundary>
@@ -183,10 +194,20 @@ export const ShoppingListMain: React.FC = () => {
         header={{ variant: 'tab', title: t('labels.shoppingList') }}
         testID={shoppingListTestIDs.screen}
       >
-        <DeferredScreen
-          fallback={<ShoppingListMainFallback />}
-          component={ShoppingListMainInner}
-        />
+        <AddOffer>
+          {offer => (
+            <ListAddOfferContext.Provider value={offer}>
+              <ListLeftOffContext.Provider
+                value={props => <LeftOff {...props} />}
+              >
+                <DeferredScreen
+                  fallback={<ShoppingListMainFallback />}
+                  component={ShoppingListMainInner}
+                />
+              </ListLeftOffContext.Provider>
+            </ListAddOfferContext.Provider>
+          )}
+        </AddOffer>
       </HeldDataGate>
     </ShoppingListErrorBoundary>
   );

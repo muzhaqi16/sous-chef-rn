@@ -21,6 +21,7 @@ import {
 import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
+import { GoneOffer } from '#features/pantry/ui/GoneOffer';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
 
@@ -84,6 +85,9 @@ const HOLIDAY_INVITE = {
 /** How the server answers the switcher's writes. */
 type Answer = (server: EdgeServer) => EdgeServer;
 
+/** No plan made these lists on this device. */
+const NothingLeftOff = () => null;
+
 /** The list tab, on Groceries, its switcher opened. */
 async function openSwitcher(
   answer: Answer = server => server,
@@ -103,7 +107,7 @@ async function openSwitcher(
   renderOnDevice(
     <TabBarActionsProvider>
       <OverlayProbe />
-      <ShoppingListMain />
+      <ShoppingListMain AddOffer={GoneOffer} LeftOff={NothingLeftOff} />
     </TabBarActionsProvider>,
     {
       screens: { ListSettings: standIn, ShareList: standIn },

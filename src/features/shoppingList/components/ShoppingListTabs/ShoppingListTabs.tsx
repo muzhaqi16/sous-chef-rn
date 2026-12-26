@@ -90,6 +90,8 @@ interface ShoppingListTabsProps {
   toPutAwayCount?: number;
   // Rendered inside FlashList so the RefreshControl sits in the right place.
   listHeaderComponent?: React.ReactElement | null;
+  /** The last row of what is to buy, after its items. */
+  toBuyFooter?: React.ReactElement | null;
   searchQuery?: string;
   // Collapsible scroll handlers — threaded to FlashList via data context.
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -158,6 +160,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   onMomentumScrollEnd,
   scrollEventThrottle,
   listHeaderComponent,
+  toBuyFooter,
   showImages,
 }) => {
   const { t } = useTranslation('shoppingList');
@@ -371,6 +374,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     onMomentumScrollEnd: shoppingTabActive ? onMomentumScrollEnd : undefined,
     scrollEventThrottle,
     listHeaderComponent,
+    listFooterComponent: toBuyFooter,
     onViewPurchased: isFinished ? () => jumpTo('purchased') : undefined,
   };
 

@@ -9,6 +9,7 @@ import {
 } from '#features/pantry/utils/itemEnumLabels';
 import { isTranslationKey, type TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
+import { leftReadingOf } from '#entities/pantryItem/domain/stockDisplay';
 import type { Money } from '#domain/money';
 import type { FormatMoney } from '#hooks/settings/useMoney';
 import { formatMonthDayYear } from '#utils/formatters/date';
@@ -21,7 +22,6 @@ import {
 } from '#utils/formatQuantity';
 import {
   currentReading,
-  readingOf,
   type MeasureShape,
   type ReadingSystem,
 } from '#domain/measure';
@@ -92,7 +92,7 @@ function breakdownWeight(
 export const formatAmountLeft = (
   item: { amountLeft: MeasureShape },
   system: ReadingSystem,
-): string | null => formatReading(readingOf(item.amountLeft, system));
+): string | null => formatReading(leftReadingOf(item, system));
 
 export const formatPackageBreakdown = (
   breakdown: PackageBreakdown | null | undefined,

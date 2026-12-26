@@ -60,10 +60,11 @@ export const UsageHistoryRow: React.FC<{
   // Gated on the KIND, not the purpose: a correction that finds stock is
   // recorded as a RESTOCK row and still carries one.
   const correction = correctionText(usage, t);
-  // A recount stated in a unit says what was counted ("Counted: 2.5 lb").
   const stated = usage.statedAmount
     ? formatReading(readingOf(usage.statedAmount, readingSystem))
     : null;
+  // An estimate is good for "3 tbsp", not for the 0.094 carton it took off.
+  const estimatedFor = usage.isEstimated ? stated : null;
   const isRestock = usage.purpose === 'RESTOCK';
   // `string`: the wire can carry a purpose this client's enum predates;
   // `PURPOSE_LABEL_KEYS` (`analyticsTabs/shared.tsx`) types the ones it knows.
@@ -99,7 +100,9 @@ export const UsageHistoryRow: React.FC<{
         )}
         {!!stated && (
           <Text role="caption" tone="tertiary" style={styles.adjustmentReason}>
-            {t('adjustQuantity.countedAs', { amount: stated })}
+            {estimatedFor
+              ? t('consumeItem.estimated')
+              : t('adjustQuantity.countedAs', { amount: stated })}
           </Text>
         )}
         {pricePaid !== null && (
@@ -113,7 +116,8 @@ export const UsageHistoryRow: React.FC<{
         style={isAdjustment ? styles.adjustmentQuantity : undefined}
       >
         {quantityPrefix}
-        {formatQuantityWithUnit(usage.quantityUsed, usage.usageUnit)}
+        {estimatedFor ??
+          formatQuantityWithUnit(usage.quantityUsed, usage.usageUnit)}
       </Text>
     </View>
   );

@@ -1,12 +1,13 @@
-import { asc, desc, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { readInRow } from '#apollo/feed/readInRow';
 import { toShownNutrition } from '#domain/nutrition';
+import type { NamedFood } from '#domain/sameFood';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
-import { useRow } from '#replica/useRow';
+import { heldRow, useRow } from '#replica/useRow';
 import type { EditedLine, LineDetail, ListedLine } from './domain/listLine';
 import type { ShoppingList } from './domain/shoppingList';
 import {
@@ -126,6 +127,33 @@ const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 export function useShoppingList(id: string | null): ShoppingList | null {
   const row = useRow(SHOPPING_LIST_TABLE, id);
   return row ? toShoppingList(row) : null;
+}
+
+/** The home a held list belongs to, read once with no watcher; null for none. */
+export const heldListHomeId = (id: string): string | null =>
+  heldRow(SHOPPING_LIST_TABLE, id)?.homeId ?? null;
+
+/** The lines a held list has left to buy, by the food each names, read once with no watcher. */
+export function heldLinesToBuy(
+  listId: string,
+): readonly (NamedFood & { readonly id: string })[] {
+  const store = heldReplica();
+  if (!store) return [];
+  return rowDb(store)
+    .select()
+    .from(shoppingListItemRows)
+    .where(
+      and(
+        eq(shoppingListItemRows.listId, listId),
+        eq(shoppingListItemRows.isPurchased, false),
+      ),
+    )
+    .all()
+    .map(({ id, item, itemName }) => ({
+      id,
+      itemId: item?.id ?? null,
+      name: itemName ?? '',
+    }));
 }
 
 /** One line the device holds, live, as its cell shows it; null until it holds all of it. */

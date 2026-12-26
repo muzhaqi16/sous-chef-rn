@@ -1,4 +1,8 @@
 {
+  "goneOffer": {
+    "stillHeld": "Your pantry still lists some.",
+    "done": "Marked {{name}} as gone"
+  },
   "stillGood": {
     "title": "Is it still good?",
     "body": "Check how it looks and smells. Raw meat and fish can be unsafe even when they seem fine. Never move the date on baby formula or a safety “use by” date.",
@@ -223,7 +227,8 @@
     "purposeCooking": "Cooking",
     "purposeTransfer": "Transfer",
     "useAll": "Use all",
-    "optionalDetails": "Optional details"
+    "optionalDetails": "Optional details",
+    "estimated": "Estimated"
   },
   "pantryAction": {
     "useByDefault": "Use by",

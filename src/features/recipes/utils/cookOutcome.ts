@@ -1,4 +1,5 @@
 import type { CookUsage } from '#features/recipes/domain/cookReview';
+import type { UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 
 /** One entry a reviewed cook sends, under the stack it draws on. */
@@ -14,7 +15,7 @@ export interface CookDraw {
 export interface RecordedUse {
   pantryItemId: string;
   quantityUsed: number;
-  unit: (UnitLabelSource & { id: string }) | null;
+  unit: (UnitLabelSource & { id: string; type?: UnitType }) | null;
   stackLeft: number;
 }
 

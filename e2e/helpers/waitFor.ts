@@ -261,6 +261,17 @@ export async function waitForModalReady(
   await delay(300);
 }
 
+/** Waits until a button can be pressed: a busy one shows a spinner for its title. */
+export async function waitForButtonReady(
+  buttonTestID: string,
+  title: string,
+  timeout: number = DEFAULT_TIMEOUT,
+) {
+  await waitFor(element(by.id(buttonTestID).withDescendant(by.text(title))))
+    .toBeVisible()
+    .withTimeout(timeout);
+}
+
 export async function waitForModalClosed(
   modalTestID: string,
   timeout: number = DEFAULT_TIMEOUT,

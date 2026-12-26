@@ -77,6 +77,7 @@ const StoreModeBody: React.FC<{
           totalCount={state.totalCount}
           estimate={state.estimate}
           storeName={state.storeName}
+          homeId={state.homeId}
           canChooseStore={state.canChooseStore}
           onChooseStore={actions.chooseStore}
           routeNote={state.routeNote}

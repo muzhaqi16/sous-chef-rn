@@ -12,6 +12,11 @@ beforeEach(() => {
 jest.mock('@gorhom/bottom-sheet', () => {
   const React = require('react');
   const { StyleSheet, View, TextInput } = require('react-native');
+  // The installed portal, whose content sees only the providers above its host.
+  const { Portal, PortalProvider } = jest.requireActual(
+    '@gorhom/portal/lib/commonjs',
+  );
+  const HostContext = React.createContext(false);
   const ANIMATION_STATUS = {
     UNDETERMINED: 0,
     RUNNING: 1,
@@ -150,8 +155,9 @@ jest.mock('@gorhom/bottom-sheet', () => {
         children,
         ...rest
       } = props;
+      const hosted = React.useContext(HostContext);
       if (!presented) return null;
-      return React.createElement(
+      const sheet = React.createElement(
         InSheet,
         { backdrop: backdropComponent },
         React.createElement(
@@ -166,8 +172,15 @@ jest.mock('@gorhom/bottom-sheet', () => {
             : null,
         ),
       );
+      // With no host mounted, as in a bare render, it is drawn in place.
+      return hosted ? React.createElement(Portal, null, sheet) : sheet;
     },
-    BottomSheetModalProvider: ({ children }) => children,
+    BottomSheetModalProvider: ({ children }) =>
+      React.createElement(
+        HostContext.Provider,
+        { value: true },
+        React.createElement(PortalProvider, null, children),
+      ),
     BottomSheetBackdrop: props => React.createElement(View, props),
     BottomSheetView: props => React.createElement(View, props),
     BottomSheetScrollView: props => React.createElement(View, props),

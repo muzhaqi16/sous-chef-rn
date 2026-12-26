@@ -1,0 +1,159 @@
+import React from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { yupResolver } from '@hookform/resolvers/yup';
+import { useTranslation } from '#i18n';
+import { Text } from '#components/atoms/Text';
+import { Sheet } from '#components/templates/Sheet';
+import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { SheetHeader } from '#components/templates/SheetHeader';
+import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
+import type { UnitType } from '#domain/measure';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
+import { PackageContentsFields } from '#features/catalog/ui/PackageContentsFields';
+import { useSetPackageSize } from '#features/pantry/hooks/useSetPackageSize';
+import { recipesTestIDs } from '#features/recipes/testIDs';
+import { useOpening } from '#hooks/ui/useOpening';
+import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { reportValidationErrors } from '#utils/validation/common';
+import {
+  packageSizeSchema,
+  type PackageSizeFormValues,
+} from './packageSizeFormConfig';
+
+type SizedStack = Pick<PantryItem, 'id' | 'name'>;
+
+interface PackageSizeSheetProps {
+  /** The stack to size; null while the sheet is closed. */
+  stack: SizedStack | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/** What one package of a stack holds, asked over the cook that needs it. */
+export const PackageSizeSheet: React.FC<PackageSizeSheetProps> = ({
+  stack,
+  onClose,
+  onSaved,
+}) => {
+  const opening = useOpening(stack !== null, stack);
+  return (
+    <Sheet
+      mode="form"
+      headerFromContent
+      visible={stack !== null}
+      onDismiss={onClose}
+      modalOptions={{ stackBehavior: 'push' }}
+    >
+      {opening?.payload ? (
+        <PackageSizeForm
+          key={opening.id}
+          stack={opening.payload}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      ) : null}
+    </Sheet>
+  );
+};
+
+const PackageSizeForm: React.FC<
+  Omit<PackageSizeSheetProps, 'stack'> & { stack: SizedStack }
+> = ({ stack, onClose, onSaved }) => {
+  const { t } = useTranslation('recipes');
+  const setPackageSize = useSetPackageSize();
+  const { pickedOrHeld } = useHeldUnitResolver();
+  const { unitToAdopt } = useResolveUnit();
+  const {
+    control,
+    handleSubmit,
+    getFieldState,
+    getValues,
+    setValue,
+    setError,
+    trigger,
+    formState: { isDirty, isSubmitting },
+  } = useForm<PackageSizeFormValues>({
+    resolver: yupResolver(packageSizeSchema),
+    defaultValues: { size: '', unit: '', unitId: null, unitType: null },
+  });
+  useSheetUnsavedInput(isDirty);
+
+  const takeUnit = (id: string | null, type: UnitType | null) => {
+    setValue('unitId', id, { shouldDirty: true });
+    setValue('unitType', type);
+  };
+  const onUnitSelected = (
+    unitId: string | null,
+    unitName: string | null,
+    unitType?: UnitType | null,
+  ) => {
+    // A unit typed and not picked is the one its text names.
+    const named = pickedOrHeld(unitId, unitType, getValues('unit'));
+    takeUnit(named.id, named.type);
+    if (unitName) setValue('unit', unitName, { shouldDirty: true });
+    // The unit's rule reads its type; `setValue` re-runs only what it writes.
+    if (getFieldState('unit').invalid) void trigger('unit');
+  };
+
+  const save = async (values: PackageSizeFormValues) => {
+    const adopted = await unitToAdopt(values.unit, values.unitId);
+    const unitId = adopted?.id ?? values.unitId;
+    if (!unitId) {
+      setError('unit', { message: t('packageSize.unitRequired') });
+      return;
+    }
+    const quantity = parseDecimalInput(values.size);
+    if (!(await setPackageSize(stack.id, { quantity, unitId }))) return;
+    onSaved();
+    onClose();
+  };
+
+  return (
+    <>
+      <SheetHeaderSlot>
+        <SheetHeader
+          title={t('cookSheet.sizeTitle')}
+          onClose={onClose}
+          confirm={{
+            onPress: () => {
+              void handleSubmit(save, reportValidationErrors)();
+            },
+            loading: isSubmitting,
+            testID: recipesTestIDs.cookSizeSave,
+          }}
+        />
+      </SheetHeaderSlot>
+      <Text role="bodyStrong">{stack.name}</Text>
+      <Controller
+        control={control}
+        name="size"
+        render={({ field: size, fieldState: sizeState }) => (
+          <Controller
+            control={control}
+            name="unit"
+            render={({ field: unit, fieldState: unitState }) => (
+              <PackageContentsFields
+                variant="modal"
+                sizeRef={size.ref}
+                size={size.value}
+                onSizeChange={size.onChange}
+                sizeError={sizeState.error?.message}
+                unit={unit.value}
+                onUnitChange={unit.onChange}
+                onUnitSelected={onUnitSelected}
+                unitError={unitState.error?.message}
+                unitPlaceholder={t('cookSheet.sizeUnitPlaceholder')}
+                sizeTestID={recipesTestIDs.cookSizeInput}
+                unitTestID={recipesTestIDs.cookSizeUnit}
+              />
+            )}
+          />
+        )}
+      />
+    </>
+  );
+};

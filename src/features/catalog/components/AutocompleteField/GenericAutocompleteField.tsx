@@ -43,6 +43,8 @@ export interface GenericAutocompleteFieldProps<T> {
   modalEmptyText: string;
   modalEmptySubtext?: string;
   modalMinSearchLength?: number;
+  /** Modal only. See `BottomSheetAutocompleteInput`. */
+  opensOnFocus?: boolean;
   onSearchChange?: (text: string) => void;
 }
 
@@ -80,6 +82,7 @@ export function GenericAutocompleteField<T>({
   modalEmptyText,
   modalEmptySubtext,
   modalMinSearchLength,
+  opensOnFocus,
   onSearchChange,
   onEndEditing,
 }: GenericAutocompleteFieldProps<T>) {
@@ -137,6 +140,7 @@ export function GenericAutocompleteField<T>({
       onSearchChange={onSearchChange}
       onEndEditing={onEndEditing}
       minSearchLength={modalMinSearchLength}
+      opensOnFocus={opensOnFocus}
       autoCapitalize={autoCapitalize}
       showAddNew={showAddNew}
       addNewLabel={addNewLabel}

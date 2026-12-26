@@ -254,6 +254,7 @@
   "purchaseHistory": {
     "quantityLabel": "Cantidad:",
     "priceLabel": "Precio:",
+    "storeLabel": "Tienda:",
     "purchasedBy": "Comprado por:",
     "totalPurchases": "Total de compras:",
     "emptyTitle": "Sin historial de compras",

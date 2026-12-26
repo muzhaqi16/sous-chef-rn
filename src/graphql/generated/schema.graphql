@@ -5593,6 +5593,10 @@ enum ExternalSource {
   Made in the app by a user: an upload, or a recipe from no external source
   """
   USER_CREATED
+  """
+  A website's openly licensed recipe collection, named by the recipe's sourceName
+  """
+  WEBSITE
   """Whole Foods Market's store product listings, matched by its product id"""
   WHOLE_FOODS
 }
@@ -6453,6 +6457,18 @@ type IngredientCandidate {
   score: Float!
 }
 
+"""How far a person's choice of stack for an ingredient reaches."""
+enum IngredientChoiceScope {
+  """
+  The pantry's household from now on: any stock of the stack's food serves the
+  ingredient's food in every recipe, or its name when it has no catalog item.
+  It replaces the household's earlier choice.
+  """
+  HOUSEHOLD
+  """This cook only"""
+  THIS_COOK
+}
+
 """How sure a parsed ingredient line's best catalog candidate is."""
 enum IngredientMatchConfidence {
   """
@@ -6524,13 +6540,32 @@ input IngredientUsageInput {
   """How much was used, in the unit it states; 0 means none was used"""
   actualQuantity: QuantityInput!
   """
+  The person chose this entry's stack, so it is drawn even where the catalog
+  does not connect it to the ingredient; HOUSEHOLD also remembers its food.
+  Needs shouldUseExactStacks, and goes with no substituteId. Entries for one
+  ingredient remember one food, else a ValidationError.
+  """
+  choice: IngredientChoiceScope
+  """
+  The amount of the stack the person agreed actualQuantity is: the review's
+  estimatedUse, or their correction of it. It is what the entry draws, up to
+  what the stack holds and rounded up to a whole portion where the stack is
+  only used whole, and actualQuantity is kept beside it on the use. Its unit relates to the stack's on recorded facts, as the
+  stack's own unit does, else the stack is passed over and named in
+  skippedIngredients. Greater than zero, with an actualQuantity greater than
+  zero. Needs shouldUseExactStacks.
+  """
+  estimatedQuantity: QuantityInput
+  """
   A pantry stack to draw on first for this ingredient: one of the
-  ingredient's own item or an item under its concept, else a ValidationError.
-  The rest of the stacks under the concept follow: opened first, then the
-  soonest expiry. With shouldUseExactStacks it is required, must be in the pantry
-  deducted from, and is the only stack the entry draws on. An ingredient
-  with no catalog item has no stack to prefer, so naming one is a
-  ValidationError; with shouldUseExactStacks the entry's stack is drawn as stated.
+  ingredient's own item, an item under its concept or the food the household
+  chose for it, else a ValidationError unless the entry states a choice.
+  The rest of the stacks that serve it follow: the chosen food's first, then
+  opened ones, then the soonest expiry. With shouldUseExactStacks it is
+  required, must be in the pantry deducted from, and is the only stack the
+  entry draws on. An ingredient with neither a catalog item nor a chosen food
+  has no stack to prefer, so naming one is a ValidationError; with
+  shouldUseExactStacks the entry's stack is drawn as stated.
   """
   pantryItemId: ID
   """The ingredient line of the recipe cooked that the entry is for"""
@@ -6664,13 +6699,13 @@ input InventoryThresholdsInput {
   """
   The low-stock threshold: the stack is low at or below it. In any unit that
   converts into the stack's tracking unit along its measurement profile, which
-  it is stored in. Null clears it.
+  it is stored in; one needing a density nothing records is refused. Null
+  clears it.
   """
   minQuantity: QuantityInput
   """
-  The level to restock up to, in any unit that converts into the stack's
-  tracking unit, which it is stored in. Null clears it, and twice minQuantity
-  is then the target.
+  The level to restock up to, stated and refused as minQuantity is. Null
+  clears it, and twice minQuantity is then the target.
   """
   restockQuantity: QuantityInput
 }
@@ -8540,6 +8575,13 @@ union MarkPantryAsDefaultResult = AlreadyApplied | ConflictError | ForbiddenErro
 
 """Input for marking a recipe as cooked"""
 input MarkRecipeAsCookedInput {
+  """
+  Ingredients of this recipe whose remembered choice the pantry's household
+  drops with this cook, so each matches as the catalog says again. Dropping
+  one it has no choice for changes nothing. Needs shouldUseExactStacks; one an
+  entry also chooses for the HOUSEHOLD is a ValidationError.
+  """
+  droppedChoiceIngredientIds: [ID!]
   """
   Optional client-generated permanent ID (CUID2), the cooking log's primary
   key. An id another row holds is ALREADY_EXISTS; a resend under the
@@ -13126,6 +13168,10 @@ type PantryItemUsage {
   """
   isComposted: Boolean
   """
+  Whether quantityUsed is an estimate the person confirmed for statedAmount, rather than an amount recorded facts give
+  """
+  isEstimated: Boolean!
+  """
   On a WASTE row recorded with createPantryItemUsage, whether the waste was recycled (false unless stated); null on every other row
   """
   isRecycled: Boolean
@@ -13154,8 +13200,10 @@ type PantryItemUsage {
   """
   quantityUsed: Quantity!
   """
-  A recount's count as the person stated it, in their unit (2.5 lb on a gram
-  stack). Null for every other row, and for a recount that named no unit.
+  The amount as the person stated it, where the stack moved by another: a
+  recount's count in their unit (2.5 lb on a gram stack), or the recipe's
+  amount for a use drawn on a confirmed estimate (1 tbsp, drawn as 0.05 jar).
+  Null for every other row, and for a recount that named no unit.
   """
   statedAmount: Quantity
   """
@@ -13776,6 +13824,13 @@ type PriceSuggestion {
   """The basis the observations were compared on"""
   basis: PriceBasis!
   """
+  Only with includeBroaderFoods, and set when nothing of the line's own kind
+  has a price: the food above it whose products the price is of, by weight or
+  volume, as Yogurt prices a Greek yogurt. A rough guide, to show with this
+  food's name.
+  """
+  broaderFood: Item
+  """
   Priced from branches of the store's chain more than 80 km away, none nearer
   having a price: show it as another area's price. priceScope is then CHAIN.
   Only with onlyNearby; without it a chain's price counts every branch.
@@ -13783,7 +13838,7 @@ type PriceSuggestion {
   isFromOtherArea: Boolean!
   """
   Priced from similar products of the same kind, because the line's own
-  product has no price at that scope
+  product has no price at that scope. Also true when broaderFood is set
   """
   isSubstitute: Boolean!
   """
@@ -15517,9 +15572,11 @@ type Recipe {
   """
   cuisines: [Cuisine!]!
   """
-  The notices the recipe's provider asks a reader to see, such as
-  Spoonacular's backlink; empty for a recipe created in the app. The original
-  source's own credit is sourceName, sourceUrl and originalAuthor.
+  The notices the recipe's provider or licence asks a reader to see, such as
+  Spoonacular's backlink or the credit of an openly licensed recipe, which a
+  copy of that recipe carries too; empty for any other recipe created in the
+  app. The original source's own credit is sourceName, sourceUrl and
+  originalAuthor.
   """
   dataAttributions: [DataAttribution!]!
   """Short summary of the recipe, or null when none."""
@@ -16424,7 +16481,8 @@ type RecipeIngredientMatch {
   isAvailable: Boolean! @deprecated(reason: "Use stock.state, which counts every stack")
   """
   How matchedPantryItem was found: by ITEM or CONCEPT, its
-  alternativeMatches included. A line with no catalog item matches nothing
+  alternativeMatches included. A line with neither a catalog item nor a food
+  the household chose for it matches nothing
   and answers NONE.
   """
   matchKind: RecipeIngredientMatchKind! @deprecated(reason: "Use stock.stacks, and compare a stack's item with the ingredient's")
@@ -16454,7 +16512,7 @@ type RecipeIngredientMatch {
 """How a recipe ingredient's pantry stack was found."""
 enum RecipeIngredientMatchKind {
   """
-  A stack of another item under the ingredient's concept: a brand of it, or a narrower concept.
+  A stack of another item that serves the ingredient: a brand of it, a narrower concept, or the food the household chose for it.
   """
   CONCEPT
   """A stack of the ingredient's own catalog item."""
@@ -16496,11 +16554,26 @@ input RecipeIngredientSourceInput {
 """One stack that serves a recipe ingredient."""
 type RecipeIngredientStack {
   """
+  About how much a cook would take from this stack for the whole ingredient,
+  up to what it holds, in the unit the stack is drawn in. Stated only where
+  heldQuantity is null, from what similar products and foods record: their
+  usual package size and density. Show it as an estimate for the person to
+  confirm or correct; a cook draws it only when an entry states it as
+  estimatedQuantity. Null when the recipe states no amount, and when nothing
+  sound relates the two units.
+  """
+  estimatedUse: Quantity
+  """
   What the stack holds, whatever other ingredients use of it. Null when the
   ingredient's unit cannot express it (a loaf against a pound): unknown, not
   none.
   """
   heldQuantity: Quantity
+  """
+  Listed only because the pantry's household chose its food for the
+  ingredient; false when the ingredient's own food serves it
+  """
+  isChosen: Boolean!
   """The stack"""
   pantryItem: PantryItem!
 }
@@ -16552,7 +16625,7 @@ enum RecipeIngredientStockState {
   """
   It cannot be judged: known stock in date falls short and a stack holds an
   amount the ingredient's unit cannot express, or the ingredient has no
-  catalog item and is not a pantry basic.
+  catalog item, is not a pantry basic and has no food chosen by the household.
   """
   UNCERTAIN
   """
@@ -16650,7 +16723,8 @@ type RecipePantryMatch {
   """
   The ingredients that cannot be judged: known stock in date falls short and a
   stack holds an amount the ingredient's unit cannot express (loaves against
-  grams), or the ingredient has no catalog item and is not a pantry basic.
+  grams), or the ingredient has no catalog item, is not a pantry basic
+  and has no food chosen by the household.
   """
   uncertainIngredients: [RecipeIngredient!]!
   """
@@ -18724,6 +18798,13 @@ type ShoppingListItem {
   without an assumption. Never written onto the line.
   """
   suggestedPrice(
+    """
+    When nothing of the line's own kind has a price, answer with that of the
+    nearest broader food that has one, named in the suggestion's broaderFood;
+    null where fewer than three products price that food. costToGo never counts
+    such a price
+    """
+    includeBroaderFoods: Boolean = false
     """
     Count only stores within 80 km of the line's store, or of the ones the
     household compares when it has no known place; the store's chain farther
@@ -21786,7 +21867,8 @@ input UpdatePantryItemInput {
   The empty container's weight, greater than 0, so a recount can weigh it full
   (adjustPantryItemQuantity.grossWeight). In any unit that converts into the
   stack's net-weight unit, which it is stored in. Null clears it. Refused on a
-  stack with no net weight to state it in.
+  stack with no net weight to state it in, or in a unit needing a density
+  nothing records.
   """
   tareWeight: QuantityInput
   """

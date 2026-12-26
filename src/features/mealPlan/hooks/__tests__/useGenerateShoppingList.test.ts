@@ -17,7 +17,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { theReference } from '#/test-utils/builders/reference';
+import { theReference, unitIdOf } from '#/test-utils/builders/reference';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   answerReach,
@@ -33,6 +33,7 @@ import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import type { StockDoubtReason } from '#entities/pantryItem/domain/stockCheck';
 import { PlanPantryMatchesDocument } from '#features/mealPlan/offline/planPantryMatches.generated';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -482,8 +483,12 @@ describe('generating a shopping list from a meal plan', () => {
     /** The server matching `ri-1` to the pantry's stack of two, and `ri-2` to none. */
     const matching = ({
       missing,
+      confidence = { level: 'HIGH', reasons: [] },
       ...options
-    }: { missing: readonly string[] } & AnswerOptions) =>
+    }: {
+      missing: readonly string[];
+      confidence?: { level: 'HIGH' | 'LOW'; reasons: StockDoubtReason[] };
+    } & AnswerOptions) =>
       serving().answersFrom(
         PlanPantryMatchesDocument,
         ({ recipeId }) => ({
@@ -494,7 +499,7 @@ describe('generating a shopping list from a meal plan', () => {
                 stacks: [
                   {
                     heldQuantity: { value: 2, unitId: 'unit-pc' },
-                    pantryItem: { id: 'stack-1' },
+                    pantryItem: { id: 'stack-1', stockConfidence: confidence },
                   },
                 ],
               },
@@ -590,6 +595,139 @@ describe('generating a shopping list from a meal plan', () => {
         ['1 item to buy · 1 already at home', { detail: undefined }],
       ]);
     });
+
+    const GRAM = { id: 'unit-g', symbol: 'g', type: 'WEIGHT' };
+    const POUND = {
+      id: 'unit-lb',
+      symbol: 'lb',
+      type: 'WEIGHT',
+      baseUnitId: 'unit-g',
+      conversionFactor: 453.59237,
+    };
+
+    /** The pantry's stack of the food, in its own unit. */
+    interface AtHome {
+      value: number;
+      unit: string;
+      expiresOn?: string;
+      isDoubted?: boolean;
+      /** What the server says the stack holds in the unit needed. */
+      held: number;
+    }
+
+    it.each<{
+      food: string;
+      needs: [value: number, unit: string];
+      atHome: AtHome;
+      toBuy: number;
+      note: string;
+    }>([
+      {
+        food: 'lentils, with too little held',
+        needs: [400, 'g'],
+        atHome: { value: 100, unit: 'g', held: 100 },
+        toBuy: 300,
+        note: 'Have 100 g of the 400 g needed',
+      },
+      {
+        food: 'ricotta, past its date',
+        needs: [250, 'g'],
+        atHome: { value: 500, unit: 'g', held: 500, expiresOn: YESTERDAY },
+        toBuy: 250,
+        note: "Have 500 g, but it's past its date",
+      },
+      {
+        food: 'spinach, enough if it is still there',
+        needs: [200, 'g'],
+        atHome: { value: 1, unit: 'lb', held: 453.59237, isDoubted: true },
+        toBuy: 200,
+        note: 'May have 1 lb, enough if still there',
+      },
+      {
+        food: 'bananas, too few even if still there',
+        needs: [3, 'lb'],
+        atHome: { value: 1, unit: 'lb', held: 1, isDoubted: true },
+        toBuy: 3,
+        note: 'May have 1 lb of the 3 lb needed',
+      },
+    ])(
+      'says on the line why it buys $food',
+      async ({ needs: [value, unit], atHome, toBuy, note }) => {
+        const server = serving().answersFrom(
+          PlanPantryMatchesDocument,
+          ({ recipeId }) => ({
+            recipeIngredientMatches: [
+              {
+                ...named('ri-1'),
+                stock: {
+                  stacks: [
+                    {
+                      heldQuantity: {
+                        value: atHome.held,
+                        unitId: unitIdOf(unit),
+                      },
+                      pantryItem: {
+                        id: 'stack-1',
+                        stockConfidence: atHome.isDoubted
+                          ? {
+                              level: 'LOW',
+                              reasons: ['NOT_CONFIRMED_RECENTLY'],
+                            }
+                          : { level: 'HIGH', reasons: [] },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+            recipe: {
+              id: String(recipeId),
+              missingIngredientsConnection: {
+                edges: [{ node: { id: 'ri-1' } }],
+              },
+            },
+          }),
+        );
+        const { generate } = renderGenerate(
+          [
+            theReference({ units: [GRAM, POUND] }),
+            thePlan(2),
+            stew([{ ...ingredient('ri-1', 'item-1', value), unit }]),
+            aPantry({
+              id: 'pantry-1',
+              selected: true,
+              items: [
+                aPantryItem({
+                  id: 'stack-1',
+                  item: { id: 'item-1' },
+                  quantity: atHome.value,
+                  unit: { symbol: atHome.unit, type: 'WEIGHT' },
+                  expiresOn: atHome.expiresOn ?? null,
+                  expiryKind: atHome.expiresOn ? 'LABEL' : null,
+                }),
+              ],
+            }),
+          ],
+          { server },
+        );
+
+        await generate({});
+
+        expect(server.requestsFor(PlanPantryMatchesDocument)).toEqual([
+          expect.objectContaining({ today: TODAY }),
+        ]);
+        expect(sentLines(server)).toEqual([
+          [
+            expect.objectContaining({
+              item: { itemId: 'item-1' },
+              quantity: { value: toBuy, unit: { id: unitIdOf(unit) } },
+              notes: note,
+            }),
+          ],
+        ]);
+        expect(summary()).toEqual([['1 item to buy', { detail: undefined }]]);
+      },
+    );
 
     it('makes no list when the pantry covers the plan', async () => {
       const server = matching({ missing: [] });

@@ -122,6 +122,7 @@ export function useStoreMode(listId: string) {
     state: {
       listName: shoppingList?.name ?? null,
       storeName: shoppingList?.targetStore?.name ?? null,
+      homeId: shoppingList?.homeId ?? null,
       canChooseStore: permissions.canEditList,
       tab,
       rows: rowsFor(tab, aisleEntries, cart),

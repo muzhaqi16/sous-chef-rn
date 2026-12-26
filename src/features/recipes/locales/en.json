@@ -255,7 +255,6 @@
     "rateLimitMessage": "Too many requests. Please try again in a moment.",
     "searchErrorMessage": "Failed to search recipes. Please try again.",
     "markCookedFailed": "Failed to mark recipe as cooked",
-    "cookExternalError": "Cannot mark external recipes as cooked. Please save the recipe first.",
     "markedCookedDeducted_one": "Recipe marked as cooked. Deducted from {{count}} pantry item.",
     "markedCookedDeducted_other": "Recipe marked as cooked. Deducted from {{count}} pantry items.",
     "markedCookedSkipped_one": "{{count}} ingredient could not be deducted.",
@@ -301,8 +300,6 @@
     "recipeRemovedFromSaved": "Recipe removed from saved",
     "saveRecipeFailed": "Failed to save recipe. Please try again.",
     "recipeSavedToCollection": "Recipe saved to your collection!",
-    "recipeOrPantryUnavailable": "Recipe or pantry not available",
-    "noIngredientsForDeduction": "No ingredients selected for deduction",
     "deductedFromPantry_one": "Deducted {{count}} ingredient from pantry",
     "deductedFromPantry_other": "Deducted {{count}} ingredients from pantry",
     "deductedFromPantryFailed_one": "Deducted {{count}} ingredient from pantry ({{failed}} not deducted)",
@@ -419,18 +416,41 @@
     "removeTitle": "Remove from saved?",
     "removeBody": "Your rating, tags and notes for this recipe will be deleted."
   },
-  "ingredientMatching": {
-    "reviewIngredients": "Review ingredients",
-    "confirmAndDeductCount": "Confirm & deduct ({{count}})",
-    "recordWithoutDeducting": "Record cook without deducting",
-    "includedCount": "{{n}}/{{m}} included",
-    "summaryAvailable_one": "{{count}} available",
-    "summaryAvailable_other": "{{count}} available",
-    "summaryPartial_one": "{{count}} partial",
-    "summaryPartial_other": "{{count}} partial",
-    "summaryMissing_one": "{{count}} missing",
-    "summaryMissing_other": "{{count}} missing",
-    "skipReview": "Skip review"
+  "cookSheet": {
+    "cooked": "Cooked",
+    "recordOnly": "Record without changing the pantry",
+    "needsLook": "Needs a look",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "ready_one": "{{count}} ingredient ready",
+    "ready_other": "{{count}} ingredients ready",
+    "otherIngredients": "Other ingredients",
+    "takes": "{{amount}} from {{name}}",
+    "takesInside": "{{amount}} ({{inside}}) from {{name}}",
+    "takesAbout": "{{amount}}, about {{about}}, from {{name}}",
+    "takesLittle": "{{amount}}, a little of {{name}}",
+    "takesAllLeft": "All that's left of {{name}}: {{amount}}",
+    "takesInstead": "Instead: {{swap}}",
+    "takesNothing": "Nothing is taken",
+    "optionalNotTaken": "Optional, nothing is taken",
+    "notInPantry": "{{amount}}. Not in your pantry, so nothing is taken.",
+    "howMuch": "{{amount}} can't be worked out for {{name}}. Nothing is taken until you say how much.",
+    "shareLittle": "A little",
+    "shareAll": "All of it",
+    "amountUsed": "Amount used ({{unit}})",
+    "chooseItem": "Choose from your pantry",
+    "chooseAnother": "Choose another item",
+    "chooseFor": "For {{name}}",
+    "notHeld": "Not in my pantry",
+    "useNextTime": "Use this next time",
+    "chosenBefore": "Chosen at an earlier cook",
+    "enterSize": "Enter what it holds",
+    "sizeTitle": "What it holds",
+    "sizeInvalid": "Enter a size above 0",
+    "sizeUnit": "Pick a weight or a volume, such as g or ml.",
+    "sizeUnitPlaceholder": "g, ml",
+    "unavailable": "The ingredients can't be shown right now. Cooked still records the meal, and your pantry updates from the recipe's amounts once it syncs.",
+    "unavailableWithoutAccount": "The ingredients can't be shown right now. Cooked still records the meal, and your pantry stays as it is."
   },
   "markCookedModal": {
     "markCooked": "Mark cooked",
@@ -438,9 +458,6 @@
     "servingsPlaceholderPrefix": "e.g., {{count}}",
     "deductFromPantry": "Deduct from pantry",
     "deductFromPantryDesc": "Automatically reduce ingredient quantities in your pantry",
-    "smartDeduction": "Smart deduction",
-    "smartDeductionDesc": "Review and adjust ingredient quantities before deducting",
-    "reviewUnavailable": "The ingredients couldn't be loaded for review, so Smart deduction is off. Confirm again to deduct what the recipe uses.",
     "notesPlaceholder": "How did it turn out?"
   },
   "saveRecipe": {
@@ -484,11 +501,7 @@
     "VIETNAMESE": "Vietnamese"
   },
   "ingredientMatch": {
-    "optional": "Optional",
-    "matchedPantryItem": "Matched: {{name}} ({{amount}} available)",
-    "qtyLabel": "Qty:",
-    "useInstead": "Use instead",
-    "substitutePart": "{{part}}: from {{name}} ({{amount}} available)"
+    "useInstead": "Use instead"
   },
   "folderPicker": {
     "selectFolder": "Select folder",

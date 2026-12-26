@@ -1,5 +1,5 @@
-import type { ExpiryKind } from '#domain/expiry';
-import type { Amount } from '#domain/measure';
+import { isStillUsable, readExpiry, type ExpiryKind } from '#domain/expiry';
+import type { Amount, ReadingSystem } from '#domain/measure';
 import {
   stacksOfFood,
   type FoodMatching,
@@ -8,10 +8,15 @@ import {
   isKeptFrozen,
   type PantryItem,
 } from '#entities/pantryItem/domain/pantryItem';
+import type {
+  StockConfidence,
+  StockDoubtReason,
+} from '#entities/pantryItem/domain/stockCheck';
 import {
   stackHeldIn,
   type StackContents,
 } from '#entities/pantryItem/domain/stackAmount';
+import { leftReadingOf } from '#entities/pantryItem/domain/stockDisplay';
 import {
   quantityIn,
   type MeasuringUnits,
@@ -20,12 +25,22 @@ import {
 /** A stack holding food that could serve an ingredient. */
 export interface ServingStack {
   readonly id: string;
+  /** What it holds, as the pantry shows it. */
+  readonly shown: Amount;
   /** What it holds in the unit needed; null when nothing says how the two compare. */
   readonly available: number | null;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
   readonly isKeptFrozen: boolean;
+  /** Probably gone, as the server judges it: it covers nothing. */
+  readonly isInDoubt: boolean;
 }
+
+/** Whether a stack may still be cooked on `day`. */
+export const isGoodOn = (
+  { expiresOn, expiryKind, isKeptFrozen: frozen }: ServingStack,
+  day: string,
+): boolean => isStillUsable(readExpiry(expiresOn, expiryKind, day, frozen));
 
 /** What the pantry has for one ingredient of a planned meal. */
 export interface IngredientCover {
@@ -56,6 +71,7 @@ export type HeldStack = StackContents &
     | 'id'
     | 'itemId'
     | 'name'
+    | 'amountLeft'
     | 'expiresOn'
     | 'expiryKind'
     | 'createdAt'
@@ -64,6 +80,21 @@ export type HeldStack = StackContents &
     | 'itemStorageState'
     | 'wasPastDateWhenFrozen'
   >;
+
+/** The pantry a cover is read from. */
+export interface HeldPantry {
+  readonly stacks: readonly HeldStack[];
+  readonly units: MeasuringUnits;
+  /** The system the person reads its amounts in. */
+  readonly system: ReadingSystem;
+}
+
+/** How sure the server is that a stack holds what it records, and why not. */
+interface JudgedStock {
+  readonly level: StockConfidence;
+  /** Every reason that holds at `level`. */
+  readonly reasons: readonly StockDoubtReason[];
+}
 
 /** How the server matched one line of a recipe to the pantry. */
 export interface LineMatch {
@@ -74,6 +105,7 @@ export interface LineMatch {
   readonly stacks: readonly {
     readonly id: string;
     readonly held: Amount | null;
+    readonly confidence: JudgedStock | null;
   }[];
 }
 
@@ -96,16 +128,36 @@ const inNeededUnit = (
 ): number | null =>
   needed ? quantityIn(held, needed.unitId, units) : held.quantity;
 
+/**
+ * Whether the server thinks a stack is probably gone. Its date alone does not
+ * say so for food that keeps past it, which the server doubts from the next day.
+ */
+function isInDoubt(stack: HeldStack, confidence: JudgedStock | null): boolean {
+  if (confidence?.level !== 'LOW') return false;
+  const keepsPastDate =
+    stack.expiryKind === 'LONG_LIFE_ESTIMATE' || isKeptFrozen(stack);
+  return confidence.reasons.some(
+    reason => reason !== 'PAST_EXPIRY' || !keepsPastDate,
+  );
+}
+
 const servingStack = (
   stack: HeldStack,
   available: number | null,
-): ServingStack => ({
-  id: stack.id,
-  available,
-  expiresOn: stack.expiresOn,
-  expiryKind: stack.expiryKind,
-  isKeptFrozen: isKeptFrozen(stack),
-});
+  system: ReadingSystem,
+  confidence: JudgedStock | null = null,
+): ServingStack => {
+  const { value: quantity, unitId } = leftReadingOf(stack, system);
+  return {
+    id: stack.id,
+    shown: { quantity, unitId },
+    available,
+    expiresOn: stack.expiresOn,
+    expiryKind: stack.expiryKind,
+    isKeptFrozen: isKeptFrozen(stack),
+    isInDoubt: isInDoubt(stack, confidence),
+  };
+};
 
 /** A pantry nobody looked in: everything is to buy. */
 export const uncheckedCover: PantryCover = () => NOTHING;
@@ -113,8 +165,7 @@ export const uncheckedCover: PantryCover = () => NOTHING;
 /** The device's own match: the stacks of the food a line names. */
 export const deviceCover =
   (
-    stacks: readonly HeldStack[],
-    units: MeasuringUnits,
+    { stacks, units, system }: HeldPantry,
     matching: FoodMatching,
   ): PantryCover =>
   ({ needed, ...food }) => ({
@@ -122,6 +173,7 @@ export const deviceCover =
       servingStack(
         stack,
         stackHeldIn(stack, needed?.unitId ?? stack.unitId, units),
+        system,
       ),
     ),
     isUnheldBasic: false,
@@ -134,8 +186,7 @@ export const deviceCover =
  */
 export function serverCover(
   answers: readonly RecipeMatches[],
-  stacks: readonly HeldStack[],
-  units: MeasuringUnits,
+  { stacks, units, system }: HeldPantry,
 ): PantryCover {
   const held = new Map(stacks.map(stack => [stack.id, stack]));
   return ({ recipeId, servings, ingredientId, needed }) => {
@@ -148,11 +199,11 @@ export function serverCover(
     const holding = match.stacks.filter(
       ({ held: amount }) => amount?.quantity !== 0,
     );
-    const serving = holding.flatMap(({ id, held: amount }) => {
+    const serving = holding.flatMap(({ id, held: amount, confidence }) => {
       const stack = held.get(id);
-      return stack && stack.heldQuantity > 0
-        ? [servingStack(stack, amount && inNeededUnit(amount, needed, units))]
-        : [];
+      if (!stack || stack.heldQuantity <= 0) return [];
+      const available = amount && inNeededUnit(amount, needed, units);
+      return [servingStack(stack, available, system, confidence)];
     });
     return {
       stacks: serving,

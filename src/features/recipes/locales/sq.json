@@ -255,7 +255,6 @@
     "rateLimitMessage": "Shumë kërkesa. Provo përsëri pas pak.",
     "searchErrorMessage": "Kërkimi i recetave dështoi. Provo përsëri.",
     "markCookedFailed": "Shënimi i recetës si e gatuar dështoi",
-    "cookExternalError": "Recetat e jashtme nuk mund të shënohen si të gatuara. Ruaj recetën fillimisht.",
     "markedCookedDeducted_one": "Receta u shënua si e gatuar. U zbrit nga {{count}} artikull i qilarit.",
     "markedCookedDeducted_other": "Receta u shënua si e gatuar. U zbrit nga {{count}} artikuj të qilarit.",
     "markedCookedSkipped_one": "{{count}} përbërës nuk u zbrit.",
@@ -301,8 +300,6 @@
     "recipeRemovedFromSaved": "Receta u hoq nga të ruajturat",
     "saveRecipeFailed": "Ruajtja e recetës dështoi. Provo përsëri.",
     "recipeSavedToCollection": "Receta u ruajt në koleksionin tënd!",
-    "recipeOrPantryUnavailable": "Receta ose qilari nuk është i disponueshëm",
-    "noIngredientsForDeduction": "Asnjë përbërës i zgjedhur për zbritje",
     "deductedFromPantry_one": "U zbrit {{count}} përbërës nga qilari",
     "deductedFromPantry_other": "U zbritën {{count}} përbërës nga qilari",
     "deductedFromPantryFailed_one": "U zbrit {{count}} përbërës nga qilari ({{failed}} pa u zbritur)",
@@ -419,18 +416,41 @@
     "removeTitle": "Të hiqet nga të ruajturat?",
     "removeBody": "Vlerësimi, etiketat dhe shënimet e tua për këtë recetë do të fshihen."
   },
-  "ingredientMatching": {
-    "reviewIngredients": "Shqyrto përbërësit",
-    "confirmAndDeductCount": "Konfirmo & zbrit ({{count}})",
-    "recordWithoutDeducting": "Regjistro pa zbritur",
-    "includedCount": "{{n}}/{{m}} të përfshira",
-    "summaryAvailable_one": "{{count}} i disponueshëm",
-    "summaryAvailable_other": "{{count}} të disponueshëm",
-    "summaryPartial_one": "{{count}} i pjesshëm",
-    "summaryPartial_other": "{{count}} të pjesshëm",
-    "summaryMissing_one": "{{count}} mungon",
-    "summaryMissing_other": "{{count}} mungojnë",
-    "skipReview": "Anashkalo shqyrtimin"
+  "cookSheet": {
+    "cooked": "U gatua",
+    "recordOnly": "Regjistro pa ndryshuar qilarin",
+    "needsLook": "Për t’u parë",
+    "showMore_one": "Shfaq edhe {{count}}",
+    "showMore_other": "Shfaq edhe {{count}}",
+    "ready_one": "{{count}} përbërës gati",
+    "ready_other": "{{count}} përbërës gati",
+    "otherIngredients": "Përbërës të tjerë",
+    "takes": "{{amount}} nga {{name}}",
+    "takesInside": "{{amount}} ({{inside}}) nga {{name}}",
+    "takesAbout": "{{amount}}, rreth {{about}}, nga {{name}}",
+    "takesLittle": "{{amount}}, pak nga {{name}}",
+    "takesAllLeft": "Gjithë sa ka mbetur nga {{name}}: {{amount}}",
+    "takesInstead": "Në vend të tij: {{swap}}",
+    "takesNothing": "Nuk zbritet asgjë",
+    "optionalNotTaken": "Opsional, nuk zbritet asgjë",
+    "notInPantry": "{{amount}}. Nuk është në qilarin tënd, ndaj nuk zbritet asgjë.",
+    "howMuch": "Nuk llogaritet dot sa është {{amount}} nga {{name}}. Nuk zbritet asgjë derisa ta tregosh.",
+    "shareLittle": "Pak",
+    "shareAll": "E gjitha",
+    "amountUsed": "Sasia e përdorur ({{unit}})",
+    "chooseItem": "Zgjidh nga qilari",
+    "chooseAnother": "Zgjidh një artikull tjetër",
+    "chooseFor": "Për {{name}}",
+    "notHeld": "Nuk është në qilarin tim",
+    "useNextTime": "Përdore këtë herën tjetër",
+    "chosenBefore": "Zgjedhur në një gatim të mëparshëm",
+    "enterSize": "Trego sa përmban",
+    "sizeTitle": "Sa përmban",
+    "sizeInvalid": "Shkruaj një madhësi mbi 0",
+    "sizeUnit": "Zgjidh një peshë ose një vëllim, si g ose ml.",
+    "sizeUnitPlaceholder": "g, ml",
+    "unavailable": "Përbërësit nuk mund të shfaqen tani. «U gatua» e regjistron gjithsesi vaktin dhe qilari yt do të përditësohet me sasitë e recetës kur të sinkronizohet.",
+    "unavailableWithoutAccount": "Përbërësit nuk mund të shfaqen tani. «U gatua» e regjistron gjithsesi vaktin dhe qilari yt mbetet siç është."
   },
   "markCookedModal": {
     "markCooked": "Shëno si të gatuar",
@@ -438,9 +458,6 @@
     "servingsPlaceholderPrefix": "p.sh. {{count}}",
     "deductFromPantry": "Zbrit nga qilari",
     "deductFromPantryDesc": "Zvogëlo automatikisht sasitë e përbërësve në qilarin tënd",
-    "smartDeduction": "Zbritje e zgjuar",
-    "smartDeductionDesc": "Shqyrto dhe rregullo sasitë e përbërësve para se të zbriten",
-    "reviewUnavailable": "Përbërësit nuk u ngarkuan për rishikim, ndaj zbritja e zgjuar është çaktivizuar. Konfirmo sërish për të zbritur atë që përdor receta.",
     "notesPlaceholder": "Si dolën?"
   },
   "saveRecipe": {
@@ -484,11 +501,7 @@
     "VIETNAMESE": "Vietnameze"
   },
   "ingredientMatch": {
-    "optional": "Opsional",
-    "matchedPantryItem": "U përputh: {{name}} ({{amount}} në dispozicion)",
-    "qtyLabel": "Sasia:",
-    "useInstead": "Përdor në vend",
-    "substitutePart": "{{part}}: nga {{name}} ({{amount}} në dispozicion)"
+    "useInstead": "Përdor në vend"
   },
   "folderPicker": {
     "selectFolder": "Zgjidh dosjen",

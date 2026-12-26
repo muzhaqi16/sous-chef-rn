@@ -24,7 +24,7 @@ import {
   type RemovalKeptHandler,
   type RowAdoption,
 } from './types';
-import { prepareReplay } from './prepareReplay';
+import { hasReplayPreparation, prepareReplay } from './prepareReplay';
 import type { FeedApplied } from '#apollo/feed/types';
 import { lastCleanAnswerAt } from './serverAnswers';
 import {
@@ -451,6 +451,20 @@ export class QueueManager {
         `❌ Queue: Mutation ${mutationId} failed:`,
         error instanceof Error ? error.message : String(error),
       );
+      // A refusal leaves its key unspent, so what the device knows better now
+      // may go under it. Every other type has a recovery of its own.
+      if (
+        mutation.sentUnder !== undefined &&
+        error instanceof ReplayRejectedError &&
+        classifyError(error).type === 'unknown' &&
+        hasReplayPreparation(mutation.operationName)
+      ) {
+        queueStore.updateMutation(mutationId, { sentUnder: undefined });
+        return await this.processMutation({
+          ...mutation,
+          sentUnder: undefined,
+        });
+      }
       return await this.handleMutationError(mutation, error);
     }
   }

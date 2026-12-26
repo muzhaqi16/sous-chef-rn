@@ -19,9 +19,15 @@ export type ResetPasswordOutcome =
   | { status: 'refused'; field: string | null; body: string };
 
 /**
- * Validate a reset link, then spend it. Nothing here throws, and an unreachable
- * server is not proof the link is good.
+ * What the server ruled on a reset link's token. `unchecked`: it gave no ruling,
+ * which proves the link neither good nor bad; `body` is localized copy.
  */
+export type ResetLinkCheck =
+  | { status: 'accepted' }
+  | { status: 'rejected' }
+  | { status: 'unchecked'; body: string };
+
+/** Validate a reset link, then spend it. Nothing here throws. */
 export function useResetPassword() {
   const { t } = useTranslation('auth');
   const [resetPassword] = useMutation(ResetPasswordDocument);
@@ -61,20 +67,25 @@ export function useResetPassword() {
         body: t('errors.resetPasswordFailed'),
       };
     },
-    /** True only when the server accepted the token. */
-    validateToken: async (token: string): Promise<boolean> => {
+    validateToken: async (token: string): Promise<ResetLinkCheck> => {
+      const fallback = t('errors.networkError');
       const settled = await settleMutation(
         () => validateToken({ variables: { input: { token } } }),
         {
           document: ValidatePasswordResetTokenDocument,
-          fallback: t('auth.invalidResetToken'),
+          fallback,
           present: 'none',
         },
       );
       const payload = appliedPayload(settled.data);
-      return (
-        !!payload && payload.status !== PasswordActionStatus.InvalidOrExpired
-      );
+      if (payload) {
+        return payload.status === PasswordActionStatus.InvalidOrExpired
+          ? { status: 'rejected' }
+          : { status: 'accepted' };
+      }
+      return settled.failure?.refusal?.standing
+        ? { status: 'rejected' }
+        : { status: 'unchecked', body: settled.failure?.body ?? fallback };
     },
   };
 }

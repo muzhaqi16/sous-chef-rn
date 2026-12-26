@@ -1,279 +1,405 @@
 import React, { useState } from 'react';
-import { useTranslation, type TranslationKey } from '#i18n';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
+import { useTranslation, type TranslationKey } from '#i18n';
+import type { Translate } from '#i18n/types';
+import { AppPressable } from '#components/atoms/AppPressable';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
-import { ThemedTextInput } from '#components/atoms/themedComponents';
-
-import {
-  type EditableMatch,
-  type MatchUpdate,
-  getAvailabilityStatus,
-} from '#features/recipes/domain/cookReview';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
-import { Badge, type BadgeVariant } from '#components/atoms/Badge';
+import { TextLink } from '#components/atoms/TextLink';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { recipesTestIDs } from '#features/recipes/testIDs';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
-import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
+import { FractionInput } from '#components/molecules/FractionInput';
+import { readingOf, type Amount, type ReadingSystem } from '#domain/measure';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
+import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
-import type { ReadingSystem } from '#domain/measure';
+import {
+  allLeftTaken,
+  amountEntryOf,
+  drawsOf,
+  insideUsed,
+  inTwoFigures,
+  sharesOf,
+  type CookLine,
+  type LineChange,
+  type PackageShare,
+} from '#features/recipes/domain/cookReview';
+import { recipesTestIDs } from '#features/recipes/testIDs';
+import { useReadingSystem } from '#hooks/settings/useReadingSystem';
+import { useUsesWithoutAccount } from '#store/useAppStore';
+import { parseFractionalInput } from '#utils/fractionUtils';
+import {
+  formatQuantityDisplay,
+  formatQuantityForDisplay,
+  formatQuantityForInput,
+  formatQuantityWithUnit,
+  formatReading,
+  unitLabel,
+} from '#utils/formatQuantity';
 
 interface IngredientMatchRowProps {
-  editableMatch: EditableMatch;
-  index: number;
-  readingSystem: ReadingSystem;
-  onUpdate: (index: number, updates: MatchUpdate) => void;
+  line: CookLine;
+  /** Its controls show; a line that needs a look always shows them. */
+  isOpen: boolean;
+  onToggle?: () => void;
+  onChange: (change: LineChange) => void;
+  /** Asks what one package of the stack holds. */
+  onEnterSize: (stack: PantryItem) => void;
+  /** Opens the pantry to pick another item; absent with nothing in it. */
+  onChooseItem?: () => void;
 }
 
-/** Key paths — module-level table, resolved by the row that renders it. */
-const BADGE_CONFIG: Record<
-  ReturnType<typeof getAvailabilityStatus>,
-  { labelKey: TranslationKey<'recipes'>; variant: BadgeVariant }
-> = {
-  available: { labelKey: 'labels.available', variant: 'success' },
-  partial: { labelKey: 'labels.partial', variant: 'warning' },
-  missing: { labelKey: 'labels.missing', variant: 'danger' },
+interface Shown {
+  units: UnitIndex;
+  system: ReadingSystem;
+}
+
+/** Less of a package than this is a little of it, in words. */
+const LITTLE = 1 / 16;
+
+/** What the line takes, in one sentence: the cook does what this says. */
+const takenOf = (
+  line: CookLine,
+  t: Translate<'recipes'>,
+  { units, system }: Shown,
+): string => {
+  const worded = ({ quantity, unitId }: Amount) => {
+    const unit = units.get(unitId);
+    // Half a jar reads as a fraction, whatever its unit says of itself.
+    return unit?.type === 'COUNT'
+      ? formatQuantityWithUnit(quantity, unit)
+      : formatQuantityDisplay(quantity, unit);
+  };
+  // A part of a package reads as the pantry's rows do: 3/4 jar, not 0.906.
+  const asLeft = ({ quantity, unitId }: Amount) =>
+    worded({
+      quantity: leftAsRead(quantity, units.get(unitId)?.type),
+      unitId,
+    });
+  const { ingredient, needed, option, amount, substitute } = line;
+  if (substitute) {
+    // The parts drawn: one the pantry holds none of is not.
+    const swap = substitute.parts.map(({ text }) => text).join(', ');
+    return t('cookSheet.takesInstead', { swap });
+  }
+  const takes = drawsOf(line).length > 0;
+  if (takes && option && amount) {
+    const { name } = option.stack;
+    const left = allLeftTaken(line);
+    if (left) {
+      return t('cookSheet.takesAllLeft', { name, amount: asLeft(left) });
+    }
+    const inside = insideUsed(line, units);
+    if (line.isEstimated && needed) {
+      const unit = units.get(amount.unitId);
+      if (!inside && unit?.type === 'COUNT' && amount.quantity < LITTLE) {
+        return t('cookSheet.takesLittle', { name, amount: worded(needed) });
+      }
+      const reading = inside && readingOf(inside, system);
+      const about =
+        reading &&
+        formatReading({ ...reading, value: inTwoFigures(reading.value) });
+      return t('cookSheet.takesAbout', {
+        name,
+        amount: worded(needed),
+        about: about ?? asLeft(amount),
+      });
+    }
+    const insideText = inside && formatReading(readingOf(inside, system));
+    const taken =
+      amount.unitId === needed?.unitId ? worded(amount) : asLeft(amount);
+    return insideText
+      ? t('cookSheet.takesInside', { name, amount: taken, inside: insideText })
+      : t('cookSheet.takes', { name, amount: taken });
+  }
+  const isAsked = line.place === 'look' || line.isIncluded;
+  if (needed && isAsked && !option) {
+    return t('cookSheet.notInPantry', { amount: worded(needed) });
+  }
+  if (needed && isAsked && option && !option.held) {
+    return t('cookSheet.howMuch', {
+      name: option.stack.name,
+      amount: worded(needed),
+    });
+  }
+  return t(
+    ingredient.isOptional
+      ? 'cookSheet.optionalNotTaken'
+      : 'cookSheet.takesNothing',
+  );
 };
 
-const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
-  editableMatch,
-  index,
-  readingSystem,
-  onUpdate,
+const SHARE_WORDS: Partial<Record<PackageShare, TranslationKey<'recipes'>>> = {
+  little: 'cookSheet.shareLittle',
+  all: 'cookSheet.shareAll',
+};
+
+/** One ingredient of the cook: what it takes, and what changes that. */
+export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
+  line,
+  isOpen,
+  onToggle,
+  onChange,
+  onEnterSize,
+  onChooseItem,
 }) => {
   const { t } = useTranslation('recipes');
-  const stackAmount = (stack: PantryItem) =>
-    formatAmountLeft(stack, readingSystem);
-  const {
-    match,
-    ingredient,
-    stackOptions,
-    selectedStack,
-    adjustedQuantity,
-    isIncluded,
-    substitutes,
-    selectedSubstitute,
-    includedBeforeSubstitute,
-  } = editableMatch;
-  const status = getAvailabilityStatus(editableMatch);
-  const badge = BADGE_CONFIG[status];
-  const isOptional = ingredient.isOptional;
-  // The server's availability speaks for its own pick only.
-  const showsServerPick = (selectedStack?.id ?? null) === match.matchedStackId;
+  const units = useUnitIndex();
+  const system = useReadingSystem();
+  const withoutAccount = useUsesWithoutAccount();
+  const { ingredient, options, option, substitutes, substitute } = line;
 
-  // The field keeps its own text so a half-typed decimal ("1.") survives; it is
-  // reseeded only when the quantity changes from outside the field.
-  const [quantityText, setQuantityText] = useState(() =>
-    formatQuantityForInput(adjustedQuantity, { notation: 'decimal' }),
+  const head = (
+    <>
+      <Text role="bodyStrong" numberOfLines={2}>
+        {ingredient.name}
+      </Text>
+      <Text role="caption" tone="secondary">
+        {takenOf(line, t, { units, system })}
+      </Text>
+      {option?.isChosen && !substitute ? (
+        <Text role="caption" tone="secondary">
+          {t('cookSheet.chosenBefore')}
+        </Text>
+      ) : null}
+    </>
   );
-  const [syncedQuantity, setSyncedQuantity] = useState(adjustedQuantity);
-  if (adjustedQuantity !== syncedQuantity) {
-    setSyncedQuantity(adjustedQuantity);
-    setQuantityText(
-      formatQuantityForInput(adjustedQuantity, { notation: 'decimal' }),
-    );
-  }
+  const isEditable =
+    option !== null || substitutes.length > 0 || onChooseItem !== undefined;
 
   return (
-    <View style={[styles.row, !isIncluded && styles.rowExcluded]}>
-      <View style={styles.content}>
-        <View style={styles.topRow}>
-          <Text
-            role="bodyStrong"
-            style={[styles.name, !isIncluded && styles.textExcluded]}
-            numberOfLines={1}
-          >
-            {ingredient.name}
-          </Text>
-          {isOptional ? (
-            <Badge variant={badge.variant}>
-              {t('ingredientMatch.optional')}
-            </Badge>
-          ) : (
-            showsServerPick && (
-              <Badge variant={badge.variant}>{t(badge.labelKey)}</Badge>
-            )
-          )}
+    <View style={styles.row} testID={recipesTestIDs.cookLine(ingredient.id)}>
+      {onToggle && isEditable ? (
+        <AppPressable
+          style={styles.head}
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isOpen }}
+        >
+          {head}
+        </AppPressable>
+      ) : (
+        <View style={styles.head}>{head}</View>
+      )}
+
+      {isOpen && options.length > 1 ? (
+        <ChipScrollRow
+          options={options.map(({ stack }) => ({
+            key: stack.id,
+            label: t('labels.nameWithDetail', {
+              name: stack.name,
+              detail: formatAmountLeft(stack, system),
+            }),
+          }))}
+          selected={substitute || !option ? [] : option.stack.id}
+          onSelect={stackId => onChange({ stackId })}
+          edgeFadeColor="surface"
+        />
+      ) : null}
+
+      {isOpen && onChooseItem ? (
+        <View style={styles.linkRow}>
+          <TextLink
+            label={t(
+              option ? 'cookSheet.chooseAnother' : 'cookSheet.chooseItem',
+            )}
+            onPress={onChooseItem}
+            testID={recipesTestIDs.cookChooseItem(ingredient.id)}
+          />
         </View>
+      ) : null}
 
-        {substitutes.length > 0 && (
-          <View style={styles.substitutes}>
-            <Text role="caption" tone="secondary">
-              {t('ingredientMatch.useInstead')}
-            </Text>
-            <ChipScrollRow
-              options={substitutes.map(swap => ({
-                key: swap.id,
-                label: swap.label,
-                testID: recipesTestIDs.cookSubstitute(swap.id),
-              }))}
-              selected={selectedSubstitute?.id ?? null}
-              onSelect={id => {
-                // A second press on the picked swap puts the line back as it
-                // was before any swap.
-                if (id === selectedSubstitute?.id) {
-                  onUpdate(index, {
-                    selectedSubstitute: null,
-                    isIncluded: includedBeforeSubstitute,
-                  });
-                  return;
-                }
-                const picked = substitutes.find(swap => swap.id === id);
-                if (picked) {
-                  onUpdate(index, {
-                    selectedSubstitute: picked,
-                    isIncluded: true,
-                    includedBeforeSubstitute: selectedSubstitute
-                      ? includedBeforeSubstitute
-                      : isIncluded,
-                  });
-                }
-              }}
-              edgeFadeColor="surface"
-            />
-          </View>
-        )}
+      {isOpen && !substitute ? (
+        <AmountEntryField
+          line={line}
+          units={units}
+          onChange={onChange}
+          onEnterSize={onEnterSize}
+        />
+      ) : null}
 
-        {selectedSubstitute ? (
-          selectedSubstitute.parts.map(part => (
-            <Text
-              key={part.key}
-              role="caption"
-              tone="secondary"
-              numberOfLines={1}
-            >
-              {t('ingredientMatch.substitutePart', {
-                part: part.text,
-                name: part.stack.name,
-                amount: stackAmount(part.stack),
-              })}
-            </Text>
-          ))
-        ) : stackOptions.length > 1 && selectedStack ? (
+      {isOpen && line.reach && !substitute && !withoutAccount ? (
+        <View style={styles.switchRow}>
+          <Text role="body">{t('cookSheet.useNextTime')}</Text>
+          <BaseSwitch
+            accessibilityLabel={t('cookSheet.useNextTime')}
+            value={line.reach === 'household'}
+            onValueChange={isRemembered => onChange({ isRemembered })}
+            testID={recipesTestIDs.cookUseNextTime(ingredient.id)}
+          />
+        </View>
+      ) : null}
+
+      {isOpen && substitutes.length > 0 ? (
+        <View style={styles.swaps}>
+          <Text role="caption" tone="secondary">
+            {t('ingredientMatch.useInstead')}
+          </Text>
           <ChipScrollRow
-            options={stackOptions.map(stack => ({
-              key: stack.id,
-              label: t('labels.nameWithDetail', {
-                name: stack.name,
-                detail: stackAmount(stack),
-              }),
+            options={substitutes.map(({ id, label }) => ({
+              key: id,
+              label,
+              testID: recipesTestIDs.cookSubstitute(id),
             }))}
-            selected={selectedStack.id}
-            onSelect={id => {
-              const picked = stackOptions.find(stack => stack.id === id);
-              if (picked) {
-                onUpdate(index, { selectedStack: picked, isIncluded: true });
-              }
-            }}
+            selected={substitute?.id ?? []}
+            // A second press on the picked swap goes back to the ingredient.
+            onSelect={id =>
+              onChange({ substituteId: id === substitute?.id ? null : id })
+            }
             edgeFadeColor="surface"
           />
-        ) : (
-          !!selectedStack && (
-            <Text role="caption" tone="secondary" numberOfLines={1}>
-              {t('ingredientMatch.matchedPantryItem', {
-                name: selectedStack.name,
-                amount: stackAmount(selectedStack),
-              })}
-            </Text>
-          )
-        )}
+        </View>
+      ) : null}
 
-        <View style={styles.bottomRow}>
-          {/* A swap's parts state their own amounts; the ingredient's is not drawn. */}
-          {selectedSubstitute ? (
-            <View />
-          ) : (
-            <View style={styles.quantityRow}>
-              <Text role="caption" tone="secondary">
-                {t('ingredientMatch.qtyLabel')}
-              </Text>
-              <ThemedTextInput
-                style={styles.quantityInput}
-                value={quantityText}
-                placeholder={t('recipes.quantityNoAmountPlaceholder')}
-                onChangeText={text => {
-                  setQuantityText(text);
-                  const parsed = parseDecimalInput(text);
-                  // A field holding no amount deducts nothing, never the last one.
-                  const num = !isNaN(parsed) && parsed >= 0 ? parsed : 0;
-                  setSyncedQuantity(num);
-                  onUpdate(index, { adjustedQuantity: num });
-                }}
-                keyboardType="decimal-pad"
-                editable={isIncluded}
-              />
-              {!!match.suggestedUnit && (
-                <Text role="caption" tone="secondary">
-                  {unitLabel(match.suggestedUnit, {
-                    quantity: syncedQuantity,
-                  })}
-                </Text>
-              )}
-            </View>
-          )}
+      {isOpen && option && line.needed && line.place !== 'look' ? (
+        <View style={styles.switchRow}>
+          <Text role="body">{t('markCookedModal.deductFromPantry')}</Text>
           <BaseSwitch
             accessibilityLabel={ingredient.name}
-            value={isIncluded}
-            onValueChange={value => onUpdate(index, { isIncluded: value })}
+            value={line.isIncluded}
+            onValueChange={isIncluded => onChange({ isIncluded })}
           />
         </View>
-      </View>
+      ) : null}
     </View>
   );
 };
 
-export const IngredientMatchRow = IngredientMatchRowComponent;
+/** How much is taken: an amount, or a share of a package its unit can't measure. */
+const AmountEntryField: React.FC<
+  Pick<IngredientMatchRowProps, 'line' | 'onChange' | 'onEnterSize'> & {
+    units: UnitIndex;
+  }
+> = ({ line, units, onChange, onEnterSize }) => {
+  const { t } = useTranslation('recipes');
+  const { ingredient, option, amount, isEstimated } = line;
+  const entry = amountEntryOf(line);
+  if (!option || !entry) return null;
+  const { stack } = option;
+  if (entry.by === 'amount') {
+    return (
+      <AmountInput
+        amount={amount}
+        unitId={entry.unitId}
+        units={units}
+        testID={recipesTestIDs.cookLineAmount(ingredient.id)}
+        onChange={onChange}
+      />
+    );
+  }
+  const shares = sharesOf(stack);
+  const picked = shares.find(
+    ({ quantity }) =>
+      !isEstimated &&
+      amount?.unitId === stack.unitId &&
+      amount.quantity === quantity,
+  );
+  return (
+    <>
+      <ChipScrollRow
+        options={shares.map(({ share, quantity }) => {
+          const words = SHARE_WORDS[share];
+          return {
+            key: share,
+            label: words ? t(words) : formatQuantityForDisplay(quantity),
+            testID: recipesTestIDs.cookShare(ingredient.id, share),
+          };
+        })}
+        selected={picked?.share ?? []}
+        onSelect={key => {
+          const share = shares.find(offered => offered.share === key);
+          if (!share) return;
+          // A second press on the picked share goes back to the recipe's amount.
+          onChange({
+            amount:
+              share === picked
+                ? undefined
+                : { quantity: share.quantity, unitId: stack.unitId },
+          });
+        }}
+        edgeFadeColor="surface"
+      />
+      {entry.insideUnitId ? (
+        <AmountInput
+          amount={amount}
+          unitId={entry.insideUnitId}
+          units={units}
+          testID={recipesTestIDs.cookLineAmount(ingredient.id)}
+          onChange={onChange}
+        />
+      ) : (
+        <View style={styles.linkRow}>
+          <TextLink
+            label={t('cookSheet.enterSize')}
+            onPress={() => onEnterSize(stack)}
+            testID={recipesTestIDs.cookEnterSize(ingredient.id)}
+          />
+        </View>
+      )}
+    </>
+  );
+};
+
+const AmountInput: React.FC<{
+  amount: Amount | null;
+  unitId: string;
+  units: UnitIndex;
+  testID: string;
+  onChange: (change: LineChange) => void;
+}> = ({ amount, unitId, units, testID, onChange }) => {
+  const { t } = useTranslation('recipes');
+  const unit = units.get(unitId);
+  const quantity = amount?.unitId === unitId ? amount.quantity : null;
+  const seed = (value: number | null) =>
+    formatQuantityForInput(value, {
+      notation: unit?.isDisplayedAsFraction ? 'mixed' : 'decimal',
+    });
+  // The field keeps its own text, so a half-typed "1." survives; it is seeded
+  // again only when the amount changes from outside it.
+  const [text, setText] = useState(() => seed(quantity));
+  const [synced, setSynced] = useState(quantity);
+  if (quantity !== synced) {
+    setSynced(quantity);
+    setText(seed(quantity));
+  }
+  return (
+    <FractionInput
+      label={t('cookSheet.amountUsed', { unit: unitLabel(unit) })}
+      value={text}
+      onChangeText={typed => {
+        setText(typed);
+        // A field holding no amount takes nothing, never the last one.
+        const parsed = parseFractionalInput(typed);
+        const next = parsed !== null && parsed > 0 ? parsed : null;
+        setSynced(next);
+        onChange({ amount: next === null ? null : { quantity: next, unitId } });
+      }}
+      testID={testID}
+    />
+  );
+};
 
 const styles = StyleSheet.create(theme => ({
   row: {
+    gap: theme.spacing.sm,
     paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,
   },
-  rowExcluded: {
-    opacity: theme.opacity.disabled,
+  head: {
+    gap: theme.spacing['2xs'],
   },
-  content: {
+  swaps: {
     gap: theme.spacing.xs,
   },
-  topRow: {
+  // A link in a column sits in a row, to keep its own width.
+  linkRow: {
+    flexDirection: 'row',
+  },
+  switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: theme.spacing.sm,
-  },
-  name: {
-    flex: 1,
-  },
-  textExcluded: {
-    color: theme.colors.textTertiary,
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  quantityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  substitutes: {
-    gap: theme.spacing.xs,
-  },
-  quantityInput: {
-    minWidth: 60,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.controlBorder,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    ...theme.type.caption,
-    color: theme.colors.textPrimary,
-    textAlign: 'center',
   },
 }));
