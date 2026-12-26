@@ -1441,6 +1441,18 @@ describe('without an account', () => {
       },
     ],
     [
+      'says what was left of a package of no known size as a fraction',
+      {
+        lines: [line('rice', 2, 'bag')],
+        stacks: [kept('Rice', 0.906, 'bag')],
+        left: [['Rice', 0]],
+        says: [
+          'Deducted 1 ingredient from pantry',
+          { detail: 'Only 3/4 bag Rice was left.' },
+        ],
+      },
+    ],
+    [
       'leaves a stack whose unit does not compare, naming it',
       {
         lines: [line('flour', 2, 'cup')],

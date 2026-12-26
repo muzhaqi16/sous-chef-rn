@@ -245,21 +245,27 @@ describe('the cook sheet', () => {
     expect(row('rice').getByText(takes('1 g', 'rice'))).toBeVisible();
   });
 
-  it('takes a quarter of a package whose size nobody knows', async () => {
-    await openSheet([line('rice', 2, 'cup')], [stack('rice', 1, 'bag')]);
-    expect(
-      row('rice').getByText(
-        t('cookSheet.howMuch', { amount: '2 cups', name: 'rice' }),
-      ),
-    ).toBeVisible();
+  it.each([
+    ['a quarter', 1, 'quarter', '1/4 bag', '0.75'],
+    ['the rest', 0.906, 'all', '3/4 bag', '0'],
+  ] as const)(
+    'takes %s of a package whose size nobody knows, as its row reads',
+    async (_part, bags, share, words, left) => {
+      await openSheet([line('rice', 2, 'cup')], [stack('rice', bags, 'bag')]);
+      expect(
+        row('rice').getByText(
+          t('cookSheet.howMuch', { amount: '2 cups', name: 'rice' }),
+        ),
+      ).toBeVisible();
 
-    await press(recipesTestIDs.cookShare('rice', 'quarter'));
-    expect(row('rice').getByText(takes('1/4 bag', 'rice'))).toBeVisible();
-    await press(recipesTestIDs.cookConfirm);
+      await press(recipesTestIDs.cookShare('rice', share));
+      expect(row('rice').getByText(takes(words, 'rice'))).toBeVisible();
+      await press(recipesTestIDs.cookConfirm);
 
-    await isClosed();
-    expect(held('rice')).toHaveTextContent('0.75');
-  });
+      await isClosed();
+      expect(held('rice')).toHaveTextContent(left);
+    },
+  );
 
   describe('once the size of a package is entered', () => {
     const enterSize = async (size: string, unit: string) => {
@@ -397,6 +403,7 @@ describe('the cook sheet, with an account', () => {
             stacks: stacks.map(name => ({
               pantryItem: { id: `pi-${name}` },
               heldQuantity: grams(1000),
+              estimatedUse: null,
               isChosen,
             })),
           },
@@ -494,6 +501,127 @@ describe('the cook sheet, with an account', () => {
 
     await press(recipesTestIDs.cookSubstitute('swap-1'));
     expect(row('rice').getByText(missing)).toBeVisible();
+  });
+
+  describe('an amount the server estimates', () => {
+    /** Two cups of tahini, about `value` of the bag that holds it. */
+    const estimating = (value: number) =>
+      new EdgeServer()
+        .answers(RecipeIngredientMatchesDocument, {
+          recipeIngredientMatches: [
+            {
+              ingredient: { id: 'tahini', item: null },
+              suggestedQuantity: { value: 2, unitId: unitIdOf('cup') },
+              stock: {
+                state: RecipeIngredientStockState.Uncertain,
+                stacks: [
+                  {
+                    pantryItem: { id: 'pi-tahini' },
+                    heldQuantity: null,
+                    estimatedUse: { value, unitId: unitIdOf('bag') },
+                    isChosen: false,
+                  },
+                ],
+              },
+            },
+          ],
+        })
+        .answers(MarkRecipeAsCookedDocument, { markRecipeAsCooked: null });
+    const WEIGHED = {
+      packageSize: { value: 500, unit: 'g' },
+      remaining: { value: 500, unit: 'g' },
+    };
+    const openTahini = async (
+      server: EdgeServer,
+      over: Partial<PantryItemSeed> = {},
+    ) => {
+      await openSheet(
+        [line('tahini', 2, 'cup')],
+        [stack('tahini', 1, 'bag', over)],
+        { who: ME, server },
+      );
+      await openReady(1, 'tahini');
+    };
+    const inputSent = (server: EdgeServer) =>
+      server.requestsFor(MarkRecipeAsCookedDocument)[0]?.input;
+
+    it.each([
+      [
+        'by weight in a bag of a known size',
+        0.0596,
+        WEIGHED,
+        t('cookSheet.takesAbout', {
+          amount: '2 cups',
+          about: '30 g',
+          name: 'tahini',
+        }),
+      ],
+      [
+        'as a part of one of no known size',
+        0.4978,
+        {},
+        t('cookSheet.takesAbout', {
+          amount: '2 cups',
+          about: '1/2 bag',
+          name: 'tahini',
+        }),
+      ],
+      [
+        'in words where it is hardly any',
+        0.0265,
+        {},
+        t('cookSheet.takesLittle', { amount: '2 cups', name: 'tahini' }),
+      ],
+      [
+        'as the rest of the bag where it comes to all of it',
+        0.906,
+        { quantity: 0.906 },
+        t('cookSheet.takesAllLeft', { amount: '3/4 bag', name: 'tahini' }),
+      ],
+    ])('reads %s', async (_as, value, over, words) => {
+      await openTahini(estimating(value), over);
+
+      expect(row('tahini').getByText(words)).toBeVisible();
+    });
+
+    it("is taken as shown, and sent beside the recipe's amount", async () => {
+      const server = estimating(0.0596);
+      await openTahini(server, WEIGHED);
+
+      await press(recipesTestIDs.cookConfirm);
+
+      await isClosed();
+      expect(held('tahini')).toHaveTextContent('0.94');
+      expect(inputSent(server)).toHaveProperty('ingredientsUsed', [
+        {
+          recipeIngredientId: 'tahini',
+          pantryItemId: 'pi-tahini',
+          actualQuantity: { value: 2, unit: { id: unitIdOf('cup') } },
+          estimatedQuantity: { value: 0.06, unit: { id: unitIdOf('bag') } },
+        },
+      ]);
+    });
+
+    it('gives way to an amount the person states', async () => {
+      const server = estimating(0.0596);
+      await openTahini(server, WEIGHED);
+
+      fireEvent.changeText(
+        screen.getByTestId(recipesTestIDs.cookLineAmount('tahini')),
+        '40',
+      );
+      expect(row('tahini').getByText(takes('40 g', 'tahini'))).toBeVisible();
+      await press(recipesTestIDs.cookConfirm);
+
+      await isClosed();
+      expect(inputSent(server)).toHaveProperty('ingredientsUsed', [
+        {
+          recipeIngredientId: 'tahini',
+          pantryItemId: 'pi-tahini',
+          actualQuantity: { value: 40, unit: { id: unitIdOf('g') } },
+        },
+      ]);
+    });
   });
 
   describe('an item picked for an ingredient', () => {

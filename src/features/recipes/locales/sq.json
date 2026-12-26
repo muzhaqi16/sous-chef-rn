@@ -427,6 +427,8 @@
     "otherIngredients": "Përbërës të tjerë",
     "takes": "{{amount}} nga {{name}}",
     "takesInside": "{{amount}} ({{inside}}) nga {{name}}",
+    "takesAbout": "{{amount}}, rreth {{about}}, nga {{name}}",
+    "takesLittle": "{{amount}}, pak nga {{name}}",
     "takesAllLeft": "Gjithë sa ka mbetur nga {{name}}: {{amount}}",
     "takesInstead": "Në vend të tij: {{swap}}",
     "takesNothing": "Nuk zbritet asgjë",

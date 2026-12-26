@@ -270,6 +270,11 @@ shows a saved recipe's cooking history and offers no cook. Checking a meal with 
   the meal is planned for (`domain/plannedServings.ts`), as the shopping list
   counts them. "Needs a look" lists the ingredients the pantry gives nothing for, or
   whose amount the stack can't be measured in; the rest are folded with their count.
+  Where units don't convert, the server may estimate what the line takes
+  (`estimatedUse`): the sheet says "1 tbsp, about 15 g", in two figures and never past
+  what the stack holds, and the cook sends it as `estimatedQuantity` beside the
+  recipe's amount, so the item's history reads "1 tbsp", marked as an estimate. The device
+  never computes one, and an amount the person states replaces it.
   Any line can be drawn from another of the pantry's items (`PantryItemPickerSheet`).
   With an account the cook sends a pick of another food as `choice`, which the server
   keeps for the household unless "Use this next time" is off; "Not in my pantry" on a
@@ -331,7 +336,7 @@ and one with no catalog item is listed by its name.
   estimate never passes. Meals take their share of each stack in day order, so one pack
   covers an amount once.
 - A stack whose amount neither the server nor the device can compare with the need
-  covers nothing.
+  covers nothing; an estimate is for a cook to confirm, so this read doesn't ask for one.
   A few spoons of such food (olive oil from a bottle) are named to check instead,
   unless a meal needs them after the bottle's date.
 - A stack the server has `LOW` confidence in (`stockConfidence`, for the person's date)

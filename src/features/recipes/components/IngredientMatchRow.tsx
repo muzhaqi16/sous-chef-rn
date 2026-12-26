@@ -11,14 +11,16 @@ import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { readingOf, type Amount, type ReadingSystem } from '#domain/measure';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
 import { useUnitIndex, type UnitIndex } from '#entities/unit/unitData';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import {
+  allLeftTaken,
   amountEntryOf,
   drawsOf,
   insideUsed,
+  inTwoFigures,
   sharesOf,
-  takesAllLeft,
   type CookLine,
   type LineChange,
   type PackageShare,
@@ -53,6 +55,9 @@ interface Shown {
   system: ReadingSystem;
 }
 
+/** Less of a package than this is a little of it, in words. */
+const LITTLE = 1 / 16;
+
 /** What the line takes, in one sentence: the cook does what this says. */
 const takenOf = (
   line: CookLine,
@@ -66,6 +71,12 @@ const takenOf = (
       ? formatQuantityWithUnit(quantity, unit)
       : formatQuantityDisplay(quantity, unit);
   };
+  // A part of a package reads as the pantry's rows do: 3/4 jar, not 0.906.
+  const asLeft = ({ quantity, unitId }: Amount) =>
+    worded({
+      quantity: leftAsRead(quantity, units.get(unitId)?.type),
+      unitId,
+    });
   const { ingredient, needed, option, amount, substitute } = line;
   if (substitute) {
     // The parts drawn: one the pantry holds none of is not.
@@ -75,21 +86,32 @@ const takenOf = (
   const takes = drawsOf(line).length > 0;
   if (takes && option && amount) {
     const { name } = option.stack;
-    if (takesAllLeft(line)) {
-      return t('cookSheet.takesAllLeft', {
-        name,
-        amount: worded(option.held ?? amount),
-      });
+    const left = allLeftTaken(line);
+    if (left) {
+      return t('cookSheet.takesAllLeft', { name, amount: asLeft(left) });
     }
     const inside = insideUsed(line, units);
+    if (line.isEstimated && needed) {
+      const unit = units.get(amount.unitId);
+      if (!inside && unit?.type === 'COUNT' && amount.quantity < LITTLE) {
+        return t('cookSheet.takesLittle', { name, amount: worded(needed) });
+      }
+      const reading = inside && readingOf(inside, system);
+      const about =
+        reading &&
+        formatReading({ ...reading, value: inTwoFigures(reading.value) });
+      return t('cookSheet.takesAbout', {
+        name,
+        amount: worded(needed),
+        about: about ?? asLeft(amount),
+      });
+    }
     const insideText = inside && formatReading(readingOf(inside, system));
+    const taken =
+      amount.unitId === needed?.unitId ? worded(amount) : asLeft(amount);
     return insideText
-      ? t('cookSheet.takesInside', {
-          name,
-          amount: worded(amount),
-          inside: insideText,
-        })
-      : t('cookSheet.takes', { name, amount: worded(amount) });
+      ? t('cookSheet.takesInside', { name, amount: taken, inside: insideText })
+      : t('cookSheet.takes', { name, amount: taken });
   }
   const isAsked = line.place === 'look' || line.isIncluded;
   if (needed && isAsked && !option) {
@@ -251,7 +273,7 @@ const AmountEntryField: React.FC<
   }
 > = ({ line, units, onChange, onEnterSize }) => {
   const { t } = useTranslation('recipes');
-  const { ingredient, option, amount } = line;
+  const { ingredient, option, amount, isEstimated } = line;
   const entry = amountEntryOf(line);
   if (!option || !entry) return null;
   const { stack } = option;
@@ -269,7 +291,9 @@ const AmountEntryField: React.FC<
   const shares = sharesOf(stack);
   const picked = shares.find(
     ({ quantity }) =>
-      amount?.unitId === stack.unitId && amount.quantity === quantity,
+      !isEstimated &&
+      amount?.unitId === stack.unitId &&
+      amount.quantity === quantity,
   );
   return (
     <>

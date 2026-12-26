@@ -227,7 +227,8 @@
     "purposeCooking": "Gatim",
     "purposeTransfer": "Transferim",
     "useAll": "Përdor të gjitha",
-    "optionalDetails": "Hollësi opsionale"
+    "optionalDetails": "Hollësi opsionale",
+    "estimated": "Me përafërsi"
   },
   "pantryAction": {
     "useByDefault": "Përdor deri më",

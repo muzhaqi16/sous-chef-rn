@@ -427,6 +427,8 @@
     "otherIngredients": "Otros ingredientes",
     "takes": "{{amount}} de {{name}}",
     "takesInside": "{{amount}} ({{inside}}) de {{name}}",
+    "takesAbout": "{{amount}}, aprox. {{about}}, de {{name}}",
+    "takesLittle": "{{amount}}, un poco de {{name}}",
     "takesAllLeft": "Todo lo que queda de {{name}}: {{amount}}",
     "takesInstead": "En su lugar: {{swap}}",
     "takesNothing": "No se descuenta nada",

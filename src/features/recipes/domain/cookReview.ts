@@ -27,6 +27,8 @@ export interface CookUsage {
   readonly pantryItemId: string;
   readonly actualQuantity: number;
   readonly actualUnitId: string;
+  /** Set where the amount is an estimate: the recipe's, which it stands for. */
+  readonly estimateFor?: Amount;
   /** The swap it is a part of, drawn in place of the line. */
   readonly substituteId?: string;
   /** Set where the person picked another food than the pantry proposed. */
@@ -55,6 +57,8 @@ export interface CookSubstitute {
 export interface LineStack {
   readonly id: string;
   readonly held: Amount | null;
+  /** About what the line takes of it, by the server, where `held` can't be told. */
+  readonly estimated: Amount | null;
   /** It serves the line only because the household chose its food before. */
   readonly isChosen: boolean;
 }
@@ -99,7 +103,8 @@ export type LineChange =
   | { readonly substituteId: string | null };
 
 /** A stack a line can be drawn from, as the pantry holds it now. */
-export interface StackOption extends Pick<LineStack, 'held' | 'isChosen'> {
+export interface StackOption
+  extends Pick<LineStack, 'held' | 'estimated' | 'isChosen'> {
   readonly stack: PantryItem;
 }
 
@@ -124,6 +129,8 @@ export interface CookLine {
   readonly isNone: boolean;
   /** What it takes from `option`; null while nobody can say. */
   readonly amount: Amount | null;
+  /** `amount` is the server's estimate, which the person has not replaced. */
+  readonly isEstimated: boolean;
   readonly isIncluded: boolean;
   readonly substitutes: readonly CookSubstitute[];
   /** The swap picked: its parts are drawn and the ingredient is not. */
@@ -133,12 +140,14 @@ export interface CookLine {
 
 /**
  * The stack a cook draws first: the first, in draw order, known to hold some,
- * else the first whose amount can't be compared, else the first.
+ * else the first with an estimate, else the first whose amount can't be
+ * compared, else the first.
  */
-export const firstDrawn = <S extends Pick<LineStack, 'held'>>(
+export const firstDrawn = <S extends Pick<LineStack, 'held' | 'estimated'>>(
   stacks: readonly S[],
 ): S | null =>
   stacks.find(({ held }) => held !== null && held.quantity > 0) ??
+  stacks.find(({ estimated }) => estimated !== null) ??
   stacks.find(({ held }) => held === null) ??
   stacks[0] ??
   null;
@@ -208,6 +217,8 @@ export function matchesOnPhone(
           held === null
             ? null
             : { quantity: snapStock(held * shareOf(stack.id)), unitId },
+        // Only the server knows what similar foods weigh.
+        estimated: null,
         isChosen: false,
       };
     });
@@ -230,16 +241,39 @@ export function matchesOnPhone(
   });
 }
 
+/** An estimate in the two figures it is good for: about 15 g, not 14.787. */
+export const inTwoFigures = (quantity: number): number =>
+  Number(quantity.toPrecision(2));
+
+/** An estimate as a cook takes it: all that is left, never a sliver short of it. */
+const estimateOn = (
+  { quantity, unitId }: Amount,
+  stack: Pick<PantryItem, 'heldQuantity' | 'unitId'>,
+): Amount => {
+  const left = stack.unitId === unitId ? stack.heldQuantity : Infinity;
+  return {
+    quantity: quantity >= left ? left : Math.min(inTwoFigures(quantity), left),
+    unitId,
+  };
+};
+
 /** The stacks a line can be drawn from: an empty one would only fail the cook. */
 export const stackOptionsOf = (
   { stacks }: Pick<LineMatch, 'stacks'>,
   stackOf: (id: string) => PantryItem | undefined,
 ): StackOption[] =>
-  stacks.flatMap(({ id, ...serving }) => {
+  stacks.flatMap(({ id, held, estimated, isChosen }) => {
     const stack = stackOf(id);
-    const holdsSome = serving.held === null || serving.held.quantity > 0;
+    const holdsSome = held === null || held.quantity > 0;
     return stack && stack.heldQuantity > 0 && holdsSome
-      ? [{ stack, ...serving }]
+      ? [
+          {
+            stack,
+            held,
+            estimated: estimated && estimateOn(estimated, stack),
+            isChosen,
+          },
+        ]
       : [];
   });
 
@@ -258,6 +292,7 @@ export function pickedOption(
   return {
     stack,
     held: quantity === null ? null : { quantity, unitId },
+    estimated: null,
     isChosen: false,
   };
 }
@@ -266,10 +301,10 @@ export function pickedOption(
 export function placeOf(
   { needed, isUntrackedBasic }: Pick<LineMatch, 'needed' | 'isUntrackedBasic'>,
   { isOptional }: Pick<RecipeIngredient, 'isOptional'>,
-  proposed: Pick<StackOption, 'held'> | null,
+  proposed: Pick<StackOption, 'held' | 'estimated'> | null,
 ): LinePlace {
   if (isOptional || needed === null || isUntrackedBasic) return 'aside';
-  return proposed?.held ? 'ready' : 'look';
+  return proposed?.held || proposed?.estimated ? 'ready' : 'look';
 }
 
 /**
@@ -298,7 +333,10 @@ export function cookLineOf(
   // An amount in the recipe's unit stands only on a stack that unit can measure.
   const measures = (amount: Amount | null) =>
     amount !== null && (amount.unitId !== needed?.unitId || !!option?.held);
-  const stated = choice.amount === undefined ? needed : choice.amount;
+  const estimated = option?.held ? null : option?.estimated ?? null;
+  const isEstimated = choice.amount === undefined && estimated !== null;
+  const stated =
+    choice.amount === undefined ? estimated ?? needed : choice.amount;
   return {
     ingredient,
     foodId: match.foodId,
@@ -315,6 +353,7 @@ export function cookLineOf(
         : null,
     isNone,
     amount: measures(stated) ? stated : null,
+    isEstimated,
     isIncluded:
       substitute !== null ||
       (choice.isIncluded ??
@@ -351,8 +390,10 @@ export function withChange(
 /** What a line takes from the pantry: nothing until its stack and amount are known. */
 export function drawsOf({
   ingredient,
+  needed,
   option,
   amount,
+  isEstimated,
   isIncluded,
   substitute,
   reach,
@@ -374,6 +415,7 @@ export function drawsOf({
       pantryItemId: option.stack.id,
       actualQuantity: amount.quantity,
       actualUnitId: amount.unitId,
+      ...(isEstimated && needed && { estimateFor: needed }),
       ...(reach && { reach }),
     },
   ];
@@ -478,15 +520,24 @@ const wordsOf = (name: string): string[] =>
     .map(nameKey)
     .filter(word => word.length > 2);
 
-/** Whether a line asks its stack for more than it holds: it takes what is left. */
-export const takesAllLeft = ({
+/**
+ * What is left of a line's stack where the line takes all of it: it asks for
+ * more, or its estimate comes to all of it. Null where some stays.
+ */
+export function allLeftTaken({
   option,
   amount,
-}: Pick<CookLine, 'option' | 'amount'>): boolean =>
-  !!amount &&
-  !!option?.held &&
-  option.held.unitId === amount.unitId &&
-  option.held.quantity < amount.quantity;
+  isEstimated,
+}: Pick<CookLine, 'option' | 'amount' | 'isEstimated'>): Amount | null {
+  if (!option || !amount) return null;
+  const { stack, held } = option;
+  const left = held ?? { quantity: stack.heldQuantity, unitId: stack.unitId };
+  if (left.unitId !== amount.unitId) return null;
+  const isAll = isEstimated
+    ? left.quantity <= amount.quantity
+    : left.quantity < amount.quantity;
+  return isAll ? left : null;
+}
 
 /**
  * What an amount comes to inside its package (2 tbsp or a quarter of a jar is

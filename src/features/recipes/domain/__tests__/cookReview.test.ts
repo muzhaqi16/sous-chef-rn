@@ -187,6 +187,8 @@ describe('where the cook sheet shows a line', () => {
         needed?: Amount | null;
         /** What each stack holds in the line's unit, in draw order. */
         held: (Amount | null)[];
+        /** What the server estimates each takes of its stack. */
+        estimated?: Amount;
         isOptional?: boolean;
         isUntrackedBasic?: boolean;
       },
@@ -201,18 +203,23 @@ describe('where the cook sheet shows a line', () => {
     ],
     ['no stack', 'look', { held: [] }],
     ['a stack its unit cannot measure', 'look', { held: [null] }],
+    [
+      'an estimate where its unit cannot measure the stack',
+      'ready',
+      { held: [null], estimated: { quantity: 0.5, unitId: 'jar' } },
+    ],
     ['no amount stated', 'aside', { needed: null, held: [grams(500)] }],
     ['an optional line', 'aside', { held: [], isOptional: true }],
     ['a basic nobody tracks', 'aside', { held: [], isUntrackedBasic: true }],
   ])('%s: %s', (_line, place, row) => {
-    const { needed = grams(300), held, ...rest } = row;
+    const { needed = grams(300), held, estimated = null, ...rest } = row;
     const { isOptional = false, isUntrackedBasic = false } = rest;
 
     expect(
       placeOf(
         { needed, isUntrackedBasic },
         { isOptional },
-        firstDrawn(held.map(amount => ({ held: amount }))),
+        firstDrawn(held.map(amount => ({ held: amount, estimated }))),
       ),
     ).toBe(place);
   });

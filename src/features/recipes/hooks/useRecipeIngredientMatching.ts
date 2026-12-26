@@ -25,16 +25,18 @@ import { skippedCopy } from '#features/recipes/utils/skippedCopy';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
-import { readingOf } from '#domain/measure';
+import { readingOf, type Amount } from '#domain/measure';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { insideOf } from '#entities/pantryItem/domain/stackAmount';
+import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
 import { useInTrackingUnit } from '#entities/pantryItem/pantryItemData';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import {
   ErrorCode,
   IngredientChoiceScope,
   type IngredientUsageInput,
+  type QuantityInput,
 } from '#graphql/generated/schemaTypes';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useTranslation, type TranslateFn } from '#i18n';
@@ -136,17 +138,37 @@ const CHOICE_SCOPES: Record<ChoiceReach, IngredientChoiceScope> = {
   household: IngredientChoiceScope.Household,
 };
 
-/** A reviewed draw as the cook sends it, its amount in the unit it names. */
+const quantityInputOf = ({ quantity, unitId }: Amount): QuantityInput => ({
+  value: quantity,
+  unit: { id: unitId },
+});
+
+/**
+ * A reviewed draw as the cook sends it, each amount in the unit it names. An
+ * estimate goes beside the recipe's amount, which the use keeps.
+ */
 const usageInputOf = ({
   actualQuantity,
   actualUnitId,
+  estimateFor,
   reach,
   ...usage
-}: CookUsage): IngredientUsageInput => ({
-  ...usage,
-  ...(reach && { choice: CHOICE_SCOPES[reach] }),
-  actualQuantity: { value: actualQuantity, unit: { id: actualUnitId } },
-});
+}: CookUsage): IngredientUsageInput => {
+  const drawn = quantityInputOf({
+    quantity: actualQuantity,
+    unitId: actualUnitId,
+  });
+  return {
+    ...usage,
+    ...(reach && { choice: CHOICE_SCOPES[reach] }),
+    ...(estimateFor
+      ? {
+          actualQuantity: quantityInputOf(estimateFor),
+          estimatedQuantity: drawn,
+        }
+      : { actualQuantity: drawn }),
+  };
+};
 
 // Each page is a request; a cook draws far fewer stacks than this many pages hold.
 const MAX_USE_PAGES = 5;
@@ -423,7 +445,10 @@ export function useRecipeIngredientMatching(
         return t('recipes.substitutes.part', {
           amount: inside
             ? formatReading(readingOf(inside, readingSystem))
-            : formatQuantityWithUnit(draw.recorded, draw.unit),
+            : formatQuantityWithUnit(
+                leftAsRead(draw.recorded, draw.unit?.type),
+                draw.unit,
+              ),
           name: draw.stackName,
         });
       }),

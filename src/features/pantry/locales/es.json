@@ -227,7 +227,8 @@
     "purposeCooking": "Cocinar",
     "purposeTransfer": "Traslado",
     "useAll": "Usar todo",
-    "optionalDetails": "Detalles opcionales"
+    "optionalDetails": "Detalles opcionales",
+    "estimated": "Estimado"
   },
   "pantryAction": {
     "useByDefault": "Consumir antes de",

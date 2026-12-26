@@ -390,6 +390,11 @@ query RecipeIngredientMatches(
           value
           unitId
         }
+        # About what the line takes, where the units don't convert.
+        estimatedUse {
+          value
+          unitId
+        }
         isChosen
         pantryItem {
           version

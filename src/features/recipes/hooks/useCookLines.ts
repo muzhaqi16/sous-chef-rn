@@ -58,11 +58,14 @@ const toLineMatch = ({
   ingredientId: ingredient.id,
   foodId: ingredient.item?.rootId ?? null,
   needed: amountOf(suggestedQuantity),
-  stacks: stock.stacks.map(({ pantryItem, heldQuantity, isChosen }) => ({
-    id: pantryItem.id,
-    held: amountOf(heldQuantity),
-    isChosen,
-  })),
+  stacks: stock.stacks.map(
+    ({ pantryItem, heldQuantity, estimatedUse, isChosen }) => ({
+      id: pantryItem.id,
+      held: amountOf(heldQuantity),
+      estimated: amountOf(estimatedUse),
+      isChosen,
+    }),
+  ),
   isCovered: stock.state === RecipeIngredientStockState.Covered,
   isUntrackedBasic: stock.state === RecipeIngredientStockState.UntrackedBasic,
 });
