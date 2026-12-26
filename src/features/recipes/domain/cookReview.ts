@@ -75,7 +75,8 @@ export interface LineChoice {
 /** One thing the person sets on a line. */
 export type LineChange =
   | { readonly stackId: string }
-  | { readonly amount: Amount | null }
+  /** Undefined takes the choice back: the line follows the pantry again. */
+  | { readonly amount: Amount | null | undefined }
   | { readonly isIncluded: boolean }
   | { readonly substituteId: string | null };
 

@@ -293,6 +293,10 @@ describe('the cook sheet', () => {
       expect(
         screen.getByTestId(recipesTestIDs.cookShare('rice', 'quarter')),
       ).toBeSelected();
+
+      // Pressed again, the share gives way to the recipe's amount.
+      await press(recipesTestIDs.cookShare('rice', 'quarter'));
+      expect(row('rice').getByText(takes('30 g', 'rice'))).toBeVisible();
     });
 
     it('is refused as a count, until the unit weighs or measures', async () => {

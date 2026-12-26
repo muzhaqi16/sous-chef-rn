@@ -251,10 +251,11 @@ const AmountEntryField: React.FC<
         onSelect={key => {
           const share = shares.find(offered => offered.share === key);
           if (!share) return;
+          // A second press on the picked share goes back to the recipe's amount.
           onChange({
             amount:
               share === picked
-                ? null
+                ? undefined
                 : { quantity: share.quantity, unitId: stack.unitId },
           });
         }}
