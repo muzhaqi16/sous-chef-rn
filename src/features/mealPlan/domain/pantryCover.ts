@@ -8,6 +8,10 @@ import {
   isKeptFrozen,
   type PantryItem,
 } from '#entities/pantryItem/domain/pantryItem';
+import type {
+  StockConfidence,
+  StockDoubtReason,
+} from '#entities/pantryItem/domain/stockCheck';
 import {
   stackHeldIn,
   type StackContents,
@@ -25,6 +29,8 @@ export interface ServingStack {
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
   readonly isKeptFrozen: boolean;
+  /** Probably gone, as the server judges it: it covers nothing. */
+  readonly isInDoubt: boolean;
 }
 
 /** What the pantry has for one ingredient of a planned meal. */
@@ -65,6 +71,13 @@ export type HeldStack = StackContents &
     | 'wasPastDateWhenFrozen'
   >;
 
+/** How sure the server is that a stack holds what it records, and why not. */
+interface JudgedStock {
+  readonly level: StockConfidence;
+  /** Every reason that holds at `level`. */
+  readonly reasons: readonly StockDoubtReason[];
+}
+
 /** How the server matched one line of a recipe to the pantry. */
 export interface LineMatch {
   /**
@@ -74,6 +87,7 @@ export interface LineMatch {
   readonly stacks: readonly {
     readonly id: string;
     readonly held: Amount | null;
+    readonly confidence: JudgedStock | null;
   }[];
 }
 
@@ -96,15 +110,30 @@ const inNeededUnit = (
 ): number | null =>
   needed ? quantityIn(held, needed.unitId, units) : held.quantity;
 
+/**
+ * Whether the server thinks a stack is probably gone. Its date alone does not
+ * say so for food that keeps past it, which the server doubts from the next day.
+ */
+function isInDoubt(stack: HeldStack, confidence: JudgedStock | null): boolean {
+  if (confidence?.level !== 'LOW') return false;
+  const keepsPastDate =
+    stack.expiryKind === 'LONG_LIFE_ESTIMATE' || isKeptFrozen(stack);
+  return confidence.reasons.some(
+    reason => reason !== 'PAST_EXPIRY' || !keepsPastDate,
+  );
+}
+
 const servingStack = (
   stack: HeldStack,
   available: number | null,
+  confidence: JudgedStock | null = null,
 ): ServingStack => ({
   id: stack.id,
   available,
   expiresOn: stack.expiresOn,
   expiryKind: stack.expiryKind,
   isKeptFrozen: isKeptFrozen(stack),
+  isInDoubt: isInDoubt(stack, confidence),
 });
 
 /** A pantry nobody looked in: everything is to buy. */
@@ -148,11 +177,11 @@ export function serverCover(
     const holding = match.stacks.filter(
       ({ held: amount }) => amount?.quantity !== 0,
     );
-    const serving = holding.flatMap(({ id, held: amount }) => {
+    const serving = holding.flatMap(({ id, held: amount, confidence }) => {
       const stack = held.get(id);
-      return stack && stack.heldQuantity > 0
-        ? [servingStack(stack, amount && inNeededUnit(amount, needed, units))]
-        : [];
+      if (!stack || stack.heldQuantity <= 0) return [];
+      const available = amount && inNeededUnit(amount, needed, units);
+      return [servingStack(stack, available, confidence)];
     });
     return {
       stacks: serving,

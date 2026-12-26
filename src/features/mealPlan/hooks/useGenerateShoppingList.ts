@@ -140,7 +140,7 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
     }
     const answers = apiUnavailable
       ? null
-      : await readPantryMatches({ pantryId, homeId }, meals);
+      : await readPantryMatches({ pantryId, homeId, today }, meals);
     return answers
       ? { check: 'matched', coverOf: serverCover(answers, pantryItems, units) }
       : {
@@ -203,7 +203,10 @@ export function useGenerateShoppingList(ownPlanId: string | null) {
         units,
         coverOf,
         byName: withoutAccount,
-        someAtHomeNote: t('generateShoppingList.someAtHomeNote'),
+        notes: {
+          uncompared: t('generateShoppingList.someAtHomeNote'),
+          doubted: t('generateShoppingList.maybeAtHomeNote'),
+        },
         mintId: generateEntityId,
       }),
     };

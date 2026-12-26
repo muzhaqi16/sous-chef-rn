@@ -33,6 +33,7 @@ import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import type { StockDoubtReason } from '#entities/pantryItem/domain/stockCheck';
 import { PlanPantryMatchesDocument } from '#features/mealPlan/offline/planPantryMatches.generated';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -482,8 +483,12 @@ describe('generating a shopping list from a meal plan', () => {
     /** The server matching `ri-1` to the pantry's stack of two, and `ri-2` to none. */
     const matching = ({
       missing,
+      confidence = { level: 'HIGH', reasons: [] },
       ...options
-    }: { missing: readonly string[] } & AnswerOptions) =>
+    }: {
+      missing: readonly string[];
+      confidence?: { level: 'HIGH' | 'LOW'; reasons: StockDoubtReason[] };
+    } & AnswerOptions) =>
       serving().answersFrom(
         PlanPantryMatchesDocument,
         ({ recipeId }) => ({
@@ -494,7 +499,7 @@ describe('generating a shopping list from a meal plan', () => {
                 stacks: [
                   {
                     heldQuantity: { value: 2, unitId: 'unit-pc' },
-                    pantryItem: { id: 'stack-1' },
+                    pantryItem: { id: 'stack-1', stockConfidence: confidence },
                   },
                 ],
               },
@@ -589,6 +594,33 @@ describe('generating a shopping list from a meal plan', () => {
       expect(summary()).toEqual([
         ['1 item to buy · 1 already at home', { detail: undefined }],
       ]);
+    });
+
+    it('buys what the server doubts is still there, saying some may be', async () => {
+      const server = matching({
+        missing: [],
+        confidence: { level: 'LOW', reasons: ['NOT_CONFIRMED_RECENTLY'] },
+      });
+      const { generate } = renderGenerate(
+        [thePlan(2), stew([ingredient('ri-1', 'item-1', 2)]), thePantry()],
+        { server },
+      );
+
+      await generate({});
+
+      expect(server.requestsFor(PlanPantryMatchesDocument)).toEqual([
+        expect.objectContaining({ today: TODAY }),
+      ]);
+      expect(sentLines(server)).toEqual([
+        [
+          expect.objectContaining({
+            item: { itemId: 'item-1' },
+            quantity: { value: 2, unit: { id: 'unit-pc' } },
+            notes: t('generateShoppingList.maybeAtHomeNote'),
+          }),
+        ],
+      ]);
+      expect(summary()).toEqual([['1 item to buy', { detail: undefined }]]);
     });
 
     it('makes no list when the pantry covers the plan', async () => {

@@ -21,6 +21,7 @@ import {
 import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
+import { GoneOffer } from '#features/pantry/ui/GoneOffer';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
 
@@ -103,7 +104,7 @@ async function openSwitcher(
   renderOnDevice(
     <TabBarActionsProvider>
       <OverlayProbe />
-      <ShoppingListMain />
+      <ShoppingListMain AddOffer={GoneOffer} />
     </TabBarActionsProvider>,
     {
       screens: { ListSettings: standIn, ShareList: standIn },

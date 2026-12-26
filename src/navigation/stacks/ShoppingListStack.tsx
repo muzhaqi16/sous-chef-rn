@@ -1,11 +1,18 @@
+import React from 'react';
 import type { StaticParamList } from '@react-navigation/native';
 import {
   createNativeStackNavigator,
   createNativeStackScreen,
 } from '@react-navigation/native-stack';
 import { stackScreenOptions } from '#navigation/stackScreenOptions';
+import { GoneOffer } from '#features/pantry/ui/GoneOffer';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
 import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
+
+/** The list with the pantry's offer, as a prop: see `composedScreens.tsx`. */
+const ShoppingListMainScreen: React.FC = () => (
+  <ShoppingListMain AddOffer={GoneOffer} />
+);
 
 // Single-screen stack — see PantryStack for why detail screens live at the
 // root instead (features/shoppingList/screens/registration.ts).
@@ -14,7 +21,7 @@ export const ShoppingListStack = createNativeStackNavigator({
   screenLayout: topInsetScreenLayout,
   screens: {
     ShoppingListMain: createNativeStackScreen({
-      screen: ShoppingListMain,
+      screen: ShoppingListMainScreen,
       // `:listId?` selects a specific list on open (souschef://shopping/{listId});
       // bare `shopping` opens the last-selected list.
       linking: 'shopping/:listId?',

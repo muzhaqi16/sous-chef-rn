@@ -120,6 +120,7 @@
     "atHome": "{{count}} ya en casa",
     "checkYouHave": "Comprueba que tienes: {{names}}",
     "someAtHomeNote": "Tienes algo en casa",
+    "maybeAtHomeNote": "Puede que tengas algo en casa",
     "defaultName": "Lista de la compra para {{name}}",
     "pantryNotChecked": "No se descontó tu despensa: abre la despensa una vez para tenerla disponible.",
     "pantryPartlyChecked": "Solo se revisó parte de tu despensa, así que algunos artículos que ya tienes pueden estar en la lista."

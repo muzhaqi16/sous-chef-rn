@@ -120,6 +120,7 @@
     "atHome": "{{count}} tashmë në shtëpi",
     "checkYouHave": "Kontrollo që i ke: {{names}}",
     "someAtHomeNote": "Ke pak në shtëpi",
+    "maybeAtHomeNote": "Mund të kesh pak në shtëpi",
     "defaultName": "Listë blerjesh për {{name}}",
     "pantryNotChecked": "Qilari yt nuk u zbrit — hap qilarin një herë që të jetë i disponueshëm.",
     "pantryPartlyChecked": "U kontrollua vetëm një pjesë e qilarit, ndaj në listë mund të ketë artikuj që i ke tashmë."

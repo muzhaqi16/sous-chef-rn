@@ -14,6 +14,11 @@ import { answerScope, reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
 import type { LaidOut } from '#/test-utils/builders/layout';
 import {
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
   addMenuEntries,
   pressAdd,
   renderTabOnDevice,
@@ -33,6 +38,7 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { translateIn } from '#i18n';
 import { requirePlatform } from '#platform/install';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
@@ -175,6 +181,8 @@ interface Visit {
   role?: MembershipRole;
   storeMode?: boolean;
   pricesOn?: boolean;
+  /** What the home's pantry holds. */
+  stocked?: PantryItemSeed[];
   /** The first-shop steps the account was shown before. */
   shown?: readonly string[];
 }
@@ -197,6 +205,7 @@ async function openListTab({
   role = MembershipRole.Owner,
   storeMode = false,
   pricesOn = false,
+  stocked = [],
   shown,
 }: Visit = {}) {
   useStore.setState({ selectedShoppingListId: selected });
@@ -220,6 +229,16 @@ async function openListTab({
           },
         }),
         aHome({ ...FAMILY, role, pantries: ['p1'] }),
+        ...(stocked.length > 0
+          ? [
+              aPantry({
+                id: 'p1',
+                homeId: FAMILY.id,
+                selected: true,
+                items: stocked,
+              }),
+            ]
+          : []),
         ...(lists.length === 0 && !holdLists ? [noShoppingLists] : []),
         ...lists
           .filter(({ id }) => held.includes(id))
@@ -925,7 +944,7 @@ describe('the + menu', () => {
     ).toBeTruthy();
   });
 
-  it('searches the catalog for the list’s search, and clears it on an add', async () => {
+  it('searches the catalog for the list’s search, and clears it on an add, offering that a food the pantry still lists is gone', async () => {
     server
       .answers(ItemSuggestionsDocument, {
         itemSuggestions: [
@@ -939,7 +958,10 @@ describe('the + menu', () => {
       })
       // The search the typing pauses for, left unanswered.
       .holds(SearchItemsSemanticDocument);
-    await openListTab({ lines: [EGGS] });
+    await openListTab({
+      lines: [EGGS],
+      stocked: [aPantryItem({ id: 'stack-1', item: { id: 'item-milk' } })],
+    });
     const search = screen.getByTestId(shoppingListTestIDs.searchInput);
     await userEvent.setup().type(search, 'Mil');
 
@@ -955,6 +977,12 @@ describe('the + menu', () => {
       input: expect.objectContaining({ query: 'Mil' }),
     });
     expect(search.props.value).toBe('');
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('addItemSheet.added', { name: 'Milk' }),
+      expect.objectContaining({
+        detail: translateIn('pantry')('goneOffer.stillHeld'),
+      }),
+    );
   });
 
   it('makes a new list with no list to add to', async () => {

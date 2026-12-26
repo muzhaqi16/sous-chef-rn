@@ -8,7 +8,7 @@ import type {
 } from '#entities/shoppingList/domain/listLine';
 import { sumOf, type MeasuringUnits } from '#entities/unit/domain/conversion';
 import { buyableAmount } from './buyableAmount';
-import type { IngredientCover, PantryCover } from './pantryCover';
+import type { IngredientCover, PantryCover, ServingStack } from './pantryCover';
 import { plannedServings } from './plannedServings';
 
 /** A meal still to cook, and for how many. */
@@ -54,14 +54,20 @@ export interface DerivedShoppingList {
   readonly toCheck: readonly string[];
 }
 
+/**
+ * Why stock that serves a need covers none of it: its amount does not compare
+ * with the need, or the server doubts it is still there.
+ */
+type UnsureStock = 'uncompared' | 'doubted';
+
 interface DeriveOptions {
   readonly recipes: ReadonlyMap<string, PlannedRecipe>;
   readonly units: MeasuringUnits;
   readonly coverOf: PantryCover;
   /** A name says which foods are one, as it does in the pantry `coverOf` looks in. */
   readonly byName: boolean;
-  /** The note on a line the pantry may already cover. */
-  readonly someAtHomeNote: string;
+  /** The note on a line the pantry may already cover, by why it is not sure. */
+  readonly notes: Readonly<Record<UnsureStock, string>>;
   readonly mintId: () => string;
 }
 
@@ -126,13 +132,22 @@ interface LeftToBuy {
   readonly isCovered: boolean;
   /** Null when the recipe states no amount. */
   readonly amount: Amount | null;
-  /** A stack serves it, holding an amount nothing compares with the need. */
-  readonly mayBeAtHome: boolean;
+  /** Why the pantry may hold some of it all the same; null when it does not. */
+  readonly unsure: UnsureStock | null;
 }
 
+/** Why these stacks may still hold some: one surely held outweighs one doubted. */
+const unsureOf = (stacks: readonly ServingStack[]): UnsureStock | null => {
+  if (stacks.some(stack => !stack.isInDoubt && stack.available === null)) {
+    return 'uncompared';
+  }
+  return stacks.some(({ isInDoubt }) => isInDoubt) ? 'doubted' : null;
+};
+
 /**
- * Takes a need from the stacks still good on `day`. `free` keeps the share of
- * each stack no earlier meal took, so one pack never covers two meals twice.
+ * Takes a need from the stacks still good on `day` that nobody doubts. `free`
+ * keeps the share of each stack no earlier meal took, so one pack never covers
+ * two meals twice.
  */
 function takeFrom(
   { stacks }: IngredientCover,
@@ -143,11 +158,11 @@ function takeFrom(
   const good = stacks.filter(({ expiresOn, expiryKind, isKeptFrozen }) =>
     isStillUsable(readExpiry(expiresOn, expiryKind, day, isKeptFrozen)),
   );
-  if (!needed) {
-    return { isCovered: good.length > 0, amount: null, mayBeAtHome: false };
-  }
+  const sure = good.filter(({ isInDoubt }) => !isInDoubt);
+  const unsure = unsureOf(good);
+  if (!needed) return { isCovered: sure.length > 0, amount: null, unsure };
   let left = needed.quantity;
-  for (const { id, available } of good) {
+  for (const { id, available } of sure) {
     if (available === null) continue;
     const share = free.get(id) ?? 1;
     const used = Math.min(left, available * share);
@@ -157,7 +172,7 @@ function takeFrom(
   return {
     isCovered: left <= needed.quantity * COVERED_WITHIN,
     amount: { ...needed, quantity: left },
-    mayBeAtHome: good.some(stack => stack.available === null),
+    unsure,
   };
 }
 
@@ -169,7 +184,7 @@ interface PlannedItem {
   readonly amounts: { amount: Amount; source: PlannedSource }[];
   /** The first need that states no amount, when the pantry holds none. */
   unstated: PlannedSource | null;
-  mayBeAtHome: boolean;
+  unsure: UnsureStock | null;
   /** Some meal needs it and no stack good that day may serve it. */
   isLacking: boolean;
   isUnheldBasic: boolean;
@@ -227,7 +242,7 @@ export function deriveShoppingListFromMealPlan(
         itemId: ingredient.itemId,
         amounts: [],
         unstated: null,
-        mayBeAtHome: false,
+        unsure: null,
         isLacking: false,
         isUnheldBasic: false,
       };
@@ -254,8 +269,8 @@ export function deriveShoppingListFromMealPlan(
         recipeId: recipe.id,
         recipeIngredientId: ingredient.id,
       };
-      if (left.mayBeAtHome) item.mayBeAtHome = true;
-      else item.isLacking = true;
+      if (!left.unsure) item.isLacking = true;
+      else if (item.unsure !== 'uncompared') item.unsure = left.unsure;
       if (left.amount) addAmount(item, left.amount, source, units);
       else item.unstated ??= source;
     }
@@ -284,7 +299,7 @@ export function deriveShoppingListFromMealPlan(
     const line = {
       name,
       itemId,
-      ...(item.mayBeAtHome && { notes: options.someAtHomeNote }),
+      ...(item.unsure && { notes: options.notes[item.unsure] }),
     };
     if (stated.length > 0) {
       toBuy.push(name);

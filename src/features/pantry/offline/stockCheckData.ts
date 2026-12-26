@@ -17,6 +17,7 @@ import {
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
+import { heldStackIdsOf } from '#entities/pantryItem/pantryItemData';
 import { storageOf } from '#entities/pantryItem/stockRows';
 import type {
   DatedStack,
@@ -105,6 +106,13 @@ export const datedStackNow = (id: string): DatedStack | null => {
   const stack = heldRow(PANTRY_ITEM_TABLE, id);
   return stack && datedStackOf(stack);
 };
+
+/** The stacks of a food a pantry has some of, as the device holds them now. */
+export const datedStacksNow = (
+  pantryId: string | null | undefined,
+  itemId: string,
+): DatedStack[] =>
+  heldStackIdsOf(pantryId, itemId).flatMap(id => datedStackNow(id) ?? []);
 
 /**
  * What the server records for an answer: an absolute count, never a delta, and

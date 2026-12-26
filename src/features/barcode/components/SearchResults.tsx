@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
 import { useTranslation } from '#i18n';
 import { ProductResultCard } from './ProductResultCard';
 import { ActionButtons } from './ActionButtons';
@@ -16,6 +17,7 @@ import { useSetPendingPantryScrollToTop } from '#store/useAppStore';
 import { useUnitIndex, useUnits } from '#entities/unit/unitData';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
+import { useGoneOffer } from '#features/pantry/hooks/useGoneOffer';
 import { useHeldStacks } from '#features/pantry/hooks/useHeldStacks';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { reportValidationErrors } from '#utils/validation/common';
@@ -120,6 +122,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     pantryId,
     shoppingListId,
   });
+  const offerGone = useGoneOffer();
   const units = useUnits() ?? [];
   const unitIndex = useUnitIndex();
   // Live: the pantry may finish loading, or a member add one, while open.
@@ -250,6 +253,18 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
               t('errors.addItemFailedRetry'),
             );
             return;
+          }
+          // An empty pack is what a person scans on to a list.
+          const offer = offerGone({
+            listId: shoppingListId,
+            itemId: item.id,
+            name: item.name,
+          });
+          if (offer) {
+            toastService.success(
+              t('addItemSheet.added', { name: item.name }),
+              offer,
+            );
           }
           setIsAdded(true);
           onScanAnother();

@@ -9,6 +9,10 @@ import { toastService } from '#services/toastService';
 import { useAddToShoppingList } from '#features/shoppingList/hooks/useAddToShoppingList';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import { useShowShoppingListImages } from '#features/shoppingList/hooks/useShowShoppingListImages';
+import {
+  ListAddOfferContext,
+  type ListAddOffer,
+} from '#features/shoppingList/context/ListAddOfferContext';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
 import type { UseTutorialSequenceReturn } from '#hooks/ui/useTutorialSequence';
 import { InlineTourHint } from '#components/molecules/InlineTourHint';
@@ -37,6 +41,8 @@ interface ShoppingListAddContentProps
   extends Omit<AddToShoppingListSheetProps, 'visible'> {
   /** Read by the owner: the sheet renders outside the List's providers. */
   guide: UseTutorialSequenceReturn | undefined;
+  /** Read by the owner too; none in store mode. */
+  offerAfterAdd: ListAddOffer | null;
 }
 
 /**
@@ -50,6 +56,7 @@ function ShoppingListAddContent({
   initialSearchQuery = '',
   onItemAdded,
   guide,
+  offerAfterAdd,
 }: ShoppingListAddContentProps) {
   const { t } = useTranslation('shoppingList');
   const { addItem } = useAddToShoppingList({ shoppingListId });
@@ -93,6 +100,7 @@ function ShoppingListAddContent({
     suggestionsResult.takeOut(item.itemId);
     toastService.success(
       t(shoppingListSheetConfig.quickAdd.toastMessageKey, { name: item.name }),
+      offerAfterAdd?.({ ...item, listId: shoppingListId }),
     );
 
     const outcome = await addItem({
@@ -179,6 +187,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   onItemAdded,
 }) => {
   const guide = useFirstShopTourContext()?.guide;
+  const offerAfterAdd = ListAddOfferContext.useOptionalValue();
   return (
     <AddItemSheet
       visible={visible}
@@ -192,6 +201,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
         initialSearchQuery={initialSearchQuery}
         onItemAdded={onItemAdded}
         guide={guide}
+        offerAfterAdd={offerAfterAdd}
       />
     </AddItemSheet>
   );

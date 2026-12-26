@@ -26,11 +26,13 @@ import {
   type RecipeMatches,
 } from '#features/mealPlan/domain/pantryCover';
 import { quantityIn } from '#entities/unit/domain/conversion';
+import type { StockDoubtReason } from '#entities/pantryItem/domain/stockCheck';
 
 const TODAY = '2026-12-17';
 const TOMORROW = '2026-12-18';
 const DAY_AFTER = '2026-12-19';
 const NOTE = 'You have some at home';
+const MAYBE_NOTE = 'You may have some at home';
 
 /** A required line of the item it is named for, in pieces unless stated. */
 const line = (
@@ -83,7 +85,7 @@ const derive = (
     units: UNITS,
     coverOf,
     byName,
-    someAtHomeNote: NOTE,
+    notes: { uncompared: NOTE, doubted: MAYBE_NOTE },
     mintId: () => `minted-${++minted}`,
   });
 
@@ -320,19 +322,28 @@ const BY_ITEM = { byName: false, opened: new Set<string>() };
 /** Without one, where the phone goes by the name. */
 const BY_NAME = { byName: true, opened: new Set<string>() };
 
-/** The server matching a line of `recipeId` at one serving. */
+type MatchedStack = LineMatch['stacks'][number];
+
+/** The server matching a line of `recipeId` at one serving, doubting no stack unless stated. */
 const matched = (
   recipeId: string,
-  lines: Record<string, Partial<LineMatch>>,
+  lines: Record<
+    string,
+    {
+      stacks?: (Omit<MatchedStack, 'confidence'> & Partial<MatchedStack>)[];
+    }
+  >,
   missing: readonly string[] = [],
 ): RecipeMatches => ({
   recipeId,
   servings: 1,
   lines: new Map(
-    Object.entries(lines).map(([name, match]): [string, LineMatch] => [
-      `line-${name}`,
-      { stacks: [], ...match },
-    ]),
+    Object.entries(lines).map(
+      ([name, { stacks = [] }]): [string, LineMatch] => [
+        `line-${name}`,
+        { stacks: stacks.map(each => ({ confidence: null, ...each })) },
+      ],
+    ),
   ),
   missing: new Set(missing.map(name => `line-${name}`)),
 });
@@ -683,6 +694,120 @@ describe('what only the server matches', () => {
         ),
       ),
     ).toEqual(['leek 1 pc']);
+  });
+});
+
+describe('stock the server judges', () => {
+  const LAST_WEEK = '2026-12-10';
+  /** A list for one meal, over stacks of its food each held in grams. */
+  const listOver = (
+    needed: PlannedIngredient,
+    held: readonly (HeldStack & Pick<MatchedStack, 'confidence'>)[],
+  ) =>
+    derive(
+      [cook('r', { plannedOn: TODAY })],
+      [recipe('r', [needed])],
+      serverCover(
+        [
+          matched(
+            'r',
+            {
+              [needed.name]: {
+                stacks: held.map(each => ({
+                  ...inGrams(each),
+                  confidence: each.confidence,
+                })),
+              },
+            },
+            [needed.name],
+          ),
+        ],
+        held,
+        UNITS,
+      ),
+    );
+  const judged = (
+    fields: Partial<HeldStack>,
+    level: 'HIGH' | 'LOW' | 'MEDIUM',
+    reasons: readonly StockDoubtReason[] = [],
+  ) => ({
+    ...stack('rice', 1000, { unit: GRAM, ...fields }),
+    confidence: { level, reasons },
+  });
+
+  it.each<{
+    stock: string;
+    held: ReturnType<typeof judged>;
+    isAtHome: boolean;
+  }>([
+    {
+      stock: 'nobody confirmed in months',
+      held: judged({}, 'LOW', ['NOT_CONFIRMED_RECENTLY']),
+      isAtHome: false,
+    },
+    {
+      stock: 'likely to run out soon',
+      held: judged({}, 'MEDIUM', ['PREDICTED_RUN_OUT_SOON']),
+      isAtHome: true,
+    },
+    {
+      stock: 'long-life, past an estimate alone',
+      held: judged(
+        { expiresOn: LAST_WEEK, expiryKind: 'LONG_LIFE_ESTIMATE' },
+        'LOW',
+        ['PAST_EXPIRY'],
+      ),
+      isAtHome: true,
+    },
+    {
+      stock: 'long-life, past an estimate and its usual run-out',
+      held: judged(
+        { expiresOn: LAST_WEEK, expiryKind: 'LONG_LIFE_ESTIMATE' },
+        'LOW',
+        ['PAST_EXPIRY', 'PAST_PREDICTED_RUN_OUT'],
+      ),
+      isAtHome: false,
+    },
+    {
+      stock: 'kept frozen, past its best alone',
+      held: judged(
+        { expiresOn: LAST_WEEK, expiryKind: 'LABEL', storageState: 'FROZEN' },
+        'LOW',
+        ['PAST_EXPIRY'],
+      ),
+      isAtHome: true,
+    },
+  ])('covers a meal unless it is in doubt: $stock', ({ held, isAtHome }) => {
+    const { lines, atHome } = listOver(line('rice', 300, { unit: GRAM }), [
+      held,
+    ]);
+
+    expect(atHome).toEqual(isAtHome ? ['rice'] : []);
+    expect(lines).toEqual(
+      isAtHome
+        ? []
+        : [expect.objectContaining({ quantity: 300, notes: MAYBE_NOTE })],
+    );
+  });
+
+  it('is counted beside a doubted pack, which only the note names', () => {
+    const { lines } = listOver(line('rice', 400, { unit: GRAM }), [
+      judged({ heldQuantity: 200 }, 'HIGH'),
+      judged({ id: 'doubted' }, 'LOW', ['PAST_PREDICTED_RUN_OUT']),
+    ]);
+
+    expect(lines).toEqual([
+      expect.objectContaining({ quantity: 200, notes: MAYBE_NOTE }),
+    ]);
+  });
+
+  it.each([
+    ['a pinch', line('rice', 10, { unit: GRAM })],
+    ['no amount', line('rice', null)],
+  ])('is something to check when the plan needs %s of it', (_, needed) => {
+    expect(
+      listOver(needed, [judged({}, 'LOW', ['NOT_CONFIRMED_RECENTLY'])]),
+    ).toEqual({ lines: [], toBuy: [], atHome: [], toCheck: ['rice'] });
   });
 });
 

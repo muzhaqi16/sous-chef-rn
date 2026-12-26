@@ -120,6 +120,7 @@
     "atHome": "{{count}} already at home",
     "checkYouHave": "Check that you have: {{names}}",
     "someAtHomeNote": "You have some at home",
+    "maybeAtHomeNote": "You may have some at home",
     "defaultName": "Shopping list for {{name}}",
     "pantryNotChecked": "Your pantry was not deducted — open the pantry once so it is available.",
     "pantryPartlyChecked": "Only part of your pantry was checked, so some items you already have may be on the list."
