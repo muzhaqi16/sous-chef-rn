@@ -11,6 +11,7 @@ import {
   type ObservableQuery,
 } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import {
   createStaticNavigation,
   type RouteForName,
@@ -536,7 +537,9 @@ function providersOver(client: ApolloClient, feed: boolean, Stack?: Provider) {
   return ({ children }: { children: ReactNode }) => (
     <ApolloProvider client={client}>
       {feed ? <SignedInFeed /> : null}
-      {Stack ? <Stack>{children}</Stack> : children}
+      <BottomSheetModalProvider>
+        {Stack ? <Stack>{children}</Stack> : children}
+      </BottomSheetModalProvider>
     </ApolloProvider>
   );
 }
