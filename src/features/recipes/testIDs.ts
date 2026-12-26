@@ -61,6 +61,13 @@ export const recipesTestIDs = {
   cookShare: (ingredientId: string, share: string) =>
     `cook-share-${share}-${ingredientId}`,
   cookEnterSize: (ingredientId: string) => `cook-enter-size-${ingredientId}`,
+  cookChooseItem: (ingredientId: string) => `cook-choose-item-${ingredientId}`,
+  cookUseNextTime: (ingredientId: string) =>
+    `cook-use-next-time-${ingredientId}`,
+  /** The pantry's items to pick from, and the row for having none of it. */
+  cookItemSearch: 'cook-item-search',
+  cookItem: (stackId: string) => `cook-item-${stackId}`,
+  cookItemNone: 'cook-item-none',
   cookSizeInput: 'cook-size-input',
   cookSizeUnit: 'cook-size-unit',
   cookSizeSave: 'cook-size-save',

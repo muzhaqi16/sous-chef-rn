@@ -33,6 +33,7 @@ import { RecipeSubstitutesDocument } from '#features/recipes/hooks/useRecipeSubs
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import {
   ErrorCode,
+  IngredientChoiceScope,
   RecipeIngredientStockState,
 } from '#graphql/generated/schemaTypes';
 import { requirePlatform } from '#platform/install';
@@ -122,6 +123,18 @@ async function openReady(count: number, name: string) {
   const user = userEvent.setup();
   await user.press(screen.getByText(t('cookSheet.ready', { count })));
   await user.press(row(name).getByRole('button'));
+}
+
+/** Picks the pantry's `name` for the rice, whose line is open. */
+async function pickItem(name: string) {
+  await press(recipesTestIDs.cookChooseItem('rice'));
+  await userEvent
+    .setup()
+    .press(
+      within(
+        await screen.findByTestId(recipesTestIDs.cookItem(`pi-${name}`)),
+      ).getByRole('button'),
+    );
 }
 
 const takes = (amount: string, name: string) =>
@@ -315,6 +328,20 @@ describe('the cook sheet', () => {
     });
   });
 
+  it('takes an item picked for what is missing, with nothing to remember it by', async () => {
+    await openSheet([line('rice', 300, 'g')], [stack('Arborio', 1000, 'g')]);
+
+    await pickItem('Arborio');
+    expect(row('rice').getByText(takes('300 g', 'Arborio'))).toBeVisible();
+    expect(
+      screen.queryByTestId(recipesTestIDs.cookUseNextTime('rice')),
+    ).toBeNull();
+    await press(recipesTestIDs.cookConfirm);
+
+    await isClosed();
+    expect(held('Arborio')).toHaveTextContent('700');
+  });
+
   it('records the meal and leaves the pantry as it was', async () => {
     await openSheet([line('rice', 300, 'g')], [stack('rice', 1000, 'g')]);
 
@@ -352,18 +379,25 @@ describe('the cook sheet, with an account', () => {
 
   const grams = (value: number) => ({ value, unitId: unitIdOf('g') });
 
-  /** A server that draws the rice from the basmati, or else the jasmine. */
-  const matching = () =>
+  /** A server that draws the rice from the first of `stacks`, each holding a kilo. */
+  const matching = (
+    stacks: readonly string[] = ['basmati', 'jasmine'],
+    isChosen = false,
+  ) =>
     new EdgeServer().answers(RecipeIngredientMatchesDocument, {
       recipeIngredientMatches: [
         {
-          ingredient: { id: 'rice' },
+          ingredient: { id: 'rice', item: null },
           suggestedQuantity: grams(300),
           stock: {
-            state: RecipeIngredientStockState.Covered,
-            stacks: ['basmati', 'jasmine'].map(name => ({
+            state:
+              stacks.length > 0
+                ? RecipeIngredientStockState.Covered
+                : RecipeIngredientStockState.Short,
+            stacks: stacks.map(name => ({
               pantryItem: { id: `pi-${name}` },
               heldQuantity: grams(1000),
+              isChosen,
             })),
           },
         },
@@ -417,45 +451,35 @@ describe('the cook sheet, with an account', () => {
   });
 
   it('offers a swap for what is missing, and takes it back on a second press', async () => {
-    const server = new EdgeServer()
-      .answers(RecipeIngredientMatchesDocument, {
-        recipeIngredientMatches: [
-          {
-            ingredient: { id: 'rice' },
-            suggestedQuantity: grams(300),
-            stock: { state: RecipeIngredientStockState.Short, stacks: [] },
-          },
-        ],
-      })
-      .answers(RecipeSubstitutesDocument, {
-        recipe: {
-          id: 'recipe-1',
-          ingredientsConnection: {
-            edges: [
-              {
-                node: {
-                  id: 'rice',
-                  substitutes: [
-                    {
-                      substitute: { id: 'swap-1' },
-                      isScaled: true,
-                      parts: [
-                        {
-                          quantity: { value: 200, unit: { id: unitIdOf('g') } },
-                          isInPantry: true,
-                          item: { id: 'item-quinoa', name: 'quinoa' },
-                          pantryItem: { id: 'pi-quinoa' },
-                        },
-                      ],
-                      alerts: [],
-                    },
-                  ],
-                },
+    const server = matching([]).answers(RecipeSubstitutesDocument, {
+      recipe: {
+        id: 'recipe-1',
+        ingredientsConnection: {
+          edges: [
+            {
+              node: {
+                id: 'rice',
+                substitutes: [
+                  {
+                    substitute: { id: 'swap-1' },
+                    isScaled: true,
+                    parts: [
+                      {
+                        quantity: { value: 200, unit: { id: unitIdOf('g') } },
+                        isInPantry: true,
+                        item: { id: 'item-quinoa', name: 'quinoa' },
+                        pantryItem: { id: 'pi-quinoa' },
+                      },
+                    ],
+                    alerts: [],
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         },
-      });
+      },
+    });
     await openSheet([RICE], [stack('quinoa', 500, 'g')], { who: ME, server });
     await server.answered(RecipeSubstitutesDocument);
     const missing = t('cookSheet.notInPantry', { amount: '300 g' });
@@ -470,5 +494,104 @@ describe('the cook sheet, with an account', () => {
 
     await press(recipesTestIDs.cookSubstitute('swap-1'));
     expect(row('rice').getByText(missing)).toBeVisible();
+  });
+
+  describe('an item picked for an ingredient', () => {
+    /** A cook that took 300 g of the arborio. */
+    const drawn = (choice: IngredientChoiceScope) => ({
+      ingredientsUsed: [
+        {
+          recipeIngredientId: 'rice',
+          pantryItemId: 'pi-arborio',
+          actualQuantity: { value: 300, unit: { id: unitIdOf('g') } },
+          choice,
+        },
+      ],
+    });
+    const STACKS = [...TWO_BAGS, stack('arborio', 1000, 'g')];
+
+    const openMatched = async (server: EdgeServer) => {
+      server.answers(MarkRecipeAsCookedDocument, { markRecipeAsCooked: null });
+      await openSheet([RICE], STACKS, { who: ME, server });
+    };
+    const inputSent = (server: EdgeServer) =>
+      server.requestsFor(MarkRecipeAsCookedDocument)[0]?.input;
+
+    it('serves it from now on where nothing matched', async () => {
+      const server = matching([]);
+      await openMatched(server);
+
+      await pickItem('arborio');
+      expect(row('rice').getByText(takes('300 g', 'arborio'))).toBeVisible();
+      expect(
+        screen.getByTestId(recipesTestIDs.cookUseNextTime('rice')),
+      ).toBeChecked();
+      await press(recipesTestIDs.cookConfirm);
+
+      await isClosed();
+      expect(inputSent(server)).toMatchObject(
+        drawn(IngredientChoiceScope.Household),
+      );
+    });
+
+    it('serves this cook alone once its switch is off', async () => {
+      const server = matching([]);
+      await openMatched(server);
+      await pickItem('arborio');
+
+      fireEvent(
+        screen.getByTestId(recipesTestIDs.cookUseNextTime('rice')),
+        'valueChange',
+        false,
+      );
+      await press(recipesTestIDs.cookConfirm);
+
+      await isClosed();
+      expect(inputSent(server)).toMatchObject(
+        drawn(IngredientChoiceScope.ThisCook),
+      );
+    });
+
+    it('takes the place of the one chosen at an earlier cook', async () => {
+      const server = matching(['basmati'], true);
+      await openMatched(server);
+      await openReady(1, 'rice');
+      expect(row('rice').getByText(t('cookSheet.chosenBefore'))).toBeVisible();
+
+      await pickItem('arborio');
+      expect(row('rice').queryByText(t('cookSheet.chosenBefore'))).toBeNull();
+      await press(recipesTestIDs.cookConfirm);
+
+      await isClosed();
+      expect(inputSent(server)).toMatchObject(
+        drawn(IngredientChoiceScope.Household),
+      );
+      expect(inputSent(server)).not.toHaveProperty(
+        'droppedChoiceIngredientIds',
+      );
+    });
+
+    it('is forgotten once the pantry is said to have none', async () => {
+      const server = matching(['basmati'], true);
+      await openMatched(server);
+      await openReady(1, 'rice');
+
+      await press(recipesTestIDs.cookChooseItem('rice'));
+      await userEvent
+        .setup()
+        .press(
+          within(
+            await screen.findByTestId(recipesTestIDs.cookItemNone),
+          ).getByRole('button'),
+        );
+      expect(row('rice').getByText(t('cookSheet.takesNothing'))).toBeVisible();
+      await press(recipesTestIDs.cookConfirm);
+
+      await isClosed();
+      expect(inputSent(server)).toMatchObject({
+        ingredientsUsed: [],
+        droppedChoiceIngredientIds: ['rice'],
+      });
+    });
   });
 });

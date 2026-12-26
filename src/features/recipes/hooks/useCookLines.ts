@@ -11,6 +11,8 @@ import {
   coversAlone,
   firstDrawn,
   matchesOnPhone,
+  pickedOption,
+  rememberedOnce,
   stackOptionsOf,
   withChange,
   type CookLine,
@@ -54,10 +56,12 @@ const toLineMatch = ({
   stock,
 }: MatchAnswer): LineMatch => ({
   ingredientId: ingredient.id,
+  foodId: ingredient.item?.rootId ?? null,
   needed: amountOf(suggestedQuantity),
-  stacks: stock.stacks.map(({ pantryItem, heldQuantity }) => ({
+  stacks: stock.stacks.map(({ pantryItem, heldQuantity, isChosen }) => ({
     id: pantryItem.id,
     held: amountOf(heldQuantity),
+    isChosen,
   })),
   isCovered: stock.state === RecipeIngredientStockState.Covered,
   isUntrackedBasic: stock.state === RecipeIngredientStockState.UntrackedBasic,
@@ -163,15 +167,18 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
       match.needed,
     );
 
-  // The stacks the answers name, live: what each holds as the person decides.
-  const matchedStacks = new Map(
+  // The stacks the answers and the person name, live: what each holds as they decide.
+  const namedStacks = new Map(
     usePantryItems([
-      ...new Set(known.flatMap(({ match }) => match.stacks.map(s => s.id))),
+      ...new Set([
+        ...known.flatMap(({ match }) => match.stacks.map(s => s.id)),
+        ...[...choices.values()].flatMap(({ stackId }) => stackId ?? []),
+      ]),
     ]).map(stack => [stack.id, stack]),
   );
   const uncovered = new Set(
     known
-      .filter(({ match }) => isUncovered(match, id => matchedStacks.get(id)))
+      .filter(({ match }) => isUncovered(match, id => namedStacks.get(id)))
       .map(({ ingredient }) => ingredient.id),
   );
 
@@ -249,18 +256,23 @@ export function useCookLines(recipeId: string | undefined, servings: number) {
     swapNodes.map(({ id, substitutes }) => [id, substitutes.flatMap(heldSwap)]),
   );
 
-  const lines = known.map(({ match, ingredient }): CookLine => {
+  const shown = known.map(({ match, ingredient }): CookLine => {
+    const choice = choices.get(ingredient.id);
     const line = cookLineOf(
       match,
       ingredient,
-      stackOptionsOf(match, id => matchedStacks.get(id)),
+      stackOptionsOf(match, id => namedStacks.get(id)),
       swapsOf.get(ingredient.id) ?? [],
-      choices.get(ingredient.id),
+      choice,
+      choice?.stackId
+        ? pickedOption(namedStacks.get(choice.stackId), match.needed, units)
+        : null,
     );
     return heldQuestions.includes(ingredient.id)
       ? { ...line, place: 'look' }
       : line;
   });
+  const lines = rememberedOnce(shown);
 
   /** Keeps each question where it is asked, for an answer that changes the stock. */
   const holdQuestions = () =>

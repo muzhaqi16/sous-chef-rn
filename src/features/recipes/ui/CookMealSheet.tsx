@@ -16,14 +16,16 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { IngredientMatchRow } from '#features/recipes/components/IngredientMatchRow';
+import { PantryItemPickerSheet } from '#features/recipes/components/PantryItemPickerSheet';
 import { PackageSizeSheet } from '#features/recipes/components/PackageSizeSheet';
 import { drawsOf } from '#features/recipes/domain/cookReview';
 import { useRecipeCookingActions } from '#features/recipes/hooks/useRecipeCookingActions';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useOpening } from '#hooks/ui/useOpening';
 import { requirePlatform } from '#platform/install';
-import { useUsesWithoutAccount } from '#store/useAppStore';
+import { useSelectedPantryId, useUsesWithoutAccount } from '#store/useAppStore';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   cookMealSchema,
@@ -111,6 +113,9 @@ const CookMealForm: React.FC<
   const [foldedOpen, setFoldedOpen] = useState(false);
   const [openLine, setOpenLine] = useState<string | null>(null);
   const [sizing, setSizing] = useState<PantryItem | null>(null);
+  const [choosingFor, setChoosingFor] = useState<string | null>(null);
+  const stacks = usePantryItemsIn(useSelectedPantryId()) ?? [];
+  const canChoose = stacks.some(({ heldQuantity }) => heldQuantity > 0);
 
   const unavailable =
     status === 'unavailable'
@@ -197,6 +202,9 @@ const CookMealForm: React.FC<
               isOpen
               onChange={made => change(line.ingredient.id, made)}
               onEnterSize={enterSize}
+              onChooseItem={
+                canChoose ? () => setChoosingFor(line.ingredient.id) : undefined
+              }
             />
           ))}
           {hidden > 0 ? (
@@ -233,6 +241,9 @@ const CookMealForm: React.FC<
                   }
                   onChange={made => change(id, made)}
                   onEnterSize={enterSize}
+                  onChooseItem={
+                    canChoose ? () => setChoosingFor(id) : undefined
+                  }
                 />
               );
             })}
@@ -280,6 +291,16 @@ const CookMealForm: React.FC<
         stack={sizing}
         onClose={() => setSizing(null)}
         onSaved={reread}
+      />
+      <PantryItemPickerSheet
+        line={
+          lines.find(({ ingredient }) => ingredient.id === choosingFor) ?? null
+        }
+        stacks={stacks}
+        onPick={stackId => {
+          if (choosingFor) change(choosingFor, { stackId });
+        }}
+        onClose={() => setChoosingFor(null)}
       />
     </>
   );

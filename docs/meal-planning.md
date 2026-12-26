@@ -270,6 +270,10 @@ shows a saved recipe's cooking history and offers no cook. Checking a meal with 
   the meal is planned for (`domain/plannedServings.ts`), as the shopping list
   counts them. "Needs a look" lists the ingredients the pantry gives nothing for, or
   whose amount the stack can't be measured in; the rest are folded with their count.
+  Any line can be drawn from another of the pantry's items (`PantryItemPickerSheet`).
+  With an account the cook sends a pick of another food as `choice`, which the server
+  keeps for the household unless "Use this next time" is off; "Not in my pantry" on a
+  line served by such a choice drops it (`droppedChoiceIngredientIds`).
   "Cooked" takes what the sheet shows, "Record without changing the pantry" takes
   nothing, and the one `markRecipeAsCooked` names `mealPlanItemId` and `mealPlanItemVersion`: the
   cook, its draws and the completion commit together, and the meal's `cookingLogId`

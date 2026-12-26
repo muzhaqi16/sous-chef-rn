@@ -137,6 +137,7 @@ const GUTTER_AUTHORS = [
   'src/features/mealPlan/components/TemplateBrowserSheet.tsx',
   'src/features/recipes/components/TagPicker.tsx',
   'src/features/recipes/components/FolderPicker.tsx',
+  'src/features/recipes/components/PantryItemPickerSheet.tsx',
   'src/features/recipes/components/recipeSearch/IngredientSelectorSheet.tsx',
   'src/components/organisms/MultiSelectChipSheet/MultiSelectChipSheet.tsx',
   'src/features/catalog/ui/AddItemSheet/AddItemSheet.tsx',

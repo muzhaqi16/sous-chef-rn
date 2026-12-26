@@ -25,6 +25,7 @@ import {
 } from '#features/recipes/domain/cookReview';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
+import { useUsesWithoutAccount } from '#store/useAppStore';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   formatQuantityDisplay,
@@ -43,6 +44,8 @@ interface IngredientMatchRowProps {
   onChange: (change: LineChange) => void;
   /** Asks what one package of the stack holds. */
   onEnterSize: (stack: PantryItem) => void;
+  /** Opens the pantry to pick another item; absent with nothing in it. */
+  onChooseItem?: () => void;
 }
 
 interface Shown {
@@ -117,10 +120,12 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
   onToggle,
   onChange,
   onEnterSize,
+  onChooseItem,
 }) => {
   const { t } = useTranslation('recipes');
   const units = useUnitIndex();
   const system = useReadingSystem();
+  const withoutAccount = useUsesWithoutAccount();
   const { ingredient, options, option, substitutes, substitute } = line;
 
   const head = (
@@ -131,9 +136,15 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
       <Text role="caption" tone="secondary">
         {takenOf(line, t, { units, system })}
       </Text>
+      {option?.isChosen && !substitute ? (
+        <Text role="caption" tone="secondary">
+          {t('cookSheet.chosenBefore')}
+        </Text>
+      ) : null}
     </>
   );
-  const isEditable = option !== null || substitutes.length > 0;
+  const isEditable =
+    option !== null || substitutes.length > 0 || onChooseItem !== undefined;
 
   return (
     <View style={styles.row} testID={recipesTestIDs.cookLine(ingredient.id)}>
@@ -165,6 +176,18 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
         />
       ) : null}
 
+      {isOpen && onChooseItem ? (
+        <View style={styles.linkRow}>
+          <TextLink
+            label={t(
+              option ? 'cookSheet.chooseAnother' : 'cookSheet.chooseItem',
+            )}
+            onPress={onChooseItem}
+            testID={recipesTestIDs.cookChooseItem(ingredient.id)}
+          />
+        </View>
+      ) : null}
+
       {isOpen && !substitute ? (
         <AmountEntryField
           line={line}
@@ -172,6 +195,18 @@ export const IngredientMatchRow: React.FC<IngredientMatchRowProps> = ({
           onChange={onChange}
           onEnterSize={onEnterSize}
         />
+      ) : null}
+
+      {isOpen && line.reach && !substitute && !withoutAccount ? (
+        <View style={styles.switchRow}>
+          <Text role="body">{t('cookSheet.useNextTime')}</Text>
+          <BaseSwitch
+            accessibilityLabel={t('cookSheet.useNextTime')}
+            value={line.reach === 'household'}
+            onValueChange={isRemembered => onChange({ isRemembered })}
+            testID={recipesTestIDs.cookUseNextTime(ingredient.id)}
+          />
+        </View>
       ) : null}
 
       {isOpen && substitutes.length > 0 ? (
