@@ -29,6 +29,7 @@ import { useUnitIndex } from '#entities/unit/unitData';
 import {
   amountLeftOf,
   fullPackagesAfter,
+  leftAsRead,
   shownStock,
 } from '#entities/pantryItem/domain/stockDisplay';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
@@ -237,7 +238,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
           : null,
     });
     return {
-      quantity: left.quantity,
+      quantity: leftAsRead(left.quantity, left.unit.type),
       unit: left.unit,
       // A dozen reads in fractions; the stack's own unit in its own notation.
       isDisplayedAsFraction:

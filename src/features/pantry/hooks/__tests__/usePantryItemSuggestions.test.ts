@@ -28,6 +28,7 @@ interface Row {
   defaultUnit?: {
     id: string;
     symbol: string;
+    type?: 'COUNT';
     localizedSymbolForms: { one: string; other: string };
   } | null;
   daysUntilExpiry?: number | null;
@@ -182,10 +183,24 @@ describe('usePantryItemSuggestions', () => {
               currentAmount: { value: 2, unitId: 'unit-l' },
               ...litres,
             },
+            {
+              ...MILK,
+              id: 'sug-2',
+              currentAmount: { value: 0.52, unitId: 'unit-case' },
+              defaultUnitId: 'unit-case',
+              defaultUnit: {
+                id: 'unit-case',
+                symbol: 'case',
+                type: 'COUNT',
+                localizedSymbolForms: { one: 'case', other: 'cases' },
+              },
+            },
           ],
         }),
       );
-      expect(result.current.grouped.lowStock?.[0]?.subtitle).toBe('2 L left');
+      expect(
+        result.current.grouped.lowStock?.map(({ subtitle }) => subtitle),
+      ).toEqual(['2 L left', '1/2 case left']);
     });
 
     it('names no amount in a unit the device does not hold', async () => {

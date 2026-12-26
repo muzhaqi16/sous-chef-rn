@@ -1,5 +1,5 @@
 import { isStillUsable, readExpiry, type ExpiryKind } from '#domain/expiry';
-import { readingOf, type Amount, type ReadingSystem } from '#domain/measure';
+import type { Amount, ReadingSystem } from '#domain/measure';
 import {
   stacksOfFood,
   type FoodMatching,
@@ -16,6 +16,7 @@ import {
   stackHeldIn,
   type StackContents,
 } from '#entities/pantryItem/domain/stackAmount';
+import { leftReadingOf } from '#entities/pantryItem/domain/stockDisplay';
 import {
   quantityIn,
   type MeasuringUnits,
@@ -146,7 +147,7 @@ const servingStack = (
   system: ReadingSystem,
   confidence: JudgedStock | null = null,
 ): ServingStack => {
-  const { value: quantity, unitId } = readingOf(stack.amountLeft, system);
+  const { value: quantity, unitId } = leftReadingOf(stack, system);
   return {
     id: stack.id,
     shown: { quantity, unitId },

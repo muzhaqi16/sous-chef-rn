@@ -1,4 +1,5 @@
 import { isKeptFrozen } from '#entities/pantryItem/domain/pantryItem';
+import { leftAsRead } from '#entities/pantryItem/domain/stockDisplay';
 import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
@@ -15,7 +16,7 @@ import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { expiryFromDays, expiryLabel } from '#domain/expiry';
-import { formatQuantityDisplay } from '#utils/formatQuantity';
+import { formatReading } from '#utils/formatQuantity';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
@@ -47,10 +48,9 @@ const amountLeft = (
   const held = row.currentAmount;
   const unit = held && units.get(held.unitId);
   if (!held || !unit) return null;
-  return t('addToPantry.amountLeft', {
-    count: held.value,
-    amount: formatQuantityDisplay(held.value, unit),
-  });
+  const count = leftAsRead(held.value, unit.type);
+  const amount = formatReading({ ...unit, value: count });
+  return amount && t('addToPantry.amountLeft', { count, amount });
 };
 
 interface UsePantryItemSuggestionsOptions {

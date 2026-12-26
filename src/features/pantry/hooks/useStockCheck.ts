@@ -11,8 +11,8 @@ import { useToday } from '#hooks/app/useToday';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { readingOf, type ReadingSystem } from '#domain/measure';
-import { formatReading } from '#utils/formatQuantity';
+import type { ReadingSystem } from '#domain/measure';
+import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import {
   stillGoodMove,
   suggestedFreeze,
@@ -104,7 +104,7 @@ const toStockCheckRow = (
   freeze: suggestedFreeze(stack, today),
   seen: stack.seen,
   name: stack.name,
-  amount: formatReading(readingOf(stack.amountLeft, system)),
+  amount: formatAmountLeft(stack, system),
   unitSymbol: stack.unitSymbol,
   contents: stack.contents,
   ...(confirmed
