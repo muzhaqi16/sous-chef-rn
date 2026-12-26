@@ -33,6 +33,7 @@ const APP_SOURCES = {
   TRADER_JOES: 'TRADER_JOES',
   USDA: 'USDA',
   USER_CREATED: 'USER_CREATED',
+  WEBSITE: 'WEBSITE',
   WHOLE_FOODS: 'WHOLE_FOODS',
 } satisfies Record<ExternalSource, CatalogSource> &
   Record<CatalogSource, ExternalSource>;

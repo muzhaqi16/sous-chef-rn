@@ -5593,6 +5593,10 @@ enum ExternalSource {
   Made in the app by a user: an upload, or a recipe from no external source
   """
   USER_CREATED
+  """
+  A website's openly licensed recipe collection, named by the recipe's sourceName
+  """
+  WEBSITE
   """Whole Foods Market's store product listings, matched by its product id"""
   WHOLE_FOODS
 }
@@ -6542,6 +6546,16 @@ input IngredientUsageInput {
   ingredient remember one food, else a ValidationError.
   """
   choice: IngredientChoiceScope
+  """
+  The amount of the stack the person agreed actualQuantity is: the review's
+  estimatedUse, or their correction of it. It is what the entry draws, up to
+  what the stack holds and rounded up to a whole portion where the stack is
+  only used whole, and actualQuantity is kept beside it on the use. Its unit relates to the stack's on recorded facts, as the
+  stack's own unit does, else the stack is passed over and named in
+  skippedIngredients. Greater than zero, with an actualQuantity greater than
+  zero. Needs shouldUseExactStacks.
+  """
+  estimatedQuantity: QuantityInput
   """
   A pantry stack to draw on first for this ingredient: one of the
   ingredient's own item, an item under its concept or the food the household
@@ -13154,6 +13168,10 @@ type PantryItemUsage {
   """
   isComposted: Boolean
   """
+  Whether quantityUsed is an estimate the person confirmed for statedAmount, rather than an amount recorded facts give
+  """
+  isEstimated: Boolean!
+  """
   On a WASTE row recorded with createPantryItemUsage, whether the waste was recycled (false unless stated); null on every other row
   """
   isRecycled: Boolean
@@ -13182,8 +13200,10 @@ type PantryItemUsage {
   """
   quantityUsed: Quantity!
   """
-  A recount's count as the person stated it, in their unit (2.5 lb on a gram
-  stack). Null for every other row, and for a recount that named no unit.
+  The amount as the person stated it, where the stack moved by another: a
+  recount's count in their unit (2.5 lb on a gram stack), or the recipe's
+  amount for a use drawn on a confirmed estimate (1 tbsp, drawn as 0.05 jar).
+  Null for every other row, and for a recount that named no unit.
   """
   statedAmount: Quantity
   """
@@ -15552,9 +15572,11 @@ type Recipe {
   """
   cuisines: [Cuisine!]!
   """
-  The notices the recipe's provider asks a reader to see, such as
-  Spoonacular's backlink; empty for a recipe created in the app. The original
-  source's own credit is sourceName, sourceUrl and originalAuthor.
+  The notices the recipe's provider or licence asks a reader to see, such as
+  Spoonacular's backlink or the credit of an openly licensed recipe, which a
+  copy of that recipe carries too; empty for any other recipe created in the
+  app. The original source's own credit is sourceName, sourceUrl and
+  originalAuthor.
   """
   dataAttributions: [DataAttribution!]!
   """Short summary of the recipe, or null when none."""
@@ -16531,6 +16553,16 @@ input RecipeIngredientSourceInput {
 
 """One stack that serves a recipe ingredient."""
 type RecipeIngredientStack {
+  """
+  About how much a cook would take from this stack for the whole ingredient,
+  up to what it holds, in the unit the stack is drawn in. Stated only where
+  heldQuantity is null, from what similar products and foods record: their
+  usual package size and density. Show it as an estimate for the person to
+  confirm or correct; a cook draws it only when an entry states it as
+  estimatedQuantity. Null when the recipe states no amount, and when nothing
+  sound relates the two units.
+  """
+  estimatedUse: Quantity
   """
   What the stack holds, whatever other ingredients use of it. Null when the
   ingredient's unit cannot express it (a loaf against a pound): unknown, not
