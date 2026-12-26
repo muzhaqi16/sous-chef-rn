@@ -255,7 +255,6 @@
     "rateLimitMessage": "Troppe richieste. Riprova tra un momento.",
     "searchErrorMessage": "Impossibile cercare le ricette. Riprova.",
     "markCookedFailed": "Impossibile segnare la ricetta come cucinata",
-    "cookExternalError": "Impossibile segnare ricette esterne come cucinate. Salva prima la ricetta.",
     "markedCookedDeducted_one": "Ricetta segnata come cucinata. Detratto da {{count}} articolo della dispensa.",
     "markedCookedDeducted_other": "Ricetta segnata come cucinata. Detratto da {{count}} articoli della dispensa.",
     "markedCookedSkipped_one": "{{count}} ingrediente non è stato scalato.",
@@ -301,8 +300,6 @@
     "recipeRemovedFromSaved": "Ricetta rimossa dai salvati",
     "saveRecipeFailed": "Impossibile salvare la ricetta. Riprova.",
     "recipeSavedToCollection": "Ricetta salvata nella tua raccolta!",
-    "recipeOrPantryUnavailable": "Ricetta o dispensa non disponibile",
-    "noIngredientsForDeduction": "Nessun ingrediente selezionato per la detrazione",
     "deductedFromPantry_one": "Detratto {{count}} ingrediente dalla dispensa",
     "deductedFromPantry_other": "Detratti {{count}} ingredienti dalla dispensa",
     "deductedFromPantryFailed_one": "Detratto {{count}} ingrediente dalla dispensa ({{failed}} non detratti)",
@@ -419,18 +416,33 @@
     "removeTitle": "Rimuovere dai salvati?",
     "removeBody": "La tua valutazione, i tag e le note di questa ricetta verranno eliminati."
   },
-  "ingredientMatching": {
-    "reviewIngredients": "Rivedi ingredienti",
-    "confirmAndDeductCount": "Conferma e sottrai ({{count}})",
-    "recordWithoutDeducting": "Registra senza scalare",
-    "includedCount": "{{n}}/{{m}} inclusi",
-    "summaryAvailable_one": "{{count}} disponibile",
-    "summaryAvailable_other": "{{count}} disponibili",
-    "summaryPartial_one": "{{count}} parziale",
-    "summaryPartial_other": "{{count}} parziali",
-    "summaryMissing_one": "{{count}} mancante",
-    "summaryMissing_other": "{{count}} mancanti",
-    "skipReview": "Salta revisione"
+  "cookSheet": {
+    "cooked": "Cucinato",
+    "recordOnly": "Registra senza cambiare la dispensa",
+    "needsLook": "Da controllare",
+    "showMore_one": "Mostra {{count}} altro",
+    "showMore_other": "Mostra altri {{count}}",
+    "ready_one": "{{count}} ingrediente pronto",
+    "ready_other": "{{count}} ingredienti pronti",
+    "otherIngredients": "Altri ingredienti",
+    "takes": "{{amount}} da {{name}}",
+    "takesInside": "{{amount}} ({{inside}}) da {{name}}",
+    "takesAllLeft": "Tutto ciò che resta di {{name}}: {{amount}}",
+    "takesInstead": "Al suo posto: {{swap}}",
+    "takesNothing": "Non si sottrae nulla",
+    "optionalNotTaken": "Opzionale, non si sottrae nulla",
+    "notInPantry": "{{amount}}. Non è nella tua dispensa, quindi non si sottrae nulla.",
+    "howMuch": "Non si può calcolare quanto sia {{amount}} di {{name}}. Non si sottrae nulla finché non lo indichi.",
+    "shareLittle": "Un po’",
+    "shareAll": "Tutto",
+    "amountUsed": "Quantità usata ({{unit}})",
+    "enterSize": "Indica quanto contiene",
+    "sizeTitle": "Quanto contiene",
+    "sizeInvalid": "Inserisci una dimensione maggiore di 0",
+    "sizeUnit": "Scegli un peso o un volume, come g o ml.",
+    "sizeUnitPlaceholder": "g, ml",
+    "unavailable": "Gli ingredienti non si possono mostrare ora. Cucinato registra comunque il pasto e la dispensa si aggiornerà con le quantità della ricetta alla sincronizzazione.",
+    "unavailableWithoutAccount": "Gli ingredienti non si possono mostrare ora. Cucinato registra comunque il pasto e la dispensa resta com’è."
   },
   "markCookedModal": {
     "markCooked": "Segna come cucinato",
@@ -438,9 +450,6 @@
     "servingsPlaceholderPrefix": "es., {{count}}",
     "deductFromPantry": "Sottrai dalla dispensa",
     "deductFromPantryDesc": "Riduci automaticamente le quantità degli ingredienti nella dispensa",
-    "smartDeduction": "Sottrazione intelligente",
-    "smartDeductionDesc": "Rivedi e regola le quantità degli ingredienti prima della sottrazione",
-    "reviewUnavailable": "Non è stato possibile caricare gli ingredienti da rivedere, quindi la sottrazione intelligente è disattivata. Conferma di nuovo per detrarre ciò che usa la ricetta.",
     "notesPlaceholder": "Com'è venuto?"
   },
   "saveRecipe": {
@@ -484,11 +493,7 @@
     "VIETNAMESE": "Vietnamita"
   },
   "ingredientMatch": {
-    "optional": "Opzionale",
-    "matchedPantryItem": "Abbinato: {{name}} ({{amount}} disponibili)",
-    "qtyLabel": "Q.tà:",
-    "useInstead": "Usa invece",
-    "substitutePart": "{{part}}: da {{name}} ({{amount}} disponibili)"
+    "useInstead": "Usa invece"
   },
   "folderPicker": {
     "selectFolder": "Seleziona cartella",

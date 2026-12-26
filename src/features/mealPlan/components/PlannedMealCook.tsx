@@ -11,7 +11,7 @@ export interface PlannedCook {
 }
 
 interface PlannedMealCookProps {
-  /** Kept after the sheet closes: the review that follows still cooks it. */
+  /** Kept while the sheet closes over it. */
   meal: PlannedCook | null;
   visible: boolean;
   onClose: () => void;
@@ -26,7 +26,7 @@ interface PlannedMealCookProps {
 }
 
 /**
- * Cooking a planned recipe meal: the reviewed cook where it plugs in, else the
+ * Cooking a planned recipe meal: the cook sheet where it plugs in, else the
  * meal's completion, which deducts as it always has.
  */
 export const PlannedMealCook: React.FC<PlannedMealCookProps> = ({
@@ -48,7 +48,6 @@ export const PlannedMealCook: React.FC<PlannedMealCookProps> = ({
         visible={visible}
         recipeName={meal?.recipeName ?? ''}
         defaultServings={meal?.defaultServings ?? 1}
-        wholeServings
         onClose={onClose}
         onConfirm={onComplete}
       />

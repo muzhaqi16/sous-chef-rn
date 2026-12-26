@@ -135,7 +135,6 @@ const GUTTER_AUTHORS = [
   // each scroll themselves inside it.
   'src/features/mealPlan/components/AddMealSheet.tsx',
   'src/features/mealPlan/components/TemplateBrowserSheet.tsx',
-  'src/features/recipes/components/modals/IngredientMatchingSheet.tsx',
   'src/features/recipes/components/TagPicker.tsx',
   'src/features/recipes/components/FolderPicker.tsx',
   'src/features/recipes/components/recipeSearch/IngredientSelectorSheet.tsx',
@@ -171,7 +170,7 @@ const HOSTS_INHERITING_A_GUTTER = [
   // PantryItemForm's FormScreen and ShareList's SubScreen, both gutter="page".
   'src/features/pantry/components/form/StorageDetailsSection.tsx',
   'src/features/shoppingList/components/ShareInviteSection.tsx',
-  // IngredientMatchingSheet, whose body insets itself.
+  // CookMealSheet, a form Sheet.
   'src/features/recipes/components/IngredientMatchRow.tsx',
   // A ListWithControls, which insets its controls.
   'src/features/notifications/components/NotificationFilters.tsx',

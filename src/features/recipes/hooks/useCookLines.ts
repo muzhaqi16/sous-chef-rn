@@ -1,0 +1,298 @@
+import { useEffect, useState } from 'react';
+import { skipToken, useQuery } from '@apollo/client/react';
+import { useTranslation } from '#i18n';
+import type { Amount } from '#domain/measure';
+import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItems } from '#entities/pantryItem/pantryItemData';
+import { useUnitIndex } from '#entities/unit/unitData';
+import {
+  cookLineOf,
+  coversAlone,
+  firstDrawn,
+  matchesOnPhone,
+  stackOptionsOf,
+  withChange,
+  type CookLine,
+  type CookSubstitute,
+  type LineChange,
+  type LineChoice,
+  type LineMatch,
+} from '#features/recipes/domain/cookReview';
+import {
+  RecipeIngredientMatchesDocument,
+  type RecipeIngredientMatchesQuery,
+} from '#features/recipes/graphql/recipe.generated';
+import { usePhonePantry } from '#features/recipes/offline/phoneCook';
+import { useRecipeRead } from '#features/recipes/offline/recipeData';
+import { RecipeIngredientStockState } from '#graphql/generated/schemaTypes';
+import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
+import {
+  useSelectedHomeId,
+  useSelectedPantryId,
+  useUsesWithoutAccount,
+} from '#store/useAppStore';
+import { logger } from '#utils/environment';
+import { formatQuantityWithUnit } from '#utils/formatQuantity';
+import { heldEntry } from '#utils/heldEntry';
+import {
+  RecipeSubstitutesDocument,
+  type RecipeSubstitutesQuery,
+} from './useRecipeSubstitutes.generated';
+
+type MatchAnswer =
+  RecipeIngredientMatchesQuery['recipeIngredientMatches'][number];
+
+const amountOf = (
+  figure: { value: number; unitId: string } | null,
+): Amount | null => figure && { quantity: figure.value, unitId: figure.unitId };
+
+const toLineMatch = ({
+  ingredient,
+  suggestedQuantity,
+  stock,
+}: MatchAnswer): LineMatch => ({
+  ingredientId: ingredient.id,
+  needed: amountOf(suggestedQuantity),
+  stacks: stock.stacks.map(({ pantryItem, heldQuantity }) => ({
+    id: pantryItem.id,
+    held: amountOf(heldQuantity),
+  })),
+  isCovered: stock.state === RecipeIngredientStockState.Covered,
+  isUntrackedBasic: stock.state === RecipeIngredientStockState.UntrackedBasic,
+});
+
+type SubstituteOption = NonNullable<
+  RecipeSubstitutesQuery['recipe']
+>['ingredientsConnection']['edges'][number]['node']['substitutes'][number];
+
+/** Servings typed digit by digit settle before the server is asked. */
+const SERVINGS_SETTLE_MS = 300;
+
+/** `unavailable`: nobody can say which stacks the cook would draw. */
+export type CookLinesStatus = 'loading' | 'shown' | 'unavailable';
+
+/**
+ * A recipe's lines at the servings cooked, each with what the cook takes for
+ * it from the selected pantry. The person's choices are kept by line, so they
+ * stand when the servings or the stock change.
+ */
+export function useCookLines(recipeId: string | undefined, servings: number) {
+  const { t } = useTranslation('recipes');
+  const units = useUnitIndex();
+  const pantryId = useSelectedPantryId();
+  const homeId = useSelectedHomeId();
+  const withoutAccount = useUsesWithoutAccount();
+  const phonePantry = usePhonePantry(withoutAccount ? pantryId : null);
+  // The answers name lines by id: the recipe's own, as its page shows them.
+  const {
+    recipe,
+    lines: recipeLines,
+    linesUnread,
+    loading: recipeLoading,
+  } = useRecipeRead(recipeId);
+  const [choices, setChoices] = useState<ReadonlyMap<string, LineChoice>>(
+    new Map(),
+  );
+
+  const [heldQuestions, setHeldQuestions] = useState<readonly string[]>([]);
+
+  const settledServings = useDebouncedValue(servings, SERVINGS_SETTLE_MS);
+  const cooked = withoutAccount ? servings : settledServings;
+  // As the cook scales every amount: servings / Recipe.servings.
+  const written = recipe?.servings ?? 0;
+  const scale = written > 0 ? cooked / written : 1;
+
+  const asked =
+    recipeId && pantryId && !withoutAccount
+      ? { recipeId, pantryId, servingsToCook: cooked }
+      : null;
+  const answer = useQuery(
+    RecipeIngredientMatchesDocument,
+    // The stock as it stands: an answer held from an earlier cook is not it.
+    asked ? { variables: asked, fetchPolicy: 'network-only' } : skipToken,
+  );
+  useApolloErrorLogger(RecipeIngredientMatchesDocument, answer.error);
+
+  const serverMatches = (): LineMatch[] | null => {
+    // Lines held beside an error are not the stock as it stands.
+    if (!asked || answer.error) return null;
+    // The lines last shown stay while other servings are read.
+    const held = answer.data ?? answer.previousData;
+    return held?.recipeIngredientMatches.map(toLineMatch) ?? null;
+  };
+  const matches = withoutAccount
+    ? phonePantry && matchesOnPhone(recipeLines, scale, phonePantry)
+    : serverMatches();
+
+  const isReading =
+    recipeLoading ||
+    (asked !== null && (answer.loading || cooked !== servings));
+  const status: CookLinesStatus = isReading
+    ? 'loading'
+    : // A recipe nobody could read, or read whole, has lines the sheet can't show.
+    matches && recipe && !linesUnread
+    ? 'shown'
+    : 'unavailable';
+
+  const lineOf = new Map(recipeLines.map(line => [line.id, line]));
+  // A line the page does not show yet (an edit still to sync) is not drawn.
+  const known = (matches ?? []).flatMap(match => {
+    const ingredient = lineOf.get(match.ingredientId);
+    return ingredient ? [{ match, ingredient }] : [];
+  });
+  const dropped =
+    status === 'shown' ? (matches?.length ?? 0) - known.length : 0;
+  useEffect(() => {
+    if (dropped === 0) return;
+    logger.warn('[useCookLines] matches name lines the recipe does not show', {
+      recipeId,
+      dropped,
+    });
+  }, [dropped, recipeId]);
+
+  const isUncovered = (
+    match: LineMatch,
+    stackOf: (id: string) => PantryItem | undefined,
+  ) =>
+    !match.isUntrackedBasic &&
+    !coversAlone(
+      match.isCovered,
+      firstDrawn(stackOptionsOf(match, stackOf)),
+      match.needed,
+    );
+
+  // The stacks the answers name, live: what each holds as the person decides.
+  const matchedStacks = new Map(
+    usePantryItems([
+      ...new Set(known.flatMap(({ match }) => match.stacks.map(s => s.id))),
+    ]).map(stack => [stack.id, stack]),
+  );
+  const uncovered = new Set(
+    known
+      .filter(({ match }) => isUncovered(match, id => matchedStacks.get(id)))
+      .map(({ ingredient }) => ingredient.id),
+  );
+
+  // Only the server knows what stands in for a food.
+  const swapsAsked =
+    asked && homeId && uncovered.size > 0
+      ? {
+          recipeId: asked.recipeId,
+          homeId,
+          pantryId: asked.pantryId,
+          ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
+        }
+      : null;
+  const swapsAnswer = useQuery(
+    RecipeSubstitutesDocument,
+    swapsAsked
+      ? { variables: swapsAsked, fetchPolicy: 'network-only' }
+      : skipToken,
+  );
+  useApolloErrorLogger(RecipeSubstitutesDocument, swapsAnswer.error);
+  const swapNodes = swapsAnswer.error
+    ? []
+    : (swapsAnswer.data?.recipe?.ingredientsConnection.edges ?? []).flatMap(
+        ({ node }) => (uncovered.has(node.id) ? [node] : []),
+      );
+  const swapStacks = new Map(
+    usePantryItems([
+      ...new Set(
+        swapNodes.flatMap(({ substitutes }) =>
+          substitutes.flatMap(({ parts }) =>
+            parts.flatMap(part => part.pantryItem?.id ?? []),
+          ),
+        ),
+      ),
+    ]).map(stack => [stack.id, stack]),
+  );
+
+  /** A swap at the amount cooked; none where the pantry holds none of its parts. */
+  const heldSwap = ({
+    substitute,
+    isScaled,
+    parts,
+  }: SubstituteOption): CookSubstitute[] => {
+    // Scaled parts are for the recipe as written.
+    const ratio = isScaled ? scale : 1;
+    const worded = parts.map(
+      ({ quantity: { value, unit }, item, pantryItem }) => {
+        const quantity = value * ratio;
+        return {
+          key: item.id,
+          text: t('recipes.substitutes.part', {
+            amount: formatQuantityWithUnit(quantity, heldEntry(units, unit)),
+            name: item.name,
+          }),
+          stack: pantryItem ? swapStacks.get(pantryItem.id) : undefined,
+          quantity,
+          unitId: unit.id,
+        };
+      },
+    );
+    const held = worded.flatMap(({ stack, ...part }) =>
+      stack ? [{ ...part, stack }] : [],
+    );
+    return held.length === 0
+      ? []
+      : [
+          {
+            id: substitute.id,
+            label: worded.map(({ text }) => text).join(', '),
+            parts: held,
+          },
+        ];
+  };
+  const swapsOf = new Map(
+    swapNodes.map(({ id, substitutes }) => [id, substitutes.flatMap(heldSwap)]),
+  );
+
+  const lines = known.map(({ match, ingredient }): CookLine => {
+    const line = cookLineOf(
+      match,
+      ingredient,
+      stackOptionsOf(match, id => matchedStacks.get(id)),
+      swapsOf.get(ingredient.id) ?? [],
+      choices.get(ingredient.id),
+    );
+    return heldQuestions.includes(ingredient.id)
+      ? { ...line, place: 'look' }
+      : line;
+  });
+
+  /** Keeps each question where it is asked, for an answer that changes the stock. */
+  const holdQuestions = () =>
+    setHeldQuestions(
+      lines.flatMap(({ place, ingredient }) =>
+        place === 'look' ? [ingredient.id] : [],
+      ),
+    );
+
+  const change = (ingredientId: string, made: LineChange) => {
+    const needed =
+      known.find(({ ingredient }) => ingredient.id === ingredientId)?.match
+        .needed ?? null;
+    setChoices(before =>
+      new Map(before).set(
+        ingredientId,
+        withChange(before.get(ingredientId) ?? {}, made, needed),
+      ),
+    );
+  };
+
+  /** Reads the lines again, once the stock behind them was put right. */
+  const reread = () => {
+    if (asked) void answer.refetch();
+  };
+
+  return {
+    lines,
+    status,
+    change,
+    holdQuestions,
+    reread,
+    isEdited: choices.size > 0,
+  };
+}

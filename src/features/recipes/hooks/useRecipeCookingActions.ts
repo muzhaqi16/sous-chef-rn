@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from '#i18n';
 import {
   plannedMealSettle,
@@ -29,21 +29,13 @@ import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
 import { completingMeal } from '#features/recipes/offline/cookReplay';
 
 interface UseRecipeCookingActionsOptions extends CookContext {
-  recipeId: string | undefined;
-}
-
-interface MarkCookedInput {
-  servings: number;
-  shouldDeductFromPantry: boolean;
-  useGranularDeduction: boolean;
-  notes?: string;
-}
-
-interface FireMarkCookedVars {
   recipeId: string;
-  servings?: number;
+  /** The servings entered now, which the lines are shown for. */
+  servings: number;
+}
+
+interface FireMarkCookedVars extends CookEntry {
   shouldDeductFromPantry: boolean;
-  notes?: string;
 }
 
 /** The pantry a deducting cook draws on; omitted, the server picks a default. */
@@ -58,17 +50,16 @@ const deductingFrom = (
  */
 export function useRecipeCookingActions({
   recipeId,
+  servings,
   plannedMeal,
   onMealChanged,
 }: UseRecipeCookingActionsOptions) {
   const { t } = useTranslation('recipes');
-  // A confirm or a skip of the review records it.
-  const [reviewedCook, setReviewedCook] = useState<CookEntry | null>(null);
-
-  const ingredientMatching = useRecipeIngredientMatching(recipeId, {
-    plannedMeal,
-    onMealChanged,
-  });
+  const { cookLines, reportsLines, ...matching } = useRecipeIngredientMatching(
+    recipeId,
+    servings,
+    { plannedMeal, onMealChanged },
+  );
   const pantryId = useSelectedPantryId();
 
   const markCooked = useLocalWrite(markRecipeAsCookedWrite, {
@@ -95,7 +86,7 @@ export function useRecipeCookingActions({
       {
         input: {
           id,
-          recipeId: vars.recipeId,
+          recipeId,
           servingsCooked: vars.servings,
           shouldDeductFromPantry: vars.shouldDeductFromPantry,
           notes: vars.notes,
@@ -111,7 +102,7 @@ export function useRecipeCookingActions({
     const payload = appliedPayload(settled.data);
     if (payload?.converged) {
       logger.info('markRecipeAsCooked converged — replay of a committed cook', {
-        recipeId: vars.recipeId,
+        recipeId,
         cookingLogId: id,
       });
     }
@@ -179,46 +170,29 @@ export function useRecipeCookingActions({
     );
   };
 
-  /** Records the cook as entered, deducting or not; the sheet waits for it. */
-  const cookAsEntered = async (
-    vars: FireMarkCookedVars,
+  /** The cook with no line stated: the server picks the stacks it draws on. */
+  const cookAsWritten = async (
+    entry: CookEntry,
   ): Promise<CookConfirmOutcome> => {
-    const { failure, queued, skipped, drawn } = await fireMarkCooked(vars);
+    const { failure, queued, skipped, drawn } = await fireMarkCooked({
+      ...entry,
+      shouldDeductFromPantry: true,
+    });
     // Refused: the sheet keeps what was entered, under the failure toast.
     if (failure)
       return refusalEndsCook(failure, plannedMeal) ? 'done' : 'retry';
-    if (queued) queuedToast(vars.shouldDeductFromPantry);
-    else if (vars.shouldDeductFromPantry) deductionToast(skipped, drawn);
-    else toastService.success(t('recipes.markedCooked'));
+    if (queued) queuedToast(true);
+    else deductionToast(skipped, drawn);
     return 'done';
-  };
-
-  /**
-   * A cook asking for the review deducts only what the review confirms: one
-   * the review cannot be read for stays open with the review turned off, to be
-   * confirmed again; a recipe with nothing to draw is recorded as cooked.
-   */
-  const cookAfterReview = async (
-    recipe: string,
-    input: MarkCookedInput,
-  ): Promise<CookConfirmOutcome> => {
-    setReviewedCook({ servings: input.servings, notes: input.notes });
-    const review = await ingredientMatching.loadMatches(input.servings);
-    if (review === 'loaded') return 'done';
-    if (review === 'unavailable') return 'reviewUnavailable';
-    return recordWithoutDeducting(recipe, input);
   };
 
   /** The cook alone, saying the pantry was left as it was. */
   const recordWithoutDeducting = async (
-    recipe: string,
-    cook: CookEntry | null,
+    entry: CookEntry,
   ): Promise<CookConfirmOutcome> => {
     const { failure, queued } = await fireMarkCooked({
-      recipeId: recipe,
-      servings: cook?.servings,
+      ...entry,
       shouldDeductFromPantry: false,
-      notes: cook?.notes,
     });
     if (failure)
       return refusalEndsCook(failure, plannedMeal) ? 'done' : 'retry';
@@ -227,78 +201,42 @@ export function useRecipeCookingActions({
     return 'done';
   };
 
+  // One cook at a time: a tap while one is in flight is the same cook.
+  const cooking = useRef(false);
+
   /** A send that throws: the sheet stays as entered, and says so. */
-  const runCook = async (cook: () => Promise<unknown>) => {
+  const runCook = async (
+    cook: () => Promise<CookConfirmOutcome>,
+  ): Promise<CookConfirmOutcome> => {
+    if (cooking.current) return 'retry';
+    cooking.current = true;
+    let outcome: CookConfirmOutcome = 'retry';
     try {
-      await cook();
+      outcome = await cook();
     } catch (error) {
       errorService.reportError(error, { operation: 'Mark recipe cooked' });
       toastService.error(t('recipes.markCookedFailed'));
     }
-  };
-
-  const handleMarkAsCooked = async (
-    input: MarkCookedInput,
-  ): Promise<CookConfirmOutcome> => {
-    if (!recipeId) {
-      toastService.error(t('recipes.cookExternalError'));
-      return 'done';
-    }
-    const cook = () => {
-      if (input.useGranularDeduction) return cookAfterReview(recipeId, input);
-      // Past the review, only a server picks the stacks a cook draws on.
-      if (usesWithoutAccount()) return recordWithoutDeducting(recipeId, input);
-      return cookAsEntered({
-        recipeId,
-        servings: input.servings,
-        shouldDeductFromPantry: input.shouldDeductFromPantry,
-        notes: input.notes,
-      });
-    };
-    let outcome: CookConfirmOutcome = 'retry';
-    await runCook(async () => {
-      outcome = await cook();
-    });
+    cooking.current = false;
     return outcome;
   };
 
-  // Skipping the review lets the server pick the stacks (markRecipeAsCooked).
-  // The review stays open until the cook is taken, so a refusal keeps it.
-  const handleSkipReview = () => {
-    if (!recipeId) return;
-    void runCook(async () => {
-      const { failure, queued, skipped, drawn } = await fireMarkCooked({
-        recipeId,
-        servings: reviewedCook?.servings,
-        shouldDeductFromPantry: true,
-        notes: reviewedCook?.notes,
-      });
-      if (failure && !refusalEndsCook(failure, plannedMeal)) return;
-      ingredientMatching.closeSheet();
-      if (failure) return;
-      if (queued) queuedToast(true);
-      else deductionToast(skipped, drawn);
+  /**
+   * Cooks the lines the sheet shows, or the cook alone where none has a say.
+   * With the lines unavailable the server picks the stacks, which nothing
+   * does without an account.
+   */
+  const cook = (entry: CookEntry): Promise<CookConfirmOutcome> =>
+    runCook(async () => {
+      if (matching.status === 'loading') return 'retry';
+      if (matching.status === 'shown' && reportsLines) return cookLines(entry);
+      return matching.status === 'shown' || usesWithoutAccount()
+        ? recordWithoutDeducting(entry)
+        : cookAsWritten(entry);
     });
-  };
 
-  const handleConfirmReview = () =>
-    ingredientMatching.confirmConsumption(reviewedCook ?? undefined);
+  const recordOnly = (entry: CookEntry): Promise<CookConfirmOutcome> =>
+    runCook(() => recordWithoutDeducting(entry));
 
-  // A review with nothing to draw still records the cook, and says the pantry
-  // was left as it was.
-  const handleRecordWithoutDeducting = () => {
-    if (!recipeId) return;
-    void runCook(async () => {
-      const outcome = await recordWithoutDeducting(recipeId, reviewedCook);
-      if (outcome === 'done') ingredientMatching.closeSheet();
-    });
-  };
-
-  return {
-    handleMarkAsCooked,
-    handleSkipReview,
-    handleConfirmReview,
-    handleRecordWithoutDeducting,
-    ingredientMatching,
-  };
+  return { ...matching, cook, recordOnly };
 }

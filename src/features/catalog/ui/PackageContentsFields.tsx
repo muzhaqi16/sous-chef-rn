@@ -20,6 +20,8 @@ interface PackageContentsFieldsProps {
     unitSymbol?: string | null,
   ) => void;
   unitError?: string;
+  /** For a field that takes fewer units than any package is counted in. */
+  unitPlaceholder?: string;
   /** `inline` in a sheet that stacks its pickers, `modal` elsewhere. */
   variant: 'inline' | 'modal';
   sizeTestID?: string;
@@ -45,6 +47,7 @@ export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
   onUnitChange,
   onUnitSelected,
   unitError,
+  unitPlaceholder,
   variant,
   sizeTestID,
   unitTestID,
@@ -72,7 +75,7 @@ export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
         onChangeText={onUnitChange}
         onUnitSelected={onUnitSelected}
         error={unitError}
-        placeholder={t('packageSize.unitPlaceholder')}
+        placeholder={unitPlaceholder ?? t('packageSize.unitPlaceholder')}
         testID={unitTestID}
         chaining={unitRef ? { inputRef: unitRef } : undefined}
         reserveDropdownSpace={reserveDropdownSpace}

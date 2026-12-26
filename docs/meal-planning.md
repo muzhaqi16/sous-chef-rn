@@ -61,7 +61,7 @@ Screen  (title = active plan name, tap opens the plan selector;
 ├── GenerateShoppingListSheet
 ├── MealPlanSettingsSheet
 ├── DuplicatePlanSheet
-├── PlannedMealCook                   recipes' RecipeCookFlow, or MarkCookedModal with the capability off
+├── PlannedMealCook                   recipes' CookMealSheet, or MarkCookedModal with the capability off
 └── AnimatedItemSelector              plan selector, MealPlanFilterBar as list header
 ```
 
@@ -265,11 +265,13 @@ A recipe is cooked only here, as its meal is completed, once: `RecipeDetail`
 shows a saved recipe's cooking history and offers no cook. Checking a meal with no cook yet
 (`MealPlanItem.cookingLogId` null) opens `PlannedMealCook`:
 
-- With `pantryTrackingFoundation`, it is the recipe's own cook (`RecipeCookFlow` over
+- With `pantryTrackingFoundation`, it is one sheet (`CookMealSheet` over
   `useRecipeCookingActions`), with the meal as `plannedMeal`. It offers the servings
   the meal is planned for (`domain/plannedServings.ts`), as the shopping list
-  counts them. Servings, deduction and the reviewed draws are the recipe's, and
-  the one `markRecipeAsCooked` names `mealPlanItemId` and `mealPlanItemVersion`: the
+  counts them. "Needs a look" lists the ingredients the pantry gives nothing for, or
+  whose amount the stack can't be measured in; the rest are folded with their count.
+  "Cooked" takes what the sheet shows, "Record without changing the pantry" takes
+  nothing, and the one `markRecipeAsCooked` names `mealPlanItemId` and `mealPlanItemVersion`: the
   cook, its draws and the completion commit together, and the meal's `cookingLogId`
   names the cook (COOK-02). The meal row shows done and linked at once, beside the
   cook's draws; a refusal puts both back.

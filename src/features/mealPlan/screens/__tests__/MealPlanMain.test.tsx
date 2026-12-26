@@ -94,8 +94,8 @@ interface Visit {
   plans?: Seed | 'unread';
   /** What else the device holds. */
   seed?: readonly Seed[];
-  /** Whether the build ships the reviewed cook. */
-  reviewedCook?: boolean;
+  /** Whether the build ships the cook sheet. */
+  cookSheet?: boolean;
   /** Whether the build ships the week planner; left out, as builds do by default. */
   weekPlanner?: boolean;
   /** The change feed runs, reading what the account reaches. */
@@ -107,7 +107,7 @@ async function openPlans(
   {
     plans = planOf('own'),
     seed = [],
-    reviewedCook = false,
+    cookSheet = false,
     weekPlanner,
     feed = false,
   }: Visit = {},
@@ -130,7 +130,7 @@ async function openPlans(
       ],
       link: server.link,
       buildFlags: {
-        pantryTrackingFoundation: reviewedCook,
+        pantryTrackingFoundation: cookSheet,
         ...(weekPlanner === undefined ? {} : { weekPlanner }),
       },
       feed,
@@ -168,16 +168,10 @@ const addMealSearch = () =>
   screen.queryByPlaceholderText(t('addMealSheet.searchPlaceholder'));
 
 /** The cook sheet's confirm, shown while the sheet is open. */
-const cookConfirm = () =>
-  screen.queryByRole('button', {
-    name: tRecipes('markCookedModal.markCooked'),
-  });
+const cookConfirm = () => screen.queryByTestId(recipesTestIDs.cookConfirm);
 
-/** The cook sheet's servings field, which offers the meal's three. */
-const cookServings = () =>
-  screen.getByPlaceholderText(
-    tRecipes('markCookedModal.servingsPlaceholderPrefix', { count: 3 }),
-  );
+/** The cook sheet's servings field, which opens on the meal's three. */
+const cookServings = () => screen.getByTestId(recipesTestIDs.cookServings);
 
 /** Opens the plan's settings from its header. */
 const openSettings = () =>
@@ -788,7 +782,7 @@ describe('a meal', () => {
 
   // COOK-02: the cook and the meal's completion are one write, so a lost
   // answer or another member's completion cannot deduct the meal twice.
-  it('with the reviewed cook, completes the meal in the cook itself', async () => {
+  it('with the cook sheet, completes the meal in the cook itself', async () => {
     const server = await openPlans(
       new EdgeServer()
         .holds(MarkRecipeAsCookedDocument)
@@ -817,7 +811,7 @@ describe('a meal', () => {
             },
           },
         }),
-      { reviewedCook: true },
+      { cookSheet: true },
     );
     const user = userEvent.setup();
     await user.press(
@@ -861,7 +855,7 @@ describe('a meal', () => {
 });
 
 describe('a planned meal, without an account', () => {
-  it('is cooked from what the phone holds, once reviewed', async () => {
+  it('is cooked from what the phone holds, in two taps', async () => {
     const server = new EdgeServer();
     renderTabOnDevice(
       'MealPlan',
@@ -904,12 +898,6 @@ describe('a planned meal, without an account', () => {
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')),
     );
     await user.press(cookConfirm()!);
-    expect(
-      screen.queryByRole('button', {
-        name: tRecipes('ingredientMatching.skipReview'),
-      }),
-    ).toBeNull();
-    await user.press(screen.getByTestId(recipesTestIDs.cookReviewConfirm));
 
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props

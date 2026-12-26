@@ -77,8 +77,5 @@ export interface RecipeFormState {
   ingredientsUnread: boolean;
 }
 
-/**
- * What became of a confirmed cook sheet: it closes, it stays with what was
- * entered, or it stays with the review turned off because it could not load.
- */
-export type CookConfirmOutcome = 'done' | 'retry' | 'reviewUnavailable';
+/** What became of a confirmed cook: the sheet closes, or stays as entered. */
+export type CookConfirmOutcome = 'done' | 'retry';

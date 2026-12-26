@@ -509,8 +509,8 @@ row's absolute count ahead of the answer:
   A confirmation does not force the level HIGH: the answer reads the stack's confidence again. The sheet
   keeps its answers in component state only, so a session end leaves nothing behind (REL-03).
 
-**Cooking.** A recipe is cooked one way, from its page or a planned meal: `useRecipeCookingActions`
-under `RecipeCookFlow`. The review scales each draw once, by servings / `Recipe.servings`, and the
+**Cooking.** A recipe is cooked one way, from its planned meal: `useRecipeCookingActions`
+under `CookMealSheet`. The sheet scales each draw once, by servings / `Recipe.servings`, and the
 confirm sends one `markRecipeAsCooked` with `shouldUseExactStacks`, the stacks drawn and a cooking-log id minted
 once and queued with it, so a replay converges on that log and draws nothing twice. Its row mutator
 (`cookRows`) draws what the device can prove at once, as a use does; a draw only the server can

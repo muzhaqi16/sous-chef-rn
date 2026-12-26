@@ -255,7 +255,6 @@
     "rateLimitMessage": "Demasiadas solicitudes. Inténtalo de nuevo en un momento.",
     "searchErrorMessage": "No se pudieron buscar recetas. Inténtalo de nuevo.",
     "markCookedFailed": "No se pudo marcar la receta como cocinada",
-    "cookExternalError": "No se pueden marcar recetas externas como cocinadas. Guarda la receta primero.",
     "markedCookedDeducted_one": "Receta marcada como cocinada. Se descontó de {{count}} artículo de la despensa.",
     "markedCookedDeducted_other": "Receta marcada como cocinada. Se descontó de {{count}} artículos de la despensa.",
     "markedCookedSkipped_one": "No se pudo descontar {{count}} ingrediente.",
@@ -301,8 +300,6 @@
     "recipeRemovedFromSaved": "Receta quitada de guardadas",
     "saveRecipeFailed": "No se pudo guardar la receta. Inténtalo de nuevo.",
     "recipeSavedToCollection": "¡Receta guardada en tu colección!",
-    "recipeOrPantryUnavailable": "Receta o despensa no disponible",
-    "noIngredientsForDeduction": "Ningún ingrediente seleccionado para descontar",
     "deductedFromPantry_one": "Se descontó {{count}} ingrediente de la despensa",
     "deductedFromPantry_other": "Se descontaron {{count}} ingredientes de la despensa",
     "deductedFromPantryFailed_one": "Se descontó {{count}} ingrediente de la despensa ({{failed}} sin descontar)",
@@ -419,18 +416,33 @@
     "removeTitle": "¿Quitar de guardadas?",
     "removeBody": "Se eliminarán tu valoración, tus etiquetas y tus notas de esta receta."
   },
-  "ingredientMatching": {
-    "reviewIngredients": "Revisar ingredientes",
-    "confirmAndDeductCount": "Confirmar y descontar ({{count}})",
-    "recordWithoutDeducting": "Registrar sin descontar",
-    "includedCount": "{{n}}/{{m}} incluidos",
-    "summaryAvailable_one": "{{count}} disponible",
-    "summaryAvailable_other": "{{count}} disponibles",
-    "summaryPartial_one": "{{count}} parcial",
-    "summaryPartial_other": "{{count}} parciales",
-    "summaryMissing_one": "{{count}} faltante",
-    "summaryMissing_other": "{{count}} faltantes",
-    "skipReview": "Omitir revisión"
+  "cookSheet": {
+    "cooked": "Cocinado",
+    "recordOnly": "Registrar sin cambiar la despensa",
+    "needsLook": "Por revisar",
+    "showMore_one": "Mostrar {{count}} más",
+    "showMore_other": "Mostrar {{count}} más",
+    "ready_one": "{{count}} ingrediente listo",
+    "ready_other": "{{count}} ingredientes listos",
+    "otherIngredients": "Otros ingredientes",
+    "takes": "{{amount}} de {{name}}",
+    "takesInside": "{{amount}} ({{inside}}) de {{name}}",
+    "takesAllLeft": "Todo lo que queda de {{name}}: {{amount}}",
+    "takesInstead": "En su lugar: {{swap}}",
+    "takesNothing": "No se descuenta nada",
+    "optionalNotTaken": "Opcional, no se descuenta nada",
+    "notInPantry": "{{amount}}. No está en tu despensa, así que no se descuenta nada.",
+    "howMuch": "No se puede calcular cuánto es {{amount}} de {{name}}. No se descuenta nada hasta que lo indiques.",
+    "shareLittle": "Un poco",
+    "shareAll": "Todo",
+    "amountUsed": "Cantidad usada ({{unit}})",
+    "enterSize": "Indicar cuánto contiene",
+    "sizeTitle": "Cuánto contiene",
+    "sizeInvalid": "Introduce un tamaño mayor que 0",
+    "sizeUnit": "Elige un peso o un volumen, como g o ml.",
+    "sizeUnitPlaceholder": "g, ml",
+    "unavailable": "Ahora no se pueden mostrar los ingredientes. Cocinado registra la comida igualmente, y tu despensa se actualizará con las cantidades de la receta al sincronizar.",
+    "unavailableWithoutAccount": "Ahora no se pueden mostrar los ingredientes. Cocinado registra la comida igualmente, y tu despensa no cambia."
   },
   "markCookedModal": {
     "markCooked": "Marcar como cocinado",
@@ -438,9 +450,6 @@
     "servingsPlaceholderPrefix": "p. ej., {{count}}",
     "deductFromPantry": "Descontar de la despensa",
     "deductFromPantryDesc": "Reduce automáticamente las cantidades de los ingredientes en tu despensa",
-    "smartDeduction": "Descuento inteligente",
-    "smartDeductionDesc": "Revisa y ajusta las cantidades de los ingredientes antes de descontar",
-    "reviewUnavailable": "No se pudieron cargar los ingredientes para revisarlos, así que el descuento inteligente está desactivado. Confirma de nuevo para descontar lo que usa la receta.",
     "notesPlaceholder": "¿Cómo ha quedado?"
   },
   "saveRecipe": {
@@ -484,11 +493,7 @@
     "VIETNAMESE": "Vietnamita"
   },
   "ingredientMatch": {
-    "optional": "Opcional",
-    "matchedPantryItem": "Coincide: {{name}} ({{amount}} disponible)",
-    "qtyLabel": "Cant.:",
-    "useInstead": "Usar en su lugar",
-    "substitutePart": "{{part}}: de {{name}} ({{amount}} disponible)"
+    "useInstead": "Usar en su lugar"
   },
   "folderPicker": {
     "selectFolder": "Seleccionar carpeta",

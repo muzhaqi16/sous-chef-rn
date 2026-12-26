@@ -1,5 +1,14 @@
 import { UNITS } from '#/test-utils/builders/measuringUnits';
-import { matchesOnPhone, type PhonePantry } from '../cookReview';
+import type { Amount } from '#domain/measure';
+import {
+  coversAlone,
+  firstDrawn,
+  matchesOnPhone,
+  placeOf,
+  sharesOf,
+  type LinePlace,
+  type PhonePantry,
+} from '../cookReview';
 
 type Stack = PhonePantry['stacks'][number];
 type Line = Parameters<typeof matchesOnPhone>[0][number];
@@ -34,7 +43,7 @@ const stack = (
   ...over,
 });
 
-/** Each line's stack, whether it covers the line, and what is suggested. */
+/** Each line's stack, whether it covers the line, and what the line needs. */
 const matched = (
   lines: Line[],
   stacks: Stack[],
@@ -45,12 +54,15 @@ const matched = (
     opened: new Set(opened),
     units: UNITS,
     piece: PIECE,
-  }).map(match => [
-    match.matchedStackId,
-    match.isAvailable,
-    match.suggestedQuantity,
-    match.suggestedUnit?.id ?? null,
-  ]);
+  }).map(({ stacks: serving, needed, isCovered }) => {
+    const drawn = firstDrawn(serving);
+    return [
+      drawn?.id ?? null,
+      coversAlone(isCovered, drawn, needed),
+      needed?.quantity ?? null,
+      needed?.unitId ?? null,
+    ];
+  });
 
 describe('a recipe matched on the phone', () => {
   it.each<[string, Line, Stack[], unknown[]]>([
@@ -160,5 +172,67 @@ describe('a recipe matched on the phone', () => {
       ['eggs', true, 5, 'pc'],
       ['eggs', true, 1, 'pc'],
     ]);
+  });
+});
+
+describe('where the cook sheet shows a line', () => {
+  const grams = (quantity: number): Amount => ({ quantity, unitId: 'g' });
+
+  it.each<
+    [
+      string,
+      LinePlace,
+      {
+        needed?: Amount | null;
+        /** What each stack holds in the line's unit, in draw order. */
+        held: (Amount | null)[];
+        isOptional?: boolean;
+        isUntrackedBasic?: boolean;
+      },
+    ]
+  >([
+    ['a stack that holds enough', 'ready', { held: [grams(500)] }],
+    ['a stack that holds too little', 'ready', { held: [grams(50)] }],
+    [
+      'a measured stack behind one its unit cannot measure',
+      'ready',
+      { held: [null, grams(500)] },
+    ],
+    ['no stack', 'look', { held: [] }],
+    ['a stack its unit cannot measure', 'look', { held: [null] }],
+    ['no amount stated', 'aside', { needed: null, held: [grams(500)] }],
+    ['an optional line', 'aside', { held: [], isOptional: true }],
+    ['a basic nobody tracks', 'aside', { held: [], isUntrackedBasic: true }],
+  ])('%s: %s', (_line, place, row) => {
+    const { needed = grams(300), held, ...rest } = row;
+    const { isOptional = false, isUntrackedBasic = false } = rest;
+
+    expect(
+      placeOf(
+        { needed, isUntrackedBasic },
+        { isOptional },
+        firstDrawn(held.map(amount => ({ held: amount }))),
+      ),
+    ).toBe(place);
+  });
+
+  it.each([
+    ['a sealed jar', 1, 1, { little: 0.1, quarter: 0.25, half: 0.5, all: 1 }],
+    ['a jar with 0.3 left', 0.3, 0, { little: 0.1, quarter: 0.25, all: 0.3 }],
+    [
+      'an opened jar beside a sealed one',
+      1.5,
+      1,
+      { little: 0.1, quarter: 0.25, all: 0.5 },
+    ],
+  ])('offers shares of %s', (_jar, heldQuantity, fullPackages, shares) => {
+    expect(
+      Object.fromEntries(
+        sharesOf({ heldQuantity, fullPackages }).map(({ share, quantity }) => [
+          share,
+          quantity,
+        ]),
+      ),
+    ).toEqual(shares);
   });
 });

@@ -25,7 +25,7 @@ export function useMealPlanItemHandlers({
 }: UseMealPlanItemHandlersOptions) {
   const { toRecipeDetail } = useAppNavigation();
   const { createItem, toggleCompleted, deleteItem } = useMealPlanItemActions();
-  // The meal being cooked, kept once its sheet closes: a review follows it.
+  // The meal being cooked, kept while its sheet animates out.
   const [pendingCook, setCooking] = useState<PlannedCook | null>(null);
   const recipeIds = meals.flatMap(meal =>
     meal.recipe ? [meal.recipe.id] : [],
