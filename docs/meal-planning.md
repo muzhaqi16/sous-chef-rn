@@ -261,9 +261,12 @@ queues like any other write.
 
 ### Completing a meal
 
-A recipe is cooked only here, as its meal is completed, once: `RecipeDetail`
-shows a saved recipe's cooking history and offers no cook. Checking a meal with no cook yet
-(`MealPlanItem.cookingLogId` null) opens `PlannedMealCook`:
+A recipe is cooked only as its planned meal is completed, once: `RecipeDetail`
+shows a saved recipe's cooking history and offers no cook. A meal is checked on the Plan
+tab or on Today, which lists today's meals still ahead, and both run
+`usePlannedMealCook`: a meal checked on Today leaves it, and is unchecked on Plan.
+Checking a meal with no cook yet (`MealPlanItem.cookingLogId` null) opens
+`PlannedMealCook`:
 
 - With `pantryTrackingFoundation`, it is one sheet (`CookMealSheet` over
   `useRecipeCookingActions`), with the meal as `plannedMeal`. It offers the servings

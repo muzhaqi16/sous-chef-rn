@@ -2,10 +2,10 @@ import React from 'react';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { CookMealSheet } from '#features/recipes/ui/CookMealSheet';
 import { useUsesWithoutAccount } from '#store/useAppStore';
-import type { PlannedCook } from './PlannedMealCook';
+import type { PlannedCook } from '#features/mealPlan/hooks/usePlannedMealCook';
 
 interface ReviewedMealCookProps {
-  meal: PlannedCook | null;
+  meal: PlannedCook;
   visible: boolean;
   onClose: () => void;
   onMealChanged: () => void;
