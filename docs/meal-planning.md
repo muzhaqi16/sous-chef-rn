@@ -329,6 +329,11 @@ and one with no catalog item is listed by its name.
   shows.
   A few spoons of such food (olive oil from a bottle) are named to check instead,
   unless a meal needs them after the bottle's date.
+- A stack the server has `LOW` confidence in (`stockConfidence`, for the person's date)
+  covers nothing either, under the same rule for a few spoons, and its line's note is
+  "You may have some at home". A passed date as the only reason does not count against a
+  long-life estimate or frozen food. The device's own match holds no confidence, so there
+  every stack counts.
 - With the check off, or no pantry held, everything is listed.
 
 **What is listed**: an item is one line, summed over units that convert by their own
