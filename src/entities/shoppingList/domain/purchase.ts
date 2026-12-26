@@ -28,6 +28,8 @@ export interface ItemPurchase {
   readonly totalPrice: Money | null;
   /** The unit as it was bought in: its canonical symbol, which the app translates, or the line's own word. */
   readonly unitLabel: string;
+  /** The store it was bought at, as named then; null when none was recorded. */
+  readonly storeName: string | null;
   /** Who recorded it; null once their account is gone. */
   readonly purchasedBy: {
     readonly id: string;

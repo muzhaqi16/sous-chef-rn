@@ -254,6 +254,7 @@
   "purchaseHistory": {
     "quantityLabel": "Sasia:",
     "priceLabel": "Çmimi:",
+    "storeLabel": "Dyqani:",
     "purchasedBy": "Blerë nga:",
     "totalPurchases": "Blerje gjithsej:",
     "emptyTitle": "Pa historik blerjeje",

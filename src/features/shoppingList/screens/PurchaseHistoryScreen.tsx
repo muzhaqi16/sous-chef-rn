@@ -6,7 +6,7 @@ import type { ListRenderItemInfo } from '@shopify/flash-list';
 import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { useItemPurchaseHistory } from '#features/shoppingList/hooks/useItemPurchaseHistory';
 import { StyleSheet } from 'react-native-unistyles';
-import { Icon } from '#components/atoms/Icon';
+import { Icon, type IconName } from '#components/atoms/Icon';
 import { RowCard } from '#components/atoms/RowCard';
 import { commonStyles } from '#styles/commonStyles';
 
@@ -85,6 +85,23 @@ const spendByCurrency = (
     })),
   };
 };
+
+/** One fact about a purchase on a line of its own: its icon, label and value. */
+const PurchaseDetailRow: React.FC<{
+  icon: IconName;
+  label: string;
+  children: string;
+}> = ({ icon, label, children }) => (
+  <View style={styles.purchaseDetailRow}>
+    <Icon name={icon} size="xsPlus" tone="iconSecondary" />
+    <Text role="caption" tone="secondary" style={styles.purchaseDetailLabel}>
+      {label}
+    </Text>
+    <Text role="label" style={styles.purchaseDetailValue}>
+      {children}
+    </Text>
+  </View>
+);
 
 type PurchaseHistoryItemProps = ListRenderItemInfo<ItemPurchase> & {
   totalCount: number;
@@ -165,19 +182,20 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
               )}
             </View>
 
-            <View style={styles.purchaseDetailRow}>
-              <Icon name="person-outline" size="xsPlus" tone="iconSecondary" />
-              <Text
-                role="caption"
-                tone="secondary"
-                style={styles.purchaseDetailLabel}
+            {purchase.storeName ? (
+              <PurchaseDetailRow
+                icon="storefront-outline"
+                label={t('purchaseHistory.storeLabel')}
               >
-                {t('purchaseHistory.purchasedBy')}
-              </Text>
-              <Text role="label" style={styles.purchaseDetailValue}>
-                {personName(purchase.purchasedBy) ?? t('labels.someone')}
-              </Text>
-            </View>
+                {purchase.storeName}
+              </PurchaseDetailRow>
+            ) : null}
+            <PurchaseDetailRow
+              icon="person-outline"
+              label={t('purchaseHistory.purchasedBy')}
+            >
+              {personName(purchase.purchasedBy) ?? t('labels.someone')}
+            </PurchaseDetailRow>
           </View>
         </View>
       </View>

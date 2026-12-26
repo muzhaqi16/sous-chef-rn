@@ -33,6 +33,8 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
             currencyCode
           }
           unitLabel
+          # Its name when recorded, kept once the store is deleted.
+          storeName
           # Who recorded the purchase; null once their account is gone. `email`
           # is nullable by design (the API gates it to self-or-admin), which
           # the row's displayName -> email -> "Someone" fallback covers.
