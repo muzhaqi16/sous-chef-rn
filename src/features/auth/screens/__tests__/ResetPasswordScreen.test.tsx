@@ -13,6 +13,7 @@ import {
   ValidatePasswordResetTokenDocument,
 } from '#operations/auth/auth.generated';
 import { authService } from '#services/authService';
+import { navigationRef } from '#services/NavigationService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { authTestIDs } from '#features/auth/testIDs';
@@ -201,6 +202,32 @@ describe('ResetPasswordScreen', () => {
     expect(screen.getByText('Invalid reset link')).toBeTruthy();
     expect(server.received).toEqual([]);
     expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('checks a link opened over another, and asks for its password afresh', async () => {
+    const SPENT = 'spent-token-0123456789';
+    const server = new EdgeServer().answersFrom(
+      ValidatePasswordResetTokenDocument,
+      ({ input }) => ({
+        validatePasswordResetToken: {
+          __typename: 'ValidatePasswordResetTokenPayload',
+          status: Object(input).token === SPENT ? 'INVALID_OR_EXPIRED' : 'SENT',
+        },
+      }),
+    );
+    linkTo(SPENT);
+    await open(server);
+    expect(screen.getByText('Invalid reset link')).toBeTruthy();
+
+    act(() => navigationRef.navigate('ResetPassword', { token: TOKEN }));
+    await server.answered(ValidatePasswordResetTokenDocument, 2);
+    await userEvent.setup().type(newPassword(), 'Test123!');
+
+    act(() =>
+      navigationRef.navigate('ResetPassword', { token: `${TOKEN}-other` }),
+    );
+    await server.answered(ValidatePasswordResetTokenDocument, 3);
+    expect(newPassword()).toHaveDisplayValue('');
   });
 
   it('goes back to where the link was opened from when closed', async () => {

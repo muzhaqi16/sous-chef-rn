@@ -89,13 +89,19 @@ interface ResetPasswordForm {
 }
 
 export const ResetPasswordScreen: React.FC = () => {
-  const { t } = useTranslation('auth');
   const route = useRoute();
+  const { token } = (route.params ?? {}) as Partial<ResetPasswordRouteParams>;
+  // Another link opened over this one is checked, and filled in, from the start.
+  return <ResetPasswordForLink key={token} token={token} />;
+};
+
+const ResetPasswordForLink: React.FC<Partial<ResetPasswordRouteParams>> = ({
+  token,
+}) => {
+  const { t } = useTranslation('auth');
   const { goBack } = useAppNavigation();
   const { replaceWithLogin } = useAuthNavigation();
   const isLoggedOut = useIsLoggedOut();
-
-  const { token } = (route.params ?? {}) as Partial<ResetPasswordRouteParams>;
 
   const { resetPassword, validateToken } = useResetPassword();
   const [isSubmitting, setIsSubmitting] = useState(false);
